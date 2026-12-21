@@ -10,6 +10,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
+import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance } from "../rules/hazards.mjs";
@@ -756,6 +757,8 @@ async function advancePhase(user,payload) {
   const state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
+  // Validate and resolve contact references before any phase-end effect.
+  const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
@@ -847,6 +850,7 @@ async function advancePhase(user,payload) {
       if(token)summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
+  await settleContacts(state,contactTokens);
   await saveEncounter(state);
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
 }
@@ -1525,13 +1529,21 @@ async function collide(actor,payload,state,user) {
   const sourceRecords=new Set(ruleDocuments(actor).map(document=>document.uuid));
   if(ruleDocuments(target.actor).some(document=>sourceRecords.has(document.uuid)))throw new Error("Collision participants share crew or equipment records. Resolve that assignment before rolling or applying damage.");
   const sourceShape=tokenPose(source),targetShape=tokenPose(target);
-  if(!overlaps(counterCorners(sourceShape.pose,sourceShape.length,sourceShape.width),counterCorners(targetShape.pose,targetShape.length,targetShape.width)))throw new Error("Position the counters at actual contact before resolving a collision.");
-  const sideA=choice(payload.sideA??"front",FACINGS,"First collision facing"),sideB=choice(payload.sideB??"front",FACINGS,"Second collision facing");
+  if(!countersTouch(sourceShape,targetShape))throw new Error("Position the counters at actual contact before resolving a collision.");
+  // Classic p. 20: later phases of the same contact are not new collisions.
+  const prior=findContact(state.collisionContacts,actor.uuid,target.actor.uuid);
+  const admission=contactAdmission(prior);
+  if(admission==="interrupted")throw new Error(`The collision between ${actor.name} and ${target.actor.name} in turn ${prior.turn}, phase ${prior.phase} was interrupted and may be partly applied. Repeating it would apply effects twice, so it is refused; the GM adjudicates the remaining effects with the damage tools. A phase end clears this record once the counters are apart.`);
+  if(admission==="continued")throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision between them is possible after a phase end finds their counters apart.`);
+  assertContactCapacity(state.collisionContacts,actor.uuid,target.actor.uuid);
+  const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
+  const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
+  if(selected.reversed)throw new Error(`Counter geometry shows ${target.actor.name} as the ramming vehicle. A ${selected.type} collision treats the vehicle whose record resolves it as the rammer, so resolve it from ${target.actor.name}'s record. On a border case the GM may confirm that ${actor.name} rammed.`);
   // Retain the existing configuration admission even when its design weight
   // is superseded by a recorded departure mass.
   const designA=designFor(actor),designB=designFor(target.actor);
   const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
-  const input={type:payload.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:payload.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
+  const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
   const initial=collisionResult(input);
   const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
   // Spikes at the contact facing add one die to the damage their vehicle gives;
@@ -1547,19 +1559,58 @@ async function collide(actor,payload,state,user) {
     preparedB=await prepareVehicleDamage(target.actor,hitB,state,{exteriorBarrier:true});
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
-      error.details.impact={type:payload.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
+      error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
       error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
     }
     throw error;
   }
-  await refreshHandlingEquipment(actor);
-  await damageVehicle(actor,hitA,state,preparedA);
-  await damageVehicle(target.actor,hitB,state,preparedB);
-  await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
-  await actor.update({"system.speed":Math.sign(actor.system.speed||1)*result.speedA});await target.actor.update({"system.speed":Math.sign(target.actor.system.speed||1)*result.speedB});
-  await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
+  // Final speeds keep each vehicle's direction sign; computed once for the
+  // update and for any recovery report.
+  const finalSpeedA=(Math.sign(actor.system.speed||1)*result.speedA)||0,finalSpeedB=(Math.sign(target.actor.system.speed||1)*result.speedB)||0;
+  // Record the contact as "applying" before the first effect. If this save
+  // fails nothing has been applied and an ordinary retry resolves it once.
+  // Once it succeeds, a repeated command is refused until the record reads
+  // "applied" (all effects saved) or a phase end, so an interrupted collision
+  // never applies twice. Later saves of this encounter object carry the record.
+  state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,target.actor.uuid],tokens:[source.uuid,target.uuid],scene:source.parent.id,turn:state.turn,phase:state.phase});
+  await saveEncounter(state);
+  try {
+    await refreshHandlingEquipment(actor);
+    await damageVehicle(actor,hitA,state,preparedA);
+    await damageVehicle(target.actor,hitB,state,preparedB);
+    await applyControl(actor,result.hazardA,2,state,sourceShape.pose.rotation);await applyControl(target.actor,result.hazardB,2,state,targetShape.pose.rotation);
+    await actor.update({"system.speed":finalSpeedA});await target.actor.update({"system.speed":finalSpeedB});
+    await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
+  } catch(error) {
+    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}, final speeds ${finalSpeedA}/${finalSpeedB} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
+    throw error;
+  }
+  state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,target.actor.uuid);
+  try{await saveEncounter(state);}
+  catch(error){error.message=`${error.message} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`;throw error;}
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
-  return `${payload.type}: ${result.speed} mph impact; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${result.speedA}/${result.speedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}. Position counters at contact and conform them to the collision result.`;
+  const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
+  const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
+  const geometryReport=geometry?` Counter geometry: ${geometry.type}${geometry.type==="sideswipe"?` (${geometry.opposite?"opposite":"same"} direction)`:""}, facings ${geometry.faceA}/${geometry.faceB}.${derived.length?` Taken from geometry: ${derived.join(", ")}.`:""}${selected.differences.length?` GM selection differs on ${selected.differences.map(entry=>{const show=value=>entry.field==="opposite"?`${value?"opposite":"same"} direction`:entry.field==="rammer"?(value==="A"?actor.name:target.actor.name):value;return `${entry.field} (${show(entry.selected)}; geometry ${show(entry.geometry)})`;}).join(", ")}.`:""}`:"";
+  return `${selected.type}${sideswipe}: ${result.speed} mph impact on facings ${sideA}/${sideB}; ${spikeReport?`${spikeReport}; `:""}${result.damageA}/${result.damageB} damage, final speeds ${finalSpeedA}/${finalSpeedB} mph. Mass inputs ${massReport(massA)} / ${massReport(massB)}.${geometryReport} Continued contact is recorded and will not count as a new collision. The GM conforms the counters to the collision result.`;
+}
+// Drop recorded contacts whose counters have separated or left the scene, so
+// a later meeting of the same vehicles is resolved as a new collision.
+// A reference that cannot be resolved counts as gone, never as an error.
+async function resolveContactTokens(records) {
+  const resolved=new Map();
+  for(const record of readContacts(records))resolved.set(record.key,await Promise.all(record.tokens.map(async uuid=>{try{return await fromUuid(uuid)??null;}catch{return null;}})));
+  return resolved;
+}
+async function settleContacts(state,contactTokens) {
+  if(state.collisionContacts===undefined||state.collisionContacts===null)return;
+  state.collisionContacts=await pruneContacts(state.collisionContacts,async record=>{
+    const [first,second]=contactTokens.get(record.key)??[];
+    if(!first||!second||!first.parent?.id||first.parent.id!==second.parent?.id)return false;
+    // The tokens must still represent the recorded vehicles.
+    if(first.actor?.uuid!==record.actors[0]||second.actor?.uuid!==record.actors[1])return false;
+    try{return countersTouch(tokenPose(first),tokenPose(second));}catch{return false;}
+  });
 }
 
 async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false,beforeEffect}={}) {

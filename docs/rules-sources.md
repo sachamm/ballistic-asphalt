@@ -76,9 +76,70 @@ conventions rather than printed publisher formulas:
   reporting.
 
 No new source-approved collision damage, speed-table, or involuntary-spin
-formula is introduced. Wiring these helpers into `module/services/gameplay.mjs`,
-fixed-object/barrier and chained-collision geometry, sheet/canvas previews, and
-live Foundry v14 verification remain open under Issue #22.
+formula is introduced.
+
+### Collision command geometry and continuing contact, December 20, 2026
+
+`module/rules/collision-contact.mjs` connects the GM collision command in
+`module/services/gameplay.mjs` to these helpers. Checked against Classic 2014
+(PDF SHA-256 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`):
+
+- p. 18: every collision is one of the four types, and the type is decided with
+  common sense when "front" or "side" is unclear. The command accepts "auto" for
+  the type and for each facing. It then uses the classification from the saved
+  token poses and signed speeds above. That classification is an implementation
+  convention; it is not a reproduction of the Figure 9 arcs.
+- p. 20: when a collision sits on the border between two types, the defender
+  decides. An explicit GM selection therefore always wins over geometry, and
+  the report lists any field where the GM selection and the geometry differ,
+  including the sideswipe direction.
+- pp. 20–21: in Rear-End and T-Bone collisions, V1 is the ramming vehicle, and
+  `collisionResult` treats the commanding vehicle as V1. For either type,
+  whether geometry or the GM chose it, the command rejects the request before
+  rolling when the geometry identifies the target as the rammer. It asks for the
+  collision to be resolved from the rammer's record. It does not swap roles silently.
+  On a border case the GM can instead confirm that the commanding vehicle rammed.
+  The report always lists that confirmation as an override of the geometric rammer.
+- p. 21: Figures 9d and 9e separate same-direction from opposite-direction
+  sideswipes. When the GM leaves the direction unset, it comes from the travel
+  headings (more than 90 degrees apart counts as opposite). The sheet now offers
+  this choice. Before, it never sent one, so every sheet sideswipe counted as
+  same-direction.
+- p. 20: later phases in which the same vehicles remain in contact are not new
+  collisions. A resolved collision records the vehicle pair and its tokens in
+  the encounter state. A repeat collision command for that pair is rejected
+  before dice or writes while the record stands. Each phase end drops records whose counters no longer touch, or whose tokens
+  are missing, fail to resolve, no longer represent the recorded vehicles, or are
+  on different scenes. The references are resolved before any phase-end effect
+  is applied. At most 64 pairs are recorded. A full list rejects a new pair
+  before any dice instead of evicting a contact that may still be active.
+  The record is saved after damage is prepared and before the first effect is
+  applied, marked as applying. It is marked as applied only after every effect
+  has been saved. If the first save fails, nothing is applied. If a later effect
+  fails, the report says the collision is interrupted and may be partly applied,
+  with the signed final speeds, and a repeated command is refused so nothing
+  applies twice. The GM adjudicates the remaining effects. Duplicate pairs and
+  overlong saved lists stop mutation for GM review.
+- Limit: the command does not tell a genuine second impact between vehicles
+  that are still touching apart from continued contact. Classic p. 20 treats a
+  vehicle hitting "something else" as a new collision, but a same-pair second
+  impact during contact, or a separation and fresh contact within one phase,
+  needs its own design. That is deferred to a later, separately designed slice.
+  Until then the GM adjudicates it with the damage tools.
+
+Not implemented, and still open under Issue #22:
+
+- Conforming movement (pp. 19–20). The conforming vehicle pivots on a corner that
+  its driver selects from Figure 10 until regular movement ends the contact. The
+  extracted text gives no corner choices because Figure 10 is an image, so the
+  pivot is not automated. The `conformCollisionPoses` deflection helpers stay
+  unwired and the GM positions counters.
+- Fixed objects and barriers (p. 22). `fixedObstacleImpact` in
+  `module/rules/terrain.mjs` covers the damage cap. The service still lacks a scene
+  representation of fixed objects. The text also gives no obstacle DM for the
+  Temporary Speed Table after a breach, so barrier collisions are not wired.
+- Collisions that involve more than two vehicles at once, sheet/canvas
+  previews, and live Foundry v14 verification.
 
 ## Jumping, falling, and edge drops, December 14, 2026
 
