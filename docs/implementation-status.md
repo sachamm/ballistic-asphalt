@@ -370,6 +370,10 @@ Vehicle Fire weapon and Start auto buttons now [explain weapon-level
 refusals](sheet-verification.md#weapon-command-explanations-and-window-height)
 in advance. Other commands still report refusals only after they are sent.
 
+Concealed turret and retractable wheelguard pair buttons also [explain
+mechanism-level refusals](sheet-verification.md#crew-mechanism-command-explanations)
+in advance. The selected crew member is still checked only after sending.
+
 [Native movement admission](native-movement-verification.md) now rejects ordinary
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
 substitutions are reproduced and blocked; clear controls, Preview, refreshed-wall
