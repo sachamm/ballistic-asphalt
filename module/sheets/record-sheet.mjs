@@ -402,7 +402,9 @@ function recordSheet(Base) {
         // cached option must never become the unavailable view's true default.
         if(!rendered.has(input))rendered.set(input,input.dataset.input==="personalInjuryKind"?PERSONAL_INJURY_DEFAULT:input.type==="checkbox"?input.checked:input.value);
         const available=writable&&!input.matches(":disabled"),value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
-        if(available&&input.dataset.reloadSpare&&value!==undefined&&![...input.options].some(option=>option.value===value)){
+        // A chosen spare or obstacle that is no longer offered clears the
+        // choice rather than silently becoming another one.
+        if(available&&(input.dataset.reloadSpare||input.dataset.clearMissing!==undefined)&&value!==undefined&&![...input.options].some(option=>option.value===value)){
           input.value="";this._controlValues.set(input.dataset.input,"");continue;
         }
         if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
@@ -1271,6 +1273,7 @@ function recordSheet(Base) {
       try {
         const numericKeys=this._validateAttackInputs(action,payload,{request});
         this._validateReloadInput(action,payload);
+        if(action==="pickUpObstacle"&&!payload.regionId)throw new Error("Obstacle: choose an obstacle in reach first; the one chosen is no longer offered.");
         // Convert action numbers only after their current controls and retained
         // incomplete-entry intent have passed local admission, before any await.
         if(action==="pedestrianPace"){const {speed,...rest}=payload;payload={...rest,...(numericKeys.length?{speed:this._input("pedestrianSpeed",true)}:{})};}
@@ -1438,7 +1441,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
-        ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
+        ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],

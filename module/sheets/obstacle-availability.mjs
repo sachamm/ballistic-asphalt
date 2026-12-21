@@ -31,7 +31,7 @@ export function labelled(items) {
 // record) and `placed` says a put-down already placed it. The commands stay
 // enabled:
 // the service checks everything again when one is sent.
-export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false}) {
+export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false,sceneId}) {
   // The GM's record of a pending obstacle operation counts, whatever the
   // character's own mirror says.
   const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
@@ -42,13 +42,15 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
   const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt"),reconcilable:fixes.filter(fix=>fix.mode==="reconcile")}),context);
   // An interrupted pick-up (`resume`: its source Region) is finished by
   // picking that Region up again, so the pick-up controls are shown for it.
-  if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume}));
+  if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume,sceneId}));
   return withCancel(carryContext({sheetId,person,state,choices,entry,placed,gm,corrections:fixes}));
 }
-function resumeContext({sheetId,person,state,choices,resume}) {
+// A choice resumes the pick-up only on the source Region's own scene: another
+// scene may hold a Region with the same id.
+function resumeContext({sheetId,person,state,choices,resume,sceneId}) {
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
   return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:labelled([resume]),resuming:true,resumeName:resume.name,
-    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)?"":RESUME_UNAVAILABLE),
+    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)&&(sceneId===undefined||resume.scene===undefined||sceneId===resume.scene)?"":RESUME_UNAVAILABLE),
     pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
 }
 function carryContext({sheetId,person,state,choices,entry,placed,gm,corrections=[]}) {

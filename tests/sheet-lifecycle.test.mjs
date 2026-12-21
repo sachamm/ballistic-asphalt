@@ -1259,7 +1259,7 @@ test("the rendered obstacle controls send the selected obstacle and each correct
   const corrections=[{entryId:"s.cancel",name:"Crate",mode:"cancel"},{entryId:"s.adopt",name:"Barrel",mode:"adopt"},{entryId:"s.placed",name:"Cone",mode:"reconcile"}];
   const context=obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[{id:"r1",name:"Crate"},{id:"r2",name:"Drum"}],corrections,gm:true});
   const html=renderHandlebars(section,context);
-  assert.deepEqual([...html.matchAll(/<option value="([^"]*)">/g)].map(match=>match[1]),["r1","r2"]);
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+)"/g)].map(match=>match[1]),["r1","r2"]);
   // Choose the second obstacle, then press every rendered button through the sheet's own actions.
   const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:person,element:{querySelector:selector=>selector==='[data-input="obstacleRegion"]'?{value:"r2"}:null}});
   const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
@@ -1286,7 +1286,7 @@ test("two obstacles with one name get distinct labels, matching aria-labels, and
   const choices=[{id:"r1",name:"Crate",scene:"Yard",square:at(1,1)},{id:"r2",name:"Crate",scene:"Yard",square:at(4,2)}];
   const corrections=[{entryId:"s.r1.aaaaaa1",name:"Crate",mode:"cancel",scene:"Yard",square:at(1,1),record:"aaaaaa"},{entryId:"s.r1.bbbbbb2",name:"Crate",mode:"cancel",scene:"Yard",square:at(1,1),record:"bbbbbb"},{entryId:"s.r2.cccccc3",name:"Crate",mode:"adopt",scene:"",square:null,record:"cccccc"}];
   const html=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices,corrections,gm:true}));
-  assert.deepEqual([...html.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map(match=>[match[1],match[2]]),[["r1","Crate (Yard, square 1, 1)"],["r2","Crate (Yard, square 4, 2)"]]);
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map(match=>[match[1],match[2]]),[["r1","Crate (Yard, square 1, 1)"],["r2","Crate (Yard, square 4, 2)"]]);
   const buttons=[...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].filter(([,attributes])=>/data-entry-id/.test(attributes)).map(([,attributes,text])=>({entryId:attributes.match(/data-entry-id="([^"]*)"/)[1],action:attributes.match(/data-action="(\w+)"/)[1],aria:attributes.match(/aria-label="([^"]*)"/)?.[1],text}));
   assert.deepEqual(buttons.map(button=>button.text),["Cancel interrupted pick-up of Crate (Yard, square 1, 1, record aaaaaa)","Cancel interrupted pick-up of Crate (Yard, square 1, 1, record bbbbbb)","Give orphaned Crate (record cccccc) to this character"]);
   for(const button of buttons)assert.equal(button.aria,button.text);
@@ -1296,20 +1296,37 @@ test("two obstacles with one name get distinct labels, matching aria-labels, and
   assert.deepEqual(sent,[["cancelObstaclePickUp","s.r1.aaaaaa1"],["cancelObstaclePickUp","s.r1.bbbbbb2"],["adoptCarriedObstacle","s.r2.cccccc3"]]);
   // Unique names stay plain.
   const plain=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[choices[0],{id:"r3",name:"Drum",scene:"Yard",square:at(2,2)}],gm:false}));
-  assert.match(plain,/<option value="r1">Crate<\/option><option value="r3">Drum<\/option>/);
+  assert.match(plain,/<option value="r1" selected>Crate<\/option><option value="r3">Drum<\/option>/);
 });
 
-test("a refreshed sheet keeps the chosen obstacle while it is still offered",async()=>{
-  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion"},type:"select-one",tagName:"SELECT",options:options.map(value=>({value})),value:options[0],matches:()=>false});return input;};
+test("a refreshed sheet keeps the chosen obstacle, and clears a choice no longer offered instead of sending another",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0],matches:()=>false});return input;};
   const sheet=new BallisticActorSheet();let input=select(["r1","r2"]);
-  sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:()=>null};
+  sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:selector=>selector==='[data-input="obstacleRegion"]'?input:null};
   await sheet._onRender({},{});
   input.value="r2";input.dispatchEvent(new Event("input"));
-  // A refresh renders a new select with the first option chosen.
+  // A refresh renders a new select with the first obstacle chosen.
   input=select(["r1","r2","r3"]);await sheet._onRender({},{});assert.equal(input.value,"r2");
-  // Once it is no longer offered, the refreshed choice stands.
-  input=select(["r1","r3"]);await sheet._onRender({},{});assert.equal(input.value,"r1");
-  input=select(["r1","r2"]);await sheet._onRender({},{});assert.equal(input.value,"r2","the draft returns when it is offered again");
+  // Once it is no longer offered, the choice is cleared, not moved to r1.
+  input=select(["r1","r3"]);await sheet._onRender({},{});assert.equal(input.value,"");
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:""}]]);
+  input=select(["r1","r2"]);await sheet._onRender({},{});assert.equal(input.value,"","a cleared choice stays cleared until the player picks again");
+  // The sheet refuses an empty choice before saving or sending anything.
+  delete sheet._command;
+  const {sheet:named}=namedFixture(),errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
+  try{await named._command("pickUpObstacle",{regionId:""});}finally{globalThis.ui=prior;}
+  assert.deepEqual(errors,["Obstacle: choose an obstacle in reach first; the one chosen is no longer offered."]);assert.deepEqual(named.events??[],[]);
+});
+
+test("the obstacle choice offers an empty option yet selects the first obstacle by default",async()=>{
+  const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
+  const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
+  const html=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[{id:"r1",name:"Crate"},{id:"r2",name:"Drum"}]}));
+  assert.match(html,/<select data-input="obstacleRegion" data-clear-missing><option value="">Choose an obstacle<\/option><option value="r1" selected>Crate<\/option><option value="r2">Drum<\/option><\/select>/);
 });
 
 test("a seated character's sheet names its vehicle's selected or only counter",()=>{

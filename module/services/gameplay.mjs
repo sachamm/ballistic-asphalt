@@ -348,7 +348,11 @@ export function registerGameplay() {
   // Giving a counter another actor, or linking or unlinking it, may move it
   // away from a character whose sheet then can't be found from the token:
   // every sheet is refreshed.
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets("update"===action&&changes&&("actorId" in changes||"actorLink" in changes)?everyone():[token?.actor]));
+  // A recreated carrier (an undone deletion) ends the GM's orphan corrections
+  // on other sheets too.
+  const carrierBack=uuid=>Boolean(game.user?.isGM&&uuid&&Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).some(record=>record?.carrier===uuid||record?.owner===uuid));
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets("update"===action&&changes&&("actorId" in changes||"actorLink" in changes)||"create"===action&&carrierBack(token?.actor?.uuid)?everyone():[token?.actor]));
+  Hooks.on("createActor",actor=>{if(carrierBack(actor?.uuid))refreshObstacleSheets(everyone());});
   Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
   // Deleting a carrier (its actor, an unlinked counter's token or its scene) orphans its
   // stored copy without touching the store or a Region: on the GM's client,

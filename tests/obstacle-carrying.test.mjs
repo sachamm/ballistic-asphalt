@@ -2242,3 +2242,18 @@ test("deleting a stored copy's scene refreshes its surviving carrier on every cl
   assert.deepEqual(fire("updateToken",counter,{actorLink:false}),["Bystander","Carrier"]);
   assert.deepEqual(fire("updateToken",counter,{actorId:q.id}),["Bystander","Carrier"]);
 });
+
+test("a carrier restored after deletion refreshes the GM's sheets, and a resume needs the source Region's own scene",async()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:"Actor.d99",from:{scene:"old",region:"r1"}}});
+  const {fire}=sheetRefresh(p,q);
+  assert.deepEqual(fire("createActor",{uuid:"Actor.d99"}),["Bystander","Carrier"]);
+  assert.deepEqual(fire("createActor",{uuid:"Actor.other"}),[]);
+  assert.deepEqual(fire("createToken",{actor:{uuid:"Actor.d99"}}),["Bystander","Carrier"]);
+  const user=game.user;game.user={...user,isGM:false};
+  try{assert.deepEqual(fire("createActor",{uuid:"Actor.d99"}),[]);}finally{game.user=user;}
+  // A Region with the source's id on another scene doesn't resume the pick-up.
+  const view=sceneId=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:[{id:"r1",name:"Crate"}],entry:{id:"x",name:"Crate"},resume:{id:"r1",name:"Crate",scene:"old"},sceneId}).obstacleCarry.pickUpUnavailable;
+  assert.equal(view("copy"),RESUME_UNAVAILABLE);
+  assert.equal(view("old"),"");
+});

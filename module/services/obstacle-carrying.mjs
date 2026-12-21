@@ -139,7 +139,7 @@ export function carriedStatus(actor,{gm=false}={}) {
 function carriedState(actor,entry,gm) {
   // A pick-up interrupted before its Region was removed: offer to finish it.
   const source=entry?sceneById(entry.from?.scene)?.regions?.get(entry.from?.region):null;
-  if(source)return {entry,resume:{id:source.id,name:source.name||entry.name}};
+  if(source)return {entry,resume:{id:source.id,name:source.name||entry.name,scene:entry.from.scene}};
   if(entry){const placements=entryPlacements(entry,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean));return {entry,placed:placements.length===1&&placementMatches(placements[0],entry)};}
   // The GM can always clear a record with no stored copy behind it.
   return {entry,placed:Boolean(actor.system.carriedObstacle?.id)&&(gm||placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0)};
