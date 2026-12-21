@@ -2,7 +2,7 @@
 import {otherFeedBlocker,portableExtinguisherBlocker,occupiedEncounterVehicle,ignitionBlocker} from "../rules/utility-readiness.mjs";
 
 const sentence=({reason,remedy})=>[reason,remedy].filter(Boolean).join(" ");
-const EMPTY={feeds:{},extinguishers:{},ignition:null};
+const empty=()=>({feeds:{},extinguishers:{},ignition:null});
 
 // Malformed records are reported by the service when a command is sent.
 function quietly(explain) {
@@ -54,11 +54,16 @@ export function ignitionHelp({sheetId,person,state,actors=[],user}) {
   };
 }
 
+// The id of the vehicle the ignition explanations describe, or "".
+export function occupiedVehicleId({person,state,actors=[]}) {
+  return quietly(()=>occupiedEncounterVehicle({person,state,actors}))?.id??"";
+}
+
 // All utility command explanations for one record sheet, under its own key.
 export function utilityCommandHelp({sheetId,document,state,actors=[],user,inspector=true}) {
-  if(!state?.active||!document)return EMPTY;
+  if(!state?.active||!document)return empty();
   const items=document.items?.contents??document.items??[];
-  if(document.type==="vehicle")return {...EMPTY,feeds:inspector?feedSelectHelp({sheetId,items,vehicle:document.system,vehicleUuid:document.uuid,state}):{}};
-  if(document.type==="driver")return {...EMPTY,extinguishers:extinguisherHelp({sheetId,person:document,items,state}),ignition:ignitionHelp({sheetId,person:document,state,actors,user})};
-  return EMPTY;
+  if(document.type==="vehicle")return {...empty(),feeds:inspector?feedSelectHelp({sheetId,items,vehicle:document.system,vehicleUuid:document.uuid,state}):{}};
+  if(document.type==="driver")return {...empty(),extinguishers:extinguisherHelp({sheetId,person:document,items,state}),ignition:ignitionHelp({sheetId,person:document,state,actors,user})};
+  return empty();
 }

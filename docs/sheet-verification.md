@@ -1005,7 +1005,10 @@ The button's `aria-describedby` points at it. Ready buttons get no extra text.
   owns it, and describes targeting that vehicle. It covers an unconscious,
   stunned or busy character, a moving or destroyed vehicle, a seat other than
   the driver's, a vehicle already running or starting, and a missing working
-  power unit or fuel.
+  power unit or fuel. An open character sheet re-renders when an update to
+  that vehicle, one that seats the character, or one of their items changes
+  the ignition explanation, and removes those hooks on close
+  (`tests/utility-help-refresh.test.mjs`).
 
 `module/rules/utility-readiness.mjs` runs the same checks as
 `configureMagazines`/`selectMagazine`, `usePortableExtinguisher` and the

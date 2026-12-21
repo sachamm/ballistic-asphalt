@@ -219,7 +219,8 @@ test("the character sheet context covers extinguishers and the occupied vehicle'
 test("the record sheet links each unavailable utility command to its visible explanation",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/utilityCommandHelp:utilityCommandHelp\(\{sheetId:this\.id,document,state,/);
+  assert.match(sheet,/utilityCommandHelp:this\._utilityHelpView\(state,inspector\),/);
+  assert.match(sheet,/utilityCommandHelp\(\{sheetId:this\.id,document,state,actors:/);
   assert.match(template,/\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\}<p id="\{\{help\.selectHelpId\}\}" class="ba-action-unavailable" data-feed-select-unavailable>Select feed\{\{#unless help\.selectAll\}\} for another magazine\{\{\/unless\}\} unavailable now: \{\{help\.selectUnavailable\}\}<\/p>\{\{\/with\}\}\{\{\/if\}\}<button type="button" data-action="magazine" data-operation="select"/);
   assert.match(template,/aria-label="Select feed for \{\{weaponActionLabel\}\}"\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\} aria-describedby="\{\{help\.selectHelpId\}\}"\{\{\/with\}\}\{\{\/if\}\}>Select feed<\/button>/);
   assert.match(template,/<p id="\{\{help\.useHelpId\}\}" class="ba-action-unavailable" data-extinguisher-unavailable>Use extinguisher on target unavailable now: \{\{help\.useUnavailable\}\}<\/p>\{\{\/with\}\}<button type="button" data-action="usePortableExtinguisher" data-item-id="\{\{id\}\}"\{\{#with \(lookup \.\.\/utilityCommandHelp\.extinguishers id\) as \|help\|\}\} aria-describedby="\{\{help\.useHelpId\}\}"\{\{\/with\}\}>Use extinguisher on target<\/button>/);
