@@ -197,6 +197,8 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
       });
       if(!readEncounter().hitProgress?.[id])throw new Error("the hold did not read back");
       error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}), so the hit is held for the GM.`;
+      // The hold's own note is the hit's one note.
+      error.held=true;
     } catch(holdError){error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}) nor the hit held (${holdError.message}); the retry stops for the GM if that change is found saved.`;}
   }
 }
@@ -208,8 +210,15 @@ export async function holdConflictedHit(state,actor,key) {
   if(raw===undefined)return;
   // Checked in full, so an incomplete entry never clears the hit's records.
   if(!plain(raw)||Object.keys(raw).some(field=>!["actor","key","part","status","marker","attempt"].includes(field))||raw.actor!==actor.uuid||raw.key!==key||raw.part!=="conflict"||raw.status!=="written"||!plain(raw.marker)||Object.keys(raw.marker).length!==1||raw.marker.key!==key)throw malformedRecord(actor);
-  const note=(state.reconcile??[]).find(entry=>entry?.id===`conflict:${key}`);
+  const noteId=`conflict:${key}`,note=(state.reconcile??[]).find(entry=>entry?.id===noteId);
   if(note)throw Object.assign(new Error(`${note.text}. Nothing was applied.`),{held:true});
+  // Released only by the GM's recorded acknowledgment; a note lost without one
+  // is saved again and the hit stays held.
+  if(!holdAcknowledged(state,noteId)) {
+    const text=`${actor.name}: hit ${key} is held because a refused write's mark could not be withdrawn; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
+    await saveNoteForGM(state,noteId,text,key);
+    throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
+  }
   const all=records(state,actor),prefix=`${actor.uuid}|${key}|`;
   for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];
   state.hitProgress=all;
@@ -217,6 +226,8 @@ export async function holdConflictedHit(state,actor,key) {
   try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
   if(Object.keys(readEncounter().hitProgress??{}).some(entry=>entry.startsWith(prefix)))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
+// Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
+export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);
 // Whether this hit has a record for part, whatever its contents.
 export const hasRecord=(state,actor,key,part)=>records(state,actor)[recordId(actor,key,part)]!==undefined;
 // Withdraws a plan the retry finds stale before any of its change was saved.
@@ -251,7 +262,9 @@ function legacyHit(state,key) {
 export async function holdLegacyHit(state,actor,key,hit) {
   if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
-  if(state.legacyHold===key&&!open)return;
+  // Released only by the GM's recorded acknowledgment, never by a missing note
+  // (one dropped by a partial write is saved again).
+  if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
   const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
   if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text,key);}
   throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});

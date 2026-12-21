@@ -1844,12 +1844,14 @@ withdrawn and the hit recomputed. A hit that changes nothing, such as a turret
 hit on bare armor, is confirmed by its record. Only a GM encounter record's
 written mark ends these checks; an actor flag's never does. While one hit's
 write on an actor is unconfirmed, a new hit on it waits. If another write
-changes the vehicle (armor, fire effects, items and their identities, doors or
-crew) while the plan saves, or a recorded item is gone, the plan is withdrawn
+changes the vehicle (armor, fire effects, items and their identities, doors,
+crew, or the people aboard and their protective gear) while the plan saves, or a recorded item is gone, the plan is withdrawn
 before any write and the retry recomputes the hit. If that withdrawal (or an
 item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
-acknowledged it, the hit's records are cleared and it applies in full. If even
+acknowledged it, the hit's records are cleared and it applies in full. A hold
+(this one or an upgrade hold) is released only by the GM's recorded
+acknowledgment; a note lost without one is saved again. If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
@@ -1888,7 +1890,7 @@ is a separate follow-up change.) A light or tire head keeps its flag marker
 and is not held. Any error that stops a queued hit (including malformed progress or a malformed
 hold record) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
-with its records; any part already applied stays.
+with its records (replacing a malformed progress store, so later hits run); any part already applied stays.
 Not covered: sidecar hits and direct GM damage commands, which keep no record.
 Known limit, fixed in a follow-up change: a malformed resolved-hit counter
 stops every queued hit until it is repaired.

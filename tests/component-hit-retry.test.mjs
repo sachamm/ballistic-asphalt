@@ -1143,3 +1143,62 @@ test("an incomplete conflict entry beside a written armor record never clears it
     assert.equal(b.system.armor.top.value,17);assert.ok(saved.hitProgress[recordId(b,key,"armor")],"the written record stays");
   }
 });
+
+test("a conflict hold whose note a partial write dropped stays held until the GM acknowledges it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  assert.equal(saved.reconcile.filter(note=>note.hit===`${saved.id}:0`).length,1,"one note for the hit");
+  saved.reconcile=[];
+  await assert.rejects(command("next"),/is held because a refused write's mark could not be withdrawn/);
+  assert.equal(b.system.armor.top.value,17);assert.ok(conflictNote(),"the note is saved again");
+  await execute({action:"acknowledgeReconciliation",payload:{id:conflictNote().id}},gm);
+  await command("next");
+  assert.equal(b.system.armor.top.value,14);assert.equal(saved.pending.length,0);
+});
+
+test("a legacy hold whose note a partial write dropped stays held until the GM acknowledges it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await migrateLegacyHitCutoff();
+  const held=/was queued before an upgrade and may be partly applied/;
+  await assert.rejects(command("next"),held);
+  saved.reconcile=[];
+  await assert.rejects(command("next"),held);
+  assert.equal(b.system.armor.top.value,20);assert.equal(saved.reconcile.length,1,"the note is saved again");
+  await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm);
+  await command("next");
+  assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
+});
+
+test("discarding a hit stopped by a null progress container repairs it, so the next hit resolves",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));queue(turretHit(b));const key=`${saved.id}:0`;
+  saved.hitProgress=null;
+  await assert.rejects(command("next"),MALFORMED("Target car"));
+  await execute({action:"discardPendingHit",payload:{key}},gm);
+  await command("next");
+  assert.equal(b.system.armor.top.value,17,"only the second hit applies");assert.equal(saved.pending.length,0);
+});
+
+test("a crew member removed while the injuries' start saves stops the hit without marking them done",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  afterSave(value=>entries(value).some(entry=>entry.steps?.includes("start:injuries")),()=>{game.actors.splice(game.actors.indexOf(p),1);});
+  await assert.rejects(command("next"),new RegExp(`crew member ${p.id} this hit injures \\(\\d+ damage\\) no longer exists`));
+  assert.ok(!stepsSaved(b).includes("done:injuries"));assert.equal(saved.pending.length,1);
+});
+
+for(const when of ["while the plan saves","between attempts"])test(`a crew member's protective gear changed ${when} withdraws the untouched plan`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const gear=()=>{p.system.bodyArmor={value:4,max:4};};
+  if(when==="while the plan saves") {
+    afterSave(PLANNED,gear);
+    await assert.rejects(command("next"),/changed while this hit's damage was being recorded; nothing was applied/);
+  } else {
+    const original=b.update.bind(b);let armed=true;
+    b.update=async update=>{if(armed&&"system.armor.front.value" in update){armed=false;throw new Error("socket lost");}return original(update);};
+    await assert.rejects(command("next"),/socket lost/);gear();
+  }
+  assert.equal(b.system.armor.front.value,20);const stale=markerOf(b,"armor").seen;
+  await command("next");
+  assert.equal(b.system.armor.front.value,0);assert.equal(saved.pending.length,0);
+  assert.notEqual(markerOf(b,"armor").seen,stale,"the hit was planned again against the changed gear");
+});

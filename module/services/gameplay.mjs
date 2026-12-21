@@ -770,7 +770,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   const data = actor.system;
   // The vehicle as this damage reads it, before any roll, so a keyed hit
   // never plans over a change (such as a door closing) made while it rolls.
-  const seen=stepState([actor]);
+  const seen=vehicleState(actor);
   const open=amount>0&&Boolean(data.doors?.[side])&&!hit.collision,doorRoll=open&&!hit.burst?await roll("1d6"):null;
   const exposure=openDoorDamage(amount,{open,area:hit.burst,dice:doorRoll?.total??6});
   const armor = penetrateArmor({amount:exposure.armor,plastic: data.armor[side].value,metal: data.armor[side].metal,laser: hit.laser,reflective: data.design.armorType.startsWith("reflective"),collision: hit.collision,dice: hit.dice ?? [],burst: hit.burst});
@@ -869,6 +869,9 @@ async function damageTireIndex(actor, index, hit, state, key) {
 // Items by identity and type too, so one replaced by an identical item is a change.
 const stepState=documents=>JSON.stringify(documents.map(document=>[document?.system,[...(document?.items??[])].map(item=>[item.id,item.type,item.system])]));
 // A short digest of a snapshot, kept with a plan so a retry can tell whether it is stale.
+// A vehicle hit's snapshot: the vehicle, its items, and the people aboard with
+// their equipment, whose protection the penetration uses.
+const vehicleState=actor=>stepState([actor,...ruleDocuments(actor).filter(document=>document?.documentName==="Actor"&&document!==actor)]);
 const digest=text=>{let hash=0x811c9dc5;for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,0x01000193)>>>0;}return hash.toString(16).padStart(8,"0");};
 async function hitStep(state,actor,key,step,label,run,watched=[]) {
   if(!key)return await run();
@@ -944,11 +947,11 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const marker=markerKey&&{key:markerKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceArmor(actor,side),to:{plastic:armor.plastic,metal:armor.metal},items:itemRecords,fire,seen:digest(seen),...(hit.turret?{}:{far:farRecord,crew})};
   // A keyed hit's record is saved before its writes and marked written once
   // the armor, fire and item writes all read back (component-hits.mjs).
-  if(marker&&stepState([actor])!==seen)throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
+  if(marker&&vehicleState(actor)!==seen)throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
   // Any change to the vehicle while the plan saves (armor, fire, items, doors,
   // crew) withdraws it, and the retry recomputes the hit.
   // Every recorded item must still be there before the first write.
-  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>stepState([actor])===seen&&isHitItems(actor,{turret:Boolean(hit.turret),present:true})(itemRecords));
+  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>vehicleState(actor)===seen&&isHitItems(actor,{turret:Boolean(hit.turret),present:true})(itemRecords));
   // A keyed write that throws is read back: one that saved anyway is confirmed
   // now, since a retry would hold a saved change it never confirmed.
   let writeError=null;
@@ -1059,6 +1062,9 @@ async function injureCrew(actor,hit,state,key,crew) {
     const reports=[];
     for(const {id,received,kit,vest} of crew) {
       const person=game.actors.get(id);
+      // A keyed batch never skips a recorded person: a throw here leaves the
+      // step for the GM unless nothing changed.
+      if(!person&&key)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
       if(person)reports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
     return reports;
@@ -1118,7 +1124,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   // Nothing of an unconfirmed plan is saved and no item write was issued: if
   // the vehicle changed since the plan was made (a refused plan whose
   // withdrawal was lost), it is withdrawn and the hit recomputed.
-  if(!confirmed.written&&recorded.seen!==undefined&&recorded.seen!==digest(stepState([actor]))){
+  if(!confirmed.written&&recorded.seen!==undefined&&recorded.seen!==digest(vehicleState(actor))){
     await withdrawPlan(state,actor,key,"armor");
     return null;
   }
@@ -1303,6 +1309,9 @@ async function discardPendingHit(user,payload={}) {
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift(),target=await fromUuid(hit.actorUuid);
   state.resolvedHits=(state.resolvedHits??0)+1;
+  // A malformed progress container holds no readable record; the GM's discard
+  // replaces it, so the hits after this one are not all blocked.
+  if(state.hitProgress!==undefined&&!plain(state.hitProgress))state.hitProgress={};
   settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key);
   await saveEncounter(state);
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
@@ -1312,6 +1321,9 @@ async function acknowledgeReconciliation(user,payload={}) {
   const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
   if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
   state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
+  // A hold is released by this recorded acknowledgment, never by a missing note.
+  const held=notes.filter(note=>!state.reconcile.includes(note)&&/^(conflict|legacy):/.test(note?.id??"")).map(note=>note.id);
+  if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
