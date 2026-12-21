@@ -94,7 +94,8 @@ export async function damageSearchlight(actor,hit,key,state) {
   const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
   if(result.absorbed) {
-    if(key&&!recorded)await planHit(state,actor,key,"light",{key,light:light.id,from:{durability:light.system.durability.value},to:{durability:result.value}});
+    const before=light.system.durability.value;
+    if(key&&!recorded)await planHit(state,actor,key,"light",{key,light:light.id,from:{durability:before},to:{durability:result.value}},()=>actor.items.get(light.id)?.system.durability.value===before);
     try {await light.update({"system.durability.value":result.value});}
     catch(error) {failure=error;}
     // The write changes the DP, so the saved DP alone confirms it (the shared rule).

@@ -1743,21 +1743,32 @@ computed again. Any other value, such as a hook's adjustment, stops the hit
 for GM review without overwriting it. Once the GM sets the before or the after
 value, the hit can go on. While one hit's damage write on an actor is
 unconfirmed, a new hit on that actor waits, so hits on one component apply in
-order. Turret weapon values are checked again after each armor write, first or
+order. If another write changes the values a plan records as "before" while
+the plan saves, the plan is withdrawn and nothing is written; the retry
+recomputes the hit. A tire write sets only the struck tire, leaving the others
+as they stand. A wheelguard's record is found by the hit, so a guard removed or
+moved since still counts its confirmed interception (an unconfirmed one goes to
+the GM). Turret weapon values are checked again after each armor write, first or
 retry, so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. A malformed record, one filed under another actor, key or component, or
 one whose after values would raise a value or clear a loss flag, stops the hit
 before any effect.
 
 Each follow-up step (an injury, the damage hazard, a tire loss's crash or
-hazards) is marked started, then done; a retry runs only steps not done, with
-the recorded dice. The damage hazard is done only when its handling and crash
-read back as the check set them. A step that threw reruns only if read-back
-shows it changed nothing; otherwise it is not repeated and the report asks the
-GM to reconcile it. The records are cleared once the hit leaves the queue.
-Upgrade: a marker an earlier version saved in a light's, wheelguard's or
-vehicle's flags (`componentHit`) for a hit still pending is read as written
-until that hit settles. Limitations: a direct GM damage command keeps no
+hazards) is marked started, then done; a retry runs only steps not done, and
+injuries use their recorded interception dice. A damage or tire-loss hazard is
+done only when its handling and crash read back as the check set them, and a
+wheel-loss crash only when its crash reads back. A step that threw reruns only
+if read-back shows it changed nothing (its new roll replaces one that applied
+nothing); otherwise it is not repeated and the report asks the GM to reconcile
+it. A steps record must name its actor and hit and list each start before its
+done; any other stops the hit before any effect. The records are cleared once
+the hit leaves the queue. Upgrade: an encounter started before this change
+(without the encounter's `hitRecords` mark) still reads a marker an earlier
+version saved in a light's, wheelguard's or vehicle's flags (`componentHit`)
+for a pending hit, reconciled field by field as that version did; a turret
+marker carrying crew or a far face is malformed. New encounters ignore such
+flags. Limitations: a direct GM damage command keeps no
 record.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
