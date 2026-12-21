@@ -397,10 +397,11 @@ and the service `module/services/debris-production.mjs`:
   a Region recording another source is never taken for it; Foundry also
   refuses a second Region with the same id) instead of creating it again. The Region found is checked like a fresh read-back (record,
   polygon, elevation including its inclusive top, and level); one that does
-  not match is reported for the GM to fix. Each phase end reads every
-  scene's Regions once, one at a time (the scene recorded for each counter at
-  the phase start and the counters' current scenes included), and indexes this
-  phase's produced Regions by source. If the retry calls for another kind or
+  not match is reported for the GM to fix. Each phase end goes through every
+  scene's Regions once (the scene recorded for each counter at the phase
+  start and the counters' current scenes included), but reads in full only
+  candidates: a Region with one of this phase end's derived ids, or whose
+  flags name one of its sources. It indexes them by source. If the retry calls for another kind or
   side (more damage since), the report asks the GM to change it. A retry whose
   damage no longer produces anything (lowered or restored after the failed
   save) reports the Region to remove. When a Region may exist but could not be
@@ -413,14 +414,17 @@ and the service `module/services/debris-production.mjs`:
   so the retry places another; the GM removes it.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated), once per
-  vehicle per encounter: a wreck that rolls another explosion adds no more
-  (`exploded` records each vehicle once its explosion has destroyed it, so
-  an attempt interrupted before then does not hide a later explosion). The reminder is saved
-  in the encounter (`explosionReminders`) when the explosion is rolled, before it changes anything, repeated by every attempt
-  at that phase end, and cleared in the same save that advances the phase, so
-  a failed save does not lose it. Limit: like the rest of the end-of-turn fire
-  step, a retried phase end rolls fire again; an explosion whose effects were
-  interrupted is not re-applied, but its reminder still stands.
+  vehicle per encounter. When a vehicle's first explosion is rolled, a
+  pending note (`explosionPending`) is saved before its effects. Once the
+  vehicle update has saved it as destroyed, the note becomes the five-counter
+  reminder (`explosionReminders`) and `exploded` records the vehicle, so a
+  wreck that rolls another explosion adds no more. Every attempt at that phase
+  end repeats both kinds of note, and they are cleared in the save that
+  advances the phase. If the effects were interrupted and the retry rolls no
+  explosion, the report says a possible incomplete explosion needs checking
+  instead of asking for counters. Limit: like the rest of the end-of-turn fire
+  step, a retried phase end rolls fire again, and interrupted effects are not
+  resumed.
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor and

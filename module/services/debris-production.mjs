@@ -96,14 +96,18 @@ const readFailure=error=>error?.message||String(error??"")||"unknown error";
 
 // The Regions this phase end's sources produced, found by derived id or by
 // their source flag, with their saved data and scene; and the first read
-// problem, if any. Regions are read one at a time, so one unreadable Region
-// does not hide the others.
+// problem, if any. Only candidates are serialized: a Region with one of the
+// derived ids, or whose document flags (read without serializing it) name
+// one of the sources. One unreadable Region does not hide the others, and an
+// unrelated one is never read.
 function phaseRegions(scenes,sources) {
   const ids=new Map(sources.map(source=>[producedRegionId(source),source])),wanted=new Set(sources),found=new Map();let problem=null;
+  const flagSource=region=>{try{return (region.flags??region._source?.flags)?.[ID]?.producedBy?.source;}catch{return undefined;}};
   for(const scene of scenes) {
     let regions;
     try{regions=scene.regions.contents;}catch(error){problem??=readFailure(error);continue;}
     for(const region of regions) {
+      if(!ids.has(region?.id)&&!wanted.has(flagSource(region)))continue;
       let data;
       try{data=region.toObject(true);}catch(error){problem??=readFailure(error);continue;}
       // The source record decides; the derived id only finds a Region whose
@@ -189,3 +193,6 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
 // Classic p. 22: an exploding car scatters five random debris counters.
 // Dropping them from a foot above the table is left to the GM.
 export const explosionDebrisNote=name=>`${name} exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region`;
+// An explosion rolled by an earlier attempt at this phase end whose effects
+// were not confirmed (the vehicle was not saved as destroyed).
+export const incompleteExplosionNote=name=>`Possible incomplete explosion: an earlier attempt at this phase end rolled an explosion for ${name}, but its effects were not confirmed; check this vehicle (destroyed, components and occupants) and whether to drop five debris counters`;

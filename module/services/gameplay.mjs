@@ -64,7 +64,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
-import {produceDebris,damageBaselines,explosionDebrisNote} from "./debris-production.mjs";
+import {produceDebris,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
@@ -1170,12 +1170,14 @@ async function advancePhase(user,payload) {
     // The five-counter reminder is saved before the explosion changes
     // anything, so a retried phase end that does not explode again still gives
     // it; it is cleared in the save that advances the phase.
-    // Only a vehicle's first explosion in the encounter: `exploded` is set
-    // once the explosion has destroyed it (below), so a wreck that rolls
-    // another adds no counters, while an attempt interrupted before that does
-    // not hide a later explosion. Reminders are keyed by vehicle, so a retry
-    // never repeats one.
-    if(fire.exploded&&!state.exploded?.[actor.uuid]){state.explosionReminders={...(state.explosionReminders??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
+    // A vehicle's first explosion in the encounter is recorded in two steps.
+    // Before its effects, a pending note is saved, so an attempt interrupted
+    // part-way still tells the GM to check the vehicle. Once the update has
+    // marked it destroyed (below), the note becomes the five-counter reminder
+    // and `exploded` keeps a wreck that rolls another explosion from adding
+    // more. Both are keyed by vehicle, so a retry never repeats one.
+    const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid];
+    if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
@@ -1191,7 +1193,11 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
-    if(fire.exploded&&actor.system.destroyed)state.exploded={...(state.exploded??{}),[actor.uuid]:true};
+    if(newExplosion&&actor.system.destroyed===true) {
+      const {[actor.uuid]:_done,...pending}=state.explosionPending??{};
+      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[actor.uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[actor.uuid]:actor.name}});
+      await saveEncounter(state);
+    }
     summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
@@ -1212,9 +1218,9 @@ async function advancePhase(user,payload) {
     state.detachedSidecars=remainingSidecars;
   }
   // Debris and obstacles from this phase's damage (Classic pp. 22-23).
-  summaries.push(...Object.values(state.explosionReminders??{}).map(explosionDebrisNote));
+  summaries.push(...Object.values(state.explosionReminders??{}).map(explosionDebrisNote),...Object.values(state.explosionPending??{}).map(incompleteExplosionNote));
   summaries.push(...await produceDebris(state,{scenes:()=>game.scenes?.contents??[],counter:encounterCounter,tokenPose,participants:(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean)}));
-  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{}});
+  Object.assign(state,nextPhase(state),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));

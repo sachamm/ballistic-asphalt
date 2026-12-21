@@ -147,9 +147,12 @@ test("a retry that now calls for an obstacle, or a scene that cannot be read, is
   assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris in front of it; change it to an obstacle in front of it by hand/);
   assert.equal(produced().length,1);
   await b.update({"system.armor.rear.value":8});
+  // An earlier phase's Region is not a candidate, so even unreadable it is
+  // never read and does not block this phase's counter.
   const [region]=produced();region.toObject=()=>{throw new Error("unreadable Region");};
-  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(unreadable Region\); check them and place debris behind it by hand if it is missing/);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed behind it/);
   assert.equal(saved.phase,3);
+  assert.equal(scene.regions.length,2);
 });
 
 test("a retry whose damage now points at another side asks the GM to move the Region",async()=>{
@@ -409,7 +412,7 @@ test("a failed reminder save stops the phase end before the explosion changes an
   for(let phase=1;phase<5;phase++)await command("next");
   const Fixed=globalThis.Roll,set=game.settings.set;
   globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
-  game.settings.set=async function(...args){if(args[1]==="encounter"&&args[2]?.explosionReminders?.[b.uuid])throw new Error("lost reminder save");return set.apply(this,args);};
+  game.settings.set=async function(...args){if(args[1]==="encounter"&&args[2]?.explosionPending?.[b.uuid])throw new Error("lost reminder save");return set.apply(this,args);};
   try{await assert.rejects(command("next"),/lost reminder save/);}
   finally{globalThis.Roll=Fixed;game.settings.set=set;}
   assert.equal(bGun.system.durability.value,3,"the explosion has not destroyed anything yet");
@@ -427,13 +430,45 @@ test("the first placement uses the counter's own scene, even while the GM views 
 });
 
 test("a read failure with no message still blocks placement",async()=>{
-  const {fire}=await duel();
+  const {b,fire}=await duel();
   await fire("4d6");
-  scene.regions.unshift({id:"junk",toObject(){throw new Error("");}});
+  // A Region with this phase's derived id is a candidate, so it is read.
+  scene.regions.unshift({id:producedRegionId(`${saved.id}:1:1:${b.uuid}`),toObject(){throw new Error("");}});
   const report=await command("next");
   assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(Error\)/);
   assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(Error\)/);
   assert.equal(scene.regions.length,1,"only the unreadable Region; nothing was created");
+});
+
+test("an unrelated unreadable Region is not read and does not block a counter",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  let reads=0;scene.regions.unshift({id:"junk",toObject(){reads++;throw new Error("bad");}});
+  const report=await command("next");
+  assert.match(report,/B produced debris \(12 damage this phase\), placed in front of it/);
+  assert.doesNotMatch(report,/could not/);
+  assert.equal(reads,0);
+});
+
+test("an explosion whose vehicle update fails leaves a check-this-vehicle note, not the five-counter instruction",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,update=b.update;let failed=false;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  b.update=async function(data){if(!failed&&data["system.destroyed"]===true){failed=true;throw new Error("lost wreck update");}return update.call(this,data);};
+  try{await assert.rejects(command("next"),/lost wreck update/);}
+  finally{b.update=update;globalThis.Roll=Fixed;}
+  assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
+  assert.deepEqual({...(saved.explosionReminders??{})},{});
+  // The retry rolls no explosion.
+  const report=await command("next");
+  assert.match(report,/Possible incomplete explosion: an earlier attempt at this phase end rolled an explosion for B, but its effects were not confirmed; check this vehicle/);
+  assert.doesNotMatch(report,/B exploded: drop five/);
+  assert.deepEqual({...saved.explosionPending},{});
+  assert.equal(saved.turn,2);
 });
 
 test("one explosion gives exactly one instruction across two turn ends, even if the wreck rolls another",async()=>{
