@@ -1750,7 +1750,13 @@ struck tire, from its value after any wheelguard interception, leaving the
 others as they stand. A wheelguard's record is found by the hit, so a guard
 removed or moved since still counts its confirmed interception (an unconfirmed
 one goes to the GM), and a guard that moves while its plan saves withdraws
-the plan. A light removed after its damage was confirmed lets the hit finish,
+the plan. An item write is marked
+issued before it is sent: an item already at this hit's result before then was
+set by another write, and the GM reconciles it. An unconfirmed tire write
+completes only on the tire it struck, identified by its corner. A completed
+record is checked for shape only, so a remounted or removed item does not
+block it; the live vehicle is checked only for writes and injuries still
+outstanding. A light removed after its damage was confirmed lets the hit finish,
 and a hit on a light with nothing left to absorb is recorded as done. Turret weapon values are checked again after each armor write, first or
 retry, so a change made meanwhile (or a weapon removed) is kept and stops the
 hit. A malformed record, one filed under another actor, key or component, or
@@ -1767,15 +1773,16 @@ nothing); otherwise it is not repeated and the GM reconciles it. The
 write that takes the settled hit out of its queue also stores a reconciliation
 note for each such step in the encounter; every phase-advance report repeats
 it until the GM acknowledges it (an Acknowledge button on a vehicle or driver
-sheet). An open note never blocks play. A steps record must name its actor and hit and list each start before its
+sheet). An open note never blocks play; ending the encounter reports it. A steps record must name its actor and hit and list each start before its
 done; any other stops the hit before any effect. The records are cleared once
 the hit leaves the queue. Upgrade: in an encounter started before this change
-(without the encounter's `hitRecords` mark), the first phase advance saves which
-hit was at the queue's head, the only one the earlier version could have left
-interrupted; only that hit still reads a marker an earlier
+(without the encounter's `hitRecords` mark), a GM's client saves on load which
+hit is at the queue's head, the only one the earlier version could have left
+interrupted, before any new hit is accepted; only that hit still reads a marker an earlier
 version saved in a light's, wheelguard's or vehicle's flags (`componentHit`),
 reconciled field by field as that version did, then copied into the encounter
-so the flag is not read again. A turret marker carrying crew or a far face is
+so the flag is not read again. Since an owner can edit flags, a hit completed
+from one also leaves a reconciliation note for the GM. A turret marker carrying crew or a far face is
 malformed. Other hits and new encounters ignore such flags. Sidecar hits, part
 of the cycle path, are not yet covered. Limitations: a direct GM damage command keeps no
 record.

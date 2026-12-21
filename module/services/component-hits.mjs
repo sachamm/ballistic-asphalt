@@ -109,13 +109,18 @@ export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,a
 export async function markWritten(state,actor,key,part,recorded=null) {
   const id=recordId(actor,key,part);
   let entry=records(state,actor)[id];
-  if(!entry&&recorded?.legacy){const {written,legacy,...marker}=recorded;entry={actor:actor.uuid,key,part,marker};}
+  if(!entry&&recorded?.legacy) {
+    const {written,legacy,...marker}=recorded;entry={actor:actor.uuid,key,part,marker};
+    // A flag marker cannot be authenticated (an owner can edit it): the GM checks it.
+    const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[],id=`${actor.uuid}|${key}|legacy:${part}`;
+    if(!notes.some(note=>note?.id===id))notes.push({id,text:`${actor.name}: hit ${key} was completed from a progress marker an earlier version saved in owner-editable flags; check that its damage is right`});
+  }
   if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
 }
 // An encounter started before hit records moved to the encounter (no
 // hitRecords mark) reads flag markers only for the hit at the queue's head
-// when this version first advanced its phase: legacyHitsBefore counts the
-// hits up to it, saved once. Returns whether it was newly set (and needs saving).
+// when a GM first loaded this version (before it accepts any new hit):
+// legacyHitsBefore counts the hits up to it, saved once. Returns whether it was newly set (and needs saving).
 export function legacyHitCutoff(state) {
   if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
   // The earlier version stopped at the first failing hit, so only the queue
@@ -197,8 +202,20 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
   await writeSteps(state,actor,key,[...stepsOf(state,actor,key),`done:${step}`],`${step} done`);
   return {status:"ran",value};
 }
+// A write marked issued before it is sent (start) and done once confirmed:
+// a value already at its recorded result with no write issued was set by
+// another write, not this hit.
+export const stepIssued=(state,actor,key,step)=>stepsOf(state,actor,key).includes(`start:${step}`);
+export async function issueStep(state,actor,key,step) {
+  const steps=stepsOf(state,actor,key);
+  if(!steps.includes(`start:${step}`))await writeSteps(state,actor,key,[...steps,`start:${step}`],`${step} issued`);
+}
+export async function finishStep(state,actor,key,step) {
+  const steps=stepsOf(state,actor,key);
+  if(!steps.includes(`done:${step}`))await writeSteps(state,actor,key,[...steps,`done:${step}`],`${step} done`);
+}
 export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
-const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slice(7))?.name??"a crew member"}'s injury`:step==="hazard"?"the damage hazard":step==="tireCrash"?"the wheel-loss crash":step.startsWith("tireHazard:")?"a tire-loss hazard":step;
+const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slice(7))?.name??"a crew member"}'s injury`:step==="hazard"?"the damage hazard":step==="tireCrash"?"the wheel-loss crash":step.startsWith("tireHazard:")?"a tire-loss hazard":step==="items"?"the item damage write":step;
 // Takes a settled hit's records out of the encounter. A step left started but
 // not done becomes a GM reconciliation note (state.reconcile), shown with
 // every phase advance until the GM acknowledges it. Changes the state only:
@@ -228,9 +245,11 @@ export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classC
 export const isTurretItems=actor=>isHitItems(actor,{turret:true});
 // Any keyed armor hit's item records: as for a turret hit, but any installed
 // item, and an airfoil may also record its cumulative impact damage.
-export const isHitItems=(actor,{turret=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
+// live=false checks the records' shape only (a completed record's items may
+// since have been removed or remounted).
+export const isHitItems=(actor,{turret=false,live=true}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   if(!plain(entry)||!isText(entry.id))return false;
-  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
+  const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
   return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });

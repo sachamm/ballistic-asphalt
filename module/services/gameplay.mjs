@@ -38,7 +38,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {planHit,markWritten,runHitStep,stepNote,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,issueStep,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -794,7 +794,9 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   // never recomputes the damage, and replays the recorded tire-loss events.
   const flag=value=>typeof value==="boolean",record=value=>plain(value)&&Object.keys(value).every(field=>TIRE_FIELDS.includes(field))&&isCount(value.durability)&&flag(value.wheelLost)&&flag(value.missing)&&Number.isSafeInteger(value.handlingClass)&&(!Object.hasOwn(value,"handling")||Number.isSafeInteger(value.handling));
   const recorded=key?hitMarker(state,actor,key,"tire",{tire:tire=>tire===tireIndex,from:record,to:record,amount:isCount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"]),actor):null;
-  if(recorded&&!sameFields(recorded.from,recorded.to))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if(recorded&&(!sameFields(recorded.from,recorded.to)||(!recorded.legacy&&!recorded.written&&!isText(recorded.corner))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // An unconfirmed write completes only on the tire it struck, by its corner.
+  if(recorded&&!recorded.written&&!recorded.legacy&&actor.system.tires[tireIndex]?.corner!==recorded.corner)throw new Error(`${actor.name}: tire ${tireIndex+1} is no longer the tire this hit struck (${recorded.corner}); nothing more was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0,replay=null;
   if(recorded) {
     const missing=recordedMissing(tireState(actor,tireIndex,recorded),recorded,`${actor.name}: tire ${tireIndex+1} ${Object.keys(recorded.to).join("/")}`);
@@ -831,7 +833,7 @@ function tireState(actor,index,marker) {
 }
 function tireMarker(actor,tires,index,result,progress) {
   const fields=tire=>({durability:tire.value,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)});
-  return {...progress,
+  return {...progress,corner:actor.system.tires[index].corner,
     from:{...fields(actor.system.tires[index]),handlingClass:actor.system.handlingClass,...(result.handlingLost?{handling:actor.system.handling}:{})},
     to:{...fields(tires[index]),handlingClass:actor.system.handlingClass+result.classChange,...(result.handlingLost?{handling:-6}:{})}};
 }
@@ -925,9 +927,10 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   if(marker)confirmFire(actor,marker);
   // A keyed hit checks its items again after the armor write, whose hooks may change them.
-  const itemWrites=marker?markedItemWrites(actor,itemRecords,hit.turret):itemRecords.map(record=>itemWrite(record));
+  const itemWrites=marker?markedItemWrites(actor,itemRecords,hit.turret,false):itemRecords.map(record=>itemWrite(record));
+  if(marker&&itemWrites.length)await issueStep(state,actor,markerKey,"items");
   if (itemWrites.length) await actor.updateEmbeddedDocuments("Item",itemWrites);
-  if(marker){confirmItemDamage(actor,itemRecords,hit.turret);await markWritten(state,actor,markerKey,"armor");}
+  if(marker){confirmItemDamage(actor,itemRecords,hit.turret);if(itemWrites.length)await finishStep(state,actor,markerKey,"items");await markWritten(state,actor,markerKey,"armor");}
   // Crew injuries follow the recorded armor damage, so a failed armor write
   // never leaves them applied; a keyed hit tracks each one as a step.
   const injuryReports=await injureCrew(actor,hit,state,marker?markerKey:null,crew);
@@ -957,12 +960,16 @@ const faceArmor=(actor,side)=>({plastic:actor.system.armor[side].value,metal:act
 const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapon damage"]:["a component","components","component damage"];
 // The writes completing each recorded item's missing fields. An item no
 // longer installed, or one whose value conflicts, stops the hit before any write.
-function markedItemWrites(actor,records,turret=true) {
+// Before this hit's item write was issued, every field must still be at its
+// value before the hit: one already at the recorded result was set by another
+// write, so the GM reconciles it rather than this hit's damage being lost.
+function markedItemWrites(actor,records,turret=true,issued=true) {
   const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
   if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?one:many} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   return records.flatMap(record=>{
     const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
     if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
+    if(!issued&&missing.length<Object.keys(record.to).filter(field=>record.to[field]!==record.from[field]).length)throw new Error(`${actor.name}: ${item.name} was changed by another write before this hit's damage was written; nothing more was applied. The hit stays pending for GM review.`);
     return missing.length?[itemWrite(record,missing)]:[];
   });
 }
@@ -1029,20 +1036,26 @@ async function resumeArmorHit(actor,hit,state,key) {
   const extra=turret?{}:{
     far:value=>value===null||(plain(value)&&Object.keys(value).length===3&&face(value.side)&&armor(value.from)&&armor(value.to)&&lowers(value)),
     // Each injured person must be this vehicle's crew, injured by at most what penetrated.
-    crew:value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>plain(entry)&&isText(entry.id)&&actor.system.crew.some(member=>member.actorId===entry.id)&&isCount(entry.received)&&[entry.kit,entry.vest].every(die=>die===null||(Number.isSafeInteger(die)&&die>=1&&die<=6)))
+    crew:value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.received)&&[entry.kit,entry.vest].every(die=>die===null||(Number.isSafeInteger(die)&&die>=1&&die<=6)))
   };
   // A turret hit in an encounter started before records moved to the
   // encounter may carry a marker in the actor's flags (hitMarker); it never
   // carries crew or a far face.
-  const recorded=hitMarker(state,actor,key,"armor",{side:side=>turret?side===hit.side:face(side),amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:turret?isTurretItems(actor):isHitItems(actor),fire:isFireEffect(key),...extra},raw=>lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side&&(raw.crew??[]).every(entry=>entry.received<=raw.remaining)&&!(turret&&("crew" in raw||"far" in raw)),turret?actor:null);
+  const recorded=hitMarker(state,actor,key,"armor",{side:side=>turret?side===hit.side:face(side),amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isHitItems(actor,{turret,live:false}),fire:isFireEffect(key),...extra},raw=>lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side&&(raw.crew??[]).every(entry=>entry.received<=raw.remaining)&&!(turret&&("crew" in raw||"far" in raw)),turret?actor:null);
   if(!recorded)return null;
+  // The live target is checked only for what is still outstanding: items not
+  // yet written, and injuries not yet applied, each to this vehicle's crew.
+  const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
+  if(!recorded.written&&!isHitItems(actor,{turret})(recorded.items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  const pendingInjuries=(recorded.crew??[]).filter(entry=>!stepIssued(state,actor,key,`injury:${entry.id}`));
+  if(!pendingInjuries.every(entry=>actor.system.crew.some(member=>member.actorId===entry.id)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`);
   const far=recorded.far??null,missingFar=far?recordedMissing(faceArmor(actor,far.side),{...far,written:recorded.written},`${actor.name}: ${far.side} armor`):[];
   // Check every recorded item before any write, so a conflict writes nothing,
   // and again after the armor write, since its hooks may change or remove an
   // item. A written record's damage is complete and never checked again.
-  const items=recorded.written?[]:recorded.items;
-  markedItemWrites(actor,items,turret);
+  const items=recorded.written?[]:recorded.items,issued=Boolean(recorded.legacy)||steps.has("items");
+  markedItemWrites(actor,items,turret,issued);
   const effects=actor.system.turnState.fireEffects??[],fireMissing=!recorded.written&&Boolean(recorded.fire)&&!fireSaved(actor,recorded.fire);
   const armorWrites=(entry,fields)=>fields.map(field=>[`system.armor.${entry.side??side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]);
   if(missingArmor.length||missingFar.length||fireMissing) {
@@ -1051,8 +1064,8 @@ async function resumeArmorHit(actor,hit,state,key) {
     if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     confirmFire(actor,recorded);
   }
-  const writes=markedItemWrites(actor,items,turret);
-  if(writes.length){await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,items,turret);}
+  const writes=markedItemWrites(actor,items,turret,issued);
+  if(writes.length){await issueStep(state,actor,key,"items");await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,items,turret);await finishStep(state,actor,key,"items");}
   if(!recorded.written)await markWritten(state,actor,key,"armor",recorded);
   // Airfoil impact damage is part of the recorded items (turret hits strike
   // the top, and only front and rear airfoils take hits).
@@ -1195,6 +1208,16 @@ async function offroadWear(actor,state) {
   return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
+// On load, a GM's client fixes which queued hit of an encounter started
+// before hit records moved to the encounter may still carry an earlier
+// version's flag marker, before this version accepts any new hit. Until it
+// is saved no flag marker is read (component-hits.mjs).
+export async function migrateLegacyHitCutoff() {
+  if(!game.user?.isGM)return;
+  const state=encounter();
+  if(state.active&&legacyHitCutoff(state))await saveEncounter(state);
+}
+
 // The GM confirms an interrupted step was reconciled: removes its note (by
 // id), or every note when no id is given. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
@@ -1214,9 +1237,6 @@ async function advancePhase(user,payload) {
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
-  // An encounter from before hit records moved to the encounter fixes, once,
-  // which queued hits may still have flag markers (component-hits.mjs).
-  if(legacyHitCutoff(state))await saveEncounter(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   while(state.pending.length) {
@@ -1344,7 +1364,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
   if(action==="acknowledgeReconciliation")return acknowledgeReconciliation(user,payload);
-  if(action==="end") {requireGM(user);const state=encounter();const [outstanding]=outstandingRecovery(state);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
+  if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return ["Encounter ended.",...recovery.map(entry=>entry.reason)].join(" ");}
   const actor=await fromUuid(actorUuid);
   // A command message resolved again for this actor stops here (issue #141).
   assertCommandFresh(actor);

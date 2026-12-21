@@ -59,12 +59,14 @@ export function outstandingRecovery(state) {
     state.pendingSweeps?.length&&{reason:"Resolve pending area-sweep casualty selection before ending the encounter.",remedy:GENERIC_ENCOUNTER_REMEDY},
     // The phase advance applies every queued hit before it changes phase.
     state.pending?.length&&{reason:"Resolve pending phase damage before ending the encounter.",remedy:"Resolve damage & next phase applies the queued damage."},
-    state.grenades?.length&&{reason:"Resolve active grenade flights and timers before ending the encounter.",remedy:"Grenade flights and timers resolve as phases advance."}
+    state.grenades?.length&&{reason:"Resolve active grenade flights and timers before ending the encounter.",remedy:"Grenade flights and timers resolve as phases advance."},
+    // Reported, never blocking: interrupted steps the GM has not yet acknowledged.
+    Array.isArray(state.reconcile)&&state.reconcile.length&&{reason:`${state.reconcile.length} interrupted hit step${state.reconcile.length===1?"":"s"} still to reconcile.`,remedy:"Acknowledge each on a record sheet once reconciled.",blocks:false}
   ].filter(Boolean);
 }
 
 export function endEncounterBlocker({user,state}) {
   if(!user?.isGM)return blocker(GM_ONLY);
-  const [first]=outstandingRecovery(state);
+  const first=outstandingRecovery(state).find(entry=>entry.blocks!==false);
   return first?blocker(first.reason,first.remedy):null;
 }

@@ -3,7 +3,7 @@
 // the damage hazard. A failure after the damage saved must not apply it twice.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {execute} from "../module/services/gameplay.mjs";
+import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -690,7 +690,7 @@ test("a progress record whose injury names a non-crew actor or more than penetra
 test("an upgrade keeps the interrupted queue head's legacy flag marker, and ignores flags for any other hit",async()=>{
   const {b,lamp}=await setup({light:true});queue(tireHit(b));queue(lightHit(b,lamp));
   // An encounter started before the upgrade has no hitRecords mark.
-  assert.equal(saved.hitRecords,true);delete saved.hitRecords;
+  assert.equal(saved.hitRecords,true);delete saved.hitRecords;await migrateLegacyHitCutoff();
   // The earlier version saved the head's tire damage with its marker, then failed.
   const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
   b.system.tires[0].value=6;b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
@@ -704,6 +704,7 @@ test("an upgrade keeps the interrupted queue head's legacy flag marker, and igno
   const report=await command("next");
   assert.match(report,/tire 1 damage was already recorded \(3 damage, DP 6\)/);assert.doesNotMatch(report,/spotlight damage was already recorded/);
   assert.equal(b.system.tires[0].value,6);assert.equal(lamp.system.durability.value,2,"the forged marker is ignored");assert.equal(saved.pending.length,0);
+  assert.ok(saved.reconcile.some(note=>/completed from a progress marker an earlier version saved in owner-editable flags/.test(note.text)),"the GM is asked to check the flag-based completion");
 });
 
 test("a written tire hit is not a conflict after later damage to the same tire, and is not applied again",async()=>{
@@ -747,7 +748,7 @@ test("an encounter started after the upgrade ignores flag markers, so an owner c
 
 test("a legacy turret marker is reconciled field by field: an unsaved weapon write is completed, and crew in it is malformed",async()=>{
   const {p,b,weapon}=await setup({turret:true});const q=driver("Bystander");game.actors.push(q);
-  queue(turretHit(b));delete saved.hitRecords;
+  queue(turretHit(b));delete saved.hitRecords;await migrateLegacyHitCutoff();
   // The earlier version saved the armor and marker, then failed before the weapon write.
   b.system.armor.top.value=0;
   const legacy={key:`${saved.id}:0`,side:"top",amount:3,absorbed:1,remaining:2,from:{plastic:1,metal:0},to:{plastic:0,metal:0},items:[{id:weapon.id,from:{durability:3},to:{durability:1}}],fire:null};
@@ -918,4 +919,44 @@ test("an interrupted injury's note survives a later hit failing in the same adva
   await assert.rejects(execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},owner),/GM/);
   assert.match(await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm),/Acknowledged 1 reconciliation note/);
   assert.doesNotMatch(await command("next"),/GM to reconcile/);assert.deepEqual(saved.reconcile,[]);
+});
+
+test("open reconciliation notes are reported when the encounter ends, without blocking it",async()=>{
+  await setup();saved.reconcile=[{id:"x",text:"Target car: the damage hazard from hit duel:0 was interrupted and may or may not have applied"}];
+  assert.equal(await command("end"),"Encounter ended. 1 interrupted hit step still to reconcile.");
+});
+
+test("a turret weapon another write lowers exactly to this hit's result before its item write stops for GM review",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.top.value" in update){armed=false;weapon.system.durability.value=1;}return result;};
+  await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written; nothing more was applied/);
+  assert.equal(weapon.system.durability.value,1);
+  await assert.rejects(command("next"),/changed by another write/,"the retry does not count the other write as this hit's");
+  assert.equal(saved.pending.length,1);
+});
+
+test("an unconfirmed tire write is not completed on a different tire after the tires are reordered",async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});queue(tireHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.tires" in update){armed=false;throw new Error("tire write failed");}return original(update);};
+  await assert.rejects(command("next"),/tire write failed/);
+  b.system.tires.reverse();
+  await assert.rejects(command("next"),/Target car: tire 1 is no longer the tire this hit struck \(front-left\); nothing more was applied/);
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
+});
+
+test("a turret weapon remounted after its damage was confirmed does not block the retry",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  weapon.system.mount="front";
+  assert.match(await command("next"),/3 damage to top was already recorded/);
+  assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
+});
+
+test("an older encounter with an empty queue at load reads no flag marker for later hits",async()=>{
+  const {b,lamp}=await setup({light:true});delete saved.hitRecords;await migrateLegacyHitCutoff();
+  assert.equal(saved.legacyHitsBefore,0);
+  queue(lightHit(b,lamp));lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:5}}}};
+  await command("next");assert.equal(lamp.system.durability.value,2);
 });
