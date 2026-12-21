@@ -85,11 +85,16 @@ export function targetSearchlight(actor,{id,index}={}) {
 // A key marks a pending phase-end hit: its progress record (component-hits.mjs)
 // is saved before the write, and a retry finding this hit's DP saved skips it.
 export async function damageSearchlight(actor,hit,key,state) {
-  const light=actor.items.get(hit.searchlight);
-  if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),dp=isValues(["durability"]);
+  const light=actor.items.get(hit.searchlight),dp=isValues(["durability"]);
+  if(!light||light.system.kind!==SEARCHLIGHT_KIND) {
+    // A light removed after its damage was confirmed: the hit's follow-ups still run.
+    const confirmed=key?hitMarker(state,actor,key,"light",{light:id=>id===hit.searchlight,from:dp,to:dp},lowers):null;
+    if(confirmed?.written)return `${actor.name}: the searchlight's damage was already recorded (DP ${confirmed.to.durability}); it has since been removed.`;
+    throw new Error("The targeted searchlight is no longer installed.");
+  }
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true});
   const recorded=key?hitMarker(state,actor,key,"light",{light:id=>id===light.id,from:dp,to:dp},lowers,light):null;
-  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length){if(!recorded.written)await markWritten(state,actor,key,"light");return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
+  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length){if(!recorded.written)await markWritten(state,actor,key,"light",recorded);return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
   // With a marker whose DP is still missing, write its recorded DP, not a new result.
   const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
@@ -101,7 +106,7 @@ export async function damageSearchlight(actor,hit,key,state) {
     // The write changes the DP, so the saved DP alone confirms it (the shared rule).
     const persisted=actor.items.get(light.id)?.system.durability.value;
     if(persisted!==result.value)throw new Error(`${actor.name}: ${light.name} damage not recorded (${failure?`update failed: ${errorText(failure)}`:`saved DP is ${persisted}, expected ${result.value}`}); the hit stays pending for GM review.`);
-    if(key)await markWritten(state,actor,key,"light");
+    if(key)await markWritten(state,actor,key,"light",recorded);
   }
   return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved DP matches.`:""}`;
 }

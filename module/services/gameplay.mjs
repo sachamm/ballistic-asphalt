@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {planHit,markWritten,runHitStep,stepNote,clearHitProgress,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,clearHitProgress,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -830,7 +830,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   // `result` lets a caller confirm this write by read-back: the handling and
   // any crash it sets, and that it was reached at all.
-  if(result)Object.assign(result,{writing:true,handling:check.handling,crash:update["system.turnState.crash"]?.value??update["system.turnState.crash"]??null});
+  if(result)Object.assign(result,{writing:true,handling:check.handling,update});
   await actor.update(update);
   return summary;
 }
@@ -878,7 +878,6 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
 
 async function damageTireDetailed(actor, index, hit, state, key) {
   const tireIndex=finite(index,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
-  const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
   // A pending hit has a key. With its marker (component-hits.mjs rule), the
   // retry writes only the recorded fields still at their value before the hit,
@@ -897,12 +896,13 @@ async function damageTireDetailed(actor, index, hit, state, key) {
       const unconfirmed=unconfirmedWrite(tireState(actor,tireIndex,recorded),recorded);
       if(unconfirmed)throw new Error(`${actor.name}: tire ${tireIndex+1} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     } else replay=recorded;
-    if(!recorded.written)await markWritten(state,actor,key,"tire");
+    if(!recorded.written)await markWritten(state,actor,key,"tire",recorded);
     intercepted=recorded;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:recorded.events,key,...movementContext(hit)});
   } else {
     // Wheelguards do not stop mines (see docs/rules-sources.md), so a mine hit skips interception.
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},roll,key,state);
-    const before=tires[tireIndex].value;
+    // Read after the interception, whose saves may let other writes land.
+    const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire})),before=tires[tireIndex].value;
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
     if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
@@ -1015,7 +1015,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   // A keyed hit's record is saved before its writes and marked written once
   // the armor, fire and item writes all read back (component-hits.mjs).
   const effectsBefore=JSON.stringify(data.turnState.fireEffects??[]);
-  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>same(faceArmor(actor,side),marker.from)&&(!farRecord||same(faceArmor(actor,farRecord.side),farRecord.from))&&JSON.stringify(actor.system.turnState.fireEffects??[])===effectsBefore);
+  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>same(faceArmor(actor,side),marker.from)&&(!farRecord||same(faceArmor(actor,farRecord.side),farRecord.from))&&JSON.stringify(actor.system.turnState.fireEffects??[])===effectsBefore&&itemRecords.every(record=>{const item=actor.items.get(record.id);return item&&same(itemValues(item,record),record.from);}));
   await actor.update(update);
   const unconfirmed=marker&&(unconfirmedWrite(faceArmor(actor,side),marker)??farUnconfirmed(actor,farRecord));
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
@@ -1092,7 +1092,14 @@ async function controlStep(state,key,actor,check,step="hazard",label="the damage
     return report;
   },[actor]);
 }
-const controlSaved=(actor,control)=>actor.system.handling===control.handling&&(!control.crash||(actor.system.turnState?.crash?.kind===control.crash.kind&&actor.system.turnState.crash.total===control.crash.total));
+const controlSaved=(actor,control)=>updateSaved(actor,control.update);
+// Whether every value of an update reads back as written (a replaced object
+// as a whole: each of its fields; extra fields the data model adds are fine).
+const unwrap=value=>value instanceof foundry.data.operators.ForcedReplacement?value.value??value:value;
+const covers=(saved,value)=>value!==null&&typeof value==="object"?saved!==null&&typeof saved==="object"&&Object.keys(value).every(field=>covers(saved[field],value[field])):saved===value;
+function updateSaved(actor,update) {
+  return Object.entries(update).every(([path,value])=>covers(path.split(".").reduce((target,part)=>target?.[part],actor),unwrap(value)));
+}
 
 // Crew injuries with their recorded interception dice; each a step when keyed.
 async function injureCrew(actor,hit,state,key,crew) {
@@ -1142,7 +1149,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   }
   const writes=markedItemWrites(actor,items,turret);
   if(writes.length){await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,items,turret);}
-  if(!recorded.written)await markWritten(state,actor,key,"armor");
+  if(!recorded.written)await markWritten(state,actor,key,"armor",recorded);
   // Airfoil impact damage is part of the recorded items (turret hits strike
   // the top, and only front and rear airfoils take hits).
   await settleDependents(actor,armorLossFlags(actor.system.armor));
@@ -1292,6 +1299,9 @@ async function advancePhase(user,payload) {
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
+  // An encounter from before hit records moved to the encounter fixes, once,
+  // which queued hits may still have flag markers (component-hits.mjs).
+  if(legacyHitCutoff(state))await saveEncounter(state);
   // Mine damage interrupted during a move resumes first, with its saved keys,
   // before any phase-end effect: a mine that destroyed a power plant stops
   // that vehicle's automatic fire.
@@ -1798,8 +1808,9 @@ async function wheelLossCrash(actor,state,heading,progress,key=null) {
   const person=vehicleDriver(actor,state);
   const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
   const replaces=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total;
-  if(replaces)await actor.update({"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),progress?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})});
-  if(key&&replaces&&(actor.system.turnState.crash?.kind!==crash.kind||actor.system.turnState.crash.total!==crash.total))throw new Error(`${actor.name}: the wheel-loss crash was not saved; the hit stays pending for GM review.`);
+  const update=replaces?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),progress?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})}:null;
+  if(update)await actor.update(update);
+  if(key&&update&&!updateSaved(actor,update))throw new Error(`${actor.name}: the wheel-loss crash was not saved; the hit stays pending for GM review.`);
   return `${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`;
 }
 
