@@ -474,6 +474,11 @@ export function classifyImpactFace(counterInput, contactPoint, outwardNormal = n
   return uF >= 0 ? "front" : "rear";
 }
 
+/** The heading a counter travels along: its facing, or the reverse when backing up. */
+export function travelHeadingOf(pose, speed) {
+  return resolveTravelHeading(pose, speed, null);
+}
+
 function resolveTravelHeading(pose, speed, explicitHeading) {
   if (explicitHeading !== undefined && explicitHeading !== null) {
     return normalizeAngle(finite(explicitHeading, "Travel heading"));
