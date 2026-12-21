@@ -25,11 +25,12 @@ export const TOUCH_TOLERANCE = 1e-6;
  * step (25 px on a 100 px-per-inch scene), so a counter one step short never
  * counts. Terrain zones (#106) test overlap of the same saved poses with no
  * tolerance; an obstacle's boundary is where a stopped counter rests, so only
- * this one rounding gap is allowed.
+ * this one rounding gap is allowed. TOUCH_TOLERANCE is added as a margin, so a
+ * gap of exactly √½ pixel is not lost to floating-point error.
  */
 export function savedPositionTolerance(pixelsPerInch) {
   finite(pixelsPerInch, "Pixels per inch", { min: Number.MIN_VALUE });
-  return Math.max(TOUCH_TOLERANCE, Math.SQRT1_2 / pixelsPerInch);
+  return Math.SQRT1_2 / pixelsPerInch + TOUCH_TOLERANCE;
 }
 
 // Shared refusal texts: the record sheet explains its disabled control with

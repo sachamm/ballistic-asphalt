@@ -645,9 +645,15 @@ test("an interrupted sideswipe names its type, vehicle and selected facing for r
 });
 
 test("the saved-position tolerance covers whole-pixel rounding and stays far below a quarter-inch step",()=>{
-  assert.equal(savedPositionTolerance(100),Math.SQRT1_2/100);
+  assert.equal(savedPositionTolerance(100),Math.SQRT1_2/100+1e-6);
   assert.ok(savedPositionTolerance(100)<0.25/10);
   assert.ok(savedPositionTolerance(1e9)>=1e-6);
+  // Corners exactly √½ px (at 100 px per inch) from a diagonal edge touch at
+  // every position along it; a full pixel away does not.
+  const triangle=[{x:0.5,y:0.5},{x:1.49,y:0.5},{x:0.5,y:1.49}],tolerance=savedPositionTolerance(100);
+  const at=(x,y)=>({pose:{x:x+0.25,y:y+0.5,rotation:0},length:1,width:0.5});
+  for(const [x,y]of [[1,1],[0.75,1.25],[1.25,0.75]])assert.equal(counterTouchesPolygon(at(x,y),triangle,{tolerance}),true,`corner (${x}, ${y})`);
+  assert.equal(counterTouchesPolygon(at(1.0071,1.0071),triangle,{tolerance}),false,"a full pixel beyond the edge");
   assert.throws(()=>savedPositionTolerance(0),/Pixels per inch/);
 });
 
@@ -671,6 +677,14 @@ test("an annotation Drawing edited during the control roll does not interrupt th
   car.system.handling=0;
   try{await collide({type:"head-on",obstacleDm:"1"});}finally{globalThis.Roll=Previous;}
   assert.ok(edited);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});
+
+test("a reversing vehicle that loses control after an obstacle collision crashes in its direction of travel",async()=>{
+  const {car,collide}=await setup({speed:-40,dp:40});
+  car.system.handling=-6;
+  await collide({type:"sideswipe",side:"left"});
+  assert.equal(car.system.speed,-40);
+  assert.equal(car.system.turnState.crash?.travelHeading,180);
 });
 
 test("a completion save that does not persist says the collision was fully applied",async()=>{

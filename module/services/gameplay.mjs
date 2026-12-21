@@ -2192,7 +2192,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     // writes is held to the fields it names.
     await commit("vehicle damage was applied",["vehicle","handling"],vehicle=>damageVehicle(vehicle,hit,state,{...prepared,actor:vehicle}));
     // The control roll is made at the original speed (p. 20); the guard keeps it.
-    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,shape.pose.rotation,{token:source}));
+    // A crash travels the way the vehicle was moving: backwards when reversing.
+    const travelHeading=initialSpeed<0?(shape.pose.rotation+180)%360:shape.pose.rotation;
+    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source}));
     // A sideswipe keeps its speed and writes nothing.
     // A stop records its time, as other stops do, so a full stationary turn is
     // recognised later; it also ends any pending T-stop or bootlegger.

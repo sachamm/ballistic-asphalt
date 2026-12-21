@@ -373,8 +373,12 @@ Sourced outcomes:
 - Contact (implementation choice): a counter touches the obstacle when their
   areas overlap or their outlines are within √½ pixel, converted to inches at
   the scene scale. Foundry v14 saves token x and y as whole pixels, so a counter
-  stopped exactly at the boundary may be saved up to that far away. This is far
-  below the ¼-inch movement step, and terrain zones use the same saved poses.
+  stopped exactly at the boundary may be saved up to that far away. A margin of
+  a millionth of an inch keeps a gap of exactly √½ pixel from being lost to
+  floating-point error. The allowance is far below the ¼-inch movement step,
+  and terrain zones use the same saved poses.
+- A reversing vehicle that loses control crashes backwards along its direction
+  of travel.
 
 Interpretations for confirmation:
 - **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
