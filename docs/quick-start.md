@@ -174,6 +174,24 @@ counters apart. A genuine second impact while they still touch is not supported 
 adjudicate it with the damage tool. If a collision is interrupted partway, it is not
 repeated. Adjudicate the rest with the damage tool.
 
+**Fixed obstacle collision**, in the same GM panel, resolves a vehicle hitting a
+Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
+touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:
+- A head-on uses the leading face by default (the rear for a reversing vehicle).
+  It needs the obstacle's DM, which the rules leave to the GM and which only
+  matters if the obstacle breaks.
+- A sideswipe needs the side that scrapes.
+
+The vehicle rolls ram damage at its speed (a quarter of it for a sideswipe),
+adds any bumper-spike die, and multiplies the total by its own DM. The obstacle takes that damage and gives
+the same back, but never more than its remaining DP. The Region keeps the DP
+that is left; a destroyed obstacle loses its tag. A head-on into an obstacle
+that survives stops the vehicle, and one that breaks it leaves the vehicle at
+its Temporary Speed. A sideswipe never changes speed. Control rolls follow the
+vehicle collision rules. Staying in contact is not a new collision until a
+phase end finds the counter clear. A front ramplate impact, building walls that
+need two breaches, and concussion are left to the GM.
+
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
 damage before protection** before choosing **Apply personal damage**. The selected
@@ -227,8 +245,8 @@ Regions in the order they are touched:
   depths and records a vehicle that drowns out.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
-- Touching rubble or a fixed obstacle is reported. Use the collision tools for
-  fixed-obstacle impacts.
+- Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle
+  collision** for fixed-obstacle impacts.
 
 Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
 resolve in the order the vehicle reaches them along its move. At the same

@@ -197,6 +197,11 @@ aliased `set` function would pass it.
   stops it at the next actor. Actors already set up keep their reset; the GM
   then ends or restarts the encounter. Off-road wear after the save makes the same
   check before each vehicle.
+
+  A fixed-obstacle collision writes its contact record with `mutateEncounter`
+  and makes the admission and the applied mark only if, inside the queue, the
+  saved encounter is still exactly the one it last saw; otherwise it refuses
+  rather than merging, since its outcome was decided against that encounter.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
   without a write id is identified by its content. A snapshot whose base is no
