@@ -1167,18 +1167,26 @@ async function advancePhase(user,payload) {
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
     const fire=fireEndTurn({burning:actor.system.burning,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:extinguisher?.system.capacity??0,extinguisherRoll:(await roll("1d6")).total,explosive:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),explosionRoll:(await roll("1d6")).total});
-    // The five-counter reminder is saved before the explosion changes
-    // anything, so a retried phase end that does not explode again still gives
-    // it; it is cleared in the save that advances the phase.
-    // A vehicle's first explosion in the encounter is recorded in two steps.
+    // A vehicle's first explosion in the encounter is recorded in steps.
     // Before its effects, a pending note is saved, so an attempt interrupted
-    // part-way still tells the GM to check the vehicle. Once the update has
-    // marked it destroyed (below), the note becomes the five-counter reminder
-    // and `exploded` keeps a wreck that rolls another explosion from adding
-    // more. Both are keyed by vehicle, so a retry never repeats one.
-    const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid];
+    // part-way still tells the GM to check the vehicle. The update that
+    // destroys it also marks the vehicle (turnState.explosion, this encounter,
+    // turn and phase); the note then becomes the five-counter reminder and
+    // `exploded` keeps a wreck that rolls another explosion from adding
+    // more. A retry that finds a pending note and this phase end's mark
+    // completes the record, so a lost save after the update loses nothing.
+    // All are keyed by vehicle, so a retry never repeats one.
+    const stamp=`${state.id}:${state.turn}:${state.phase}`,mark=String(actor.system.turnState?.explosion??"");
+    const confirmExplosion=async()=>{
+      const {[actor.uuid]:_done,...pending}=state.explosionPending??{};
+      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[actor.uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[actor.uuid]:actor.name}});
+      await saveEncounter(state);
+    };
+    if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
+    const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
     if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
+    if(newExplosion)update["system.turnState.explosion"]=stamp;
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
@@ -1193,11 +1201,7 @@ async function advancePhase(user,payload) {
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     await actor.update(update);
-    if(newExplosion&&actor.system.destroyed===true) {
-      const {[actor.uuid]:_done,...pending}=state.explosionPending??{};
-      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[actor.uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[actor.uuid]:actor.name}});
-      await saveEncounter(state);
-    }
+    if(newExplosion&&actor.system.destroyed===true&&actor.system.turnState?.explosion===stamp)await confirmExplosion();
     summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);

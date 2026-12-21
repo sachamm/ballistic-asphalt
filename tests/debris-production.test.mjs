@@ -401,7 +401,14 @@ test("the explosion reminder survives a failed phase save and clears with the ad
   assert.match(await command("next"),/B exploded: drop five debris counters/);
   assert.deepEqual({...saved.explosionReminders},{});
   assert.equal(saved.turn,2);
+  assert.equal(saved.exploded[b.uuid],true,"recorded with the reminder, before the advance");
   assert.doesNotMatch(await command("next"),/exploded/);
+  // The wreck rolls another explosion next turn: still one instruction.
+  for(let phase=2;phase<5;phase++)await command("next");
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try{assert.doesNotMatch(await command("next"),/exploded/);}
+  finally{globalThis.Roll=Fixed;}
+  assert.equal(saved.turn,3);
 });
 
 test("a failed reminder save stops the phase end before the explosion changes anything",async()=>{
@@ -483,6 +490,40 @@ test("one explosion gives exactly one instruction across two turn ends, even if 
   finally{globalThis.Roll=Fixed;}
   assert.equal(saved.turn,3);
   assert.equal(reports.join(" ").match(/B exploded: drop five debris counters/g).length,1);
+});
+
+test("a lost save after the explosion destroyed the vehicle is completed by the retry from the vehicle's mark",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;let failed=false;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.explosionReminders?.[b.uuid]){failed=true;throw new Error("lost confirmation save");}return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/lost confirmation save/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  assert.equal(b.system.destroyed,true);
+  assert.deepEqual({...saved.explosionPending},{[b.uuid]:"B"});
+  // The retry rolls ordinary dice; the vehicle's mark confirms the explosion.
+  const report=await command("next");
+  assert.match(report,/B exploded: drop five debris counters/);
+  assert.doesNotMatch(report,/Possible incomplete explosion/);
+  assert.equal(saved.exploded[b.uuid],true);
+  // Another explosion roll on the wreck next turn gives no second instruction.
+  for(let phase=1;phase<5;phase++)await command("next");
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try{assert.doesNotMatch(await command("next"),/exploded/);}
+  finally{globalThis.Roll=Fixed;}
+});
+
+test("a Region whose flags cannot be read makes the earlier-counter check inconclusive",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  scene.regions.unshift({id:"junk",get flags(){throw new Error("bad flags");},toObject(){throw new Error("bad");}});
+  const report=await command("next");
+  assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(bad flags\)/);
+  assert.match(report,/could not all be checked/);
 });
 
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{

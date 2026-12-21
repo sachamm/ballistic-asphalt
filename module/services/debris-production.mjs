@@ -102,7 +102,9 @@ const readFailure=error=>error?.message||String(error??"")||"unknown error";
 // unrelated one is never read.
 function phaseRegions(scenes,sources) {
   const ids=new Map(sources.map(source=>[producedRegionId(source),source])),wanted=new Set(sources),found=new Map();let problem=null;
-  const flagSource=region=>{try{return (region.flags??region._source?.flags)?.[ID]?.producedBy?.source;}catch{return undefined;}};
+  // Flags that cannot be read make the search inconclusive rather than
+  // passing the Region over.
+  const flagSource=region=>{try{return (region.flags??region._source?.flags)?.[ID]?.producedBy?.source;}catch(error){problem??=readFailure(error);return undefined;}};
   for(const scene of scenes) {
     let regions;
     try{regions=scene.regions.contents;}catch(error){problem??=readFailure(error);continue;}

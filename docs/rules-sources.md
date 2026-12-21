@@ -401,7 +401,11 @@ and the service `module/services/debris-production.mjs`:
   scene's Regions once (the scene recorded for each counter at the phase
   start and the counters' current scenes included), but reads in full only
   candidates: a Region with one of this phase end's derived ids, or whose
-  flags name one of its sources. It indexes them by source. If the retry calls for another kind or
+  flags name one of its sources (flags that cannot be read make the check
+  inconclusive). It indexes them by source. The scan runs at every phase
+  end, even when no vehicle reached 10 damage, because a retry whose damage
+  was lowered or restored must still find the Region an earlier attempt
+  placed. If the retry calls for another kind or
   side (more damage since), the report asks the GM to change it. A retry whose
   damage no longer produces anything (lowered or restored after the failed
   save) reports the Region to remove. When a Region may exist but could not be
@@ -415,10 +419,15 @@ and the service `module/services/debris-production.mjs`:
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated), once per
   vehicle per encounter. When a vehicle's first explosion is rolled, a
-  pending note (`explosionPending`) is saved before its effects. Once the
-  vehicle update has saved it as destroyed, the note becomes the five-counter
-  reminder (`explosionReminders`) and `exploded` records the vehicle, so a
-  wreck that rolls another explosion adds no more. Every attempt at that phase
+  pending note (`explosionPending`) is saved before its effects. The vehicle
+  update that destroys it also marks the vehicle with this encounter, turn
+  and phase (`turnState.explosion`). Once that update is confirmed, one save
+  turns the note into the five-counter reminder (`explosionReminders`) and
+  records the vehicle in `exploded`, so the reminder and the record cannot
+  diverge, and a wreck that rolls another explosion adds no more. A retry
+  that finds a pending note and the vehicle's mark for this phase end
+  completes that save, even if it rolls no explosion; a vehicle marked in
+  this encounter never gives a second instruction. Every attempt at that phase
   end repeats both kinds of note, and they are cleared in the save that
   advances the phase. If the effects were interrupted and the retry rolls no
   explosion, the report says a possible incomplete explosion needs checking
