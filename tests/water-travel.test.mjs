@@ -311,3 +311,35 @@ test("a stop whose stop record is not confirmed says the speed was saved and ask
   assert.match(await endTurn(car),/Car, Creek: speed 10 to 0 mph saved, but the stop record was not confirmed; GM checks the vehicle's stop time/);
   assert.equal(car.system.speed,0);
 });
+
+test("a stop whose speed saves but whose aim restriction does not is reported for review (pre-review)",async()=>{
+  const {car,counter}=await builtCar(30);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  for(let phase=1;phase<5;phase++){await command("skipMovement",car);await command("next");}
+  await command("move",car,{kind:"tStop",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.turnState.specialAimBlocked")){const {"system.turnState.specialAimBlocked":_,...kept}=patch;return update.call(this,kept,...rest);}return update.call(this,patch,...rest);};
+  assert.match(await command("next"),/Car, Creek: speed 10 to 0 mph saved, but the stop record and the end of the pending maneuver were not confirmed; GM checks the vehicle's stop time and pending maneuver/);
+  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.specialAimBlocked,true);
+});
+
+test("a stop record that saves without its speed is reported as inconsistent, not as an unsaved loss (pre-review)",async()=>{
+  const {car}=await builtCar(10);
+  terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+  const update=car.update;
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.turnState.stopStamp")){const {"system.speed":_,...kept}=patch;return update.call(this,kept,...rest);}return update.call(this,patch,...rest);};
+  const report=await endTurn(car);
+  assert.match(report,/Car, Creek: water speed loss of 10 mph was not confirmed saved, but part of the stop record \(stopStamp\) was; GM checks the vehicle's speed, stop time and pending maneuver/);
+  assert.equal(car.system.speed,10);assert.equal(car.system.turnState.stopStamp,9);
+});
+
+test("water added on a pending bootlegger's path after it began is flagged for the GM when the stage resolves (pre-review)",async()=>{
+  const {car,counter,move}=await moving({speed:30});
+  await move({kind:"bootlegger",angle:15});
+  assert.equal(car.system.turnState.special.kind,"bootlegger");
+  terrainRegion("Flood",{kind:"water",depthFeet:1},[rect(0,0,800,1000)]);
+  await command("next");await command("next");
+  const report=await command("continueSpecial",car,{tokenUuid:counter.uuid});
+  assert.match(report,/Car: this stage crosses water \(Flood\) that was not on its path when the bootlegger reversal began; GM rules on it/);
+  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.special,null);
+});

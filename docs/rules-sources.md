@@ -207,7 +207,10 @@ too.
   bootlegger or T-stop, the later stages are checked before it starts, along
   the path the continuation will take on the saved travel heading: the
   bootlegger's second stage, or the rest of the T-stop's slide after its first
-  1 in step (the T-stop loses 20 mph per inch, p. 13). A speed change
+  1 in step (the T-stop loses 20 mph per inch, p. 13). If water is added or
+  moved onto a stage's path after the maneuver began, the stage still
+  resolves (refusing it would strand the vehicle mid-maneuver) and its report
+  asks the GM to rule on it. A speed change
   refuses braking over D3 while the vehicle's counter is in water. Outside a
   move command, that counter is the token actor's own token or the vehicle's
   single linked counter across all scenes. Unlinked copies are ignored, and
@@ -221,7 +224,9 @@ too.
   A loss that brings the vehicle to rest is an ordinary stop. It records the
   stop time, so the vehicle can reverse after a full stationary turn, and it
   ends a pending bootlegger or T-stop, whose continuation would need movement
-  the stopped vehicle no longer has. A failure
+  the stopped vehicle no longer has. Each field of that write is read back
+  separately, so a stop record saved without its speed, or a speed saved
+  without the whole stop record, is reported as such. A failure
   becomes a GM note, and the turn still ends.
 - The vehicle sheet shows the first sentence of the service's refusal while the
   counter is in water, linked to the maneuver select and the speed button.

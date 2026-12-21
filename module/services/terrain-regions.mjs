@@ -177,6 +177,13 @@ export function vehicleWater(token,{tokenPose}) {
   return waterUnder(regions,[geometry.pose],geometry);
 }
 
+// Water Regions a path of counter poses crosses (interior overlap).
+export function waterAlong(token,poses,{tokenPose}) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  return waterUnder(regions,poses,geometry);
+}
+
 // End of turn (Classic p. 24): a vehicle whose saved counter is in water loses
 // 5 mph per half foot of the deepest water it is in (per half foot over 1.5 ft
 // with off-road suspension). One snapshot (speed, suspension, counter pose)
@@ -204,14 +211,19 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
     if(result.loss===null)return [`${actor.name}, ${names}: GM sets the speed loss for ${result.depthFeet} ft of water`];
     if(result.loss===0||result.speed===actor.system.speed)return [];
     if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];
-    const before=actor.system.speed,special=actor.system.turnState?.special??null,stopped=result.speed===0;
+    const before=actor.system.speed,prior=JSON.parse(JSON.stringify(actor.system.turnState??{})),special=prior.special??null,stopped=result.speed===0;
     const stopStamp=state.turn*5+state.phase-1;
     const patch={"system.speed":result.speed,...(stopped?{"system.turnState.stopStamp":stopStamp,"system.turnState.stoppedTurn":false}:{}),...(stopped&&special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
     try{await actor.update(patch);}
     catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}
-    const local=actor.system.turnState??{};
-    if(actor.system.speed!==result.speed)return [`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
-    if(stopped&&(local.stopStamp!==stopStamp||local.stoppedTurn!==false||(special&&(local.special??null)!==null)))return [`${actor.name}, ${names}: speed ${before} to 0 mph saved, but the stop record${special?" and the end of the pending maneuver were":" was"} not confirmed; GM checks the vehicle's stop time${special?" and pending maneuver":""}`];
+    // Each field of the patch is checked on its own: a speed that did not save
+    // with stop fields that did is reported as inconsistent, not as unsaved.
+    const local=actor.system.turnState??{},value=(key,from)=>key==="special"?(from.special??null):from[key];
+    const stopFields=Object.keys(patch).filter(key=>key!=="system.speed").map(key=>key.slice("system.turnState.".length));
+    const unsaved=stopFields.filter(key=>value(key,local)!==(key==="special"?null:patch[`system.turnState.${key}`]));
+    const moved=stopFields.filter(key=>JSON.stringify(value(key,local)??null)!==JSON.stringify(value(key,prior)??null));
+    if(actor.system.speed!==result.speed)return [moved.length?`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved, but part of the stop record (${moved.join(", ")}) was; GM checks the vehicle's speed, stop time and pending maneuver`:`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
+    if(unsaved.length)return [`${actor.name}, ${names}: speed ${before} to 0 mph saved, but the stop record${special?" and the end of the pending maneuver were":" was"} not confirmed; GM checks the vehicle's stop time${special?" and pending maneuver":""}`];
     // The loss was computed for the snapshot's counter, water and suspension.
     // The speed is saved from here on, so no failure may ask for it again.
     const changed=`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`;
