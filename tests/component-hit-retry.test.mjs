@@ -1025,7 +1025,7 @@ function refuseAfter(cond,change,fail) {
   return ()=>{game.settings.set=set;};
 }
 const PLANNED=value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="planned");
-const conflictNote=()=>(saved.reconcile??[]).find(note=>note.id===`conflict:${saved.id}:0`);
+const conflictNote=()=>(saved.reconcile??[]).find(note=>note.id.startsWith(`conflict:${saved.id}:0:`));
 
 test("a refused plan whose withdrawal fails holds the hit for the GM, then applies it in full once acknowledged",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
@@ -1297,7 +1297,7 @@ test("a held hit whose target is gone stays held until the GM discards it",async
   await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
   const back=lookupOf(b,()=>null);
   try{
-    await assert.rejects(command("next"),/its target is gone while the hit is held for the GM/);
+    await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);
     assert.equal(saved.pending.length,1);assert.ok(conflictNote());assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`));
     assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
   }finally{back();}
@@ -1309,7 +1309,7 @@ test("a legacy hold whose target is gone stays held until the GM discards it",as
   await migrateLegacyHitCutoff();
   await assert.rejects(command("next"),/was queued before an upgrade/);
   const back=lookupOf(b,()=>null);
-  try{await assert.rejects(command("next"),/its target is gone while the hit is held for the GM/);assert.equal(saved.pending.length,1);}finally{back();}
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
 });
 
 test("a target lookup that fails leaves the stop note, and the GM can still discard the hit",async()=>{
@@ -1328,4 +1328,48 @@ test("a failed withdrawal does not hold a hit that another resolution already to
   const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;saved.pending.length=0;saved.resolvedHits=1;},0);
   await assert.rejects(command("next"),/could not be withdrawn \(.*\) nor the hit held/);restore();
   assert.equal(conflictNote(),undefined);assert.ok(!ids(saved).some(id=>id.endsWith("|conflict")));
+});
+
+// #164 pre-review round 11.
+test("a vehicle removed while its hit's injuries are outstanding stops for the GM to discard",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));failInjuryOnce(p);
+  await assert.rejects(command("next"));
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
+});
+
+test("an armor record without its snapshot digest still needs the door it recorded",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));
+  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:6,absorbed:0,remaining:6,from:{plastic:20,metal:0},to:{plastic:20,metal:0},items:[],fire:null,crew:[],far:null,door:2});
+  await malformedNext();
+  assert.equal(saved.pending.length,1);
+});
+
+test("a weapon record carrying impact damage is malformed",async()=>{
+  const {b}=await setup();await gun(b);const weapon=b.items.find(item=>item.type==="weapon");queue(frontHit(b,3));
+  seed(b,`${saved.id}:0`,"armor",{side:"front",amount:3,absorbed:3,remaining:0,from:{plastic:20,metal:0},to:{plastic:17,metal:0},items:[{id:weapon.id,mount:weapon.system.mount,from:{durability:3,impactDamage:0},to:{durability:0,impactDamage:0}}],fire:null,crew:[],far:null});
+  await malformedNext();
+  assert.equal(weapon.system.durability.value,3);
+});
+
+test("a replayed acknowledgment of an earlier hold does not release a later one",async t=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  const randomID=foundry.utils.randomID;let n=0;foundry.utils.randomID=()=>`id${n++}`;t.after(()=>{foundry.utils.randomID=randomID;});
+  let restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},1);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  const first=conflictNote().id;
+  await execute({action:"acknowledgeReconciliation",payload:{id:first}},gm);
+  restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=16;},1);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  assert.notEqual(conflictNote().id,first);
+  await assert.rejects(execute({action:"acknowledgeReconciliation",payload:{id:first}},gm),/no longer open/);
+  await assert.rejects(command("next"),/could not be withdrawn; undo any part/);
+  assert.equal(b.system.armor.top.value,16);assert.equal(saved.pending.length,1);
+});
+
+test("a rocket pod record losing rockets without losing durability is malformed",async()=>{
+  const {b,weapon}=await setup({turret:true});weapon.system.rocketPod=true;weapon.system.rockets=6;b.system.armor.top.value=1;queue(turretHit(b));
+  seed(b,`${saved.id}:0`,"armor",{...top,absorbed:1,remaining:2,from:{plastic:1,metal:0},to:{plastic:0,metal:0},items:[{id:weapon.id,mount:"turret",from:{durability:3,rockets:6},to:{durability:3,rockets:0}}]});
+  await malformedNext();
+  assert.equal(weapon.system.rockets,6);
 });

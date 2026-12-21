@@ -1098,16 +1098,9 @@ async function readBackWrite(keyed,write,confirm) {
   try{await write();}
   catch(error){if(!keyed)throw error;try{confirm();}catch{throw error;}}
 }
-// One model of a valid armor record, checked before any write on the first
-// attempt and on retry. Each face's change is what the armor rules give for
-// some damage the hit can bring to it: the near face the share of the hit's
-// damage its recorded door state (closed, or open with its roll) sends to the
-// armor, with the recorded absorption; the far face at most what penetrated,
-// and only if some did. Struck items lose no more durability than penetrated
-// (an airfoil's impact damage aside). live: the vehicle is as the record saw
-// it, so its door must be as recorded. Its steps are ones its status
-// allows: none while planned; only the item write while applied (which needs
-// items); any once written.
+// One model of a valid armor record, checked on the plan and on retry (see
+// docs/rules-sources.md, retry safety). live: the vehicle is as the record saw
+// it, so its door must be as recorded.
 function validArmorRecord(actor,hit,record,steps,live) {
   const rules={laser:hit.laser,reflective:actor.system.design.armorType.startsWith("reflective"),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
   const fits=(face,amounts,absorbed)=>amounts.some(amount=>{try{const result=penetrateArmor({amount,plastic:face.from.plastic,metal:face.from.metal,...rules});return result.plastic===face.to.plastic&&result.metal===face.to.metal&&(absorbed===undefined||result.absorbed===absorbed);}catch{return false;}});
@@ -1116,6 +1109,8 @@ function validArmorRecord(actor,hit,record,steps,live) {
   if(live&&(door!==null)!==(amount>0&&Boolean(actor.system.doors?.[record.side])&&!hit.collision))return false;
   if(!fits(record,[openDoorDamage(amount,{open:door!==null,area:hit.burst,dice:door||6}).armor],record.absorbed))return false;
   if(far&&!fits(far,{some:test=>{for(let dealt=1;dealt<=record.remaining;dealt++)if(test(dealt))return true;return false;}}))return false;
+  // Impact damage is an airfoil's, from the faces' damage; a pod loses 2 rockets per DP.
+  if(record.items.some(item=>Object.hasOwn(item.from,"impactDamage")&&(item.mount!==undefined||item.to.impactDamage-item.from.impactDamage>amount+record.remaining)||Object.hasOwn(item.from,"rockets")&&item.to.rockets!==Math.max(0,item.from.rockets-2*(item.from.durability-item.to.durability))))return false;
   if(record.items.reduce((sum,item)=>sum+(Object.hasOwn(item.from,"impactDamage")?0:item.from.durability-item.to.durability),0)>record.remaining)return false;
   const items=steps.filter(step=>step.endsWith(":items"));
   if(items.length&&!record.items.length)return false;
@@ -1134,7 +1129,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   };
   const recorded=recordMarker(state,actor,key,"armor",{seen:value=>value===undefined||isText(value),door:value=>value===undefined||value===null||isCount(value),fires:value=>value===undefined||isText(value),side:side=>side===hit.side,amount:amount=>amount===hit.amount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isHitItems(actor,{turret,live:false}),fire:isFireEffect(key),...extra},raw=>raw.absorbed+raw.remaining===raw.amount&&lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side&&(raw.crew??[]).every(entry=>entry.received<=raw.remaining)&&!(turret&&("crew" in raw||"far" in raw)));
   if(!recorded)return null;
-  if(!validArmorRecord(actor,hit,recorded,stepsOf(state,actor,key),!recorded.applied&&recorded.seen===digest(vehicleState(actor))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if(!validArmorRecord(actor,hit,recorded,stepsOf(state,actor,key),!recorded.applied&&[undefined,digest(vehicleState(actor))].includes(recorded.seen)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Only outstanding item writes are checked against the live vehicle (a done
   // item step stands even if the armor record's own mark was lost).
   const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
@@ -1377,8 +1372,8 @@ async function advancePhase(user,payload) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
     try {
       target=await fromUuid(hit.actorUuid);
-      // A held hit whose target is gone is never settled without the GM.
-      if(!target&&(hasRecord(state,{uuid:hit.actorUuid},key,"conflict")||state.legacyHold===key&&!holdAcknowledged(state,`legacy:${key}`)))throw new Error(`its target is gone while the hit is held for the GM; check what it may have applied, then discard the hit.`);
+      // A gone target with records or a hold waits for the GM.
+      if(!target&&(Object.keys(plain(state.hitProgress)?state.hitProgress:{}).some(id=>id.startsWith(`${hit.actorUuid}|${key}|`))||state.legacyHold===key&&!holdAcknowledged(state,`legacy:${key}`)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
       await holdLegacyHit(state,target,key,hit);await holdConflictedHit(state,target,key);
       let targetPose=null;
