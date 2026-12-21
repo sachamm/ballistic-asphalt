@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
-import {phaseKey,execute} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath,hooks} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -75,7 +75,7 @@ test("fixed-obstacle contact records validate their Region reference",()=>{
 const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
 function obstacle(name,terrain,shape) {
   const region=new RegionDocument();
-  region.name=name;region.documentName="Region";
+  region.name=name;region.documentName="Region";region.uuid=`Scene.scene.Region.${region.id}`;
   Object.assign(region.source,{name,shapes:[shape],flags:terrain===undefined?{}:{"ballistic-asphalt":{terrain}}});
   region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
   region.unsetFlag=async(scope,key)=>{delete region.source.flags?.[scope]?.[key];return region;};
@@ -494,4 +494,44 @@ test("penetrating damage reaches front equipment and a failed control roll recor
   assert.equal(car.system.armor.front.value,0);assert.ok(car.items[0].system.durability.value<durability,"the gun took damage");
   assert.ok(car.system.turnState.crash,"a crash result is recorded");assert.equal(car.system.speed,0);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});
+
+test("another user's DP edit landing inside the Region save is caught even when the values look like the collision's",async()=>{
+  const {car,tree,collide}=await setup({dp:40});registerGameplay();
+  const update=tree.update;tree.update=async data=>{hooks.updateRegion(tree,{},{}, "other-user");return update(data);};
+  const front=car.system.armor.front.value;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the obstacle's remaining DP was saved; nothing more was written/);
+  assert.equal(car.system.armor.front.value,front,"no vehicle effect after the conflict");
+});
+
+test("another user's vehicle or item edit during damage is caught; the GM's own writes are not",async()=>{
+  for(const [hook,target]of [["updateActor",car=>car],["updateItem",car=>Object.assign(car.items[0],{parent:car})]]) {
+    resetGameplay();
+    const {car,collide}=await setup({dp:40,speed:60});car.system.armor.front.value=1;await gun(car);registerGameplay();
+    const update=car.update.bind(car);let sent=false;
+    car.update=async data=>{const result=await update(data);hooks.updateActor(car,data,{},game.user.id);if(!sent&&Object.keys(data).some(key=>key.startsWith("system.armor"))){sent=true;hooks[hook](target(car),{},{}, "other-user");}return result;};
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while vehicle damage was applied; nothing more was written/);
+  }
+  resetGameplay();
+  const {car,collide}=await setup({dp:40});registerGameplay();const update=car.update.bind(car);
+  car.update=async data=>{const result=await update(data);hooks.updateActor(car,data,{},game.user.id);return result;};
+  await collide({type:"head-on",obstacleDm:"1"});assert.equal(car.system.speed,0);
+});
+
+test("a control write that saves an unnamed field instead of its own is caught",async()=>{
+  const {car,collide}=await setup({dp:40});
+  car.system.handling=-6;// the control roll fails and writes crash state
+  const update=car.update.bind(car);
+  car.update=async data=>{if("system.turnState.crash" in data){const {"system.turnState.crash":_,...rest}=data;return update({...rest,"system.turnState.trace":[]});}return update(data);};
+  // The trace array is named by no write, so the change is refused.
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the control roll/);
+});
+
+test("an encounter save that does not persist the collision record applies no effects",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const set=game.settings.set;game.settings.set=async()=>{};
+  const front=car.system.armor.front.value;
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/The collision record for Car and Tree did not save, so no collision effects were applied\. Try again\./);}
+  finally{game.settings.set=set;}
+  assert.equal(car.system.armor.front.value,front);assert.equal(dpOf(tree),40);
 });

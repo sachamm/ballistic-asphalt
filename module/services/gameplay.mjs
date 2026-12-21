@@ -215,6 +215,13 @@ export async function requestAction(action, actorUuid, payload = {}) {
   });
 }
 
+// Edits other users make, counted per document, so a collision in progress can
+// tell an edit that landed inside one of its own writes from that write.
+const remoteEdits=new Map();
+function noteRemoteEdit(document,userId) {
+  if(typeof userId!=="string"||userId===game.user?.id)return;
+  for(const target of [document,document?.parent])if(target?.uuid)remoteEdits.set(target.uuid,(remoteEdits.get(target.uuid)??0)+1);
+}
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
@@ -224,8 +231,9 @@ export function registerGameplay() {
     const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
-  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
-  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
+  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,...rest)=>{noteRemoteEdit(document,rest.at(-1));clearPreview();});
+  for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,...rest)=>{noteRemoteEdit(document,rest.at(-1));clearPreview();});
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Region`,(document,...rest)=>noteRemoteEdit(document,rest.at(-1)));
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
@@ -1876,11 +1884,13 @@ async function collideFixedObstacle(actor,payload,state,user) {
         scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
         speed:canonical(current),
         handling:canonical(handling),
-        vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])])
+        vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
+        // Another user's edit counts even when it leaves the same values.
+        remote:canonical([actor.uuid,source.uuid,document.uuid].map(uuid=>remoteEdits.get(uuid)??0))
       };
     } catch {return null;}
   };
-  const PARTS=["token","region","scene","speed","handling","vehicle"];
+  const PARTS=["token","region","scene","speed","handling","vehicle","remote"];
   const sameParts=(a,b,skip=[])=>Boolean(a&&b)&&PARTS.every(part=>skip.includes(part)||a[part]===b[part]);
   const baseline=fingerprint();
   const initialSpeed=actor.system.speed,design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight),speed=Math.abs(initialSpeed);
@@ -1928,7 +1938,7 @@ async function collideFixedObstacle(actor,payload,state,user) {
   });
   const readPath=(source,path)=>path.split(".").reduce((value,key)=>value?.[key],source);
   const covered=(path,fields)=>fields.some(([name])=>path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`));
-  const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(value!==null&&typeof value==="object")||canonical(readPath(source,name))===canonical(value));
+  const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(value!==null&&typeof value==="object"&&!Array.isArray(value))||canonical(readPath(source,name))===canonical(value));
   const guardWrites=async(step,owns,write)=>{
     const changed=()=>new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
     const start=expected;let last=fingerprint(),wrote=false;
@@ -1959,6 +1969,10 @@ async function collideFixedObstacle(actor,payload,state,user) {
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id});
   await saveEncounter(state);
+  // Effects start only once the applying record is durable, so a retry after
+  // a partial failure is refused rather than repeated.
+  const durable=(()=>{try{const key=contactKey(actor.uuid,reference);return readContacts(game.settings.get(ID,"encounter")?.collisionContacts).some(record=>record.key===key&&record.status==="applying");}catch{return false;}})();
+  if(!durable)throw new Error(`The collision record for ${actor.name} and ${obstacle.name} did not save, so no collision effects were applied. Try again.`);
   // A change during that save is still before any effect: withdraw the new
   // record so a corrected retry is not blocked. If the withdrawal cannot be
   // saved, the record stays and the collision is reported as interrupted.
