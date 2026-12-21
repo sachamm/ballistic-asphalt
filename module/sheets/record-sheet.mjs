@@ -4,7 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
-import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
+import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
@@ -391,7 +391,7 @@ function recordSheet(Base) {
       if(this._actionControlsWritable()){
         const values=new Map(this._controlValues??[]);
         for(const input of this.element.querySelectorAll("[data-input]"))if(!input.matches(":disabled"))values.set(input.dataset.input,input.type==="checkbox"?input.checked:input.value);
-        this._controlValues=values;
+        this._controlValues=values;if(values.get("obstacleRegion"))this._obstacleLost=false;
       }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
     }
@@ -410,7 +410,10 @@ function recordSheet(Base) {
         // A chosen spare or obstacle that is no longer offered clears the
         // choice rather than silently becoming another one.
         if(available&&(input.dataset.reloadSpare||input.dataset.clearMissing!==undefined)&&value!==undefined&&![...input.options].some(option=>option.value===value)){
-          input.value="";this._controlValues.set(input.dataset.input,"");continue;
+          input.value="";this._controlValues.set(input.dataset.input,"");
+          // A pick-up then says its obstacle is gone, until the player chooses again.
+          if(input.dataset.input==="obstacleRegion")this._obstacleLost=true;
+          continue;
         }
         if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
       }
@@ -1271,10 +1274,11 @@ function recordSheet(Base) {
       return !DROPPED_KINDS.includes(selected?.system.kind);
     }
     // Why a pick-up has no obstacle: with none offered, the availability
-    // explanation shown on the sheet; otherwise a lost or missing choice.
+    // explanation shown on the sheet; otherwise a neutral prompt, naming a
+    // chosen obstacle only when it actually stopped being offered.
     _noObstacleChosen() {
       const select=this.element?.querySelector?.('[data-input="obstacleRegion"][data-clear-missing]');
-      if([...(select?.options??[])].some(option=>option.value))return "Obstacle: choose an obstacle in reach first; the one chosen is no longer offered.";
+      if([...(select?.options??[])].some(option=>option.value))return `Obstacle: choose an obstacle in reach first${this._obstacleLost?"; the one chosen is no longer offered":""}.`;
       const shown=this.element?.querySelector?.('[data-obstacle-unavailable="pickUp"]')?.textContent?.replace(/^Pick up obstacle unavailable now:\s*/,"").trim();
       return `Obstacle: ${shown||NO_OBSTACLE_IN_REACH}`;
     }
@@ -1454,7 +1458,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
-        ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
+        ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,offScene:Boolean(token)&&offEncounterScene(token,state),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],

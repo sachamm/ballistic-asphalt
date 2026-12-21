@@ -2578,3 +2578,15 @@ test("a rollback puts an obstacle back without a carrier who now holds another",
   try{await assert.rejects(command("putDownObstacle",p),/the GM's records were put back, but its carrier now holds another obstacle, so Crate \([^)]+\) went back without a carrier; the GM can give it to a character with adoptCarriedObstacle/);}finally{game.settings.set=set;}
   const store=carriedStore();assert.equal(store[id].carrier,"");assert.equal(store[id].name,"Crate");assert.equal(store.barrel.carrier,p.uuid);
 });
+
+test("a counter off the encounter's scene shows obstacle handling unavailable, as the command refuses it",async()=>{
+  const {OFF_ENCOUNTER_SCENE,offEncounterScene}=await import("../module/services/obstacle-carrying.mjs");
+  const {p}=await carrying(),state={active:true,id:"x",turn:1,phase:1,participants:[p.uuid]},view=offScene=>obstacleCarryContext({sheetId:"s",person:p,state,choices:[],...carriedStatus(p),offScene}).obstacleCarry;
+  assert.equal(view(true).putDownUnavailable,OFF_ENCOUNTER_SCENE);assert.notEqual(view(false).putDownUnavailable,OFF_ENCOUNTER_SCENE);
+  assert.equal(offEncounterScene(scene.tokens[0],state),false);assert.equal(offEncounterScene(scene.tokens[0],{active:false}),false);
+  const viewed=canvas.scene;canvas.scene={id:"elsewhere"};
+  try{assert.equal(offEncounterScene(scene.tokens[0],state),true);}finally{canvas.scene=viewed;}
+  // Pick-up too, for a character carrying nothing.
+  resetGameplay();const {p:q}=walker();
+  assert.equal(obstacleCarryContext({sheetId:"s",person:q,state:{...state,participants:[q.uuid]},choices:[],offScene:true}).obstacleCarry.pickUpUnavailable,OFF_ENCOUNTER_SCENE);
+});

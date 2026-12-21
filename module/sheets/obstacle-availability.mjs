@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {carryingObstacle,obstacleHandlingRefusal,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
+import {NO_OBSTACLE_IN_REACH,OFF_ENCOUNTER_SCENE} from "../services/obstacle-carrying.mjs";
 
 // The service's own refusals, in its order, for the sheet's obstacle controls.
 // The token check matches the dispatcher's token lookup.
@@ -32,7 +32,8 @@ export function labelled(items) {
 // record) and `placed` says a put-down already placed it. The commands stay
 // enabled:
 // the service checks everything again when one is sent.
-export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false,sceneId}) {
+// `offScene`: the counter is off the encounter's scene (offEncounterScene).
+export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false,sceneId,offScene=false}) {
   // The GM's record of a pending obstacle operation counts, whatever the
   // character's own mirror says.
   const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
@@ -43,25 +44,25 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
   const withCancel=context=>(context.obstacleCarry&&Object.assign(context.obstacleCarry,{cancellable:fixes.filter(fix=>fix.mode==="cancel"),adoptable:fixes.filter(fix=>fix.mode==="adopt"),reconcilable:fixes.filter(fix=>fix.mode==="reconcile")}),context);
   // An interrupted pick-up (`resume`: its source Region) is finished by
   // picking that Region up again, so the pick-up controls are shown for it.
-  if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume,sceneId}));
-  return withCancel(carryContext({sheetId,person,state,choices,entry,placed,gm,corrections:fixes}));
+  if(resume)return withCancel(resumeContext({sheetId,person,state,choices,resume,sceneId,offScene}));
+  return withCancel(carryContext({sheetId,person,state,choices,entry,placed,gm,corrections:fixes,offScene}));
 }
 // A choice resumes the pick-up only on the source Region's own scene: another
 // scene may hold a Region with the same id.
-function resumeContext({sheetId,person,state,choices,resume,sceneId}) {
+function resumeContext({sheetId,person,state,choices,resume,sceneId,offScene}) {
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
   return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:labelled([{...resume,sceneId:resume.scene??""}]),resuming:true,resumeName:resume.name,
-    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)&&(sceneId===undefined||resume.scene===undefined||sceneId===resume.scene)?"":RESUME_UNAVAILABLE),
+    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(offScene?OFF_ENCOUNTER_SCENE:choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)&&(sceneId===undefined||resume.scene===undefined||sceneId===resume.scene)?"":RESUME_UNAVAILABLE),
     pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
 }
-function carryContext({sheetId,person,state,choices,entry,placed,gm,corrections=[]}) {
+function carryContext({sheetId,person,state,choices,entry,placed,gm,corrections=[],offScene}) {
   const system=entry?{...person.system,carriedObstacle:{id:entry.id,name:entry.name}}:person.system,carrying=carryingObstacle(system);
   // A seated character with nothing to handle shows no controls, unless the
   // GM has corrections to make from this sheet.
   if(system.onFoot===false&&!carrying&&!corrections.length)return {obstacleCarry:null};
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
-  const pick=obstacleHandlingRefusal({system,state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.length?"":NO_OBSTACLE_IN_REACH);
-  const drop=obstacleHandlingRefusal({system,state,participant,action:"putDown"})??(choices===null?NO_OBSTACLE_TOKEN:entry||placed?"":NO_CARRIED_RECORD);
+  const pick=obstacleHandlingRefusal({system,state,participant,action:"pickUp"})??(offScene?OFF_ENCOUNTER_SCENE:choices===null?NO_OBSTACLE_TOKEN:choices.length?"":NO_OBSTACLE_IN_REACH);
+  const drop=obstacleHandlingRefusal({system,state,participant,action:"putDown"})??(offScene?OFF_ENCOUNTER_SCENE:choices===null?NO_OBSTACLE_TOKEN:entry||placed?"":NO_CARRIED_RECORD);
   return {obstacleCarry:{
     carrying:carrying?system.carriedObstacle.name||"an obstacle":"",
     weaponRefusal:CARRYING_WEAPON_REFUSAL,

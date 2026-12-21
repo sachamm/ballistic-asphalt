@@ -16,6 +16,9 @@ export const CARRIED_OBSTACLES="carriedObstacles";
 // its phase processing reads, the primary GM's viewed scene.
 export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on (the scene the GM is viewing). Use the character's counter on that scene to handle an obstacle.";
 const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===globalThis.canvas?.scene?.id;
+// During an encounter, obstacles are handled only through a counter on its
+// scene; the command and the sheet's availability both use this.
+export const offEncounterScene=(token,state)=>Boolean(state?.active)&&!onEncounterScene(token);
 export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
 // Every replacement carries its own copy, so an update hook that edits the
 // request in place can't change what the write is checked against.
@@ -865,7 +868,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   }
   const token=await tokenFor(actor,payload.tokenUuid,user);
   if(!userCanViewScene(token.parent,user))throw new Error(SCENE_NOT_VISIBLE);
-  if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
+  if(offEncounterScene(token,state))throw new Error(OFF_ENCOUNTER_SCENE);
   // A retry is of the reservation on this counter's own scene only.
   // A choice made from the sheet names its scene: a stale one, sent after the
   // counter changed scene, is refused rather than meeting a same-id Region.

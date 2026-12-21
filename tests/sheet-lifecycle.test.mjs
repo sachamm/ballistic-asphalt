@@ -1320,8 +1320,10 @@ test("a refreshed sheet keeps the chosen obstacle, and clears a choice no longer
   delete sheet._command;
   const {sheet:named}=namedFixture(),errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
   const query=named.element.querySelector;named.element.querySelector=selector=>selector==='[data-input="obstacleRegion"][data-clear-missing]'?input:query(selector);
-  try{await named._command("pickUpObstacle",{regionId:""});}finally{globalThis.ui=prior;}
-  assert.deepEqual(errors,["Obstacle: choose an obstacle in reach first; the one chosen is no longer offered."]);assert.deepEqual(named.events??[],[]);
+  // Choosing the empty option by hand gets a neutral prompt; a choice that
+  // stopped being offered is named as such, until the player chooses again.
+  try{await named._command("pickUpObstacle",{regionId:""});assert.equal(sheet._obstacleLost,true);named._obstacleLost=true;await named._command("pickUpObstacle",{regionId:""});}finally{globalThis.ui=prior;}
+  assert.deepEqual(errors,["Obstacle: choose an obstacle in reach first.","Obstacle: choose an obstacle in reach first; the one chosen is no longer offered."]);assert.deepEqual(named.events??[],[]);
   // With no obstacle ever offered, the sheet's availability explanation is
   // shown instead, or the service's when the sheet shows none.
   const empty=select([]),note={textContent:"Pick up obstacle unavailable now: This character cannot act."};let shown=note;errors.length=0;
