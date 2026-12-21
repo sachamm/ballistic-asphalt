@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {planHit,markStep,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -1061,7 +1061,7 @@ function hitItemWrites(actor,records,hit,first) {
   if(gone.length)throw new Error(`${actor.name}: ${itemNoun(hit,gone.length>1)} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   return records.flatMap(record=>{
     const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
-    if(hit.turret&&(item.type!=="weapon"||item.system.mount!=="turret"))throw new Error(`${actor.name}: ${item.name} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
+    if((hit.turret&&(item.type!=="weapon"||item.system.mount!=="turret"))||Object.hasOwn(record.to,"rockets")!==Boolean(item.system.rocketPod))throw new Error(`${actor.name}: ${item.name} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
     if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
     if(first&&Object.keys(record.to).some(field=>saved[field]!==record.from[field]))throw new Error(`${actor.name}: ${item.name} was changed by another write before this hit's damage was written; nothing more was applied. The hit stays pending for GM review.`);
     return missing.length?[itemWrite(record,missing)]:[];
@@ -1078,18 +1078,29 @@ function confirmItemDamage(actor,records,hit) {
   }
   if(unsaved.length)throw new Error(`${actor.name}: ${hit.turret?"turret weapon":"item"} damage not recorded (${unsaved.join("; ")}); the hit stays pending for GM review.`);
 }
-async function writeItems(actor,records,keyed,hit,first=false) {
-  const writes=keyed?hitItemWrites(actor,records,hit,first):records.map(record=>itemWrite(record));
-  if(writes.length)await actor.updateEmbeddedDocuments("Item",writes);
-  if(keyed)confirmItemDamage(actor,records,hit);
+// A keyed hit's item write is issued by its own mark (start:items), saved
+// before it is sent: until then every item must hold its value before the
+// hit; once issued, a retry completes only fields still at that value.
+async function writeItems(state,actor,records,key,hit) {
+  if(!key){const writes=records.map(record=>itemWrite(record));if(writes.length)await actor.updateEmbeddedDocuments("Item",writes);return;}
+  if(!records.length||stepIssued(state,actor,key,"items","done"))return;
+  const issued=stepIssued(state,actor,key,"items");
+  hitItemWrites(actor,records,hit,!issued);
+  if(!issued)await markStep(state,actor,key,"items","start");
+  // Checked again after the mark saves, which other writes may overtake.
+  const writes=hitItemWrites(actor,records,hit,!issued);
+  if(writes.length)await readBackWrite(true,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,records,hit));
+  confirmItemDamage(actor,records,hit);
+  await markStep(state,actor,key,"items","done");
 }
 // Front and rear airfoils' damage from a body hit (never a turret hit), run
 // once: a keyed hit runs it as a step.
 async function aeroStep(state,key,actor,hit,side,amount,opposite,remaining) {
   if(hit.turret)return;
   await hitStep(state,actor,key,"aero","the airfoil damage",async()=>{
-    await settleAerodynamics(actor,side,amount);
-    if(remaining)await settleAerodynamics(actor,opposite,remaining);
+    const updates=[...await settleAerodynamics(actor,side,amount),...(remaining?await settleAerodynamics(actor,opposite,remaining):[])];
+    // Done only once every airfoil write reads back.
+    if(key&&!updates.every(({_id,...fields})=>actor.items.get(_id)&&updateSaved(actor.items.get(_id),fields)))throw new Error(`${actor.name}: the airfoil damage was not saved; the hit stays pending for GM review.`);
   },[actor]);
 }
 // A pending keyed armor hit: completes missing fields from its marker, never
@@ -1100,8 +1111,9 @@ async function resumeArmorHit(actor,hit,state,key) {
   const face=value=>plain(value)&&isCount(value.plastic)&&isCount(value.metal);
   const recorded=recordMarker(state,actor,key,"armor",{inputs:plain,rolls:plain},raw=>{try{return raw.inputs.barrier===false&&Object.values(raw.inputs.faces).every(face)&&lowers(raw)&&(!raw.far||lowers(raw.far))&&same(raw,armorMarker(key,raw.inputs,raw.rolls,hit));}catch{return false;}});
   if(!recorded)return null;
-  // Steps follow a written record.
-  if(!recorded.written&&stepsOf(state,actor,key).length)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // Steps follow a written record, in the runner's order (stepsFit).
+  const plan=vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key);
+  if(!stepsFit(stepsOf(state,actor,key),recorded.written?[plan.items.length&&"items",recorded.crew?.length&&"injuries",!hit.turret&&"aero","hazard"].filter(Boolean):[]))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // The armor and fire writes were confirmed once the record was marked
   // written. Before that, a change already saved holds for the GM.
   const pending=()=>{for(const entry of [recorded,recorded.far].filter(Boolean))recordedMissing(faceArmor(actor,entry.side),entry,`${actor.name}: ${entry.side} armor`,recorded);};
@@ -1110,11 +1122,19 @@ async function resumeArmorHit(actor,hit,state,key) {
   // the vehicle changed since the plan was made (a refused plan whose
   // withdrawal was lost), it is withdrawn and the hit recomputed.
   if(!recorded.written&&!same(hitInputs(actor,hit,state),recorded.inputs)){
+    // A fire effect saved without its armor may be this hit's: held, never orphaned.
+    if(recorded.fire&&fireSaved(actor,recorded.fire))throw unconfirmedChange(`${actor.name}: the fire effect`);
     await withdrawPlan(state,actor,key,"armor");
     return null;
   }
-  const {control,injuryReports}=await runHitSteps(state,actor,hit,key,recorded,vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key),recorded.inputs);
+  const {control,injuryReports}=await runHitSteps(state,actor,hit,key,recorded,plan,recorded.inputs);
   return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+}
+// A written hit's steps run in order, each done before the next starts: a
+// prefix of the names its plan runs (the last may be only started).
+function stepsFit(steps,names) {
+  const run=names.slice(0,Math.ceil(steps.length/2));
+  return steps.every((step,index)=>step===`${index%2?"done":"start"}:${run[index>>1]}`);
 }
 // The one step sequence of a vehicle hit, first attempt and retry alike:
 // armor and fire, items, injuries, dependents, airfoils, handling, control.
@@ -1133,7 +1153,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
     if(writes.length||fire["system.turnState.fireEffects"])await readBackWrite(key,()=>actor.update({...Object.fromEntries(writes),...fire}),()=>confirmArmor(actor,record,far));
     if(key){confirmArmor(actor,record,far);confirmFire(actor,record);await markWritten(state,actor,key,"armor");}
   }
-  await writeItems(actor,plan.items,Boolean(key),hit,first);
+  await writeItems(state,actor,plan.items,key,hit);
   const injuryReports=await injureCrew(actor,hit,state,key,record.crew??[],inputs);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   await aeroStep(state,key,actor,hit,record.side,record.amount,plan.opposite,plan.result.remaining);

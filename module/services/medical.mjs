@@ -67,13 +67,15 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   // Read back against a copy taken before the write, so a hook that edits the
   // payload cannot change it: an update that resolves without saving is not an
   // injury, and one that throws after saving is.
-  const expected=structuredClone(medical),worn=person.items.get(person.system.wornArmor);
+  const expected=structuredClone(medical),worn=person.items.get(person.system.wornArmor),wornDP=worn?.system.durability.value;
   const saved=()=>{const pedestrian=person.system.pedestrian;return person.system.health.value===result.health&&person.system.bodyArmor.value===result.armor&&same(person.system.medical,expected)&&!(down&&(pedestrian?.standingUntil!==null||pedestrian?.pace!=="rest"||pedestrian?.prone!==true));};
   try{await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});}catch(error){if(!saved())throw error;}
   if(!saved())throw new Error(`${person.name}: the injury was not saved.`);
   // The worn armor is the one worn when the injury was worked out.
   if(worn&&person.items.get(person.system.wornArmor)!==worn)throw new Error(`${person.name}: the worn armor changed while the injury was saved; ${worn.name} was not updated.`);
   const wornSaved=()=>person.items.get(worn.id)?.system.durability.value===result.armor;
+  // Its DP too: another write's change during the injury write is never overwritten.
+  if(worn?.system.kind==="personalArmor"&&!wornSaved()&&worn.system.durability.value!==wornDP)throw new Error(`${person.name}: ${worn.name} changed while the injury was saved; it was not updated.`);
   if(worn?.system.kind==="personalArmor"){try{await worn.update({"system.durability.value":result.armor});}catch(error){if(!wornSaved())throw error;}if(!wornSaved())throw new Error(`${person.name}: the injury was not saved (${worn.name}).`);}
   return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${kitReport?`${kitReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }

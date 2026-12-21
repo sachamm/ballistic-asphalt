@@ -145,7 +145,7 @@ const STATUSES=["planned","written"];
 // confirmed. (Flag markers of light and tire hits: hitMarker, above.)
 export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   // The hit's steps record is checked too, before any effect.
-  stepsOf(state,actor,key);
+  stepsOf(state,actor,key);hitRecordIds(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
   if(raw===undefined)return null;
   if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
@@ -155,6 +155,13 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   return {...marker,written};
 }
 
+// This hit's record ids; one naming a part this version never writes is malformed.
+const PARTS=["armor","steps","conflict"];
+function hitRecordIds(state,actor,key) {
+  const prefix=recordId(actor,key,""),ids=Object.keys(records(state,actor)).filter(id=>id.startsWith(prefix));
+  if(ids.some(id=>!PARTS.includes(id.slice(prefix.length))))throw malformedRecord(actor);
+  return ids;
+}
 // Saves one record change and confirms it in the saved encounter.
 async function saveRecord(state,actor,id,value,what) {
   // Stamped per save, so another client's equal record is never read back as ours.
@@ -267,7 +274,7 @@ function legacyHit(state,key) {
 // waits for the GM to discard it, never settling unapplied.
 export const legacyHeld=(state,key,hit)=>hit?.tire===undefined&&!hit?.searchlight&&legacyHit(state,key);
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+  if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||hitRecordIds(state,actor,key).length)return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
   // (one dropped by a partial write is saved again).
@@ -312,6 +319,11 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
   }
   await writeSteps(state,actor,key,[...stepsOf(state,actor,key),`done:${step}`],`${step} done`);
   return {status:"ran",value};
+}
+// Marks a step started (an item write issued) or done, once.
+export async function markStep(state,actor,key,step,mark) {
+  const steps=stepsOf(state,actor,key);
+  if(!steps.includes(`${mark}:${step}`))await writeSteps(state,actor,key,[...steps,`${mark}:${step}`],`${step} ${mark==="start"?"issued":"done"}`);
 }
 // Whether this hit's step is marked (start, or done).
 export const stepIssued=(state,actor,key,step,mark="start")=>stepsOf(state,actor,key).includes(`${mark}:${step}`);

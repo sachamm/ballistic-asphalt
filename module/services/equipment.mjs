@@ -40,6 +40,7 @@ export async function settleAerodynamics(actor,side,amount) {
   const armor=actor.system.armor[side];
   const updates=aerodynamicDamage(actor.items.contents,{side,amount,armorLost:armor.value+armor.metal===0,metalArmor:armor.metalMax>0});
   if(updates.length)await actor.updateEmbeddedDocuments("Item",updates);
+  return updates;
 }
 
 export async function assignAiming(actor,payload,state) {

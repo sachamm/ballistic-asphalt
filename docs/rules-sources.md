@@ -1984,7 +1984,12 @@ and the fire effect with its modifier, expiry and hit key; steps need a written
 record. The facing and open-door eligibility come from the queued hit, never the
 recorded inputs, and every face value must be a count that only falls. The first
 attempt and every retry run one step sequence: armor and fire, items, injuries,
-dependents, airfoils, handling, then the damage hazard. Item damage keeps the turret-weapon rule it had before these records,
+dependents, airfoils, handling, then the damage hazard. A written hit's steps must follow that
+order, each done before the next starts, and a record for any other part of
+the hit is malformed. The item write is issued by its own saved mark, so a
+retry before it is sent still needs every item at its value before the hit;
+a rocket-pod setting changed since the hit stops for the GM. Airfoil damage is
+done only once it reads back. Item damage keeps the turret-weapon rule it had before these records,
 now for every keyed hit: each damaged item's from/to values (DP, and rockets
 for a pod) follow from the written record. They are checked after the armor
 write, whose hooks may change an item, and read back after the item write. The
@@ -2022,7 +2027,8 @@ stops for the GM to discard it; so does a failed participant or target lookup
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. A written record is recomputed from its own inputs, not the
-vehicle. A malformed record, or one whose after values
+vehicle. A fire effect saved without its armor holds the hit rather than
+being withdrawn with a stale plan. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, injuries) are marked started, then done; a retry runs
