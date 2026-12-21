@@ -862,7 +862,7 @@ async function struckTire(state,actor,key,index,legacy=false) {
   const spec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
   const at=corner=>actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]);
   if(!target) {
-    // A legacy marker predates targets: its own index and corner check stand.
+    // Legacy markers predate targets.
     const tire=actor.system.tires[index];
     if(!tire||legacy)return index;
     const same=at(tire.corner);
@@ -1261,8 +1261,7 @@ async function offroadWear(actor,state) {
 // encounter from before hit records; no flag marker is read until then.
 export async function migrateLegacyHitCutoff() {
   if(!game.user?.isGM)return;
-  // Through the serialized store, against the latest saved state, so it never
-  // overwrites progress saved meanwhile (a command does it on its own snapshot).
+  // Serialized, against the latest saved state, so it never overwrites newer saves.
   const state=encounter();
   if(state.active&&state.hitRecords!==true&&state.legacyHitsBefore===undefined)await mutateEncounter(async draft=>{if(draft.active&&draft.id===state.id)await legacyHitCutoff(draft);});
 }

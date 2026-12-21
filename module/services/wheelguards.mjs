@@ -72,7 +72,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
     // installed at the corner, so a guard removed or moved since is still found.
     const parts=new Set(recordedParts(state,actor,key,"guard:"));
     for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner))parts.add(`guard:${item.id}`);
-    // So is a guard marker copied at the upgrade, even for a guard since removed or moved.
+    // So is a guard marker copied at the upgrade.
     for(const [slot,marker] of Object.entries(state.legacyMarkers??{}))if(slot.startsWith("item:")&&marker?.key===key&&marker.guard===slot.slice(5))parts.add(`guard:${marker.guard}`);
     for(const part of parts) {
       const id=part.slice(6),item=actor.items.get(id),armor=isValues(["plastic","metal","durability"]);
@@ -86,7 +86,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
       }
       // An unconfirmed interception completes only on a guard still at this tire's corner.
       if(!recorded.written&&item.system.guardCorner!==corner)throw new Error(`${actor.name}: ${item.name} has moved since this hit struck it, and its damage was not confirmed; nothing more was applied. The hit stays pending for GM review.`);
-      // With a marker, complete any armor field still missing from its recorded values; never roll again.
+      // Complete missing armor fields from the marker; never roll again.
       const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);
       if(missing.length) {
         await item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]])));

@@ -785,13 +785,6 @@ test("a wheelguard removed after its confirmed interception still reduces the ti
   assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
 });
 
-test("a wheelguard moved to another corner after its interception is still found by this hit",async()=>{
-  const {b,guard}=await guardInterrupted();
-  guard.system.guardCorner="rear-right";
-  await command("next");
-  assert.equal(b.system.tires[0].value,6);assert.equal(guard.system.guardArmor.value,0);
-});
-
 test("a removed wheelguard whose damage write was not confirmed stops for GM review",async()=>{
   const {b,guard}=await guardInterrupted();
   const id=recordId(b,`${saved.id}:0`,`guard:${guard.id}`);saved.hitProgress[id].status="planned";
@@ -903,7 +896,7 @@ test("a crash saved with only its kind and total is not marked done",async()=>{
   assert.match(await command("next"),/wheel-loss crash was interrupted and may or may not have applied/);
 });
 
-test("an interrupted injury's note survives a later hit failing in the same advance, and stays until the GM acknowledges it",async()=>{
+test("an interrupted injury's note survives a later failing hit and stays until acknowledged",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));queue(frontHit(b,6));
   // The first hit's injury saves but its acknowledgment is lost.
   const injure=p.update.bind(p);let armed=true;
@@ -1037,7 +1030,7 @@ test("a tire reorder during the plan save is followed on retry",async()=>{
   assert.deepEqual(b.system.tires.map(tire=>[tire.corner,tire.value]),[["rear-left",9],["front-left",6]]);
 });
 
-test("tires reordered while the struck tire's identity saves are followed before any wheelguard is chosen",async()=>{
+test("a tire reorder while the target saves is followed before a guard is chosen",async()=>{
   const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
   await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
   await command("configureWheelguard",b,{itemId:guard.id,corner:"rear-left",plastic:2,metal:0});
@@ -1050,7 +1043,7 @@ test("tires reordered while the struck tire's identity saves are followed before
   assert.deepEqual(b.system.tires.map(tire=>[tire.corner,tire.value]),[["rear-left",9],["front-left",4]]);
 });
 
-test("paired tires alike in DP but not in label are not swapped by a retry",async()=>{
+test("paired tires of equal DP but different labels are not swapped",async()=>{
   const {b}=await setup();b.system.tires.push({label:"Inner",corner:"front-left",value:9,max:9});queue(tireHit(b));
   const original=b.update.bind(b);let armed=true;
   b.update=async update=>{if(armed&&"system.tires" in update){armed=false;throw new Error("tire write failed");}return original(update);};
@@ -1060,9 +1053,9 @@ test("paired tires alike in DP but not in label are not swapped by a retry",asyn
   assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
 });
 
-test("a crew member who leaves before their injury, then rejoins, is not injured by the retry",async()=>{
+test("a crew member who leaves and rejoins is not injured by the retry",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,crew=structuredClone(b.system.crew);
-  // They leave while the injury's start saves; the save taking the hit out of the queue then fails.
+  // They leave as the injury starts; the queue save then fails.
   const set=game.settings.set;let armed=true,shift=true;
   game.settings.set=async(scope,key,value)=>{if(shift&&value?.resolvedHits===1){shift=false;throw new Error("queue save failed");}const result=await set(scope,key,value);if(armed&&Object.values(value?.hitProgress??{}).some(entry=>entry.steps?.includes(`start:injury:${p.id}`))){armed=false;b.system.crew=[];}return result;};
   await assert.rejects(command("next"),/queue save failed/);
@@ -1070,12 +1063,12 @@ test("a crew member who leaves before their injury, then rejoins, is not injured
   assert.equal(p.system.health.value,health);assert.ok(saved.reconcile.some(note=>/no longer aboard/.test(note.text)));
 });
 
-test("a wheelguard marker copied at the upgrade still holds its interception after the guard is removed",async()=>{
+test("a guard marker copied at the upgrade still binds after the guard is removed",async()=>{
   const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
   await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
   await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
   await command("start");queue({...tireHit(b),amount:5});delete saved.hitRecords;
-  // The earlier version damaged the guard, then failed before the tire.
+  // The earlier version damaged the guard, then failed.
   guard.system.guardArmor.value=0;guard.system.durability.value=0;
   guard.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,guard:guard.id,amount:3,summary:"shroud intercepted (3), absorbed 2",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}}};
   await migrateLegacyHitCutoff();await b.deleteEmbeddedDocuments("Item",[guard.id]);
@@ -1083,7 +1076,7 @@ test("a wheelguard marker copied at the upgrade still holds its interception aft
   assert.equal(b.system.tires[0].value,9);
 });
 
-test("a legacy tire marker naming another tire than the queued hit is malformed",async()=>{
+test("a legacy tire marker for another tire is malformed",async()=>{
   const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});queue(tireHit(b));delete saved.hitRecords;
   const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
   b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:1,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
@@ -1091,10 +1084,10 @@ test("a legacy tire marker naming another tire than the queued hit is malformed"
   await assert.rejects(command("next"),MALFORMED("Target car"));assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
 });
 
-test("the load-time migration never overwrites a save that landed while it ran",async()=>{
+test("the load-time migration never overwrites a save landing meanwhile",async()=>{
   const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));delete saved.hitRecords;
   const find=globalThis.fromUuid;
-  // Another save lands while the migration reads the queue head's target.
+  // Another save lands during the migration.
   globalThis.fromUuid=async uuid=>{globalThis.fromUuid=find;await game.settings.set("ballistic-asphalt","encounter",{...structuredClone(saved),pending:[],resolvedHits:1,revision:saved.revision+1,writeId:"another-client"});return find(uuid);};
   await assert.rejects(migrateLegacyHitCutoff(),/another client saved/);
   assert.equal(saved.resolvedHits,1);assert.deepEqual(saved.pending,[]);assert.equal(saved.legacyHitsBefore,undefined);

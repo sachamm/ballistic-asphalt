@@ -87,7 +87,7 @@ export function targetSearchlight(actor,{id,index}={}) {
 export async function damageSearchlight(actor,hit,key,state) {
   const light=actor.items.get(hit.searchlight),dp=isValues(["durability"]);
   if(!light||light.system.kind!==SEARCHLIGHT_KIND) {
-    // A light removed after its damage was confirmed: the hit's follow-ups still run.
+    // Removed after confirmed damage: follow-ups still run.
     const confirmed=key?hitMarker(state,actor,key,"light",{light:id=>id===hit.searchlight,from:dp,to:dp},lowers):null;
     if(confirmed?.written)return `${actor.name}: the searchlight's damage was already recorded (DP ${confirmed.to.durability}); it has since been removed.`;
     throw new Error("The targeted searchlight is no longer installed.");
