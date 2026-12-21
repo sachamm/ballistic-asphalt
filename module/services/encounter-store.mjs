@@ -133,8 +133,8 @@ function assertNoUnkeyedRemovals(base,ours,path="") {
     }
     return;
   }
-  if(isPlain(base)&&isPlain(ours))for(const key of Object.keys(base))assertNoUnkeyedRemovals(base[key],ours[key],path?`${path}.${key}`:key);
-  else if(isPlain(base)&&ours===undefined)assertNoUnkeyedRemovals(base,{},path);
+  // An object replaced by anything else (null, a value, nothing) loses its lists.
+  if(isPlain(base))for(const key of Object.keys(base))assertNoUnkeyedRemovals(base[key],isPlain(ours)?ours[key]:undefined,path?`${path}.${key}`:key);
 }
 
 let queue=Promise.resolve();

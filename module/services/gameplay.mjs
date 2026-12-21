@@ -931,9 +931,9 @@ async function startEncounter(user) {
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
   // start stops setup at the next actor rather than after all of them.
-  const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");if(encounter().active)throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  const stillStarting=()=>{if(!primaryGM())throw new Error("The active GM changed while the encounter was being set up; actors set up so far keep their reset. Start the encounter again.");const saved=encounter();if(saved.active||(saved.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was being set up; actors set up so far keep their reset. End it before starting another.");};
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter)){stillStarting();await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});}
+  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose});}
   for(const actor of actors) {
     stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
@@ -960,7 +960,7 @@ async function startEncounter(user) {
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat keeps its latest value.
   const started=await mutateEncounter(latest=>{
-    if(latest.active)throw new Error("Another encounter started while this one was set up; end it before starting another.");
+    if(latest.active||(latest.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was set up; end it before starting another.");
     return {...state,nightCombat:latest.nightCombat??false};
   });
   Object.assign(state,started);

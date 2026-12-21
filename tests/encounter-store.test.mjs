@@ -390,3 +390,31 @@ test("encounter setup stops at the next actor when another encounter starts mean
   await assert.rejects(command("start"),/Another encounter started while this one was being set up/);
   assert.equal(live().id,"other");assert.equal(b.system.turnState?.phase,undefined,"the second vehicle was not set up");
 });
+
+test("a stale snapshot that replaces an object holding a list with null is refused",async()=>{
+  const seed=readEncounter();seed.queue={hits:[{actorUuid:"A"}]};await saveEncounter(seed);
+  const stale=readEncounter();
+  const consumer=readEncounter();consumer.queue.hits.shift();await saveEncounter(consumer);
+  const requeue=readEncounter();requeue.queue.hits.push({actorUuid:"A"});await saveEncounter(requeue);
+  stale.queue=null;
+  await assert.rejects(saveEncounter(stale),/queue\.hits lost an entry/);
+  assert.deepEqual(live().queue.hits,[{actorUuid:"A"}]);
+});
+
+test("encounter setup stops when another encounter started and ended meanwhile",async()=>{
+  const p=driver("Pilot"),q=driver("Other"),a=vehicle("First",p),b=vehicle("Second",q);game.actors.push(p,q,a,b);token(a,400,450,0);token(b,600,450,0);canvas.scene=scene;
+  const update=a.update.bind(a);let done=false;
+  a.update=async(...args)=>{if(!done){done=true;await mutateEncounter(state=>{state.active=false;state.id="started-and-ended";});}return update(...args);};
+  await assert.rejects(command("start"),/Another encounter started while this one was being set up/);
+  assert.equal(live().id,"started-and-ended");
+});
+
+test("encounter setup stops before the next driver's cleanup when the active GM changes",async()=>{
+  const one=driver("One"),two=driver("Two"),car=vehicle("Car",one);game.actors.push(one,two,car);token(car,400,450,0);canvas.scene=scene;
+  for(const person of [one,two])person.system.boarding={encounter:"old",action:"enter"};
+  const users=game.users,update=one.update.bind(one);
+  one.update=async(...args)=>{game.users={...users,activeGM:{id:"another-gm"}};return update(...args);};
+  try{await assert.rejects(command("start"),/The active GM changed while the encounter was being set up/);}
+  finally{game.users=users;}
+  assert.equal(two.system.boarding.encounter,"old","the second driver was not cleaned up");
+});
