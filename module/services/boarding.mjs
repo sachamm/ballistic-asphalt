@@ -66,8 +66,10 @@ function landingPixels(point,shape,scene,obstacles) {
   return null;
 }
 // Actor fields an on-foot commit may have partly saved while onFoot stayed false.
+const seatedPedestrian=new WeakMap();
 function seatedSnapshot(person,{lastFired=false}={}) {
-  const system=person.system,changes={"system.onFoot":false,"system.seatedVehicle":system.seatedVehicle??"","system.pedestrian":replace(clone(system.pedestrian??{}))};
+  const system=person.system,pedestrian=clone(system.pedestrian??{}),changes={"system.onFoot":false,"system.seatedVehicle":system.seatedVehicle??"","system.pedestrian":replace(clone(pedestrian))};
+  seatedPedestrian.set(changes,pedestrian);
   if(lastFired)changes["system.lastFired"]=system.lastFired??"";
   return changes;
 }
@@ -77,7 +79,7 @@ async function rolledBack(undo,error,person,seated) {
   const problems=[],problem=await undo();
   if(problem)problems.push(`the landing counter was not restored (${problem}), so the GM must reset it`);
   if(person&&seated)try{
-    await confirmedUpdate(person,seated,document=>document.system.onFoot===false&&(document.system.seatedVehicle??"")===seated["system.seatedVehicle"]&&(!("system.lastFired" in seated)||(document.system.lastFired??"")===seated["system.lastFired"]),"The seated state");
+    await confirmedUpdate(person,seated,document=>document.system.onFoot===false&&(document.system.seatedVehicle??"")===seated["system.seatedVehicle"]&&JSON.stringify(document.system.pedestrian??{})===JSON.stringify(seatedPedestrian.get(seated))&&(!("system.lastFired" in seated)||(document.system.lastFired??"")===seated["system.lastFired"]),"The seated state");
   }catch(restore){problems.push(`${restore.message.replace(/ was not saved$/," was not restored")}, so the GM must reset the seat and phase records`);}
   return problems.length?new Error(`${error.message}; ${problems.join("; ")}`):error;
 }

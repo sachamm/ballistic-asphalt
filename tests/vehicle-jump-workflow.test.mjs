@@ -402,3 +402,10 @@ test("a seated state that cannot be restored after a failed commit is reported f
   const original=p.update;p.update=async function(changes){if(changes["system.onFoot"]===false)return undefined;const result=await original.call(this,changes);if(changes["system.onFoot"]===true)this.system.onFoot=false;return result;};
   try{await assert.rejects(command("jumpFromVehicle",p,payload),/on-foot state was not saved; The seated state was not restored, so the GM must reset the seat and phase records/);}finally{p.update=original;}
 });
+
+test("a rollback that does not restore the pedestrian record is reported",async()=>{
+  const {p,a,payload}=await customSeated();a.system.speed=30;
+  // The commit saves everything but onFoot; the restore saves the seat but drops the pedestrian record.
+  const original=p.update;p.update=async function(changes){if(changes["system.onFoot"]===false){const {"system.pedestrian":dropped,...rest}=changes;return original.call(this,rest);}const result=await original.call(this,changes);if(changes["system.onFoot"]===true)this.system.onFoot=false;return result;};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/The seated state was not restored, so the GM must reset/);}finally{p.update=original;}
+});
