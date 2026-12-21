@@ -198,14 +198,26 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
   return {status:"ran",value};
 }
 export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
-// Removes a settled hit's records. Best effort: a record left behind names a
-// key that is never used again (and a new encounter starts without them).
-export async function clearHitProgress(state,actor,key) {
+const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slice(7))?.name??"a crew member"}'s injury`:step==="hazard"?"the damage hazard":step==="tireCrash"?"the wheel-loss crash":step.startsWith("tireHazard:")?"a tire-loss hazard":step;
+// Takes a settled hit's records out of the encounter. A step left started but
+// not done becomes a GM reconciliation note (state.reconcile), shown with
+// every phase advance until the GM acknowledges it. Changes the state only:
+// the caller saves it in the same write that removes the hit from its queue,
+// so the note and the removal never diverge.
+export function settleHitProgress(state,actor,key) {
   const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
   if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
+  let steps;
+  try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
+  const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
+  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6))) {
+    const id=`${prefix}${step}`;
+    if(!notes.some(note=>note?.id===id))notes.push({id,text:`${actor.name}: ${stepLabel(step)} from hit ${key} was interrupted and may or may not have applied`});
+  }
   for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
-  try{await saveEncounter(state);}catch(error){console.warn("ballistic-asphalt | hit progress not cleared",error);}
 }
+// The GM's unacknowledged reconciliation notes, for each phase-advance report.
+export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));

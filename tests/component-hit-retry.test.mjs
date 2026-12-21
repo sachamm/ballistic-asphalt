@@ -3,7 +3,8 @@
 // the damage hazard. A failure after the damage saved must not apply it twice.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 // Every hit-progress record saved to the encounter, by id, last value
@@ -897,4 +898,24 @@ test("a crash saved with only its kind and total is not marked done",async()=>{
   await assert.rejects(command("next"),/the wheel-loss crash was not saved/);
   assert.ok(stepsSaved(b).includes("start:tireCrash")&&!stepsSaved(b).includes("done:tireCrash"));
   assert.match(await command("next"),/wheel-loss crash was interrupted and may or may not have applied/);
+});
+
+test("an interrupted injury's note survives a later hit failing in the same advance, and stays until the GM acknowledges it",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));queue(frontHit(b,6));
+  // The first hit's injury saves but its acknowledgment is lost.
+  const injure=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await injure(changes);if(armed){armed=false;throw new Error("socket lost");}return result;};
+  await assert.rejects(command("next"),/socket lost/);p.update=injure;
+  // On retry the first hit settles with its injury unknown; the second hit's armor update fails.
+  const update=b.update.bind(b);let second=true;
+  b.update=async changes=>{if(second&&saved.resolvedHits===1&&Object.keys(changes).some(path=>path.startsWith("system.armor"))){second=false;throw new Error("armor write failed");}return update(changes);};
+  await assert.rejects(command("next"),/armor write failed/);b.update=update;
+  assert.equal(saved.pending.length,1);assert.equal(saved.reconcile.length,1,"saved with the first hit's removal");
+  const note=/GM to reconcile \(acknowledge when done\): Target car: Driver's injury from hit \S+ was interrupted and may or may not have applied/;
+  assert.match(await command("next"),note);
+  assert.match(await command("next"),note,"shown again until acknowledged");
+  assert.equal(saved.active,true);
+  await assert.rejects(execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},owner),/GM/);
+  assert.match(await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm),/Acknowledged 1 reconciliation note/);
+  assert.doesNotMatch(await command("next"),/GM to reconcile/);assert.deepEqual(saved.reconcile,[]);
 });

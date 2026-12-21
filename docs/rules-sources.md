@@ -1763,8 +1763,11 @@ injuries use their recorded interception dice. A damage or tire-loss hazard, or 
 wheel-loss crash, is done only when every value its write set (handling, the
 whole crash, fire penalty) reads back. A step that threw reruns only
 if read-back shows it changed nothing (its new roll replaces one that applied
-nothing); otherwise it is not repeated and the report asks the GM to reconcile
-it. A steps record must name its actor and hit and list each start before its
+nothing); otherwise it is not repeated and the GM reconciles it. The
+write that takes the settled hit out of its queue also stores a reconciliation
+note for each such step in the encounter; every phase-advance report repeats
+it until the GM acknowledges it (an Acknowledge button on a vehicle or driver
+sheet). An open note never blocks play. A steps record must name its actor and hit and list each start before its
 done; any other stops the hit before any effect. The records are cleared once
 the hit leaves the queue. Upgrade: in an encounter started before this change
 (without the encounter's `hitRecords` mark), the first phase advance saves which
@@ -1774,9 +1777,7 @@ version saved in a light's, wheelguard's or vehicle's flags (`componentHit`),
 reconciled field by field as that version did, then copied into the encounter
 so the flag is not read again. A turret marker carrying crew or a far face is
 malformed. Other hits and new encounters ignore such flags. Sidecar hits, part
-of the cycle path, are not yet covered. A "may or may not have applied" note
-appears only in the report of the phase advance that settles the hit; if a
-later hit in the same advance fails, that report is not shown. Limitations: a direct GM damage command keeps no
+of the cycle path, are not yet covered. Limitations: a direct GM damage command keeps no
 record.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other

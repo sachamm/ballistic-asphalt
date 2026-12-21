@@ -38,7 +38,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {planHit,markWritten,runHitStep,stepNote,clearHitProgress,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -1195,6 +1195,17 @@ async function offroadWear(actor,state) {
   return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
+// The GM confirms an interrupted step was reconciled: removes its note (by
+// id), or every note when no id is given. It never blocks play.
+async function acknowledgeReconciliation(user,payload={}) {
+  requireGM(user);
+  const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
+  if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
+  state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
+  await saveEncounter(state);
+  return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
+}
+
 async function advancePhase(user,payload) {
   requireGM(user);
   const state = encounter();
@@ -1219,10 +1230,12 @@ async function advancePhase(user,payload) {
       }
       summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state,undefined,key));
     }
-    // The count advances with the shift, in the same save, so the next hit gets a new key.
-    state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1; await saveEncounter(state);
-    // The hit has left the queue: its progress records are no longer needed.
-    if(target)await clearHitProgress(state,target,key);
+    // The count advances with the shift, in the same save, so the next hit gets
+    // a new key; the hit's progress records leave with it (any interrupted step
+    // becoming a GM reconciliation note).
+    state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
+    if(target)settleHitProgress(state,target,key);
+    await saveEncounter(state);
   }
   if(state.phase===5) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
@@ -1306,6 +1319,7 @@ async function advancePhase(user,payload) {
   }
   await settleContacts(state,contactTokens);
   await saveEncounter(state);
+  summaries.push(...reconciliationNotes(state));
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
 }
 
@@ -1329,6 +1343,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
   if(action==="next") return advancePhase(user,payload);
+  if(action==="acknowledgeReconciliation")return acknowledgeReconciliation(user,payload);
   if(action==="end") {requireGM(user);const state=encounter();const [outstanding]=outstandingRecovery(state);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return "Encounter ended.";}
   const actor=await fromUuid(actorUuid);
   // A command message resolved again for this actor stops here (issue #141).
