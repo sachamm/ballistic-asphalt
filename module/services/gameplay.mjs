@@ -2095,11 +2095,20 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const regionAfter=()=>{const [identity,,shapes,elevation]=JSON.parse(expected.region);return canonical([identity,terrain,shapes,elevation]);};
   const terrain=result.destroyed?null:{kind:"fixedObstacle",dp:result.remainingDp};
   state.collisionContacts=recordContact(state.collisionContacts,{actors:[actor.uuid,reference],tokens:[source.uuid,reference],scene:scene.id,turn:state.turn,phase:state.phase,kind:FIXED_OBSTACLE_CONTACT,region:obstacle.id,operation:watch.id});
-  // Each encounter save writes this command's state, is read back, and is
-  // made only while the live encounter is the one last written, so a change
-  // someone else made is never saved over.
+  // Every encounter write goes through the encounter store's queue, so no
+  // other encounter save runs while it does. The admission and the applied
+  // mark are made only if, inside that queue, the saved encounter is still the
+  // one this collision last saw; a change someone else made is never saved over.
   const key=contactKey(actor.uuid,reference);
-  const saveTagged=value=>game.settings.set(ID,"encounter",value,{[ID]:{collision:watch.id}});
+  const tag={[ID]:{collision:watch.id}},unchanged=new Error();
+  const saveIfUnchanged=async(seen,change)=>{
+    const saved=await mutateEncounter(latest=>{if(liveEncounter()!==seen)throw unchanged;return change(latest);},{options:tag});
+    for(const name of Object.keys(state))delete state[name];
+    Object.assign(state,saved);
+  };
+  // A save that did not read back as written is judged by the checks after
+  // it, which read the saved record and encounter themselves.
+  const unconfirmed=error=>error?.code==="encounter-unconfirmed";
   // The saved record's status: "applying" or "applied" when it is this
   // resolution's record, "foreign" when another resolution's record for the
   // pair replaced it, null when absent, or undefined when unreadable.
@@ -2115,8 +2124,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const withdraw=async message=>{
     const before=outsideSaves();
     const unwithdrawn=()=>`${message} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
-    try{const live=encounter();live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);await saveTagged(live);}
-    catch(error){error.message=`${error.message} ${unwithdrawn()}`;throw error;}
+    try{await mutateEncounter(live=>{live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);},{options:tag});}
+    catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());error.message=`${error.message} ${unwithdrawn()}`;throw error;}
     if(outsideSaves()!==before)throw overlapped(message);
     const status=savedStatus();
     if(status==="foreign")throw new Error(`${message} ${recordState()}.`);
@@ -2124,8 +2133,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     throw new Error(message);
   };
   const beforeAdmission=outsideSaves();
-  try{await saveTagged(state);}
-  catch(error){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}
+  const admitting=JSON.parse(JSON.stringify(state));
+  try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
+  catch(error){if(error===unchanged)throw new Error(conflict);if(!unconfirmed(error)){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}}
   if(outsideSaves()!==beforeAdmission)throw overlapped(conflict);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
@@ -2162,9 +2172,8 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   // Only encounter saves count here; the documents were last checked by the final step.
   const admittedSaves=JSON.parse(expected.remote).at(-1),encounterKept=()=>outsideSaves()===admittedSaves;
   if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
-  state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,reference);
-  try{await saveTagged(state);}
-  catch(error){error.message=`${error.message} ${stale()}`;throw error;}
+  try{await saveIfUnchanged(expected.encounter,latest=>{latest.collisionContacts=markContactApplied(latest.collisionContacts,actor.uuid,reference);});}
+  catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){error.message=`${error.message} ${stale()}`;throw error;}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
   const outcome=result.destroyed

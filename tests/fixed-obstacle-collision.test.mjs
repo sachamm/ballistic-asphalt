@@ -7,6 +7,7 @@ import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
+import {mutateEncounter} from "../module/services/encounter-store.mjs";
 import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,documents,RegionDocument,mergePath,hooks,roadDrawing} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
@@ -674,13 +675,26 @@ test("another user's vehicle edit during the completion save is not reported as 
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
 
-test("an admission save that persists and then rejects explains the saved record",async()=>{
+test("an admission save that persists and then rejects counts as saved, as the encounter store confirms it",async()=>{
   const {car,collide}=await setup({dp:40});
   const set=game.settings.set;let saves=0;
   game.settings.set=async(...args)=>{await set(...args);if(++saves===1)throw new Error("Socket timeout.");};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/^Error: Socket timeout\. No collision effects were applied, and its record reads as interrupted, so repeating the command is refused\.$/);}
+  try{await collide({type:"head-on",obstacleDm:"1"});}
   finally{game.settings.set=set;}
-  assert.equal(car.system.speed,40);
+  assert.equal(car.system.speed,0);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+});
+
+test("an encounter save queued before the completion mark lands first and is never saved over",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const set=game.settings.set,update=car.update.bind(car);let queued=null;
+  // Another command's encounter change starts while the final speed is written;
+  // its save is slow, so a direct write could land between its read and its save.
+  game.settings.set=async(scope,key,value,options)=>{if(!options?.["ballistic-asphalt"]?.collision)await new Promise(resolve=>setTimeout(resolve,20));return set(scope,key,value,options);};
+  car.update=async(data,options)=>{const result=await update(data,options);if(!queued&&"system.speed" in data)queued=mutateEncounter(state=>{state.nightCombat=!state.nightCombat;});return result;};
+  const night=saved.nightCombat;
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/The encounter changed while the collision was being applied, so its record was not updated. The collision was fully applied \(final speed 0 mph\), but its record reads as interrupted/);await queued;}
+  finally{game.settings.set=set;}
+  assert.equal(saved.nightCombat,!night,"the other change is kept");assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 
 test("road modifiers for the control roll come from the selected counter, not the vehicle's first one",async()=>{

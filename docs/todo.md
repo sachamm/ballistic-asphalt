@@ -234,11 +234,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
   - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the
     collision's own writes is detected afterwards and interrupts the collision,
-    but is not prevented (Foundry has no conditional update). The encounter is
-    one world setting saved whole by every command, so another GM's save from an
-    older snapshot, even after the collision finishes, can still erase its
-    contact record; a shared encounter writer would close this for all commands.
-    Option tagging through embedded, flag and setting saves needs a live v14 check.
+    but is not prevented (Foundry has no conditional update). Its encounter
+    writes go through the encounter store, so a stale save on the active GM
+    cannot erase its contact record; writes from a second GM client remain the
+    store's documented limit. Option tagging through embedded, flag and setting
+    saves needs a live v14 check by a human.
 - [x] Record original chassis/suspension, lock the sheet choices after first build
   and reject changed choices on rebuild or encounter start; identify legacy snapshots.
 - [x] Buy supported campaign weapon presets with a separate quote, original-slot
