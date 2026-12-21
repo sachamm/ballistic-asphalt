@@ -87,7 +87,10 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   then keep scene Region order, and road fields keep scene Drawing order.
   Positions within 0.004 samples (0.0002 in) of each other count as the same
   position. That is inside the precision of both contact searches, so a
-  Region and a road field that share an edge always tie. This is a settled
+  Region and a road field that share an edge always tie. One helper applies
+  it everywhere: ordering events, ordering terrain on its own, and deciding
+  whether a spikes or mine proximity contact comes before a stop. A proximity
+  edge tied with a terrain stop is therefore not reached. This is a settled
   project ruling, not an open interpretation. Change it only on new source
   evidence.
 - **Spikes and mines:** direct contact is preferred over a proximity (1/4 in)

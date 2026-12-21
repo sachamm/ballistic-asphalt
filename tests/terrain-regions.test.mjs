@@ -3,7 +3,7 @@
 // follow Classic (2014) pp. 22-24 as recorded in docs/rules-sources.md.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,terrainEventResolver,terrainEventCandidates,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,terrainEventResolver,terrainEventCandidates,orderByPosition,precedes,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
 import {configureTerrainRegion,terrainRegionSources,resolveTerrainEvent} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
@@ -590,7 +590,7 @@ test("tied Regions keep scene order whatever their contact order",async()=>{
     assert.match(report,new RegExp(`Car, ${label[names[1]]}: also touched after ${names[0]}; not applied`));
   }
   const contacts=[{id:"b",kind:"debris",region:{name:"b"},entered:true,entries:1,entryPoints:[{index:5.001,pose:{x:0,y:0,rotation:0}}],firstContactIndex:5.001},{id:"a",kind:"debris",region:{name:"a"},entered:true,entries:1,entryPoints:[{index:5.003,pose:{x:0,y:0,rotation:0}}],firstContactIndex:5.003}];
-  assert.deepEqual(terrainEventCandidates(contacts,[contacts[1].region,contacts[0].region]).map(candidate=>[candidate.contact.id,candidate.order]),[["b",1],["a",0]]);
+  assert.deepEqual(terrainEventCandidates(contacts,[contacts[1].region,contacts[0].region]).map(candidate=>[candidate.contact.id,candidate.order]),[["a",0],["b",1]]);
 });
 
 test("spikes reached by proximity before a terrain stop apply as an adjacent contact when direct contact lies beyond it (Codex review)",async()=>{
@@ -666,6 +666,28 @@ test("after a loss of control, deferred proximity contacts stop at the first one
   assert.equal(report.match(/adjacent contact/g).length,1);
   assert.equal(report.match(/tire spikes: touched after/g).length,1);
   assert.deepEqual(later.flags["ballistic-asphalt"].hazard.checked,[]);
+});
+
+test("a proximity edge tied with a terrain stop follows the tie rule: terrain first, so the spikes are not reached (agent-review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  // The rubble's lower edge and the spikes' 1/4 in proximity edge are both at y 470 px.
+  terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
+  field("spikes",435,10);
+  const restore=dice([1]);
+  let report;try{report=await move(1);}finally{restore();}
+  const [heap,spikes]=order(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/,/Car, tire spikes: touched after Heap; not applied/);
+  assert.ok(heap<spikes);
+  assert.doesNotMatch(report,/adjacent contact|tire strike/);
+  assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);
+});
+
+test("the shared tie rule orders positions within 0.0002 in by rank, then scene order",()=>{
+  const items=[{field:1,index:5.002,order:0},{terrain:1,index:5.0,order:1},{terrain:1,index:5.003,order:0},{field:1,index:4.99,order:3}];
+  assert.deepEqual(orderByPosition(items).map(item=>[item.terrain?"t":"f",item.order]),[["f",3],["t",0],["t",1],["f",0]]);
+  assert.equal(precedes({field:1,index:5.001,order:0},{terrain:1,index:5.0,order:9}),false);
+  assert.equal(precedes({field:1,index:4.995,order:9},{terrain:1,index:5.0,order:0}),true);
+  assert.equal(precedes({field:1,index:5.001,order:1},{field:1,index:5.0,order:2}),true);
+  assert.equal(precedes({field:1,index:4.999,order:3},{field:1,index:5.0,order:2}),false);
 });
 
 test("an event between a proximity contact and a terrain stop resolves after it, in path order (pre-review)",async()=>{

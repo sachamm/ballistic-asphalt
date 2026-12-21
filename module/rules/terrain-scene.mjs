@@ -98,6 +98,29 @@ function entryEvents(contact) {
   return points.map((point,ordinal)=>({index:point.index,pose:point.pose,first:fresh&&ordinal===0}));
 }
 
+// The confirmed tie rule (Sacha, 2026-12-20, #13). Positions closer than
+// ZONE_TIE samples (0.0002 in, inside the precision of both contact searches)
+// are the same position. Ties chain into one group, ordered by `rank` (terrain
+// 0 before road fields 1), then scene `order`. `zoneRank` gives that rank.
+export const ZONE_TIE=0.004;
+export const zoneRank=item=>item.terrain||item.contact?0:1;
+export function orderByPosition(items,rank=zoneRank) {
+  const sorted=[...items].sort((first,second)=>first.index-second.index),ordered=[];
+  for(let start=0;start<sorted.length;) {
+    let end=start+1;
+    while(end<sorted.length&&sorted[end].index-sorted[end-1].index<=ZONE_TIE)end++;
+    ordered.push(...sorted.slice(start,end).sort((first,second)=>rank(first)-rank(second)||first.order-second.order));
+    start=end;
+  }
+  return ordered;
+}
+// Whether `item` comes strictly before `event` under the same rule.
+export function precedes(item,event,rank=zoneRank) {
+  if(item.index<event.index-ZONE_TIE)return true;
+  if(item.index>event.index+ZONE_TIE)return false;
+  return rank(item)-rank(event)<0||(rank(item)===rank(event)&&item.order<event.order);
+}
+
 // Terrain event candidates of one movement segment, in path order: every
 // entry (re-entries included) at its own position, a fractional index into
 // sampleMovementPath(path); ties keep scene Region order. Rubble and fixed
@@ -120,7 +143,7 @@ export function terrainEventCandidates(contacts,regions=null) {
       for(const event of entryEvents(contact))raw.push({contact,order,...event});
     }
   });
-  return raw.sort((a,b)=>a.index-b.index||a.order-b.order);
+  return orderByPosition(raw,()=>0);
 }
 
 // Resolves terrain candidates one at a time, as the caller reaches them in

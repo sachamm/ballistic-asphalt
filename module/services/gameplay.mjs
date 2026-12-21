@@ -72,7 +72,7 @@ import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 import {planTerrainRegions,resolveTerrainEvent} from "./terrain-regions.mjs";
-import {sampleMovementPath,firstContact} from "../rules/terrain-scene.mjs";
+import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
 const clone = value => foundry.utils.deepClone(value);
@@ -354,7 +354,7 @@ async function processZones(actor,token,path,state) {
     // proximity contact reached before it is the field's event, in path order.
     if(field.near&&terrain.stop&&field.near.index<terrain.stop.index-ZONE_TIE&&field.contact.index>=terrain.stop.index-ZONE_TIE){field.contact=field.near;field.adjacent=true;field.near=null;}
   });
-  const events=orderZoneEvents([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order}))]);
+  const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order}))]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false;
   const onLoss=()=>{lostControl=true;},reentryNotes=[];
   // Control is resolved where each event happened: oil at that pose and its heading.
@@ -378,14 +378,13 @@ async function processZones(actor,token,path,state) {
   // settled above, so this is the only deferred case).
   // Once one of them costs control the rest come after that loss: they stay
   // unresolved and are reported when the loop reaches their direct contact.
-  const resolvePending=async()=>{
-    const pending=orderZoneEvents(fields.filter(field=>field.nearReached&&!field.resolved&&!field.noop).map(field=>({field,index:field.near.index,order:field.order})));
+  // `at` is the event where automation stopped; a proximity contact counts as
+  // reached only if it comes strictly before it under the tie rule.
+  const resolvePending=async at=>{
+    const pending=orderByPosition(fields.filter(field=>field.near&&!field.resolved&&!field.noop).map(field=>({field,index:field.near.index,order:field.order})).filter(item=>precedes(item,at)));
     for(const {field}of pending)if(await runField(field,true))break;
   };
   for(const event of events) {
-    // Proximity contacts passed before this event are reached; they are flags,
-    // not events, so they never join a tie group.
-    if(!halted)for(const field of fields)if(field.near&&field.near.index<event.index)field.nearReached=true;
     if(event.terrain) {
       const resolved=terrain.resolver.next(event.terrain,halted,haltedBy);
       if(!resolved)continue;
@@ -394,14 +393,14 @@ async function processZones(actor,token,path,state) {
       const before=crashKey(),from=summaries.length;
       summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));
       if(resolved.steps.some(step=>step.code==="debris-reentry"))for(let line=from;line<summaries.length;line++)reentryNotes.push(line);
-      if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending();}
-      else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending();}
+      if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
+      else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       continue;
     }
     const field=event.field;
     if(field.resolved)continue;
     if(halted){field.skipped=true;summaries.push(`${actor.name}, ${roadNames[field.zone.data.kind]}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);continue;}
-    if(await runField(field)){loseControlAt(field);await resolvePending();}
+    if(await runField(field)){loseControlAt(field);await resolvePending(event);}
   }
   // A debris hit reached later in the move settles an earlier re-entry question.
   if(terrain.resolver?.debrisTriggered)for(const line of reentryNotes.reverse())summaries.splice(line,1);
@@ -420,25 +419,10 @@ async function processZones(actor,token,path,state) {
   return summaries;
 }
 
-// Path order for zone events. Positions closer than ZONE_TIE samples (0.0002 in,
-// inside both contact searches' precision) are ties: chained into one group,
-// where terrain resolves before road fields and each kind keeps scene order.
-const ZONE_TIE=0.004;
-function orderZoneEvents(events) {
-  const sorted=[...events].sort((first,second)=>first.index-second.index),ordered=[];
-  for(let start=0;start<sorted.length;) {
-    let end=start+1;
-    while(end<sorted.length&&sorted[end].index-sorted[end-1].index<=ZONE_TIE)end++;
-    ordered.push(...sorted.slice(start,end).sort((first,second)=>(first.terrain?0:1)-(second.terrain?0:1)||first.order-second.order));
-    start=end;
-  }
-  return ordered;
-}
-
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
 async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss) {
-  const {zone,mine,proximity,adjacent}=field,geometry=tokenPose(token),summaries=[],at=field.contact.pose;
+  const {zone,mine,adjacent}=field,geometry=tokenPose(token),summaries=[],at=field.contact.pose;
   const checked=zone.data.checked??[];
   const contacts={...(zone.data.contacts??{})},stamp=phaseStamp(state);
   field.contacts=contacts;
