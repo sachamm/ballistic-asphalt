@@ -919,6 +919,56 @@ remedy text, the seat lookups, stable unique description ids, no record
 mutation and the template wiring. No live Foundry render, screen-reader
 announcement or human/AT check was done.
 
+## Melee and first-aid command explanations
+
+A #36 slice covers the character sheet's Adjacent melee and first-aid
+controls. During an encounter, Strike adjacent target shows a sentence beside
+the button when a character-level rule blocks it. Attempt first aid, which only
+the GM sees, re-checks the selected First-aid helper and the Helper has reached
+casualty box whenever either changes or the button gains focus, in or out of an
+encounter. Each sentence is the service's own refusal followed, where one
+exists, by what would make the command legal, and the button's
+`aria-describedby` points at it. Ready commands get no extra text.
+
+- Strike adjacent target: a non-owner, a character outside the encounter, a
+  character who cannot act or is boarding, finishing an equipment action,
+  standing or resting, sprinting or crawling, a firing action already used this
+  turn, no melee attacks left this turn, and more than half the turn's movement
+  already spent. The strike-count remedy names the number of attacks the
+  character's Martial Arts level allows, using the same `martialArts` rule.
+- Attempt first aid: no helper chosen, the casualty chosen as helper, an
+  unconscious helper, a helper boarding, finishing an equipment action, or
+  resting or standing in the encounter, contact not confirmed, and every
+  casualty refusal from `firstAidEligibility`: not unconscious or fatally
+  injured, dead, already responsive, already stabilized, rescue already
+  attempted, no current rescue clock and an expired twenty-turn deadline. Only
+  the missing-clock case gets a remedy, pointing at the Historical injury
+  ruling; the others already say what is wrong.
+
+`module/rules/melee-aid-readiness.mjs` runs the melee and first-aid services'
+checks in the same order, using the same leaf rules (`controlsAvailable`,
+`conscious`, `resting`, `martialArts`, `normalRunningSpeed` and
+`firstAidEligibility`). `module/sheets/melee-aid-availability.mjs` adds the
+dispatcher's admission step: the selected helper's unsupported-record refusal
+is explained with the same message, while an unsupported casualty or striker
+and malformed records produce no sentence and are left to the service. Nothing
+is gated client-side and the services are unchanged.
+
+Choices that only the sent command carries are not predicted: the melee target,
+its adjacency, walls and cover, the chosen melee method and held item, the GM's
+heavy-object confirmation and other participants' unfinished movement. The
+sheet still requires a selected target before sending a strike. A helper
+changed elsewhere is re-read only when a first-aid control changes or the
+button gains focus. The 2d6 first-aid roll is not predicted.
+
+`tests/melee-aid-readiness.test.mjs` sets up each explained state in the
+gameplay fixture, runs the real `meleeAttack` and `firstAid` commands and
+asserts that the explanation's reason equals the service's refusal and that
+the refused command writes nothing. It also covers ready states that succeed,
+the Martial Arts strike counts, remedies, the sheet adapters, the dispatcher's
+helper admission and the template and `aria-describedby` wiring. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
 ## Crew mechanism command explanations
 
 A #36 slice explains why a crew-operated mechanism command would be refused.

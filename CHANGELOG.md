@@ -52,6 +52,10 @@
 - Add universal variants of every turret for $1,000 more with no extra weight or
   space. The item sheet shows that they fire straight up while ordinary turrets
   stop at 45°. Add a rules check for street-level fire at targets 30 ft or more up.
+- Explain beside a character's Strike adjacent target button during an
+  encounter, and beside the GM's Attempt first aid button for the chosen helper
+  and contact, why the command would be refused and, where the rules say, what
+  would make it legal. Link that sentence to the button for screen readers.
 - Explain beside a character's Fire personal weapon and Start reload buttons
   during an encounter, and beside Roll skill check whenever it would be refused,
   why the command would be refused and what would make it legal. Link that
