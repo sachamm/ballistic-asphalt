@@ -370,6 +370,11 @@ Sourced outcomes:
   sliding along a building as an example). The contact is recorded with the
   vehicle collision contacts and cleared at a phase end once the counter is
   clear of the Region, or the Region is gone or no longer a fixed obstacle.
+- Contact (implementation choice): a counter touches the obstacle when their
+  areas overlap or their outlines are within √½ pixel, converted to inches at
+  the scene scale. Foundry v14 saves token x and y as whole pixels, so a counter
+  stopped exactly at the boundary may be saved up to that far away. This is far
+  below the ¼-inch movement step, and terrain zones use the same saved poses.
 
 Interpretations for confirmation:
 - **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or

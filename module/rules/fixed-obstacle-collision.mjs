@@ -16,6 +16,22 @@ export const OBSTACLE_DMS = ["1/3", "2/3", ...Array.from({ length: 20 }, (_, ind
 // this small (tabletop inches) still counts as touching.
 export const TOUCH_TOLERANCE = 1e-6;
 
+/**
+ * The contact tolerance for a counter read from its saved scene position.
+ * Foundry v14 saves a Token's x and y as whole pixels, so a counter stopped
+ * exactly at an obstacle can be saved up to half a pixel away on each axis:
+ * at most √½ pixel in all. That gap, in tabletop inches at the scene's pixels
+ * per inch, still counts as touching. It is far below the ¼-inch movement
+ * step (25 px on a 100 px-per-inch scene), so a counter one step short never
+ * counts. Terrain zones (#106) test overlap of the same saved poses with no
+ * tolerance; an obstacle's boundary is where a stopped counter rests, so only
+ * this one rounding gap is allowed.
+ */
+export function savedPositionTolerance(pixelsPerInch) {
+  finite(pixelsPerInch, "Pixels per inch", { min: Number.MIN_VALUE });
+  return Math.max(TOUCH_TOLERANCE, Math.SQRT1_2 / pixelsPerInch);
+}
+
 // Shared refusal texts: the record sheet explains its disabled control with
 // exactly the message the command would give.
 export const NO_FIXED_OBSTACLE = "No fixed-obstacle Region is on this counter's scene and level. Tag a Region as a fixed obstacle with its DP first.";

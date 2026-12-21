@@ -76,7 +76,7 @@ import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
-import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE} from "../rules/fixed-obstacle-collision.mjs";
+import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
@@ -1975,7 +1975,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
   watch.region=document?.uuid;
   const shape=tokenPose(source);
-  if(!counterTouchesPolygon(shape,obstacle.points))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
+  if(!counterTouchesPolygon(shape,obstacle.points,{tolerance:savedPositionTolerance(shape.scale)}))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
   // Classic p. 20: sliding along an object is not a new collision.
   const prior=findContact(state.collisionContacts,actor.uuid,reference);
   const admission=contactAdmission(prior);
@@ -2008,8 +2008,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
         region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
         // Contact and eligibility also depend on the grid scale and level membership.
         scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
-        // Road hazards set the control roll's difficulty; any Drawing counts.
-        road:canonical([...(scene.drawings?.contents??scene.drawings??[])].map(drawing=>drawing?.toObject?.(true)??drawing)),
+        // Road hazards set the control roll's difficulty: every Drawing with a
+        // hazard flag, by its id, placement, shape and flag. Other Drawings
+        // (annotations) do not count.
+        road:canonical([...(scene.drawings?.contents??scene.drawings??[])].flatMap(drawing=>{const data=drawing?.toObject?.(true)??drawing,hazard=data?.flags?.[ID]?.hazard;return hazard?[[data.id??drawing.id??null,data.x??null,data.y??null,data.rotation??null,data.shape??null,data.elevation??null,hazard]]:[];})),
         speed:canonical(current),
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
@@ -2247,7 +2249,7 @@ async function settleContacts(state,contactTokens) {
       let obstacle;
       try{obstacle=fixedObstacleRegion(first,record.region);}catch{return true;}
       if(!obstacle)return false;
-      try{return counterTouchesPolygon(tokenPose(first),obstacle.points);}catch{return true;}
+      try{const pose=tokenPose(first);return counterTouchesPolygon(pose,obstacle.points,{tolerance:savedPositionTolerance(pose.scale)});}catch{return true;}
     }
     if(!first||!second||!first.parent?.id||first.parent.id!==second.parent?.id)return false;
     // The tokens must still represent the recorded vehicles.

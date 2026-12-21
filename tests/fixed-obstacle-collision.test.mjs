@@ -3,7 +3,7 @@
 // it points to) through the pure rules and the GM collision command.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,fixedObstacleCollision,selectFixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,obstacleDm,NO_FIXED_OBSTACLE,UNSUPPORTED_OBSTACLES,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE} from "../module/rules/fixed-obstacle-collision.mjs";
 import {temporarySpeed,damageModifier} from "../module/rules/collision.mjs";
 import {readContacts,recordContact,regionReference,FIXED_OBSTACLE_CONTACT} from "../module/rules/collision-contact.mjs";
 import {phaseKey,execute,registerGameplay} from "../module/services/gameplay.mjs";
@@ -642,6 +642,35 @@ test("an interrupted sideswipe names its type, vehicle and selected facing for r
   const {tree,collide}=await setup({dp:40});
   tree.update=async()=>{throw new Error("Region save failed.");};
   await assert.rejects(collide({type:"sideswipe",side:"left"}),/Region save failed\. The sideswipe collision of Car with Tree on the vehicle's left \(impact /);
+});
+
+test("the saved-position tolerance covers whole-pixel rounding and stays far below a quarter-inch step",()=>{
+  assert.equal(savedPositionTolerance(100),Math.SQRT1_2/100);
+  assert.ok(savedPositionTolerance(100)<0.25/10);
+  assert.ok(savedPositionTolerance(1e9)>=1e-6);
+  assert.throws(()=>savedPositionTolerance(0),/Pixels per inch/);
+});
+
+test("a counter saved half a pixel short of an angled obstacle still resolves the collision",async()=>{
+  // The counter spans x 150–200 and y 500–600 px. The obstacle's angled edge
+  // runs 0.4 px from its corner (150, 500): the gap whole-pixel saving leaves.
+  const gap=0.4*Math.SQRT2,c=650-gap;
+  const angled={type:"polygon",points:[100,450,c-450,450,100,c-100],anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const {car,collide}=await setup({dp:40,shape:angled});
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.equal(car.system.speed,0);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
+  // At phase end the contact is still found, so the record is kept.
+  await command("next");assert.equal(saved.collisionContacts.length,1);
+});
+
+test("an annotation Drawing edited during the control roll does not interrupt the collision",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const note=roadDrawing({x:1000,y:1000,rotation:0,shape:{width:50,height:50},flags:{}});
+  const Previous=globalThis.Roll;let edited=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(this.formula==="1d6"&&!edited){edited=true;note.x=1200;note.text="moved";}return this;}};
+  car.system.handling=0;
+  try{await collide({type:"head-on",obstacleDm:"1"});}finally{globalThis.Roll=Previous;}
+  assert.ok(edited);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
 
 test("a completion save that does not persist says the collision was fully applied",async()=>{
