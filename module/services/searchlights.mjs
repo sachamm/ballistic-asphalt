@@ -93,8 +93,8 @@ export async function damageSearchlight(actor,hit,key,state) {
     throw new Error("The targeted searchlight is no longer installed.");
   }
   const amount=finite(hit.amount,"Damage",{min:0,integer:true});
-  const recorded=key?hitMarker(state,actor,key,"light",{light:id=>id===light.id,from:dp,to:dp},lowers,light):null;
-  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length){if(!recorded.written)await markWritten(state,actor,key,"light",recorded);return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
+  const recorded=key?hitMarker(state,actor,key,"light",{light:id=>id===light.id,from:dp,to:dp},lowers):null;
+  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length){if(!recorded.written)await markWritten(state,actor,key,"light");return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;}
   // With a marker whose DP is still missing, write its recorded DP, not a new result.
   const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
@@ -106,7 +106,7 @@ export async function damageSearchlight(actor,hit,key,state) {
     // The write changes the DP, so the saved DP alone confirms it (the shared rule).
     const persisted=actor.items.get(light.id)?.system.durability.value;
     if(persisted!==result.value)throw new Error(`${actor.name}: ${light.name} damage not recorded (${failure?`update failed: ${errorText(failure)}`:`saved DP is ${persisted}, expected ${result.value}`}); the hit stays pending for GM review.`);
-    if(key)await markWritten(state,actor,key,"light",recorded);
+    if(key)await markWritten(state,actor,key,"light");
   } else if(key&&!recorded) {
     // Nothing to absorb: a completed no-change record, so a retry after a
     // repair or removal does not apply the hit again.

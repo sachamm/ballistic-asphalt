@@ -697,26 +697,18 @@ test("an injury above what penetrated is malformed; one naming a non-crew actor 
   assert.equal(q.system.health.value,health[1]);assert.ok(saved.reconcile.some(note=>/Bystander was no longer aboard/.test(note.text)));
 });
 
-// Without the load-time save, the first command saves the cutoff.
-for(const load of [true,false])test(`an upgrade${load?"":" not saved at load"} keeps the interrupted queue head's legacy flag marker, and ignores flags for any other hit`,async()=>{
-  const {b,lamp}=await setup({light:true});queue(tireHit(b));queue(lightHit(b,lamp));
-  // An encounter started before the upgrade has no hitRecords mark.
-  assert.equal(saved.hitRecords,true);delete saved.hitRecords;
-  // The earlier version saved the head's tire damage and marker, then failed.
-  const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
-  b.system.tires[0].value=6;b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
-  // An owner forges a marker for the next queued hit to suppress it.
-  lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:1`,light:lamp.id,from:{durability:5},to:{durability:5}}}};
-  if(load)await migrateLegacyHitCutoff();
-  failControlOnce(b);
-  await assert.rejects(command("next"),/control hook failed/);
-  assert.equal(saved.legacyHitsBefore,1,"only the queue head can have been interrupted");
-  // Copied into the encounter: removing the flag repeats nothing.
-  b.flags={};
-  const report=await command("next");
-  assert.match(report,/tire 1 damage was already recorded \(3 damage, DP 6\)/);assert.doesNotMatch(report,/spotlight damage was already recorded/);
-  assert.equal(b.system.tires[0].value,6);assert.equal(lamp.system.durability.value,2,"the forged marker is ignored");assert.equal(saved.pending.length,0);
-  assert.ok(saved.reconcile.some(note=>/completed from a progress marker an earlier version saved in owner-editable flags/.test(note.text)),"the GM is asked to check the flag-based completion");
+// An encounter from before hit records (no hitRecords mark): its queue head
+// may be partly applied, and flags are never trusted.
+test("a hit queued before the upgrade waits for the GM, ignores flags, and applies in full once acknowledged",async()=>{
+  const {b,lamp}=await setup({light:true});queue(tireHit(b));queue(lightHit(b,lamp));delete saved.hitRecords;
+  b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{durability:9},to:{durability:9}}}};
+  await migrateLegacyHitCutoff();assert.equal(saved.legacyHitsBefore,1,"only the queue head can have been interrupted");
+  const held=/Target car: hit \S+ was queued before an upgrade and may be partly applied; undo any part already applied/;
+  await assert.rejects(command("next"),held);await assert.rejects(command("next"),held);
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,2);assert.equal(saved.reconcile.length,1);
+  await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm);
+  await command("next");
+  assert.equal(b.system.tires[0].value,6,"the flag marker is ignored");assert.equal(lamp.system.durability.value,2,"the next hit is not held");assert.equal(saved.pending.length,0);
 });
 
 test("a written tire hit is not a conflict after later damage to the same tire, and is not applied again",async()=>{
@@ -756,21 +748,6 @@ test("an encounter started after the upgrade ignores flag markers, so an owner c
   lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:5}}}};
   assert.doesNotMatch(await command("next"),/already recorded/);
   assert.equal(lamp.system.durability.value,2);
-});
-
-for(const crew of [true,false])test(`a legacy turret marker ${crew?"carrying crew is malformed":"is reconciled field by field: an unsaved weapon write is completed"}`,async()=>{
-  const {p,b,weapon}=await setup({turret:true});const q=driver("Bystander");game.actors.push(q);
-  queue(turretHit(b));delete saved.hitRecords;
-  // The earlier version saved the armor and marker, then failed before the weapon write.
-  b.system.armor.top.value=0;
-  const legacy={key:`${saved.id}:0`,side:"top",amount:3,absorbed:1,remaining:2,from:{plastic:1,metal:0},to:{plastic:0,metal:0},items:[{id:weapon.id,from:{durability:3},to:{durability:1}}],fire:null};
-  b.flags={"ballistic-asphalt":{componentHit:{...legacy,...(crew?{crew:[{id:q.id,received:2,kit:null,vest:null}]}:{})}}};
-  await migrateLegacyHitCutoff();
-  const health=q.system.health.value;
-  if(crew){await malformedNext();assert.equal(q.system.health.value,health);assert.equal(weapon.system.durability.value,3);return;}
-  assert.match(await command("next"),/3 damage to top was already recorded/);
-  assert.equal(weapon.system.durability.value,1,"the missing weapon damage is written from the marker");
-  assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,0);
 });
 
 // A wheelguard that intercepted, then failed before the tire's plan saved.
@@ -979,23 +956,6 @@ for(const [label,change,durability] of [["a repair",weapon=>{weapon.system.durab
   await command("next");assert.equal(weapon.system.durability.value,durability);assert.equal(saved.pending.length,0);
 });
 
-test("after the upgrade, flags are not read: a changed marker keeps the copy, a new one goes to the GM",async()=>{
-  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));delete saved.hitRecords;
-  // The earlier version saved the head's light damage and marker, then failed.
-  lamp.system.durability.value=2;lamp.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:lamp.id,from:{durability:5},to:{durability:2}}}};
-  await migrateLegacyHitCutoff();
-  assert.deepEqual(Object.keys(saved.legacyMarkers),[`item:${lamp.id}`]);
-  // The owner then rewrites the marker to claim no damage at all.
-  lamp.flags["ballistic-asphalt"].componentHit.to={durability:5};
-  assert.match(await command("next"),/damage was already recorded/);assert.equal(lamp.system.durability.value,2);
-  // A head with no marker at the upgrade ignores one planted later.
-  const {b:c,lamp:other}=(resetGameplay(),await setup({light:true}));queue(lightHit(c,other));delete saved.hitRecords;await migrateLegacyHitCutoff();
-  assert.deepEqual(saved.legacyMarkers,{});
-  other.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,light:other.id,from:{durability:5},to:{durability:5}}}};
-  await command("next");assert.equal(other.system.durability.value,2,"the planted marker is ignored");
-  assert.ok(saved.reconcile.some(note=>/appeared in owner-editable flags after the upgrade and was ignored/.test(note.text)));
-});
-
 for(const [label,leave] of [["deleted",(p,b)=>game.actors.splice(game.actors.indexOf(p),1)],["moved off the roster",(p,b)=>{b.system.crew=b.system.crew.filter(member=>member.actorId!==p.id);}]])test(`a crew member ${label} mid-hit is not injured; a stored GM note records it`,async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));queue(frontHit(b,6));const health=p.system.health.value;
   // The first hit's armor write lets the roster change; the second hit's armor write fails.
@@ -1054,36 +1014,6 @@ test("a turret weapon remounted while the armor plan saves withdraws the plan be
   assert.deepEqual(b.system.armor.top,top);assert.equal(weapon.system.durability.value,3);
 });
 
-test("a guard marker copied at the upgrade still binds after the guard is removed",async()=>{
-  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
-  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
-  await command("start");queue({...tireHit(b),amount:5});delete saved.hitRecords;
-  // The earlier version damaged the guard, then failed.
-  guard.system.guardArmor.value=0;guard.system.durability.value=0;
-  guard.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,guard:guard.id,amount:3,summary:"shroud intercepted (3), absorbed 2",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}}};
-  await migrateLegacyHitCutoff();await b.deleteEmbeddedDocuments("Item",[guard.id]);
-  await assert.rejects(command("next"),/wheelguard this hit struck is no longer installed and its damage was not confirmed/);
-  assert.equal(b.system.tires[0].value,9);
-});
-
-test("a legacy tire marker for another tire is malformed",async()=>{
-  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"rear-left",value:9,max:9});queue(tireHit(b));delete saved.hitRecords;
-  const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
-  b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:1,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
-  await migrateLegacyHitCutoff();
-  await malformedNext();assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
-});
-
-test("the load-time migration never overwrites a save landing meanwhile",async()=>{
-  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));delete saved.hitRecords;
-  const find=globalThis.fromUuid;
-  // Another save lands during the migration.
-  globalThis.fromUuid=async uuid=>{globalThis.fromUuid=find;await game.settings.set("ballistic-asphalt","encounter",{...structuredClone(saved),pending:[],resolvedHits:1,revision:saved.revision+1,writeId:"another-client"});return find(uuid);};
-  await assert.rejects(migrateLegacyHitCutoff(),/another client saved/);
-  assert.equal(saved.resolvedHits,1);assert.deepEqual(saved.pending,[]);assert.equal(saved.legacyHitsBefore,undefined);
-});
-
 test("a record save refused as stale is not taken as this caller's, even if an equal record was saved",async()=>{
   const {b,lamp}=await setup({light:true});const key=`${saved.id}:0`,marker={key,light:lamp.id,from:{durability:5},to:{durability:2}};
   const state={...structuredClone(saved),writeId:"read-by-another-command"};
@@ -1097,21 +1027,4 @@ test("paired tires of equal DP swapped while the tire plan saves withdraw it, an
   await assert.rejects(command("next"),/changed while this hit's damage was being recorded/);
   await assert.rejects(command("next"),/the tires at front-left changed since this hit struck/);
   assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,9]);
-});
-
-test("a legacy tire hit's tire is identified at the upgrade, so a later reorder is followed",async()=>{
-  const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;
-  const tire={durability:6,wheelLost:false,missing:false,handlingClass:b.system.handlingClass};
-  b.system.tires[0].value=6;b.flags={"ballistic-asphalt":{componentHit:{key:`${saved.id}:0`,tire:0,from:{...tire,durability:9},to:tire,amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}}}};
-  await migrateLegacyHitCutoff();
-  b.system.tires.unshift({label:"Tire 2",corner:"rear-left",value:9,max:9});
-  assert.match(await command("next"),/damage was already recorded/);
-  assert.deepEqual(b.system.tires.map(tire=>tire.value),[9,6]);
-});
-
-test("a malformed legacy flag on the queue head's target is copied as malformed and stops the hit",async()=>{
-  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));delete saved.hitRecords;
-  lamp.system.durability.value=2;lamp.flags={"ballistic-asphalt":{componentHit:{light:lamp.id,from:{durability:5},to:{durability:2}}}};
-  await migrateLegacyHitCutoff();
-  await malformedNext();assert.equal(lamp.system.durability.value,2);
 });

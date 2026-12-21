@@ -1771,8 +1771,7 @@ any other value stops the hit for GM review without overwriting it. While one
 hit's write on an actor is unconfirmed, a new hit on it waits. If another write
 changes a plan's "before" values (armor, fire effects, items, any tire) while
 the plan saves, the plan is withdrawn and the retry recomputes the hit. A tire
-write sets only the struck tire. A wheelguard's record is found by the hit (or
-copied at the upgrade), so a guard removed or moved since keeps its confirmed
+write sets only the struck tire. A wheelguard's record is found by the hit, so a guard removed or moved since keeps its confirmed
 interception; an unconfirmed one goes to the GM. An item write is marked issued
 before it is sent: an item already at this hit's result before then was set by
 another write, and the GM reconciles it. Items are checked again after that
@@ -1794,16 +1793,15 @@ a person still aboard, checked once its start saves; otherwise it is not
 applied, the step is done, and the GM gets a stored note. The write that takes
 a settled hit out of its queue stores a reconciliation note for each step left
 uncertain; every phase-advance report repeats it until the GM acknowledges it
-(an Acknowledge button on a record sheet). Notes never block play; ending
+(an Acknowledge button on a record sheet). Notes block play only as the upgrade hold below; ending
 reports them, and they carry into the next encounter. Upgrade: an encounter
 started before this change (no `hitRecords` mark) saves (on GM load or its next
-command) which hit is at the queue's
-head (the only one the earlier version could have left interrupted) and a
-copy of that hit's `componentHit` flag markers on its vehicle and items, or
-that there were none. Only that copy is used, reconciled field by field as that
-version did; a flag marker appearing later is ignored and noted for the GM, and
-a completion from a copied marker also leaves a note. A legacy turret marker
-with crew or a far face, or a tire marker naming another tire, is malformed.
+command) which hit is at the queue's head, the only one the earlier version
+could have left interrupted. That version kept its progress in owner-editable
+flags, which are never read, so the head, unless it has a record here, may be
+partly applied: it waits on a stored GM note until the GM has undone any part
+already applied and acknowledged it, then applies in full. (An automatic
+upgrade from those flags is a separate follow-up change.)
 Not covered: sidecar hits, direct GM damage commands and queued pedestrian
 injuries.
 

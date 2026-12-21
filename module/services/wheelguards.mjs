@@ -72,11 +72,9 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
     // installed at the corner, so a guard removed or moved since is still found.
     const parts=new Set(recordedParts(state,actor,key,"guard:"));
     for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner))parts.add(`guard:${item.id}`);
-    // So is a guard marker copied at the upgrade.
-    for(const [slot,marker] of Object.entries(state.legacyMarkers??{}))if(slot.startsWith("item:")&&marker?.key===key&&marker.guard===slot.slice(5))parts.add(`guard:${marker.guard}`);
     for(const part of parts) {
       const id=part.slice(6),item=actor.items.get(id),armor=isValues(["plastic","metal","durability"]);
-      const recorded=hitMarker(state,actor,key,part,{guard:guard=>guard===id,amount:isCount,summary:isText,from:armor,to:armor},lowers,item??{id});
+      const recorded=hitMarker(state,actor,key,part,{guard:guard=>guard===id,amount:isCount,summary:isText,from:armor,to:armor},lowers);
       if(!recorded)continue;
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
@@ -93,7 +91,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state) {
         const saved=actor.items.get(item.id),unconfirmed=unconfirmedWrite(guardArmor(saved),recorded);
         if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
       }
-      if(!recorded.written)await markWritten(state,actor,key,part,recorded);
+      if(!recorded.written)await markWritten(state,actor,key,part);
       await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};
     }
   }

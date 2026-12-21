@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff,noteForGM,saveNoteForGM,recordHitTarget,tireTarget,tireSpec} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,settleHitProgress,reconciliationNotes,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite,same,legacyHitCutoff,holdLegacyHit,noteForGM,recordHitTarget,tireTarget,tireSpec} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -810,10 +810,10 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   // retry writes only the recorded fields still at their value before the hit,
   // never recomputes the damage, and replays the recorded tire-loss events.
   const flag=value=>typeof value==="boolean",record=value=>plain(value)&&Object.keys(value).every(field=>TIRE_FIELDS.includes(field))&&isCount(value.durability)&&flag(value.wheelLost)&&flag(value.missing)&&Number.isSafeInteger(value.handlingClass)&&(!Object.hasOwn(value,"handling")||Number.isSafeInteger(value.handling));
-  const recorded=key?hitMarker(state,actor,key,"tire",{tire:isCount,from:record,to:record,amount:isCount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"]),actor):null;
-  if(recorded&&(!sameFields(recorded.from,recorded.to)||(recorded.legacy&&recorded.tire!==hitIndex)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  const recorded=key?hitMarker(state,actor,key,"tire",{tire:isCount,from:record,to:record,amount:isCount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"])):null;
+  if(recorded&&!sameFields(recorded.from,recorded.to))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // A keyed hit finds its tire by the identity saved when it struck, never by index.
-  let tireIndex=key&&!recorded?.written?await struckTire(state,actor,key,hitIndex,recorded?.legacy):recorded?.tire??hitIndex;
+  let tireIndex=key&&!recorded?.written?await struckTire(state,actor,key,hitIndex):recorded?.tire??hitIndex;
   if(!recorded?.written&&!actor.system.tires[tireIndex])throw new Error(`${actor.name}: tire ${tireIndex+1} is not on the vehicle; nothing was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0,replay=null;
   if(recorded) {
@@ -826,7 +826,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
       const unconfirmed=unconfirmedWrite(tireState(actor,tireIndex,recorded),recorded);
       if(unconfirmed)throw new Error(`${actor.name}: tire ${tireIndex+1} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     } else replay=recorded;
-    if(!recorded.written)await markWritten(state,actor,key,"tire",recorded);
+    if(!recorded.written)await markWritten(state,actor,key,"tire");
     intercepted=recorded;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:recorded.events,key});
   } else {
     const corner=actor.system.tires[tireIndex].corner;
@@ -857,11 +857,10 @@ function tireState(actor,index,marker) {
 // withdrawn: its corner, place among that corner's tires, and their labels,
 // maximums and (but its own) DP. Each attempt, and the save itself, finds the
 // tire by it: a reorder is followed; another change there stops for GM review.
-async function struckTire(state,actor,key,index,legacy=false) {
+async function struckTire(state,actor,key,index) {
   const target=hitMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText)},raw=>raw.nth<raw.tires.length);
   if(!target) {
-    // A legacy marker without a target copied at the upgrade keeps its index.
-    if(!actor.system.tires[index]||legacy)return index;
+    if(!actor.system.tires[index])return index;
     await recordHitTarget(state,actor,key,tireTarget(actor,index,key));
     return struckTire(state,actor,key,index);
   }
@@ -1086,13 +1085,12 @@ async function resumeArmorHit(actor,hit,state,key) {
     // No one is injured by more than penetrated.
     crew:value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.received)&&[entry.kit,entry.vest].every(die=>die===null||(Number.isSafeInteger(die)&&die>=1&&die<=6)))
   };
-  // Only turret hits have legacy flag markers.
-  const recorded=hitMarker(state,actor,key,"armor",{side:side=>turret?side===hit.side:face(side),amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isHitItems(actor,{turret,live:false}),fire:isFireEffect(key),...extra},raw=>lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side&&(raw.crew??[]).every(entry=>entry.received<=raw.remaining)&&!(turret&&("crew" in raw||"far" in raw)),turret?actor:null);
+  const recorded=hitMarker(state,actor,key,"armor",{side:side=>turret?side===hit.side:face(side),amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isHitItems(actor,{turret,live:false}),fire:isFireEffect(key),...extra},raw=>lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side&&(raw.crew??[]).every(entry=>entry.received<=raw.remaining)&&!(turret&&("crew" in raw||"far" in raw)));
   if(!recorded)return null;
   // Only outstanding item writes are checked against the live vehicle (a done
   // item step stands even if the armor record's own mark was lost).
   const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
-  const items=recorded.written||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=Boolean(recorded.legacy)||steps.has("items");
+  const items=recorded.written||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=steps.has("items");
   if(!isHitItems(actor,{turret})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`);
   const far=recorded.far??null,missingFar=far?recordedMissing(faceArmor(actor,far.side),{...far,written:recorded.written},`${actor.name}: ${far.side} armor`):[];
@@ -1110,7 +1108,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   if(writes.length){writes=await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued));await actor.updateEmbeddedDocuments("Item",writes);}
   // An issued write confirmed in full (even one that lost its acknowledgment) is done.
   if(items.length){confirmItemDamage(actor,items,turret);if(stepIssued(state,actor,key,"items"))await finishStep(state,actor,key,"items");}
-  if(!recorded.written)await markWritten(state,actor,key,"armor",recorded);
+  if(!recorded.written)await markWritten(state,actor,key,"armor");
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   await refreshHandlingEquipment(actor);
   // Steps resume from the record; turret hits injure no one.
@@ -1252,12 +1250,12 @@ async function offroadWear(actor,state) {
 }
 
 // On load, a GM's client saves the legacy cutoff (legacyHitCutoff) of an
-// encounter from before hit records; no flag marker is read until then.
+// encounter from before hit records.
 export async function migrateLegacyHitCutoff() {
   if(!game.user?.isGM)return;
   // Serialized, against the latest saved state, so it never overwrites newer saves.
   const state=encounter();
-  if(state.active&&state.hitRecords!==true&&state.legacyHitsBefore===undefined)await mutateEncounter(async draft=>{if(draft.active&&draft.id===state.id)await legacyHitCutoff(draft);});
+  if(state.active&&state.hitRecords!==true&&state.legacyHitsBefore===undefined)await mutateEncounter(draft=>{if(draft.active&&draft.id===state.id)legacyHitCutoff(draft);});
 }
 
 // The GM confirms an interrupted step was reconciled: removes its note (by
@@ -1284,6 +1282,7 @@ async function advancePhase(user,payload) {
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state), target = await fromUuid(hit.actorUuid);
     if(target) {
+      await holdLegacyHit(state,target,key);
       let targetPose=null;
       if(target.type==="driver") {
         const activeTokens=target.getActiveTokens(false,true);
@@ -1400,7 +1399,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // An encounter started before hit records moved to the encounter is used
   // only once its legacy cutoff is saved (if loading did not save it).
-  if(current.active&&await legacyHitCutoff(current))await saveEncounter(current);
+  if(current.active&&legacyHitCutoff(current))await saveEncounter(current);
   if(action==="next") {
     const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean),grenadeScenes=new Set((current.grenades??[]).map(grenade=>grenade.scene));
     const timed=person=>person.type==="driver"&&(person.system.health.value<=0||person.system.boarding?.encounter||person.system.personalOperation?.encounter||Object.values(person.system.personalEffects??{}).some(value=>value>0));

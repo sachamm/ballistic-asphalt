@@ -6,7 +6,6 @@
 // a written one is never applied again, and follow-up steps run at most once.
 import {readEncounter,saveEncounter} from "./encounter-store.mjs";
 
-const ID="ballistic-asphalt",LEGACY="componentHit";
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
 const plain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
@@ -31,26 +30,14 @@ function records(state,actor) {
 const STATUSES=["planned","written"];
 
 // This hit's stored marker, else null; `written` once its write was confirmed.
-// `legacy`: the actor or item whose flag marker legacyHitCutoff copied for
-// the queue head at the upgrade; only that copy is used, never as written. A
-// flag marker that appeared since goes to a GM note.
-export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
+// Owner-editable flag markers are never read (see holdLegacyHit).
+export function hitMarker(state,actor,key,part,fields,consistent=()=>true) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
-  let marker,written;
-  if(raw===undefined) {
-    const eligible=Boolean(legacy)&&legacyHit(state,key),old=eligible?(state.legacyMarkers??{})[legacySlot(actor,legacy)]:undefined;
-    const flag=eligible?legacy.flags?.[ID]?.[LEGACY]:undefined;
-    if(old===undefined&&plain(flag)&&flag.key===key)noteForGM(state,`${actor.uuid}|${key}|flag:${part}`,`${actor.name}: a progress marker for hit ${key} appeared in owner-editable flags after the upgrade and was ignored; check that hit's damage`);
-    if(old===undefined)return null;
-    if(!plain(old)||!isText(old.key))throw malformedRecord(actor);
-    if(old.key!==key)return null;
-    marker={...old,legacy:true};written=false;
-  } else {
-    if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
-    marker=raw.marker;written=raw.status==="written";
-  }
+  if(raw===undefined)return null;
+  if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
+  const marker=raw.marker,written=raw.status==="written";
   for(const [field,check] of Object.entries(fields))if(!check(marker[field]))throw malformedRecord(actor);
   if(!consistent(marker))throw malformedRecord(actor);
   return {...marker,written};
@@ -89,45 +76,37 @@ export function tireTarget(actor,index,key) {
 export const recordHitTarget=(state,actor,key,{same,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
 // The parts with a record for this hit whose name starts with prefix.
 export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
-// Records that the damage write was confirmed. A legacy flag marker
-// (recorded) becomes an encounter record, so the flag is never read again.
-export async function markWritten(state,actor,key,part,recorded=null) {
-  const id=recordId(actor,key,part);
-  let entry=records(state,actor)[id];
-  if(!entry&&recorded?.legacy) {
-    const {written,legacy,...marker}=recorded;entry={actor:actor.uuid,key,part,marker};
-    // A flag marker cannot be authenticated (an owner can edit it): the GM checks it.
-    noteForGM(state,`${actor.uuid}|${key}|legacy:${part}`,`${actor.name}: hit ${key} was completed from a progress marker an earlier version saved in owner-editable flags; check that its damage is right`);
-  }
+// Records that the damage write was confirmed.
+export async function markWritten(state,actor,key,part) {
+  const id=recordId(actor,key,part),entry=records(state,actor)[id];
   if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
 }
 // For an encounter from before hit records (no hitRecords mark), counts the
-// hits up to the queue head (legacyHitsBefore) and copies the head's flag
-// markers on its target and items (legacyMarkers, empty when none). True when
-// newly set, for the caller to save in one write before any hit.
-export async function legacyHitCutoff(state) {
+// hits up to the queue head (legacyHitsBefore). True when newly set, for the
+// caller to save in one write before any hit.
+export function legacyHitCutoff(state) {
   if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
   // The earlier version stopped at the first failing hit, so only the queue
-  // head can have been interrupted with a marker saved.
+  // head can have been interrupted.
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
-  const markers={},target=state.pending?.length?await fromUuid(state.pending[0].actorUuid):null,key=pendingHitKey(state);
-  for(const document of target?[target,...(target.items??[])]:[]) {
-    // A flag without a key may be this hit's, damaged: copied as malformed.
-    const old=document.flags?.[ID]?.[LEGACY];
-    if(old!==undefined&&!(plain(old)&&isText(old.key)))markers[legacySlot(target,document)]=null;
-    else if(old?.key===key)markers[legacySlot(target,document)]=structuredClone(old);
-  }
-  // A tire marker's tire gets its identity now, so a later reorder is followed.
-  const tire=markers.actor?.tire;
-  if(isCount(tire)&&target.system.tires?.[tire])state.hitProgress={...records(state,target),[recordId(target,key,"target")]:{actor:target.uuid,key,part:"target",status:"written",marker:tireTarget(target,tire,key)}};
-  state.legacyMarkers=markers;
   return true;
 }
-const legacySlot=(actor,document)=>document===actor?"actor":`item:${document.id}`;
 function legacyHit(state,key) {
   if(state.hitRecords===true||!isCount(state.legacyHitsBefore)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
   const count=Number(key.slice(state.id.length+1));
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
+}
+// Fails closed for that queue head: the earlier version kept its progress in
+// owner-editable flags, which are never trusted, so without a record here the
+// hit may be partly applied. It waits on a stored GM note; once the GM has
+// undone any part already applied and acknowledged it, the hit applies in full.
+export async function holdLegacyHit(state,actor,key) {
+  if(!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+  const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
+  if(state.legacyHold===key&&!open)return;
+  const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full`;
+  if(!open){state.legacyHold=key;await saveNoteForGM(state,id,text);}
+  throw new Error(`${text}. Nothing was applied.`);
 }
 
 // The from/to records of one written document: the same counted fields.
