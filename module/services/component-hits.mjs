@@ -263,9 +263,9 @@ function legacyHit(state,key) {
 // hit may be partly applied. It waits on a stored GM note; once the GM has
 // undone any part already applied and acknowledged it, the hit applies in full
 // (or the GM discards it). Light and tire hits still use their flag markers.
-// A legacy armor or turret head not yet acknowledged, whether or not its
-// target can be found.
-export const legacyHeld=(state,key,hit)=>hit?.tire===undefined&&!hit?.searchlight&&legacyHit(state,key)&&!holdAcknowledged(state,`legacy:${key}`);
+// A legacy armor or turret head, acknowledged or not: one whose target is gone
+// waits for the GM to discard it, never settling unapplied.
+export const legacyHeld=(state,key,hit)=>hit?.tire===undefined&&!hit?.searchlight&&legacyHit(state,key);
 export async function holdLegacyHit(state,actor,key,hit) {
   if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);

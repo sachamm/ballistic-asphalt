@@ -1984,9 +1984,10 @@ and the fire effect with its modifier, expiry and hit key; steps need a written
 record. Item damage keeps the turret-weapon rule it had before these records,
 now for every keyed hit: each damaged item's from/to values (DP, and rockets
 for a pod) follow from the written record. They are checked after the armor
-write, whose hooks may change an item, and read back after the item write. A
-retry writes only the fields still at their value before the hit, and any other
-value, or an item no longer installed, stops for the GM. A body hit's airfoil
+write, whose hooks may change an item, and read back after the item write. The
+first item write needs every item at its value before the hit (a turret hit's
+items still turret weapons); a retry writes only the fields still at that value.
+Any other value, or an item no longer installed, stops for the GM. A body hit's airfoil
 damage runs once, as a step. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 
@@ -2012,7 +2013,7 @@ consumed in the save that releases the hold, so it never releases a later
 one; each hold has its own note id, and acknowledging every note at once
 releases none. A hold is saved only while its hit is still the queue head of the same
 encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
-(or an upgraded head whose target is gone)
+(or an upgraded head whose target is gone, acknowledged or not)
 stops for the GM to discard it; so does a failed participant or target lookup
 (the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
@@ -2026,7 +2027,7 @@ only steps not done. A hazard or crash is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury is done only when the person
-and their worn armor read back its values, and runs only against the
+and the worn armor they wore when it was worked out read back its values, and runs only against the
 protection the hit was computed with (gear, and health, body armor and worn armor DP each). A hit's crew injuries (or a queued
 pedestrian's injury) run as one step, started only if every recorded person
 still exists (else the hit stops for the GM): after a throw they rerun only if the
