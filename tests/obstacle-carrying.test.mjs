@@ -61,8 +61,12 @@ test("immovable, fixed, unreachable and missing obstacles are refused",async()=>
   await assert.rejects(command("pickUpObstacle",p,{regionId:pothole.id}),/This obstacle can't be moved\./);
   await assert.rejects(command("pickUpObstacle",p,{regionId:wall.id}),/Only obstacle Regions can be picked up\./);
   await assert.rejects(command("pickUpObstacle",p,{regionId:far.id}),/Stand in or beside the obstacle to pick it up\./);
-  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),/Choose an obstacle Region on this character's scene\./);
+  // Nothing chosen: with nothing in reach the refusal says so.
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),/No movable obstacle is within reach of this character\./);
   assert.deepEqual(obstacleChoices(scene.tokens[0]),[]);
+  const near=region("Crate",{kind:"obstacle"});
+  await assert.rejects(command("pickUpObstacle",p,{regionId:""}),/Choose an obstacle Region on this character's scene\./);
+  await scene.deleteEmbeddedDocuments("Region",[near.id]);
   assert.equal(scene.regions.length,3);assert.equal(carryingObstacle(p.system),false);
 });
 

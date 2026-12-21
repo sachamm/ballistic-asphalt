@@ -13,6 +13,7 @@ import {terrainRegionSources} from "./terrain-regions.mjs";
 
 const ID="ballistic-asphalt";
 export const CARRIED_OBSTACLES="carriedObstacles";
+export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
 // Tolerates an error raised after the change persisted (for example by a
@@ -230,7 +231,8 @@ async function adoptCarriedObstacle(actor,payload,user) {
 
 function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   const region=token.parent.regions?.get(regionId);
-  if(!region)throw new Error("Choose an obstacle Region on this character's scene.");
+  // With nothing chosen and nothing in reach, say so rather than asking for a choice.
+  if(!region)throw new Error(!regionId&&!pickUpChoices(token,tokenPose).length?NO_OBSTACLE_IN_REACH:"Choose an obstacle Region on this character's scene.");
   const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
   if(terrain?.kind!=="obstacle")throw new Error("Only obstacle Regions can be picked up.");
   if(terrain.immovable===true)throw new Error("This obstacle can't be moved.");
