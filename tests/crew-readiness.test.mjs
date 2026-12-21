@@ -3,7 +3,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {concealedTurretBlocker,guardPairBlocker} from "../module/rules/crew-readiness.mjs";
-import {turretAvailabilityContext,guardPairAvailabilityContext} from "../module/sheets/crew-availability.mjs";
+import {turretAvailabilityContext,guardPairAvailabilityContext,crewMechanismHelp} from "../module/sheets/crew-availability.mjs";
 import {resetGameplay,driver,vehicle,token,command,retractableGuards,saved} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -100,16 +100,26 @@ test("the wheelguard pair context uses raise and retract keys",async()=>{
   assert.deepEqual(context,{raiseUnavailable:"This pair is already in that position. Choose Retract wheelguards to lower it.",raiseHelpId:`sheet-guard-pair-raise-unavailable-${f.actuator.id}`,retractUnavailable:"",retractHelpId:""});
 });
 
+test("the sheet's help map covers every listed turret and wheelguard pair row",async()=>{
+  const f=await guardFixture();
+  await command("end");await command("preset",f.car,{preset:"popup1"});const turret=f.car.items.at(-1);await command("start");
+  await f.car.createEmbeddedDocuments("Item",[{name:"Spare turret",type:"component",system:{kind:"turret",popUp:true,location:"cargo",durability:{value:1,max:1}}}]);
+  const help=crewMechanismHelp({sheetId:"sheet",items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved});
+  assert.deepEqual(Object.keys(help).sort(),[f.actuator.id,turret.id].sort(),"cargo items are not listed");
+  assert.match(help[turret.id].concealUnavailable,/already in that position/);
+  assert.match(help[f.actuator.id].raiseUnavailable,/already in that position/);
+});
+
 test("the record sheet links each unavailable crew mechanism command to its visible explanation",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const open=String.raw`\{\{#with \(lookup \.\./crewMechanismHelp id\) as \|help\|\}\}`;
   for(const [key,label] of [["raise","Raise turret"],["conceal","Conceal turret"],["raise","Raise wheelguards"],["retract","Retract wheelguards"]]) {
-    assert.match(template,new RegExp(`<p id="\\{\\{${key}HelpId\\}\\}"[^>]*>${label} unavailable now: \\{\\{${key}Unavailable\\}\\}</p>`),label);
-    assert.match(template,new RegExp(`\\{\\{#if ${key}Unavailable\\}\\} aria-describedby="\\{\\{${key}HelpId\\}\\}"\\{\\{/if\\}\\}>${label}</button>`),label);
+    assert.match(template,new RegExp(`<p id="\\{\\{help\\.${key}HelpId\\}\\}"[^>]*>${label} unavailable now: \\{\\{help\\.${key}Unavailable\\}\\}</p>`),label);
+    assert.match(template,new RegExp(`${open}\\{\\{#if help\\.${key}Unavailable\\}\\} aria-describedby="\\{\\{help\\.${key}HelpId\\}\\}"\\{\\{/if\\}\\}\\{\\{/with\\}\\}>${label}</button>`),label);
   }
-  assert.doesNotMatch(template,/\{\{\{(raise|conceal|retract)Unavailable\}\}\}/,"explanations stay escaped");
+  assert.doesNotMatch(template,/\{\{\{help\./,"explanations stay escaped");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.match(sheet,/turretAvailabilityContext\(\{sheetId:this\.id,turret:item,vehicle:document\.system,vehicleUuid:document\.uuid,state\}\)/);
-  assert.match(sheet,/guardPairAvailabilityContext\(\{sheetId:this\.id,actuator:item,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state\}\)/);
+  assert.match(sheet,/crewMechanismHelp:vehicle\?crewMechanismHelp\(\{sheetId:this\.id,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state\}\):\{\}/);
 });
 
 test("every service-owned refusal the sheet explains is still raised by the mechanism commands",()=>{

@@ -32,3 +32,16 @@ export function turretAvailabilityContext({sheetId,turret,vehicle,vehicleUuid,st
 export function guardPairAvailabilityContext({sheetId,actuator,items,vehicle,vehicleUuid,state}) {
   return mechanismContext({sheetId,kind:"guard-pair",id:actuator.id??actuator._id,up:"raise",down:"retract",state,vehicleUuid,explain:raised=>guardPairBlocker({actuator,raised,items,vehicle})});
 }
+
+// Explanations keyed by item id for every row the sheet lists under
+// Concealed turrets and Retractable wheelguard pairs.
+export function crewMechanismHelp({sheetId,items=[],vehicle,vehicleUuid,state}) {
+  const help={};
+  for(const item of items) {
+    if(item.system?.location==="cargo")continue;
+    const id=item.id??item._id;
+    if(item.system.kind==="turret"&&item.system.popUp)help[id]=turretAvailabilityContext({sheetId,turret:item,vehicle,vehicleUuid,state});
+    else if(item.system.kind==="guardActuator")help[id]=guardPairAvailabilityContext({sheetId,actuator:item,items,vehicle,vehicleUuid,state});
+  }
+  return help;
+}
