@@ -12,6 +12,8 @@ import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
+import {fundsBalance} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
@@ -35,9 +37,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?actor.system.armor[side]:item.system.durability;
-  const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
-  service.funds??=0;
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.replacements??=[];
+  const funds=fundsBalance(actor.system.service);
   const pending=service.replacements.find(replacement=>replacement.itemId===item?.id);
   if(pending&&action!=="replaceDisposable")throw new Error("Finish the pending launcher installation first.");
   let feed,cost=0;
@@ -50,13 +52,13 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     const missing=feed.ammunition.max-feed.ammunition.value;
     if(!missing)throw new Error("The selected magazine is full.");
     cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
-    if(service.funds<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
+    if(funds<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
   }
   if(action==="replaceDisposable") {
     if(item.type!=="weapon"||!item.system.disposable)throw new Error("Choose a disposable launcher.");
     if(item.system.ammunition.value)throw new Error("This launcher still contains its round.");
     if(!pending)cost=finite(item.system.cost,"Replacement cost",{min:Number.EPSILON});
-    if(service.funds<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
+    if(funds<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
@@ -68,18 +70,21 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
-    if(service.funds<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
+    if(funds<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
   const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
   const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?`${side} armor`:item.name,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
+  // The service record changes and the payment are one actor update (with the
+  // keyed ledger entry); item changes follow, so an interruption leaves paid
+  // work rather than unpaid work.
+  const actorEffects={},itemEffects=[];
   if(attempt.success) {
-    service.funds=Math.round((service.funds-cost)*100)/100;
     if(action==="replaceDisposable") {
       if(pending) {
-        await item.update({name:pending.item.name,system:pending.item.system,flags:pending.item.flags??{}});
+        itemEffects.push(()=>item.update({name:pending.item.name,system:pending.item.system,flags:pending.item.flags??{}}));
         service.replacements=service.replacements.filter(replacement=>replacement.itemId!==item.id);
       } else {
         const spent=item.toObject();delete spent._id;delete spent.id;spent.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;service.salvaged.push(spent);
@@ -87,23 +92,29 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
         Object.assign(replacement.system,{ammunition:{value:1,max:1},durability:{value:item.system.durability.max,max:item.system.durability.max},juryRigged:false,lastFired:"",sustained:0});
         if(replacement.system.rocketPod)replacement.system.rockets=6;
         service.replacements.push({itemId:item.id,name:item.name,costPaid:cost,item:replacement});
-        await item.update({"system.durability.value":0});
+        itemEffects.push(()=>item.update({"system.durability.value":0}));
       }
     } else if(action==="reload") {
-      if(feed.id==="")await item.update({"system.ammunition.value":feed.ammunition.max});
-      else await item.update({"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))});
+      if(feed.id==="")itemEffects.push(()=>item.update({"system.ammunition.value":feed.ammunition.max}));
+      else itemEffects.push(()=>item.update({"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))}));
     } else if(action==="salvage") {
       const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
       service.salvaged.push(saved);
-      await removeEquipment(actor,item.id,state);
+      itemEffects.push(()=>removeEquipment(actor,item.id,state));
     } else {
       const result=restoreDurability({...restoration,success:true});
-      if(guardTarget)await item.update({[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0});
-      else if(armor)await actor.update({[`system.armor.${side}.value`]:result.value});
-      else await item.update({"system.durability.value":result.value,"system.juryRigged":result.juryRigged});
+      if(guardTarget)itemEffects.push(()=>item.update({[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
+      else if(armor)actorEffects[`system.armor.${side}.value`]=result.value;
+      else itemEffects.push(()=>item.update({"system.durability.value":result.value,"system.juryRigged":result.juryRigged}));
     }
   }
-  await actor.update({"system.service":service});
+  const insufficient={reload:`Reloading requires $${cost} from the vehicle's service funds.`,replaceDisposable:`Replacement requires $${cost} from service funds.`,repair:`Repair parts require $${cost} from the vehicle's service funds.`}[action];
+  // Unpaid work (salvage, jury-rigging, a prepaid installation) keeps its item
+  // change ahead of the record, as before the ledger.
+  const delta=attempt.success?-cost:0;
+  if(!delta)for(const effect of itemEffects)await effect();
+  await applyFundsTransaction(actor,{delta,kind:`service-${action}`,label:entry.target,insufficient},{"system.service":service,...actorEffects});
+  if(delta)for(const effect of itemEffects)await effect();
   if(attempt.success&&action==="salvage")await recalculate?.();
   await refreshHandlingEquipment(actor);
   return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}${portableShopReport(portableShop)}.`;

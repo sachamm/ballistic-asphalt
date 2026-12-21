@@ -18,6 +18,7 @@ import {portableShopCases} from "./portable-shop.mjs";
 import {characterSkill} from "./characters.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {validateRulesContext} from "./profiles.mjs";
+import {fundsBalance} from "./funds-ledger.mjs";
 
 export const SERVICE_OPERATIONS=Object.freeze(["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"]);
 // Untrained (-1) is never a remedy: if it could attempt the job, so could any level.
@@ -67,7 +68,7 @@ function transferChecks({system,target,destination,vehicleUuid,user}) {
 // inventoryService repeats the tool choice and portable-shop check already
 // made by performService with the same inputs, so they are not repeated here.
 function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,tools,designFor}) {
-  const service=system.service??{funds:0,minutes:0,log:[],salvaged:[]},funds=service.funds??0;
+  const service=system.service??{minutes:0,log:[],salvaged:[]},funds=fundsBalance(service);
   const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=system.tires;
   const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
@@ -118,7 +119,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
   if(armor&&action!=="repair")refuse("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?system.armor[side]:item.system.durability;
-  const funds=system.service?.funds??0;
+  const funds=fundsBalance(system.service);
   const pending=(system.service?.replacements??[]).find(replacement=>replacement.itemId===(item?.id??item?._id));
   if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
   if(action==="reload") {

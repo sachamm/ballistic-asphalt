@@ -54,6 +54,9 @@ import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
+import {fundsBalance} from "../rules/funds-ledger.mjs";
+// The derived ledger balance; a malformed ledger is shown, not hidden.
+const fundsDisplay=record=>{try{return fundsBalance(record);}catch(error){return `unavailable (${error.message})`;}};
 
 const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
 // Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
@@ -91,7 +94,8 @@ const groupsByType = {
         [`armor.${side}.metalMax`, "Metal installed", "number", 0, 1]]
     })),
     {label:"Power units",rows:resourceRows("power")},
-    {label:"Campaign service funds",rows:[["service.funds","Available dollars","number",0,"any"]]}
+    // Service funds change only through ledger transactions (issue #141); the GM
+    // adjusts them with the Campaign service funds adjustment command.
   ],
   driver: [
     { label: "BA.Skills", rows: [
@@ -195,6 +199,7 @@ function recordSheet(Base) {
         recordTripMass: function() {const mass=this._tripMassInput();if(mass!==undefined)return this._command("recordTripMass",{mass});},
         service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools"),tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
         recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
+        adjustServiceFunds: function() {return this._command("adjustServiceFunds",{amount:this._input("serviceFundsAmount",true),note:this._input("serviceFundsNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
         startingSkills: function() {return this._command("startingSkills",{allocations:Object.fromEntries([...this.element.querySelectorAll('[data-starting-skill]')].map(input=>[input.dataset.startingSkill,Number(input.value)]))});},
         skillCheck: function() {return this._command("skillCheck",{skill:this._input("characterSkill"),modifier:this._input("skillModifier",true)});},
@@ -1287,7 +1292,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
-        campaign:document.system.campaign,
+        campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],
         characterSkills:document.type==="driver"?Object.entries(SKILLS).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
@@ -1301,7 +1306,7 @@ function recordSheet(Base) {
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
-        service:vehicle?document.system.service:null,
+        service:vehicle?document.system.service:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],

@@ -12,7 +12,7 @@ beforeEach(resetGameplay);
 
 async function fixture({funds=1000,level=3}={}) {
   const mechanic=driver("Mechanic"),car=vehicle("Car",mechanic);mechanic.system.mechanic=level;game.actors.push(mechanic,car);
-  const weapon=await gun(car);car.system.service={funds,minutes:0,log:[],salvaged:[]};
+  const weapon=await gun(car);car.system.service={fundsBase:funds,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
   return {mechanic,car,weapon};
 }
 const explain=(f,payload,user=gm)=>serviceBlocker({
@@ -84,11 +84,11 @@ test("a funds shortfall names the exact amount, and adding it clears the refusal
   const {cost}=repairPartsCost({value:2,max:3,originalCost:1000});
   const explained=await sameRefusal(f,payload(f),{remedy:new RegExp(`^Add \\$${cost} to this vehicle's service funds\\.$`)});
   assert.equal(explained.reason,`Repair parts require $${cost} from the vehicle's service funds.`);
-  f.car.system.service.funds=cost-1;
+  f.car.system.service.fundsBase=cost-1;
   assert.match(explain(f,payload(f)).remedy,/^Add \$1 to/);
-  f.car.system.service.funds=cost-0.001;
+  f.car.system.service.fundsBase=cost-0.001;
   assert.equal(explain(f,payload(f)).remedy,"","a sub-cent shortfall names no $0 remedy");
-  f.car.system.service.funds=cost;
+  f.car.system.service.fundsBase=cost;
   assert.equal(explain(f,payload(f)),null);
   await command("service",f.car,payload(f));
 });
@@ -98,7 +98,7 @@ test("reload and tire shortfalls name the exact amount",async()=>{
   await sameRefusal(f,payload(f,{operation:"reload"}),{remedy:/^Add \$150 to/});
   f.car.system.tires[0].missing=true;
   const tireCost=designFor(f.car).tireCost;
-  f.car.system.service.funds=0;
+  f.car.system.service.fundsBase=0;
   await sameRefusal(f,payload(f,{operation:"replaceTire",target:"tire:0"}),{remedy:new RegExp(`^Add \\$${tireCost} to`)});
 });
 
@@ -118,7 +118,7 @@ test("a disposable launcher replacement shortfall names the exact amount",async(
   const f=await fixture({funds:0});await command("preset",f.car,{preset:"rocket"});const launcher=f.car.items.at(-1);launcher.system.ammunition.value=0;
   const explained=await sameRefusal(f,payload(f,{operation:"replaceDisposable",target:launcher.id}),{remedy:/^Add \$/});
   assert.equal(explained.remedy,`Add $${launcher.system.cost} to this vehicle's service funds.`);
-  f.car.system.service.funds=launcher.system.cost;
+  f.car.system.service.fundsBase=launcher.system.cost;
   assert.equal(explain(f,payload(f,{operation:"replaceDisposable",target:launcher.id})),null);
 });
 
@@ -191,4 +191,18 @@ test("the sheet connects the explanation to Attempt service",()=>{
   assert.match(sheet,/if\(text\)button\.setAttribute\("aria-describedby",help\.id\);else button\.removeAttribute\("aria-describedby"\);/);
   // The sheet sends the same inputs the explanation reads.
   for(const input of Object.values(SERVICE_INPUTS))assert.ok(sheet.includes(`this._input("${input}"`),input);
+});
+
+// Issue #141: affordability uses the derived ledger balance, so a shortfall
+// produced by earlier ledger debits gives the service's exact refusal.
+test("a shortfall from ledger debits still matches the service refusal and remedy",async()=>{
+  const f=await fixture({funds:5000});f.weapon.system.durability.value=2;
+  const {cost}=repairPartsCost({value:2,max:3,originalCost:1000});
+  f.car.system.service.ledger={earlier:{delta:-4900,kind:"purchase"},later:{delta:-(100-cost+1),kind:"service-reload"}};
+  const explained=await sameRefusal(f,payload(f),{remedy:/^Add \$1 to this vehicle's service funds\.$/});
+  assert.equal(explained.reason,`Repair parts require $${cost} from the vehicle's service funds.`);
+  f.car.system.service.ledger.refund={delta:1,kind:"adjustment"};
+  assert.equal(explain(f,payload(f)),null);
+  await command("service",f.car,payload(f));
+  assert.equal(Object.keys(f.car.system.service.ledger).length,4);
 });

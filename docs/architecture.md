@@ -73,3 +73,47 @@ API references:
 
 Minimum Foundry version is 14. Verification metadata is added only after a live
 smoke test on the stated build, not from passing isolated core/rules checks.
+
+## Keyed funds ledger
+
+Vehicle service funds (`system.service`) and character campaign funds
+(`system.campaign`) are stored as an opening `fundsBase` plus a `ledger` object
+keyed by transaction id, with `ledgerVersion` marking the format (issue #141).
+No stored field holds the balance. `fundsBalance` in
+`module/rules/funds-ledger.mjs` derives it as the base plus the sum of the
+entries' `delta` values, and every reader, affordability check, refusal and
+sheet display uses it. The #36 readiness explanations therefore still return
+the service's exact refusal.
+
+Every funds change goes through `applyFundsTransaction` in
+`module/services/funds.mjs`. It writes one entry,
+`system.<service|campaign>.ledger.<txId> = {delta, kind, label, at}`, in the
+same actor update as the actor-level effect it pays for (the service record,
+campaign log, tires, armor), then reads the entry back and reports an
+unconfirmed write. It never rewrites a shared total, and it refuses effects
+that touch funds fields. Foundry's `ObjectField` update merges keys, so two
+overlapping transactions with different ids both survive. A transaction id
+already present is a no-op, so a retry charges once; a reused id with a
+different amount or kind is refused. While the GM resolves a shared command,
+ids derive from the command's chat message id and their order within it, so
+resolving the same message again cannot charge twice. Elsewhere ids are
+random. Item changes the payment covers follow the payment, so an
+interruption leaves paid work rather than free work; unpaid work keeps its
+previous order. The GM changes vehicle service funds with the
+`adjustServiceFunds` command (amount and reason), which replaces the old
+direct form field.
+
+Migration is version-gated and idempotent. `VehicleData`/`DriverData`
+`migrateData` moves a stored legacy `funds` total into `fundsBase`, leaving the
+balance unchanged, and sets `ledgerVersion`. Foundry also runs `migrateData`
+on partial update diffs, so only full sources are migrated; an update never
+resets the base. Records not yet migrated read their legacy total as the base.
+`scripts/check-foundry.mjs` checks this against the installed core.
+
+Limits: the ledger makes the funds amount safe, but whole arrays such as the
+service and campaign logs are still replaced by each writer, so overlapping
+writers can lose a log line. The ledger entry itself records each change.
+Changes to separate documents (embedded Items) are not one transaction.
+Campaign-state `resources.fundsDollars` (the paused campaign review store and
+Mechanic settlement) is a separate decimal-text record with its own write
+path and revision checks; it does not share this path and is out of scope.

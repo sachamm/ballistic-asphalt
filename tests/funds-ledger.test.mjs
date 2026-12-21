@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Keyed funds ledger (issue #141): derived balance, migration, idempotent and
+// concurrency-safe transactions. Bookkeeping behaviour, not a rules oracle.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import {join} from "node:path";
+import {fundsBalance,migrateFundsRecord,planFundsTransaction,withoutFunds,FUNDS_LEDGER_VERSION} from "../module/rules/funds-ledger.mjs";
+import {execute} from "../module/services/gameplay.mjs";
+import {applyFundsTransaction,withFundsScope,nextTransactionId,actorFunds} from "../module/services/funds.mjs";
+import {mergePath,resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+const record=(fundsBase,ledger={})=>({fundsBase,ledger,ledgerVersion:FUNDS_LEDGER_VERSION});
+
+test("the balance is the opening base plus every ledger delta, independent of key order",()=>{
+  assert.equal(fundsBalance(record(1000,{b:{delta:-133.33,kind:"x"},a:{delta:-66.67,kind:"x"}})),800);
+  assert.equal(fundsBalance(record(1000,{a:{delta:-66.67,kind:"x"},b:{delta:-133.33,kind:"x"}})),800);
+  assert.equal(fundsBalance(record(1599.999)),1599.999,"a sub-cent opening balance is kept");
+  assert.equal(fundsBalance(undefined),0);
+  assert.throws(()=>fundsBalance(record(0,{a:{delta:"5",kind:"x"}})),/finite/);
+  assert.throws(()=>fundsBalance(record(0,[])),/malformed/);
+});
+
+test("migration moves a legacy total into the opening base with an unchanged balance, once",()=>{
+  for(const funds of [0,25,1599.999,7170]) {
+    const legacy={funds,minutes:5,log:[{operation:"repair"}]};
+    const before=fundsBalance(legacy);
+    const migrated=migrateFundsRecord(structuredClone(legacy));
+    assert.deepEqual(migrated,{fundsBase:funds,ledger:{},ledgerVersion:FUNDS_LEDGER_VERSION,minutes:5,log:[{operation:"repair"}]});
+    assert.equal(fundsBalance(migrated),before);
+    const again=migrateFundsRecord(structuredClone(migrated));
+    assert.deepEqual(again,migrated,"migrating a migrated record changes nothing");
+  }
+  // A record that already has entries keeps them; the gate ignores a stale
+  // legacy total on a migrated record rather than resetting the base.
+  const partial=migrateFundsRecord({funds:500,ledger:{t1:{delta:-20,kind:"x"}}});
+  assert.equal(fundsBalance(partial),480);
+  const stale={...record(100,{t1:{delta:-20,kind:"x"}}),funds:9999};
+  assert.equal(migrateFundsRecord(stale).fundsBase,100);assert.equal(fundsBalance(stale),80);
+  assert.deepEqual(migrateFundsRecord({}),{fundsBase:0,ledger:{},ledgerVersion:FUNDS_LEDGER_VERSION});
+});
+
+test("planning refuses an unaffordable debit with the caller's exact text and detects retries",()=>{
+  const base=record(100,{t1:{delta:-30,kind:"buy"}});
+  assert.throws(()=>planFundsTransaction(base,{txId:"t2",delta:-70.01,kind:"buy"},"Exact refusal."),error=>error.message==="Exact refusal."&&error.code==="funds-insufficient");
+  assert.equal(planFundsTransaction(base,{txId:"t2",delta:-70,kind:"buy"}).after,0);
+  assert.deepEqual(planFundsTransaction(base,{txId:"t1",delta:-30,kind:"buy"}),{duplicate:true,txId:"t1",entry:{delta:-30,kind:"buy"},before:70,after:70});
+  assert.throws(()=>planFundsTransaction(base,{txId:"t1",delta:-31,kind:"buy"}),/different amount/);
+  for(const txId of ["","a.b","a b",7,"x".repeat(65)])assert.throws(()=>planFundsTransaction(base,{txId,delta:-1,kind:"buy"}),/transaction id/);
+});
+
+test("a retry with the same transaction id charges once",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  const first=await applyFundsTransaction(p,{txId:"retry-1",delta:-40,kind:"personalPurchase",insufficient:"No."});
+  const second=await applyFundsTransaction(p,{txId:"retry-1",delta:-40,kind:"personalPurchase",insufficient:"No."});
+  assert.equal(first.duplicate,false);assert.equal(second.duplicate,true);
+  assert.equal(actorFunds(p),60);assert.deepEqual(Object.keys(p.system.campaign.ledger),["retry-1"]);
+});
+
+test("resolving the same command message again reuses its transaction ids and charges once",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  const run=()=>withFundsScope("message1",async()=>{
+    await applyFundsTransaction(p,{delta:-10,kind:"a"});await applyFundsTransaction(p,{delta:-5,kind:"b"});
+  });
+  await run();await run();
+  assert.deepEqual(Object.keys(p.system.campaign.ledger).sort(),["message1-1","message1-2"]);
+  assert.equal(actorFunds(p),85);
+  // Outside a command scope ids are unique per transaction.
+  assert.notEqual(nextTransactionId(),nextTransactionId());
+});
+
+test("two interleaved transactions with different ids both apply",async()=>{
+  // Each writer plans against the same snapshot before either update lands,
+  // as two overlapping commands would. Updates merge key by key, as Foundry's
+  // ObjectField does, so neither overwrites the other.
+  const car=vehicle("Car",driver("Driver"));car.system.service={...record(1000),minutes:0,log:[],salvaged:[]};
+  let release;const gate=new Promise(resolve=>{release=resolve;});const sent=[];
+  car.update=async update=>{sent.push(update);await gate;for(const [path,value]of Object.entries(update))mergePath(car,path,value);return car;};
+  const stale=withoutFunds(structuredClone(car.system.service));
+  const a=applyFundsTransaction(car,{txId:"a",delta:-600,kind:"purchase",insufficient:"No."},{"system.service":{...stale,minutes:30}});
+  const b=applyFundsTransaction(car,{txId:"b",delta:-300,kind:"service-repair",insufficient:"No."});
+  await Promise.resolve();release();await Promise.all([a,b]);
+  assert.equal(sent.length,2);
+  for(const update of sent)assert.ok(Object.keys(update).every(key=>!/funds|\.ledger$/.test(key)),"no writer sends a shared total or whole ledger");
+  assert.ok(!("fundsBase" in sent[0]["system.service"])&&!("ledger" in sent[0]["system.service"]));
+  assert.deepEqual(Object.keys(car.system.service.ledger).sort(),["a","b"]);
+  assert.equal(actorFunds(car),100);
+  // The legacy read-modify-write of one total loses the first deduction.
+  let total=1000;const snapshot=total;total=snapshot-600;total=snapshot-300;assert.equal(total,700);
+});
+
+test("an unconfirmed ledger write is reported rather than assumed",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);p.update=async()=>p;
+  await assert.rejects(applyFundsTransaction(p,{txId:"lost",delta:-10,kind:"x"}),error=>error.code==="funds-unconfirmed");
+});
+
+test("services may not write funds fields except through the ledger entry",async()=>{
+  const p=driver("Buyer");p.system.campaign=record(100);
+  await assert.rejects(applyFundsTransaction(p,{delta:-1,kind:"x"},{"system.campaign.fundsBase":500}),/ledger entry/);
+  await assert.rejects(applyFundsTransaction(p,{delta:-1,kind:"x"},{"system.campaign.ledger.other":{delta:5,kind:"x"}}),/ledger entry/);
+  assert.equal(actorFunds(p),100);
+});
+
+test("the GM adjusts service funds through a logged ledger entry",async()=>{
+  const p=driver("Mechanic"),car=vehicle("Car",p);game.actors.push(p,car);car.system.service={...record(50),minutes:0,log:[],salvaged:[]};
+  await assert.rejects(execute({action:"adjustServiceFunds",actorUuid:car.uuid,payload:{amount:100,note:"Sponsor"}},owner),/Only the GM/);
+  await assert.rejects(command("adjustServiceFunds",car,{amount:100,note:""}),/Describe/);
+  await assert.rejects(command("adjustServiceFunds",car,{amount:-60,note:"Fine"}),/cannot be negative/);
+  assert.match(await command("adjustServiceFunds",car,{amount:100,note:"Sponsor"}),/credited \$100; balance \$150/);
+  assert.match(await command("adjustServiceFunds",car,{amount:-25.5,note:"Fine"}),/debited \$25.5; balance \$124.5/);
+  assert.equal(actorFunds(car),124.5);assert.equal(car.system.service.fundsBase,50);
+  assert.deepEqual(car.system.service.log.map(entry=>[entry.operation,entry.amount]),[["fundsAdjustment",100],["fundsAdjustment",-25.5]]);
+  assert.equal(Object.keys(car.system.service.ledger).length,2);
+});
+
+test("character purchases and campaign entries add ledger entries and keep the campaign log",async()=>{
+  const p=driver("Buyer");game.actors.push(p);p.system.campaign={...record(500),general:0,months:0,prestige:0,skillPoints:[],skills:[],log:[]};
+  await command("buyPersonal",p,{preset:"rifle"});
+  await command("recordCampaign",p,{kind:"funds",amount:40,note:"Prize"});
+  assert.equal(actorFunds(p),400);assert.equal(p.system.campaign.fundsBase,500);
+  assert.deepEqual(Object.values(p.system.campaign.ledger).map(entry=>[entry.kind,entry.delta]),[["personalPurchase",-140],["campaign-entry",40]]);
+  assert.deepEqual(p.system.campaign.log.map(entry=>entry.kind),["personalPurchase","funds"]);
+  await assert.rejects(command("recordCampaign",p,{kind:"funds",amount:-400.01,note:"Too much"}),/cannot be negative/);
+  assert.equal(actorFunds(p),400);
+});
+
+// Acceptance: every funds writer goes through applyFundsTransaction. No module
+// source writes a stored funds total or ledger key directly.
+test("no module source writes funds directly",()=>{
+  const root=new URL("../module/",import.meta.url),files=[];
+  const walk=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())walk(path);else if(path.endsWith(".mjs"))files.push(path);}};
+  walk(root.pathname.replace(/^\/([A-Za-z]:)/,"$1"));
+  const direct=[/["'`]system\.(service|campaign)\.(funds|fundsBase|ledger)\b/,/\.funds\s*(?:[-+*/]?=)(?!=)/,/\.fundsBase\s*(?:[-+*/]?=)(?!=)/];
+  assert.ok(files.length>50,"the module tree was scanned");
+  const allowed=new Set(["funds-ledger.mjs","funds.mjs"]);
+  const hits=files.filter(path=>!allowed.has(path.split(/[\\/]/).at(-1))).flatMap(path=>readFileSync(path,"utf8").split("\n").map((line,index)=>({path,line:index+1,text:line})).filter(({text})=>direct.some(pattern=>pattern.test(text))));
+  assert.deepEqual(hits.map(({path,line})=>`${path}:${line}`),[]);
+});
