@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Hand weapons can target a vehicle's searchlight at −3, numbered as for
+  vehicle weapons. A light is a vehicle component other than a tire, so it
+  takes damage only from weapons that affect vehicles, or 1 point from a
+  point-blank shot at a stationary vehicle. Damage resolves at phase end
+  through the same light-damage step as vehicle-weapon hits.
 - Refuse a reinforced ram face mounted anywhere but the front, in construction
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can

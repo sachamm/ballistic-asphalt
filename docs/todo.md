@@ -58,7 +58,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and immediate unaimed shots from the others, including no-target expenditure.
 - [x] Add night searchlights (plain and armored): per-turn tracking that removes
   the darkness penalty, blinding at −10 to fire, and −3 shots at the light
-  (vehicle and hand weapons only).
+  (vehicle and hand weapons; hand weapons damage the light only through their
+  vehicle-damage profile or a point-blank hit on a stationary vehicle).
 - [x] Apply searchlight tracking and blinding to area sweeps, tripods and melee,
   and +D3 to a blinded driver's maneuvers.
 - [ ] Apply searchlight tracking and blinding to grenades.
