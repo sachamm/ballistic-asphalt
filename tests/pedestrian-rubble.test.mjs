@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 37: pedestrians move through rubble one square per turn, and
+// only in phase 1.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {rubbleUnder,rubbleStepRefusal,RUBBLE_PHASE} from "../module/rules/pedestrian-rubble.mjs";
+import {pedestrianAllowance,pedestrianCanMove} from "../module/rules/pedestrians.mjs";
+import {resetGameplay,driver,token,command,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+const rect=(x,y,width,height,extra={})=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false,...extra});
+function terrainRegion(name,terrain,shapes) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes,flags:{"ballistic-asphalt":{terrain}}});
+  region.getFlag=(scope,key)=>region.source.flags?.[scope]?.[key];
+  scene.regions.push(region);return region;
+}
+// 100 px per inch: the walker's square is 25 px. The rubble starts at its
+// right edge, so the walker touches it without being in it.
+async function walker({rotation=0}={}) {
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;
+  await command("start");
+  const x0=t.x;terrainRegion("Collapsed store",{kind:"rubble"},[rect(x0+25,t.y-100,100,300,rotation?{rotation}:{})]);
+  return {p,t,x0,step:(dx,dy=0)=>command("movePedestrian",p,{dx,dy})};
+}
+const toPhase=async phase=>{while(saved.phase!==phase)await command("next");};
+
+test("rubble Regions under a pedestrian's square need interior overlap",()=>{
+  const region={kind:"rubble",name:"heap",points:[{x:1,y:0},{x:2,y:0},{x:2,y:1},{x:1,y:1}]};
+  assert.deepEqual(rubbleUnder([region],[{x:0.875,y:0.5}]),[],"an edge touch is not being in rubble");
+  assert.deepEqual(rubbleUnder([region],[{x:0.875,y:0.5},{x:1.125,y:0.5}]),[region]);
+  assert.deepEqual(rubbleUnder([{...region,kind:"debris"}],[{x:1.5,y:0.5}]),[]);
+});
+
+test("a rubble step needs phase 1, no earlier movement this turn and a moving pace",()=>{
+  assert.equal(RUBBLE_PHASE,1);
+  assert.equal(rubbleStepRefusal({phase:1,movedThisTurn:0,canMove:true}),null);
+  assert.match(rubbleStepRefusal({phase:2,movedThisTurn:0,canMove:true}),/only in phase 1/);
+  assert.match(rubbleStepRefusal({phase:1,movedThisTurn:0.25,canMove:true}),/one square per turn/);
+  assert.match(rubbleStepRefusal({phase:1,movedThisTurn:0,canMove:false}),/cannot move/);
+});
+
+test("entering rubble in phase 1 is the walker's whole turn of movement",async()=>{
+  const {p,t,x0,step}=await walker();
+  const report=await step(1);
+  assert.match(report,/through rubble \(Collapsed store\); no further movement this turn/);
+  assert.equal(t.x,x0+25);
+  assert.equal(pedestrianAllowance(p.system,saved),0);
+  for(const phase of [2,3,4,5]) {
+    await toPhase(phase);
+    await assert.rejects(step(1),/only in phase 1/);
+  }
+  assert.equal(t.x,x0+25);
+  // The next turn's phase 1 allows the next square.
+  await command("next");assert.equal(saved.phase,1);
+  await step(1);assert.equal(t.x,x0+50);
+  await assert.rejects(step(1),/one square per turn/);
+});
+
+test("stepping out of rubble is also limited to the phase-1 square",async()=>{
+  const {t,x0,step}=await walker();
+  await step(1);await command("next");
+  await assert.rejects(step(-1),/only in phase 1/);
+  await command("next");await toPhase(1);
+  await step(-1);assert.equal(t.x,x0);
+  await assert.rejects(step(1),/one square per turn/);
+});
+
+test("walking along the rubble edge is ordinary movement",async()=>{
+  const {p,t,step}=await walker();const y0=t.y;
+  const report=await step(0,1);
+  assert.doesNotMatch(report,/rubble/);assert.equal(t.y,y0+25);
+  assert.equal(p.system.pedestrian.rubbleTurn,undefined);
+});
+
+test("a crawler may take its rubble square in phase 1; a stationary walker may not",async()=>{
+  const {p,step}=await walker();
+  await command("pedestrianPace",p,{pace:"stationary"});
+  assert.equal(pedestrianCanMove(p.system,saved),false);
+  await assert.rejects(step(1),/cannot move this turn/);
+  await command("dropProne",p);await command("pedestrianPace",p,{pace:"crawl"});
+  // Crawling normally moves only in phases 2 and 4.
+  assert.equal(pedestrianAllowance(p.system,saved),0);
+  await step(1);assert.equal(p.system.pedestrian.rubbleTurn,`${saved.id}:${saved.turn}`);
+});
+
+test("a rubble Region whose shape cannot be read is named in the step report",async()=>{
+  const {t,x0,step}=await walker({rotation:45});
+  const report=await step(1);
+  assert.match(report,/Collapsed store: rubble ignored; Terrain rectangles must be unrotated/);
+  assert.equal(t.x,x0+25);
+});
