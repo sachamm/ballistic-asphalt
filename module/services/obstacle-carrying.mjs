@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Classic p. 23 obstacle handling on scene terrain Regions. Picking up keeps a
-// sanitised copy of the obstacle Region in a GM-only world setting, records
-// its id on the carrier and removes the Region; putting down recreates it on
-// the carrier's square. Commands run on the GM client. Each write is read
-// back, and when a later write fails the earlier ones are undone only as far
-// as they actually persisted.
+// Classic p. 23 obstacle handling on scene terrain Regions. A pick-up stores a
+// sanitised copy in a GM-only setting, records it on the carrier and removes
+// the Region; a put-down recreates it on the carrier's square. Every write is
+// read back, and a failure undoes only what persisted.
 import {obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
@@ -14,10 +12,8 @@ import {userCanViewScene,SCENE_NOT_VISIBLE} from "./scene-access.mjs";
 
 const ID="ballistic-asphalt";
 export const CARRIED_OBSTACLES="carriedObstacles";
-// Local guard, pending the system-wide decision on which scene an encounter
-// runs on (#158): during an encounter obstacles are handled only on the scene
-// its phase processing reads, the primary GM's viewed scene. A linked
-// character's counter on another scene can't pick up or put down there.
+// Pending #158, during an encounter obstacles are handled only on the scene
+// its phase processing reads, the primary GM's viewed scene.
 export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on (the scene the GM is viewing). Use the character's counter on that scene to handle an obstacle.";
 const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===globalThis.canvas?.scene?.id;
 export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
@@ -148,8 +144,7 @@ function placementMatches(region,entry) {
   return region.id===entry.placing.id&&region.parent?.id===entry.placing.scene&&placedConfigMatches(source,data)&&shapesEquivalent(source.shapes,data.shapes);
 }
 
-// Movable obstacle Regions whose interior overlaps the token's square or an
-// adjacent square, on the token's own scene, elevation and level.
+// Movable obstacle Regions overlapping the token's or an adjacent square.
 export function reachableObstacles(token,tokenPose) {
   const shape=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
@@ -160,8 +155,7 @@ const sceneById=id=>globalThis.game?.scenes?.get?.(id)??(globalThis.canvas?.scen
 // A stored copy whose pick-up never removed its source Region.
 const unfinishedPickUp=(scene,regionId)=>Object.values(carriedStore()).find(entry=>entry?.from?.scene===scene?.id&&entry.from.region===regionId)??null;
 const UNFINISHED_PUT_DOWN="This obstacle's last put-down isn't finished; its carrier must put it down again first.";
-// Without the GM corrections, a transfer whose carrier no longer exists fails
-// closed: nothing changes and its stored copy is kept.
+// Without the GM corrections, a departed carrier's transfer fails closed.
 const NO_CORRECTION="this version has no GM correction for that, so its stored copy is kept unchanged";
 const ORPHANED_PUT_DOWN=`This obstacle's last put-down isn't finished and its carrier no longer exists; ${NO_CORRECTION}.`;
 const OTHER_PICK_UP="Another character's pick-up of this obstacle isn't finished; that character must pick it up again first.";
@@ -184,9 +178,8 @@ export function pickUpChoices(token,tokenPose) {
     return region&&!transferRefusal(token.parent,region,token.actor)&&!placementRefusal(token,region,tokenPose);
   });
 }
-// The exact put-down placement, preflighted at the carrier's own centre and
-// scale: an obstacle is only taken if it can be put down right here. Shared
-// by the pick-up and the sheet's list, so the list never offers a refusal.
+// The exact put-down placement at the carrier's centre and scale, shared by the
+// pick-up and the sheet's list: only what can be put down here is taken.
 function placementRefusal(token,region,tokenPose) {
   const shape=tokenPose(token),source=region.toObject(true);
   const center={x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},refusal=putDownRefusal(source,center);
@@ -202,8 +195,7 @@ function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   const source=region.toObject(true),terrain=source.flags?.[ID]?.terrain;
   if(terrain?.kind!=="obstacle")throw new Error("Only obstacle Regions can be picked up.");
   if(terrain.immovable===true)throw new Error("This obstacle can't be moved.");
-  // Refuse a shape that could not be put down again before anything changes:
-  // it must sanitise and, placed on the carrier's square, be in reach.
+  // Refuse first a shape that couldn't be put down again here.
   const transfer=transferRefusal(token.parent,region,actor,resumeId);
   if(transfer)throw new Error(transfer);
   const placement=placementRefusal(token,region,tokenPose);
@@ -212,8 +204,7 @@ function reachableRegion(token,regionId,tokenPose,actor,resumeId="") {
   return region;
 }
 
-// Runs a transfer's post-write checks: returns an Error for a failed check
-// (its message) or for one that threw, or null when all pass.
+// Runs post-write checks: an Error for one that fails or throws, else null.
 function checked(check) {
   try{const failed=check();return failed?new Error(failed):null;}
   catch(error){return error instanceof Error?error:new Error(String(error));}
@@ -221,14 +212,11 @@ function checked(check) {
 const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObstacle??{})===JSON.stringify(record);
 
 // Stores the sanitised Region, records it on the carrier, then removes it.
-// `attempt` is the command's view, taken with its eligibility check: the
-// operation it found (`original`) and the one a completion ends, if any.
-// An interrupted pick-up's source Region still on its scene.
+// `attempt`: the operation the command found and the one a completion ends.
 const SOURCE_BACK="The original obstacle Region is still on its scene; pick it up again to finish the pick-up";
 const sourceBack=(entry,scene)=>Boolean(game.scenes?.get?.(entry.from?.scene)?.regions?.get(entry.from?.region)??(entry.from?.scene===scene.id?scene.regions?.get(entry.from?.region):null));
 async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{original=null,endOperation=null}={}) {
-  // A retry after an interrupted pick-up finishes that pick-up, refreshing the
-  // stored copy from the Region as it is now.
+  // A retry finishes an interrupted pick-up from the Region as it is now.
   const held=resumeEntry??carriedEntry(actor),resume=held&&held.from?.scene===token.parent.id&&held.from?.region===region.id?held:null;
   if(held&&!resume)throw new Error("This character is already carrying an obstacle.");
   if(resume?.placing)throw new Error(UNFINISHED_PUT_DOWN);
@@ -246,8 +234,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   const undo=async(error,failed=null)=>{
     let message=error.message.replace(/\.$/,"");
     if(!primaryGM())throw new Error(`${message}; nothing more was changed, so the active GM must check this character's carried obstacle and the obstacle Region.`);
-    // The record this pick-up wrote is known by its id, even if a hook changed
-    // the rest; it goes back to what it was, and only if this attempt changed it.
+    // Known by its id even if a hook changed the rest; restored only if changed.
     const restoreMirror=JSON.stringify(previousMirror)!==JSON.stringify(record)&&actor.system.carriedObstacle?.id===record.id,restorePace=Boolean(pace["system.pedestrian.pace"])&&actor.system.pedestrian?.pace==="stationary";
     if(restoreMirror||restorePace) {
       const unchanged=guardOf("pick-up",()=>(!restoreMirror||actor.system.carriedObstacle?.id===record.id)&&(!restorePace||actor.system.pedestrian?.pace==="stationary")?null:"the character's record changed during the pick-up");
@@ -271,8 +258,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   const problem=checked(()=>{
     const current=token.parent.regions?.get(region.id);
     if(!current||JSON.stringify(current.toObject(true))!==snapshot)return "The obstacle Region changed during the pick-up; try again";
-    // The counter may have moved meanwhile: it must still be this character's,
-    // on this scene, with the obstacle in reach on its floor and level.
+    // The counter must still be this character's, with the obstacle in reach.
     const counter=token.parent.tokens?.get?.(token.id);
     if(!counter||counter.actor?.uuid!==actor.uuid||!reachableObstacles(counter,tokenPose).some(candidate=>candidate.id===region.id))return "The character moved out of reach during the pick-up";
   });
@@ -285,10 +271,8 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.${note}`;
 }
 
-// The carried Region's data on the carrier's square, floor and level. Pixel
-// sizes are converted from the pick-up scene's scale to this one, finite
-// elevation bounds shift by the carrier's change in elevation since the
-// pick-up, and saved levels become the carrier's level.
+// The carried Region's data on the carrier's square, floor and level, scaled
+// to this scene, elevation shifted by the carrier's change since the pick-up.
 export function placedObstacleData(entry,token,center,scale) {
   const region=obstacleRegionData(entry.region),from=entry.from??{};
   const factor=Number.isFinite(from.scale)&&from.scale>0&&Number.isFinite(scale)&&scale>0?scale/from.scale:1;
@@ -323,8 +307,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
   if(sourceBack(entry,scene))throw new Error(SOURCE_BACK);
-  // An earlier, interrupted put-down already placed it: finish that one, if
-  // that placement is exactly its saved destination, in this carrier's reach.
+  // Finish an interrupted put-down whose placement is exactly its destination.
   const earlier=entryPlacements(entry,game.scenes?.contents??[scene]);
   if(earlier.length) {
     if(!entry.placing)throw new Error("An earlier put-down left a copy of this obstacle without saving its destination, so the GM must check it and remove one copy");
@@ -344,9 +327,11 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     catch(rollback){error.message+=rollback instanceof TransferStopped?`; the GM's stored copy was left as it is, because ${rollback.reason}`:"; the GM's stored copy could not be put back, so the GM must check it";}
     throw error;
   }
-  const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,guard);}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
-  // A put-down that ends unfinished drops its destination once no placed
-  // copy of it is left, so the obstacle can be handled again.
+  // Region compare-and-swap: a placed copy is removed only while it is as this
+  // attempt found it after creation; a changed one is kept and reported.
+  let snaps={};
+  const remove=async ids=>{try{if(ids.length)await deleteRegions(scene,ids,{...guard,expect:()=>guard.expect()??(ids.some(id=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)!==snaps[id])?`the placed copy changed during the ${guard.what}`:null)});}catch(error){if(error instanceof TransferStopped)return error.message;}return "";};
+  // An unfinished put-down drops its destination once no placed copy is left.
   const unplace=async error=>{
     try{await rollBack("put-down",{[entry.id]:{...entry,placing}},{[entry.id]:entry});}
     catch(rollback){error.message+=`; the GM's stored copy still records the put-down (${rollback.message.replace(/\.$/,"")}), so the GM must check it`;}
@@ -354,13 +339,12 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   };
   if(sourceBack(entry,scene))return unplace(new Error(SOURCE_BACK));
   let failure,created;
-  // Creation gets its own copy: a hook editing the request in place can't
-  // change what the result is checked against.
+  // Creation gets its own copy, so a hook editing the request can't change the check.
   try{created=await createRegion(scene,{...structuredClone(placing.data),_id:placing.id},guard);}catch(error){if(error instanceof TransferStopped)return primaryGM()?unplace(error):Promise.reject(error);failure=error;}
-  // Only this attempt's Regions (its own id, or what the call returned) are
-  // ever removed; another copy placed meanwhile is left for the GM.
+  // Only this attempt's Regions are ever removed; other copies go to the GM.
   const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...(scene.regions?.get(placing.id)?[placing.id]:[])])];
-  const others=placedRegions(entry.id,[scene]).filter(region=>!ids.includes(region.id));
+  snaps=Object.fromEntries(ids.map(id=>[id,JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)]));
+  const others=placedRegions(entry.id,game.scenes?.contents??[scene]).filter(region=>!ids.includes(region.id));
   const id=ids[0],document=id&&scene.regions?.get(id);
   const undo=async(error,leftover)=>{
     const stopped=await remove(leftover);
@@ -375,8 +359,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
     if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id))return failure?.message??"The obstacle Region was not placed on the carrier's square";
   });
   if(placed)return undo(placed,ids);
-  // The counter may have moved, been removed or changed hands meanwhile: the
-  // placement recomputed from it now must still be the one made.
+  // The counter may have moved or changed hands meanwhile.
   const moved=checked(()=>{
     const counter=scene.tokens?.get?.(token.id),now=counter?.actor?.uuid===actor.uuid?tokenPose(counter):null;
     const expected=now&&placedObstacleData(entry,counter,{x:now.pose.x*now.scale,y:now.pose.y*now.scale},now.scale);
@@ -395,9 +378,8 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id)}`;
 }
 
-// Clears the mirrored record and any pending obstacle operation; returns a
-// note when that write didn't save (the store already says nothing is held).
-// The guard is the caller's: the write only happens while it still holds.
+// Clears the mirror and any pending operation under the caller's guard;
+// returns a note when that write didn't save.
 async function clearCarrier(actor,guard,recordId) {
   const live=obstacleOperation(actor),mirror=actor.system.personalOperation,seen=actor.system.carriedObstacle?.id;
   const unchanged={...guard,expect:()=>guard.expect?.()??(carriedEntry(actor,{gm:true})?"another obstacle was given to this character":![recordId,undefined,seen].includes(actor.system.carriedObstacle?.id)||JSON.stringify(obstacleOperation(actor))!==JSON.stringify(live)?"the character's record changed":null)};
@@ -418,8 +400,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(state.active&&payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   const entry=carriedEntry(actor),system=authoritative(actor,entry);
-  // The GM asked to put down for a character with no record: say if stored
-  // copies of departed carriers exist, which only a GM correction could reach.
+  // No record: say if a departed carrier's copy needs a GM correction.
   const orphans=kind==="putDown"&&user.isGM&&!entry&&!actor.system.carriedObstacle?.id?Object.values(carriedStore()).filter(carrierGone).length:0;
   if(orphans)throw new Error(`This character carries no obstacle. ${orphans} stored obstacle${orphans>1?"s belong":" belongs"} to characters that no longer exist; ${NO_CORRECTION.replace("its stored copy is","stored copies are")}.`);
   const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:null;
@@ -435,9 +416,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
-    // Cleared only while this character still has no stored copy of its own
-    // and mirrors the same id; another live carrier's copy of that id (a
-    // duplicated character) is left alone.
+    // Cleared only while this character has no stored copy and mirrors this id.
     const mirroredId=actor.system.carriedObstacle?.id;
     const unbacked=guardOf("put-down",()=>!carriedEntry(actor)&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
     if(carriedStore()[mirroredId]&&carrierGone(carriedStore()[mirroredId]))throw new Error(`This character's obstacle is stored for a carrier that no longer exists; ${NO_CORRECTION}.`);
@@ -449,19 +428,16 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;
   const placedBefore=kind==="putDown"&&entry&&entryPlacements(entry,game.scenes?.contents??[token.parent]).length>0;
   if(!state.active||resumed||placedBefore) {
-    // A put-down ends, with the copy, only the operation checked above when
-    // it was left from an earlier encounter.
+    // A put-down ends only the earlier encounter's operation checked above.
     const superseded=checkedOperation&&!(state.active&&checkedOperation.committed===true&&checkedOperation.encounter===state.id);
     const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null};
     return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
-  // Saved uncommitted first, and committed only once the character's mirror
-  // and pace are saved, so a command that fails can never run later.
+  // Saved uncommitted, and committed once mirror and pace are saved.
   const uncommitted={...operation,committed:false},guard=tracked("obstacle command",key,checkedOperation);
   const previous={operation:structuredClone(actor.system.personalOperation??{}),pace:actor.system.pedestrian?.pace};
-  // Both the mirror and the stationary pace must persist; each is checked
-  // and, if this command fails, restored on its own.
+    // The mirror and the stationary pace must both persist.
   const mirrored=document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation);
   const stationary=document=>document.system.pedestrian?.pace==="stationary";
   let sent=uncommitted;
@@ -471,8 +447,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     sent={...operation,committed:true};
     await writeOperation(actor,sent,guard);
   }catch(error){
-    // Without authority nothing more is changed; the uncommitted record and
-    // any mirror are discarded by the active GM when next checked.
+    // Without authority nothing more changes; the active GM discards the rest.
     if(!primaryGM())throw error;
     // This attempt's own record (as sent or as a hook saved it) goes back.
     let note="";
@@ -556,8 +531,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     const token=globalThis.game?.scenes?.get?.(operation.scene)?.tokens?.get(operation.token)??actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);
     if(token&&token.actor?.uuid!==actor.uuid)throw new Error("the character's counter is no longer on that scene");
     if(!token)throw new Error("the character's counter is no longer on that scene");
-    // The counter, and so the Region it picks up or the square it puts down
-    // on, must be on the scene the encounter runs on (see OFF_ENCOUNTER_SCENE).
+    // The counter must be on the encounter's scene (see OFF_ENCOUNTER_SCENE).
     if(!onEncounterScene(token))throw new Error("the character's counter isn't on the scene the encounter is running on");
     // The player who asked must still own the character and see its scene.
     const requester=globalThis.game?.users?.get?.(operation.user);
