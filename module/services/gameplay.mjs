@@ -26,7 +26,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,aerodynamicDamage,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
@@ -38,7 +38,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
+import {markerUpdate,HIT_MARKER_PATH,pendingHitKey,hitMarker,isCount,isText,isValues,isTireEvents,isTurretItems,isHitItems,isFireEffect,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
 import {injurePerson,medicalAction,expireMedical} from "./medical.mjs";
@@ -503,6 +503,47 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
   return summaries;
 }
 
+// The vehicles a mine blast reaches (Classic p. 32), contact or remote: each
+// vehicle once, with every tire within one inch of the field and whether a
+// counter of it is over the field, across all of its tokens. Its hits take the
+// pose of the first of its tokens the blast reaches, in scene order with
+// `first` (the crossing token, at `firstPose`) ahead of the rest.
+function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
+  const vehicles=new Map();
+  for(const token of [...(first?[first]:[]),...[...scene.tokens].filter(token=>token!==first)]) {
+    const other=token.actor;if(other?.type!=="vehicle"||other.system.destroyed)continue;
+    const shape=tokenPose(token),pose=token===first&&firstPose?firstPose:shape.pose,entry=vehicles.get(other.uuid)??{actor:other,tires:new Set(),over:false,pose:null,token:null};
+    let reached=false;
+    other.system.tires.forEach((tire,index)=>{if(!tire.missing&&zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9){entry.tires.add(index);reached=true;}});
+    if(polygonsOverlapInterior(counterCorners(pose,shape.length,shape.width),counterCorners(zone.pose,zone.length,zone.width)))entry.over=reached=true;
+    if(reached&&!entry.pose){entry.pose=pose;entry.token=token;}
+    vehicles.set(other.uuid,entry);
+  }
+  return [...vehicles.values()].filter(entry=>entry.pose).map(entry=>({...entry,tires:[...entry.tires].sort((a,b)=>a-b)}));
+}
+
+// A detonated field's counter is removed right after the detonation is
+// recorded, before any damage. The detonation save carries a cleanup entry,
+// dropped once the counter is gone; while it stays, each phase change retries
+// the removal and reports it to the GM. The field is gone off either way.
+const mineCleanupEntry=(scene,drawing,key)=>({key,scene:scene.id,drawing:drawing.id});
+const cleanupScene=id=>game.scenes?.get?.(id)??(canvas?.scene?.id===id?canvas.scene:null);
+async function removeMineCounter(scene,drawingId) {
+  const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawingId]),()=>!scene.drawings?.get?.(drawingId));
+  if(removed.error&&removed.saved)console.warn("ballistic-asphalt | mine counter removal reported an error",removed.error);
+  return removed.saved;
+}
+async function settleMineCleanup(state,entry) {
+  const scene=cleanupScene(entry.scene),removed=scene?(!scene.drawings?.get?.(entry.drawing)||await removeMineCounter(scene,entry.drawing)):false;
+  if(removed)state.mineCleanup=(state.mineCleanup??[]).filter(other=>other.key!==entry.key);
+  return removed;
+}
+async function retryMineCleanup(state) {
+  const reports=[];
+  for(const entry of [...(state.mineCleanup??[])])if(!await settleMineCleanup(state,entry))reports.push(`a detonated mine counter (${entry.drawing}) still could not be removed; it is recorded as gone off, and the GM removes it`);
+  return reports;
+}
+
 // Resolves one road-field contact at its entry pose. Marks the field consumed
 // (a detonated mine) or records the contact for occupancy bookkeeping.
 // Resolves the remaining hits of one saved mine damage plan, in order, each
@@ -540,16 +581,15 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   // an interrupted hit resumes at phase end and never applies twice; if the
   // save fails, nothing is applied and the field stays live.
   if(detonation) {
-    const plan=[],key=mineFieldKey(token.parent,zone.drawing),seen=new Set();
-    for(const other of token.parent.tokens) {
-      if(other.actor?.type!=="vehicle"||seen.has(other.actor.uuid))continue;
-      seen.add(other.actor.uuid);
-      const shape=tokenPose(other),pose=other.id===token.id?detonation:shape.pose,own=other.id===token.id;
-      for(const [index,tire] of other.actor.system.tires.entries()) {
-        if(tire.missing||zoneDistance(tirePoint(pose,tire.corner,shape.length,shape.width),zone)>1+1e-9)continue;
-        const damage=await roll(effect.tireDamage);
-        summaries.push(`${other.actor.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}; ${Math.min(damage.total,tire.value)} damage`);
-        if(damage.total>0)plan.push({actorUuid:other.actor.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,travelHeading:own?headingOf(at):travelHeadingOf(shape.pose,other.actor.system.speed),mine:true,own});
+    const plan=[],key=mineFieldKey(token.parent,zone.drawing);
+    // The crossing token comes first, at its contact pose, so its own hits
+    // carry the move's heading and control callbacks.
+    for(const {actor:other,tires,pose} of mineBlastTargets(token.parent,zone,{first:token,firstPose:detonation})) {
+      const own=other.uuid===actor.uuid;
+      for(const index of tires) {
+        const tire=other.system.tires[index],damage=await roll(effect.tireDamage);
+        summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}; ${Math.min(damage.total,tire.value)} damage`);
+        if(damage.total>0)plan.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,travelHeading:own?headingOf(at):travelHeadingOf(pose,other.system.speed),mine:true,own});
       }
     }
     if(effect.underbodyDamage!=="0") {
@@ -562,17 +602,20 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     state.pending.push(...mineBurst.hits);
     state.detonatedMines=[...(state.detonatedMines??[]),key];
     state.mineDamage=[...(state.mineDamage??[]),{id:planId,hits:plan.map((hit,index)=>({...hit,key:`${planId}:${index}`}))}];
+    const cleanup=mineCleanupEntry(token.parent,zone.drawing,key);
+    state.mineCleanup=[...(state.mineCleanup??[]),cleanup];
     const recorded=await confirmedWrite(()=>saveEncounter(state),()=>(readEncounter().detonatedMines??[]).includes(key));
     if(!recorded.saved)throw new Error(`${actor.name}: the mine detonation could not be recorded${recorded.error?` (${recorded.error.message})`:""}; no mine damage was applied and the field stays live. The GM reviews it.`);
+    // The counter goes first, before any damage, so an interrupted damage
+    // plan never leaves it on the scene; the next save drops the cleanup entry.
+    const removed=await settleMineCleanup(state,cleanup);
+    field.consumed=true;
     summaries.push(...await resolveMineDamage(state,planId,hit=>hit.own?{controlAt:at,control:fieldControl,onLoss,inherit:inheritAt(at)}:{}));
     summaries.push(...mineBurst.reports);
     if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
-    // Removing the counter is judged by read-back; a failure never undoes the
-    // detonation or stops the move: the field is recorded as gone off.
-    const removed=await confirmedWrite(()=>token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]),()=>!token.parent.drawings?.get?.(zone.drawing.id));
-    if(removed.error)console.warn("ballistic-asphalt | mine counter removal reported an error",removed.error);
-    summaries.push(removed.saved?"mine field removed":"the mine counter could not be removed; it is recorded as gone off, and the GM removes it");
-    field.consumed=true;return summaries;
+    // A failed removal never undoes the detonation or stops the move.
+    summaries.push(removed?"mine field removed":"the mine counter could not be removed; it is recorded as gone off, and removal is retried at each phase change until the GM removes it");
+    return summaries;
   }
   if(effect.tireDamage!=="0") {
     summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
@@ -906,117 +949,165 @@ async function damageVehicle(actor, hit, state, prepared, key) {
     }
   }
   if(prepared&&prepared.actor!==actor)throw new Error("Prepared damage target differs.");
-  const turretKey=hit.turret&&!prepared?key:undefined,resumed=turretKey&&await resumeTurretHit(actor,hit,state,turretKey);
+  // Every keyed hit (a pending phase-end hit, or a hit of a saved mine damage
+  // plan) writes a progress marker with its armor damage, so a retry completes
+  // it from the marker and never applies the damage twice.
+  const markerKey=!prepared?key:undefined,resumed=markerKey&&await resumeArmorHit(actor,hit,state,markerKey);
   if(resumed)return resumed;
   const {side,amount,data,open,doorRoll,exposure,armor,opposite,result,personalDice}=prepared??await prepareVehicleDamage(actor,hit,state);
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
+  let farRecord=null;
   if(!hit.turret&&result.remaining) {
     const far=penetrateArmor({amount:result.remaining,plastic:data.armor[opposite].value,metal:data.armor[opposite].metal,collision:hit.collision,laser:hit.laser,reflective:data.design.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
     update[`system.armor.${opposite}.value`]=far.plastic;update[`system.armor.${opposite}.metal`]=far.metal;
+    farRecord={side:opposite,from:faceArmor(actor,opposite),to:{plastic:far.plastic,metal:far.metal}};
   }
-  const itemUpdates = [],itemRecords=[],injuryReports=[];
+  const itemRecords=[],crew=[];
   for (const change of result.changes) {
     const [kind,id] = change.id.split(":");
-    if (kind === "item") {
-      const record=itemDamage(actor.items.get(id),change.value);itemRecords.push(record);itemUpdates.push(itemWrite(record));
-    }
-    if (kind === "crew") {
-      const person=game.actors.get(id),received=result.events.find(event=>event.id===change.id)?.received??0;
-      injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:personalDice.get(person.id)?.kit,vestInterceptionDie:personalDice.get(person.id)?.vest,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
-    }
+    if (kind === "item")itemRecords.push(itemDamage(actor.items.get(id),change.value));
+    if (kind === "crew")crew.push({id,received:result.events.find(event=>event.id===change.id)?.received??0});
+  }
+  // A keyed hit records its airfoil impact damage with the other item damage,
+  // so a retry never adds it twice (Classic airdam/spoiler rule, equipment.mjs).
+  const aero=markerKey&&!hit.turret?[[side,amount,armor],...(farRecord?[[opposite,result.remaining,farRecord.to]]:[])].flatMap(([face,dealt,left])=>aerodynamicDamage(actor.items.contents,{side:face,amount:dealt,armorLost:left.plastic+left.metal===0,metalArmor:data.armor[face].metalMax>0})):[];
+  for(const change of aero) {
+    const item=actor.items.get(change._id),record=itemRecords.find(entry=>entry.id===change._id)??(itemRecords.push(itemDamage(item,item.system.durability.value)),itemRecords.at(-1));
+    record.from.impactDamage=item.system.impactDamage??0;record.to.impactDamage=change["system.impactDamage"];
+    if(Object.hasOwn(change,"system.durability.value"))record.to.durability=Math.min(record.to.durability,change["system.durability.value"]);
   }
   let fire=null;
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
-    fire={modifier:hit.fireModifier,expires:state.turn+(hit.burnDuration ?? 0),...(turretKey?{hit:turretKey}:{})};
+    fire={modifier:hit.fireModifier,expires:state.turn+(hit.burnDuration ?? 0),...(markerKey?{hit:markerKey}:{})};
     // A retry whose marker was lost but whose fire effect saved adds no second copy.
-    if(!(turretKey&&fireSaved(actor,fire)))update["system.turnState.fireEffects"] = [...(data.turnState.fireEffects ?? []),fire];
+    if(!(markerKey&&fireSaved(actor,fire)))update["system.turnState.fireEffects"] = [...(data.turnState.fireEffects ?? []),fire];
   }
-  const turretMarker=turretKey&&{key:turretKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceArmor(actor,side),to:{plastic:armor.plastic,metal:armor.metal},items:itemRecords,fire};
-  if(turretMarker)Object.assign(update,markerUpdate(turretMarker));
+  const marker=markerKey&&{key:markerKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceArmor(actor,side),to:{plastic:armor.plastic,metal:armor.metal},items:itemRecords,fire,...(hit.turret?{}:{far:farRecord,crew})};
+  if(marker)Object.assign(update,markerUpdate(marker));
   await actor.update(update);
-  const unconfirmed=turretMarker&&unconfirmedWrite(actor,faceArmor(actor,side),turretMarker,Boolean(turretKey&&fire)&&fireSaved(actor,fire));
+  const unconfirmed=marker&&(unconfirmedWrite(actor,faceArmor(actor,side),marker,Boolean(fire)&&fireSaved(actor,fire))??farUnconfirmed(actor,farRecord));
   if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
-  if(turretMarker)confirmFire(actor,turretMarker);
-  // A keyed hit checks its weapons again after the armor write, whose hooks may change them.
-  const itemWrites=turretKey?turretWeaponWrites(actor,itemRecords):itemUpdates;
+  if(marker)confirmFire(actor,marker);
+  // A keyed hit checks its items again after the armor write, whose hooks may change them.
+  const itemWrites=marker?markedItemWrites(actor,itemRecords,hit.turret):itemRecords.map(record=>itemWrite(record));
   if (itemWrites.length) await actor.updateEmbeddedDocuments("Item",itemWrites);
-  if(turretKey)confirmItemDamage(actor,itemRecords);
+  if(marker)confirmItemDamage(actor,itemRecords,hit.turret);
+  // Crew injuries follow the recorded armor damage, so a failed armor write
+  // never leaves them applied.
+  const injuryReports=[];
+  for(const {id,received} of crew) {
+    const person=game.actors.get(id);
+    injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:personalDice.get(person.id)?.kit,vestInterceptionDie:personalDice.get(person.id)?.vest,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
+  }
   await settleDependents(actor,armorLossFlags(actor.system.armor));
-  await settleAerodynamics(actor,side,amount);
-  if(!hit.turret&&result.remaining)await settleAerodynamics(actor,opposite,result.remaining);
+  if(!marker||hit.turret) {
+    await settleAerodynamics(actor,side,amount);
+    if(!hit.turret&&result.remaining)await settleAerodynamics(actor,opposite,result.remaining);
+  }
   await refreshHandlingEquipment(actor);
   const hazard = hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver=vehicleDriver(actor,state);
   const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false}):"";
+  // Once its crew injuries and hazard have run, a keyed hit's marker says so,
+  // so a retry (its queue entry not yet removed) repeats neither.
+  if(marker&&!hit.turret&&(crew.length||control))await markSettled(actor,marker);
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 
 // An item's damage as a from/to record (durability, and rockets for a pod,
 // which loses two rockets per DP lost) and the update writing given fields.
-const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets"};
+// A keyed hit also records an airfoil's cumulative impact damage.
+const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",impactDamage:"system.impactDamage"};
 function itemDamage(item,value) {
   const from={durability:item.system.durability.value,...(item.system.rocketPod?{rockets:item.system.rockets}:{})};
   return {id:item.id,from,to:{durability:value,...(item.system.rocketPod?{rockets:Math.max(0,item.system.rockets-2*Math.max(0,from.durability-value))}:{})}};
 }
 const itemWrite=(record,fields=Object.keys(record.to))=>({_id:record.id,...Object.fromEntries(fields.map(field=>[ITEM_PATHS[field],record.to[field]]))});
-const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:item.system.durability.value]));
+const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:field==="impactDamage"?item.system.impactDamage??0:item.system.durability.value]));
 const faceArmor=(actor,side)=>({plastic:actor.system.armor[side].value,metal:actor.system.armor[side].metal});
-// The writes completing each recorded turret weapon's missing fields. A weapon
-// no longer installed, or one whose value conflicts, stops the hit before any write.
-function turretWeaponWrites(actor,records) {
-  const gone=records.filter(record=>!actor.items.get(record.id));
-  if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?"a turret weapon":"turret weapons"} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
+const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapon damage"]:["a component","components","component damage"];
+// The writes completing each recorded item's missing fields. An item no
+// longer installed, or one whose value conflicts, stops the hit before any write.
+function markedItemWrites(actor,records,turret=true) {
+  const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
+  if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?one:many} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
   return records.flatMap(record=>{
     const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
     if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
     return missing.length?[itemWrite(record,missing)]:[];
   });
 }
-// The shared rule per turret weapon: conflicts stop for GM review, and any
+// The shared rule per recorded item: conflicts stop for GM review, and any
 // field still at its value before the hit is reported as not recorded.
-function confirmItemDamage(actor,records) {
+function confirmItemDamage(actor,records,turret=true) {
   const unsaved=[];
   for(const record of records) {
     const item=actor.items.get(record.id);
-    if(!item){unsaved.push(`weapon ${record.id} is no longer installed`);continue;}
+    if(!item){unsaved.push(`${turret?"weapon":"item"} ${record.id} is no longer installed`);continue;}
     const saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
     if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
     if(missing.length)unsaved.push(`${item.name} ${missing.join("/")} still ${missing.map(field=>saved[field]).join("/")}, expected ${missing.map(field=>record.to[field]).join("/")}`);
   }
-  if(unsaved.length)throw new Error(`${actor.name}: turret weapon damage not recorded (${unsaved.join("; ")}); the hit stays pending for GM review.`);
+  if(unsaved.length)throw new Error(`${actor.name}: ${itemLabel(turret)[2]} not recorded (${unsaved.join("; ")}); the hit stays pending for GM review.`);
+}
+// The far face of a penetrating hit, read back after the write: null when saved.
+function farUnconfirmed(actor,far) {
+  if(!far)return null;
+  const missing=missingFields(faceArmor(actor,far.side),far.from,far.to);
+  return missing&&!missing.length?null:`${far.side} armor saved ${Object.values(faceArmor(actor,far.side)).join("/")}, expected ${Object.values(far.to).join("/")}`;
+}
+// Records that a keyed hit's crew injuries and hazard have run. A failure is
+// only logged: a retry then reports those steps for the GM instead.
+async function markSettled(actor,marker) {
+  try{await actor.update({[`${HIT_MARKER_PATH}.settled`]:true});}catch(error){console.warn("ballistic-asphalt | hit progress not marked settled",error);}
+  if(actor.flags?.[ID]?.componentHit?.key===marker.key&&actor.flags[ID].componentHit.settled!==true)console.warn("ballistic-asphalt | hit progress not marked settled");
 }
 
-// A pending turret hit with its marker saved: complete, from the marker's
-// recorded values, any armor or turret weapon field still at its value before
+// A pending keyed armor hit with its marker saved: complete, from the
+// marker's recorded values, any armor or item field still at its value before
 // the hit (and the hit's fire effect), then run the hazard. The damage is
 // never recomputed. Returns null without a marker, so the hit is applied normally.
 // The hit's fire effect is found by its id (the hit key), read back after each write.
 function confirmFire(actor,marker) {
   if(marker.fire&&!fireSaved(actor,marker.fire))throw new Error(`${actor.name}: fire effect not recorded; the hit stays pending for GM review.`);
 }
-async function resumeTurretHit(actor,hit,state,key) {
-  const armor=isValues(["plastic","metal"]);
-  const recorded=hitMarker(actor,key,{side:side=>side===hit.side,amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:isTurretItems(actor),fire:isFireEffect(key)},raw=>lowers(raw)&&raw.items.every(item=>lowers(item)));
+async function resumeArmorHit(actor,hit,state,key) {
+  const armor=isValues(["plastic","metal"]),turret=Boolean(hit.turret),face=value=>isText(value)&&Object.hasOwn(actor.system.armor,value);
+  const extra=turret?{}:{
+    far:value=>value===null||(plain(value)&&Object.keys(value).length===3&&face(value.side)&&armor(value.from)&&armor(value.to)&&lowers(value)),
+    crew:value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.received)),
+    settled:value=>value===undefined||value===true
+  };
+  const recorded=hitMarker(actor,key,{side:side=>turret?side===hit.side:face(side),amount:isCount,absorbed:isCount,remaining:isCount,from:armor,to:armor,items:turret?isTurretItems(actor):isHitItems(actor),fire:isFireEffect(key),...extra},raw=>lowers(raw)&&raw.items.every(item=>lowers(item,["impactDamage"])&&(item.to.impactDamage??0)>=(item.from.impactDamage??0))&&raw.far?.side!==raw.side);
   if(!recorded)return null;
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`);
-  // Check every recorded weapon before any write, so a conflict writes nothing,
-  // and again after the armor write, since its hooks may change or remove a weapon.
-  turretWeaponWrites(actor,recorded.items);
+  const far=recorded.far??null,missingFar=far?recordedMissing(faceArmor(actor,far.side),far,`${actor.name}: ${far.side} armor`):[];
+  // Check every recorded item before any write, so a conflict writes nothing,
+  // and again after the armor write, since its hooks may change or remove an item.
+  markedItemWrites(actor,recorded.items,turret);
   const effects=actor.system.turnState.fireEffects??[],fireMissing=Boolean(recorded.fire)&&!fireSaved(actor,recorded.fire);
-  if(missingArmor.length||fireMissing) {
-    await actor.update({...Object.fromEntries(missingArmor.map(field=>[`system.armor.${side}.${field==="plastic"?"value":"metal"}`,recorded.to[field]])),...(fireMissing?{"system.turnState.fireEffects":[...effects,recorded.fire]}:{})});
-    const unconfirmed=unconfirmedWrite(actor,faceArmor(actor,side),recorded,Boolean(recorded.fire)&&fireSaved(actor,recorded.fire));
+  const armorWrites=(entry,fields)=>fields.map(field=>[`system.armor.${entry.side??side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]);
+  if(missingArmor.length||missingFar.length||fireMissing) {
+    await actor.update({...Object.fromEntries([...armorWrites({...recorded,side},missingArmor),...(far?armorWrites(far,missingFar):[])]),...(fireMissing?{"system.turnState.fireEffects":[...effects,recorded.fire]}:{})});
+    const unconfirmed=unconfirmedWrite(actor,faceArmor(actor,side),recorded,Boolean(recorded.fire)&&fireSaved(actor,recorded.fire))??farUnconfirmed(actor,far);
     if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     confirmFire(actor,recorded);
   }
-  const writes=turretWeaponWrites(actor,recorded.items);
-  if(writes.length){await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,recorded.items);}
-  // No settleAerodynamics: turret hits strike the top, and only front and rear airfoils take hits.
+  const writes=markedItemWrites(actor,recorded.items,turret);
+  if(writes.length){await actor.updateEmbeddedDocuments("Item",writes);confirmItemDamage(actor,recorded.items,turret);}
+  // Airfoil impact damage is part of the recorded items (turret hits strike
+  // the top, and only front and rear airfoils take hits).
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   await refreshHandlingEquipment(actor);
-  const hazard=damageHazard(hit.controlAmount??recorded.amount),driver=vehicleDriver(actor,state);
-  const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading):"";
-  return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}`;
+  const done=`${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated`;
+  if(recorded.settled)return `${done}; its crew injuries and hazard already ran`;
+  // Crew injuries are never repeated: whether an interrupted attempt applied
+  // them is not known, so the GM checks them.
+  const crewNote=recorded.crew?.length?`; crew injuries from this hit (${recorded.crew.map(entry=>game.actors.get(entry.id)?.name??entry.id).join(", ")}) are not repeated and may be missing; the GM checks them`:"";
+  const hazard=hit.collision?0:damageHazard(hit.controlAmount??recorded.amount),driver=vehicleDriver(actor,state);
+  const control=hazard&&driver?.system.health.value>=2?await applyControl(actor,hazard,2,state,hit.travelHeading,turret?{}:{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false}):"";
+  if(!turret&&(recorded.crew?.length||control))await markSettled(actor,recorded);
+  return `${done}${control?`; ${control}`:""}${crewNote}`;
 }
 
 async function buildVehicle(actor,state) {
@@ -1157,6 +1248,7 @@ async function advancePhase(user,payload) {
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   // Mine damage interrupted during a move resumes first, with its saved keys.
+  summaries.push(...await retryMineCleanup(state));
   for(const plan of [...(state.mineDamage??[])])summaries.push(...await resolveMineDamage(state,plan.id));
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state), target = await fromUuid(hit.actorUuid);
@@ -2432,20 +2524,9 @@ async function detonateMines(actor,payload,state,user) {
   // whatever number of its tokens are on the scene, and its hits carry the
   // heading of the first of its tokens (in scene order) that the blast reaches.
   const effect=zoneEffect(zone.data.kind,{roll:1}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
-  const vehicles=new Map();
-  for(const token of scene.tokens) {
-    const other=token.actor;if(other?.type!=="vehicle"||other.system.destroyed)continue;
-    const shape=tokenPose(token),entry=vehicles.get(other.uuid)??{actor:other,tires:new Set(),over:false,pose:null};
-    let reached=false;
-    other.system.tires.forEach((tire,index)=>{if(!tire.missing&&zoneDistance(tirePoint(shape.pose,tire.corner,shape.length,shape.width),zone)<=1+1e-9){entry.tires.add(index);reached=true;}});
-    if(polygonsOverlapInterior(counterCorners(shape.pose,shape.length,shape.width),counterCorners(zone.pose,zone.length,zone.width)))entry.over=reached=true;
-    if(reached&&!entry.pose)entry.pose=shape.pose;
-    vehicles.set(other.uuid,entry);
-  }
-  for(const {actor:other,tires,over,pose} of vehicles.values()) {
-    if(!pose)continue;
+  for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
     const travelHeading=travelHeadingOf(pose,other.system.speed);
-    for(const index of [...tires].sort((a,b)=>a-b)) {
+    for(const index of tires) {
       const damage=await roll(effect.tireDamage);
       summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}`);
       if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,travelHeading,mine:true});
@@ -2471,18 +2552,18 @@ async function detonateMines(actor,payload,state,user) {
   if(fireError)console.warn("ballistic-asphalt | firing action saved with an error",fireError);
   state.pending.push(...hits,...burst.hits);
   state.detonatedMines=[...(state.detonatedMines??[]),key];
-  try{await saveEncounter(state);}
-  catch(error) {
-    if(!(readEncounter().detonatedMines??[]).includes(key)) {
-      try{await gunner.update({"system.lastFired":prior});}catch(refundError){console.warn("ballistic-asphalt | firing action not given back",refundError);}
-      const refunded=(gunner.system.lastFired??null)===prior;
-      throw new Error(`The detonation could not be saved (${error.message}); the mines did not go off${refunded?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}.`);
-    }
-    summaries.push("the encounter save reported an error, but the detonation is recorded");
+  const cleanup=mineCleanupEntry(scene,zone.drawing,key);
+  state.mineCleanup=[...(state.mineCleanup??[]),cleanup];
+  // Judged by read-back, whether or not the save threw.
+  const recorded=await confirmedWrite(()=>saveEncounter(state),()=>(readEncounter().detonatedMines??[]).includes(key));
+  if(!recorded.saved) {
+    try{await gunner.update({"system.lastFired":prior});}catch(refundError){console.warn("ballistic-asphalt | firing action not given back",refundError);}
+    const refunded=(gunner.system.lastFired??null)===prior;
+    throw new Error(`The detonation could not be saved${recorded.error?` (${recorded.error.message})`:""}; the mines did not go off${refunded?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}.`);
   }
+  if(recorded.error)summaries.push("the encounter save reported an error, but the detonation is recorded");
   summaries.push("damage resolves at phase end");
-  try{await scene.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);}catch(error){console.warn("ballistic-asphalt | mine counter not removed",error);}
-  summaries.push(scene.drawings?.get?.(zone.drawing.id)?"the mine counter could not be removed; it is recorded as gone off, and the GM removes it":"mine field removed");
+  summaries.push(await settleMineCleanup(state,cleanup)?"mine field removed":"the mine counter could not be removed; it is recorded as gone off, and removal is retried at each phase change until the GM removes it");
   return `${summaries.filter(Boolean).join("; ")}.`;
 }
 

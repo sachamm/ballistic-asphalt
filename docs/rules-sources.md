@@ -1742,6 +1742,15 @@ checked again after each armor write, first or retry, so a change made meanwhile
 (or a weapon removed) is kept and stops the hit. A null or malformed marker, a marker naming another component, or one
 whose after values would raise a value or clear a loss flag, stops the hit before
 any effect.
+Since #163 every keyed armor hit (a pending phase-end hit or a saved mine
+damage plan hit), not only a turret hit, writes the same marker. It also
+records the far face of a penetrating hit, every damaged component, the
+airfoil impact damage and the crew it injures. Crew injuries come after the
+armor write. Once a keyed hit's crew injuries or hazard have run, its marker
+is marked settled, and a retry repeats neither. A retry of an unsettled hit
+never repeats crew injuries: it names the crew for the GM to check, since
+whether the interrupted attempt reached them is not known. Damage to cycles
+and trikes from weapon hits is not yet covered.
 Limitations: later steps that had partly run, such as a tire-loss hazard
 check before the one that failed, run again on retry. If a hook drops the
 marker from a write that changes the value, the hit goes on without retry
@@ -3180,20 +3189,28 @@ mines off takes the underbody damage, and the counter is removed.
   with its own progress marker (the same keyed machinery as phase-end hits);
   an interrupted hit, and those after it, resume at phase end and nothing
   applies twice. Mine tire damage takes only its tire-loss hazards, not the
-  weapon-hit tire hazard. Removing the counter is judged by read-back; if it
-  fails the GM is told and the move continues, and the field can never go off
-  again by contact or remote control.
+  weapon-hit tire hazard. The counter is removed right after the detonation
+  is recorded, before any damage, so an interrupted damage plan never leaves
+  it behind. Removal is judged by read-back; if it fails the GM is told and
+  the move continues, the detonation save's cleanup entry stays, and each
+  phase change retries the removal (reporting it to the GM) until the counter
+  is gone. The field can never go off again by contact or remote control.
+- **Who the blast reaches.** Contact and remote detonation share one rule:
+  each vehicle once, with every tire within 1" across all of its tokens, and
+  its hits take the pose of the first of its tokens the blast reaches. For a
+  contact detonation the crossing token counts first, at its contact pose,
+  so a distant token of the same vehicle listed earlier cannot hide it.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets a
   crew member of the laying vehicle who is not a passenger set off one of its
   remote or dual fields on the vehicle's scene. It uses that person's firing
   action for the turn, after movement is complete. Every die is rolled first.
   Then the firing action is recorded (judged by read-back, so a write saved
   before it reported an error still counts), and one encounter save queues the hits
-  and records the field (by its scene-qualified drawing UUID) as gone off. If
-  that save does not land, the firing action is given back and the mines stay
-  live. Those mines can never go off again, by remote or by crossing, even if
-  their counter cannot then be removed; the report then asks the GM to remove
-  it. Each vehicle is hit once however many of its tokens are in the blast, and
+  and records the field (by its scene-qualified drawing UUID) as gone off. That
+  save is judged by read-back whether or not it threw; if it did not land, the
+  firing action is given back and the mines stay live. Those mines can never go off again, by remote or by crossing, even if
+  their counter cannot then be removed; removal is then retried at each
+  phase change, as for contact mines. Each vehicle is hit once however many of its tokens are in the blast, and
   its hits carry the heading of the first of its tokens (in scene order) that
   the blast reaches. As for contact mines, wheelguards do not intercept the
   tire damage. Pedestrians within the burst radius take the ordinary mine

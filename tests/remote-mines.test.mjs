@@ -138,7 +138,7 @@ test("mines recorded as gone off never go off again, even if their counter could
   const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
   const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
   scene.deleteEmbeddedDocuments=remove;
-  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it/);
+  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and removal is retried at each phase change until the GM removes it/);
   assert.equal(scene.drawings.length,1);
   // The sheet no longer offers the spent field.
   const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
@@ -357,6 +357,8 @@ test("contact mine damage interrupted mid-plan resumes at phase end without appl
   run.b.update=async(changes,...rest)=>{if(armed&&Object.keys(changes).some(key=>key.startsWith("system.armor"))){armed=false;throw new Error("socket lost");}return update(changes,...rest);};
   await assert.rejects(run.move(),/Mine damage was interrupted \(socket lost\); the rest of it resolves at phase end/);
   run.b.update=update;run.restore();
+  // The counter went before any damage, so the interruption leaves none behind.
+  assert.equal(scene.drawings.length,0);
   const tires=run.b.system.tires.map(tire=>tire.value);
   assert.equal(saved.mineDamage.length,1);assert.ok(saved.mineDamage[0].hits.some(hit=>hit.side==="underbody"));
   assert.ok(saved.detonatedMines.length===1);
@@ -371,7 +373,7 @@ test("a contact mine counter that is not removed is reported for the GM and the 
     resetGameplay();
     const run=await crossing({remove});
     let report;try{report=await run.move();}finally{run.restore();}
-    assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it/);
+    assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and removal is retried at each phase change until the GM removes it/);
     assert.equal(scene.drawings.length,1);assert.equal(saved.movementStarted,true);
     assert.ok(run.b.system.armor.underbody.value<20);
   }
@@ -420,4 +422,65 @@ test("a linked volley of two remote layers lays and registers both fields with o
   assert.equal(scene.drawings.length,2);
   assert.deepEqual(saved.remoteMines.map(entry=>entry.trigger).sort(),["dual","remote"]);
   assert.equal(writes,1);assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
+});
+
+test("a distant first token of the crossing vehicle does not stop its crossing token taking tire damage",async()=>{
+  const {t}=await laid("dualMine");t.y=0;
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);
+  token(b,2000,2000,0);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();forceTrigger();b.system.speed=10;
+  const report=await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1});
+  assert.match(report,/Crosser car, tire 1:/);
+  assert.ok(b.system.tires[0].value<9,"the crossing token's tire takes the mine damage");
+  assert.ok(b.system.armor.underbody.value<20);
+});
+
+test("a contact mine counter that could not be removed is retried at the next phase change",async()=>{
+  const run=await crossing({remove:async()=>{throw new Error("socket lost");}});
+  try{await run.move();}finally{run.restore();}
+  assert.equal(scene.drawings.length,1);assert.equal(saved.mineCleanup.length,1);
+  run.b.system.speed=0;await command("next");
+  assert.equal(scene.drawings.length,0);assert.deepEqual(saved.mineCleanup,[]);
+});
+
+test("a remote mine counter that still cannot be removed is reported to the GM at each phase change",async()=>{
+  const {p,a,drawing}=await laid();
+  nextTurn();
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>[];
+  try {
+    await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+    assert.equal(saved.mineCleanup.length,1);
+    assert.match(await command("next"),/a detonated mine counter \(\w+\) still could not be removed; it is recorded as gone off, and the GM removes it/);
+  } finally {scene.deleteEmbeddedDocuments=remove;}
+  await command("next");
+  assert.equal(scene.drawings.length,0);assert.deepEqual(saved.mineCleanup,[]);
+});
+
+test("a remote detonation whose encounter save resolves without saving gives the firing action back and leaves the field live",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();const before=p.system.lastFired;
+  const write=game.settings.set;game.settings.set=async()=>undefined;
+  try{await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/The detonation could not be saved \(.*\); the mines did not go off and the firing action is still available/);}
+  finally{game.settings.set=write;}
+  assert.equal(p.system.lastFired,before);assert.equal(saved.pending.length,0);assert.equal(saved.detonatedMines,undefined);
+  assert.equal(scene.drawings.length,1);
+  const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
+  assert.equal(remoteMineFields(a,saved).length,1);
+});
+
+test("an underbody mine hit whose armor write saved and then threw is not applied again",async()=>{
+  const run=await crossing();
+  const update=run.b.update.bind(run.b);let armed=true;
+  run.b.update=async(changes,...rest)=>{
+    const result=await update(changes,...rest);
+    if(armed&&Object.hasOwn(changes,"system.armor.underbody.value")){armed=false;throw new Error("socket lost");}
+    return result;
+  };
+  await assert.rejects(run.move(),/Mine damage was interrupted \(socket lost\)/);
+  run.b.update=update;run.restore();
+  assert.equal(run.b.system.armor.underbody.value,14);
+  run.b.system.speed=0;await command("next");
+  assert.equal(run.b.system.armor.underbody.value,14,"no second reduction (20 -> 14, not 8)");
+  assert.deepEqual(saved.mineDamage??[],[]);
 });

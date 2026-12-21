@@ -550,3 +550,36 @@ test("a tire loss that sets handling to -6 from below -6 is retried from its own
   assert.match(await command("next"),/tire 1 damage was already recorded \(3 damage, DP 0\)/);
   assert.equal(b.system.tires[0].value,0);assert.equal(saved.pending.length,0);
 });
+
+test("any keyed armor hit saved before its write threw is completed from its marker, never applied twice",async()=>{
+  const {p,b}=await setup();
+  queue({actorUuid:b.uuid,weapon:true,side:"front",amount:25,travelHeading:0});
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed&&"system.armor.front.value" in update){armed=false;throw new Error("lost acknowledgment");}return result;};
+  await assert.rejects(command("next"),/lost acknowledgment/);
+  b.update=original;
+  const armor=structuredClone(b.system.armor),health=p.system.health.value;
+  assert.equal(armor.front.value,0);assert.equal(marker(b).key.endsWith(":0"),true);
+  assert.ok(Array.isArray(marker(b).crew));
+  const report=await command("next");
+  assert.match(report,/Target car: 25 damage to front was already recorded/);
+  assert.deepEqual(b.system.armor,armor,"neither face is damaged a second time");
+  // Crew injuries are never repeated: when the marker lists any, the GM checks them.
+  assert.equal(p.system.health.value,health);
+  if(marker(b).crew.length)assert.match(report,/crew injuries from this hit \(Driver\) are not repeated and may be missing; the GM checks them/);
+  assert.equal(saved.pending.length,0);
+});
+
+test("a keyed armor hit whose hazard ran is marked settled, so a retry repeats neither crew injuries nor the hazard",async()=>{
+  const {b}=await setup();
+  queue({actorUuid:b.uuid,weapon:true,side:"front",amount:6,travelHeading:0});
+  // The queue shift after the hit fails once, so the hit is retried.
+  const write=game.settings.set;let armed=true;
+  game.settings.set=async(...args)=>{if(armed&&args[2]?.resolvedHits===1){armed=false;throw new Error("settings unavailable");}return write(...args);};
+  try{await assert.rejects(command("next"),/settings unavailable/);}finally{game.settings.set=write;}
+  assert.equal(b.system.armor.front.value,14);assert.equal(marker(b).settled,true);
+  const handling=b.system.handling;
+  const report=await command("next");
+  assert.match(report,/its crew injuries and hazard already ran/);
+  assert.equal(b.system.armor.front.value,14);assert.equal(b.system.handling,handling);
+});

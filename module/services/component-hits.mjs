@@ -93,11 +93,14 @@ export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classC
 // matching durability (and, for a rocket pod, rockets) before and after.
 // A recorded weapon that is no longer installed is not malformed: the caller
 // reports it, since the armor damage may already be saved.
-export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
+export const isTurretItems=actor=>isHitItems(actor,{turret:true});
+// Any keyed armor hit's item records: as for a turret hit, but any installed
+// item, and an airfoil may also record its cumulative impact damage.
+export const isHitItems=(actor,{turret=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   if(!plain(entry)||!isText(entry.id))return false;
-  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
-  const fields=pod?["durability","rockets"]:["durability"];
-  return (!item||(item.type==="weapon"&&item.system.mount==="turret"&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
+  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
+  const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
+  return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
 });
 // A turret hit's fire effect carries the hit's key, so a retry finds this
 // hit's effect by id, never by an identical modifier and expiry.
