@@ -91,9 +91,13 @@ async function writeStoreKeys(changes,label,guard) {
   let failure;
   try{await guardedWrite(guard,()=>WRITE.store(store));}catch(error){if(error instanceof TransferStopped)throw error;failure=error;}
   const after=rawStore();
-  if(Object.entries(changes).some(([key,value])=>JSON.stringify(after[key]??null)!==JSON.stringify(value??null)))throw failure??new Error(label);
+  if(Object.entries(changes).some(([key,value])=>JSON.stringify(after[key]??null)!==JSON.stringify(value??null))){const error=failure??new Error(label);error.submitted=store;throw error;}
   guard.moved?.(changes);
 }
+// Undoing a write that failed its read-back: only while `key` still holds
+// what this write sent, or what a hook altered that request to; anything
+// else (say, a GM correction) is kept and reported.
+const ownWrite=(what,key,written,error)=>guardOf(what,()=>[written??null,error?.submitted?.[key]??null].some(value=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value))?null:`the GM's record of this obstacle changed during the ${what}`);
 const writeStoreKey=(key,value,label,guard)=>writeStoreKeys({[key]:value},label,guard);
 // The authorised pending obstacle operation for this character, or null.
 export const obstacleOperation=actor=>rawStore()[OPERATION+actor.uuid]??null;
@@ -249,8 +253,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   // Undo only what this pick-up wrote, and only while it still has the
   // authority to: the character's record and pace, then the stored copy (put
   // back as it was), saying plainly which of them the GM must still clear.
-  // After a first write a hook altered, the entry under this id is that
-  // write's, whatever it now holds, so only the primary GM is required.
+  // After a first write that failed its read-back, see ownWrite.
   const undo=async(error,storeGuard=guard)=>{
     let message=error.message.replace(/\.$/,"");
     if(!primaryGM())throw new Error(`${message}; nothing more was changed, so the active GM must check this character's carried obstacle and the obstacle Region.`);
@@ -274,7 +277,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   // encounter starts.
   // Every write, the first included, is inside the rollback.
   try{await writeCarried(record.id,entry,guard);}
-  catch(error){if(error instanceof TransferStopped)throw error;return undo(error,guardOf("pick-up"));}
+  catch(error){if(error instanceof TransferStopped)throw error;return undo(error,ownWrite("pick-up",record.id,entry,error));}
   const pending=actor.system.personalOperation?.kind==="obstacleCarry"&&!newerMirror(actor,startAttempt);
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record),...pace,...(pending?{"system.personalOperation":replace({})}:{})},document=>carriedSaved(record)(document)&&(!pace["system.pedestrian.pace"]||document.system.pedestrian?.pace==="stationary"),"The carried obstacle",pending?mirrorClearing(guard,actor,startAttempt,"pick-up"):guard);}
   catch(error){return undo(error);}
@@ -292,9 +295,10 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{end
   let failure;
   try{await deleteRegions(token.parent,[region.id],guard);}catch(error){if(error instanceof TransferStopped)return undo(error);failure=error;}
   if(token.parent.regions?.get(region.id))return undo(failure??new Error("The obstacle Region was not removed"));
+  // The stale mirror's removal is checked on its own and reported if it stayed.
+  let note=pending&&actor.system.personalOperation?.kind==="obstacleCarry"&&!newerMirror(actor,startAttempt)?" The character's earlier pending action still shows; it is cleared when next checked.":"";
   // A superseded operation (see obstacleAction) ends now, if still unchanged.
-  let note="";
-  if(endOperation)try{await writeOperation(actor,null,guardOf("pick-up",()=>JSON.stringify(obstacleOperation(actor))===JSON.stringify(endOperation)?null:"a newer obstacle action was saved"));}catch{note=" Its earlier obstacle action is cleared when the next encounter starts.";}
+  if(endOperation)try{await writeOperation(actor,null,guardOf("pick-up",()=>JSON.stringify(obstacleOperation(actor))===JSON.stringify(endOperation)?null:"a newer obstacle action was saved"));}catch{note+=" Its earlier obstacle action is cleared when the next encounter starts.";}
   return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.${note}`;
 }
 
@@ -361,7 +365,8 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   try{await writeCarried(entry.id,{...entry,placing},guard);}
   catch(error){
     if(error instanceof TransferStopped)throw error;
-    try{await writeCarried(entry.id,entry,guardOf("put-down"));}catch{error.message+="; the GM's stored copy could not be put back, so the GM must check it";}
+    try{await writeCarried(entry.id,entry,ownWrite("put-down",entry.id,{...entry,placing},error));}
+    catch(rollback){error.message+=rollback instanceof TransferStopped?`; the GM's stored copy was left as it is, because ${rollback.reason}`:"; the GM's stored copy could not be put back, so the GM must check it";}
     throw error;
   }
   // Removes copies this put-down made; returns why it couldn't, if it was stopped.
