@@ -736,7 +736,7 @@ test("an encounter changed between validation and the baseline is refused before
   const {car,collide}=await setup({dp:40});
   const get=game.settings.get;let reads=0;
   // The command validated an encounter that another GM has since changed.
-  game.settings.get=(...args)=>{const value=get(...args);return ++reads>1?{...value,nightCombat:!value.nightCombat}:value;};
+  game.settings.get=(...args)=>{const value=get(...args);if(args[1]!=="encounter")return value;return ++reads>1?{...value,nightCombat:!value.nightCombat}:value;};
   try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved.*No collision effects were applied/);}
   finally{game.settings.get=get;}
   assert.equal(car.system.speed,40);assert.deepEqual(saved.collisionContacts??[],[]);
