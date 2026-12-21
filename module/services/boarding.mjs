@@ -15,7 +15,9 @@ const clone=value=>foundry.utils.deepClone(value??{});
 // is bound to.
 export function linkedFoot(person,scene) {
   if(person.isToken)return person.token?.parent?.id===scene.id?person.token:undefined;
-  return person.getActiveTokens(true,true).find(token=>token.actorLink&&token.parent.id===scene.id);
+  // Read the target scene directly: getActiveTokens only sees the scene on the
+  // executing client's canvas, which may be a different one.
+  return scene?.tokens?.find(token=>token.actorLink&&(token.actorId===person.id||token.actor===person));
 }
 // A completed landing enters its square like a pedestrian step (spikes, oil, paint).
 // Callers run this only after the on-foot state is saved, so a retry cannot repeat it.
@@ -51,8 +53,8 @@ async function placeLandingCounter(person,token,point,helpers) {
   const px=landingPixels(point,shape);if(!px)throw new Error(NO_CLEAR_PIXELS);
   const vehicleCorners=counterCorners(shape.pose,shape.length-1e-8,shape.width-1e-8),target={x:px.x/shape.scale+0.125,y:px.y/shape.scale+0.125,rotation:0};
   const verify=foot=>{
-    const pose=helpers.tokenPose(foot).pose,tolerance=1/shape.scale+1e-9;
-    if(Math.abs(pose.x-point.x)>tolerance||Math.abs(pose.y-point.y)>tolerance)throw new Error("The landing counter position was not saved");
+    const pose=helpers.tokenPose(foot).pose;
+    if(Math.abs(pose.x-target.x)>1e-6||Math.abs(pose.y-target.y)>1e-6)throw new Error("The landing counter position was not saved");
     if(Math.abs((foot.rotation??0)%360)>1e-9)throw new Error("The landing counter rotation was not saved");
     if(px.strict&&overlaps(counterCorners(pose,0.25-1e-8,0.25-1e-8),vehicleCorners))throw new Error("The landing counter would overlap the vehicle");
   };
@@ -64,7 +66,11 @@ async function placeLandingCounter(person,token,point,helpers) {
     const created=await scene.createEmbeddedDocuments("Token",[data.toObject()]);
     if(!created?.[0])throw new Error("The landing counter was not created");
     const undo=async()=>{try{await scene.deleteEmbeddedDocuments("Token",created.map(document=>document.id));}catch{}};
-    try{verify(created[0]);if((created[0].hidden??false)!==hidden)throw new Error("The landing counter visibility was not saved");}catch(error){await undo();throw error;}
+    try{
+      const counter=created[0];
+      if(counter.actorLink!==true||Math.abs(counter.width-size.width)>1e-9||Math.abs(counter.height-size.height)>1e-9)throw new Error("The landing counter link or size was not saved");
+      verify(counter);if((counter.hidden??false)!==hidden)throw new Error("The landing counter visibility was not saved");
+    }catch(error){await undo();throw error;}
     return {foot:created[0],undo};
   }
   const foot=existing,before={pose:helpers.tokenPose(foot).pose,hidden:foot.hidden??false,width:foot.width,height:foot.height};

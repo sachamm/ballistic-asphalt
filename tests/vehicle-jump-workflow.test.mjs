@@ -292,3 +292,15 @@ test("a jump is refused while an exit is already pending",async()=>{
   const {p,a,payload}=await customSeated();await command("disembark",p,{...payload,exitX:3.875,exitY:4.625});
   a.system.speed=20;await assert.rejects(command("jumpFromVehicle",p,payload),/pending door or boarding/);assert.equal(p.system.onFoot,false);
 });
+
+test("boarding, jumping and exits find the counter on the target scene even when the GM views another scene",async()=>{
+  const {p,a,foot,payload}=await customSeated();
+  // Foundry's getActiveTokens only sees the executing client's canvas scene.
+  p.getActiveTokens=()=>[];a.system.speed=15;
+  await command("jumpFromVehicle",p,{...payload,exitX:3.875,exitY:4.625});
+  assert.equal(scene.tokens.filter(t=>t.actor===p).length,1,"no duplicate counter");assert.equal(foot.hidden,false);assert.equal(foot.x,375);
+  resetGameplay();
+  const exit=await customSeated();exit.p.getActiveTokens=()=>[];
+  await command("disembark",exit.p,{...exit.payload,exitX:3.875,exitY:4.625});await phases(5);
+  assert.equal(scene.tokens.filter(t=>t.actor===exit.p).length,1);assert.equal(exit.foot.hidden,false);assert.equal(exit.p.system.onFoot,true);
+});
