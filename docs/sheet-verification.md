@@ -1192,6 +1192,62 @@ legal states, stable sheet-unique description ids, template wiring and
 escaping. No live Foundry render, screen-reader announcement or human/AT
 check was done.
 
+## Campaign purchase explanations
+
+A #36 slice explains why the GM's campaign **Buy weapon & attempt
+installation** and **Buy accessory & attempt installation** buttons would
+refuse the current selection. The vehicle record sheet re-checks the selected
+preset, weapon mount, wheelguard position, mechanic and tools whenever one of
+them or the equipment search changes, or a Buy button gains focus. When the
+purchase would be refused, a sentence above the purchase controls gives the
+service's own refusal and that button's `aria-describedby` points at it. Only
+the button matching the selected preset is explained, because the sheet already
+disables the other one. A legal selection shows no sentence and no description.
+
+A remedy is added only where the purchase rules compute it exactly:
+
+- a funds shortfall names the exact dollars to add to this vehicle's service
+  funds (purchase price, ammunition and retrofit surcharge together);
+- an installation beyond the mechanic's level names the lowest Mechanic level
+  the repair table allows for that installation's difficulty;
+- portable-shop tools without a working case suggest other tools or a working
+  case;
+- during an encounter the generic remedy says purchases resume once it ends.
+
+Other refusals, such as an incomplete or changed original design, an
+unsupported preset or mount, an accessory without a verified installation
+roll, a roll frame, a decoy face, an occupied or unknown wheel position and
+design limits such as turret capacity, already say what is wrong and get no
+added remedy.
+
+`module/rules/purchase-readiness.mjs` runs the checks `purchaseWeapon` and
+`purchaseAccessory` make before they debit funds or write anything, in the same
+order and with the same leaf rules (`originalConstruction`,
+`mechanicToolChoice`, the portable-shop case check, `weaponPlan`,
+`weaponPurchaseQuote`, the design check, `installationProcedure` and
+`maintenanceRequirements`). Accessory parts and quotes come from the service's
+own `accessoryPurchasePart` and `accessoryPurchaseQuote`. The funds, Mechanic
+level and portable-shop helpers are shared with the Campaign service
+explanation. Nothing is gated client-side and the services are unchanged. The
+dispatcher admits the selected mechanic and then requires an owned vehicle;
+those refusals are explained with the same messages. An unsupported vehicle,
+crew member, sidecar passenger or encounter participant produces no sentence
+and is left to the service, as are unreadable records. The installation attempt
+that follows a successful purchase, and its 2d6 roll, are not predicted. A
+mechanic changed elsewhere is re-read only when a purchase control changes or a
+Buy button gains focus. Paid armor purchases (#112) are not covered.
+
+`tests/purchase-readiness.test.mjs` sends the real `purchaseWeapon` and
+`purchaseAccessory` commands through the gameplay fixture for each explained
+state. It asserts that the refusal message equals the explanation's reason and
+that the refused purchase changes no service funds, time, log, stock, items or
+original-equipment plans. It checks the exact shortfall and Mechanic-level
+remedies, that meeting them clears the explanation, the sheet adapter's text
+and preset matching, its explained admission and ownership refusals, its
+silence on unsupported records, and the template and `aria-describedby`
+wiring. No live Foundry render, screen-reader announcement or human/AT check
+was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
