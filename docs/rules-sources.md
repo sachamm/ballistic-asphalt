@@ -1824,10 +1824,20 @@ every field the write sets, before and after (armor, fire effect, and each
 struck weapon's DP and rockets), and each crew injury with its interception
 dice. A total other than the queued hit's, absorbed and penetrated damage
 that do not add up to it, an injury larger than what penetrated, or a face
-other than the hit's (or, for the far face, its opposite), is malformed. The fire effect carries the
+other than the hit's (or, for the far face, its opposite), is malformed. One
+check, run on the plan before it saves and on every retry, also recomputes each
+face's change with the armor rules (Classic pp. 41, 48–49): the near face must
+lose exactly what the hit's damage (or, past an open door, half or none of it)
+takes with the recorded absorption, and the far face what some damage up to
+the penetrating total takes, only when some penetrated. The same check allows
+only the steps a record's status can have: none while planned, only the item
+write while applied, any once written. The fire effect carries the
 hit's key, so a retry finds it by that id and never mistakes an identical
 effect from an earlier hit for it; one with that key but another modifier or
-expiry stops the hit for GM review. The vehicle is read before any roll (such
+expiry stops the hit for GM review. The plan keeps a digest of the fire
+effects; if the hit's effect is missing on retry but the effects changed (one
+saved without its key, say), the hit stops for the GM rather than adding
+another. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 
@@ -1851,7 +1861,9 @@ item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
 acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
-acknowledgment; a note lost without one is saved again. If even
+acknowledgment; a note lost without one is saved again. The acknowledgment is
+consumed in the save that releases the hold, so it never releases a later
+one. If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
@@ -1887,8 +1899,9 @@ hits, so such a head, unless it has a record here, may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
 is a separate follow-up change.) A light or tire head keeps its flag marker
-and is not held. Any error that stops a queued hit (including malformed progress or a malformed
-hold record) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
+and is not held. Any error that stops a queued hit (including malformed progress, a malformed
+hold record, or a failed save taking it out of the queue while it is still the
+head) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
 with its records (replacing a malformed progress store, so later hits run); any part already applied stays.
 Not covered: sidecar hits and direct GM damage commands, which keep no record.
