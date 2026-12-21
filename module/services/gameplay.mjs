@@ -1909,10 +1909,11 @@ async function collideFixedObstacle(actor,payload,state,user) {
   const conflict=`${obstacle.name}, the counter's position, or the vehicle's speed, armor or equipment changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
   if(!sameParts(fingerprint(),baseline))throw new Error(conflict);
   let expected=baseline,completed="none";
-  // Every vehicle write a step makes passes through this check: nothing may
-  // change between the step's own writes, and each write may change only the
-  // fields it names, so an outside edit that lands while one is saving is
-  // caught too. Commands on this client run one at a time (the command gate).
+  // The collision's own vehicle writes go through a guarded view of the actor;
+  // other code keeps the plain actor. Before each write nothing may have
+  // changed since the last one; after it, the write may have changed only the
+  // fields it names, those fields must hold the values it sent, and no part
+  // the step does not own may differ from the step's start.
   const isPlain=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
   const vehicleSource=()=>({system:actor.toObject().system,items:Object.fromEntries(actor.items.contents.map(item=>[item.id,{system:item.toObject?.().system??item.system}]))});
   const changedPaths=(a,b,path,out=[])=>{
@@ -1920,28 +1921,36 @@ async function collideFixedObstacle(actor,payload,state,user) {
     else if(canonical(a)!==canonical(b))out.push(path);
     return out;
   };
-  const namedPaths=(data,prefix="")=>Object.entries(data??{}).flatMap(([key,value])=>{const name=`${prefix}${key.replace(/(^|\.)-=/g,"$1")}`;return isPlain(value)?[name,...namedPaths(value,`${name}.`)]:[name];});
-  const covered=(path,names)=>names.some(name=>path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`));
-  const guardWrites=async(step,write)=>{
+  // [path, value] for every field a write names; value is undefined for a deletion.
+  const namedFields=(data,prefix="")=>Object.entries(data??{}).flatMap(([key,value])=>{
+    const removed=/(^|\.)-=/.test(key),name=`${prefix}${key.replace(/(^|\.)-=/g,"$1")}`;
+    return isPlain(value)&&!removed?[[name,value,"branch"],...namedFields(value,`${name}.`)]:[[name,removed?undefined:value]];
+  });
+  const readPath=(source,path)=>path.split(".").reduce((value,key)=>value?.[key],source);
+  const covered=(path,fields)=>fields.some(([name])=>path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`));
+  const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(value!==null&&typeof value==="object")||canonical(readPath(source,name))===canonical(value));
+  const guardWrites=async(step,owns,write)=>{
     const changed=()=>new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
-    const methods=["update","updateEmbeddedDocuments"],own=Object.fromEntries(methods.map(name=>[name,Object.hasOwn(actor,name)?actor[name]:undefined])),original=Object.fromEntries(methods.map(name=>[name,actor[name]]));
-    let last=fingerprint(),wrote=false;
-    const wrap=(name,names)=>async(...args)=>{
+    const start=expected;let last=fingerprint(),wrote=false;
+    const guarded=(method,fields)=>async(...args)=>{
       if(!sameParts(fingerprint(),last))throw changed();
-      const before=vehicleSource(),result=await original[name].apply(actor,args),after=vehicleSource(),allowed=names(args);
-      if(changedPaths(before,after,"").some(path=>!covered(path,allowed)))throw changed();
-      last=fingerprint();wrote=true;return result;
+      const before=vehicleSource(),result=await actor[method](...args),after=vehicleSource(),named=fields(args),now=fingerprint();
+      if(changedPaths(before,after,"").some(path=>!covered(path,named))||!sameParts(now,start,owns))throw changed();
+      if(!persisted(after,named))throw new Error(`${actor.name}: a vehicle write while ${step} did not save.`);
+      last=now;wrote=true;return result;
     };
-    actor.update=wrap("update",([data])=>namedPaths(data));
-    actor.updateEmbeddedDocuments=wrap("updateEmbeddedDocuments",([type,rows])=>type==="Item"?(rows??[]).flatMap(({_id,...data})=>namedPaths(data,`items.${_id}.`)):[]);
-    try{await write();}
-    finally{for(const name of methods){if(own[name]===undefined)delete actor[name];else actor[name]=own[name];}}
+    const writes={
+      update:guarded("update",([data])=>namedFields(data)),
+      updateEmbeddedDocuments:guarded("updateEmbeddedDocuments",([type,rows])=>type==="Item"?(rows??[]).flatMap(({_id,...data})=>namedFields(data,`items.${_id}.`)):[["documents"]])
+    };
+    const view=new Proxy(actor,{get(target,key){if(Object.hasOwn(writes,key))return writes[key];const value=Reflect.get(target,key,target);return typeof value==="function"?value.bind(target):value;}});
+    await write(view);
     if(wrote&&!sameParts(fingerprint(),last))throw changed();
   };
   // owns: parts the write may change; exact: the value an owned part must then have.
   const commit=async(step,owns,write,exact={})=>{
     if(!sameParts(fingerprint(),expected))throw new Error(`${obstacle.name}, the counter or the vehicle changed before ${step}; nothing more was written.`);
-    await guardWrites(step,write);
+    await guardWrites(step,owns,write);
     const now=fingerprint();
     if(!sameParts(now,expected,owns)||Object.entries(exact).some(([part,value])=>now[part]!==value))throw new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
     expected=now;completed=step;
@@ -1966,18 +1975,15 @@ async function collideFixedObstacle(actor,payload,state,user) {
       const saved=document.toObject(true).flags?.[ID]?.terrain;
       if(terrain?saved?.kind!==terrain.kind||saved?.dp!==terrain.dp:saved!==undefined&&saved!==null)throw new Error(`${obstacle.name}: the obstacle's remaining DP did not save.`);
     },{region:regionAfter()});
-    await commit("handling was refreshed",["handling"],()=>refreshHandlingEquipment(actor));
+    await commit("handling was refreshed",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
     // Damage's effect on armor and items is not known in advance; each of its
     // writes is held to the fields it names.
-    await commit("vehicle damage was applied",["vehicle","handling"],()=>damageVehicle(actor,hit,state,prepared));
+    await commit("vehicle damage was applied",["vehicle","handling"],vehicle=>damageVehicle(vehicle,hit,state,{...prepared,actor:vehicle}));
     // The control roll is made at the original speed (p. 20); the guard keeps it.
-    await commit("the control roll",["handling"],()=>applyControl(actor,result.hazard,2,state,shape.pose.rotation));
+    await commit("the control roll",["handling"],vehicle=>applyControl(vehicle,result.hazard,2,state,shape.pose.rotation));
     // A sideswipe keeps its speed and writes nothing.
-    if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],async()=>{
-      await actor.update({"system.speed":finalSpeed});
-      if(actor.system.speed!==finalSpeed)throw new Error(`${actor.name}: the final speed did not save.`);
-    },{speed:canonical(finalSpeed)});
-    await commit("handling was refreshed after the speed change",["handling"],()=>refreshHandlingEquipment(actor));
+    if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed"],vehicle=>vehicle.update({"system.speed":finalSpeed}),{speed:canonical(finalSpeed)});
+    await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
     error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
     throw error;

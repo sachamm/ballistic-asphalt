@@ -182,7 +182,7 @@ test("an unreadable obstacle shape at phase end keeps the contact record",async(
 test("a final speed that does not save marks the collision interrupted",async()=>{
   const {car,collide}=await setup({dp:40});
   const update=car.update.bind(car);car.update=async data=>"system.speed" in data?car:update(data);
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the final speed did not save\. The collision with Tree .* is recorded as interrupted/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Car: a vehicle write while the final speed was written did not save\. The collision with Tree .* is recorded as interrupted/);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 
@@ -453,4 +453,45 @@ test("a design edit landing during the armor write is caught",async()=>{
   const update=car.update.bind(car);let done=false;
   car.update=async data=>{const result=await update(data);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;car.system.design.armorType="metal";}return result;};
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while vehicle damage was applied; nothing more was written/);
+});
+
+for(const [label,match]of [["armor",key=>key.startsWith("system.armor")],["equipment",key=>key==="system.durability.value"],["control",key=>key==="system.handling"]])
+  test(`a silently discarded ${label} write marks the collision interrupted`,async()=>{
+    const {car,collide}=await setup({dp:40,speed:label==="equipment"?60:40});
+    if(label==="equipment"){car.system.armor.front.value=1;await gun(car);}
+    const discard=document=>{const update=document.update.bind(document);document.update=async data=>Object.keys(data).some(match)?document:update(data);};
+    discard(car);for(const item of car.items)discard(item);
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while (vehicle damage was applied|the control roll|handling was refreshed) did not save\. The collision with Tree .* is recorded as interrupted/);
+    assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+  });
+
+test("an independent update to the actor while the collision awaits a die is caught, not taken as the collision's own",async()=>{
+  const {car,collide}=await setup({dp:40});
+  car.system.handling=-6;// the control roll is made and fails
+  const Previous=globalThis.Roll;let edited=false,armorWritten=false;
+  const update=car.update.bind(car);car.update=async data=>{if(Object.keys(data).some(key=>key.startsWith("system.armor")))armorWritten=true;return update(data);};
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(armorWritten&&!edited&&this.formula==="1d6"){edited=true;await car.update({"system.armor.left.value":car.system.armor.left.value-1});}return this;}};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the control roll; nothing more was written/);}
+  finally{globalThis.Roll=Previous;}
+  assert.ok(edited);assert.equal(car.system.speed,40,"no final speed after the conflict");
+});
+
+test("a counter moved during the first damage write stops the second before it runs",async()=>{
+  const {car,counter,collide}=await setup({dp:40,speed:60});
+  car.system.armor.front.value=1;await gun(car);
+  const update=car.update.bind(car);let moved=false;
+  car.update=async data=>{const result=await update(data);if(!moved&&Object.keys(data).some(key=>key.startsWith("system.armor"))){moved=true;counter.rotation=90;}return result;};
+  const durability=car.items[0].system.durability.value;
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while vehicle damage was applied; nothing more was written/);
+  assert.ok(moved);assert.equal(car.items[0].system.durability.value,durability,"the equipment write never ran");
+});
+
+test("penetrating damage reaches front equipment and a failed control roll records crash state",async()=>{
+  const {car,collide}=await setup({dp:40,speed:60});
+  car.system.armor.front.value=1;car.system.handling=-6;await gun(car);
+  const durability=car.items[0].system.durability.value;
+  await collide({type:"head-on",obstacleDm:"1"});
+  assert.equal(car.system.armor.front.value,0);assert.ok(car.items[0].system.durability.value<durability,"the gun took damage");
+  assert.ok(car.system.turnState.crash,"a crash result is recorded");assert.equal(car.system.speed,0);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
