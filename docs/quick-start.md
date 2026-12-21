@@ -70,7 +70,8 @@ components require replacement or a permitted jury rig; tires and computers cann
 be repaired. Mechanic level -1 represents an untrained character.
 
 Each reload uses the selected magazine and pays for its missing rounds from
-**Campaign service funds**. Set those funds on the vehicle before servicing it.
+**Campaign service funds**. The GM adds those funds on the vehicle with the
+Campaign service funds adjustment (amount and reason) before servicing it.
 Use each weapon row to add empty magazines or a selector. Magazine selection
 does not consume a firing action; a selector is required to leave a nonempty
 feed. Program the next feed before combat to choose the automatic continuation
@@ -257,9 +258,20 @@ far.
 Tagging a Region with an unsupported shape is refused. A Region whose
 elevation range or scene levels exclude the vehicle's token is skipped.
 
-Surface kinds (`paved`, `gravel`, `offroad`) are accepted, but they don't
-change Road conditions yet. A tagged Region that cannot be read is named in the
-move result and ignored. Other terrain still needs adjudication.
+Surface Regions (`paved`, `gravel`, `offroad`) set a vehicle's Road
+conditions surface. After a move, a crash movement or a bootlegger or T-stop
+step, the vehicle takes the surface of the Region under the centre of its
+counter, with the same handling-class change as choosing that surface by hand.
+The maneuver made during that move still uses the surface it started on. The
+surface is left unchanged, with a note in the result, when:
+- automation stopped earlier in the move
+- the saved counter is not where the move ended
+- the centre lies in surface Regions of different kinds
+- the vehicle left a surface Region for ground that no surface Region covers
+
+Scenes without surface Regions keep the surface the GM sets by hand. A tagged
+Region that cannot be read is named in the move result and ignored. Other
+terrain still needs adjudication.
 
 When a vehicle jumps from a ramp, the GM moves its counter to the landing
 point, then enters the ramp angle and landing slope on the vehicle sheet and

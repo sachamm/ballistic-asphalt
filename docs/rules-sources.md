@@ -134,9 +134,61 @@ Hazards use the ordinary control workflow, so road conditions still modify them
 unstated ditch speed intervals, drowning out, per-turn water deceleration, the
 D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
 for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
-the vehicle started on, is reported because it remains an unresolved contract. Surface kinds do not yet change road
-conditions. Region configuration UI, pedestrian terrain effects and live Foundry
-v14 verification remain open under issue #13.
+the vehicle started on, is reported because it remains an unresolved contract.
+Region configuration UI, pedestrian terrain effects and live Foundry v14
+verification remain open under issue #13.
+
+### Surface Regions, December 21, 2026
+
+Classic p. 15 lists the road conditions that modify maneuvers and hazards.
+Gravel adds D1 to both, and off-road adds D1 to maneuvers. Classic p. 23 gives
+the off-road handling-class reduction by vehicle family (cycle −2, trike −1,
+car −3; none with off-road suspension) and the off-road crash-table modifier.
+`module/rules/conditions.mjs` already implemented these for a surface the GM
+chooses. Surface Regions now choose it from the scene:
+
+- `surfaceAtPoint` (`module/rules/terrain-scene.mjs`) returns the surface
+  under a point, and `conditionsChange` (`module/rules/conditions.mjs`)
+  returns the record change. Handling class and handling status move by the
+  off-road difference, and handling status keeps its −6 floor. The GM
+  conditions action uses the same helper.
+- `settleSurfaceRegion` (`module/services/terrain-regions.mjs`) runs after a
+  vehicle move, a crash movement and a bootlegger or T-stop step. It writes
+  through `writeRoadConditions`. That function takes one snapshot of every
+  field the change derives from (conditions, handling class and status, and
+  the design fields the off-road rule reads), compares it immediately before
+  the write. Afterwards it reads the whole record back, which must equal the
+  snapshot with only the written fields changed. A rejected write counts as
+  unconfirmed, so the already-committed move still finishes. If any check
+  fails, the GM action refuses with the same explanation as the move result.
+  The surface is reported as unchanged only when the read-back record still
+  equals the snapshot. A partial write, or a field changed by someone else
+  during the write, is reported as needing review, never as unchanged. The
+  read-back decides, whatever the update call returned or threw. An unreadable
+  record, or any other unexpected settlement failure, becomes a note for the
+  GM instead of interrupting the committed move. A failed equipment-handling
+  refresh after a saved surface is also reported rather than thrown. The
+  surface is read under the saved counter, and it is left unchanged when that
+  counter is more than 0.01 in from where the move (or a roll or vault crash
+  step) should have ended.
+- Terrain Regions' saved shapes and flags are part of the movement scene read
+  set, so a Region edit during move preparation refuses the move.
+
+Interpretations, flagged for Sacha on #13:
+- **Centre point.** A vehicle is on the surface under its counter's centre. The
+  rules don't say how much of a counter must be off-road.
+- **Surface after the maneuver.** The new surface is recorded after the move's
+  maneuver control check. That maneuver uses the surface it started on, so
+  off-road handling applies from the next maneuver or hazard. Hazards met
+  during the move also use the surface recorded at its start.
+- **Kept when unsure.** The surface is not changed, and the GM is told, if
+  automation stopped earlier in the move, if surface Regions of different
+  kinds overlap under the centre, or if the vehicle left a surface Region for
+  ground no surface Region covers. Scenes without surface Regions keep the
+  GM's manual surface.
+
+Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
+`tests/movement-scene-inputs.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 
@@ -974,7 +1026,17 @@ trikes use Cyclist, while reversed trikes use Driver. Untrained penalties are
 three and two handling-class points respectively, without repeatedly accumulating
 across encounter starts. The selected skill affects reflexes, crash modifiers and
 handling recovery, including wounded-crew penalties. Cycles reject powered
-reverse; pedestrian pushing remains separate.
+reverse. Classic p. 14 instead lets the rider push a cycle backward at 2.5 mph:
+the speed command accepts −2.5 mph for a cycle and refuses any other reverse
+speed. The push needs no running engine, fuel or acceleration, and the
+unpowered end-of-turn slowdown doesn't stop it; only a missing or incapacitated
+rider does. It is
+reached from a stop through the ordinary full-turn stop before reversing
+direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
+one difficulty class higher. Interpretations for confirmation: the push needs
+a rider aboard (the cycle's driver, as for any speed change), and it is a
+speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
+beside it has no Classic procedure and is not supported.
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -2737,6 +2799,86 @@ payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenad
 totals, schema fields and saved encounter workflows; sheet UI and live Foundry
 verification remain separate.
 
+## Hand-held grenade launcher
+
+The Classic (2014) p. 47 hand-weapon table supplies the personal launcher row:
+2 GE, to hit 7, $300 and five shots, with damage and per-shot cost set by grenade
+type and a pointer to the grenade rules on pp. 34-36. Those pages say launched
+grenades activate when fired, take one second (five phases) to land and make
+their to-hit roll on landing; p. 34 caps other hand weapons at 20 inches and
+applies the ordinary vehicular-weapon modifiers with Handgunner skill.
+
+`grenadeLauncher` in `module/data/personal-equipment.mjs` is sold empty for
+$300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
+payload list, per-type costs and `:impact` surcharge, and keeps one ordered
+five-round load whose count must match the saved rounds. Setup loading may
+replace or append; a setup replacement can also unload the launcher or repair a
+mismatched record. A purchase always appends and debits campaign funds for the
+added rounds only. Loading happens between encounters. The p. 47 row gives no
+spare magazine and Classic gives no field-reload time for this weapon, so neither
+is offered, and the clip, refill and ordinary firearm actions reject it.
+
+`module/services/personal-grenade-launcher.mjs` fires the next round from an
+on-foot participant. It uses the throw's on-foot guards and carry limit, the
+shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
+four inches), Handgunner skill with the wound penalty, and the throw's vision and
+cloud penalties. The record goes into the existing grenade lifecycle with
+the effective landing roll from the item (7 for the preset). Following the vehicle launcher, the timer delay is chosen when
+the grenade is fired, and impact-fused rounds detonate on landing. There is no
+adjacent placement. A document write counts only when Foundry returns the document
+and a re-read shows the saved fields, so a hook-cancelled update is treated as a
+failure. A shot is committed when its grenade ID is found in the re-read encounter,
+even if the save call itself reported an error; if the encounter cannot be re-read,
+nothing is refunded and the error says so. After a failed write, only writes this
+command attempted are rolled back, and only while the document still holds what it
+wrote. A document changed elsewhere in between is reported, not overwritten, and a
+write is refused when its document no longer matches the state the command planned
+against. The token is resolved once and every firing check, and the pose, is taken again
+after it, just before the snapshots. A hook-cancelled write (which persists nothing) is
+never rolled back, and a document found at the written state after its write rejected
+is reported and left as found rather than reverted, since another editor could have
+saved the same values (a purchase then keeps its payment). A purchase is refused, and
+refunded, if an encounter started or the launcher became unusable while it was paid,
+and any load is undone if an encounter started while the launcher write was pending.
+Only a ledger entry this attempt created stands in for a lost payment response. A shot
+is recorded only while both the launcher and the firing action still show it, and
+while every firing check (on foot, controls, carrying limit, an available launcher
+with a valid record) still passes. Each tracked document is also fingerprinted apart from the
+fields the command writes, so any other edit to the launcher or character (range,
+to-hit, storage, durability, magazines, wounds, skills and so on; only funds, ledger and
+campaign log are left to the funds service) while a command runs is a conflict, and the
+token must still be the character's, in the scene, where the shot was planned from. The
+landing roll is planned again from the latest encounter, scene and equipment, and a
+changed plan (smoke, lighting, vision gear) refuses the shot. Rounds are sold only
+for a launcher whose firing limits are valid. Encounter
+and campaign-log persistence are shared with the other grenade and funds services,
+whose writes are serialized by the primary GM's command queue. A queued command still carries its requested phase, which
+is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
+by re-reading the document or ledger. A setup
+load never writes campaign data. The original error is always kept.
+
+A purchase pays first through the keyed funds ledger (#141): one entry under the
+command's transaction id, with the planned load in the campaign log of the same
+update, so resolving the same command again is refused rather than charged. The
+launcher write follows, and is refused if the load changed while the payment was
+recorded (rounds, count or capacity). If the payment call fails after its ledger
+entry persisted, the entry is found by transaction id and the load continues as
+paid, so it is charged once. If the launcher write fails and the launcher is confirmed at its earlier
+load, a compensating credit keyed to the payment (`<id>-refund`) refunds it. If the
+launcher may already hold the rounds, the payment is kept and the error names it.
+Launcher commands run one at a time and plan against fresh state, a write
+that would change nothing is skipped, and a shot appends its grenade to the
+encounter as re-read just before saving, within the same phase. The sheet shows
+the rule-computed landing roll and maximum range, and offers Fire only for a
+launcher with a valid, nonempty load; the timer input is checked only when the next
+round is timer-fused.
+
+Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
+hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
+to transfer), status payloads (#19), and live Foundry verification.
+`tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
+sheet input grouping and failed-write recovery.
+
 ## Mine pedestrian bursts and multi-person area sweeps
 
 Classic (2014), pp. 28 and 32, governs mine pedestrian bursts and area-effect
@@ -2819,6 +2961,27 @@ full turn (five phases). `tests/pedestrian-stairs.test.mjs` covers pure stair
 rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
+
+## Graded Climbing checks
+
+Classic (2014), p. 40, gives everyone Climbing at base level and grades the
+task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll itself is
+the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
+on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
+`climbingTask` in `module/rules/characters.mjs` hold the five grades. The
+existing `skillCheck` command takes an optional `climbingTask`, adds its
+modifier on top of the free additional modifier, the wounded −2 and the
+character's Climbing level, and names the task in the report. A task sent
+with any other skill is refused before rolling. The sheet's skill controls
+offer the grades and send one only with a Climbing check.
+
+Interpretations for confirmation: the building grade is chosen from the
+sheet like the free modifier, so the GM's p. 40 call is applied by whoever
+rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
+duration, height per check or the result of a failed climb, so the check
+reports only success or failure. Moving the counter, timing and any fall
+injury stay with the GM (see "Explicit GM personal-fall amount").
+`tests/climbing-check.test.mjs` drives the command path.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 

@@ -38,7 +38,7 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
   const proposed=designFor([...items.map(plain),part]);
   if(!proposed.valid)refuse(proposed.errors.join(" "));
   mechanicCanAttempt(mechanic,installationProcedure(part).difficulty,tools);
-  requireFunds(system.service?.funds??0,quote.total,`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
+  requireFunds(system.service,quote.total,`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
 }
 
 function weaponChecks({preset,mount,items,system}) {

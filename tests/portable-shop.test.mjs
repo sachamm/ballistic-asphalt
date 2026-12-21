@@ -7,6 +7,7 @@ import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {STATUS_KINDS} from "../module/rules/equipment.mjs";
 import {portableShopCases,portableShopSearch,portableShopNeedsSearch,portableShopReport} from "../module/rules/portable-shop.mjs";
 import {resetGameplay,driver,vehicle,gun,command} from "./support/gameplay-fixture.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 beforeEach(resetGameplay);
 
 const shopCase=(extra={})=>({type:"component",system:{...structuredClone(PRESETS.portableShopCase.system),...extra}});
@@ -133,5 +134,5 @@ test("a campaign purchase with the shop selected is refused before funds are deb
   const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=1;game.actors.push(p,a);await command("build",a);
   a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
   await assert.rejects(command("purchaseAccessory",a,{preset:"weaponLink",person:p.id,tools:"portable"}),/no working portable shop case/);
-  assert.equal(a.system.service.funds,100);assert.deepEqual(a.system.service.log,[]);assert.deepEqual(a.system.service.salvaged,[]);
+  assert.equal(fundsBalance(a.system.service),100);assert.deepEqual(a.system.service.log,[]);assert.deepEqual(a.system.service.salvaged,[]);
 });

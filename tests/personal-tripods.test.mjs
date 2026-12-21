@@ -14,6 +14,7 @@ import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 import {injurePerson} from "../module/services/medical.mjs";
 import {scene, driver, vehicle, token, command, phases, resetGameplay} from "./support/gameplay-fixture.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 
 beforeEach(() => resetGameplay());
 
@@ -147,7 +148,7 @@ test("tripod purchase, deploy, external magazine reload and on-foot firing work 
 
   const buyReport = await command("buyTripod", operator, {preset: "gun", gunshieldArmor: 5});
   assert.match(buyReport, /\$1650/);
-  assert.equal(operator.system.campaign.funds, 1350);
+  assert.equal(fundsBalance(operator.system.campaign), 1350);
   const tripod = operator.items.at(-1);
   assert.equal(tripod.system.ge, 6);
   assert.equal(tripod.system.tripodShield.value, 5);
@@ -159,7 +160,7 @@ test("tripod purchase, deploy, external magazine reload and on-foot firing work 
 
   await command("buyTripodMagazine", operator, {itemId: tripod.id});
   const mag = operator.items.at(-1);
-  assert.equal(operator.system.campaign.funds, 800);
+  assert.equal(fundsBalance(operator.system.campaign), 800);
   await command("changeTripod", operator, {itemId: mag.id, mode: "laidDown"});
   tripod.system.ammunition.value = 18;
 

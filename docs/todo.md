@@ -118,6 +118,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
 - [ ] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
+  (Region detection, debris, obstacles, water and ditch hazards, and surface
+  Regions that set road conditions are done. Drowning out, water deceleration
+  and the maneuver cap, ditch falls (after #22), pedestrian rubble movement and
+  a Region configuration UI remain under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,
@@ -140,6 +144,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   direct-flame reduction and single-application crew penetration/overflow.
 - [ ] Complete carried/medical gear, blades and grenade flight/fuses;
   ordinary firearms and body armor do not cover these.
+- [x] Add the p. 47 hand-held grenade launcher: ordered five-round loads, paid
+  rounds, on-foot firing through the shared grenade flight/landing/fuse lifecycle
+  (firing from inside a vehicle and live verification remain open).
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.
@@ -194,6 +201,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add immediate jumps from moving on-road vehicles with ram injury at 10 mph
   less, impact-armor-only protection, adjacent landing and next-turn action. Off-road
   jump injury stays GM-adjudicated; live Foundry verification remains separate.
+- [x] Let a cycle's rider push it backward at 2.5 mph without the engine (Classic p. 14);
+  other cycle reverse speeds stay refused. Pedestrians walking a cycle have no source.
+- [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
+  ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
   minimum injury, phase-end personal damage and automatic crossed-position checks.
 - [x] Reconcile matching Compendium projectile burst radii with explicit field

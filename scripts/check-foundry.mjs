@@ -261,3 +261,47 @@ for(const start of [null,{combat:null,combatant:null,initiative:0,time:0,round:0
   assert.deepEqual(copied._stats.exportSource,exportSource);itemSourceCases++;
 }
 console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSourceCases} canonical-source cases with zero compatibility getter/setter calls. No effect execution claim.`);
+
+// Issue #141 keyed funds ledger, against the installed core's cleaning,
+// migration and ObjectField update semantics.
+{
+  const {fundsBalance,FUNDS_LEDGER_VERSION}=await import("../module/rules/funds-ledger.mjs");
+  for(const [Model,key] of [[VehicleData,"service"],[DriverData,"campaign"]]) {
+    const legacy=new Model({[key]:{funds:1599.999}}),record=legacy.toObject()[key];
+    assert.equal(record.fundsBase,1599.999);assert.deepEqual(record.ledger,{});assert.equal(record.ledgerVersion,FUNDS_LEDGER_VERSION);
+    assert.equal(Object.hasOwn(record,"funds"),false,`${Model.name}: the legacy total is not kept beside the base`);
+    assert.equal(fundsBalance(record),1599.999,`${Model.name}: migration preserves the balance`);
+    assert.deepEqual(new Model(legacy.toObject()).toObject(),legacy.toObject(),`${Model.name}: migration is idempotent`);
+    assert.equal(new Model({}).toObject()[key].ledgerVersion,FUNDS_LEDGER_VERSION,"new records start migrated");
+    // Partial update diffs also pass through migrateData; they must not reset the base.
+    const model=new Model({[key]:{funds:1000}});
+    model.updateSource({[key]:{ledger:{a:{delta:-600,kind:"purchase",label:"",at:1}}}});
+    model.updateSource({[key]:{ledger:{b:{delta:-300,kind:"repair",label:"",at:2}}}});
+    assert.deepEqual(Object.keys(model._source[key].ledger).sort(),["a","b"],`${Model.name}: different transaction keys merge`);
+    assert.equal(model._source[key].fundsBase,1000,`${Model.name}: a partial update keeps the base`);
+    assert.deepEqual(model.updateSource({[key]:{ledger:{a:{delta:-600,kind:"purchase",label:"",at:1}}}}),{},`${Model.name}: rewriting a transaction is a no-op`);
+    // A whole-record write without funds fields (as services send) keeps the ledger.
+    model.updateSource({[key]:{log:[{note:"stale copy"}]}});
+    assert.equal(fundsBalance(model._source[key]),100);
+    // The exact shape applyFundsTransaction sends: a stripped whole record plus a dotted ledger key.
+    model.updateSource(foundry.utils.expandObject({[key]:{log:[{note:"paid"}]},[`${key}.ledger.c`]:{delta:-40,kind:"x",label:"",at:3}}));
+    assert.deepEqual(Object.keys(model._source[key].ledger).sort(),["a","b","c"]);assert.equal(fundsBalance(model._source[key]),60);
+    assert.deepEqual(model._source[key].log,[{note:"paid"}]);
+    // A malformed stored ledger is kept as stored, refused, and never merged into or replaced.
+    for(const malformed of [[],"text",null,7]) {
+      for(const source of [{fundsBase:10,ledger:structuredClone(malformed),ledgerVersion:FUNDS_LEDGER_VERSION},{funds:10,ledger:structuredClone(malformed)}]) {
+        const broken=new Model({[key]:source});
+        assert.deepEqual(broken.toObject()[key].ledger,malformed,`${Model.name}: a malformed ledger survives cleaning and migration`);
+        assert.throws(()=>fundsBalance(broken._source[key]),/malformed/);
+        assert.throws(()=>broken.updateSource({[key]:{ledger:{z:{delta:5,kind:"x",label:"",at:1}}}}),/malformed/);
+        assert.deepEqual(broken._source[key].ledger,malformed);
+        // Unpaid whole-record work still saves and leaves the malformed ledger alone.
+        broken.updateSource({[key]:{log:[{note:"unpaid"}]}});
+        assert.deepEqual(broken._source[key].ledger,malformed,`${Model.name}: an unpaid update keeps a malformed ledger`);
+      }
+    }
+    // A whole-ledger replacement value is refused on a well-formed ledger too.
+    assert.throws(()=>model.updateSource({[key]:{ledger:"reset"}}),/own keys/);
+  }
+  console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge, a repeated key is a no-op, and a malformed ledger is kept and refused.");
+}

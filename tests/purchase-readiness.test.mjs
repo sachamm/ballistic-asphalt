@@ -8,12 +8,13 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {purchaseBlocker} from "../module/rules/purchase-readiness.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "../module/sheets/purchase-availability.mjs";
 import {resetGameplay,driver,vehicle,token,command,gm,owner,scene} from "./support/gameplay-fixture.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 beforeEach(resetGameplay);
 
 async function fixture({funds=5000,level=3,build=true}={}) {
   const mechanic=driver("Mechanic"),car=vehicle("Car",mechanic);mechanic.system.mechanic=level;game.actors.push(mechanic,car);
   if(build)await command("build",car);
-  car.system.service={funds,minutes:0,log:[],salvaged:[]};
+  car.system.service={fundsBase:funds,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
   return {mechanic,car};
 }
 const ACTION={weapon:"purchaseWeapon",accessory:"purchaseAccessory"};
@@ -83,14 +84,14 @@ test("a funds shortfall names the exact amount, and adding it clears the refusal
   const f=await fixture({funds:100});
   const explained=await sameRefusal(f,"weapon",weapon(f),{remedy:/^Add \$1500 to this vehicle's service funds\.$/});
   assert.equal(explained.reason,"Purchase requires $1600 from the vehicle's service funds ($100 retrofit surcharge).");
-  f.car.system.service.funds=1599;
+  f.car.system.service.fundsBase=1599;
   assert.match(explain(f,"weapon",weapon(f)).remedy,/^Add \$1 to/);
-  f.car.system.service.funds=1599.999;
+  f.car.system.service.fundsBase=1599.999;
   assert.equal(explain(f,"weapon",weapon(f)).remedy,"","a sub-cent shortfall names no $0 remedy");
-  f.car.system.service.funds=1600;
+  f.car.system.service.fundsBase=1600;
   assert.equal(explain(f,"weapon",weapon(f)),null);
   await purchase(f,"weapon",weapon(f));
-  assert.equal(f.car.system.service.funds,0);
+  assert.equal(fundsBalance(f.car.system.service),0);
 });
 
 test("an accessory shortfall names the exact amount",async()=>{
@@ -142,7 +143,7 @@ test("the sheet adapter explains only the button matching the preset, and select
   assert.equal(unowned,"Buy accessory unavailable for this selection: You must own this vehicle.");
   await assert.rejects(send("accessory"),error=>{assert.equal(unowned,`Buy accessory unavailable for this selection: ${error.message}`);return true;});
   f.car.testUserPermission=permission;
-  f.car.system.service.funds=5000;
+  f.car.system.service.fundsBase=5000;
   assert.deepEqual(view(),{weapon:"",accessory:""});
   assert.deepEqual(view({preset:"gun"}),{weapon:"",accessory:""});
   // The dispatcher admits the selected mechanic; that refusal is the command's own message.
@@ -191,4 +192,18 @@ test("the sheet connects each explanation to its Buy button",()=>{
     const sent=["preset",kind==="weapon"?"mount":"corner","mechanic","tools"].map(key=>PURCHASE_INPUTS[key]);
     for(const input of sent)assert.ok(handler.includes(`this._input("${input}")`),`${action} sends ${input}`);
   }
+});
+
+// Issue #141: the same equality holds when the balance is derived from ledger entries.
+test("a purchase shortfall from ledger debits names the service's own refusal",async()=>{
+  const f=await fixture({funds:2000});
+  f.car.system.service.ledger={spent:{delta:-1900,kind:"purchase"}};
+  const explained=await sameRefusal(f,"weapon",weapon(f),{remedy:/^Add \$1500 to this vehicle's service funds\.$/});
+  assert.equal(explained.reason,"Purchase requires $1600 from the vehicle's service funds ($100 retrofit surcharge).");
+});
+
+test("a malformed ledger gives the purchase service's own refusal",async()=>{
+  const f=await fixture({funds:5000});f.car.system.service.ledger=[];
+  const explained=await sameRefusal(f,"weapon",weapon(f));
+  assert.equal(explained.reason,"The funds ledger is malformed; review it before changing funds.");
 });

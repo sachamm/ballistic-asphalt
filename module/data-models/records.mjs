@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {legacyRules} from "../rules/profiles.mjs";
 import {RawRulesField} from "./rules-field.mjs";
+import {RawLedgerField} from "./ledger-field.mjs";
+import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 const { NumberField, StringField, SchemaField, ArrayField, BooleanField, ObjectField, AnyField } = foundry.data.fields;
 
 const number = (options = {}) => new NumberField({
@@ -14,8 +16,23 @@ const state = () => new ObjectField({initial: () => ({})});
 // Only absence receives legacy defaults. Preserve present malformed/future JSON
 // for export and reject it in rules admission rather than cleaning it to legacy.
 const rules = () => new RawRulesField({required:true,nullable:true,initial:legacyRules});
+// Keyed funds ledger (issue #141): an opening base plus one entry per
+// transaction id. The balance is derived by fundsBalance and never stored.
+const fundsFields = () => ({
+  fundsBase:number({min:0}),
+  ledger:new RawLedgerField({required:true,nullable:true,initial:() => ({})}),
+  ledgerVersion:number({integer:true,min:0,initial:FUNDS_LEDGER_VERSION})
+});
+// Moves a stored legacy `funds` total into the opening base. Foundry also runs
+// migrateData on partial update diffs; those carry no complete funds record, so
+// only full sources are migrated. migrateFundsRecord is version-gated.
+const migrateFunds = (source,key,options) => {
+  if(!options?.partial&&source&&typeof source==="object")migrateFundsRecord(source[key]);
+  return source;
+};
 
 export class VehicleData extends foundry.abstract.TypeDataModel {
+  static migrateData(source,options) {return super.migrateData(migrateFunds(source,"service",options),options);}
   static defineSchema() {
     return {
       rules:rules(),
@@ -37,7 +54,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // Preserve unsupported JSON values for export and fail-closed admission.
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
-      service: new SchemaField({funds:number({min:0}),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
+      service: new SchemaField({...fundsFields(),minutes:count(),log:new ArrayField(new ObjectField()),salvaged:new ArrayField(new ObjectField()),replacements:new ArrayField(new ObjectField())}),
       turnState: state(),
       sidecar: state(),
       doors:state(),
@@ -72,6 +89,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
 }
 
 export class DriverData extends foundry.abstract.TypeDataModel {
+  static migrateData(source,options) {return super.migrateData(migrateFunds(source,"campaign",options),options);}
   static defineSchema() {
     return {
       rules:rules(),
@@ -91,7 +109,7 @@ export class DriverData extends foundry.abstract.TypeDataModel {
       lastFired: text(),
       computer: number({min: 0,max: 3,integer: true}),
       mechanic: number({min:-1,max:3,integer:true,initial:-1}),
-      campaign:new SchemaField({general:count(),funds:number({min:0}),prestige:number({integer:true}),months:count(),skillPoints:new ArrayField(new SchemaField({key:text(),points:count()})),skills:new ArrayField(new SchemaField({key:text(),level:number({min:-1,integer:true})})),log:new ArrayField(new ObjectField())}),
+      campaign:new SchemaField({general:count(),...fundsFields(),prestige:number({integer:true}),months:count(),skillPoints:new ArrayField(new SchemaField({key:text(),points:count()})),skills:new ArrayField(new SchemaField({key:text(),level:number({min:-1,integer:true})})),log:new ArrayField(new ObjectField())}),
       notes: text()
     };
   }
