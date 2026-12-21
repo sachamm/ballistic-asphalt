@@ -399,7 +399,13 @@ and the service `module/services/debris-production.mjs`:
   failed advance repeats those reports and takes those records, so damage
   dealt after the debris step counts toward the next phase. If that save
   fails, the phase end stops before the grenades, and the retry runs the
-  debris step again as below. (The encounter itself can't take a separate save
+  debris step again as below. A saved record is used only if its digest still
+  matches its records and reports; otherwise the step runs again. Limit: the
+  steps before the debris (end-of-turn fire included) are not resumable, so
+  a retry rolls them again, and damage they deal on the retry counts toward
+  the next phase (resumable phase ends are #149/#164's scope). The records
+  hold the same values as the vehicles' own data, which every client
+  already receives. (The encounter itself can't take a separate save
   before the advance, because the store refuses a phase change made over a
   save it did not read.)
 - **Retries of the debris step.** Each Region records the encounter, turn, phase and vehicle it

@@ -73,6 +73,9 @@ export async function produceDebris(state,{counter,tokenPose,participants,scenes
   return summaries;
 }
 
+const recordDigest=({baseline,summaries})=>producedRegionId(`ledger:${json([baseline,summaries])}`);
+const wholeRecord=record=>{try{return Boolean(record.baseline)&&typeof record.baseline==="object"&&!Array.isArray(record.baseline)&&Array.isArray(record.summaries)&&record.summaries.every(text=>typeof text==="string")&&record.digest===recordDigest(record);}catch{return false;}};
+
 /** World setting: the last phase end's debris records and reports (GM-written). */
 export const PHASE_DEBRIS="phaseDebris";
 const json=value=>JSON.stringify(value??null);
@@ -88,13 +91,18 @@ const json=value=>JSON.stringify(value??null);
  * store refuses a phase change over a save it did not read.)
  */
 export async function phaseEndDebris(state,options) {
-  const stamp=`${state.id}:${state.turn}:${state.phase}`,ledger=game.settings.get(ID,PHASE_DEBRIS);
-  if(ledger?.stamp===stamp&&ledger.baseline&&typeof ledger.baseline==="object") {
+  const stamp=`${state.id}:${state.turn}:${state.phase}`;
+  // A record is used only if it is whole: its digest covers the records and
+  // the reports, so a truncated or edited one runs the debris step again
+  // (which finds any Region already placed).
+  let ledger=null;try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch{ledger=null;}
+  if(ledger?.stamp===stamp&&wholeRecord(ledger)) {
     state.damageBaseline=structuredClone(ledger.baseline);
-    return [...(Array.isArray(ledger.summaries)?ledger.summaries:[])];
+    return [...ledger.summaries];
   }
   const summaries=await produceDebris(state,options);
   const record={stamp,baseline:state.damageBaseline,summaries:[...summaries]};
+  record.digest=recordDigest(record);
   let error=null;
   try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
   let confirmed=false;

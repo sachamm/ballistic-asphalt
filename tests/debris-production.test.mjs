@@ -153,9 +153,23 @@ test("damage after the debris step (a next-phase grenade) counts toward the next
   assert.doesNotMatch(report,/obstacle/);
   assert.equal(saved.phase,2);
   assert.equal(produced().length,1);
-  // The 8 points count toward phase 2: below 10, nothing more is produced.
-  assert.doesNotMatch(await command("next"),/produced/);
+  // The 8 points count toward phase 2: two more make 10, and debris.
+  await b.update({"system.armor.left.value":b.system.armor.left.value-2});
+  assert.match(await command("next"),/B produced debris \(10 damage this phase\), placed in front of it/);
+  assert.equal(produced().length,2);
+});
+
+test("a truncated debris record is not used: the retry runs the debris step again and finds the Region",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost phase save/);
+  game.settings.set=set;
+  const ledger=game.settings.get(ID,"phaseDebris");delete ledger.baseline[Object.keys(ledger.baseline)[0]];await game.settings.set(ID,"phaseDebris",ledger);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), already placed in front of it/);
   assert.equal(produced().length,1);
+  assert.equal(saved.phase,2);
 });
 
 test("a retry checks a found Region whose saved shape cannot be read and asks the GM to verify it",async()=>{
