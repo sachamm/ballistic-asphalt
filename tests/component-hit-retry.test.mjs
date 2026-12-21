@@ -1451,3 +1451,39 @@ test("a crew member whose health and armor trade places before the retry is not 
   await assert.rejects(command("next"),/the protection of a crew member this hit injures changed since it struck/);
   assert.equal(p.system.health.value,2);assert.equal(saved.pending.length,1);
 });
+
+// #164 pre-review round 13.
+// Fire effects are among a record's inputs here: one added while the plan
+// saves withdraws it, and the retry keeps both.
+test("a fire effect added while the plan saves is kept, and one edited in place by a hook is not taken as saved",async()=>{
+  const {b}=await setup({turret:true});queue(fireHit(b));const other={modifier:2,expires:9};
+  afterSave(PLANNED,()=>{b.system.turnState.fireEffects=[...(b.system.turnState.fireEffects??[]),other];});
+  await assert.rejects(command("next"),/changed while this hit's damage was being recorded/);await command("next");assert.deepEqual(b.system.turnState.fireEffects[0],other);assert.equal(b.system.turnState.fireEffects.length,2);
+  queue(fireHit(b));const original=b.update.bind(b);
+  b.update=async update=>{const effects=update["system.turnState.fireEffects"];if(effects)effects.at(-1).modifier+=5;return original(update);};
+  await assert.rejects(command("next"),/fire effect/);assert.equal(saved.pending.length,1);
+});
+
+test("a turret weapon remounted during the armor write is not damaged as a turret weapon",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{const result=await original(update);if(armed){armed=false;weapon.system.mount="front";}return result;};
+  await assert.rejects(command("next"),/Test gun changed \(remounted or reconfigured\) since this hit struck/);
+  assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
+});
+
+for(const swap of [true,false])test(`a worn armor ${swap?"swapped":"taken off"} during the injury write is not updated in its place`,async()=>{
+  const {p}=await setup();await p.createEmbeddedDocuments("Item",[{name:"Vest",type:"equipment",system:{kind:"personalArmor",durability:{value:4,max:4}}},{name:"Spare",type:"equipment",system:{kind:"personalArmor",durability:{value:4,max:4}}}]);
+  const [vest,spare]=p.items.contents.slice(-2);p.system.wornArmor=vest.id;p.system.bodyArmor={value:4,max:4};
+  const original=p.update.bind(p);p.update=async update=>{const result=await original(update);p.system.wornArmor=swap?spare.id:"";return result;};
+  await assert.rejects(command("injurePerson",p,{amount:2}),/Driver: the worn armor changed while the injury was saved; Vest was not updated/);
+  assert.equal(spare.system.durability.value,4);
+});
+
+test("an acknowledged upgraded queue head whose target is gone still waits for the GM",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await migrateLegacyHitCutoff();await assert.rejects(command("next"),/queued before an upgrade/);
+  await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm);
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.equal(saved.pending.length,1);}finally{back();}
+});

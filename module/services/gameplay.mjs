@@ -960,9 +960,6 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const update = {[`system.armor.${side}.value`]: armor.plastic,[`system.armor.${side}.metal`]: armor.metal};
   if(farRecord){update[`system.armor.${opposite}.value`]=farRecord.to.plastic;update[`system.armor.${opposite}.metal`]=farRecord.to.metal;}
   const itemRecords=plan.items,crew=plan.crew,fire=plan.fire;
-  // A retry whose marker was lost but whose fire effect saved adds no second copy.
-  // The write gets a copy, so a hook that edits it cannot change the record.
-  if(fire&&!(markerKey&&fireSaved(actor,fire)))update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),{...fire}];
   const marker=markerKey&&{key:markerKey,inputs,rolls,...plan.record};
   // A keyed hit's record is saved before its writes and marked written once
   // the armor, fire and item writes all read back (component-hits.mjs). Any
@@ -972,6 +969,10 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const unchanged=()=>same(hitInputs(actor,hit,state),inputs);
   if(marker&&!unchanged())throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
   if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>unchanged()&&isHitItems(actor,{turret:Boolean(hit.turret),present:true})(itemRecords));
+  // Built from the effects as they are after the plan saves, with a copy, so a
+  // hook editing the payload cannot change what is read back. A retry whose
+  // marker was lost but whose fire effect saved adds no second copy.
+  if(fire&&!(markerKey&&fireSaved(actor,fire)))update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(fire)];
   // A keyed write that throws is read back: one that saved anyway is confirmed
   // now, since a retry would hold a saved change it never confirmed.
   await readBackWrite(marker,()=>actor.update(update),()=>confirmArmor(actor,marker,farRecord));
