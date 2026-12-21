@@ -184,7 +184,7 @@ function prepareSpeedChange(actor,payload,state) {
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
-  const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?Math.max(actor.system.acceleration,CYCLE_PUSH_SPEED):actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
+  const speed=changeSpeed({speed:actor.system.speed,target:payload.speed,acceleration:pushing?CYCLE_PUSH_SPEED:actor.system.acceleration,topSpeed:pushing?CYCLE_PUSH_SPEED*5:actor.system.topSpeed,changed:local.speedChangedTurn===turnKey(state),stoppedTurn:local.stoppedTurn,previousDirection:local.lastDirection??1});
   return {local,speed};
 }
 const movementSpeed=actor=>actor.type==="driver"?pedestrianSpeed(actor.system):Math.abs(actor.system.speed);

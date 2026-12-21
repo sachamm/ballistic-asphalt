@@ -45,12 +45,11 @@ test("the rider pushes a stopped cycle backward at 2.5 mph after a full stopped 
 });
 
 test("the push needs no running engine, fuel or acceleration",async()=>{
-  const {bike}=await cycle();
-  const {counter}={counter:scene.tokens[0]};
-  bike.system.ignition={running:false};bike.system.power.value=0;bike.system.acceleration=0;
+  const {bike,counter}=await cycle();
+  bike.system.ignition={running:false};bike.system.power.value=0;bike.system.acceleration=0;bike.system.topSpeed=0;
   await phases(5);
   assert.match(await command("speed",bike,{speed:-2.5}),/speed -2\.5 mph/);
-  await turn(bike,counter);await command("speed",bike,{speed:0});await phases(10);
+  assert.equal(await turn(bike,counter),0.25);await command("speed",bike,{speed:0});await phases(10);
   await assert.rejects(command("speed",bike,{speed:5}),/running operational power unit/);
 });
 
