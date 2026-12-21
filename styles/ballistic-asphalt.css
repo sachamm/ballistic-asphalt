@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Reflow: no system window grows wider than the viewport at high browser zoom. */
-/* :where keeps the id from out-ranking core sizing; minimized title bars keep their compact width. */
-.ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized) { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); }
+/* Reflow: no system window grows wider or taller than the viewport at high browser zoom. */
+/* :where keeps the id from out-ranking core sizing; minimized title bars keep their compact size. */
+.ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized) { max-width: calc(100vw - 1rem); min-width: min(18rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); }
+/* A height-capped window scrolls its content instead of clipping it below the viewport. */
+.ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content { min-height: 0; overflow-y: auto; }
 .ballistic-asphalt.campaign-review .window-content { padding: 0; min-width: 0; display: block; overflow: auto; container: ba-campaign-review / inline-size; }
 .ballistic-asphalt.campaign-review .ba-campaign-review-body { max-height: none; overflow: visible; }
 @container ba-campaign-review (max-width: 32rem) {
