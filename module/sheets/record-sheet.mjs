@@ -1213,13 +1213,16 @@ function recordSheet(Base) {
       return numeric?Number(input?.value??0):input?.value??"";
     }
     _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this._characterCounter();}
-    // A character acts through its own (unlinked) counter, the selected one, or
-    // its only counter on the viewed scene; with several and none selected, no
-    // counter is named and the command asks for a choice.
+    // A character acts through its own (unlinked) counter, its one selected
+    // counter, or its only counter on the viewed scene. Otherwise (several and
+    // not exactly one selected) no counter is named and the command asks for a
+    // choice. Unlinked copies are other actors and never count.
     _characterCounter() {
       if(this.document.token?.uuid)return this.document.token.uuid;
-      const counters=this.document.getActiveTokens?.(false,true)??[];
-      return counters.find(token=>token.object?.controlled)?.uuid??(counters.length===1?counters[0].uuid:undefined);
+      const counters=(this.document.getActiveTokens?.(false,true)??[]).filter(token=>token.actor?.uuid===this.document.uuid);
+      const selected=counters.filter(token=>token.object?.controlled);
+      if(selected.length)return selected.length===1?selected[0].uuid:undefined;
+      return counters.length===1?counters[0].uuid:undefined;
     }
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}

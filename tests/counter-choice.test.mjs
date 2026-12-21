@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {counterChoiceBlocker} from "../module/rules/counter-choice.mjs";
-import {resetGameplay,driver,token,command,scene,Collection} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,token,command,scene,Collection,documents} from "./support/gameplay-fixture.mjs";
 beforeEach(()=>resetGameplay());
 
 function runner(name="Runner") {
@@ -13,7 +13,7 @@ function runner(name="Runner") {
 // Moves a counter onto a second scene that the world lists.
 function toOtherScene(counter) {
   const other={id:"other",grid:scene.grid,tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:scene.levels};
-  scene.tokens.splice(scene.tokens.indexOf(counter),1);other.tokens.push(counter);counter.parent=other;counter.uuid=`Scene.other.Token.${counter.id}`;
+  scene.tokens.splice(scene.tokens.indexOf(counter),1);other.tokens.push(counter);counter.parent=other;documents.delete(counter.uuid);counter.uuid=`Scene.other.Token.${counter.id}`;documents.set(counter.uuid,counter);
   game.scenes={contents:[scene,other],get:id=>[scene,other].find(candidate=>candidate.id===id)};
   return other;
 }
@@ -51,4 +51,24 @@ test("counters on two scenes are refused unless one is named",async()=>{
   assert.deepEqual(at([here,there]),before);
   await command("movePedestrian",p,{dx:1,dy:0,tokenUuid:here.uuid});
   assert.notDeepEqual(at([here])[0],before[0]);assert.deepEqual(at([there])[0],before[1]);
+});
+
+test("a sole counter on another scene acts without being named",async()=>{
+  const p=runner(),only=token(p,0,400,0);await command("start");toOtherScene(only);
+  // The viewed scene shows none of the character's counters.
+  p.getActiveTokens=()=>[];
+  const [before]=at([only]);
+  await command("movePedestrian",p,{dx:1,dy:0});
+  assert.notDeepEqual(at([only])[0],before,"the counter on the other scene moved");
+});
+
+test("an unlinked copy on the scene doesn't make the character's own counter ambiguous",async()=>{
+  const p=runner(),own=token(p,0,400,0),copy=token(p,400,400,0);
+  // The copy represents its own synthetic actor, as an unlinked token does.
+  const synthetic=driver("Runner (copy)");synthetic.system.pedestrian={pace:"stationary"};copy.actor=synthetic;copy.actorLink=false;
+  const active=p.getActiveTokens.bind(p);p.getActiveTokens=(...args)=>[...active(...args),copy];
+  await command("start");
+  const before=at([own,copy]);
+  await command("movePedestrian",p,{dx:1,dy:0});
+  assert.notDeepEqual(at([own])[0],before[0]);assert.deepEqual(at([copy])[0],before[1]);
 });

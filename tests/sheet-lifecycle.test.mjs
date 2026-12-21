@@ -1172,11 +1172,16 @@ test("a full render keeps a valid obstacle choice and its DM",async()=>{
 
 test("a character sheet names its selected or only counter, and none when several are unselected",()=>{
   const choose=document=>BallisticActorSheet.prototype._characterCounter.call({document});
-  const counter=(uuid,controlled=false)=>({uuid,object:{controlled}});
-  const person=(counters,token=null)=>({type:"driver",token,getActiveTokens:()=>counters});
+  const person=(counters,token=null)=>{const document={type:"driver",uuid:"Actor.person",token,getActiveTokens:()=>counters.map(make=>make(document))};return document;};
+  const counter=(uuid,controlled=false)=>document=>({uuid,actor:document,object:{controlled}});
+  const copy=(uuid,controlled=false)=>()=>({uuid,actor:{uuid:`Scene.s.Token.${uuid}.Actor.person`},object:{controlled}});
   assert.equal(choose(person([counter("only")])),"only");
   assert.equal(choose(person([counter("a"),counter("b",true)])),"b","the selected counter");
   assert.equal(choose(person([counter("a"),counter("b")])),undefined,"several unselected: the command asks for a choice");
+  assert.equal(choose(person([counter("a",true),counter("b",true)])),undefined,"several selected: the command asks");
+  assert.equal(choose(person([counter("b",true),counter("a",true)])),undefined,"in either order");
   assert.equal(choose(person([])),undefined);
+  assert.equal(choose(person([counter("linked"),copy("unlinked")])),"linked","an unlinked copy isn't this character");
+  assert.equal(choose(person([counter("linked"),copy("unlinked",true)])),"linked","nor is a selected copy");
   assert.equal(choose(person([counter("a"),counter("b")],{uuid:"own"})),"own","an unlinked character's own counter");
 });

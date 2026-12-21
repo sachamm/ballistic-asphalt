@@ -317,11 +317,12 @@ export function registerGameplay() {
   });
 }
 
-// Every counter of this actor, on any scene; the active tokens cover only the
-// viewed one.
+// Every counter that represents this actor itself, on any scene; the active
+// tokens cover only the viewed one, and may include unlinked copies, which
+// are other (synthetic) actors and can't act for this one.
 function actorCounters(actor) {
-  const all=[...(game.scenes?.contents??[]).flatMap(scene=>scene.tokens?.contents?.filter(token=>token.actor?.uuid===actor.uuid)??[]),...actor.getActiveTokens(false,true)];
-  return [...new Map(all.filter(Boolean).map(token=>[token.uuid,token])).values()];
+  const all=[...(game.scenes?.contents??[]).flatMap(scene=>scene.tokens?.contents??[]),...actor.getActiveTokens(false,true)];
+  return [...new Map(all.filter(token=>token?.actor?.uuid===actor.uuid).map(token=>[token.uuid,token])).values()];
 }
 // A request that names no counter acts through the actor's only one, which
 // is then resolved as if it had been named; several are refused.
