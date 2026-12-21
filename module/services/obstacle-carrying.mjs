@@ -410,10 +410,8 @@ async function clearCorrected(actor,guard,entry,pendingOf,what) {
   let note="",cleared=[];
   try{({cleared}=await clearIfUnchanged(actor,{"system.carriedObstacle":value=>value?.id===entry.id,"system.personalOperation":value=>pendingOf(value)},{label:"The character's obstacle record",guard}));}
   catch(error){cleared=error.result?.cleared??[];const left=leftOnCharacter(actor,entry.id,pendingOf);note=` ${error.message.replace(/\.$/,"")}${left?`; ${left}`:""}.`;}
+  // Another obstacle this character holds is reported by settled().
   await settleFields(actor,guard,cleared,before,entry,what);
-  // Another obstacle this character holds and its record doesn't name is reported.
-  const held=carriedEntry(actor,{gm:true});
-  if(held&&held.id!==entry.id&&actor.system.carriedObstacle?.id!==held.id&&!note.includes(held.id))note+=` The character holds ${held.name||"another obstacle"} (${held.id}) but its record doesn't name it; ${repairAdvice(actor,held)}.`;
   return note;
 }
 
@@ -424,7 +422,7 @@ async function settleFields(actor,guard,cleared,before,entry,what) {
   try{await guard.settle();}
   catch(error){
     const changes=Object.fromEntries(cleared.map(path=>[path,true]));
-    const restore={...(changes["system.carriedObstacle"]&&!actor.system.carriedObstacle?.id?{"system.carriedObstacle":replace(before.carried)}:{}),...(changes["system.personalOperation"]&&!actor.system.personalOperation?.kind&&notSuperseded(before.operation,actor)?{"system.personalOperation":replace(before.operation)}:{})};
+    const restore={...(changes["system.carriedObstacle"]&&!actor.system.carriedObstacle?.id&&!holdsOther(actor.uuid,entry.id)?{"system.carriedObstacle":replace(before.carried)}:{}),...(changes["system.personalOperation"]&&!actor.system.personalOperation?.kind&&notSuperseded(before.operation,actor)?{"system.personalOperation":replace(before.operation)}:{})};
     if(JSON.stringify(rawStore()[entry.id]??null)===JSON.stringify(entry)&&Object.keys(restore).length) {
       const still=guardOf(what,()=>(!restore["system.carriedObstacle"]||!actor.system.carriedObstacle?.id)&&(!restore["system.personalOperation"]||!actor.system.personalOperation?.kind&&notSuperseded(before.operation,actor))?null:"the character's record changed");
       const head=error.message.replace(/\.$/,"");
@@ -798,12 +796,19 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null},own) {
 //   carries it, and its record is cleared while still as read here, else
 //   held for the GM. `consumed`: a successful put-down or correction clears
 //   that record itself, so the copy being gone is its outcome;
-// - gone with no copy left: the record is kept and the GM told.
+// - gone with no copy left: the record is kept and the GM told;
+// - and, whatever happened, a stored obstacle this character holds that its
+//   record doesn't name is reported with the repair, never a clear or a
+//   put-down that would move it.
 // Only the primary GM settles; another client's command changed nothing.
 async function settled(actor,entry,what,scene,run,consumed=false) {
   const before=rawStore();let result,failure;
   try{result=await run();}catch(error){failure=error;}
-  const {note="",refuse=false}=primaryGM()?await settleOwnership(actor,before,entry(),what,scene,consumed&&!failure):{};
+  let {note="",refuse=false}=primaryGM()?await settleOwnership(actor,before,entry(),what,scene,consumed&&!failure):{};
+  const held=primaryGM()&&!refuse&&Object.values(rawStore()).find(copy=>copy?.carrier===actor.uuid);
+  const advice=held&&actor.system.carriedObstacle?.id!==held.id&&repairAdvice(actor,held);
+  // Said once, even when the command already advised it.
+  if(advice&&!`${failure?.message??result}${note}`.includes(advice))note+=` The character holds ${held.name||"another obstacle"} (${held.id}) but its record doesn't name it; ${advice}.`;
   if(failure){if(note)failure.message=`${failure.message.replace(/\.?$/,".")}${note}`;throw failure;}
   if(refuse)throw new Error(`${result}${note}`);
   return `${result}${note}`;
@@ -834,10 +839,9 @@ async function settleOwnership(actor,before,entry,what,scene,consumed) {
   if(lost==="")return {note:` The GM's record of ${name} is gone and no copy of it is left, so the character's record was kept; the GM must check which character carries it and recreate the obstacle if it should still exist.`};
   if(!lost)return {};
   try{await clearIfUnchanged(actor,{"system.carriedObstacle":value=>JSON.stringify(value??{})===JSON.stringify(record)},{label:"The character's obstacle record",guard:guardOf(what,()=>holdsOther(actor.uuid,null)?"another obstacle was given to this character":null)});}catch{}
-  // A record left while the character holds another obstacle is repaired to
-  // name that one, never cleared through a put-down that would move it.
-  const left=actor.system.carriedObstacle?.id,held=Object.values(rawStore()).find(copy=>copy?.carrier===actor.uuid);
-  return {note:` ${lost}; this character no longer carries it, ${!left?"so its record was cleared":left!==id?"and its record, changed meanwhile, was kept":held?`but it holds ${held.name||"another obstacle"} (${held.id}), so its record was kept; ${repairAdvice(actor,held)}`:"but its record was not cleared, so the GM must clear it with Put down as GM"}.`};
+  // Kept while another obstacle is held: settled() advises the repair.
+  const left=actor.system.carriedObstacle?.id;
+  return {note:` ${lost}; this character no longer carries it, ${!left?"so its record was cleared":left!==id||holdsOther(actor.uuid,null)?"and its record was kept":"but its record was not cleared, so the GM must clear it with Put down as GM"}.`};
 }
 
 // Clears the mirror and any pending operation under the caller's guard,
@@ -852,9 +856,12 @@ async function clearCarrier(actor,guard,recordId,seen) {
   const operationCleared=document=>!cleared.includes("system.personalOperation")||document.system.personalOperation?.kind!=="obstacleCarry";
   try{({cleared}=await clearIfUnchanged(actor,{"system.carriedObstacle":()=>true,"system.personalOperation":pending},{saved:document=>carriedSaved({})(document)&&operationCleared(document),label:"The character's obstacle record",guard:unchanged}));return "";}
   catch(error){failure=error;cleared=error.result?.cleared??cleared;}
-  if(failure instanceof TransferStopped)return ` ${failure.message.replace(/\.$/,"")}; the character's record was left for the active GM to clear.`;
+  // Advice that clears the record or puts down again is not given while the
+  // character holds another obstacle: settled() advises the repair.
+  const why=failure.message.replace(/\.$/,""),other=holdsOther(actor.uuid,recordId);
+  if(failure instanceof TransferStopped)return ` ${why}${other?"":"; the character's record was left for the active GM to clear"}.`;
   const notes=[];
-  if(!carriedSaved({})(actor))notes.push(`${failure.message.replace(/\.$/,"")}; put it down again to clear the character's record`);
+  if(!carriedSaved({})(actor))notes.push(`${why}${other?"":"; put it down again to clear the character's record"}`);
   if(!operationCleared(actor))notes.push("The character's pending obstacle action was not cleared; it is cancelled when next checked");
   return notes.length?` ${notes.join(". ")}.`:"";
 }
