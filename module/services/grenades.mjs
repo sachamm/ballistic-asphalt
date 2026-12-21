@@ -7,6 +7,7 @@ import {spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
+import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {phaseStamp,hazardTiming,hazardState,cloudDistance,zoneDistance,tirePoint} from "../rules/hazards.mjs";
 import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -54,12 +55,12 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   const placed=grenadePlacement(origin,target),schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose)))throw new Error("A solid object blocks placement into that adjacent square.");
   const clouds=(deps.roadZones?.(scene,pose.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  const vision=personalVision(actor,{night:state.nightCombat}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",origin,target,placed,modifiers,...schedule,status:"flying"};
   await item.update({"system.charges.value":0,"system.ge":0});await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
   const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
-  return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
+  return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
 function occupiedVehicle(actor,state,purpose="throwing a grenade from it") {
   const inSidecar=other=>Boolean(other.system.design?.sidecar&&other.system.sidecar?.attached&&other.system.sidecar?.passengerId===actor.id);
@@ -89,12 +90,12 @@ async function throwFromVehicle(actor,payload,state,user,deps) {
   if(!plan.inRange)throw new Error("Thrown grenades reach at most five inches.");
   const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed:false});
   const clouds=(deps.roadZones?.(scene,shape.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  const vision=personalVision(actor,{night:state.nightCombat});
-  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
+  const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose});
+  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,skill:grenadeSkill(actor.system),maneuver:-(local.maneuver??0)||0,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,type:item.system.grenadeType,fuse,origin,target,placed:false,modifiers,...schedule,status:"flying"};
   await item.update({"system.charges.value":0,"system.ge":0});await actor.update({"system.lastFired":`${state.id}:${state.turn}`});
   state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
-  return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}; landing roll in five phases; ${fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}.`;
+  return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; ${fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}.`;
 }
 const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1});
 // One actor write records the operation and spends the firing action together.
@@ -276,14 +277,14 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(payload.fuse!==undefined&&payload.fuse!==fuse)throw new Error(`The next loaded grenade uses a ${fuse} fuse; load impact-fused rounds explicitly.`);
   const delay=finite(payload.delay??1,"Grenade delay",{min:1,max:5,integer:true});
   const clouds=(roadZones?.(scene,shape.scale,state)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  const vision=personalVision(gunner,{night:state.nightCombat});
+  const vision=personalVision(gunner,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});
   const computer=aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
     range:range<1?4:-Math.floor(range/4),
     skill:vehicleGunnery(gunner.system),
     computer,
     maneuver:-(local.maneuver??0),
-    visibility:personalImpairment(gunner.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),
+    visibility:personalImpairment(gunner.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)
   };
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
@@ -312,5 +313,5 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if(actor.system.initialized&&recalculate)await recalculate();
   state.grenades=[...(state.grenades??[]),grenade];
   await saveEncounter(state);
-  return `${actor.name}, ${weapon.name}: launched ${consumed.round} grenade (to hit ${data.toHit}, landing in five phases; ${fuse==="impact"?"impact fuse":`${delay}-second timer`}).`;
+  return `${actor.name}, ${weapon.name}: launched ${consumed.round} grenade${grenadeLightNote(lit)} (to hit ${data.toHit}, landing in five phases; ${fuse==="impact"?"impact fuse":`${delay}-second timer`}).`;
 }
