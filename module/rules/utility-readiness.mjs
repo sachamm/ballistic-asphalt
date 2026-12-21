@@ -14,16 +14,18 @@ import {installedWorking} from "./equipment.mjs";
 const blocker=(reason,remedy="")=>({reason,remedy});
 
 // Returns null when choosing any feed other than the current one is allowed,
-// or {reason, remedy} for the refusal every other feed would receive.
+// or {reason, remedy, all} for the refusal every other feed would receive;
+// `all` marks refusals that apply to the current feed as well.
 // Selecting the current feed again is always accepted, and a weapon with one
 // feed has no other feed to choose. `weapon` is an item (plain object with
 // `type` and `system`) and `vehicle` its vehicle's system data.
 export function otherFeedBlocker({weapon,vehicle}) {
-  if(vehicle?.destroyed)return blocker("This vehicle is destroyed.");
-  if(weapon?.type!=="weapon")return blocker("Choose an installed weapon.");
+  const every=(reason,remedy="")=>({...blocker(reason,remedy),all:true});
+  if(vehicle?.destroyed)return every("This vehicle is destroyed.");
+  if(weapon?.type!=="weapon")return every("Choose an installed weapon.");
   const data=weapon.system;
-  if(data.durability.value<=0)return blocker("The weapon is destroyed.","Repair or replace it between encounters.");
-  if(data.kind==="laser"||data.disposable)return blocker("This weapon does not support magazine hardware.");
+  if(data.durability.value<=0)return every("The weapon is destroyed.","Repair or replace it between encounters.");
+  if(data.kind==="laser"||data.disposable)return every("This weapon does not support magazine hardware.");
   const feeds=magazineFeeds(data),current=data.selectedMagazine??"";
   // Every feed other than the current one meets the same checks, so the
   // first such feed stands for all of them.
@@ -67,7 +69,7 @@ export function portableExtinguisherBlocker({person,item,state}) {
 export function occupiedEncounterVehicle({person,state,actors=[]}) {
   if(representedOnFoot(person.system,state.participants.includes(person.uuid)))return null;
   const inSidecar=other=>Boolean(other.system.design?.sidecar&&other.system.sidecar?.attached&&other.system.sidecar?.passengerId===person.id);
-  const vehicles=actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&(other.system.crew.some(member=>member.actorId===person.id)||inSidecar(other))&&(!person.system.seatedVehicle||person.system.seatedVehicle===other.uuid));
+  const vehicles=actors.filter(other=>other?.type==="vehicle"&&state.participants.includes(other.uuid)&&(other.system?.crew?.some(member=>member.actorId===person.id)||inSidecar(other))&&(!person.system.seatedVehicle||person.system.seatedVehicle===other.uuid));
   return vehicles.length===1?vehicles[0]:null;
 }
 

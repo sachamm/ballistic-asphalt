@@ -16,9 +16,9 @@ export function feedSelectHelp({sheetId,items=[],vehicle,vehicleUuid,state}) {
   const help={};
   if(!state?.active||!state.participants?.includes(vehicleUuid))return help;
   for(const weapon of items) {
-    if(weapon?.type!=="weapon"||weapon.system.kind==="laser"||weapon.system.disposable)continue;
+    if(weapon?.type!=="weapon"||!weapon.system||weapon.system.kind==="laser"||weapon.system.disposable)continue;
     const id=weapon.id??weapon._id,result=quietly(()=>otherFeedBlocker({weapon,vehicle}));
-    if(result)help[id]={selectUnavailable:sentence(result),selectHelpId:`${sheetId}-feed-select-unavailable-${id}`};
+    if(result)help[id]={selectUnavailable:sentence(result),selectHelpId:`${sheetId}-feed-select-unavailable-${id}`,selectAll:Boolean(result.all)};
   }
   return help;
 }
@@ -57,7 +57,8 @@ export function ignitionHelp({sheetId,person,state,actors=[],user}) {
 // All utility command explanations for one record sheet, under its own key.
 export function utilityCommandHelp({sheetId,document,state,actors=[],user,inspector=true}) {
   if(!state?.active||!document)return EMPTY;
-  if(document.type==="vehicle")return {...EMPTY,feeds:inspector?feedSelectHelp({sheetId,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{}};
-  if(document.type==="driver")return {...EMPTY,extinguishers:extinguisherHelp({sheetId,person:document,items:document.items.contents,state}),ignition:ignitionHelp({sheetId,person:document,state,actors,user})};
+  const items=document.items?.contents??document.items??[];
+  if(document.type==="vehicle")return {...EMPTY,feeds:inspector?feedSelectHelp({sheetId,items,vehicle:document.system,vehicleUuid:document.uuid,state}):{}};
+  if(document.type==="driver")return {...EMPTY,extinguishers:extinguisherHelp({sheetId,person:document,items,state}),ignition:ignitionHelp({sheetId,person:document,state,actors,user})};
   return EMPTY;
 }

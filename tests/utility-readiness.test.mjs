@@ -89,6 +89,8 @@ const extinguisherCases=[
   ["pending boarding action",f=>{f.person.system.boarding={encounter:saved.id,action:"door",at:99};},/pending action/],
   ["pending personal equipment action",f=>{f.person.system.personalOperation={encounter:saved.id,kind:"reload",at:99};},/pending action/],
   ["busy before the firing action",f=>{f.person.system.personalEffects={stunned:2};f.person.system.lastFired=`${saved.id}:${saved.turn}`;},/once the character can act/],
+  ["resting on foot",f=>{f.person.system.pedestrian={pace:"rest",restPhases:0,sprintPhases:10};},/once the character can act/],
+  ["standing up",f=>{f.person.system.pedestrian={pace:"stationary",standingUntil:999};},/once the character can act/],
   ["firing action already used",f=>{f.person.system.lastFired=`${saved.id}:${saved.turn}`;},/Use it next turn/],
   ["empty extinguisher",f=>{f.item.system.charges.value=0;},/Refill it between encounters \(\$20\)/],
   ["destroyed extinguisher",f=>{f.item.system.durability.value=0;},/^$/],
@@ -119,6 +121,8 @@ test("ignition explains only what the occupied vehicle's state refuses, and swit
   assert.match(running.remedy,/Choose Switch off targeted vehicle/);
   await sameRefusal(running,ignite(f,true),"already running",()=>ignitionState(f));
   await ignite(f,false)();
+  assert.equal(ignitionBlocker(ignitionInput(f,false)),null,"switching off again is accepted");
+  await ignite(f,false)();
   assert.equal(ignitionBlocker(ignitionInput(f,true)),null);
   assert.equal(ignitionHelp({sheetId:"sheet",person:f.pilot,state:saved,actors:game.actors,user:gm}),null,"nothing to explain");
   await ignite(f,true)();
@@ -131,6 +135,7 @@ const ignitionCases=[
   ["unconscious driver",f=>{f.pilot.system.health.value=1;},[true,false],/regain consciousness/],
   ["pending door action",f=>{f.pilot.system.boarding={encounter:saved.id,action:"door",at:99};},[true,false],/once that action completes/],
   ["pending personal equipment action",f=>{f.pilot.system.personalOperation={encounter:saved.id,kind:"reload",at:99};},[true,false],/once that action completes/],
+  ["standing up",f=>{f.pilot.system.pedestrian={pace:"stationary",standingUntil:999};},[true,false],/once that action completes/],
   ["moving vehicle",f=>{f.car.system.speed=10;},[true,false],/Bring the vehicle to a stop/],
   ["destroyed vehicle",f=>{f.car.system.destroyed=true;},[true,false],/^$/],
   ["stunned driver",f=>{f.pilot.system.personalEffects={stunned:2};},[true,false],/must not be stunned/],
@@ -154,6 +159,16 @@ test("a seated gunner is told that the driver operates ignition",async()=>{
   }
 });
 
+test("an attached sidecar passenger's cycle is the occupied vehicle, and only its driver operates ignition",async()=>{
+  const f=await ignitionFixture();
+  const rider=driver("Sidecar rider");game.actors.push(rider);rider.system.onFoot=false;
+  f.car.system.design.sidecar=true;f.car.system.sidecar={attached:true,passengerId:rider.id};
+  assert.equal(occupiedEncounterVehicle({person:rider,state:saved,actors:game.actors}),f.car);
+  const explained=ignitionBlocker(ignitionInput(f,false,rider));
+  assert.equal(explained.reason,"The seated driver operates ignition.");
+  await sameRefusal(explained,ignite(f,false,rider),"sidecar passenger",()=>ignitionState(f));
+});
+
 test("the occupied vehicle is found only for a seated occupant of exactly one encounter vehicle",async()=>{
   const f=await ignitionFixture();
   const find=person=>occupiedEncounterVehicle({person,state:saved,actors:game.actors});
@@ -168,7 +183,11 @@ test("the occupied vehicle is found only for a seated occupant of exactly one en
 test("the sheet context keys each refused utility command with a unique help id, only in an encounter",async()=>{
   const f=await feedFixture();
   const feeds=(sheetId="sheet",state=saved)=>feedSelectHelp({sheetId,items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state});
-  assert.deepEqual(feeds(),{[f.weapon.id]:{selectUnavailable:"Install a magazine selector to change a nonempty feed. Empty the current magazine first, or install a magazine selector between encounters.",selectHelpId:`sheet-feed-select-unavailable-${f.weapon.id}`}});
+  assert.deepEqual(feeds(),{[f.weapon.id]:{selectUnavailable:"Install a magazine selector to change a nonempty feed. Empty the current magazine first, or install a magazine selector between encounters.",selectHelpId:`sheet-feed-select-unavailable-${f.weapon.id}`,selectAll:false}});
+  f.weapon.system.durability.value=0;
+  assert.equal(feeds()[f.weapon.id].selectAll,true,"a destroyed weapon refuses every feed, including the current one");
+  await assert.rejects(command("magazine",f.car,{itemId:f.weapon.id,operation:"select",magazineId:""}),/The weapon is destroyed/);
+  f.weapon.system.durability.value=4;
   assert.notEqual(feeds("other")[f.weapon.id].selectHelpId,feeds()[f.weapon.id].selectHelpId,"ids are unique per open sheet");
   assert.deepEqual(feeds("sheet",{...saved,active:false}),{},"no commands between encounters");
   assert.deepEqual(feeds("sheet",{...saved,participants:[]}),{},"not in this encounter");
@@ -201,7 +220,7 @@ test("the record sheet links each unavailable utility command to its visible exp
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/utilityCommandHelp:utilityCommandHelp\(\{sheetId:this\.id,document,state,/);
-  assert.match(template,/\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\}<p id="\{\{help\.selectHelpId\}\}" class="ba-action-unavailable" data-feed-select-unavailable>Select feed for another magazine unavailable now: \{\{help\.selectUnavailable\}\}<\/p>\{\{\/with\}\}\{\{\/if\}\}<button type="button" data-action="magazine" data-operation="select"/);
+  assert.match(template,/\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\}<p id="\{\{help\.selectHelpId\}\}" class="ba-action-unavailable" data-feed-select-unavailable>Select feed\{\{#unless help\.selectAll\}\} for another magazine\{\{\/unless\}\} unavailable now: \{\{help\.selectUnavailable\}\}<\/p>\{\{\/with\}\}\{\{\/if\}\}<button type="button" data-action="magazine" data-operation="select"/);
   assert.match(template,/aria-label="Select feed for \{\{weaponActionLabel\}\}"\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\} aria-describedby="\{\{help\.selectHelpId\}\}"\{\{\/with\}\}\{\{\/if\}\}>Select feed<\/button>/);
   assert.match(template,/<p id="\{\{help\.useHelpId\}\}" class="ba-action-unavailable" data-extinguisher-unavailable>Use extinguisher on target unavailable now: \{\{help\.useUnavailable\}\}<\/p>\{\{\/with\}\}<button type="button" data-action="usePortableExtinguisher" data-item-id="\{\{id\}\}"\{\{#with \(lookup \.\.\/utilityCommandHelp\.extinguishers id\) as \|help\|\}\} aria-describedby="\{\{help\.useHelpId\}\}"\{\{\/with\}\}>Use extinguisher on target<\/button>/);
   for(const [key,action,label] of [["start","startVehicle","Start targeted vehicle"],["stop","stopVehicle","Switch off targeted vehicle"]]) {
