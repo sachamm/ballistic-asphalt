@@ -410,3 +410,41 @@ test("a counter update that throws leaves the use spent and asks the GM to check
   t.update=update;
   await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/already evened out this phase/);
 });
+
+test("a spend that is saved and then throws is refunded, and the counter is not moved",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);let once=true;
+  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(once&&Object.keys(changes).some(key=>key.endsWith("evenedOut"))){once=false;throw new Error("socket lost after save");}return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/record reported an error \(socket lost after save\); it was refunded and the counter was not moved/);
+  a.update=update;assert.equal(t.x,435);assert.equal(a.system.turnState.evenedOut,null);
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("a spend that is saved and then throws, with a refund that fails, is reported as uncertain",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);let calls=0;
+  a.update=async(changes,...rest)=>{calls++;if(calls===1){await update(changes,...rest);throw new Error("socket lost after save");}throw new Error("refund refused");};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/could not be given back\. The outcome is uncertain; the GM checks/);
+  a.update=update;assert.equal(t.x,435);
+});
+
+test("a counter update that is saved and then throws counts as evened out",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update.bind(t);
+  t.update=async(...args)=>{await update(...args);throw new Error("late error");};
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+  t.update=update;
+  assert.match(report,/evened out onto the grid lines .*The counter update reported an error \(late error\) but was saved\./);
+  assert.equal(t.x,425);
+});
+
+test("a landing without a modification time says evening-out is unavailable",async()=>{
+  const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
+  await command("start");a.system.speed=50;
+  const update=t.update.bind(t);
+  t.update=async(...args)=>{const result=await update(...args);delete t._stats.modifiedTime;return result;};
+  const report=await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
+  t.update=update;
+  assert.match(report,/evening-out is not available after this maneuver \(the counter has no modification time\)/);
+  assert.equal(a.system.turnState.maneuverPhase,undefined);
+});

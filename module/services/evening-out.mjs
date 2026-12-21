@@ -82,33 +82,56 @@ function evenOutPlan(actor,token,payload,{state,phase,user,tokenPose,localState,
   return {shape,patch,target,level:levelOf(token),pixelTolerance};
 }
 
+// One rule for every evening-out write: make the write, then decide what
+// happened by reading back, whether or not the call threw. A write can be
+// saved and still reject, or resolve without saving.
+export async function confirmedWrite(write,isSaved) {
+  let error=null;
+  try{await write();}catch(caught){error=caught;}
+  return {saved:Boolean(isSaved()),error};
+}
+
 // The phase's use is the source of truth. It is spent, with a confirmed write,
 // before the counter moves, and refunded only when provably unused: the same
-// checks, repeated after the write with no await before the move, refused it.
+// checks, repeated after the write with no await before the move, refused it,
+// or the spend itself reported an error.
 export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey}) {
   const phase=phaseKey(state);
   const early=evenOutRefusal(localState(actor,state),phase);if(early)throw new Error(early);
   const token=await tokenFor(actor,payload.tokenUuid,user),options={state,phase,user,tokenPose,localState,roadZones};
   evenOutPlan(actor,token,payload,options);
-  const previous=actor.system.turnState?.evenedOut??null;
-  try{await actor.update({"system.turnState.evenedOut":phase});}
-  catch(error){throw new Error(`The evening-out record was not saved (${error.message}); the counter was not moved.`);}
-  if(actor.system.turnState?.evenedOut!==phase)throw new Error("The evening-out record was not saved; the counter was not moved.");
+  const previous=actor.system.turnState?.evenedOut??null,start=tokenPose(token).pose,startLevel=levelOf(token);
+  const spent=()=>actor.system.turnState?.evenedOut===phase;
+  // A guarded refund: only while the record still shows this spend, and only
+  // counted when the read-back shows the earlier value again.
+  const refund=async()=>{
+    if(!spent())return false;
+    const result=await confirmedWrite(()=>actor.update({"system.turnState.evenedOut":previous}),()=>(actor.system.turnState?.evenedOut??null)===previous);
+    if(result.error)console.warn("ballistic-asphalt | evening-out refund reported an error",result.error);
+    return result.saved;
+  };
+  const spend=await confirmedWrite(()=>actor.update({"system.turnState.evenedOut":phase}),spent);
+  if(!spend.saved)throw new Error(`The evening-out record was not saved${spend.error?` (${spend.error.message})`:""}; the counter was not moved.`);
+  if(spend.error) {
+    // Saved, but the write reported an error: nothing has moved, so give it back.
+    const unmoved=samePose(tokenPose(token).pose,start,1e-9)&&levelOf(token)===startLevel;
+    if(unmoved&&await refund())throw new Error(`The evening-out record reported an error (${spend.error.message}); it was refunded and the counter was not moved. Try again.`);
+    throw new Error(`The evening-out record reported an error (${spend.error.message}) after it was saved, and it could not be given back. The outcome is uncertain; the GM checks the counter and this phase's evening-out.`);
+  }
   let plan;
   try{plan=evenOutPlan(actor,token,payload,{...options,spent:true});}
   catch(error) {
-    // Unused: refund it, unless something else has changed the record since.
-    let refunded=false;
-    if(actor.system.turnState?.evenedOut===phase)try{await actor.update({"system.turnState.evenedOut":previous});refunded=(actor.system.turnState?.evenedOut??null)===previous;}catch(refund){console.warn("ballistic-asphalt | evening-out refund not saved",refund);}
+    const refunded=await refund();
     throw new Error(`${error.message} The counter was not moved; this phase's evening-out is ${refunded?"still available":"spent (its refund was not saved)"}.`);
   }
   const {shape,patch,target,level,pixelTolerance}=plan;
-  try{await token.update({x:patch.x,y:patch.y,rotation:target.rotation},{animate:false});}
-  catch(error){throw new Error(`The counter update failed (${error.message}); this phase's evening-out is spent, and the GM checks where the counter stands.`);}
+  const move=await confirmedWrite(()=>token.update({x:patch.x,y:patch.y,rotation:target.rotation},{animate:false}),()=>samePose(tokenPose(token).pose,target,pixelTolerance)&&levelOf(token)===level);
   // Read back what was saved. The use stays spent either way.
   const landed=tokenPose(token).pose,landedLevel=levelOf(token);
-  if(samePose(landed,shape.pose,1e-9)&&landedLevel===level)throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
-  if(!samePose(landed,target,pixelTolerance)||landedLevel!==level)throw new Error(`The counter's update was changed: it was saved at (${landed.x.toFixed(3)}, ${landed.y.toFixed(3)})${landedLevel!==level?" on another scene level":""}, not the checked evened-out position. Its effects there were not checked or resolved; the GM reviews it. This phase's evening-out is spent.`);
+  if(!move.saved) {
+    if(samePose(landed,shape.pose,1e-9)&&landedLevel===level)throw new Error(move.error?`The counter update failed (${move.error.message}); this phase's evening-out is spent, and the GM checks where the counter stands.`:"The counter was not moved (its update was refused); this phase's evening-out is spent.");
+    throw new Error(`The counter's update was changed: it was saved at (${landed.x.toFixed(3)}, ${landed.y.toFixed(3)})${landedLevel!==level?" on another scene level":""}, not the checked evened-out position. Its effects there were not checked or resolved; the GM reviews it. This phase's evening-out is spent.`);
+  }
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
-  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).`;
+  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).${move.error?` The counter update reported an error (${move.error.message}) but was saved.`:""}`;
 }

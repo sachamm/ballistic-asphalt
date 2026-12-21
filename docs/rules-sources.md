@@ -502,7 +502,13 @@ Interpretations for confirmation:
   repeats the same checks against the scene as it now stands, with no await
   before the counter update. If that second check refuses, nothing moved and
   the use is refunded through a guarded write. If the refund cannot be saved,
-  the use stays spent. Once the counter update has been attempted, the use
+  the use stays spent. Every write is judged by reading it back, whether or not
+  the call threw. A spend that is saved but reports an error is refunded
+  (nothing has moved); if that refund cannot be confirmed, the outcome is
+  reported as uncertain for the GM. A counter update that is saved but reports
+  an error counts as done. A landing whose token has no modification time
+  records no eligibility, and the move result says evening-out is unavailable.
+  Once the counter update has been attempted, the use
   stays spent: a refused update leaves it spent, and an update that puts the
   counter anywhere but the checked position or level is reported to the GM for
   review. Moving the counter back to where the maneuver left it never regains
