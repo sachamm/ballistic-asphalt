@@ -62,7 +62,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   vehicle-damage profile or a point-blank hit on a stationary vehicle).
 - [x] Apply searchlight tracking and blinding to area sweeps, tripods and melee,
   and +D3 to a blinded driver's maneuvers.
-- [ ] Apply searchlight tracking and blinding to grenades.
+- [x] Apply searchlight tracking and blinding to grenades: no night penalty at a
+  point on a tracked counter, and −10 for a thrower or launcher in a blinded vehicle.
 - [x] Add portable shop cases ($1,000, 75 lb, one space, 2 DP; at most four) and
   require a working case for the +1 field tool, with a per-attempt part search.
 - [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with
@@ -108,10 +109,13 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   sourced rules, deterministic checks and scene controls.
 - [x] Add two-stage bootlegger reversals and T-stops with saved turn-start speed,
   diagram-based geometry, tire wear, control/crash modifiers and persistent continuation.
+- [x] Add D0 evening-out onto the quarter-inch grid after a maneuver (Classic p. 14).
 - [x] Correct controlled-skid firing and next-phase deceleration timing; retain
   unfinished skid distance across fractional moves and defer wear until completion.
 - [x] Start crash firing penalties immediately, schedule crash movement for the
   next phase, preserve worse subsequent crashes and check grounded slide contact.
+- [x] Send every crash along its direction of travel (Crash Table 1, p. 17), so a
+  reversing vehicle crashes backwards from hazards, maneuvers, jumps and hits too.
 - [x] Persist GM-set per-vehicle road conditions, apply weather/gravel/banked-turn
   difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
 - [x] Check ordinary car off-road wear at turn beginnings, honor equipment
@@ -120,7 +124,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
-  cap and ditch falls are done. Drowning out, pedestrian rubble movement and
+  cap, ditch falls and pedestrian rubble movement are done. Drowning out and
   a Region configuration UI remain under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,

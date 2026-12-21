@@ -4,6 +4,7 @@ import {attackModifiers,effectiveTargetSpeed,headingsApproaching} from "../rules
 import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
 import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
+import {pointInPolygon} from "../rules/terrain.mjs";
 import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
 import {pedestrianSpeed,pedestrianTarget} from "../rules/pedestrians.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -32,6 +33,29 @@ export function searchlightConditions(state,{night=0,targetActorUuid="",firerVeh
   if(state.nightCombat!==true)return {night,blinded:0,tracked:false};
   const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
   return {...searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic}),tracked:effects.tracked};
+}
+
+// Read-side visibility for a grenade, which is aimed at a point (Classic p. 35),
+// not at an object. The grenade attacks a tracked object when the aimed point
+// lies on that object's counter (an interpretation), so the night entry is
+// removed as for any other attack on it. The thrower or gunner takes the
+// blinded -10 when its own vehicle's occupants are blinded this turn.
+export function grenadeSearchlight(state,{scene,point,night=0,firerVehicleUuid="",tokenPose}={}) {
+  if(state?.nightCombat!==true)return {night,blinded:0,tracked:false};
+  const lights=encounterLights(state),turn=turnOf(state);
+  const tracked=(scene?.tokens?.contents??[]).some(token=>{
+    const uuid=token.actor?.uuid;
+    if(!uuid||!searchlightEffects(lights,{turn,targetActorUuid:uuid}).tracked)return false;
+    const shape=tokenPose(token);
+    return pointInPolygon(point,counterCorners(shape.pose,shape.length,shape.width));
+  });
+  const blinded=searchlightEffects(lights,{turn,firerVehicleUuid}).blinded;
+  return {...searchlightVisibility({night,tracked,blinded}),tracked};
+}
+
+// Report text for a grenade's searchlight adjustments.
+export function grenadeLightNote(lit) {
+  return `${lit.tracked?" (searchlight-tracked target: no night penalty)":""}${lit.blinded?` (blinded by searchlight ${lit.blinded})`:""}`;
 }
 
 // Read-side: are this vehicle's occupants, its driver included, blinded by a
