@@ -68,10 +68,12 @@ export function recordedMissing(saved,marker,label) {
 // After a write: null when confirmed, else why it was not. A changed value
 // confirms itself; a hit that changes nothing is confirmed only by its whole
 // saved marker, so a cancelled write is never taken as applied.
-export function unconfirmedWrite(document,saved,marker) {
+// changed: another value the same write set and that was read back (a turret
+// hit's fire effect), which confirms the write like a changed field.
+export function unconfirmedWrite(document,saved,marker,changed=false) {
   const missing=missingFields(saved,marker.from,marker.to);
   if(!missing||missing.length)return `saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`;
-  return changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
+  return changed||changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
 }
 
 // The update entry for a marker. It replaces the whole flag, so no field of an
