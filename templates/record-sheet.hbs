@@ -143,6 +143,7 @@
 {{#unless ../encounterActive}}{{#each linkChoices}}<label><input type="checkbox" value="{{value}}" data-link-member data-input="link_{{../id}}_{{value}}" {{#if checked}}checked{{/if}}> {{label}}</label>{{/each}}<button type="button" data-action="configureLink" data-item-id="{{id}}" aria-label="Save link members: {{linkActionLabel}}">Save link members</button>{{/unless}}
 </fieldset>{{/if}}
 {{#if linkIssue}}<p class="ba-link-issue">{{linkIssue}}</p>{{/if}}
+{{#each linkAimNotes}}<p class="ba-link-issue">{{this}}</p>{{/each}}
 {{#if deploymentLink}}<div class="ba-linked-deployment">
 <div id="{{deploymentHelpId}}" data-deployment-link-help>
 <p>One selected crew firing action starts all listed mechanisms together. Raising or lowering takes one second (five phases). Each keeps its current position while waiting and completes separately; an unavailable member may cancel its own movement.</p>
