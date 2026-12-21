@@ -335,7 +335,7 @@ async function processZones(actor,token,path,state) {
     const direct=firstContact(samples,touches(0)),adjacent=!direct&&proximity>0?firstContact(samples,touches(proximity)):null;
     return {zone,mine,proximity,noop,contact:direct??adjacent,adjacent:Boolean(adjacent)};
   });
-  const events=orderZoneEvents([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index}))]);
+  const events=orderZoneEvents([...terrain.candidates.map((candidate,order)=>({terrain:candidate,index:candidate.index,order})),...fields.map((field,order)=>({field,index:field.contact?.index,order})).filter(event=>event.field.contact&&!event.field.noop)]);
   let halted=null,stopPose=null,lostControl=false;
   const onLoss=()=>{lostControl=true;},reentryNotes=[];
   // Control is resolved where each event happened: oil at that pose and its heading.
@@ -368,7 +368,7 @@ async function processZones(actor,token,path,state) {
   const end=stopPose??path.at(-1);
   for(const field of fields) {
     if(field.ignored||field.skipped||field.consumed)continue;
-    const {zone,mine,proximity}=field,data=field.data??zone.data;
+    const {zone,mine,proximity}=field,data=zone.data;
     const current=mine?actor.system.tires.some(tire=>!tire.missing&&zoneContact([tirePoint(end,tire.corner,geometry.length,geometry.width)],0,0,zone,proximity)):zoneContact([end],geometry.length,geometry.width,zone,proximity);
     const checked=data.checked??[],contacts={...(field.contacts??data.contacts??{})};
     const next=checked.filter(uuid=>uuid!==actor.uuid);if(current)next.push(actor.uuid);
@@ -380,14 +380,14 @@ async function processZones(actor,token,path,state) {
 
 // Path order for zone events. Positions closer than ZONE_TIE samples (0.0002 in,
 // inside both contact searches' precision) are ties: chained into one group,
-// where terrain resolves before road fields and each kind keeps its order.
+// where terrain resolves before road fields and each kind keeps scene order.
 const ZONE_TIE=0.004;
 function orderZoneEvents(events) {
   const sorted=[...events].sort((first,second)=>first.index-second.index),ordered=[];
   for(let start=0;start<sorted.length;) {
     let end=start+1;
     while(end<sorted.length&&sorted[end].index-sorted[end-1].index<=ZONE_TIE)end++;
-    ordered.push(...sorted.slice(start,end).sort((first,second)=>(first.terrain?0:1)-(second.terrain?0:1)));
+    ordered.push(...sorted.slice(start,end).sort((first,second)=>(first.terrain?0:1)-(second.terrain?0:1)||first.order-second.order));
     start=end;
   }
   return ordered;

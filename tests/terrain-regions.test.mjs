@@ -501,6 +501,20 @@ test("chronology: debris beyond a loss of control neither hides an earlier re-en
   assert.doesNotMatch(settled,/started on was left and re-entered/);
 });
 
+test("chronology: debris after a stop is not listed once debris has already hit this phase (pre-review)",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,470,30,10)]);
+  terrainRegion("Heap",{kind:"rubble"},[rect(160,440,30,10)]);
+  terrainRegion("Litter",{kind:"debris"},[rect(160,420,30,10)]);
+  const report=await move(1);
+  assert.match(report,/Car, Scrap \(debris\): D1 hazard/);
+  assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.doesNotMatch(report,/Litter/);
+  const later=terrainEventResolver({speed:10,debrisTriggeredThisPhase:true});
+  const contact={id:"litter",kind:"debris",region:{name:"Litter"},startedInside:false};
+  assert.equal(later.next({contact,index:2,pose:{x:0,y:0,rotation:0},first:true},"Heap"),null);
+});
+
 test("chronology: a Region re-entered after a loss of control is noted once",()=>{
   const resolver=terrainEventResolver({speed:30});
   const contact={id:"hole",kind:"obstacle",region:{name:"Hole"},startedInside:false};

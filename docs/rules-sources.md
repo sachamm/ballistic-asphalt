@@ -112,7 +112,8 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 - **Repeat entries:** later entries into an obstacle are reported, and debris
   stays once per phase. An earlier note about re-entering debris the vehicle
   started on is withdrawn only when a later debris hit is actually resolved.
-  After a stop, each Region is listed once. A road field the vehicle already
+  After a stop, each Region is listed once, and debris that can no longer hit
+  this phase is not listed. A road field the vehicle already
   occupied is not an event, unless burning oil is due to burn again.
 
 Hazards use the ordinary control workflow, so road conditions still modify them

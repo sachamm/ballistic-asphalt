@@ -132,12 +132,14 @@ const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall
 export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
   let debrisTriggered=false;
-  const hitDebris=new Set(),noted=new Set();
+  const noted=new Set();
   return {
     get debrisTriggered(){return debrisTriggered;},
     next(candidate,halted=null) {
       const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
       if(halted) {
+        // Debris already hit this phase cannot hit again: nothing for the GM to apply.
+        if(kind==="debris"&&(debrisTriggeredThisPhase||debrisTriggered))return null;
         if(noted.has(`after:${id}`))return null;
         noted.add(`after:${id}`);
         return {id,name,kind,index,pose,afterStop:true,halts:false,debrisHit:false,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]};
@@ -145,7 +147,7 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       const own=[];let hitsDebris=false;
       if(kind==="debris") {
         if(first&&!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
-        else if(!first&&contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered&&!hitDebris.has(id))own.push({type:"note",id,name,kind,code:"debris-reentry"});
+        else if(!first&&contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered)own.push({type:"note",id,name,kind,code:"debris-reentry"});
       } else if(kind==="obstacle") {
         if(first)own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
         else own.push({type:"note",id,name,kind,code:"obstacle-reentry"});
@@ -170,7 +172,7 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       const notes=own.filter(step=>step.type==="note"&&["debris-reentry","obstacle-reentry","reentry"].includes(step.code));
       if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))return null;
       for(const note of notes)noted.add(`${note.code}:${id}`);
-      if(hitsDebris){debrisTriggered=true;hitDebris.add(id);}
+      if(hitsDebris)debrisTriggered=true;
       return {id,name,kind,index,pose,afterStop:false,halts:own.some(step=>HALTS.has(step.code)),debrisHit:hitsDebris,steps:own};
     }
   };
