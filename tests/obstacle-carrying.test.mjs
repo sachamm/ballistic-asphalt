@@ -2034,11 +2034,12 @@ test("an adoption rollback does not restore a copied mirror over the recipient's
 });
 
 test("a correction reports another obstacle the character holds that its record doesn't name",async()=>{
-  for(const when of ["before","during"]){
-    const {copy,id}=await orphanedPlacement(),barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:{}},update=copy.update.bind(copy);
-    if(when==="before")await saveStore({...carriedStore(),barrel});
+  // With its source Region back, no repair is offered, so none is advised.
+  for(const when of ["before","during","source back"]){
+    const {copy,id}=await orphanedPlacement(),barrel={id:"barrel",name:"Barrel",carrier:copy.uuid,region:{},from:when==="source back"?{scene:scene.id,region:crate().id}:{}},update=copy.update.bind(copy);
+    if(when!=="during")await saveStore({...carriedStore(),barrel});
     else copy.update=async changes=>{const result=await update(changes);copy.update=update;await saveStore({...carriedStore(),barrel});return result;};
-    try{assert.match(await command("reconcileObstaclePutDown",copy,{entryId:id}),/finished.* The character holds Barrel \(barrel\) but its record doesn't name it; repair the record with adoptCarriedObstacle for barrel\.$/,when);}finally{copy.update=update;}
+    try{assert.match(await command("reconcileObstaclePutDown",copy,{entryId:id}),new RegExp(`finished.* The character holds Barrel \\(barrel\\) but its record doesn't name it; ${when==="source back"?"the GM must check it, as no repair is offered because its source Region is back":"repair the record with adoptCarriedObstacle for barrel"}\\.$`),when);}finally{copy.update=update;}
     assert.deepEqual(carriedStore().barrel,barrel);resetGameplay();
   }
 });
@@ -2071,13 +2072,15 @@ test("a rollback never puts back an obstacle another character picked up meanwhi
   }
 });
 
-test("a failed adoption whose store rollback loses the stored copy says so",async()=>{
-  const {p,obstacle}=await removedCrate(),update=p.update.bind(p),set=game.settings.set;let saves=0;
-  await saveStore({"x.b":goneCopy("x.b","Crate",obstacle.id)});
-  p.update=async()=>{throw new Error("refused");};
-  game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&++saves===2)delete value["x.b"];return set(scope,key,value);};
-  try{await assert.rejects(adopting(p,"x.b"),/; the stored copy is gone \(.+\), so the GM must check it and recreate Crate if it should still exist\.$/);}finally{p.update=update;game.settings.set=set;}
-  assert.equal(carriedStore()["x.b"],undefined);
+test("a failed adoption whose stored copy is lost, in its rollback or meanwhile, says so",async()=>{
+  for(const when of ["rollback","update"]){
+    const {p,obstacle}=await removedCrate(),update=p.update.bind(p),set=game.settings.set;let saves=0;
+    await saveStore({"x.b":goneCopy("x.b","Crate",obstacle.id)});
+    p.update=async()=>{if(when==="update"){const store=carriedStore();delete store["x.b"];await saveStore(store);}throw new Error("refused");};
+    if(when==="rollback")game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&++saves===2)delete value["x.b"];return set(scope,key,value);};
+    try{await assert.rejects(adopting(p,"x.b"),/; the stored copy is gone \(.+\), so the GM must check it and recreate Crate if it should still exist\.$/,when);}finally{p.update=update;game.settings.set=set;}
+    assert.equal(carriedStore()["x.b"],undefined);resetGameplay();
+  }
 });
 
 test("a rollback puts an obstacle back without a carrier who now holds another",async()=>{
