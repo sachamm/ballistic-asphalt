@@ -3010,8 +3010,9 @@ commands, tested through the real command path in
   invalid obstacle data, or a setting the copy can't keep, refuses the
   pick-up rather than being stripped.
 - A placed Region is compared with the copy field by field: to a pixel for
-  coordinates and sizes, exactly for anchors and rotation, ignoring field
-  order and inert native defaults. It may gain no active movement restriction
+  coordinates and sizes (a polygon's bounding box included), exactly for
+  anchors and rotation, ignoring field order and inert native defaults. A
+  copy that omits locking or visibility can't gain them. It may gain no active movement restriction
   the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
   attachment, other flags), and keeps the copy's display, restriction,
   elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
@@ -3067,8 +3068,9 @@ Interpretations for confirmation:
   of the carrier's square (for a rectangle, its centre), keeping its saved
   shape and tabletop size. A concave shape therefore always lands partly
   under the carrier. A shape that would collapse at the new scene's scale
-  (a side under one pixel, an outline that touches itself, or rounding that
-  leaves the drop point outside it) is refused.
+  (a side or edge under one pixel before rounding, an outline that touches
+  itself, or a drop point that isn't strictly inside the rounded shape) is
+  refused.
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).

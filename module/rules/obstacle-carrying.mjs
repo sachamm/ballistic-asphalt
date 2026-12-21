@@ -100,13 +100,20 @@ export function shapesCenteredAt(shapes,center,factor=1) {
     const scaledWidth=finite(shape.width,"Rectangle width",{min:Number.EPSILON})*factor,scaledHeight=finite(shape.height,"Rectangle height",{min:Number.EPSILON})*factor;
     const width=Math.round(scaledWidth),height=Math.round(scaledHeight);
     if(scaledWidth<1||scaledHeight<1)throw new RangeError("The obstacle would be too small to place at this scene's scale.");
-    return [{type:"rectangle",x:Math.round(outline[0].x+dx),y:Math.round(outline[0].y+dy),width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
+    const x=Math.round(outline[0].x+dx),y=Math.round(outline[0].y+dy);
+    // The drop point must be strictly inside, not on an edge.
+    if(!(x<center.x&&center.x<x+width&&y<center.y&&center.y<y+height))throw new RangeError(OFF_SQUARE);
+    return [{type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
   }
+  // Every scaled edge must be at least a pixel long before rounding.
+  // Lengths come from the unscaled differences, so the result doesn't depend on where the shape sat.
+  const raw=shapeOutline(shape);
+  if(raw.some((point,index)=>{const next=raw[(index+1)%raw.length];return Math.hypot(next.x-point.x,next.y-point.y)*factor<1-1e-9;}))throw new RangeError("The obstacle would be too small to place at this scene's scale.");
   const points=outline.map(point=>({x:Math.round(point.x+dx),y:Math.round(point.y+dy)}));
   if(!simplePolygon(points))throw new RangeError("The obstacle's outline would collapse at this scene's scale.");
   interiorPoint(points);
   // Rounding must not leave the drop point outside the outline.
-  if(!insidePolygon(center,points))throw new RangeError("The obstacle can't be placed over the carrier's square at this scene's scale.");
+  if(!insidePolygon(center,points))throw new RangeError(OFF_SQUARE);
   return [{type:"polygon",points:points.flatMap(point=>[point.x,point.y]),gridBased:false,hole:false}];
 }
 
@@ -119,6 +126,12 @@ export function shapesCenteredAt(shapes,center,factor=1) {
 // independent rounding of both placements.
 const inertShapeValue=value=>value==null||value===false||value===0||value==="";
 const shapeOrigin=shape=>shape.type==="rectangle"?{x:shape.x,y:shape.y}:{x:shape.points?.[0],y:shape.points?.[1]};
+const extent=points=>{const xs=points.filter((_,index)=>index%2===0),ys=points.filter((_,index)=>index%2===1);return {width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)};};
+function sameExtent(have,want) {
+  if(!Array.isArray(have)||!Array.isArray(want))return false;
+  const a=extent(have),b=extent(want);
+  return Math.abs(a.width-b.width)<=1&&Math.abs(a.height-b.height)<=1;
+}
 export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
   if(!Array.isArray(actual)||!Array.isArray(expected)||actual.length!==expected.length)return false;
   // Translating the origin adds rounding to coordinates only, not to sizes.
@@ -138,7 +151,10 @@ export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
       else if(typeof value==="number"){if(got!==value)return false;}
       else if(got!==value)return false;
     }
-    return Object.keys(have).every(key=>key in want||inertShapeValue(have[key]));
+    // A polygon keeps its size too: its bounding box to a pixel, whatever
+    // the tolerance on each point.
+    if(want.type==="polygon"&&!sameExtent(have.points,want.points))return false;
+    return Object.keys(have).every(key=>Object.hasOwn(want,key)||inertShapeValue(have[key]));
   });
 }
 
@@ -151,7 +167,7 @@ export function sameSettings(have,want) {
   if(have==null&&inertValue(want))return true;
   if(!have||typeof have!=="object"||Array.isArray(have)!==Array.isArray(want))return false;
   if(Array.isArray(want))return have.length===want.length&&want.every((item,index)=>sameSettings(have[index],item));
-  return Object.entries(want).every(([key,value])=>sameSettings(have[key],value))&&Object.keys(have).every(key=>key in want||inertValue(have[key]));
+  return Object.entries(want).every(([key,value])=>sameSettings(have[key],value))&&Object.keys(have).every(key=>Object.hasOwn(want,key)||inertValue(have[key]));
 }
 // Elevation settings compared exactly: bounds (null is open, zero is not),
 // whether the top is inclusive, and no other fields.
@@ -194,6 +210,10 @@ export function placedConfigMatches(persisted,expected,{placed=true}={}) {
   if(carriedRegionLoss(persisted))return false;
   // Exact placement: the same bounds (zero is not an open bound) and levels.
   if(placed&&!(sameElevation(persisted?.elevation,expected.elevation)&&sameLevels(persisted?.levels,expected.levels)))return false;
+  // Settings the copy omits must stay at their native defaults: not locked,
+  // and visible as the Region layer shows it (0).
+  if(expected.locked===undefined&&persisted?.locked===true)return false;
+  if(expected.visibility===undefined&&(persisted?.visibility??0)!==0)return false;
   // A copy without restriction settings must not gain an active restriction.
   if(expected.restriction===undefined&&persisted?.restriction?.enabled===true)return false;
   if(!placed&&!placedFloorsMatch(persisted,expected))return false;
@@ -210,8 +230,11 @@ function segmentsTouch(a,b,c,d) {
   if(o1!==o2&&o3!==o4)return true;
   return (o1===0&&onSegment(a,b,c))||(o2===0&&onSegment(a,b,d))||(o3===0&&onSegment(c,d,a))||(o4===0&&onSegment(c,d,b));
 }
-// Whether a point lies strictly inside a simple outline (even-odd rule).
+const OFF_SQUARE="The obstacle can't be placed over the carrier's square at this scene's scale.";
+// Whether a point lies strictly inside a simple outline (even-odd rule); a
+// point on an edge is not inside.
 function insidePolygon(point,points) {
+  for(let index=0;index<points.length;index++){const a=points[index],b=points[(index+1)%points.length];if(orientation(a,b,point)===0&&onSegment(a,b,point))return false;}
   let inside=false;
   for(let index=0,previous=points.length-1;index<points.length;previous=index++) {
     const a=points[index],b=points[previous];
@@ -292,7 +315,7 @@ const LOSS={behaviors:"Region behaviors",attachment:"a token attachment",_shapeC
 export function carriedRegionLoss(source) {
   if(!source||typeof source!=="object")return "the Region data is missing";
   for(const [key,value] of Object.entries(source)) {
-    if(key in INERT_KEYS){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
+    if(Object.hasOwn(INERT_KEYS,key)){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
     if(!KEPT_KEYS.has(key))return `it has Region settings ("${key}") that carrying can't keep`;
   }
   const flags=source.flags??{},own=flags["ballistic-asphalt"]??{};
