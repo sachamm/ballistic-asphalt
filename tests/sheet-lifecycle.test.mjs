@@ -610,12 +610,12 @@ test("a source choice entered during delayed base rendering survives the normal 
   const {sheet,b,select}=sourceFixture();let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));release();await rendering;assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(select.value,b.document.uuid);
 }));
 test("source hooks bind once, coalesce refreshes and detach after closing",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,12,"11 source hooks and one driver refresh");
+  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");
   let before=refreshes;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));assert.equal(refreshes,before+1);before=refreshes;const callbacks=[...hooks.values()].map(h=>h.callback);callbacks.slice(0,4).forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before+1);
   sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._sourceChoice,undefined);before=refreshes;callbacks.forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before);
 }));
 test("a failed close restores source hooks and preserves the explicit choice",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,12,"11 source hooks and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
+  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
 }));
 for(const unsupported of [false,true])test(`${unsupported?"unsupported":"observer"} source selection remains disabled after base rendering`,()=>withSourceEnvironment(async()=>{
   const {sheet,select,status,a,b}=sourceFixture();if(unsupported)sheet._rulesSupported=false;else sheet.isEditable=false;
@@ -1027,4 +1027,145 @@ test("the collision control maps sideswipe direction and the rammer confirmation
       assert.equal(typeof calls[0][1].opposite==="boolean",direction==="same"||direction==="opposite");
     }
   } finally {game.user=previousUser;}
+});
+
+test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
+  const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  for(const [values,expected]of [
+    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto",obstacleDm:"2/3"},{regionId:"r1",type:"head-on",side:"auto",obstacleDm:"2/3"}],
+    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left",obstacleDm:""},{regionId:"r1",type:"sideswipe",side:"left",obstacleDm:undefined}]
+  ]) {
+    const sheet=new BallisticActorSheet(),calls=[];
+    sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in values?{value:values[key]}:null;}};
+    sheet._command=(...args)=>calls.push(args);
+    sheet.constructor.DEFAULT_OPTIONS.actions.obstacleCollision.call(sheet);
+    assert.deepEqual(calls,[["obstacleCollision",expected]]);
+  }
+  const sheet=new BallisticActorSheet();sheet.id="sheet";
+  const scene={regions:{contents:[]}},counter={parent:scene,toObject:()=>({elevation:0})};
+  sheet.document={system:{speed:0},items:{contents:[]}};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._tokenUuid=()=>undefined;
+    assert.match(sheet._fixedObstacleView().status,/Choose your counter on this scene/);
+    sheet._tokenUuid=()=>"Scene.s.Token.t";
+    let view=sheet._fixedObstacleView();
+    assert.deepEqual([view.available,view.options,view.status],[false,[],NO_FIXED_OBSTACLE],"the command's exact refusal");
+    assert.deepEqual(view.notes,[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
+    const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+    scene.regions.contents.push(region);sheet.document.system.speed=30;
+    view=sheet._fixedObstacleView();
+    assert.deepEqual([view.available,view.options,view.notes.length],[true,[{value:"r1",label:"Tree (20 DP)"}],2]);
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("choosing a source counter refreshes the fixed-obstacle controls without a render",async()=>{
+  const {NO_FIXED_OBSTACLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
+  let listener;
+  const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
+  let obstacleChange;const obstacle=node({addEventListener:(type,handler)=>{if(type==="change")obstacleChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node(),dmSelect=node();
+  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:selector==='[data-input="obstacleDm"]'?dmSelect:null});
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
+  sheet.element={querySelector:selector=>selector==="[data-scene-source]"?source:selector==="[data-scene-source-status]"?sourceStatus:selector==="[data-obstacle-group]"?group:selector==='[data-obstacle-group] [data-input="obstacleRegion"]'?obstacle:null};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
+  let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map([["obstacleRegion","r1"]]);
+  sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
+  sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._bindSceneSources({});
+    assert.equal(button.disabled,true,"no unique source counter yet");assert.match(status.textContent,/Choose your counter/);
+    chosen="Scene.s.Token.t";source.value=chosen;
+    listener();
+    assert.equal(button.disabled,false);assert.equal(obstacle.disabled,false);
+    assert.deepEqual(obstacle.children.map(option=>[option.value,option.textContent]),[["","Choose an obstacle"],["r1","Tree (20 DP)"]]);
+    assert.equal(obstacle.value,"","no obstacle is chosen for the GM");
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
+    // A chosen obstacle that disappears is not replaced by another one.
+    obstacle.value="r1";obstacleChange();dmSelect.value="3";
+    obstacle.value="";obstacleChange();assert.equal(dmSelect.value,"","switching obstacles clears the obstacle DM");
+    dmSelect.value="3";obstacle.value="r1";obstacleChange();assert.equal(dmSelect.value,"");assert.equal(sheet._controlValues.get("obstacleDm"),"");
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","choosing an obstacle updates the status");
+    const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
+    counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
+    assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
+    assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
+    obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
+    // The same Region id on another scene is another obstacle: the choice and DM clear.
+    dmSelect.value="3";const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
+    counter.parent=otherScene;sheet._refreshFixedObstacles();
+    assert.equal(obstacle.value,"");assert.equal(dmSelect.value,"");
+    counter.parent=home;obstacle.value="r2";obstacleChange();
+    // An emptied list resets the warning before a new obstacle appears, and
+    // focus on the now-disabled select moves to the explaining status.
+    // A browser blurs a control as it is disabled; the stub does the same.
+    status.focus=function(){dom.activeElement=this;};dom.activeElement=obstacle;
+    let disabled=false;Object.defineProperty(obstacle,"disabled",{get:()=>disabled,set:value=>{disabled=value;if(value&&dom.activeElement===obstacle)dom.activeElement=null;},configurable:true});
+    counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();assert.equal(button.disabled,true);
+    assert.equal(dom.activeElement,status);assert.equal(status.textContent,NO_FIXED_OBSTACLE);
+    assert.equal(sheet._controlValues.get("obstacleRegion"),"","the cached choice is cleared");
+    counter.parent.regions.contents.push({...region,id:"r3"});sheet._refreshFixedObstacles();
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("choosing a source counter refreshes the ditch-fall controls without a render, and the command sends the chosen ditch",async()=>{
+  const {NO_DITCH}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
+  let listener,ditchChange;
+  const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
+  const ditch=node({addEventListener:(type,handler)=>{if(type==="change")ditchChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_DITCH}),help=node();
+  const group=node({querySelector:selector=>({'[data-input="ditchRegion"]':ditch,'[data-action="ditchFall"]':button,"[data-ditch-status]":status,"[data-ditch-help]":help})[selector]??null});
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
+  sheet.element={querySelector:selector=>({"[data-scene-source]":source,"[data-scene-source-status]":sourceStatus,"[data-ditch-group]":group,'[data-ditch-group] [data-input="ditchRegion"]':ditch})[selector]??null};
+  const shape={type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const trench={id:"d1",name:"Trench",toObject:()=>({name:"Trench",shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"ditch",widthFeet:3}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[trench]}},toObject:()=>({elevation:0})};
+  sheet.document={uuid:"Actor.a",system:{speed:10},items:{contents:[]}};
+  let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map();
+  sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
+  sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._bindSceneSources({});
+    assert.equal(button.disabled,true,"no unique source counter yet");assert.match(status.textContent,/Choose your counter on this scene to list its ditches/);
+    chosen="Scene.home.Token.t";source.value=chosen;listener();
+    assert.equal(button.disabled,false);assert.equal(ditch.disabled,false);
+    assert.deepEqual(ditch.children.map(option=>[option.value,option.textContent]),[["","Choose a ditch"],["d1","Trench (3 ft)"]]);
+    assert.equal(status.textContent,"1 ditch on this counter's scene and level. Choose a ditch Region on this counter's scene and level.");
+    ditch.value="d1";ditchChange();assert.equal(status.textContent,"1 ditch on this counter's scene and level.");
+    const calls=[];sheet._command=(...args)=>calls.push(args);
+    const element=sheet.element;sheet.element={querySelector:selector=>selector==='[data-input="ditchRegion"]'?ditch:element.querySelector(selector)};
+    sheet.constructor.DEFAULT_OPTIONS.actions.ditchFall.call(sheet);
+    assert.deepEqual(calls,[["ditchFall",{regionId:"d1"}]]);sheet.element=element;
+    // A chosen ditch that disappears is not replaced, and the list empties to the refusal.
+    counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();
+    assert.equal(ditch.value,"");assert.equal(button.disabled,true);assert.equal(status.textContent,NO_DITCH);
+    assert.equal(sheet._controlValues.get("ditchRegion"),"");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("a full render keeps a valid obstacle choice and its DM",async()=>{
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},addEventListener(){},focus(){},...extra});
+  const shape={type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
+  sheet._tokenUuid=()=>"Scene.home.Token.t";sheet._controlValues=new Map();
+  const mount=()=>{const parts={obstacle:node(),dm:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-input="obstacleDm"]':parts.dm,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    let parts=mount();sheet._refreshFixedObstacles();
+    parts.obstacle.value="r1";sheet._controlValues.set("obstacleRegion","r1");sheet._refreshFixedObstacles();
+    parts.dm.value="2";sheet._controlValues.set("obstacleDm","2");
+    // The sheet replaces its DOM; the new controls come up on their defaults.
+    parts=mount();parts.dm.value="2";sheet._refreshFixedObstacles();
+    assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
+  } finally {foundry.utils.fromUuidSync=previous;}
 });

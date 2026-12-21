@@ -75,6 +75,11 @@ export const contactKey = (a, b) => [a, b].sort().join("|");
 // "applying" is saved before a collision's first effect and becomes "applied"
 // only after every effect has been saved, or at a later phase end.
 export const CONTACT_STATUSES = ["applying", "applied"];
+// A vehicle touching a fixed-obstacle Region (Classic p. 22) shares the list.
+// Its second actor and token entry is the Region reference, and `region`
+// is the Region id on the record's scene.
+export const FIXED_OBSTACLE_CONTACT = "fixedObstacle";
+export const regionReference = (sceneId, regionId) => `Scene.${sceneId}.Region.${regionId}`;
 
 /** Validate the saved list. A malformed record stops mutation for GM review. */
 export function readContacts(records) {
@@ -87,7 +92,11 @@ export function readContacts(records) {
       && Array.isArray(record.tokens) && record.tokens.length === 2 && record.tokens.every(value => typeof value === "string")
       && record.key === contactKey(...record.actors)
       && Number.isInteger(record.turn) && Number.isInteger(record.phase)
-      && CONTACT_STATUSES.includes(record.status);
+      && CONTACT_STATUSES.includes(record.status)
+      && (record.operation === undefined || (typeof record.operation === "string" && record.operation.length > 0))
+      && (record.kind === undefined ? record.region === undefined : (record.kind === FIXED_OBSTACLE_CONTACT && typeof record.region === "string" && record.region.length > 0
+        && typeof record.scene === "string" && record.scene.length > 0
+        && record.actors[1] === record.tokens[1] && record.actors[1] === regionReference(record.scene, record.region)));
     if (!valid) throw new Error("Invalid saved collision contact record; GM review is required.");
     if (keys.has(record.key)) throw new Error("Duplicate saved collision contact record; GM review is required.");
     keys.add(record.key);
@@ -119,9 +128,9 @@ export function contactAdmission(prior) {
 }
 
 /** Replace any record for the same pair with the newly resolved collision. */
-export function recordContact(records, { actors, tokens, scene = "", turn, phase }) {
+export function recordContact(records, { actors, tokens, scene = "", turn, phase, kind, region, operation }) {
   const current = readContacts(records), key = contactKey(...actors);
-  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, status: "applying" };
+  const entry = { key, actors: [...actors], tokens: [...tokens], scene, turn, phase, status: "applying", ...(kind === undefined ? {} : { kind, region }), ...(operation === undefined ? {} : { operation }) };
   readContacts([entry]);
   assertContactCapacity(records, ...actors);
   return [...current.filter(record => record.key !== key), entry];
