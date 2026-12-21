@@ -1487,6 +1487,25 @@ test("a correction's put-back keeps a GM correction saved before its read-back",
   await set("ballistic-asphalt","carriedObstacles",{"x.orphan":orphan});await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
   const fix={...orphan,name:"Corrected"};let first=true;
   game.settings.set=async(scope,key,value)=>{if(!first)return set(scope,key,value);first=false;value["x.orphan"].tampered=true;await set(scope,key,value);return set(scope,key,{...game.settings.get(scope,key),"x.orphan":fix});};
-  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/records were left as they are, because the GM's record of this obstacle changed during the adoption/);}finally{game.settings.set=set;}
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/the others left as they are, because the GM's record of this obstacle changed during the adoption/);}finally{game.settings.set=set;}
   assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")["x.orphan"],fix);
+});
+
+test("a correction puts back only what it still holds, and adoption needs the copy still orphaned",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;
+  const orphan={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
+  const op={kind:"obstacleCarry",action:"pickUp",owner:"Actor.gone",scene:scene.id,region:obstacle.id,attempt:"orphan",entry:""},newer={...op,attempt:"newer"};
+  await set("ballistic-asphalt","carriedObstacles",{"x.orphan":orphan,"operation:Actor.gone":op});
+  // A newer operation is saved (and the Region goes) before the cancellation verifies.
+  let once=true;game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;await set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),"operation:Actor.gone":newer});scene.regions.splice(0,1);}return result;};
+  try{await assert.rejects(command("cancelObstaclePickUp",p,{entryId:"x.orphan"}),/^Error: The GM's carried-obstacle record was not saved; the GM's records it still held were put back and the others left as they are, because/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"x.orphan":orphan,"operation:Actor.gone":newer});
+  // The source Region is restored during an adoption: the copy goes back to its orphaned state.
+  once=true;game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;scene.regions.push(obstacle);}return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: its source Region is back; the GM's records were put back\.$/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")["x.orphan"],orphan);assert.equal(carryingObstacle(p.system),false);
+  // A put-back that fails says only that.
+  scene.regions.splice(0,1);let saves=0;
+  game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");const result=await set(...args);scene.regions.push(obstacle);return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: its source Region is back; the GM's records could not be put back, so the GM must check them\.$/);}finally{game.settings.set=set;}
 });

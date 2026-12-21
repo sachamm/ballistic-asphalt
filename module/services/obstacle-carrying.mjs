@@ -258,14 +258,16 @@ async function correctionWrite(what,changes,holds=()=>null) {
   const before=rawStore(),keys=Object.keys(changes);
   const same=values=>keys.every(key=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(values[key]??null));
   const changed=`the GM's record of this obstacle changed during the ${what}`;
-  const putBack=async(message,guard)=>{
-    try{await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guard);return message;}
-    catch(error){return `${message.replace(/\.$/,"")}; ${error instanceof TransferStopped?`the GM's records were left as they are, because ${error.reason}`:"the GM's records could not be put back, so the GM must check them"}.`;}
+  // Only this write's own keys go back (rollBack); the outcome is said once.
+  const putBack=async(message,failed=null)=>{
+    const head=message.replace(/\.$/,"");
+    try{await rollBack(what,changes,before,failed);return `${head}; the GM's records were put back.`;}
+    catch(error){return `${head}; ${error instanceof TransferStopped?`the GM's records it still held were put back and the others left as they are, because ${error.reason}`:"the GM's records could not be put back, so the GM must check them"}.`;}
   };
   try{await writeStoreKeys(changes,"The GM's carried-obstacle record was not saved",guardOf(what,()=>same(before)?holds():changed));}
-  catch(error){if(error instanceof TransferStopped)throw error;error.message=await putBack(error.message,guardOf(what,()=>keys.every(key=>[changes[key]??null,error.submitted?.[key]??null].some(value=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value)))?null:changed));throw error;}
+  catch(error){if(error instanceof TransferStopped)throw error;error.message=await putBack(error.message,error);throw error;}
   const reason=checked(holds);
-  if(reason)throw new Error(await putBack(`The ${what} stopped: ${reason.message.replace(/\.$/,"")}; the GM's records were put back.`,guardOf(what,()=>same(changes)?null:changed)));
+  if(reason)throw new Error(await putBack(`The ${what} stopped: ${reason.message}`));
   return guardOf(what,()=>same(changes)?null:changed);
 }
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
@@ -331,14 +333,21 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
 // stored as `payload.entryId`.
 async function adoptCarriedObstacle(actor,payload,user) {
   if(!user.isGM)throw new Error("Only the GM can give a character an orphaned obstacle.");
-  const target=obstacleCorrections(actor,requestedScene(actor,payload)).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
+  const scene=requestedScene(actor,payload),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
   const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
   // The recipient must still carry nothing: no other stored copy and the
   // same record, rechecked after the store write and before its record.
   const recipient=JSON.stringify(previous);
-  const free=()=>JSON.stringify(actor.system.carriedObstacle??{})===recipient&&!Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id)?null:"another obstacle was given to this character meanwhile";
+  // The copy must also still be orphaned: its carrier gone, and neither its
+  // source Region nor a placed copy back on any scene.
+  const free=()=>{
+    if(JSON.stringify(actor.system.carriedObstacle??{})!==recipient||Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id))return "another obstacle was given to this character meanwhile";
+    if(!carrierGone(entry))return "its carrier exists again";
+    if(sceneById(entry.from?.scene)?.regions?.get(entry.from?.region))return "its source Region is back";
+    return entryPlacements(entry,scenesOf(scene)).length?"a placed copy of it exists":null;
+  };
   const guard=await correctionWrite("adoption",{[entry.id]:{...entry,carrier:actor.uuid}},free);
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",{...guard,expect:()=>guard.expect()??free()});}
   catch(error){
