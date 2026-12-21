@@ -277,6 +277,23 @@ Regions in the order they are touched:
   be fired on, -5 if prone, and is braced (+1) when firing from it. Peeking or
   complete cover set by the GM keeps its own effect.
 
+At the end of each phase, a vehicle that took 10 or more points of damage in
+that phase (armor, components and tires) gets a debris Region touching the side
+that lost the most; top and underbody damage puts it behind. Twenty or more
+points, a lost wheel or any lost metal armor give an obstacle Region instead.
+When the side is unclear the counter goes behind and the report says so; move
+it if it belongs elsewhere. An exploding vehicle's report reminds you to drop
+five debris counters over the site and mark them as debris Regions.
+
+If the debris record saved for a phase end is damaged or unreadable, the
+phase will not advance. Check the vehicles and their debris Regions, press
+**Discard and re-run** in the GM encounter controls, and advance again; the
+phase end's debris is then worked out again from the phase start. If an
+attempt at the end of phase 5 stopped after the end-of-turn effects began,
+check the vehicles and press **Confirm phase end applied** (if they were
+applied) or **Discard and re-run** (undoing by hand any that were applied).
+Until the phase advances, other commands are refused.
+
 Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
 resolve in the order the vehicle reaches them along its move. At the same
 point, terrain comes first. Automation stops at the first of these:

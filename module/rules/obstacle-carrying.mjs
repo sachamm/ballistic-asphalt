@@ -344,8 +344,10 @@ export function carriedRegionLoss(source) {
     if(Object.hasOwn(INERT_KEYS,key)){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
     if(!KEPT_KEYS.has(key))return `it has Region settings ("${key}") that carrying can't keep`;
   }
+  // producedBy only stops a retried phase end placing a produced obstacle
+  // twice, so a carried copy may drop it.
   const flags=source.flags??{},own=flags["ballistic-asphalt"]??{};
-  if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom"].includes(key)))return "it has other flags, which would be lost";
+  if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom","producedBy"].includes(key)))return "it has other flags, which would be lost";
   // Display settings must survive unchanged.
   let kept;
   try{kept=obstacleRegionData(source);}catch(error){return `its obstacle data can't be carried (${error.message.replace(/\.$/,"")})`;}
