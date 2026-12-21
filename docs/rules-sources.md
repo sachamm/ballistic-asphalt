@@ -929,7 +929,17 @@ trikes use Cyclist, while reversed trikes use Driver. Untrained penalties are
 three and two handling-class points respectively, without repeatedly accumulating
 across encounter starts. The selected skill affects reflexes, crash modifiers and
 handling recovery, including wounded-crew penalties. Cycles reject powered
-reverse; pedestrian pushing remains separate.
+reverse. Classic p. 14 instead lets the rider push a cycle backward at 2.5 mph:
+the speed command accepts −2.5 mph for a cycle and refuses any other reverse
+speed. The push needs no running engine, fuel or acceleration, and the
+unpowered end-of-turn slowdown doesn't stop it; only a missing or incapacitated
+rider does. It is
+reached from a stop through the ordinary full-turn stop before reversing
+direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
+one difficulty class higher. Interpretations for confirmation: the push needs
+a rider aboard (the cycle's driver, as for any speed change), and it is a
+speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
+beside it has no Classic procedure and is not supported.
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -2815,6 +2825,27 @@ Interpretations for confirmation:
 - Boarding a vehicle while carrying is not refused: the obstacle stays on the
   person's record, as p. 23's note on vehicle cargo implies it can be carried
   aboard. Its weight (50–100 lb) isn't added to the vehicle.
+
+## Graded Climbing checks
+
+Classic (2014), p. 40, gives everyone Climbing at base level and grades the
+task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll itself is
+the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
+on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
+`climbingTask` in `module/rules/characters.mjs` hold the five grades. The
+existing `skillCheck` command takes an optional `climbingTask`, adds its
+modifier on top of the free additional modifier, the wounded −2 and the
+character's Climbing level, and names the task in the report. A task sent
+with any other skill is refused before rolling. The sheet's skill controls
+offer the grades and send one only with a Climbing check.
+
+Interpretations for confirmation: the building grade is chosen from the
+sheet like the free modifier, so the GM's p. 40 call is applied by whoever
+rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
+duration, height per check or the result of a failed climb, so the check
+reports only success or failure. Moving the counter, timing and any fall
+injury stay with the GM (see "Explicit GM personal-fall amount").
+`tests/climbing-check.test.mjs` drives the command path.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 

@@ -18,6 +18,7 @@ import {
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
+import {chargeCampaign} from "./funds.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -67,17 +68,10 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     }
     checkCarryLimit(actor, [...actor.items.contents, item]);
     const price = personalLoadedPrice(item);
-    const funds = actor.system.campaign?.funds ?? 0;
-    if (action === "buyTripod" && funds < price) {
-      throw new Error(`Insufficient campaign funds; loaded tripod costs $${price}.`);
+    if (action === "buyTripod") {
+      await chargeCampaign(actor, {cost: price, kind: "personalPurchase", name: item.name, insufficient: `Insufficient campaign funds; loaded tripod costs $${price}.`});
     }
     await actor.createEmbeddedDocuments("Item", [item]);
-    if (action === "buyTripod") {
-      await actor.update({
-        "system.campaign.funds": funds - price,
-        "system.campaign.log": [...(actor.system.campaign?.log ?? []), {kind: "personalPurchase", name: item.name, amount: -price}]
-      });
-    }
     return `${actor.name}: ${item.name} added${action === "buyTripod" ? ` for $${price}` : " during loadout setup"}.`;
   }
   if (["setupTripodMagazine", "buyTripodMagazine"].includes(action)) {
@@ -90,17 +84,10 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
       mag.system.storagePose = pose;
     }
     checkCarryLimit(actor, [...actor.items.contents, mag]);
-    const funds = actor.system.campaign?.funds ?? 0;
-    if (action === "buyTripodMagazine" && funds < mag.system.cost) {
-      throw new Error(`Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`);
+    if (action === "buyTripodMagazine") {
+      await chargeCampaign(actor, {cost: mag.system.cost, kind: "personalPurchase", name: mag.name, insufficient: `Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`});
     }
     await actor.createEmbeddedDocuments("Item", [mag]);
-    if (action === "buyTripodMagazine") {
-      await actor.update({
-        "system.campaign.funds": funds - mag.system.cost,
-        "system.campaign.log": [...(actor.system.campaign?.log ?? []), {kind: "personalPurchase", name: mag.name, amount: -mag.system.cost}]
-      });
-    }
     return `${actor.name}: ${mag.name} added${action === "buyTripodMagazine" ? ` for $${mag.system.cost}` : " during loadout setup"}.`;
   }
   throw new Error("Unsupported tripod equipment action.");

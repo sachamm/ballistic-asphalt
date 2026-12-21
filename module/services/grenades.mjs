@@ -13,6 +13,7 @@ import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
 import {grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const PAYLOADS=["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS)];
@@ -237,15 +238,13 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
     if(stats.weight>stats.maxLoad)throw new Error(`Loading these grenades exceeds maximum chassis load (${stats.weight} lb > ${stats.maxLoad} lb).`);
     if((paid||actor.system.initialized)&&!stats.valid)throw new Error(stats.errors.join(" "));
   }
-  const funds=actor.system.service?.funds??0;
-  if(paid&&funds<plan.addedCost)throw new Error(`Loading these grenades requires $${plan.addedCost} from the vehicle's service funds.`);
+  const insufficient=`Loading these grenades requires $${plan.addedCost} from the vehicle's service funds.`;
+  // Pay and record before loading, so an interruption leaves a paid load to
+  // complete rather than free grenades.
+  if(paid)await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"loadGrenadeLauncher",label:weapon.name,insufficient},{
+    "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadGrenadeLauncher",item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost}]
+  });
   await weapon.update({"system.ammunition":plan.ammunition,"system.grenadeRounds":plan.grenadeRounds,"system.magazines":plan.magazines});
-  if(paid) {
-    await actor.update({
-      "system.service.funds":funds-plan.addedCost,
-      "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadGrenadeLauncher",item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost}]
-    });
-  }
   if(actor.system.initialized&&recalculate)await recalculate();
   return `${actor.name}, ${weapon.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:""}.`;
 }

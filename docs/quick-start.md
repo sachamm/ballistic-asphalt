@@ -70,7 +70,8 @@ components require replacement or a permitted jury rig; tires and computers cann
 be repaired. Mechanic level -1 represents an untrained character.
 
 Each reload uses the selected magazine and pays for its missing rounds from
-**Campaign service funds**. Set those funds on the vehicle before servicing it.
+**Campaign service funds**. The GM adds those funds on the vehicle with the
+Campaign service funds adjustment (amount and reason) before servicing it.
 Use each weapon row to add empty magazines or a selector. Magazine selection
 does not consume a firing action; a selector is required to leave a nonempty
 feed. Program the next feed before combat to choose the automatic continuation

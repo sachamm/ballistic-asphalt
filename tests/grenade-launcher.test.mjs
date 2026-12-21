@@ -10,6 +10,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {eligibleTripodPresets} from "../module/rules/personal-tripods.mjs";
 import {scene, driver, vehicle, token, command, phases, resetGameplay} from "./support/gameplay-fixture.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 
 beforeEach(() => resetGameplay());
 
@@ -111,7 +112,7 @@ test("mixed grenade launcher loads, pays for campaign reloads, fires in FIFO ord
   const spareId = launcher.system.magazines[0].id;
   const paidReport = await command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: ["burningOil:impact"], paid: true});
   assert.match(paidReport, /\$125 paid/);
-  assert.equal(car.system.service.funds, 375);
+  assert.equal(fundsBalance(car.system.service), 375);
   assert.deepEqual(launcher.system.magazines[0].grenadeRounds, ["burningOil:impact"]);
 
   await command("start");
@@ -240,12 +241,12 @@ test("launcher to-hit 7 governs landing deviation, initialized vehicles require 
   // Overweight chassis load is rejected before mutating weapon or debiting funds
   await command("end");
   car.system.armor.front.max = 200; // pushes midsize vehicle near 4,800 lb limit
-  car.system.service.funds = 500;
+  const fundsBefore = fundsBalance(car.system.service);
   await assert.rejects(
     command("loadGrenadeLauncher", car, {itemId: launcher.id, magazineId: spareId, rounds: Array(10).fill("smoke"), paid: true}),
     /maximum chassis load/i
   );
-  assert.equal(car.system.service.funds, 500);
+  assert.equal(fundsBalance(car.system.service), fundsBefore);
   assert.equal(launcher.system.magazines[0].ammunition.value, 0);
 });
 

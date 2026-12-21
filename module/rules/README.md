@@ -21,6 +21,7 @@ persistence remain in module/services and module/sheets.
 - melee-aid-readiness.mjs: read-side reasons and remedies for refused adjacent melee and first-aid commands.
 - link-readiness.mjs: read-side reasons and remedies for refused Fire link, Fire linked group and linked-deployment commands.
 - jumping.mjs: ramp launch distances, landing hazards/tire checks, fall timing/damage and edge-drop outcomes.
+- funds-ledger.mjs: keyed funds ledger bookkeeping (derived balance, transaction planning, version-gated migration); not a game rule.
 
 Source references are in docs/rules-sources.md. Tests check numerical outcomes,
 boundary cases, state transitions and invalid inputs.

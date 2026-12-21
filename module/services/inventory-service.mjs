@@ -11,14 +11,15 @@ import {portableShopReport} from "../rules/portable-shop.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
+import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
 
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   assertPortableShop(actor,payload.tools);
   const operation=payload.operation;
-  const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
-  service.funds??=0;
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=foundry.utils.deepClone(actor.system.tires);
   const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,actor.system.design[key]??false]).concat([["cycle",actor.system.design.body.startsWith("cycle")]]));
@@ -52,32 +53,35 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(operation==="salvageTire"&&tire.missing)throw new Error("This tire was already removed.");
     if(operation==="replaceTire") {
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
-      cost=stats.tireCost;if(service.funds<cost)throw new Error(`A new matching tire requires $${cost}.`);
+      cost=stats.tireCost;if(fundsBalance(actor.system.service)<cost)throw new Error(`A new matching tire requires $${cost}.`);
     }
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
   const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
   service.minutes+=attempt.minutes;
   service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt});
+  // The service record, tire changes and payment are one actor update with the
+  // keyed ledger entry. Only a new tire is paid, and it has no item effect; an
+  // unpaid installed part is still created before its stock is released.
+  const actorEffects={},itemEffects=[];
   if(attempt.success) {
-    service.funds-=cost;
     if(operation==="salvageTire") {
       service.salvaged.push({inventoryId:`${foundry.utils.randomID()}-${service.log.length}`,name:`${tire.label} (${actor.system.design.tire})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}});
       tire.value=0;tire.missing=true;
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
     else {
       if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
-      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});await actor.createEmbeddedDocuments("Item",[data]);}
+      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});itemEffects.push(()=>actor.createEmbeddedDocuments("Item",[data]));}
       service.salvaged.splice(index,1);
     }
     if(tire) {
       const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
       const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
-      await actor.update({"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension});
-      await actor.update({"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
+      Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
-  await actor.update({"system.service":service});
+  for(const effect of itemEffects)await effect();
+  await applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label:stock?.name??tire.label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects});
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
   return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
 }
@@ -87,12 +91,12 @@ export async function transferInventory(actor,payload,user) {
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
   assertSupportedRecord(actor);assertSupportedRecord(destination);
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
-  const source=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
+  const source=withoutFunds(foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]}));
   source.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
   const index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   validateRulesContext(source.salvaged[index].system.rules);
-  const target=foundry.utils.deepClone(destination.system.service??{funds:0,minutes:0,log:[],salvaged:[]});
+  const target=withoutFunds(foundry.utils.deepClone(destination.system.service??{minutes:0,log:[],salvaged:[]}));
   target.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
   const [part]=source.salvaged.splice(index,1);
   let key=part.inventoryId;
