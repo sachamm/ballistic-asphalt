@@ -265,6 +265,7 @@ test("an exterior-excess decision preserves the rolled impact and writes nothing
 for(const [label,change]of [
   ["the counter moves away",({counter})=>{counter.y=700;}],
   ["the obstacle is moved",({tree})=>{tree.source.shapes=[rect(160,300,30,20)];}],
+  ["the obstacle moves to another touching face",({tree})=>{tree.source.shapes=[rect(160,600,30,20)];}],
   ["the counter changes elevation",({tree})=>{tree.source.elevation={bottom:5,top:10};}],
   ["the vehicle's speed changes",({car})=>{car.system.speed=10;}],
   ["the counter rotates in place",({counter})=>{counter.rotation=180;}],
@@ -294,4 +295,20 @@ for(const [label,options]of [["a lowered DP",{dp:40,speed:40}],["a removed tag",
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree: the obstacle's remaining DP did not save\. The collision with Tree .* is recorded as interrupted/);
   assert.equal(JSON.stringify(tree.source.flags),flags);assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(car.system.speed,options.speed);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+test("a speed edited during vehicle damage is not overwritten; the collision is interrupted",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let edited=false;
+  car.update=async data=>{const result=await update(data);if(!edited&&Object.keys(data).some(key=>key.startsWith("system.armor"))){edited=true;car.system.speed=25;}return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/the vehicle's speed changed while the collision was being applied; the final speed was not written over it\. The collision with Tree .* is recorded as interrupted/);
+  assert.ok(edited);assert.equal(car.system.speed,25);
+  assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
+});
+
+test("a sideswipe writes no speed",async()=>{
+  const {car,collide}=await setup({speed:40,dp:30,shape:rect(200,500,20,100)});
+  const update=car.update.bind(car),writes=[];car.update=async data=>{writes.push(...Object.keys(data));return update(data);};
+  await collide({type:"sideswipe",side:"right"});
+  assert.equal(writes.includes("system.speed"),false);assert.equal(car.system.speed,40);
 });

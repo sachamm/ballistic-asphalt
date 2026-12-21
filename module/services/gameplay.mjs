@@ -1878,7 +1878,9 @@ async function collideFixedObstacle(actor,payload,state,user) {
       const pose=tokenPose(source).pose;
       if(pose.x!==shape.pose.x||pose.y!==shape.pose.y||pose.rotation!==shape.pose.rotation)return false;
       const now=fixedObstacleRegion(source,obstacle.id);
-      return Boolean(now)&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
+      // The impact facing was chosen against this exact obstacle outline.
+      const same=Boolean(now)&&now.points.length===obstacle.points.length&&now.points.every((point,index)=>point.x===obstacle.points[index].x&&point.y===obstacle.points[index].y);
+      return same&&now.dp===obstacle.dp&&counterTouchesPolygon(tokenPose(source),now.points);
     } catch {return false;}
   };
   if(!unchanged())throw new Error(`${obstacle.name}, the counter's position or the vehicle's speed changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`);
@@ -1895,7 +1897,11 @@ async function collideFixedObstacle(actor,payload,state,user) {
     await refreshHandlingEquipment(actor);
     await damageVehicle(actor,hit,state,prepared);
     await applyControl(actor,result.hazard,2,state,shape.pose.rotation);
-    await actor.update({"system.speed":finalSpeed});
+    // Damage and control rolls here never write speed, so any change since the
+    // start is someone else's edit and is not overwritten. A sideswipe keeps
+    // its speed and writes nothing.
+    if(actor.system.speed!==initialSpeed)throw new Error(`${actor.name}: the vehicle's speed changed while the collision was being applied; the final speed was not written over it.`);
+    if(finalSpeed!==initialSpeed)await actor.update({"system.speed":finalSpeed});
     if(actor.system.speed!==finalSpeed)throw new Error(`${actor.name}: the final speed did not save.`);
     await refreshHandlingEquipment(actor);
   } catch(error) {
