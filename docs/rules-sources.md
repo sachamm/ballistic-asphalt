@@ -1839,9 +1839,13 @@ hit settles even if the tire was removed since, but a tire record without its
 saved identity is malformed even once written. An unkeyed tire hit also
 follows its tire through the wheelguard roll (a swap of paired tires stops it
 before the guard is damaged), and its write is read back too, by each tire's
-identity, against copies taken before the write. A wheelguard record passing
-on more damage than the hit, or a tire record whose DP drop differs from its
-damage, is malformed. The vehicle is read before any roll (such
+identity, against copies taken before the write. After the wheelguard roll and
+immediately before each guard write, keyed or not, the struck tire and the
+guard protecting its corner are both checked again; a mismatch stops the hit
+with neither damaged. A wheelguard record passing on more damage than the hit,
+a tire record whose DP drop differs from its damage, or a tire record whose
+damage is not exactly its one confirmed guard's remainder (or the whole hit
+when no guard intercepted), is malformed. The vehicle is read before any roll (such
 as an open door's), and a change made while the damage is prepared stops the
 hit before any plan.
 

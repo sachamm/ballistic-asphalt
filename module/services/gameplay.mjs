@@ -819,7 +819,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   const recorded=key?recordMarker(state,actor,key,"tire",{tire:isCount,from:record,to:record,amount:value=>isCount(value)&&value<=amount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"])&&raw.to.durability===Math.max(0,raw.from.durability-raw.amount)):null;
   // A tire record is saved only after the struck tire's identity, so one
   // without it is malformed, even once written.
-  if(recorded&&(!sameFields(recorded.from,recorded.to)||!savedTarget(state,actor,key)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if(recorded&&(!sameFields(recorded.from,recorded.to)||!savedTarget(state,actor,key)||recorded.amount!==guardRemainder(state,actor,key,amount)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // A keyed hit finds its tire by the identity saved when it struck, never by index.
   let tireIndex=key&&!recorded?.written?await struckTire(state,actor,key,hitIndex):recorded?.tire??hitIndex;
   if(!recorded?.written&&!actor.system.tires[tireIndex])throw new Error(`${actor.name}: tire ${tireIndex+1} is not on the vehicle; nothing was applied. The hit stays pending for GM review.`);
@@ -869,6 +869,15 @@ function tireState(actor,index,marker) {
 // withdrawn: its corner, place among that corner's tires, and their labels,
 // maximums and (but its own) DP. Each attempt, and the save itself, finds the
 // tire by it: a reorder is followed; another change there stops for GM review.
+// The damage a tire record must carry: what its one confirmed wheelguard
+// record passed on, or the whole hit when no guard intercepted; null (never a
+// match) for an unconfirmed guard record or more than one.
+function guardRemainder(state,actor,key,amount) {
+  const parts=recordedParts(state,actor,key,"guard:");
+  if(!parts.length)return amount;
+  const guard=parts.length===1?recordMarker(state,actor,key,parts[0],{amount:isCount}):null;
+  return guard?.written?guard.amount:null;
+}
 const savedTarget=(state,actor,key)=>recordMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText)},raw=>raw.nth<raw.tires.length);
 async function struckTire(state,actor,key,index) {
   const target=savedTarget(state,actor,key);
