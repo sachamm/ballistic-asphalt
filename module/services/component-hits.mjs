@@ -171,7 +171,7 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
 // A write marked issued before it is sent (start) and done once confirmed:
 // a value already at its recorded result with no write issued was set by
 // another write, not this hit.
-export const stepIssued=(state,actor,key,step)=>stepsOf(state,actor,key).includes(`start:${step}`);
+export const stepIssued=(state,actor,key,step,mark="start")=>stepsOf(state,actor,key).includes(`${mark}:${step}`);
 export async function issueStep(state,actor,key,step) {
   const steps=stepsOf(state,actor,key);
   if(!steps.includes(`start:${step}`))await writeSteps(state,actor,key,[...steps,`start:${step}`],`${step} issued`);
