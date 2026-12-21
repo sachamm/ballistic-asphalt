@@ -4,7 +4,7 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 
 // The service's own refusals, in its order, for the sheet's obstacle controls.
 // The token check matches the dispatcher's token lookup.
-export const NO_OBSTACLE_TOKEN="Select this vehicle's owned scene token first.";
+export const NO_OBSTACLE_TOKEN="Select this character's owned scene token first.";
 export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from here (out of reach, immovable or changed); the GM can cancel the interrupted pick-up.";
 export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's scene.";
 

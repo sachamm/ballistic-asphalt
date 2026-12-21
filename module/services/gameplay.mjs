@@ -296,7 +296,7 @@ export function registerGameplay() {
 
 async function tokenFor(actor, uuid, user) {
   const token = uuid ? await fromUuid(uuid) : actor.getActiveTokens(false,true)[0];
-  if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error("Select this vehicle's owned scene token first.");
+  if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error(`Select this ${actor.type==="driver"?"character":"vehicle"}'s owned scene token first.`);
   return token;
 }
 function tokenPose(token,source=readTokenGeometry(token)) {

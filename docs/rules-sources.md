@@ -3007,12 +3007,12 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
 - A pick-up keeps a sanitised copy of the Region in a world setting
   (`carriedObstacles`) that only the GM can write (players can read it), keyed by a record id and naming the carrier's UUID.
   It mirrors only that id and the name on the carrier, then deletes the
-  Region. The copy keeps only the name, display settings, one supported shape,
+  Region. The copy keeps only the name, display settings, movement
+  restriction settings (copied whole, enabled or not), one supported shape,
   elevation, levels and the movable-obstacle terrain flag, so editing the
   actor can't supply Region data. Admission is a positive allowlist: every key
   of the Region must either be kept unchanged by the carried copy, or sit at
-  its inert value (no behaviors, no token attachment, no enabled movement
-  restriction, no shape constraints). Anything else, such as another
+  its inert value (no behaviors, no token attachment, no shape constraints). Anything else, such as another
   module's flags or a setting the copy can't keep, refuses the pick-up rather
   than being stripped, so nothing is lost.
 - The stored copy, not the actor's record, decides what a character carries:
@@ -3023,7 +3023,10 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   no stored copy backs. A Region edited during the pick-up's final writes is
   left in place (an edit earlier in the turn is picked up as edited). A
   put-down interrupted after placing the Region is finished, not repeated, by
-  the next put-down, once that placement checks out. A Region whose put-down
+  the next put-down, once that placement checks out: obstacle terrain, the
+  transfer marker and the stored shape at that scene's scale (it may sit
+  anywhere in reach). A placement that doesn't match is never accepted in
+  place of the stored copy; the GM removes it first. A Region whose put-down
   isn't finished can't be picked up, and a put-down is refused while the
   original Region is still on its scene. A pick-up interrupted before its
   Region was removed is finished by picking that Region up again (the sheet
@@ -3038,8 +3041,8 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   pick-up of that same Region; the Region stays as it is. The GM can also
   give an orphaned carried obstacle (its carrier gone, no put-down pending)
   to a character who carries nothing. If an orphaned carrier's put-down already placed
-  its Region, the GM finishes that put-down instead, keeping the placed
-  Region. A cancellation removes the reservation and its matching pending
+  its Region, and that Region matches the stored copy as above, the GM
+  finishes that put-down instead, keeping the placed Region. A cancellation removes the reservation and its matching pending
   operation in one write. The store is written only by the primary GM's
   serialised command queue. Open character sheets refresh when the store, a Region or a
   character's counter changes, or a counter is selected.
@@ -3049,9 +3052,17 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   edits the record directly.
 - A put-down recreates the Region from that copy, consumes the copy, then
   clears the carrier's record. Each write is read back, and a write that
-  throws after it saved counts as saved. If the copy can't be consumed, the
+  throws after it saved counts as saved. The created Region must carry the
+  transfer marker and the expected shape, compared field by field (to a
+  pixel, ignoring field order and inert native defaults); otherwise it is
+  removed and the copy kept. If the copy can't be consumed, the
   placed Region is removed again. If only the carrier's record fails to clear,
   the put-down stands and the next put-down finishes clearing it.
+- A pending operation's GM record is removed before it runs, so it runs at
+  most once: if that removal fails nothing happens, the phase still advances
+  and it is tried again next phase; once removed, a cancellation or a failed
+  cleanup can't leave it to run later. Cleanup failures are reported, never
+  thrown.
 - Pixel sizes are converted between scenes with different pixels-per-inch
   scales, so the obstacle keeps its tabletop size.
 - One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:

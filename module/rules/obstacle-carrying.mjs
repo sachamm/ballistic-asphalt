@@ -105,13 +105,43 @@ export function shapesCenteredAt(shapes,center,factor=1) {
   return [{type:"polygon",points:outline.flatMap(point=>[Math.round(point.x+dx),Math.round(point.y+dy)]),gridBased:false,hole:false}];
 }
 
+// Whether persisted Region shapes are the expected ones, compared field by
+// field rather than as text: numbers within `tolerance` pixels, extra native
+// fields only at an inert default, and an expected inert field that is
+// missing is accepted. With `anyPosition` the shapes may be moved as a whole
+// (size, outline and settings must still match), and the tolerance covers the
+// independent rounding of both placements.
+const inertShapeValue=value=>value==null||value===false||value===0||value==="";
+const shapeOrigin=shape=>shape.type==="rectangle"?{x:shape.x,y:shape.y}:{x:shape.points?.[0],y:shape.points?.[1]};
+export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
+  if(!Array.isArray(actual)||!Array.isArray(expected)||actual.length!==expected.length)return false;
+  const tolerance=anyPosition?2:1,near=(have,want)=>typeof have==="number"&&Number.isFinite(have)&&Math.abs(have-want)<=tolerance;
+  return expected.every((want,index)=>{
+    const have=actual[index];
+    if(!have||typeof have!=="object"||have.type!==want.type)return false;
+    const a=shapeOrigin(have),b=shapeOrigin(want),dx=anyPosition?a.x-b.x:0,dy=anyPosition?a.y-b.y:0;
+    if(!Number.isFinite(dx)||!Number.isFinite(dy))return false;
+    for(const [key,value] of Object.entries(want)) {
+      const got=have[key];
+      if(got===undefined&&inertShapeValue(value))continue;
+      if(key==="points"){if(!Array.isArray(got)||got.length!==value.length||!value.every((point,at)=>near(got[at],point+(at%2?dy:dx))))return false;}
+      else if(key==="x"||key==="y"){if(!near(got,value+(key==="x"?dx:dy)))return false;}
+      else if(typeof value==="number"){if(!near(got,value))return false;}
+      else if(got!==value)return false;
+    }
+    return Object.keys(have).every(key=>key in want||inertShapeValue(have[key]));
+  });
+}
+
 // The placed shape's outline in tabletop inches, for the reach check.
 export const placedOutline=(shapes,scale)=>shapeOutline(shapes[0]).map(point=>({x:point.x/scale,y:point.y/scale}));
 
+// A settings object of plain values only, which a copy keeps exactly.
+const plainSettings=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value)&&Object.values(value).every(item=>item===null||["boolean","number","string"].includes(typeof item));
 const bound=value=>value===null||value===undefined?null:finite(value,"Region elevation");
 // The only Region data a carried obstacle keeps and a put-down recreates:
-// name, display settings, one supported terrain shape, elevation, levels and
-// the movable-obstacle terrain flag. Anything else is dropped, so a put-down
+// name, display settings, movement restriction settings, one supported
+// terrain shape, elevation, levels and the movable-obstacle terrain flag. Anything else is dropped, so a put-down
 // never recreates more than a plain obstacle; carriedRegionLoss refuses a
 // pick-up that would drop behaviors or other flags.
 export function obstacleRegionData(source) {
@@ -133,22 +163,22 @@ export function obstacleRegionData(source) {
   for(const key of ["displayMeasurements","locked"])if(typeof source[key]==="boolean")data[key]=source[key];
   if(source.elevation&&typeof source.elevation==="object")data.elevation={bottom:bound(source.elevation.bottom),top:bound(source.elevation.top),topInclusive:source.elevation.topInclusive===true};
   if(Array.isArray(source.levels))data.levels=source.levels.filter(level=>typeof level==="string").slice(0,64);
+  if(plainSettings(source.restriction))data.restriction={...source.restriction};
   return data;
 }
 
 // Region source keys a carried copy round-trips: obstacleRegionData keeps
 // them (shapes, elevation and levels are re-placed under the carrier).
-const KEPT_KEYS=new Set(["name","color","visibility","highlightMode","displayMeasurements","locked","shapes","elevation","levels","flags"]);
+const KEPT_KEYS=new Set(["name","color","visibility","highlightMode","displayMeasurements","locked","shapes","elevation","levels","flags","restriction"]);
 // Keys accepted only at their inert value, which a recreated Region also has.
 // Document identity and bookkeeping (_id, _stats, sort) are not configuration.
 const INERT_KEYS={
   _id:()=>true,_stats:()=>true,sort:()=>true,
   behaviors:value=>value==null||(Array.isArray(value)?value.length===0:Object.keys(value).length===0),
   attachment:value=>value==null||value.token==null,
-  restriction:value=>value==null||value.enabled!==true,
   _shapeConstraints:value=>value==null
 };
-const LOSS={behaviors:"Region behaviors",attachment:"a token attachment",restriction:"an enabled movement restriction",_shapeConstraints:"shape constraints"};
+const LOSS={behaviors:"Region behaviors",attachment:"a token attachment",_shapeConstraints:"shape constraints"};
 
 // Why a Region can't be carried without losing configuration the put-down
 // won't recreate, or null. A positive allowlist: every key must either be
@@ -167,6 +197,8 @@ export function carriedRegionLoss(source) {
   try{kept=obstacleRegionData(source);}catch{return null;}
   for(const key of ["name","color","visibility","highlightMode","displayMeasurements","locked"])
     if(source[key]!==undefined&&source[key]!==null&&source[key]!==""&&JSON.stringify(source[key])!==JSON.stringify(kept[key]))return `its "${key}" setting can't be kept`;
+  // Movement restriction settings are copied whole, or the pick-up is refused.
+  if(source.restriction!=null&&JSON.stringify(source.restriction)!==JSON.stringify(kept.restriction))return "its movement restriction settings can't be kept";
   return null;
 }
 
