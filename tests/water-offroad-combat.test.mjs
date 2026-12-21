@@ -102,7 +102,7 @@ test("mines dropped in water are placed hidden; a port roll of 1 or 2 damages th
   water("Creek",1,AT_DROPPER);
   const durability=weapon.system.durability.value;
   dice(2,6);
-  assert.match(await drop(),/placed mines field hidden under the water \(Creek\); port roll 2: water backs up, 1d6-3 \[6\] = 3, 3 damage to the weapon; ammunition/);
+  assert.match(await drop(),/placed mines field, hidden \(dropped in water: Creek\); port roll 2: water backs up, 1d6-3 \[6\] = 3, 3 damage to the weapon; ammunition/);
   assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].hidden,true);
   assert.equal(scene.drawings[0].flags["ballistic-asphalt"].hazard.kind,"mine");
   assert.equal(weapon.system.durability.value,Math.max(0,durability-3));
@@ -151,4 +151,12 @@ test("an off-road roll onto the underbody does 1d-2 to each tire, never healing 
   dice(4,1,6,2);
   await command("crash",a,{tokenUuid:t.uuid});
   assert.deepEqual(a.system.tires.map(tire=>tire.value),tires.map((value,index)=>value-[2,0,4,0][index]));
+});
+
+test("burning oil dropped in water ignites but disperses: no field, and the shot is used",async()=>{
+  const {weapon,drop}=await dropper("burningOil");
+  water("Creek",1,AT_DROPPER);
+  const ammunition=weapon.system.ammunition.value;
+  assert.match(await drop(),/^A: burning oil dropped in water \(Creek\) ignites but disperses and has no effect; port roll 3/);
+  assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
 });

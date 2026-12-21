@@ -309,7 +309,8 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   the attack's modifiers); over a foot refuses the shot before anything is spent.
 - **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
   disperses, so no field is placed, but the shot is used. Mines and spikes are
-  placed as hidden drawings. Smoke and paint, which p. 24 doesn't mention, are
+  placed as hidden drawings, and the report says only that they were dropped
+  in water, not where they lie. Smoke and paint, which p. 24 doesn't mention, are
   placed as usual. Every use in water rolls 1d; on 1 or 2 the weapon takes
   1d-3 durability damage (never less than 0), in the same update as the shot.
 - **Off-road rolls** (`resolveCrash`): a rolling vehicle whose road surface is
