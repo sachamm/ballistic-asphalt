@@ -1683,3 +1683,11 @@ test("every GM correction rechecks the orphan's state after each write",async()=
   try{await assert.rejects(command("cancelObstaclePickUp",p,{entryId:reserved.id}),/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back\.$/);}finally{p.update=update;}
   assert.deepEqual(store()[reserved.id],reserved);
 });
+
+test("a pick-up leaves a record another GM gave the carrier during its first write",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,other={id:"other",name:"Barrel",carrier:p.uuid};
+  game.settings.set=async(scope,key,value)=>{await set(scope,key,value);if(key==="carriedObstacles"){game.settings.set=set;await set(scope,key,{...game.settings.get(scope,key),other});p.system.carriedObstacle={id:"other",name:"Barrel"};}};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/another obstacle was given to this character during the pick-up/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{other});
+  assert.deepEqual(p.system.carriedObstacle,{id:"other",name:"Barrel"});assert.equal(scene.regions.length,1);
+});

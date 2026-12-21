@@ -3311,8 +3311,7 @@ Commands and records:
   over a reservation or a copy whose carrier no longer exists (a recreated
   unlinked counter); cancel an interrupted pick-up (the Region stays); finish
   an orphaned put-down whose placement matches; clear a record no copy backs.
-- Open character sheets refresh when the store, a Region or a character's
-  counter changes, or a counter is selected.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
   carrying. Switching automatic fire off, turrets and wheelguards stay

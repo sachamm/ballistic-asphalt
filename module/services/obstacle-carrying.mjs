@@ -460,7 +460,9 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
   // Writes in reversible order: the stored copy, the character's record and
   // pace, and only then the destructive removal of the Region.
-  const guard=tracked("pick-up",record.id,resume),startAttempt=original?.attempt,previousMirror=structuredClone(actor.system.carriedObstacle??{});
+  // Every write also needs the carrier to hold no other stored obstacle, so
+  // one a GM gives it meanwhile is never overwritten or doubled.
+  const copy=tracked("pick-up",record.id,resume),guard={...copy,expect:()=>copy.expect()??(Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==record.id)?"another obstacle was given to this character during the pick-up":null)},startAttempt=original?.attempt,previousMirror=structuredClone(actor.system.carriedObstacle??{});
   // A saved sprint or crawl would otherwise carry into the next encounter.
   const previousPace=actor.system.pedestrian?.pace,pace=["sprint","crawl"].includes(previousPace)?{"system.pedestrian.pace":"stationary"}:{};
   // Undo only what this pick-up wrote, and only while it still has the
@@ -481,7 +483,7 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
         if(restorePace&&actor.system.pedestrian?.pace!==previousPace)message+=`; the character's previous pace (${previousPace}) was not restored`;
       }
     }
-    try{await (failed?rollBack("pick-up",{[record.id]:entry},{[record.id]:resume},failed):writeCarried(record.id,resume,guard));}
+    try{await rollBack("pick-up",{[record.id]:entry},{[record.id]:resume},failed);}
     catch(rollback){message+=rollback instanceof TransferStopped?`; the GM's stored copy was left as it is, because ${rollback.reason}`:"; the GM's carried-obstacle record was not cleared, so pick the obstacle up again to finish the pick-up";}
     throw new Error(`${message}.`);
   };
@@ -489,7 +491,6 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   // carried record and the requested pace decide success; a leftover
   // operation is cleared by the phase that finishes it, or when the next
   // encounter starts.
-  // Every write, the first included, is inside the rollback.
   try{await writeCarried(record.id,entry,guard);}
   catch(error){if(error instanceof TransferStopped)throw error;return undo(error,error);}
   const pending=actor.system.personalOperation?.kind==="obstacleCarry"&&!newerMirror(actor,startAttempt);
@@ -497,7 +498,6 @@ async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{ori
   catch(error){return undo(error);}
   // Post-write checks; one that throws is rolled back like one that fails.
   const problem=checked(()=>{
-    // Refuse if the Region changed while the copy was being saved.
     const current=token.parent.regions?.get(region.id);
     if(!current||JSON.stringify(current.toObject(true))!==snapshot)return "The obstacle Region changed during the pick-up; try again";
     // The counter may have moved meanwhile: it must still be this character's,
@@ -556,7 +556,6 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   const scene=token.parent,shape=tokenPose(token);
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
-  // The original Region is still on its scene after an interrupted pick-up.
   if(sourceBack(entry,scene))throw new Error(SOURCE_BACK);
   // An earlier, interrupted put-down already placed it: finish that one, if
   // that placement is exactly its saved destination, in this carrier's reach.
@@ -573,7 +572,6 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   // or a hook removes the transfer marker. That write is reversible; the
   // Region is created only after it.
   const placing={id:foundry.utils.randomID(),scene:scene.id,data:structuredClone(data),source:obstacleFingerprint(entry)};
-  // A destination write a hook altered is put back to the stored copy.
   try{await writeCarried(entry.id,{...entry,placing},guard);}
   catch(error){
     if(error instanceof TransferStopped)throw error;
@@ -602,7 +600,6 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   // Creation gets its own copy: a hook editing the request in place can't
   // change what the result is checked against.
   try{created=await createRegion(scene,{...structuredClone(placing.data),_id:placing.id},guard);}catch(error){if(error instanceof TransferStopped)throw error;failure=error;}
-  // Find what was actually created, even if the call threw after saving.
   const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id),...(scene.regions?.get(placing.id)?[placing.id]:[])])];
   const id=ids[0],document=id&&scene.regions?.get(id);
   const undo=async(error,leftover)=>{
@@ -704,7 +701,6 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     const mirroredId=actor.system.carriedObstacle?.id;
     const unbacked=guardOf("put-down",()=>!carriedEntry(actor,{gm:user.isGM})&&actor.system.carriedObstacle?.id===mirroredId?null:"this character's carried obstacle changed during the put-down");
     if(placedRegions(actor.system.carriedObstacle?.id,game.scenes?.contents??[token.parent]).length)return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor,unbacked,mirroredId)}`;
-    // The GM clears a record that no stored copy backs.
     if(user.isGM)return `${actor.name}: no stored obstacle matches this character's record, so the record was cleared. Recreate the obstacle if it should still exist.${await clearCarrier(actor,unbacked,mirroredId)}`;
     throw new Error(`${MISSING_RECORD}.`);
   }
@@ -712,7 +708,6 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // Recovering an orphaned copy (a GM correction) and finishing an
   // interrupted pick-up complete at once.
   const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;
-  // A put-down whose Region was already placed is reconciled at once.
   const placedBefore=kind==="putDown"&&entry&&entryPlacements(entry,game.scenes?.contents??[token.parent]).length>0;
   if(!state.active||gmRelease||kind==="putDown"&&orphaned(actor,entry)||resumed||placedBefore) {
     // A put-down ends, with the copy, only the operation checked above: one a
@@ -721,7 +716,6 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null};
     return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
-  // The expected operation is frozen; every write gets its own copy.
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
   // Saved uncommitted first, and committed only once the character's mirror
   // and pace are saved, so a command that fails can never run later.
@@ -733,7 +727,6 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const stationary=document=>document.system.pedestrian?.pace==="stationary";
   let sent=uncommitted;
   try{
-    // A hook-altered first write is rolled back too, so it never runs.
     await writeOperation(actor,uncommitted,guard);
     await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>mirrored(document)&&stationary(document),"The obstacle action",guard);
     sent={...operation,committed:true};
