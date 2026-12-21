@@ -670,10 +670,16 @@ constant already applies it to jumps.
   a write cancelled by a hook. After a failure the record and its in-flight
   restrictions remain. Retrying the landing resumes the unfinished steps with
   the saved rolls and never falls back to the unrecorded shortcut. The
-  shortcut only runs when no flight record exists. Residual window: if the
-  tire damage or the hazard is written but the write that marks it fails,
-  the step can run again on retry. That error message tells the GM to review
-  the vehicle before retrying.
+  shortcut only runs when no flight record exists, and a sheet request names
+  the recorded flight (by its takeoff turn and phase), so a repeated request
+  after that flight has landed is refused. The rolls are saved with each
+  tire's target DP, and the damage step sets tires to those targets (never
+  raising them), so repeating it after an unmarked success damages nothing
+  twice. The hazard is marked as attempted before it is rolled: if it fails
+  without changing handling or crash state the mark is removed for a clean
+  retry; otherwise it is never rolled again and a retry only ends the flight,
+  with the GM told to review handling. The landing control check uses the
+  recorded takeoff speed.
   Every flight-record write is judged by reading it back, whether or not the
   call threw: a write saved before it threw counts as done (so the landing's
   clearing write cannot send a retry through the shortcut and repeat the tire
@@ -690,8 +696,9 @@ constant already applies it to jumps.
   - the hazard difficulty matches the recorded flight distance and slope
 - The takeoff write is confirmed by reading it back. A cancelled or rejected
   takeoff reports that the vehicle is not in flight.
-- A move in flight saves its progress, confirms it by read-back (progress
-  saved before its write threw counts), then moves the counter and confirms
+- A move in flight saves its progress, confirms it by read-back (flight
+  distance, movement spent and phase; progress saved before its write threw
+  counts, and a partly saved write is put back), then moves the counter and confirms
   its whole saved snapshot: position, size, rotation, level and elevation. If the counter does not move, the previous
   progress is restored and confirmed. If that restore also fails, the GM is
   told to review the flight. Grounded moves keep their existing write order.

@@ -195,7 +195,7 @@ test("a cancelled final clearing write is reported and does not reapply the tire
   const restore=failUpdates(vehicleRecord,update=>update["system.turnState.airborne"]===null,{cancel:true});
   scriptDice([1,4,4,4]);
   await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/flight record was not removed/);
-  assert.deepEqual(vehicleRecord.system.turnState.airborne.landing.applied,["tires"]);
+  assert.deepEqual(vehicleRecord.system.turnState.airborne.landing.applied,["tires","hazard"]);
   assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[8,9,9,9]);
   restore();
 });
@@ -283,14 +283,14 @@ test("rejected landing progress writes keep the recovery warning",async()=>{
   const marked=await landedFlight();
   failUpdates(marked,update=>"system.turnState.airborne.landing.applied" in update);
   scriptDice([1,4,4,4]);
-  await assert.rejects(command("jumpLanding",marked,sheetPayload),/tire damage was applied, but its progress was not saved\. Review the tires .*Simulated write failure/);
+  await assert.rejects(command("jumpLanding",marked,sheetPayload),/tire damage was applied, but its progress was not saved\. Resolving the landing again will not damage the tires twice\. \(Simulated write failure\)/);
   assert.deepEqual(marked.system.tires.map(tire=>tire.value),[8,9,9,9]);
   // The final clear throws after the hazard was applied.
   resetGameplay();
   const cleared=await landedFlight();
   failUpdates(cleared,update=>update["system.turnState.airborne"]===null);
   scriptDice([1,4,4,4]);
-  await assert.rejects(command("jumpLanding",cleared,sheetPayload),/landing was applied, but the flight record was not removed\. Review the vehicle .*Simulated write failure/);
+  await assert.rejects(command("jumpLanding",cleared,sheetPayload),/landing was applied, but the flight record was not removed\. Resolving the landing again only removes it; nothing is applied twice\. \(Simulated write failure\)/);
 });
 
 test("a landing effect that throws is reported as possibly partly applied",async()=>{
@@ -298,11 +298,18 @@ test("a landing effect that throws is reported as possibly partly applied",async
   let tiresWritten=false;const original=vehicleRecord.update.bind(vehicleRecord);
   vehicleRecord.update=async update=>{
     if(Object.keys(update).some(key=>key.startsWith("system.tires")))tiresWritten=true;
-    else if(tiresWritten&&"system.handling" in update)throw new Error("Simulated hazard failure");
+    // The handling write saves a different value, then throws.
+    else if(tiresWritten&&"system.handling" in update){await original({...update,"system.handling":update["system.handling"]+1});throw new Error("Simulated hazard failure");}
     return original(update);
   };
   scriptDice([1,4,4,4]);
-  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard failed and may be partly applied.*Simulated hazard failure/);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard failed \(Simulated hazard failure\) and may be partly applied; review handling and any crash\. It will not be rolled again/);
+  // A retry only ends the flight: no dice, nothing applied twice.
+  vehicleRecord.update=original;const handling=vehicleRecord.system.handling,dice=scriptDice([]);
+  assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard already attempted, not rolled again/);
+  assert.equal(dice.formulas.length,0);assert.equal(vehicleRecord.system.handling,handling);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[8,9,9,9]);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
 });
 
 test("a saved landing that no longer covers every tire is refused without writes",async()=>{
@@ -482,4 +489,56 @@ test("automatic fire from the airborne vehicle takes -2",async()=>{
   assert.ok(vehicleRecord.system.turnState.airborne);
   const report=await command("next");
   assert.match(report,/"other":-2/);
+});
+
+test("the landing control check uses the recorded takeoff speed, not a changed current speed",async()=>{
+  const {vehicleRecord,counter}=await car({speed:60,handling:1});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  // A collision in flight lowered the current speed.
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;vehicleRecord.system.speed=20;
+  scriptDice([4,4,4,4,4]);
+  const report=await command("jumpLanding",vehicleRecord,sheetPayload);
+  assert.match(report,/at 60 mph/);assert.match(report,/landing hazard D3: handling -2; 1d6 4, control target 2/);
+  assert.ok(counter);
+});
+
+test("a flight progress write that drops the movement spent is put back and the counter does not move",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const before={x:counter.x,y:counter.y},original=vehicleRecord.update.bind(vehicleRecord);let armed=true;
+  vehicleRecord.update=async update=>{
+    const value=update["system.turnState"]?.value;
+    if(armed&&value?.airborne?.flownInches===1){armed=false;return original({...update,"system.turnState":{...update["system.turnState"],value:{...value,spent:vehicleRecord.system.turnState.spent}}});}
+    return original(update);
+  };
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/flight progress was not saved; the counter was not moved/);
+  vehicleRecord.update=original;
+  assert.deepEqual({x:counter.x,y:counter.y},before);
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,0);
+  assert.match(await command("move",vehicleRecord,straight(counter)),/in flight, 1\/2 inches flown/);
+});
+
+test("a repeated landing request for a flight that has landed is refused",async()=>{
+  const vehicleRecord=await landedFlight();
+  const takeoff=vehicleRecord.system.turnState.airborne.takeoff,request={...sheetPayload,flight:`${takeoff.turn}:${takeoff.phase}`};
+  scriptDice([1,4,4,4]);
+  await command("jumpLanding",vehicleRecord,request);
+  const tires=vehicleRecord.system.tires.map(tire=>tire.value),handling=vehicleRecord.system.handling;scriptDice([]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,request),/already landed or been replaced/);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),tires);assert.equal(vehicleRecord.system.handling,handling);
+});
+
+test("tire damage applied but not marked is not applied again on retry, even when it destroyed the tire",async()=>{
+  const vehicleRecord=await landedFlight();
+  vehicleRecord.system.tires[0].value=1;
+  const restore=failUpdates(vehicleRecord,update=>"system.turnState.airborne.landing.applied" in update);
+  // Tire dice, then any dice the tire's loss calls for.
+  scriptDice([1,4,4,4,6,6,6,6,6,6,6,6]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/progress was not saved\. Resolving the landing again will not damage the tires twice/);
+  restore();
+  assert.equal(vehicleRecord.system.tires[0].value,0);
+  scriptDice([6,6,6,6,6,6,6,6]);
+  assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/resuming the jump landing.*tire damage already applied/);
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[0,9,9,9]);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
 });

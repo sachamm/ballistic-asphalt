@@ -680,7 +680,10 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 
 // `token` names the counter the control check is made for; without it the
 // actor's first active counter is used.
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,result=null}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,result=null,speed:controlSpeed=null}={}) {
+  // `speed`: the speed the check is made at, when it is not the current one
+  // (a jump landing uses the recorded takeoff speed).
+  const checkSpeed=controlSpeed??actor.system.speed;
   await refreshHandlingEquipment(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=counter??actor.getActiveTokens(false,true)[0];
@@ -691,9 +694,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
-  const requirement=controlRequirement({speed:actor.system.speed,handling:actor.system.handling,difficulty});
+  const requirement=controlRequirement({speed:checkSpeed,handling:actor.system.handling,difficulty});
   const controlRoll=requirement.target>0&&requirement.target<7?(await roll("1d6")).total:undefined;
-  const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
+  const check = controlCheck({speed:checkSpeed,handling: actor.system.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
   // Lets a caller confirm the handling this check saved.
   if(result)result.handling=check.handling;
@@ -709,9 +712,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
     const driver=vehicleDriver(actor,state);
     const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
-    let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
+    let crash = crashResult({table,dice: (await roll("2d6")).total,speed:checkSpeed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
     if (crash.followup === true) {
-      const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
+      const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed:checkSpeed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
       // Table two's no-aimed-fire restriction survives a mild table-one roll.
       crash = {...followup,fishtail: crash.angle,firePenalty:crash.firePenalty};
     }
@@ -1457,7 +1460,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
       const priorTurnState=clone(actor.system.turnState);
-      try{await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>poseSnapshot(token),original:poseSnapshot(token),intended:{...poseSnapshot(token),...tokenPatch}});}
+      try{await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(nextTurnState)}),restoreProgress:()=>actor.update({"system.turnState":replace(priorTurnState)}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>poseSnapshot(token),original:poseSnapshot(token),intended:{...poseSnapshot(token),...tokenPatch},progressSaved:saved=>saved?.spent===nextTurnState.spent&&saved?.phase===nextTurnState.phase});}
       catch(error) {
         if(!error.adjusted)throw error;
         // The counter moved, though not where planned, and the move's

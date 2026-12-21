@@ -270,7 +270,11 @@ function recordSheet(Base) {
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true)});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
-        jumpLanding: function() {return this._command("jumpLanding",{angle:this._input("jumpAngle",true),slope:this._input("jumpSlope")});},
+        jumpLanding: function() {
+          // Name the recorded flight, if any, so a repeated request after it lands is refused.
+          const takeoff=this.document.system.turnState?.airborne?.takeoff;
+          return this._command("jumpLanding",{angle:this._input("jumpAngle",true),slope:this._input("jumpSlope"),flight:takeoff?`${takeoff.turn}:${takeoff.phase}`:null});
+        },
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},

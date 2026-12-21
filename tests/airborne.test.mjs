@@ -114,7 +114,10 @@ test("a saved landing in progress must match its rolls and the 1-3 damage rule",
   assert.equal(readAirborne({...record,landing}).landing,landing);
   for(const bad of [
     {...landing,slope:"sideways"},
-    {...landing,applied:["hazard"]},
+    {...landing,applied:["sideways"]},
+    {...landing,applied:["hazard","hazard"]},
+    {...landing,targets:[-1,0]},
+    {...landing,targets:[8]},
     {...landing,applied:["tires","tires"]},
     {...landing,totalTireDamage:2},
     {...landing,tireChecks:[{id:0,eligible:true,roll:5,damage:1}]},

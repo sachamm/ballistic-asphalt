@@ -102,7 +102,7 @@ export const airborneFireModifier=local=>local?.airborne!=null?AIRBORNE_RESTRICT
 
 // Landing effects already applied, in the order they are applied. The hazard
 // is last; its completion removes the whole flight record.
-export const LANDING_STEPS=Object.freeze(["tires"]);
+export const LANDING_STEPS=Object.freeze(["tires","hazard"]);
 
 // A landing in progress keeps its rolled tire checks and the steps already
 // applied, so a retry resumes without rolling or applying anything twice.
@@ -129,5 +129,7 @@ function readLanding(value,distanceFeet) {
   // One check per tire, numbered 0 to n-1 in order; the service matches n to
   // the vehicle before applying anything.
   if(value.tireChecks.some((check,index)=>check.id!==index))throw new TypeError("Landing record");
+  // Optional saved target DP per tire (one non-negative whole number each).
+  if(value.targets!==undefined&&(!Array.isArray(value.targets)||value.targets.length!==value.tireChecks.length||value.targets.some(target=>!Number.isInteger(target)||target<0)))throw new TypeError("Landing record");
   return value;
 }
