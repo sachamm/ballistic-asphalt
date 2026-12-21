@@ -171,8 +171,8 @@ test("a GM who stops being the active GM while a change awaits writes nothing",a
 
 test("a different state saved under the same revision is not taken for the one a snapshot read",async()=>{
   const snapshot=readEncounter();
-  // Another client saves a different state with the same next revision.
-  const other={...JSON.parse(JSON.stringify(live())),revision:snapshot.revision+1,writeId:"other-client",turn:8};
+  // Another client saves a different state under the same revision.
+  const other={...JSON.parse(JSON.stringify(live())),revision:snapshot.revision,writeId:"other-client",turn:8};
   await game.settings.set("ballistic-asphalt","encounter",other);
   const later=readEncounter();
   // The earlier snapshot cannot treat turn 8 as its own base.
@@ -354,4 +354,18 @@ test("a snapshot save takes its queue place when called, ahead of later changes"
   const saving=saveEncounter(state),advancing=mutateEncounter(fresh=>{fresh.phase=2;});
   await saving;await advancing;
   assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);assert.equal(live().phase,2);
+});
+
+test("an unkeyed entry removed during a rebased write is not carried past the stale-removal check",async()=>{
+  const seed=readEncounter();seed.pending=[{actorUuid:"A",amount:1}];await saveEncounter(seed);
+  const stale=readEncounter();
+  const consumer=readEncounter();consumer.pending.shift();await saveEncounter(consumer);
+  const requeue=readEncounter();requeue.pending.push({actorUuid:"A",amount:1});await saveEncounter(requeue);
+  const set=game.settings.set;let entered;const started=new Promise(resolve=>{entered=resolve;});let release;const gate=new Promise(resolve=>{release=resolve;});
+  game.settings.set=async(...args)=>{entered();await gate;return set(...args);};
+  stale.nightCombat=true;const saving=saveEncounter(stale);
+  await started;stale.pending.shift();
+  release();await saving;game.settings.set=set;
+  await assert.rejects(saveEncounter(stale),/no longer known/);
+  assert.deepEqual(live().pending.map(hit=>hit.actorUuid),["A"]);
 });

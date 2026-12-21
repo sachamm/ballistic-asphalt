@@ -218,6 +218,9 @@ export function saveEncounter(state,options) {
     // stale-transition check, so the snapshot is retired instead.
     const edited=strip(copy(state));
     if(rebased&&epoch(edited)!==epoch(strip(submitted))){retire(state);return copy(saved);}
+    // The same holds for removing an entry without identity: once carried onto
+    // the latest write it would skip the stale-removal check.
+    if(rebased){try{assertNoUnkeyedRemovals(strip(submitted),edited);}catch{retire(state);return copy(saved);}}
     let carried;
     try{carried=merge(strip(submitted),strip(saved),edited);}
     catch{retire(state);return copy(saved);}

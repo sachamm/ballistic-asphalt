@@ -181,10 +181,14 @@ the setting directly.
   - its last write has an uncertain outcome, including a failed confirmation
     read;
   - edits made during the write cannot be carried onto what was saved;
-  - it was rebased and edits made during the write change the phase.
+  - it was rebased and edits made during the write change the phase or
+    remove an entry without identity.
 
   A new encounter (`start`) replaces whatever is saved when its turn in the
-  queue comes, unless another encounter has started meanwhile.
+  queue comes, unless another encounter has started meanwhile. That refusal
+  comes after the vehicles were reset for the new encounter; it needs a second
+  start or an active-GM handoff during setup, and the GM then ends or restarts
+  the encounter.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
   without a write id is identified by its content. A snapshot whose base is no
