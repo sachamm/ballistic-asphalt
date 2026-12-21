@@ -165,6 +165,9 @@ function vehicleDriver(actor,state) {
 }
 // Drivers with a pending personal operation, once each by UUID.
 const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
+// Obstacle mirrors are cleaned up even when their encounter field is missing or
+// empty: only the GM's record authorises them, so any such mirror is checked.
+const withObstacleMirrors=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.kind==="obstacleCarry").map(actor=>[actor.uuid,actor])).values()];
 
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
@@ -1024,7 +1027,7 @@ async function startEncounter(user) {
   for(const person of withOperations([...game.actors,...actors])){stillStarting();await finishPersonalReload(person,state,{tokenPose,reset:true});stillStarting();await finishPersonalGear(person,state,{reset:true,tokenPose});}
   // Unfinished obstacle handling is cancelled; its reports (cleanup failures included) join the start summary.
   stillStarting();
-  const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withOperations([...game.actors,...actors])});
+  const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withObstacleMirrors([...game.actors,...actors])});
   for(const actor of actors) {
     stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
@@ -1166,7 +1169,7 @@ async function advancePhase(user,payload) {
     const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.
-  summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withOperations([...game.actors,...participants])}));
+  summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
     if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}

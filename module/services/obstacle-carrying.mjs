@@ -13,6 +13,12 @@ import {terrainRegionSources} from "./terrain-regions.mjs";
 
 const ID="ballistic-asphalt";
 export const CARRIED_OBSTACLES="carriedObstacles";
+// Local guard, pending the system-wide decision on which scene an encounter
+// runs on (#158): during an encounter obstacles are handled only on the scene
+// its phase processing reads, the primary GM's viewed scene. A linked
+// character's counter on another scene can't pick up or put down there.
+export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on (the scene the GM is viewing). Use the character's counter on that scene to handle an obstacle.";
+const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===globalThis.canvas?.scene?.id;
 export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
 // Every replacement carries its own copy, so an update hook that edits the
 // request in place can't change what the write is checked against.
@@ -263,17 +269,27 @@ async function adoptCarriedObstacle(actor,payload,user) {
   const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
-  const record={id:entry.id,name:entry.name};
+  const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
   const guard=tracked("adoption",entry.id,entry);
   await writeCarried(entry.id,{...entry,carrier:actor.uuid},guard);
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",guard);}
   catch(error){
-    // Only this adoption is undone, and only while it still holds.
+    if(error instanceof TransferStopped)throw error;
+    // Only this adoption is undone, and only while it still holds: first the
+    // character's record, if it saved this adoption's id (even renamed by a
+    // hook), then the stored copy.
+    let note="";
+    if(actor.system.carriedObstacle?.id===entry.id&&previous.id!==entry.id) {
+      const unchanged=guardOf("adoption",()=>actor.system.carriedObstacle?.id===entry.id?null:"the character's record changed during the adoption");
+      try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(previous)},carriedSaved(previous),"The character's previous record",unchanged);}
+      catch(rollback){note=`; the character's record still names the obstacle (${rollback.message.replace(/\.$/,"")}), so clear it with Put down as GM`;}
+    }
     try{await writeCarried(entry.id,entry,guard);}
     catch(rollback){
-      if(rollback instanceof TransferStopped)throw new Error(`${error.message.replace(/\.$/,"")}; the stored copy was left as it is, because ${rollback.reason}.`);
-      throw new Error(`${error.message.replace(/\.$/,"")}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
+      if(rollback instanceof TransferStopped)throw new Error(`${error.message.replace(/\.$/,"")}${note}; the stored copy was left as it is, because ${rollback.reason}.`);
+      throw new Error(`${error.message.replace(/\.$/,"")}${note}; the stored copy now names this character but its record didn't save, so put it down (as the GM if needed) to finish.`);
     }
+    if(note)throw new Error(`${error.message.replace(/\.$/,"")}${note}.`);
     throw error;
   }
   return `${actor.name}: now carries ${entry.name}.`;
@@ -489,6 +505,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     if(state.active)await assertMovementComplete(state);
   }
   const token=await tokenFor(actor,payload.tokenUuid,user);
+  if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
     // Cleared only while this character still has no stored copy of its own
@@ -625,6 +642,9 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     const token=globalThis.game?.scenes?.get?.(operation.scene)?.tokens?.get(operation.token)??actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);
     if(token&&token.actor?.uuid!==actor.uuid)throw new Error("the character's counter is no longer on that scene");
     if(!token)throw new Error("the character's counter is no longer on that scene");
+    // The counter, and so the Region it picks up or the square it puts down
+    // on, must be on the scene the encounter runs on (see OFF_ENCOUNTER_SCENE).
+    if(!onEncounterScene(token))throw new Error("the character's counter isn't on the scene the encounter is running on");
     if(operation.action==="pickUp") {
       // The GM's store, not the owner-editable mirror, says what is carried.
       if(carriedEntry(actor))throw new Error("the character is already carrying an obstacle");

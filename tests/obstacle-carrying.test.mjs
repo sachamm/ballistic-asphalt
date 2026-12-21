@@ -1264,3 +1264,47 @@ test("the GM clears a duplicate's copied record without touching the live carrie
   assert.equal(carryingObstacle(twin.system),false);
   assert.equal(carriedEntry(p).name,"Crate");assert.equal(carryingObstacle(p.system),true);
 });
+
+test("in an encounter, obstacles are handled only through the counter on the encounter's scene",async()=>{
+  const {p}=walker(),obstacle=crate(),here=scene.tokens[0];
+  // The same linked character also has a counter on another scene.
+  const there=token(p,100,100,0);scene.tokens.splice(scene.tokens.indexOf(there),1);
+  const other={id:"other",grid:scene.grid,tokens:new Collection(there),drawings:new Collection(),regions:new Collection(),levels:scene.levels};
+  there.parent=other;there.uuid=`Scene.other.Token.${there.id}`;documents.set(there.uuid,there);
+  game.scenes={contents:[scene,other],get:id=>[scene,other].find(candidate=>candidate.id===id)};
+  await command("start");Object.assign(here,{x:100,y:100,width:0.25,height:0.25});
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:there.uuid}),/^Error: This counter isn't on the scene the encounter is running on \(the scene the GM is viewing\)\. Use the character's counter on that scene to handle an obstacle\.$/);
+  assert.equal(obstacleOperation(p),null);
+  // Scheduled on the encounter's scene; by completion the encounter runs on the other scene.
+  await command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:here.uuid});
+  await phases(4);
+  canvas.scene=other;
+  assert.match(await command("next"),/obstacle pick-up cancelled; the character's counter isn't on the scene the encounter is running on/);
+  canvas.scene=scene;
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+});
+
+test("a failed adoption puts back the character's record even when a hook renamed it",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const id=carriedEntry(p).id,copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const update=copy.update.bind(copy);
+  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id)record.name="Renamed";return update(changes);};
+  await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/^Error: The carried obstacle was not saved$/);
+  copy.update=update;
+  assert.equal(carryingObstacle(copy.system),false,"the renamed record was put back");
+  assert.equal(game.settings.get("ballistic-asphalt","carriedObstacles")[id].carrier,p.uuid,"the stored copy is as it was");
+  // A put-back that fails is reported.
+  copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}throw new Error("refused");};
+  await assert.rejects(command("adoptCarriedObstacle",copy,{entryId:id}),/The carried obstacle was not saved; the character's record still names the obstacle \(refused\), so clear it with Put down as GM\./);
+  copy.update=update;
+});
+
+test("an obstacle mirror without an encounter field is still cleaned up",async()=>{
+  const {p}=walker();
+  await command("start");
+  p.system.personalOperation={kind:"obstacleCarry",action:"pickUp"};
+  assert.match(await command("next"),/Carrier: obstacle handling cancelled; the GM has no record of it\./);
+  assert.deepEqual(p.system.personalOperation,{});
+});
