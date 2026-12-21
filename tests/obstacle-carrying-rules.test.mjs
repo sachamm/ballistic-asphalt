@@ -201,3 +201,25 @@ test("polygons scaled under a pixel, drop points on an edge and inherited key na
   const parsed=JSON.parse(`{"__proto__":{"x":1},"name":"Crate"}`);
   assert.match(carriedRegionLoss(Object.assign(parsed,{shapes:[rect(125,100,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}}})),/"__proto__"/);
 });
+
+test("polygon size, omitted display settings, nested inherited names and exact one-pixel edges",()=>{
+  // A polygon may not grow or shrink beyond a pixel, whatever each point's tolerance.
+  const want=[{type:"polygon",points:[10,0,13,0,13,10,10,10],gridBased:false,hole:false}];
+  for(const anyPosition of [false,true]) {
+    assert.equal(shapesEquivalent([{...want[0],points:[9,0,14,0,14,10,9,10]}],want,{anyPosition}),false,"wider");
+    assert.equal(shapesEquivalent([{...want[0],points:[11,0,12,0,12,10,11,10]}],want,{anyPosition}),false,"narrower");
+    assert.equal(shapesEquivalent([{...want[0],points:[10,0,14,0,14,10,10,10]}],want,{anyPosition}),true,"within a pixel");
+  }
+  // A copy that omits locking or visibility can't gain them on placement.
+  const expected=obstacleRegionData(obstacle());
+  for(const placed of [true,false]) {
+    assert.equal(placedConfigMatches({...structuredClone(expected),locked:true},expected,{placed}),false);
+    assert.equal(placedConfigMatches({...structuredClone(expected),visibility:2},expected,{placed}),false);
+    assert.equal(placedConfigMatches({...structuredClone(expected),locked:false,visibility:0},expected,{placed}),true);
+  }
+  // Nested allowlists ignore inherited names too.
+  assert.equal(shapesEquivalent([{...rect(0,0,10,10),constructor:"x"}],[rect(0,0,10,10)]),false);
+  assert.equal(sameSettings({enabled:true,toString:"x"},{enabled:true}),false);
+  // An edge of exactly one scaled pixel passes wherever the shape sat.
+  for(const x of [0,2])assert.doesNotThrow(()=>shapesCenteredAt([{type:"polygon",points:[x,0,x+3,0,x+3,30,x,30]}],{x:100.5,y:100.5},1/3));
+});

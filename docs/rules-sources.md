@@ -3008,8 +3008,9 @@ commands follow separately.
   invalid obstacle data, or a setting the copy can't keep, refuses the
   pick-up rather than being stripped.
 - A placed Region is compared with the copy field by field: to a pixel for
-  coordinates and sizes, exactly for anchors and rotation, ignoring field
-  order and inert native defaults. It may gain no active movement restriction
+  coordinates and sizes (a polygon's bounding box included), exactly for
+  anchors and rotation, ignoring field order and inert native defaults. A
+  copy that omits locking or visibility can't gain them. It may gain no active movement restriction
   the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
   attachment, other flags), and keeps the copy's display, restriction,
   elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
