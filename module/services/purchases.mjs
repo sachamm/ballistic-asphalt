@@ -10,6 +10,8 @@ import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop} from "./portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
+import {fundsBalance} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
 
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
@@ -56,14 +58,15 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
-  const service=foundry.utils.deepClone(actor.system.service??{funds:0,minutes:0,log:[],salvaged:[],replacements:[]});
-  if((service.funds??0)<quote.total)throw new Error(`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
+  const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
+  if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
   part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;
-  service.funds=Math.round((service.funds-quote.total)*100)/100;
   service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
-  await actor.update({"system.service":service,...extraUpdate});
+  // The payment's ledger entry is written in the same update as the stock.
+  await applyFundsTransaction(actor,{delta:-quote.total,kind:"purchase",label:part.name,insufficient},{"system.service":service,...extraUpdate});
   const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
   return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
 }

@@ -14,8 +14,9 @@ document changes retain the broad ownership boundary in
 | --- | --- |
 | Driver `system.driving`, `system.gunnery`, `system.mechanic` | Three active scalar skill fields. Character services and permitted record fields write them. The pure `characterSkill` resolver reads them. |
 | Driver `system.campaign.skills` | Other skill levels, read through `characterSkill`; starting allocation and improvement write the array. |
-| Driver `system.campaign.general`, `skillPoints`, `funds`, `months`, `prestige`, `log` | Number-based personal resources and legacy history. Named writers below and native owner/GM updates can change them. |
-| Vehicle `system.service.funds`, `minutes`, `log`, `salvaged`, `replacements` | A separate vehicle service budget, work record and stock/replacement state. It is not the Driver's personal cash account. |
+| Driver `system.campaign.general`, `skillPoints`, `months`, `prestige`, `log` | Number-based personal resources and legacy history. Named writers below and native owner/GM updates can change them. |
+| Driver `system.campaign.fundsBase`, `ledger`, `ledgerVersion` | Personal campaign funds as an opening base plus keyed ledger entries ([architecture](architecture.md#keyed-funds-ledger)). Services change them only through `applyFundsTransaction`; native owner/GM updates can still edit them. |
+| Vehicle `system.service.fundsBase`, `ledger`, `ledgerVersion`, `minutes`, `log`, `salvaged`, `replacements` | A separate vehicle service budget (keyed ledger, as above), work record and stock/replacement state. It is not the Driver's personal cash account. |
 | World encounter Setting | Current encounter identity, turn/phase and activity. Driver campaign months do not supply a campaign calendar or completed-work intervals. |
 | Candidate User-store resource/work/settlement entries | Explicit public/paused declarations, separate from all active Actor stores above. The review menu reads these; the bounded writer has no registered caller. |
 
@@ -40,7 +41,7 @@ effects. Those need explicit conversion and complete procedure routing.
 | `maintenance.performService` and `inventory-service.inventoryService` | Clone/save whole vehicle service state; may separately update tires, handling, embedded Items, removal/replacement state and derived construction. Mechanic choice refers to a Driver, while costs use the vehicle account. |
 | `purchases.purchaseWeapon` | Saves paid vehicle stock/service state before attempting installation through inventory service. A failed installation can leave paid stock; it is not a failed purchase with an automatic refund. |
 | `inventory-service.transferInventory` | Saves source and destination vehicle service containers separately. This transfers stock, not personal cash or an implicit merged fund pool. |
-| Record-sheet form / native document APIs | Permitted core skill fields and vehicle service funds can save outside the GM command queue. Ownership also allows broader native edits, imports and unsupported macros. UI locks are not a server-side per-field authority boundary. |
+| Record-sheet form / native document APIs | Permitted core skill fields can save outside the GM command queue; vehicle service funds no longer have a form field and change through the GM `adjustServiceFunds` command. Ownership also allows broader native edits, imports and unsupported macros. UI locks are not a server-side per-field authority boundary. |
 
 These rows identify observed code paths, not authenticated historical causation.
 Whole-container saves and multi-document sequences can overwrite external edits

@@ -5,10 +5,16 @@ import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,climbing
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
+import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
+const settle=value=>Math.round(value*1e6)/1e6;
 
 export async function characterAction(actor,action,payload,state,user,roll) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
-  const campaign=foundry.utils.deepClone(actor.system.campaign??{general:0,funds:0,months:0,skillPoints:[],skills:[],log:[]});
+  // Funds live in the keyed ledger (issue #141): read the derived balance and
+  // change it only through applyFundsTransaction, never via this copy.
+  const campaign=withoutFunds(foundry.utils.deepClone(actor.system.campaign??{general:0,months:0,skillPoints:[],skills:[],log:[]}));
+  const funds=()=>fundsBalance(actor.system.campaign);
   campaign.prestige??=0;
   if(action==="skillCheck") {
     if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before a skill check.");
@@ -40,9 +46,11 @@ export async function characterAction(actor,action,payload,state,user,roll) {
   }
   if(action==="campaignTransaction") {
     if(!user.isGM)throw new Error("Only the GM records campaign transactions.");
-    const result=campaignTransaction({kind:payload.kind,amount:payload.amount,prestige:campaign.prestige,funds:campaign.funds,personalUse:payload.personalUse===true});
-    campaign.funds=result.funds;campaign.log.push({action,kind:payload.kind,amount:payload.amount,...result});
-    await actor.update({"system.campaign":campaign});return `${actor.name}: $${result.delta} recorded; balance $${result.funds}.`;
+    const balance=funds(),result=campaignTransaction({kind:payload.kind,amount:payload.amount,prestige:campaign.prestige,funds:balance,personalUse:payload.personalUse===true});
+    campaign.log.push({action,kind:payload.kind,amount:payload.amount,...result});
+    // The ledger change is the rules' rounded new balance less the current one.
+    await applyFundsTransaction(actor,{delta:settle(result.funds-balance),kind:`campaign-${payload.kind}`,label:payload.kind,insufficient:"Insufficient campaign funds."},{"system.campaign":campaign});
+    return `${actor.name}: $${result.delta} recorded; balance $${result.funds}.`;
   }
   if(action==="recordCampaign") {
     if(!user.isGM)throw new Error("Only the GM records campaign awards and transactions.");
@@ -55,18 +63,21 @@ export async function characterAction(actor,action,payload,state,user,roll) {
       const entry=campaign.skillPoints.find(entry=>entry.key===key)??{key,points:0};
       if(entry.points+amount<0)throw new Error("The skill-point balance cannot be negative.");
       if(!campaign.skillPoints.includes(entry))campaign.skillPoints.push(entry);entry.points+=amount;
-    } else {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
+    } else if(kind!=="funds") {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
+    // A funds entry is a ledger change; applyFundsTransaction refuses a negative balance.
     campaign.log.push({action,kind,amount,skill:payload.skill??null,note});
-    await actor.update({"system.campaign":campaign});return `${actor.name}: campaign entry recorded.`;
+    await applyFundsTransaction(actor,{delta:kind==="funds"?amount:0,kind:"campaign-entry",label:note,insufficient:"The campaign balance cannot be negative."},{"system.campaign":campaign});
+    return `${actor.name}: campaign entry recorded.`;
   }
   if(action!=="improveSkill")throw new Error("Unknown character action.");
   const key=choice(payload.skill,Object.keys(SKILLS),"skill"),specific=campaign.skillPoints.find(entry=>entry.key===key);
-  const plan=advancementPlan({skill:key,level:characterSkill(actor.system,key),general:campaign.general,specific:specific?.points??0,funds:campaign.funds,months:campaign.months});
-  Object.assign(campaign,{general:plan.general,funds:plan.funds,months:plan.months});
+  const balance=funds(),plan=advancementPlan({skill:key,level:characterSkill(actor.system,key),general:campaign.general,specific:specific?.points??0,funds:balance,months:campaign.months});
+  Object.assign(campaign,{general:plan.general,months:plan.months});
   if(specific)specific.points=plan.specific;
   const update={"system.campaign":campaign};
   if(["driving","gunnery","mechanic"].includes(key))update[`system.${key}`]=plan.level;
   else {const existing=campaign.skills.find(entry=>entry.key===key);if(existing)existing.level=plan.level;else campaign.skills.push({key,level:plan.level});}
-  campaign.log.push({action,skill:key,...plan});await actor.update(update);
+  campaign.log.push({action,skill:key,...plan});
+  await applyFundsTransaction(actor,{delta:settle(plan.funds-balance),kind:"skillAdvancement",label:key,insufficient:`Learning this skill requires $${plan.cost}.`},update);
   return `${actor.name}: ${SKILLS[key]} improved to ${plan.level}; ${plan.pointsSpent} points, ${plan.monthsUsed} training months.`;
 }
