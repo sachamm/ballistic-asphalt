@@ -1,27 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Retry safety for phase-end component hits (light, tire, turret). Each hit's
-// damage write carries a progress marker in the same document update. The
-// marker records the written values before the hit (from) and after it (to).
-// One rule compares saved values with them, field by field, after the write
-// and again on retry: equal to "to" is applied, equal to "from" is still
-// missing, and anything else is a conflict that stops for GM review without
-// overwriting it. If a later step throws, the hit stays pending and the retry
-// writes the recorded "to" for each missing field; with a marker it never
-// recomputes the damage. A malformed marker stops before any effect.
-// Each hit's progress record lives in its own slot, keyed by the hit's key,
-// so overlapping hits on one document never overwrite each other's record.
-// Besides the damage marker, a record lists the hit's follow-up steps
-// (injuries, hazards, tire-loss events) as started and done. The record is
-// cleared once the hit leaves its queue.
-const ID="ballistic-asphalt",FLAG="hitProgress";
-export const HIT_PROGRESS_PATH=`flags.${ID}.${FLAG}`;
-// A slot name safe in a document update path: the key's characters in hex.
-export const progressSlot=key=>[...key].map(character=>character.codePointAt(0).toString(16).padStart(4,"0")).join("");
-const slot=progressSlot;
-export const progressPath=key=>`${HIT_PROGRESS_PATH}.${slot(key)}`;
-const progressOf=(document,key)=>document?.flags?.[ID]?.[FLAG]?.[slot(key)];
-const slotsMalformed=document=>{const slots=document?.flags?.[ID]?.[FLAG];return slots!==undefined&&!plain(slots);};
+// Retry safety for keyed hits: phase-end component hits (light, tire,
+// wheelguard, turret) and armor hits. Each hit's progress is a record in the
+// GM-controlled encounter state (`hitProgress`), keyed by the actor's UUID,
+// the hit's key and the component part, so overlapping hits never overwrite
+// each other and an actor's owner cannot edit it.
+//
+// The damage marker is saved as "planned" before the damage write and
+// "written" once the write is confirmed by read-back. It records the written
+// values before the hit (from) and after it (to). A written record's damage is
+// never applied again, whatever later hits do to the same component. For a
+// planned record one rule compares saved values with it, field by field: equal
+// to "to" is applied, equal to "from" is still missing, and anything else is a
+// conflict that stops for GM review without overwriting it. A retry writes the
+// recorded "to" for each missing field and never recomputes the damage. While
+// one hit's damage write is unconfirmed, a new keyed hit on the same actor
+// waits (it is refused, and its queue resolves it later), so hits on one
+// component are applied in order.
+//
+// Follow-up steps (injuries, hazards, tire-loss events) are tracked in the
+// same state as started and done. The records are cleared once the hit leaves
+// its queue. A malformed record stops before any effect.
+// Records are read from and saved through the encounter snapshot the hit is
+// resolved with (the queue's own state), each save confirmed by read-back.
+import {readEncounter,saveEncounter} from "./encounter-store.mjs";
 
+const ID="ballistic-asphalt",LEGACY="componentHit";
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
 const plain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
@@ -36,17 +39,59 @@ export function pendingHitKey(state) {
   return `${state.id}:${count}`;
 }
 
-// The stored marker when it belongs to this hit, else null. Fields maps each
-// required field to its check; consistent checks the record as a whole.
-export function hitMarker(document,key,fields,consistent=()=>true) {
-  const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  if(slotsMalformed(document))throw malformed();
-  const raw=progressOf(document,key);
-  if(raw===undefined)return null;
-  if(!plain(raw)||raw.key!==key||!isSteps(raw.steps))throw malformed();
-  for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
-  if(!consistent(raw))throw malformed();
-  return raw;
+export const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
+const malformedRecord=actor=>new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+function records(state,actor) {
+  const all=state.hitProgress;
+  if(all!==undefined&&!plain(all))throw malformedRecord(actor);
+  return all??{};
+}
+const STATUSES=["planned","written"];
+
+// This hit's stored marker, else null. Fields maps each required field to its
+// check; consistent checks the marker as a whole. The result carries
+// `written` when the damage write was confirmed. `legacy`: the document that
+// may still hold a marker saved, before this record, in its flags with the
+// damage write itself (always written); it is read until its hit settles.
+export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
+  const raw=records(state,actor)[recordId(actor,key,part)];
+  let marker,written;
+  if(raw===undefined) {
+    const old=legacy?.flags?.[ID]?.[LEGACY];
+    if(old===undefined)return null;
+    if(!plain(old)||!isText(old.key))throw malformedRecord(actor);
+    if(old.key!==key)return null;
+    marker=old;written=true;
+  } else {
+    if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
+    marker=raw.marker;written=raw.status==="written";
+  }
+  for(const [field,check] of Object.entries(fields))if(!check(marker[field]))throw malformedRecord(actor);
+  if(!consistent(marker))throw malformedRecord(actor);
+  return {...marker,written};
+}
+
+// Saves a hit's marker as planned, before its damage write. Refused while
+// another hit on this actor has an unconfirmed damage write, so damage to
+// one component is never applied out of order.
+// Saves one record change and confirms it in the saved encounter.
+async function saveRecord(state,actor,id,value,what) {
+  const all=records(state,actor);
+  if(value===undefined)delete all[id];else all[id]=value;
+  state.hitProgress=all;
+  let error=null;
+  try{await saveEncounter(state);}catch(caught){error=caught;}
+  if(!same(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+}
+export async function planHit(state,actor,key,part,marker) {
+  const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="planned");
+  if(waiting)throw new Error(`${actor.name}: an earlier interrupted hit on it is resolved first; this hit waits for it. Nothing was applied.`);
+  await saveRecord(state,actor,recordId(actor,key,part),{actor:actor.uuid,key,part,status:"planned",marker},"planned damage");
+}
+// Records that the damage write was confirmed.
+export async function markWritten(state,actor,key,part) {
+  const id=recordId(actor,key,part),entry=records(state,actor)[id];
+  if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
 }
 
 // The from/to records of one written document: the same counted fields.
@@ -65,78 +110,60 @@ export function missingFields(saved,from,to) {
   }
   return missing;
 }
-const changes=marker=>Object.keys(marker.to).some(field=>marker.from[field]!==marker.to[field]);
 const values=(record,fields)=>fields.map(field=>record?.[field]).join("/");
 export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marker.to);return new Error(`${label} is ${values(saved,fields)}, neither its value before this hit (${values(marker.from,fields)}) nor after it (${values(marker.to,fields)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);};
 
 // On retry, a marker for this hit: the fields still to write with the
-// recorded "to" (none when applied; some when partly or not saved), or a
-// thrown conflict.
+// recorded "to" (none when applied or already written; some when partly or
+// not saved), or a thrown conflict.
 export function recordedMissing(saved,marker,label) {
+  if(marker.written)return [];
   const missing=missingFields(saved,marker.from,marker.to);
   if(!missing)throw conflictError(label,saved,marker);
   return missing;
 }
-// After a write: null when confirmed, else why it was not. A changed value
-// confirms itself; a hit that changes nothing is confirmed only by its whole
-// saved marker, so a cancelled write is never taken as applied.
-// changed: another value the same write set and that was read back (a turret
-// hit's fire effect), which confirms the write like a changed field.
-export function unconfirmedWrite(document,saved,marker,changed=false) {
+// After a write: null when every field reads back as its recorded value.
+export function unconfirmedWrite(saved,marker) {
   const missing=missingFields(saved,marker.from,marker.to);
-  if(!missing||missing.length)return `saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`;
-  return changed||changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
+  return !missing||missing.length?`saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`:null;
 }
 
-// The update entry for a marker. It replaces the whole flag, so no field of an
-// earlier hit's marker lingers in it.
-export const markerUpdate=marker=>({[progressPath(marker.key)]:new foundry.data.operators.ForcedReplacement(marker)});
-// Whether exactly this marker saved. A write that leaves the values unchanged,
-// such as a turret hit on bare armor, is confirmed only by its marker. The
-// whole marker is compared, so a same-key marker left by an earlier failed
-// attempt does not confirm a cancelled write.
-const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
-export const markerSaved=(document,marker)=>same(progressOf(document,marker.key),marker);
-
-// A record's steps: absent, or step names each listed once.
-const isSteps=value=>value===undefined||(Array.isArray(value)&&value.every(isText)&&new Set(value).size===value.length);
-const stepsOf=(document,key)=>progressOf(document,key)?.steps??[];
-async function writeSteps(document,key,steps,what) {
-  let error=null;
-  try{await document.update({[`${progressPath(key)}.steps`]:steps});}catch(caught){error=caught;}
-  if(!same(stepsOf(document,key),steps))throw new Error(`${document.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
-}
-// Runs one follow-up step of a keyed hit at most once, from its saved record.
-// A step marked done is not run again. A step marked started but not done may
-// or may not have applied: it is never run again, and the result says so for
-// the GM to reconcile. Otherwise the step is marked started, run, then marked
-// done, each mark confirmed by read-back. A step that throws is left marked
-// started unless `untouched` confirms by read-back that it changed nothing;
-// then the mark is removed and a retry runs it cleanly. Without a record (a
-// hook dropped the marker) the step just runs.
-export async function runHitStep(document,key,step,run,untouched=()=>false) {
-  if(!plain(progressOf(document,key)))return {status:"ran",value:await run()};
-  const steps=stepsOf(document,key);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const stepsOf=(state,actor,key)=>{
+  const steps=records(state,actor)[recordId(actor,key,"steps")]?.steps??[];
+  if(!Array.isArray(steps)||!steps.every(isText))throw malformedRecord(actor);
+  return steps;
+};
+const writeSteps=(state,actor,key,steps,what)=>saveRecord(state,actor,recordId(actor,key,"steps"),{actor:actor.uuid,key,part:"steps",steps},what);
+// Runs one follow-up step of a keyed hit at most once. A step marked done is
+// not run again. A step marked started but not done may or may not have
+// applied: it is never run again, and the result says so for the GM to
+// reconcile. Otherwise the step is marked started, run, then marked done. A
+// step that throws stays marked started unless `untouched` confirms by
+// read-back that it changed nothing; then the mark is removed and a retry
+// runs it cleanly.
+export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
+  const steps=stepsOf(state,actor,key);
   if(steps.includes(`done:${step}`))return {status:"done"};
   if(steps.includes(`start:${step}`))return {status:"unknown"};
-  await writeSteps(document,key,[...steps,`start:${step}`],`${step} started`);
+  await writeSteps(state,actor,key,[...steps,`start:${step}`],`${step} started`);
   let value;
   try{value=await run();}
   catch(error) {
-    if(untouched())await writeSteps(document,key,stepsOf(document,key).filter(entry=>entry!==`start:${step}`),`${step} not applied`);
+    if(untouched())await writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} not applied`);
     throw error;
   }
-  await writeSteps(document,key,[...stepsOf(document,key),`done:${step}`],`${step} done`);
+  await writeSteps(state,actor,key,[...stepsOf(state,actor,key),`done:${step}`],`${step} done`);
   return {status:"ran",value};
 }
 export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
-// Removes a settled hit's record from a document (and its items). Best effort:
-// a record left behind names a key that is never used again.
-export async function clearHitProgress(actor,key) {
-  for(const document of [actor,...(actor?.items??[])]) {
-    if(progressOf(document,key)===undefined)continue;
-    try{await document.update({[progressPath(key)]:new foundry.data.operators.ForcedDeletion()});}catch(error){console.warn("ballistic-asphalt | hit progress not cleared",error);}
-  }
+// Removes a settled hit's records. Best effort: a record left behind names a
+// key that is never used again (and a new encounter starts without them).
+export async function clearHitProgress(state,actor,key) {
+  const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
+  if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
+  for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
+  try{await saveEncounter(state);}catch(error){console.warn("ballistic-asphalt | hit progress not cleared",error);}
 }
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.

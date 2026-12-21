@@ -536,7 +536,7 @@ test("a tire-loss hazard that ran is not repeated when the mine plan's progress 
   assert.ok(handling<=3);
 });
 
-test("overlapping detonations keep separate progress, so an interrupted first hit is not applied twice",async()=>{
+test("overlapping detonations keep separate progress and resolve in order, so an interrupted first hit is not applied twice",async()=>{
   const run=await crossing();
   const {getFlag,setFlag,update:drawingUpdate,id,...data}=run.drawing;const field=structuredClone(data);
   const update=run.b.update.bind(run.b);let armed=true;
@@ -549,10 +549,12 @@ test("overlapping detonations keep separate progress, so an interrupted first hi
   const r=driver("Third"),c=vehicle("Third car",r);game.actors.push(r,c);const w=token(c,run.u.x+55,run.u.y+100,0);
   saved.participants.push(c.uuid);c.system.speed=10;
   const tires=run.b.system.tires.map(tire=>tire.value);
-  const report=await command("move",c,{tokenUuid:w.uuid,kind:"straight",distance:1});
-  assert.match(report,/Crosser car, tire \d:/,"the second blast reaches the first car");
+  // The second blast's hit on the first car waits for its unconfirmed first hit.
+  await assert.rejects(command("move",c,{tokenUuid:w.uuid,kind:"straight",distance:1}),/Crosser car: an earlier interrupted hit on it is resolved first; this hit waits for it/);
+  assert.deepEqual(run.b.system.tires.map(tire=>tire.value),tires);assert.equal(saved.mineDamage.length,2);
+  c.system.speed=0;const report=await command("next");
+  assert.match(report,/Crosser car, tire \d:|Crosser car: tire \d took/,"the second blast reaches the first car once the first hit settles");
   assert.notDeepEqual(run.b.system.tires.map(tire=>tire.value),tires);
-  c.system.speed=0;await command("next");
   assert.equal(run.b.system.armor.underbody.value,14,"the first plan's underbody hit is not applied again");
   assert.deepEqual(saved.mineDamage??[],[]);
 });
@@ -577,4 +579,38 @@ test("a partly saved ammunition charge is refunded field by field when the field
   };
   try{await assert.rejects(again.fire(),/ammunition was not charged; the field was withdrawn and nothing was spent/);}finally{again.item.update=write;}
   nothingLeft(again);assert.equal(again.item.system.lastFired??null,prior??null);
+});
+
+test("a saved mine hit resolves before automatic fire: a power unit it destroys fires no automatic laser",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);token(a,0,400,0);token(b,0,0,180);
+  await command("preset",a,{preset:"lightLaser"});const beam=a.items[0];beam.system.automatic=true;
+  await command("build",a);await command("start");
+  const plant=a.items.find(item=>item.system.kind==="plant"),dp=plant.system.durability.value,key="duel:mine:field:0";
+  // The mine hit was interrupted after its record was planned: its underbody
+  // damage reaches the power unit, which it destroys.
+  saved.mineDamage=[{id:"duel:mine:field",hits:[{actorUuid:a.uuid,side:"underbody",amount:20+dp,dice:[],travelHeading:0,mine:true,own:true,key}]}];
+  saved.hitProgress={[`${a.uuid}|${key}|armor`]:{actor:a.uuid,key,part:"armor",status:"planned",marker:{key,side:"underbody",amount:20+dp,absorbed:20,remaining:dp,from:{plastic:20,metal:0},to:{plastic:0,metal:0},items:[{id:plant.id,from:{durability:dp},to:{durability:0}}],fire:null,far:null,crew:[]}}};
+  saved.phase=5;const report=await command("next");
+  assert.equal(plant.system.durability.value,0);assert.deepEqual(saved.mineDamage,[]);
+  assert.match(report,/A: \d+ damage to underbody was already recorded/);
+  assert.equal(beam.system.lastFired,undefined,"no automatic shot without a power unit");assert.equal(b.system.armor.front.value,20);
+});
+
+test("a cleanup entry for a deleted scene is settled and does not block ending the encounter",async()=>{
+  const {p,a,drawing}=await laid();
+  nextTurn();
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>[];
+  try {
+    await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+    saved.pending=[];assert.equal(saved.mineCleanup.length,1);
+  } finally {scene.deleteEmbeddedDocuments=remove;}
+  const scenes=game.scenes,current=canvas.scene;
+  // Without a world scene list, a missing scene is not known to be deleted.
+  canvas.scene=null;
+  try {
+    await assert.rejects(command("end"),/Remove the detonated mine counters/);
+    game.scenes={contents:[],get:()=>undefined};
+    assert.equal(await command("end"),"Encounter ended.");
+  } finally {game.scenes=scenes;canvas.scene=current;}
+  assert.deepEqual(saved.mineCleanup,[]);
 });
