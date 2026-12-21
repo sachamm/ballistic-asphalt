@@ -113,12 +113,14 @@ export async function markWritten(state,actor,key,part,recorded=null) {
   if(entry)await saveRecord(state,actor,id,{...entry,status:"written"},"damage written");
 }
 // An encounter started before hit records moved to the encounter (no
-// hitRecords mark) reads flag markers only for the hits queued when this
-// version first advanced its phase: legacyHitsBefore is that hit count,
-// saved once. Returns whether it was newly set (and needs saving).
+// hitRecords mark) reads flag markers only for the hit at the queue's head
+// when this version first advanced its phase: legacyHitsBefore counts the
+// hits up to it, saved once. Returns whether it was newly set (and needs saving).
 export function legacyHitCutoff(state) {
   if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
-  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length??0);
+  // The earlier version stopped at the first failing hit, so only the queue
+  // head can have been interrupted with a marker saved.
+  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
   return true;
 }
 function legacyHit(state,key) {
