@@ -1868,12 +1868,14 @@ withdrawn and the hit recomputed. A hit that changes nothing, such as a turret
 hit on bare armor, is confirmed by its record. Only a GM encounter record's
 written mark ends these checks; an actor flag's never does. While one hit's
 write on an actor is unconfirmed, a new hit on it waits. If another write
-changes the vehicle (armor, fire effects, items and their identities, doors or
-crew) while the plan saves, or a recorded item is gone, the plan is withdrawn
+changes the vehicle (armor, fire effects, items and their identities, doors,
+crew, or the people aboard and their protective gear) while the plan saves, or a recorded item is gone, the plan is withdrawn
 before any write and the retry recomputes the hit. If that withdrawal (or an
 item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
-acknowledged it, the hit's records are cleared and it applies in full. If even
+acknowledged it, the hit's records are cleared and it applies in full. A hold
+(this one or an upgrade hold) is released only by the GM's recorded
+acknowledgment; a note lost without one is saved again. If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. The written fire effect is a copy, so a hook that edits it cannot change
@@ -1891,7 +1893,8 @@ only steps not done. A hazard or crash (including the wheel-loss crash) is done 
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. A hit's crew injuries (or a queued
-pedestrian's injury) run as one step: after a throw they rerun only if the
+pedestrian's injury) run as one step, started only if every recorded person
+still exists (else the hit stops for the GM): after a throw they rerun only if the
 vehicle and the people are unchanged; otherwise they are not repeated, and the
 hit holds on its note for the GM to finish by hand and discard. The write that
 takes a settled hit out of its queue stores a reconciliation note for each step
@@ -1910,10 +1913,10 @@ acknowledged it, then applies in full. (An automatic upgrade from those flags
 is a separate follow-up change.) An encounter started after the turret change but before this tire change
 (`hitRecords` true, not 2) gets a cutoff for tire hits only, since its tire
 hits still kept flag markers. A light head keeps its flag marker
-and is not held. Any error that stops a queued hit leaves one note for it,
-replaced on each stop. A held or stopped head is never stuck: the GM may
+and is not held. Any error that stops a queued hit (including malformed progress or a malformed
+hold record) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
-with its records; any part already applied stays.
+with its records (replacing a malformed progress store, so later hits run); any part already applied stays.
 Not covered: sidecar hits and direct GM damage commands, which keep no record.
 A queued tire hit names its tire by index when it is queued, as before; its
 identity is saved when it is first resolved, so a reorder between queueing and

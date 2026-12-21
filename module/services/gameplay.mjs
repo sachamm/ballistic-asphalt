@@ -770,7 +770,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   const data = actor.system;
   // The vehicle as this damage reads it, before any roll, so a keyed hit
   // never plans over a change (such as a door closing) made while it rolls.
-  const seen=stepState([actor]);
+  const seen=vehicleState(actor);
   const open=amount>0&&Boolean(data.doors?.[side])&&!hit.collision,doorRoll=open&&!hit.burst?await roll("1d6"):null;
   const exposure=openDoorDamage(amount,{open,area:hit.burst,dice:doorRoll?.total??6});
   const armor = penetrateArmor({amount:exposure.armor,plastic: data.armor[side].value,metal: data.armor[side].metal,laser: hit.laser,reflective: data.design.armorType.startsWith("reflective"),collision: hit.collision,dice: hit.dice ?? [],burst: hit.burst});
@@ -924,6 +924,9 @@ async function damageTireIndex(actor, index, hit, state, key) {
 // Items by identity and type too, so one replaced by an identical item is a change.
 const stepState=documents=>JSON.stringify(documents.map(document=>[document?.system,[...(document?.items??[])].map(item=>[item.id,item.type,item.system])]));
 // A short digest of a snapshot, kept with a plan so a retry can tell whether it is stale.
+// A vehicle hit's snapshot: the vehicle, its items, and the people aboard with
+// their equipment, whose protection the penetration uses.
+const vehicleState=actor=>stepState([actor,...ruleDocuments(actor).filter(document=>document?.documentName==="Actor"&&document!==actor)]);
 const digest=text=>{let hash=0x811c9dc5;for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,0x01000193)>>>0;}return hash.toString(16).padStart(8,"0");};
 async function hitStep(state,actor,key,step,label,run,watched=[]) {
   if(!key)return await run();
@@ -999,11 +1002,11 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   const marker=markerKey&&{key:markerKey,side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceArmor(actor,side),to:{plastic:armor.plastic,metal:armor.metal},items:itemRecords,fire,seen:digest(seen),...(hit.turret?{}:{far:farRecord,crew})};
   // A keyed hit's record is saved before its writes and marked written once
   // the armor, fire and item writes all read back (component-hits.mjs).
-  if(marker&&stepState([actor])!==seen)throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
+  if(marker&&vehicleState(actor)!==seen)throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
   // Any change to the vehicle while the plan saves (armor, fire, items, doors,
   // crew) withdraws it, and the retry recomputes the hit.
   // Every recorded item must still be there before the first write.
-  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>stepState([actor])===seen&&isHitItems(actor,{turret:Boolean(hit.turret),present:true})(itemRecords));
+  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>vehicleState(actor)===seen&&isHitItems(actor,{turret:Boolean(hit.turret),present:true})(itemRecords));
   // A keyed write that throws is read back: one that saved anyway is confirmed
   // now, since a retry would hold a saved change it never confirmed.
   let writeError=null;
@@ -1116,11 +1119,18 @@ async function injureCrew(actor,hit,state,key,crew) {
     const reports=[];
     for(const {id,received,kit,vest} of crew) {
       const person=game.actors.get(id);
+      // A keyed batch never skips a recorded person: a throw here leaves the
+      // step for the GM unless nothing changed.
+      if(!person&&key)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
       if(person)reports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
     return reports;
   };
   if(!key||!crew.length)return await run();
+  // Every recorded person must still exist before the batch starts, or one
+  // injury would be skipped and the batch still marked done.
+  const gone=crew.filter(({id})=>!game.actors.get(id));
+  if(gone.length&&!stepIssued(state,actor,key,"injuries","done"))throw new Error(`${actor.name}: ${gone.length===1?"a crew member":"crew members"} this hit injures (${gone.map(({id,received})=>`${id}, ${received} damage`).join("; ")}) no longer ${gone.length===1?"exists":"exist"}; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
   const reports=await heldStep(state,actor,key,"injuries","the crew injuries",run,[actor,...crew.map(({id})=>game.actors.get(id))]);
   return Array.isArray(reports)?reports:[reports];
 }
@@ -1161,7 +1171,6 @@ async function resumeArmorHit(actor,hit,state,key) {
   // item step stands even if the armor record's own mark was lost).
   const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
   const items=recorded.written||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=steps.has("items");
-  if(!isHitItems(actor,{turret})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // The armor and fire writes were confirmed once the record was marked
   // applied (or written). Before that, a change already saved holds for the GM.
   const confirmed={written:recorded.applied};
@@ -1172,10 +1181,13 @@ async function resumeArmorHit(actor,hit,state,key) {
   // Nothing of an unconfirmed plan is saved and no item write was issued: if
   // the vehicle changed since the plan was made (a refused plan whose
   // withdrawal was lost), it is withdrawn and the hit recomputed.
-  if(!confirmed.written&&recorded.seen!==undefined&&recorded.seen!==digest(stepState([actor]))){
+  if(!confirmed.written&&recorded.seen!==undefined&&recorded.seen!==digest(vehicleState(actor))){
     await withdrawPlan(state,actor,key,"armor");
     return null;
   }
+  // The live items are checked only once a stale plan is ruled out, so a
+  // remount between attempts recomputes an untouched plan.
+  if(!isHitItems(actor,{turret})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Items are checked before any write and again after the armor write.
   markedItemWrites(actor,items,turret,issued);
   const armorWrites=(entry,fields)=>fields.map(field=>[`system.armor.${entry.side??side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]);
@@ -1186,8 +1198,9 @@ async function resumeArmorHit(actor,hit,state,key) {
     if(unconfirmed&&writeError)throw writeError;
     if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     confirmFire(actor,recorded);
-    if(items.length)await markWritten(state,actor,key,"armor","applied");
   }
+  // Confirmed before any item write, even when the armor needed none.
+  if(items.length&&!recorded.applied)await markWritten(state,actor,key,"armor","applied");
   let writes=markedItemWrites(actor,items,turret,issued);
   if(writes.length){writes=await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued));await readBackWrite(true,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,items,turret));}
   // An issued write confirmed in full (even one that lost its acknowledgment) is done.
@@ -1354,6 +1367,9 @@ async function discardPendingHit(user,payload={}) {
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift(),target=await fromUuid(hit.actorUuid);
   state.resolvedHits=(state.resolvedHits??0)+1;
+  // A malformed progress container holds no readable record; the GM's discard
+  // replaces it, so the hits after this one are not all blocked.
+  if(state.hitProgress!==undefined&&!plain(state.hitProgress))state.hitProgress={};
   settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key);
   await saveEncounter(state);
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
@@ -1363,6 +1379,9 @@ async function acknowledgeReconciliation(user,payload={}) {
   const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
   if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
   state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
+  // A hold is released by this recorded acknowledgment, never by a missing note.
+  const held=notes.filter(note=>!state.reconcile.includes(note)&&/^(conflict|legacy):/.test(note?.id??"")).map(note=>note.id);
+  if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1379,8 +1398,8 @@ async function advancePhase(user,payload) {
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state), target = await fromUuid(hit.actorUuid);
-    if(target){await holdLegacyHit(state,target,key,hit);await holdConflictedHit(state,target,key);}
     if(target) try {
+      await holdLegacyHit(state,target,key,hit);await holdConflictedHit(state,target,key);
       let targetPose=null;
       if(target.type==="driver") {
         const activeTokens=target.getActiveTokens(false,true);
@@ -1392,7 +1411,8 @@ async function advancePhase(user,payload) {
       // Every stop of a queued hit (a malformed record, a conflict, a part
       // gone) leaves one note, with its latest reason, that the GM can answer
       // by fixing the cause or discarding the hit; it leaves when the hit settles.
-      await mutateEncounter(draft=>{draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`${target.name}: hit ${key} stopped: ${error.message} Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);}).catch(()=>{});
+      // A hold already waits on its own note.
+      if(!error.held)await mutateEncounter(draft=>{draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`${target.name}: hit ${key} stopped: ${error.message} Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);}).catch(()=>{});
       throw error;
     }
     // The count advances with the shift, in the same save, so the next hit gets
