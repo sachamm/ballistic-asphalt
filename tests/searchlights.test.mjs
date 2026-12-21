@@ -6,7 +6,7 @@ import {attackModifiers,headingsApproaching} from "../module/rules/combat.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {partPurchaseQuote} from "../module/rules/purchases.mjs";
-import {searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,SEARCHLIGHT_REQUIRED} from "../module/rules/searchlights.mjs";
+import {searchlightStatus,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,SEARCHLIGHT_REQUIRED} from "../module/rules/searchlights.mjs";
 import {targetSearchlight,installedLights} from "../module/services/searchlights.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -297,4 +297,25 @@ test("a bootlegger or sideways-stop aiming lock blocks the light until the vehic
   assert.deepEqual(formulas,[]);assert.deepEqual(lamp.system.searchlightState??{},{});
   a.system.speed=0;
   assert.match(await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid}),/is lit for attackers/);
+});
+
+test("an operator who cannot act is refused before any roll",async()=>{
+  const {p,a,target,lamp}=await duel();
+  p.system.personalEffects={unconscious:3};
+  const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
+  await assert.rejects(command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid}),/cannot act|cannot operate/);
+  assert.deepEqual(formulas,[]);assert.deepEqual(lamp.system.searchlightState??{},{});
+});
+
+test("records outside a 2-12 roll or without a target are invalid, and the sheet status uses the same rule",()=>{
+  const make=(attempt,target="Actor.b")=>searchlightRecord({attempt,turn:"e:1",operatorId:"p",targetActorUuid:target,targetName:"B"});
+  const good=make(searchlightAttempt({mode:"track",dice:8,night:true}));
+  assert.equal(validSearchlightRecord(good,"e:1"),true);
+  for(const dice of [1,13])assert.equal(validSearchlightRecord(make({mode:"track",dice,total:dice,required:3,tracked:dice>=3,blinded:false}),"e:1"),false,String(dice));
+  assert.equal(validSearchlightRecord({...good,targetActorUuid:""},"e:1"),false);
+  assert.equal(searchlightStatus(good,{active:true,turn:"e:1"}),"lit B (this turn)");
+  assert.equal(searchlightStatus({...good,targetName:"B",dice:9},{active:true,turn:"e:1"}),"lit B (not recorded)");
+  assert.equal(searchlightStatus(good,{active:true,turn:"e:2"}),"lit B (lapsed)");
+  assert.equal(searchlightStatus(good,{active:false,turn:"e:1"}),"lit B (lapsed)");
+  assert.equal(searchlightStatus({},{active:true,turn:"e:1"}),"");
 });

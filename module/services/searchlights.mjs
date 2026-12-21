@@ -7,7 +7,7 @@ import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mj
 import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
 import {pedestrianSpeed,pedestrianTarget} from "../rules/pedestrians.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
-import {personalImpairment} from "../rules/personal-effects.mjs";
+import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 
@@ -83,6 +83,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   if(validSearchlightRecord(light.system.searchlightState,turn))throw new Error("This searchlight has already been used this turn.");
   await assertMovementComplete(state);
   const operator=crewActor(actor,payload.person,"driver");
+  // crewActor already refuses this; checked here too so the operator gate does not rely on the helper.
+  if(!controlsAvailable(operator.system))throw new Error("This crew member cannot operate the searchlight.");
   if(actor.system.crew.find(member=>member.actorId===operator.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle equipment.");
   const local=localState(actor,state);
   if(local.firePenalty===null)throw new Error("The crash prevents aimed use this turn.");

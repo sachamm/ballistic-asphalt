@@ -57,7 +57,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
 - [x] Add night searchlights (plain and armored): per-turn tracking that removes
-  the darkness penalty, blinding at −10 to fire, and −3 shots at the light.
+  the darkness penalty, blinding at −10 to fire, and −3 shots at the light
+  (vehicle and hand weapons only).
+- [ ] Apply searchlight tracking and blinding to area sweeps, tripods, grenades
+  and melee.
 - [x] Add portable shop cases ($1,000, 75 lb, one space, 2 DP; at most four) and
   require a working case for the +1 field tool, with a per-attempt part search.
 - [x] Add the $100 front brush blade, excluded with bumper spikes, destroyed with

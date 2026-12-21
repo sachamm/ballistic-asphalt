@@ -1103,9 +1103,12 @@ record back after saving:
 
 On the read side, an attack against a target that a working light tracked this
 turn takes no night penalty. That includes the reduced −1 for night optics,
-since the entry is "no penalty for darkness". Vehicle weapons and hand weapons
-both use this. A firer whose vehicle's occupants are blinded this turn takes
-the p. 27 "firer blinded by searchlight" −10. Fixed automatic fire is exempt,
+since the entry is "no penalty for darkness". Only vehicle weapon fire
+(aimed, linked and fixed automatic) and hand-weapon fire read searchlight
+state so far. Area sweeps, tripod weapons, thrown or launched grenades and
+melee still take the night penalty against a tracked target. A firer whose
+vehicle's occupants are blinded this turn takes the p. 27 "firer blinded by
+searchlight" −10 on those same two paths. Fixed automatic fire is exempt,
 consistent with its exemption from personal impairment. A destroyed or packed
 light stops having any effect at once.
 
@@ -1113,7 +1116,8 @@ Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
 checks like a turret. The sheet's target searchlight number counts the
 target's installed lights in item order, and the chosen one must be working.
 A light on a detached sidecar can't be operated or targeted and has no effect.
-At phase end the hit reduces the light's DP. Page 59 does not route excess
+Hand weapons cannot target a light yet. At phase end the hit reduces the
+light's DP. Page 59 does not route excess
 damage, so it is reported and not applied (an interpretation to confirm). The
 saved DP is read back. If the write was cancelled, adjusted or refused, the
 command raises an error, the hit stays pending and the phase does not
@@ -1126,15 +1130,16 @@ Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
 Before this change the comparison didn't wrap, so headings of 0° and 10°
 counted as approaching while 0° and 350° did not. The fix applies to vehicle
-weapons, hand weapons, tripods, area sweeps and searchlights. Hand weapons cannot target a light yet.
+weapons, hand weapons, tripods, area sweeps and searchlights.
 
 Not implemented:
 
 - The +D3 difficulty on a blinded driver's maneuvers, which needs a
   per-maneuver roll in movement.
 - The table convention that a blinded player turns away from the board.
-- The −10 for blinded characters using hand-thrown grenades, melee, area
-  sweeps or tripods.
+- Tracking's removal of the darkness penalty, and the −10 for blinded
+  characters, for area sweeps, tripod weapons, thrown or launched grenades and
+  melee.
 - Campaign retrofits, which quote the listed price but cannot be bought
   because no installation roll is verified.
 

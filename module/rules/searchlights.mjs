@@ -54,9 +54,17 @@ export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targe
 export function validSearchlightRecord(record,turn) {
   if(!record||typeof record!=="object"||record.turn!==turn||!SEARCHLIGHT_MODES.includes(record.mode))return false;
   if(typeof record.digest!=="string"||record.digest!==digestOf(record))return false;
-  if(record.required!==SEARCHLIGHT_REQUIRED[record.mode]||!Number.isInteger(record.dice)||!Number.isFinite(record.total))return false;
+  if(typeof record.targetActorUuid!=="string"||!record.targetActorUuid)return false;
+  if(record.required!==SEARCHLIGHT_REQUIRED[record.mode]||!Number.isInteger(record.dice)||record.dice<2||record.dice>12||!Number.isFinite(record.total))return false;
   const success=record.dice!==2&&record.total>=record.required;
   return record.tracked===success&&record.blinded===(record.mode==="blind"&&success);
+}
+
+// Sheet label for a light's last saved use, under the same validity rule.
+export function searchlightStatus(record,{active=false,turn=""}={}) {
+  if(!record?.targetName)return "";
+  const status=active&&validSearchlightRecord(record,turn)?"this turn":active&&record.turn===turn?"not recorded":"lapsed";
+  return `${record.blinded?"blinded":record.tracked?"lit":"missed"} ${record.targetName} (${status})`;
 }
 
 const activeRecord=(item,turn)=>{
