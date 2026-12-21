@@ -510,10 +510,12 @@ export function phaseDamageTaken(before, after) {
   for (const [id, dp] of Object.entries(before.components ?? {})) {
     if (Object.hasOwn(after.components ?? {}, id)) phaseDamage += loss(dp, after.components[id]);
   }
-  // Tires are matched by their position in the list (an array or an object keyed by index).
+  // Tires are matched by their position in the list (an array or an object
+  // keyed by index) and their corner.
   for (const [index, was] of Object.entries(before.tires ?? {})) {
     const now = after.tires?.[index];
-    if (!was || !now) continue;
+    // A different corner at the same position is a different tire.
+    if (!was || !now || String(was.corner ?? "") !== String(now.corner ?? "")) continue;
     const tireLoss = loss(was.value, now.value);
     phaseDamage += tireLoss;
     bySide[tirePlacement(now.corner)] += tireLoss;

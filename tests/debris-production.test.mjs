@@ -43,6 +43,8 @@ test("the rules: phase damage counts armor, metal, components and tires, and nam
   // Sidecar armor counts at the vehicle's matching side.
   const sidecar=phaseDamageTaken(record({sidecarArmor:sides({})}),record({sidecarArmor:sides({right:{plastic:0}}),armor:sides({front:{plastic:9}})}));
   assert.deepEqual([sidecar.phaseDamage,sidecar.hitLocation,sidecar.located],[11,"right",true]);
+  // A tire at another corner in the same position is not the same tire.
+  assert.equal(phaseDamageTaken(before,record({tires:{0:{corner:"rear-left",value:0,wheelLost:true}}})).phaseDamage,0);
   // A part added during the phase, or one removed, adds nothing.
   assert.equal(phaseDamageTaken(before,record({components:{other:0}})).phaseDamage,0);
   assert.throws(()=>phaseDamageTaken(null,after),/Earlier damage record/);
@@ -132,12 +134,35 @@ test("a retry that now calls for an obstacle, or a scene that cannot be read, is
   await assert.rejects(command("next"),/lost phase save/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":0});
-  assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris; replace it with an obstacle in front of it by hand/);
+  assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris in front of it; change it to an obstacle in front of it by hand/);
   assert.equal(produced().length,1);
   await b.update({"system.armor.rear.value":8});
   const [region]=produced();region.toObject=()=>{throw new Error("unreadable Region");};
-  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but it could not be placed \(unreadable Region\); place debris behind it by hand/);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\), but the scene's Regions could not be checked \(unreadable Region\); check the scene and place debris behind it by hand if it is missing/);
   assert.equal(saved.phase,3);
+});
+
+test("a retry whose damage now points at another side asks the GM to move the Region",async()=>{
+  const {b,fire}=await duel();
+  await fire("4d6");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.phase===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  await assert.rejects(command("next"),/lost phase save/);
+  game.settings.set=set;
+  await b.update({"system.armor.left.value":7});
+  assert.match(await command("next"),/B produced an obstacle \(25 damage this phase\), but the Region already placed for this phase is debris in front of it; change it to an obstacle on the left of it by hand/);
+  assert.equal(produced().length,1);
+});
+
+test("a Region created but not read back asks the GM to check before placing one",async()=>{
+  const {fire}=await duel();
+  await fire("4d6");
+  const create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{const regions=await create(...args);for(const region of regions)region.toObject=()=>{throw new Error("unreadable");};return regions;};
+  const report=await command("next");
+  scene.createEmbeddedDocuments=create;
+  assert.match(report,/B produced debris \(12 damage this phase\), but the Region was not confirmed saved; check the scene and place debris in front of it by hand if it is missing/);
+  assert.equal(saved.phase,2);
 });
 
 test("an unclear point hit is said in a by-hand report too",async()=>{

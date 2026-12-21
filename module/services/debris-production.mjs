@@ -55,32 +55,47 @@ export async function produceDebris(state,{scene,counter,tokenPose,participants}
 }
 
 // Every report names what was produced, why and where; an unclear point hit
-// is said in each, since the GM may need to move or place the counter.
+// is said in each, since the GM may need to move or place the counter. The
+// scene is checked for this phase's Region first, so no report asks for a
+// second counter by hand while one may already be there.
 async function placeCounter(actor,result,taken,state,{scene,counter,tokenPose}) {
   const label=result.kind==="obstacle"?"an obstacle":"debris";
   const why=`${taken.phaseDamage} damage this phase${taken.wholeWheelLost?", a wheel lost":""}${taken.metalArmorLost?`, ${taken.metalArmorLost} metal armor lost`:""}`;
-  const where=`${PLACEMENT_NAMES[result.placement]} it${taken.located?"":" (the point hit is unclear, so the GM may move it)"}`;
+  const side=placement=>`${PLACEMENT_NAMES[placement]??"beside"} it`;
+  const where=`${side(result.placement)}${taken.located?"":" (the point hit is unclear, so the GM may move it)"}`;
   const produced=`${actor.name} produced ${label} (${why})`,byHand=`place ${label} ${where} by hand`;
+  if(!scene)return `${produced}; no scene is viewed, so ${byHand}`;
+  const source=sourceKey(state,actor),terrain={kind:result.kind};
+  let earlier;
+  try{earlier=scene.regions.contents.map(region=>region.toObject(true).flags?.[ID]).find(flags=>flags?.producedBy?.source===source);}
+  catch(error){return `${produced}, but the scene's Regions could not be checked (${error.message}); check the scene and ${byHand} if it is missing`;}
+  // A retried phase end finds its own Region. If the damage now calls for
+  // another kind or side (more damage since the failed attempt), the GM decides.
+  if(earlier) {
+    const kind=earlier.terrain?.kind,at=earlier.producedBy.placement;
+    if(kind===terrain.kind&&at===result.placement)return `${produced}, already placed ${where}`;
+    return `${produced}, but the Region already placed for this phase is ${kind??"untagged"} ${side(at)}; change it to ${label} ${where} by hand`;
+  }
+  let token=null;
+  try{token=counter(actor);}catch(error){return `${produced}, but its counter could not be found (${error.message}); ${byHand}`;}
+  if(!token||token.parent!==scene)return `${produced}; its counter is not on this scene, so ${byHand}`;
+  const producedBy={source,placement:result.placement};
+  let created;
   try {
-    let token=null;
-    try{token=counter(actor);}catch(error){return `${produced}, but its counter could not be found (${error.message}); ${byHand}`;}
-    if(!scene||!token||token.parent!==scene)return `${produced}; its counter is not on this scene, so ${byHand}`;
-    const key=sourceKey(state,actor),terrain={kind:result.kind};
-    // A retried phase end finds its own Region. If the damage now calls for
-    // the other kind (more damage since the failed attempt), the GM decides.
-    const earlier=scene.regions.contents.map(region=>region.toObject(true).flags?.[ID]).find(flags=>flags?.producedBy===key);
-    if(earlier)return earlier.terrain?.kind===terrain.kind?`${produced}, already placed ${where}`
-      :`${produced}, but the Region already placed for this phase is ${earlier.terrain?.kind??"untagged"}; replace it with ${label} ${where} by hand`;
     const shape=tokenPose(token),corners=producedCounterCorners(shape.pose,result.placement,{length:shape.length,width:shape.width});
     const points=corners.flatMap(point=>[point.x*shape.scale,point.y*shape.scale]);
     const name=`${result.kind==="obstacle"?"Obstacle":"Debris"} from ${actor.name} (turn ${state.turn}, phase ${state.phase})`;
-    const [created]=await scene.createEmbeddedDocuments("Region",[{name,shapes:[{type:"polygon",points}],flags:{[ID]:{terrain,producedBy:key}}}]);
-    const saved=created?.id?scene.regions.get(created.id):null,flags=saved?.toObject(true).flags?.[ID];
-    if(!saved||flags?.producedBy!==key||flags?.terrain?.kind!==terrain.kind)return `${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
-    return `${produced}, placed ${where}`;
+    [created]=await scene.createEmbeddedDocuments("Region",[{name,shapes:[{type:"polygon",points}],flags:{[ID]:{terrain,producedBy}}}]);
   }catch(error){
-    return `${produced}, but it could not be placed (${error.message}); ${byHand}`;
+    // The write may still have landed, so the GM checks before placing one.
+    return `${produced}, but it could not be placed (${error.message}); check the scene and ${byHand} if it is missing`;
   }
+  const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
+  try {
+    const flags=created?.id?scene.regions.get(created.id)?.toObject(true).flags?.[ID]:null;
+    if(flags?.producedBy?.source!==source||flags?.terrain?.kind!==terrain.kind)return unconfirmed;
+  }catch{return unconfirmed;}
+  return `${produced}, placed ${where}`;
 }
 
 // Classic p. 22: an exploding car scatters five random debris counters.

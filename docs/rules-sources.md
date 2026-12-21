@@ -389,8 +389,11 @@ and the service `module/services/debris-production.mjs`:
   that could not be created or read back. The phase still ends.
 - **Retries.** Each Region records the encounter, turn, phase and vehicle it
   came from, so a phase end that is retried after a failed save reports it as
-  already placed instead of creating it again. If the retry calls for the other
-  kind (more damage since), the report asks the GM to replace it.
+  already placed instead of creating it again. If the retry calls for another
+  kind or side (more damage since), the report asks the GM to change it. When
+  a Region may exist but could not be confirmed, the report asks the GM to
+  check the scene before placing one by hand. Tires are compared by position
+  and corner, so a reordered tire list is not counted as damage.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
   counters (the one-foot drop is done at the table, not simulated).
 
