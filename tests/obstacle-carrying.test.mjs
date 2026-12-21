@@ -1236,7 +1236,7 @@ test("a put-down rollback keeps a placed Region another GM edited meanwhile",asy
   const id=carriedEntry(p).id,set=game.settings.set;
   // While the copy is being consumed, the GM renames the placed Region, and the consuming write fails.
   game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&!(id in value)){scene.regions[0].source.name="Renamed by the GM";throw new Error("disconnected");}return set(scope,key,value);};
-  await assert.rejects(command("putDownObstacle",p),/^Error: disconnected; the put-down stopped: the placed obstacle Region was edited during the put-down, so the placed copy was left for the active GM to check against this character's carried obstacle$/);
+  await assert.rejects(command("putDownObstacle",p),/^Error: disconnected; the put-down stopped: the placed copy changed during the put-down, so the placed copy was left for the active GM to check against this character's carried obstacle$/);
   game.settings.set=set;
   assert.equal(scene.regions.length,1);assert.equal(scene.regions[0].source.name,"Renamed by the GM");
   assert.ok(carriedEntry(p),"the stored copy is kept for the GM to reconcile");
@@ -1729,6 +1729,22 @@ test("a put-down's rollback leaves a copy the GM restored during creation",async
   scene.createEmbeddedDocuments=async(...args)=>{restored=region("Crate",{kind:"obstacle"});restored.source.flags["ballistic-asphalt"].placedFrom=id;return create.apply(scene,args);};
   try{await assert.rejects(command("putDownObstacle",p),/Another copy of this obstacle was placed meanwhile/);}finally{scene.createEmbeddedDocuments=create;}
   assert.deepEqual([...scene.regions],[restored]);assert.ok(carriedEntry(p));
+  // A copy restored on another scene meanwhile is found too.
+  await scene.deleteEmbeddedDocuments("Region",[restored.id]);
+  const elsewhere=new RegionDocument();elsewhere.id="elsewhere";Object.assign(elsewhere.source,{name:"Crate",shapes:[rect(0,0,50,50)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"},placedFrom:id}}});
+  const other={id:"other",regions:new Collection()};elsewhere.parent=other;
+  game.scenes={contents:[scene,other],get:sceneId=>[scene,other].find(candidate=>candidate.id===sceneId)};
+  scene.createEmbeddedDocuments=async(...args)=>{other.regions.push(elsewhere);return create.apply(scene,args);};
+  try{await assert.rejects(command("putDownObstacle",p),/Another copy of this obstacle was placed meanwhile/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.equal(scene.regions.length,0);assert.deepEqual([...other.regions],[elsewhere]);assert.ok(carriedEntry(p));
+});
+
+test("a put-down whose consumption fails keeps a placed copy the GM edited meanwhile",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&!value[id]){scene.regions[0].source.name="Edited";throw new Error("disconnected");}return set(scope,key,value);};
+  try{await assert.rejects(command("putDownObstacle",p),/the placed copy changed during the put-down, so the placed copy was left for the active GM/);}finally{game.settings.set=set;}
+  assert.equal(scene.regions.length,1);assert.equal(scene.regions[0].source.name,"Edited");assert.ok(carriedEntry(p));
 });
 
 test("an interrupted put-down out of the carrier's reach asks them to move back, not for the GM",async()=>{
