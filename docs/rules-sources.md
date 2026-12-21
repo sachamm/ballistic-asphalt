@@ -1752,7 +1752,7 @@ with no second write path. The light is chosen before the roll and before any
 write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
 
-Queued hits (a light, a tire, a wheelguard, a turret, or any armor hit) are
+Queued hits (a light, a turret, or any armor hit) are
 made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a key
 from the encounter id and the count of hits resolved so far, saved with the
 queue shift. Before its damage write, the hit saves a progress record in the
@@ -1772,23 +1772,16 @@ still at the before value is written from the record (never recomputed), and
 any other value stops the hit for GM review without overwriting it. While one
 hit's write on an actor is unconfirmed, a new hit on it waits. If another write
 changes a plan's "before" values (armor, fire effects, items with their
-mounts and rocket pods, any tire with its label and maximum) while
-the plan saves, the plan is withdrawn and the retry recomputes the hit. A tire
-write sets only the struck tire. A wheelguard's record is found by the hit, so a guard removed or moved since keeps its confirmed
-interception; an unconfirmed one goes to the GM. An item write is marked issued
+mounts and rocket pods) while
+the plan saves, the plan is withdrawn and the retry recomputes the hit. An item write is marked issued
 before it is sent: an item already at this hit's result before then was set by
 another write, and the GM reconciles it. Items are checked again after that
 mark saves (a turret weapon must still be one, with the same rocket pod); a
-write refused then withdraws its mark. A keyed tire hit saves the struck tire's
-identity before any plan or guard write: its corner, its place among that
-corner's tires and their labels, maximums and (but its own) DP. Every attempt
-finds the tire by it, never by index: a reorder is followed, while any other
-change at the corner (paired tires swapped) stops for GM review. A confirmed
-tire hit settles even if the tire is gone. A completed record or step is
+write refused then withdraws its mark. A completed record or step is
 checked for shape only, so a remounted or removed item does not block it. A malformed record, or one whose after values
 would raise a value or clear a loss flag, stops the hit before any effect.
 
-Follow-up steps (injuries, hazards, a wheel-loss crash) are marked started,
+Follow-up steps (injuries, hazards) are marked started,
 then done; a retry runs only steps not done. A hazard, crash or injury is done
 only when its write reads back. A step that threw reruns only if read-back
 shows it changed nothing; otherwise it is not repeated. An injury goes only to
@@ -1804,10 +1797,16 @@ could have left interrupted. That version kept its progress in owner-editable
 flags, which are never read, so the head, unless it has a record here, may be
 partly applied: it waits on a stored GM note until the GM has undone any part
 already applied and acknowledged it, then applies in full. (An automatic
-upgrade from those flags is a separate follow-up change.) A malformed record
-also leaves a hold note. A held head is never stuck: the GM may discard it
+upgrade from those flags is a separate follow-up change.) Any error that stops a queued hit leaves one
+note for it, replaced on each stop. A held or stopped head is never stuck: the GM may discard it
 (a Discard button on the note, GM-only), which drops it unapplied with its
 records; any part already applied stays.
+
+Interim, until tire tracking (a follow-up change) merges: a queued tire hit,
+with its wheelguard interception, tire-loss effects and control check, runs as
+one step. If it stops after changing anything, it is not repeated; it holds on
+its note for the GM to finish by hand and discard. No release should be cut
+with this interim rule.
 Not covered: sidecar hits, direct GM damage commands and queued pedestrian
 injuries.
 

@@ -67,17 +67,6 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
     throw new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);
   }
 }
-// A tire's identity for a hit (gameplay.mjs struckTire): its corner, place
-// among that corner's tires (same), and their labels, maximums and DP (but its own).
-export const tireSpec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
-export function tireTarget(actor,index,key) {
-  const corner=actor.system.tires[index]?.corner,same=actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]),nth=same.indexOf(index);
-  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),same};
-}
-// A hit's target identity (gameplay.mjs struckTire), saved before any plan.
-export const recordHitTarget=(state,actor,key,{same,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
-// The parts with a record for this hit whose name starts with prefix.
-export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
 // Records that the damage write was confirmed.
 export async function markWritten(state,actor,key,part) {
   const id=recordId(actor,key,part),entry=records(state,actor)[id];
