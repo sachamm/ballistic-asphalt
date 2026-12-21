@@ -248,13 +248,16 @@ const notSuperseded=(operation,actor)=>[operation?.owner,actor?.uuid].every(owne
 const copyOf=former=>{const live=Object.values(former)[0];return mirror=>Boolean(live)&&mirror?.kind==="obstacleCarry"&&mirror.owner===live.owner&&mirror.attempt===live.attempt;};
 const ended=records=>Object.fromEntries(Object.keys(records).map(key=>[key,null]));
 const stillHeld=records=>Object.entries(records).every(([key,value])=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value));
+// Whether a reservation may be taken over: its carrier is gone and it could be
+// cancelled (orphanHolds), so the GM's choices and the takeover agree.
+const takeable=(entry,actor,scene)=>carrierGone(entry)&&!orphanHolds(entry,"cancel",actor,scene);
 function transferRefusal(scene,region,actor,resumeId="",gm=false) {
   const source=region.toObject(true),placedFrom=source.flags?.[ID]?.placedFrom;
   const putDown=placedFrom&&carriedStore()[placedFrom]||savedDestination(region);
   if(putDown)return carrierGone(putDown)?ORPHANED_PUT_DOWN:UNFINISHED_PUT_DOWN;
   const pending=unfinishedPickUp(scene,region.id);
   // The GM may take over a reservation whose carrier no longer exists.
-  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&carrierGone(pending)&&!pending.placing))return carrierGone(pending)&&!pending.placing?ORPHANED_PICK_UP:OTHER_PICK_UP;
+  if(pending&&pending.carrier!==actor?.uuid&&pending.id!==resumeId&&!(gm&&takeable(pending,actor,scene)))return takeable(pending,actor,scene)?ORPHANED_PICK_UP:OTHER_PICK_UP;
   const loss=carriedRegionLoss(source);
   return loss?`This obstacle can't be carried: ${loss}.`:null;
 }
@@ -692,10 +695,13 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   };
   // Once consumed, the placed copy must still be there as checked; otherwise
   // the consuming write is reversed and a copy this put-down created is undone.
+  // If another character picked up the placed copy meanwhile, this carrier no
+  // longer holds it: its record is cleared while unchanged (clearCarrier).
   const confirmPlaced=async(present,created=null)=>{
     const lost=checked(()=>sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile");
     if(!lost)return;
     const note=await reverseConsume();
+    if(note&&!rawStore()[entry.id]&&twinned(entry.id,entry.placing,{id:created,scene:scene.id})){const clear=await clearCarrier(actor,guardOf("put-down",()=>null),entry.id);throw new Error(`${lost.message}${note}; this character no longer carries it, ${clear?"but its record was not cleared, so the GM must clear it with Put down as GM":"so its record was cleared"}.`);}
     if(note)throw new Error(`${lost.message}${note}`);
     if(created)return undo(lost,[created]);
     throw new Error(`${lost.message}; the GM's stored copy was put back`);
