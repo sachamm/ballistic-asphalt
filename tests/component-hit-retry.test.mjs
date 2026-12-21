@@ -1293,3 +1293,13 @@ for(const [label,part,value] of [
   await malformedNext();
   assert.equal(b.system.tires[0].value,9);assert.equal(guard.system.guardArmor.value,2);assert.equal(saved.pending.length,1);
 });
+
+test("paired tires swapped after a keyed hit's guard plan saves stop it before the guard write, and the retry too",async()=>{
+  const {b,guard}=await guarded();b.system.tires.push({label:"Tire 2",corner:"front-left",value:7,max:9});queue({...tireHit(b),amount:5});
+  afterSave(value=>entries(value).some(entry=>entry?.part?.startsWith("guard:")&&entry.status==="planned"),()=>{b.system.tires.reverse();});
+  const armor=()=>[guard.system.guardArmor.value,guard.system.durability.value];
+  await assert.rejects(command("next"),/the tires at front-left changed since this hit struck/);
+  assert.deepEqual(armor(),[2,1],"the guard is not damaged");
+  await assert.rejects(command("next"),/the tires at front-left changed since this hit struck/);
+  assert.deepEqual(armor(),[2,1]);assert.deepEqual(b.system.tires.map(tire=>tire.value),[7,9]);assert.equal(saved.pending.length,1);
+});

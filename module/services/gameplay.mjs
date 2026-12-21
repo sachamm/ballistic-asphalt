@@ -840,7 +840,9 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     intercepted=recorded;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:recorded.events,key});
   } else {
     const corner=actor.system.tires[tireIndex].corner,struck=key?null:tireTarget(actor,tireIndex);
-    intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},roll,key,state,key?null:()=>followTire(actor,struck));
+    // A keyed hit's tire is the one its saved identity names; an unkeyed one's,
+    // the one read before the roll.
+    intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},roll,key,state,()=>followTire(actor,key?savedTarget(state,actor,key):struck));
     // Read after the interception, whose saves may let other writes land: the
     // reduced damage goes only to the tire the guard covered.
     tireIndex=key?await struckTire(state,actor,key,hitIndex):followTire(actor,struck);

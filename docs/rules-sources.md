@@ -1828,7 +1828,7 @@ hit's key, so a retry finds it by that id and never mistakes an identical
 effect from an earlier hit for it; one with that key but another modifier or
 expiry stops the hit for GM review. A keyed tire hit first saves the struck tire's identity: its corner, its
 place among that corner's tires, and their labels, maximums and DP (but its
-own). Every attempt, and each read-back, finds the tire by it, never by index:
+own). Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity is malformed. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
