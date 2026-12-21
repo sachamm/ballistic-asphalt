@@ -6,7 +6,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {surfaceAtPoint,SURFACE_KINDS} from "../module/rules/terrain-scene.mjs";
 import {conditionsChange} from "../module/rules/conditions.mjs";
-import {conditionsRecord,writeRoadConditions,CONDITIONS_UNCONFIRMED} from "../module/services/terrain-regions.mjs";
+import {conditionsRecord,writeRoadConditions,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,EQUIPMENT_UNREFRESHED} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 
@@ -159,13 +159,6 @@ test("a rejected surface write is reported and the committed move still finishes
   assert.equal(car.system.conditions.surface,"paved");
 });
 
-test("a design input changed during the write is not confirmed (pre-review)",async()=>{
-  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
-  const update=car.update;car.update=async function(...args){const result=await update.apply(this,args);this.system.design.suspension="offroad";return result;};
-  const result=await writeRoadConditions(car,{surface:"offroad"});
-  assert.equal(result.saved,false);assert.equal(result.reason,"unconfirmed");
-});
-
 test("crash movement that ends in an off-road Region records the new surface",async()=>{
   const {car,counter}=await moving({speed:60});
   terrainRegion("Field",{kind:"offroad"},[rect(0,300,400,220)]);
@@ -173,4 +166,41 @@ test("crash movement that ends in an off-road Region records the new surface",as
   const report=await command("crash",car,{tokenUuid:counter.uuid});
   assert.match(report,/Car, Field: road surface Paved to Open country; handling class 0/);
   assert.equal(car.system.conditions.surface,"offroad");
+});
+
+test("a write that saved while a design input moved is reported as saved but inconsistent, never as unchanged (pre-review)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const update=car.update;car.update=async function(...args){const result=await update.apply(this,args);this.system.design.suspension="offroad";return result;};
+  const result=await writeRoadConditions(car,{surface:"offroad"});
+  assert.equal(result.reason,"inconsistent");assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,0);
+  car.update=update;car.system.design.suspension="heavy";
+  car.update=async function(...args){const result=await update.apply(this,args);this.system.design.suspension="offroad";return result;};
+  await assert.rejects(command("conditions",car,{surface:"paved",weather:"dry",bank:"flat"}),error=>error.message===CONDITIONS_INCONSISTENT);
+});
+
+test("a move whose surface write saves while the design moves says the surface changed and needs review (pre-review)",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  const update=car.update;car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.hasOwn(patch,"system.conditions"))this.system.design.suspension="offroad";return result;};
+  assert.ok((await move()).includes(`Car, Field: road surface Paved to Open country. ${CONDITIONS_INCONSISTENT}`));
+});
+
+test("a failed equipment refresh after a saved surface is reported and the move still finishes (pre-review)",async()=>{
+  const {car,counter,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  const update=car.update,warn=console.warn;console.warn=()=>{};
+  // The refresh after the saved surface fails while reading the vehicle's items.
+  car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.hasOwn(patch,"system.conditions"))Object.defineProperty(this,"items",{configurable:true,get(){throw new Error("refresh failed");}});return result;};
+  let report;try{report=await move();}finally{console.warn=warn;delete car.items;}
+  assert.ok(report.includes(`Car, Field: road surface Paved to Open country; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`));
+  assert.equal(counter.y,400);assert.equal(saved.movementStarted,true);assert.equal(car.system.conditions.surface,"offroad");
+});
+
+test("a rolling crash checks the saved counter against the roll's end before setting a surface (pre-review)",async()=>{
+  const {car,counter}=await moving({speed:60});
+  terrainRegion("Field",{kind:"offroad"},[rect(0,0,1000,1000)]);
+  car.system.turnState.crash={kind:"roll",total:12,damage:"1d6",travelHeading:0,direction:1,started:true,firePenalty:null};
+  counter.update=async function(){return this;};
+  assert.match(await command("crash",car,{tokenUuid:counter.uuid}),/Car: the counter is not where this move ended; road surface left as Paved, GM sets it/);
+  assert.equal(car.system.conditions.surface,"paved");
 });

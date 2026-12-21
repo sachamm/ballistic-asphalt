@@ -161,9 +161,13 @@ chooses. Surface Regions now choose it from the scene:
   snapshot with only the written fields changed. A rejected write counts as
   unconfirmed, so the already-committed move still finishes. If any check
   fails, the surface is reported as not changed, and the GM action refuses
-  with the same explanation. The surface is read under the saved counter, and
-  it is left unchanged when that counter is more than 0.01 in from where the
-  move should have ended.
+  with the same explanation. There is one exception: if the written fields did
+  save but a design input moved during the write, the change is reported as
+  saved but needing review, never as unchanged. A failed equipment-handling
+  refresh after a saved surface is also reported rather than thrown. The
+  surface is read under the saved counter, and it is left unchanged when that
+  counter is more than 0.01 in from where the move (or a roll or vault crash
+  step) should have ended.
 - Terrain Regions' saved shapes and flags are part of the movement scene read
   set, so a Region edit during move preparation refuses the move.
 

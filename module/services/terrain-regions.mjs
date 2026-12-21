@@ -101,6 +101,8 @@ export function conditionsRecord(actor) {
 const SAME_PLACE=0.01;
 export const CONDITIONS_CHANGED="The vehicle's road conditions or handling changed; refresh and try again.";
 export const CONDITIONS_UNCONFIRMED="Road conditions were not confirmed saved. Review the vehicle's road conditions and handling class before trying again.";
+export const EQUIPMENT_UNREFRESHED="Review the vehicle's handling class and active suspension, then set its road conditions again to refresh them.";
+export const CONDITIONS_INCONSISTENT="Road conditions were saved, but the vehicle's design or handling changed during the write, so the handling-class change may not match its design. Correct the handling class by hand, or use Initialize / update design between encounters.";
 
 // Writes new road conditions together with the handling change they cause.
 // `snapshot` (conditionsRecord, taken when the change was decided) is compared
@@ -108,7 +110,10 @@ export const CONDITIONS_UNCONFIRMED="Road conditions were not confirmed saved. R
 // and must equal the snapshot with only the written fields changed, so a
 // design input changed during the write is caught too. A rejected write is
 // unconfirmed, not an error: the caller's movement is already committed.
-// Returns {saved, reason: null | "changed" | "unconfirmed", change}.
+// When the written fields did save but something else in the record moved, the
+// reason is "inconsistent": the change is on the record and the GM must
+// reconcile it, so it is never reported as not saved.
+// Returns {saved, reason: null | "changed" | "unconfirmed" | "inconsistent", change}.
 export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(actor)}={}) {
   if(conditionsRecord(actor)!==snapshot)return {saved:false,reason:"changed",change:null};
   const change=conditionsChange(actor.system.design,actor.system,next);
@@ -116,8 +121,10 @@ export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(
   let updated=null;
   try{updated=await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});}
   catch(error){console.warn("ballistic-asphalt | road conditions write rejected",error);updated=null;}
-  const confirmed=Boolean(updated)&&conditionsRecord(actor)===expected;
-  return {saved:confirmed,reason:confirmed?null:"unconfirmed",change};
+  const record=JSON.parse(conditionsRecord(actor));
+  const written=JSON.stringify(record.conditions)===JSON.stringify(change.conditions)&&record.handlingClass===change.handlingClass&&record.handling===change.handling;
+  if(updated&&JSON.stringify(record)===expected)return {saved:true,reason:null,change};
+  return {saved:false,reason:written?"inconsistent":"unconfirmed",change};
 }
 
 // After a vehicle movement segment: the surface Region under the centre of the
@@ -147,8 +154,11 @@ export async function settleSurfaceRegion(actor,token,{tokenPose,refresh,from=nu
   if(end.surface===current)return [];
   const names=end.regions.map(region=>region.name).join(", ");
   const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
+  if(result.reason==="inconsistent")return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}. ${CONDITIONS_INCONSISTENT}`];
   if(!result.saved)return [`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`];
-  await refresh(actor);
+  // The move is already committed: a failed refresh is reported, not thrown.
+  try{await refresh(actor);}
+  catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`];}
   return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`];
 }
 
