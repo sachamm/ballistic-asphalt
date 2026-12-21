@@ -11,6 +11,7 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
@@ -26,8 +27,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter first.");
     if(["sprint","crawl"].includes(ped.pace))throw new Error("Sprinting or crawling characters cannot fire.");
   } else {
-    const inSidecar=other=>Boolean(other.system.design?.sidecar&&other.system.sidecar?.attached&&other.system.sidecar?.passengerId===actor.id);
-    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&(other.system.crew.some(member=>member.actorId===actor.id)||inSidecar(other))&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
+    const vehicles=personalFiringVehicles(actor,state,game.actors);
     if(vehicles.length!==1)throw new Error("Record this character's occupied vehicle before firing a hand weapon from it.");
     carrier=vehicles[0];role=carrier.system.crew.find(member=>member.actorId===actor.id)?.role??"sidecarPassenger";
     if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
@@ -46,7 +46,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(energy&&!data.personalBeam&&!pack)throw new Error("This magnetic weapon requires a carried power pack as well as ammunition.");
   const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):Infinity;
   if(availablePower<1)throw new Error("Insufficient personal weapon power.");
-  spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
+  spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
   if(!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
   await assertMovementComplete(state);
   const source=await tokenFor(carrier??actor,carrier?undefined:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);

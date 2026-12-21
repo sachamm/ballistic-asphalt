@@ -11,6 +11,7 @@ import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
+import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
@@ -116,7 +117,7 @@ function personalItemGroups(document) {
 function personalReloadSpares(items,weapon) {
   return weapon?items.filter(clip=>!clip.system.storedIn&&["personalClip","personalShell"].includes(clip.system.kind)&&clip.system.personalProfile===weapon.system.personalProfile&&clip.system.ammunition.value>0):[];
 }
-function personalEquipmentRows(document,{reloadErrors,id}={}) {
+function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});
   const kitLabels=itemActionLabels(rows.filter(item=>item.system.kind==="personalPortableMedikit"),{noun:"Medical kit",fallback:"Unnamed medical kit"});
   return rows.map(item=>{
@@ -128,7 +129,8 @@ function personalEquipmentRows(document,{reloadErrors,id}={}) {
       reloadError:reloadErrors?.get(item.id)??"",reloadErrorId:`${id}-reload-${item.id}-error`,
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
       portableKitPosition:data.wearMode==="worn"?"worn":data.wearMode==="carried"?"carried by hand":"unrecorded",portableKitHelpId:`${id}-portable-kit-${item.id}-help`,
-      spares:spares.map(clip=>{const label=spareLabels.get(clip.id);return {value:clip.id,label:`${label.ordinal?`${label.ordinal}: `:""}${label.name} · ${clip.system.ammunition.value} rounds`};})};
+      spares:spares.map(clip=>{const label=spareLabels.get(clip.id);return {value:clip.id,label:`${label.ordinal?`${label.ordinal}: `:""}${label.name} · ${clip.system.ammunition.value} rounds`};}),
+      ...(item.type==="weapon"&&!data.personalMelee?personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:!data.disposable&&!data.personalBeam}):{})};
   });
 }
 
@@ -1086,6 +1088,7 @@ function recordSheet(Base) {
         pedestrianPaces:document.type==="driver"?[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(document.system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.pace??"run")})):[],
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
+        ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
         campaign:document.system.campaign,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],

@@ -750,6 +750,51 @@ cap. No live Foundry render, real browser zoom, screen-reader announcement or
 human/AT check was done. Other sheet commands, such as movement, hazards,
 personal combat and linked groups, do not yet explain refusals in advance.
 
+## Personal combat command explanations
+
+A follow-up #36 slice covers the character sheet. During an encounter, Fire
+personal weapon and Start reload show a sentence beside the button when a
+character- or weapon-level rule blocks them. Roll skill check does the same
+whenever the character service would refuse it, in or out of an encounter. The
+sentence is the service's own refusal followed, where one exists, by what would
+make the command legal. The button's `aria-describedby` points at it. Ready
+commands get no extra text.
+
+- Fire personal weapon: a character who cannot act, a pending equipment
+  action, boarding, standing or resting, an overloaded or invalid loadout, an
+  on-foot character outside the encounter, sprinting or crawling, an unrecorded
+  or destroyed occupied vehicle, tripod weapons, blades, backpack storage,
+  grouped records, an invalid damage formula, missing magnetic or beam power,
+  a destroyed or empty weapon, and a weapon or character that already fired
+  this turn.
+- Start reload: an unavailable character, a pending action, standing or rest,
+  a firing action already used this turn, an unrecorded vehicle seat, backpack
+  storage, a destroyed weapon and an anti-armor tube that is already loaded.
+- Roll skill check: a pending equipment or boarding action, resting or standing
+  during an encounter, and unconsciousness.
+
+`module/rules/personal-readiness.mjs` runs the personal fire, reload and
+skill-check services' checks in the same order, using the same leaf rules
+(`controlsAvailable`, `conscious`, `personalLoad`, `representedOnFoot`,
+`resting` and `spendShot`). The fire and reload services now use its turn key
+and occupied-vehicle lookups, so both sides find the same seats. The services
+are unchanged otherwise.
+
+The buttons stay enabled, and nothing is gated client-side. Choices made in
+other inputs are checked when the command is sent: the target, range, arc and
+line of fire, the chosen power pack, spare and helper, the skill (vehicle and
+weapon skills need usable controls) and other vehicles' movement. Power is
+explained only when no carried pack could supply a shot. A missing spare is
+still reported by the sheet's existing spare check after Start reload is
+pressed.
+
+`tests/personal-readiness.test.mjs` sets up each explained state in the
+gameplay fixture, runs the real command and asserts that the explanation's
+reason equals the service's refusal. It also covers ready states that succeed,
+remedy text, the seat lookups, stable unique description ids, no record
+mutation and the template wiring. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

@@ -369,6 +369,9 @@ full legal-action explanations, human/AT and complete cockpit gates stay open.
 Vehicle Fire weapon and Start auto buttons now [explain weapon-level
 refusals](sheet-verification.md#weapon-command-explanations-and-window-height)
 in advance. Other commands still report refusals only after they are sent.
+A character's Fire personal weapon, Start reload and Roll skill check buttons
+[explain character- and weapon-level refusals](sheet-verification.md#personal-combat-command-explanations)
+the same way.
 
 [Native movement admission](native-movement-verification.md) now rejects ordinary
 endpoints constrained by Foundry before allowance writes. Actual wall/bounds
