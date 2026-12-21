@@ -641,3 +641,20 @@ test("the collision's own tagged encounter saves are not taken as outside edits"
   try{await collide({type:"head-on",obstacleDm:"1"});}finally{game.settings.set=set;}
   assert.equal(car.system.speed,0);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applied"]);
 });
+
+test("an outside encounter save overlapping the record save is flagged for reconciliation, not withdrawn",async()=>{
+  const {car,collide}=await setup({dp:40});registerGameplay();
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(scope,key,value,options)=>{if(++saves===1)hooks.updateSetting({key:"ballistic-asphalt.encounter"},{},{}, "other-user");return set(scope,key,value,options);};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/No collision effects were applied.*Another encounter save overlapped this collision's own and may have been lost; reconcile the encounter .* Its record reads as interrupted/);}
+  finally{game.settings.set=set;}
+  assert.equal(saves,1,"no withdrawal save over the possibly lost change");assert.equal(car.system.speed,40);
+});
+
+test("an outside encounter save overlapping the withdrawal is flagged too",async()=>{
+  const {counter,collide}=await setup({dp:40});registerGameplay();
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(scope,key,value,options)=>{saves++;if(saves===2)hooks.updateSetting({key:"ballistic-asphalt.encounter"},{},{}, "other-user");await set(scope,key,value,options);if(saves===1)counter.rotation=90;};
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Another encounter save overlapped .* may have been lost/);}
+  finally{game.settings.set=set;}
+});

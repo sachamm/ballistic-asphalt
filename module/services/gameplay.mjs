@@ -1965,7 +1965,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     return isPlain(value)&&!removed?[[name,value,"branch"],...namedFields(value,`${name}.`)]:[[name,removed?undefined:value]];
   });
   const readPath=(source,path)=>path.split(".").reduce((value,key)=>value?.[key],source);
-  const covered=(path,fields)=>fields.some(([name])=>path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`));
+  const covered=(path,fields)=>fields.some(([name,,kind])=>kind!=="branch"&&(path===name||path.startsWith(`${name}.`)||name.startsWith(`${path}.`)));
   const persisted=(source,fields)=>fields.every(([name,value,kind])=>kind==="branch"||(value!==null&&typeof value==="object"&&!Array.isArray(value))||canonical(readPath(source,name))===canonical(value));
   const guardWrites=async(step,owns,write)=>{
     const changed=()=>new Error(`${obstacle.name}, the counter or the vehicle changed while ${step}; nothing more was written.`);
@@ -2010,16 +2010,24 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
   const recordState=()=>({applying:"its record reads as interrupted, so repeating the command is refused",applied:"its record reads as applied",foreign:"the saved record for this pair belongs to another resolution and was left as it is"}[savedStatus()]??"its record is missing or unreadable, so repeating the command would not be refused; do not repeat it");
   // Withdraws this resolution's record from the live encounter, keeping
   // anything else in it, including another resolution's record for the pair.
+  // Another writer's encounter save that overlaps one of these saves may have
+  // been saved over; nothing more is written and the GM reconciles first.
+  const outsideSaves=()=>watch.counts.get(ENCOUNTER_WATCH)??0;
+  const overlapped=message=>{const state=recordState();return new Error(`${message} Another encounter save overlapped this collision's own and may have been lost; reconcile the encounter (recorded contacts, phase and pending actions) before resolving anything again. ${state[0].toUpperCase()}${state.slice(1)}.`);};
   const withdraw=async message=>{
+    const before=outsideSaves();
     const unwithdrawn=()=>`${message} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
     try{const live=encounter();live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);await saveTagged(live);}
     catch(error){error.message=`${error.message} ${unwithdrawn()}`;throw error;}
+    if(outsideSaves()!==before)throw overlapped(message);
     const status=savedStatus();
     if(status==="foreign")throw new Error(`${message} ${recordState()}.`);
     if(status!==null)throw new Error(unwithdrawn());
     throw new Error(message);
   };
+  const beforeAdmission=outsideSaves();
   await saveTagged(state);
+  if(outsideSaves()!==beforeAdmission)throw overlapped(conflict);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
   if(savedStatus()==="foreign")throw new Error(`${conflict} ${recordState()}.`);
