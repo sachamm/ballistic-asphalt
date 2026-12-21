@@ -72,12 +72,13 @@ test("a jump needs no door action, keeps the saved door state and may follow a f
 
 // Like boardingFixture, but optionally places an unlinked copy of the character
 // first and gives the character a loaded rifle and a target before the encounter.
-async function customSeated({copy=false,rifle=false}={}) {
+async function customSeated({copy=false,rifle=false,px=100}={}) {
+  scene.grid.size=px;const at=value=>value*px/100;
   const p=driver("Boarding crew"),a=vehicle("Car",p),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};game.actors.push(p,a,q);
-  const unlinked=copy?Object.assign(token(p,800,800,0),{actorLink:false}):null;
-  const car=token(a,400,400,0),foot=token(p,375,425,0),target=token(q,0,400,0);canvas.scene=scene;
+  const unlinked=copy?Object.assign(token(p,at(800),at(800),0),{actorLink:false}):null;
+  const car=token(a,at(400),at(400),0),foot=token(p,at(375),at(425),0),target=token(q,0,at(400),0);canvas.scene=scene;
   let weapon=null;if(rifle){await command("setupPersonal",p,{preset:"rifle"});weapon=p.items.at(-1);weapon.system.ammunition.value=9;}
-  await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:false});await command("build",a);await command("start");foot.x=375;foot.y=425;
+  await command("preset",a,{preset:"safetySeat"});const seat=a.items.at(-1);await command("configureSeat",a,{itemId:seat.id,person:p.id,harness:false});await command("build",a);await command("start");foot.x=at(375);foot.y=at(425);
   const payload={targetUuid:car.uuid,side:"left"};
   await command("door",p,{...payload,open:true});await phases(5);await command("board",p,{...payload,harness:false});await phases(5);
   assert.equal(p.system.onFoot,false);return {p,a,q,car,foot,unlinked,target,weapon,payload};
@@ -183,4 +184,29 @@ test("a partly saved on-foot state keeps the landing counter and applies no jump
   const original=p.update;p.update=async function(changes){const result=await original.call(this,changes);if("system.lastFired" in changes)this.system.lastFired="";return result;};
   try{await assert.rejects(command("jumpFromVehicle",p,payload),/is now on foot, but the jump state did not save fully \(The on-foot state was not saved\); no jump injury/);}finally{p.update=original;}
   assert.equal(p.system.onFoot,true);assert.equal(foot.hidden,false);assert.equal(p.system.health.value,3);
+});
+
+test("landing placement tolerates whole-pixel rounding on a 50 px/in scene for jumps and ordinary exits",async()=>{
+  const jumper=await customSeated({px:50});jumper.a.system.speed=15;
+  await command("jumpFromVehicle",jumper.p,{...jumper.payload,exitX:3.875,exitY:4.625});
+  assert.equal(jumper.p.system.onFoot,true);assert.equal(jumper.foot.hidden,false);assert(Math.abs(jumper.foot.x-187.5)<=0.5);
+  resetGameplay();
+  const walker=await customSeated({px:50});
+  await command("disembark",walker.p,{...walker.payload,exitX:3.875,exitY:4.625});await phases(5);
+  assert.equal(walker.p.system.onFoot,true);assert.deepEqual(walker.p.system.boarding,{});assert(Math.abs(walker.foot.x-187.5)<=0.5);
+});
+
+test("an unregistered occupant with onFoot unset stays aboard after a failed commit and the created counter is removed",async()=>{
+  const p=driver("Unlisted rider"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
+  const car=token(a,400,400,0);canvas.scene=scene;await command("build",a);await command("start");
+  assert.equal(p.system.onFoot,undefined);assert(!saved.participants.includes(p.uuid));a.system.speed=20;
+  const payload={targetUuid:car.uuid,side:"left",exitX:3.875,exitY:4.625},countersFor=()=>scene.tokens.filter(t=>t.actor===p);
+  const original=p.update;p.update=async function(changes){if(changes["system.onFoot"]===true)return undefined;return original.call(this,changes);};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/on-foot state was not saved/);}finally{p.update=original;}
+  assert.equal(p.system.onFoot,false);assert.equal(p.system.seatedVehicle,a.uuid);assert(saved.participants.includes(p.uuid));
+  assert.equal(countersFor().length,0,"the created counter was removed");assert.equal(p.system.health.value,3);
+  landingField("spikes");
+  const report=await command("jumpFromVehicle",p,payload);
+  assert.equal(p.system.onFoot,true);assert.match(report,/spikes/,"landing effects use the newly created counter");
+  const [counter]=countersFor();assert.equal(counter.width,0.25);assert.equal(counter.x,375);assert.equal(counter.y,450);
 });

@@ -14,8 +14,8 @@ const clone=value=>foundry.utils.deepClone(value??{});
 export const linkedFoot=(person,scene)=>person.getActiveTokens(true,true).find(token=>token.actorLink&&token.parent.id===scene.id);
 // A completed landing enters its square like a pedestrian step (spikes, oil, paint).
 // Callers run this only after the on-foot state is saved, so a retry cannot repeat it.
-async function landingEffects(person,scene,state,helpers) {
-  const foot=linkedFoot(person,scene);if(!foot||!helpers.afterMove)return [];
+async function landingEffects(person,foot,state,helpers) {
+  if(!foot||!helpers.afterMove)return [];
   return (await helpers.afterMove(person,foot,[helpers.tokenPose(foot).pose],state)).filter(Boolean);
 }
 // Foundry can resolve an update without applying it (a cancelling pre-update
@@ -32,18 +32,20 @@ async function placeLandingCounter(person,token,point,helpers) {
   if(!foot) {
     const data=await person.getTokenDocument({...size,x:(point.x-0.125)*shape.scale,y:(point.y-0.125)*shape.scale,hidden:false,actorLink:true});
     const created=await scene.createEmbeddedDocuments("Token",[data.toObject()]);
-    if(!created?.length)throw new Error("The landing counter was not created");
-    return async()=>{try{await scene.deleteEmbeddedDocuments("Token",created.map(document=>document.id));}catch{}};
+    if(!created?.[0])throw new Error("The landing counter was not created");
+    return {foot:created[0],undo:async()=>{try{await scene.deleteEmbeddedDocuments("Token",created.map(document=>document.id));}catch{}}};
   }
   const before={pose:helpers.tokenPose(foot).pose,hidden:foot.hidden??false,width:foot.width,height:foot.height};
   const undo=async()=>{try{await foot.update({width:before.width,height:before.height});await helpers.updatePose(foot,before.pose,shape.scale);await foot.update({hidden:before.hidden});}catch{}};
   try {
     await confirmedUpdate(foot,size,document=>Math.abs(document.width-size.width)<1e-9&&Math.abs(document.height-size.height)<1e-9,"The landing counter size");
     await helpers.updatePose(foot,point,shape.scale);
-    const pose=helpers.tokenPose(foot).pose;if(Math.abs(pose.x-point.x)>1e-6||Math.abs(pose.y-point.y)>1e-6)throw new Error("The landing counter position was not saved");
+    // Token coordinates are whole pixels, so a square center can round by up to half a pixel.
+    const pose=helpers.tokenPose(foot).pose,tolerance=0.5/shape.scale+1e-9;
+    if(Math.abs(pose.x-point.x)>tolerance||Math.abs(pose.y-point.y)>tolerance)throw new Error("The landing counter position was not saved");
     await confirmedUpdate(foot,{hidden},document=>(document.hidden??false)===hidden,"The landing counter visibility");
   } catch(error){await undo();throw error;}
-  return undo;
+  return {foot,undo};
 }
 // Saves the person as on foot. This is the commit point: before it, a failure
 // leaves them seated and the counter restored; after it, the move is never repeated.
@@ -153,12 +155,18 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   const impact=vehicleJumpImpact(Number(vehicle.system.speed??0),{surface:vehicle.system.conditions?.surface??"paved"});
   choice(payload.side,["left","right"],"jump side");const seat=seatFor(vehicle,person);
   if(seat?.system.seatHarness===true)throw new Error("A harnessed occupant cannot jump; release the harness through the timed exit.");
-  const point=await destination(person,token,payload,helpers),shape=helpers.tokenPose(token);
-  const rolled=impact.formula?await helpers.roll(impact.formula):null,amount=vehicleJumpInjury(impact,rolled?.total??0);
+  const point=await destination(person,token,payload,helpers);
+  const rolled=impact.formula?await helpers.roll(impact.formula):null,amount=vehicleJumpInjury(impact,rolled?.total);
   // Membership first: an occupant not yet in the encounter must be registered
   // before leaving the vehicle, and staying registered while seated is harmless.
-  if(!state.participants.includes(person.uuid)){state.participants.push(person.uuid);await helpers.saveEncounter(state);}
-  const undo=await placeLandingCounter(person,token,point,helpers);
+  // An unregistered occupant may be seated only because they are unregistered
+  // (onFoot unset). Record them as seated first, so registration keeps them aboard
+  // if a later step fails and a saved onFoot:true can only come from the commit.
+  if(!state.participants.includes(person.uuid)) {
+    if(person.system.onFoot!==false||person.system.seatedVehicle!==vehicle.uuid)await confirmedUpdate(person,{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid},document=>document.system.onFoot===false&&document.system.seatedVehicle===vehicle.uuid,"The seated state");
+    state.participants.push(person.uuid);await helpers.saveEncounter(state);
+  }
+  const {foot,undo}=await placeLandingCounter(person,token,point,helpers);
   const turnKey=`${state.id}:${state.turn}`;
   try{await commitOnFoot(person,state,{"system.lastFired":turnKey},document=>document.system.lastFired===turnKey);}
   catch(error){
@@ -173,7 +181,7 @@ export async function jumpFromVehicle(person,payload,state,user,helpers) {
   try{injury=amount>0?await injurePerson(person,amount,state,{physicalImpact:true,cause:"vehicle jump"}):"";}
   catch(error){throw new Error(`${done} The jump is complete and cannot be repeated, but the ${amount}-point jump injury was not applied (${error.message}); the GM must record it and resolve the landing square's road effects.`);}
   let landing;
-  try{landing=await landingEffects(person,token.parent,state,helpers);}
+  try{landing=await landingEffects(person,foot,state,helpers);}
   catch(error){throw new Error(`${done}${injury?` ${injury}`:""} The jump is complete and cannot be repeated, but the landing square's road effects failed (${error.message}); the GM must resolve them.`);}
   return `${done}${injury?` ${injury}`:""}${landing.length?` ${landing.join("; ")}.`:""} Movement and firing resume next turn.`;
 }
@@ -199,13 +207,13 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
     } else if(operation.action==="disembark") {
       if(vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error("door closed");
       const point=await destination(person,token,{side:operation.side,exitX:operation.point.x,exitY:operation.point.y},helpers);
-      const undo=await placeLandingCounter(person,token,point,helpers);
+      const {foot,undo}=await placeLandingCounter(person,token,point,helpers);
       try{await commitOnFoot(person,state);}
       catch(error){
         if(person.system.onFoot!==true){await undo();throw error;}
-        return `${await completeExit(person,vehicle,token,state,helpers)}; review the partly saved on-foot state (${error.message})`;
+        return `${await completeExit(person,vehicle,foot,state,helpers)}; review the partly saved on-foot state (${error.message})`;
       }
-      return completeExit(person,vehicle,token,state,helpers);
+      return completeExit(person,vehicle,foot,state,helpers);
     }
     await person.update({"system.boarding":replace({})});return `${person.name}: ${operation.action==="door"?"door "+(operation.open?"open":"closed"):"seated"}`;
   } catch(error){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled (${error.message})`;}
@@ -213,14 +221,14 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
 // After the on-foot commit, clearing the record is retry-safe: if it fails, the
 // next phase repeats only the placement and commit. Harness release and road
 // effects follow the cleared record, so they run once; failures are reported.
-async function completeExit(person,vehicle,token,state,helpers) {
+async function completeExit(person,vehicle,foot,state,helpers) {
   try{await confirmedUpdate(person,{"system.boarding":replace({})},document=>!document.system.boarding?.encounter,"The finished exit record");}
   catch(error){return `${person.name}: outside, but the exit record was not cleared (${error.message}); placement repeats next phase before the landing road effects`;}
   const outcome=`${person.name}: outside`,problems=[];
   const seat=seatFor(vehicle,person);
   if(seat)try{await confirmedUpdate(seat,{"system.seatHarness":false},document=>document.system.seatHarness===false,"The seat harness release");}catch(error){problems.push(`${error.message}; the GM must release it`);}
   let landing=[];
-  try{landing=await landingEffects(person,token.parent,state,helpers);}catch(error){problems.push(`landing road effects failed (${error.message}); the GM must resolve them`);}
+  try{landing=await landingEffects(person,foot,state,helpers);}catch(error){problems.push(`landing road effects failed (${error.message}); the GM must resolve them`);}
   return [outcome,...landing,...problems.map(problem=>`exit complete, but ${problem}`)].join("; ");
 }
 export async function finishIgnition(vehicle,state,{reset=false}={}) {

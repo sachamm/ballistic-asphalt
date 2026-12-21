@@ -27,7 +27,7 @@ export function vehicleJumpImpact(speed,{surface="paved"}={}) {
   const collisionSpeed=Math.max(0,Math.abs(speed)-10),dice=ramDice(collisionSpeed);
   return {collisionSpeed,dice,modifier:1,formula:dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:dice.modifier>0?`+${dice.modifier}`:""}`:""};
 }
-export function vehicleJumpInjury(impact,total=0) {
+export function vehicleJumpInjury(impact,total) {
   if(!impact.dice.count)return 0;
   finite(total,"Jump damage roll",{integer:true});
   return Math.max(0,total)*impact.modifier;
