@@ -1050,3 +1050,64 @@ test("a pace that a failed scheduling couldn't put back is reported",async()=>{
   await phases(5);
   assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
 });
+
+test("a pick-up stops when the primary GM changes or the stored copy is changed meanwhile",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p),gm=game.users.activeGM;
+  // A new primary GM takes over and cancels the reservation while the old GM awaits the carrier's record.
+  p.update=async changes=>{const result=await update(changes);if("system.carriedObstacle" in changes&&game.users.activeGM===gm){game.users.activeGM={id:"new-gm"};await game.settings.set("ballistic-asphalt","carriedObstacles",{});}return result;};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}).catch(error=>{throw error;}),/The pick-up stopped: the active GM changed during the pick-up; nothing more was changed/);
+  p.update=update;game.users.activeGM=gm;
+  assert.equal(scene.regions.length,1,"the old GM didn't delete the Region");
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{},"the new GM's cancellation stands");
+  assert.equal(p.system.carriedObstacle.name,"Crate","the old GM left the character's record for the new GM");
+  p.system.carriedObstacle={};
+  // The same GM, but the stored copy is edited meanwhile: only the character's record is put back.
+  p.update=async changes=>{const result=await update(changes);if(changes["system.carriedObstacle"]?.value?.id)await setCarried(p,entry=>{entry.name="Edited";});return result;};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM's record of this obstacle changed during the pick-up.*stored copy was left as it is/);
+  p.update=update;
+  assert.equal(scene.regions.length,1);assert.equal(carryingObstacle(p.system),false);
+  assert.equal(Object.values(game.settings.get("ballistic-asphalt","carriedObstacles"))[0].name,"Edited");
+});
+
+test("a put-down stops without removing anything when the primary GM changes during creation",async()=>{
+  const {p}=walker(),obstacle=crate(),gm=game.users.activeGM;
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const create=scene.createEmbeddedDocuments.bind(scene);
+  scene.createEmbeddedDocuments=async(...args)=>{const result=await create(...args);game.users.activeGM={id:"new-gm"};return result;};
+  await assert.rejects(command("putDownObstacle",p),/The put-down stopped: the active GM changed during the put-down; the placed obstacle Region was left/);
+  scene.createEmbeddedDocuments=create;game.users.activeGM=gm;
+  assert.equal(scene.regions.length,1,"the placed Region is left for the new GM");
+  assert.ok(carriedEntry(p).placing,"the stored copy and its saved destination are untouched");
+  assert.match(await command("putDownObstacle",p),/already put down/);
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+});
+
+test("an update hook editing the request in place can't pass verification",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p);p.system.pedestrian.pace="rest";
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  // The hook moves the deadline inside the request object it was given.
+  p.update=async changes=>{const operation=changes["system.personalOperation"]?.value;if(operation?.kind)operation.at+=100;return update(changes);};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The obstacle action was not saved/);
+  p.update=update;
+  assert.equal(obstacleOperation(p),null,"nothing was committed");
+  await command("next");
+  assert.deepEqual(p.system.personalOperation,{},"the unbacked mirror is cleared");
+  await command("end").catch(()=>{});
+  // The same for the carried record.
+  p.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id)record.name="Forged";return update(changes);};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The carried obstacle was not saved/);
+  p.update=update;
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);assert.equal(carryingObstacle(p.system),false);
+});
+
+test("clearing a carrier reports a pending action that wasn't cleared",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p);
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  p.update=async changes=>{const kept={...changes};delete kept["system.personalOperation"];return update(kept);};
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate.*pending obstacle action was not cleared; it is cancelled when next checked\./);
+  p.update=update;
+  assert.equal(carryingObstacle(p.system),false);assert.equal(obstacleOperation(p),null);
+});
