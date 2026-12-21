@@ -163,7 +163,7 @@ test("continued contact is not a new collision until a phase end finds the count
 test("an interrupted collision is refused on repeat",async()=>{
   const {car,tree,collide}=await setup({dp:40});
   tree.update=async()=>{throw new Error("Region save failed.");};
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Region save failed\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Region save failed\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/was interrupted and may be partly applied/);
 });
@@ -187,7 +187,7 @@ test("an unreadable obstacle shape at phase end keeps the contact record",async(
 test("a final speed that does not save marks the collision interrupted",async()=>{
   const {car,collide}=await setup({dp:40});
   const update=car.update.bind(car);car.update=async data=>"system.speed" in data?car:update(data);
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Car: a vehicle write while the final speed was written did not save\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Car: a vehicle write while the final speed was written did not save\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 
@@ -222,7 +222,7 @@ test("a Region edited while the dice roll is refused without overwriting it",asy
   const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:7};return this;}};
   const armor=JSON.stringify(car.system.armor);
   try {
-    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved \(impact 3d6 .*\)\. No collision effects were applied/);
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved, so its roll \(impact 3d6 .*\) is discarded: the damage, speed and hazard depend on what changed\. No collision effects were applied/);
   } finally {globalThis.Roll=Previous;}
   assert.equal(dpOf(tree),7,"the edit is kept");assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(saved.collisionContacts,undefined);
 });
@@ -280,7 +280,7 @@ for(const [label,change]of [
 ])test(`a collision is refused when ${label} while the dice roll`,async()=>{
   const context=await setup({dp:40}),{car,tree,collide}=context,armor=JSON.stringify(car.system.armor);
   const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();change(context);return this;}};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved.*No collision effects were applied/);}
   finally{globalThis.Roll=Previous;}
   assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),40);assert.equal(saved.collisionContacts,undefined);
 });
@@ -289,7 +289,7 @@ test("a speed edited while the Region saves is not overwritten; the collision is
   const {car,tree,collide}=await setup({dp:40});
   const armor=JSON.stringify(car.system.armor),update=tree.update;
   tree.update=async data=>{const result=await update(data);car.system.speed=25;return result;};
-  await assert.rejects(collide({type:"sideswipe",side:"left"}),/Tree, the counter or the vehicle changed while the obstacle's remaining DP was saved; nothing more was written\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+  await assert.rejects(collide({type:"sideswipe",side:"left"}),/Tree, the counter or the vehicle changed while the obstacle's remaining DP was saved; nothing more was written\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
   assert.equal(car.system.speed,25);assert.equal(JSON.stringify(car.system.armor),armor,"no vehicle effect after the conflict");
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
@@ -298,7 +298,7 @@ for(const [label,options]of [["a lowered DP",{dp:40,speed:40}],["a removed tag",
   const {car,tree,collide}=await setup(options);
   const armor=JSON.stringify(car.system.armor),flags=JSON.stringify(tree.source.flags);
   tree.update=async()=>tree;tree.unsetFlag=async()=>tree;
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree: the obstacle's remaining DP did not save\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree: the obstacle's remaining DP did not save\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
   assert.equal(JSON.stringify(tree.source.flags),flags);assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(car.system.speed,options.speed);
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
@@ -308,7 +308,7 @@ test("a speed edited during vehicle damage is not overwritten; the collision is 
   const update=car.update.bind(car);let edited=false;
   car.update=async data=>{const result=await update(data);if(!edited&&Object.keys(data).some(key=>key.startsWith("system.armor"))){edited=true;car.system.speed=25;}return result;};
   const handling=car.system.handling;
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter or the vehicle changed while vehicle damage was applied; nothing more was written\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/Tree, the counter or the vehicle changed while vehicle damage was applied; nothing more was written\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
   assert.ok(edited);assert.equal(car.system.speed,25);assert.equal(car.system.handling,handling,"no control roll after the conflict");
   assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
@@ -336,7 +336,7 @@ test("a change during the first encounter save withdraws the record so a correct
   const set=game.settings.set.bind(game.settings);let once=true;
   game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:35};}return result;};
   const armor=JSON.stringify(car.system.armor);
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved.*No collision effects were applied/);}
   finally{game.settings.set=set;}
   assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),35);assert.deepEqual(saved.collisionContacts,[]);
   assert.match(await collide({type:"head-on",obstacleDm:"1"}),/Car, head-on with Tree:/);
@@ -360,7 +360,7 @@ for(const [label,change]of [
   const {car,tree,collide}=await setup({dp:40});
   const set=game.settings.set.bind(game.settings);let once=true;
   game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;change(car);}return result;};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved.*No collision effects were applied/);}
   finally{game.settings.set=set;}
   assert.equal(dpOf(tree),40);assert.equal(car.system.speed,40);assert.deepEqual(saved.collisionContacts,[]);
 });
@@ -373,7 +373,7 @@ for(const [label,edit]of outsideEdits)test(`an outside ${label} edit after the R
   const {car,counter,tree,collide}=await setup({dp:40});
   const update=tree.update;tree.update=async data=>{const result=await update(data);edit(car,counter,tree);return result;};
   const front=car.system.armor.front.value;
-  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the obstacle's remaining DP was saved; nothing more was written\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the obstacle's remaining DP was saved; nothing more was written\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
   assert.equal(car.system.armor.front.value,front);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
 // Each damage write may change only the fields it names, so an edit to
@@ -437,7 +437,7 @@ for(const [label,change]of [["the grid scale",()=>{scene.grid.size=200;}],["the 
   test(`a change to ${label} while the dice roll is refused before any effect`,async()=>{
     const {car,tree,collide}=await setup({dp:40}),armor=JSON.stringify(car.system.armor);
     const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();change(tree);return this;}};
-    try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved .*No collision effects were applied/);}
+    try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the collision was being resolved.*No collision effects were applied/);}
     finally{globalThis.Roll=Previous;scene.grid.size=100;}
     assert.equal(JSON.stringify(car.system.armor),armor);assert.equal(dpOf(tree),40);assert.equal(saved.collisionContacts,undefined);
   });
@@ -467,7 +467,7 @@ for(const [label,match]of [["armor",key=>key.startsWith("system.armor")],["equip
     if(label==="equipment"){car.system.armor.front.value=1;await gun(car);}
     const discard=document=>{const update=document.update.bind(document);document.update=async data=>Object.keys(data).some(match)?document:update(data);};
     discard(car);for(const item of car.items)discard(item);
-    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while (vehicle damage was applied|the control roll|handling was refreshed) did not save\. The collision with Tree .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
+    await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/a vehicle write while (vehicle damage was applied|the control roll|handling was refreshed) did not save\. The [a-z-]+ collision of Car with Tree on the vehicle's [a-z]+ .* may be partly applied, and its record reads as interrupted, so repeating the command is refused/);
     assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
   });
 
@@ -573,7 +573,7 @@ test("a conflict that leaves the collision record in place does not offer a retr
     const {counter,collide}=await setup({dp:40});
     const set=game.settings.set;let saves=0;
     game.settings.set=async(...args)=>{await set(...args);if(++saves===1)counter.rotation=90;};
-    try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/No collision effects were applied\. Preserve these numbers for GM adjudication, or resolve the collision again\.$/);}
+    try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/No collision effects were applied; resolve the collision again\.$/);}
     finally{game.settings.set=set;}
     assert.deepEqual(saved.collisionContacts,[]);
   }
@@ -618,6 +618,32 @@ test("a destroyed obstacle that leaves the vehicle moving records no stop",async
   assert.ok(car.system.speed>0);assert.equal(car.system.turnState.stopStamp,null);
 });
 
+test("an obstacle weakened past destruction while the dice roll discards the derived numbers",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const Previous=globalThis.Roll;let changed=false;
+  globalThis.Roll=class extends Previous{async evaluate(){await super.evaluate();if(!changed){changed=true;tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:1};}return this;}};
+  let error;try{await collide({type:"head-on",obstacleDm:"1"});}catch(caught){error=caught;}finally{globalThis.Roll=Previous;}
+  assert.match(error.message,/so its roll \(impact 3d6 \[3, 3, 3\] = 9\) is discarded: the damage, speed and hazard depend on what changed\. No collision effects were applied; resolve the collision again\.$/);
+  assert.doesNotMatch(error.message,/planned damage|Preserve these numbers|final speed/);
+  assert.equal(car.system.speed,40);
+});
+
+test("an obstacle weakened during the admission save discards the derived numbers when the record is withdrawn",async()=>{
+  const {car,tree,collide}=await setup({dp:40});
+  const set=game.settings.set;let saves=0;
+  game.settings.set=async(...args)=>{await set(...args);if(++saves===1)tree.source.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:1};};
+  let error;try{await collide({type:"head-on",obstacleDm:"1"});}catch(caught){error=caught;}finally{game.settings.set=set;}
+  assert.match(error.message,/is discarded: the damage, speed and hazard depend on what changed\. No collision effects were applied; resolve the collision again\.$/);
+  assert.doesNotMatch(error.message,/planned damage|Preserve these numbers/);
+  assert.deepEqual(saved.collisionContacts,[]);assert.equal(car.system.speed,40);
+});
+
+test("an interrupted sideswipe names its type, vehicle and selected facing for recovery",async()=>{
+  const {tree,collide}=await setup({dp:40});
+  tree.update=async()=>{throw new Error("Region save failed.");};
+  await assert.rejects(collide({type:"sideswipe",side:"left"}),/Region save failed\. The sideswipe collision of Car with Tree on the vehicle's left \(impact /);
+});
+
 test("a completion save that does not persist says the collision was fully applied",async()=>{
   const {car,collide}=await setup({dp:40});
   const set=game.settings.set;let saves=0;
@@ -648,7 +674,7 @@ test("an encounter changed between validation and the baseline is refused before
   const get=game.settings.get;let reads=0;
   // The command validated an encounter that another GM has since changed.
   game.settings.get=(...args)=>{const value=get(...args);return ++reads>1?{...value,nightCombat:!value.nightCombat}:value;};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved .*No collision effects were applied/);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved.*No collision effects were applied/);}
   finally{game.settings.get=get;}
   assert.equal(car.system.speed,40);assert.deepEqual(saved.collisionContacts??[],[]);
 });
@@ -658,7 +684,7 @@ test("an encounter edit during the record save is kept when the record is withdr
   const set=game.settings.set;let saves=0;
   game.settings.set=async(...args)=>{await set(...args);if(++saves===1)saved.nightCombat=!saved.nightCombat;};
   const night=saved.nightCombat;
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved .*No collision effects were applied/);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved.*No collision effects were applied/);}
   finally{game.settings.set=set;}
   assert.equal(saved.nightCombat,!night,"the other edit survives");assert.deepEqual(saved.collisionContacts,[]);assert.equal(car.system.speed,40);
 });
@@ -702,7 +728,7 @@ test("another writer's encounter save during the record save is caught even when
   const {car,collide}=await setup({dp:40});registerGameplay();
   const set=game.settings.set;let saves=0;
   game.settings.set=async(scope,key,value,options)=>{await set(scope,key,value,options);if(++saves===1)hooks.updateSetting({key:"ballistic-asphalt.encounter"},{},{}, "other-user");};
-  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved .*No collision effects were applied/);}
+  try{await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/or the encounter changed while the collision was being resolved.*No collision effects were applied/);}
   finally{game.settings.set=set;}
   assert.equal(car.system.speed,40);
 });

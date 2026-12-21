@@ -2060,10 +2060,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     throw error;
   }
   const finalSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
-  const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle). No collision effects were applied. Preserve these numbers for GM adjudication, or resolve the collision again.`;
+  const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved, so its roll (${impact}) is discarded: the damage, speed and hazard depend on what changed. No collision effects were applied; resolve the collision again.`;
   // Without the retry: used where a collision record may remain, and the
   // appended record status says whether a repeat is refused.
-  const conflictKept=conflict.replace(/, or resolve the collision again\.$/,".");
+  const conflictKept=conflict.replace(/; resolve the collision again\.$/,".");
   if(!sameParts(fingerprint(),baseline)||baseline.encounter!==canonical(loaded))throw new Error(refusal(conflict));
   let expected=baseline,completed="none";
   const terrainLabel=terrain=>terrain?.kind==="fixedObstacle"?`a fixed obstacle with ${terrain.dp} DP`:terrain?`terrain ${JSON.stringify(terrain)}`:"no terrain tag";
@@ -2198,7 +2198,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    error.message=`${error.message} The collision with ${obstacle.name} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
+    error.message=`${error.message} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
     throw error;
   }
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
