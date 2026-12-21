@@ -847,6 +847,51 @@ template wiring and escaping, and that the services still raise each
 explained refusal. No live Foundry render, screen-reader announcement or
 human/AT check was done.
 
+## GM encounter-control explanations
+
+For the GM, the character and vehicle sheets explain a refused **Start scene
+encounter**, **Resolve damage & next phase** or **End encounter** before the
+command is sent. The sentence above the buttons gives the service's own
+refusal, and the button's `aria-describedby` points at it. Ready controls get
+no extra text and the buttons stay enabled.
+
+- Start: an encounter already running (remedy: End encounter), and no vehicle
+  or pedestrian that would join. That remedy states exactly which records join:
+  on the viewed scene, vehicle tokens that are not destroyed and characters
+  whose token represents a pedestrian; with no viewed scene, every vehicle
+  that is not destroyed.
+- Resolve damage & next phase: no active encounter, a pending area-sweep
+  casualty selection (generic remedy), and the first participant that is not
+  destroyed and still owes movement this phase. That refusal already names the
+  service's remedy (decline the remaining steps, or the GM waives it), so no
+  remedy is added. Movement owed uses the same `movementSchedule`,
+  `pedestrianAllowance` and `pedestrianSpent` rules as the phase advance.
+- End encounter: a pending area-sweep casualty selection (generic remedy),
+  pending phase damage (remedy: the phase advance applies every queued hit),
+  and active grenade flights or timers (remedy: they resolve as phases advance;
+  how many phases is not predicted).
+
+`module/rules/encounter-readiness.mjs` runs the checks `startEncounter`,
+`advancePhase` and the end-encounter branch make before any roll or write, in
+the same order. `module/sheets/gm-encounter-availability.mjs` mirrors the
+dispatcher's record admission (the saved encounter profile, each participant's
+rules records and, for the phase advance, the supported-record and grenade
+flight checks); any refusal there produces no sentence and is left to the
+service, as are stale phase keys and unreadable records. Other participants
+can change without rendering the sheet, so each control re-checks when it
+gains focus or the pointer. Nothing is gated client-side and the services are
+unchanged. **Set encounter lighting** is not explained: its only refusals are
+a stale phase and a non-boolean choice, which the checkbox cannot send.
+
+`tests/encounter-readiness.test.mjs` sends the real `start`, `next` and `end`
+commands through the gameplay fixture for each explained state. It asserts
+that the refusal message equals the explanation's reason, that the sheet text
+carries it, and that the refused command changes neither the encounter nor any
+actor. It also checks the check order, destroyed participants, that the phase
+advance clears pending damage, silence on malformed records, GM-only context
+with sheet-unique ids, and the template wiring on both panels. No live Foundry
+render, screen-reader announcement or human/AT check was done.
+
 ## Fire linked group explanations
 
 A later #36 slice gives a weapon row's older Fire linked group button (shown
