@@ -964,7 +964,13 @@ async function startEncounter(user) {
     return {...state,nightCombat:latest.nightCombat??false};
   });
   Object.assign(state,started);
-  const wear=[];for(const actor of actors.filter(actor=>actor.type==="vehicle")){const summary=await offroadWear(actor,state);if(summary)wear.push(summary);}
+  // Off-road wear follows the save; each vehicle waits until this GM still
+  // resolves and the saved encounter is still the one just started.
+  const wear=[];for(const actor of actors.filter(actor=>actor.type==="vehicle")){
+    const current=encounter();
+    if(!primaryGM()||!current.active||current.id!==state.id)throw new Error(`The encounter started, but the active GM or the encounter changed before off-road wear was checked for ${actor.name}; check off-road wear for it and later vehicles by hand.`);
+    const summary=await offroadWear(actor,state);if(summary)wear.push(summary);
+  }
   return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 

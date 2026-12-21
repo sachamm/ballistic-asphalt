@@ -165,6 +165,8 @@ aliased `set` function would pass it.
     command's additions are appended in its order, so two equal entries added
     independently are both kept, but a stale save that removes one is refused,
     since it cannot be told apart from an equal entry queued since;
+    deleting a keyed record counts as removing the entries in its lists;
+  - a collection that was missing or `null` merges as if it were empty;
   - a snapshot read before the encounter moved to another turn or phase,
     ended, or was replaced (a different `id`) is refused, since its action was
     decided against a state that no longer holds;
@@ -191,7 +193,8 @@ aliased `set` function would pass it.
   actors before that save and rechecks authority and the saved encounter
   before each actor, so a second start or an active-GM handoff during setup
   stops it at the next actor. Actors already set up keep their reset; the GM
-  then ends or restarts the encounter.
+  then ends or restarts the encounter. Off-road wear after the save makes the same
+  check before each vehicle.
 - Recent writes are kept in memory as merge bases, by write id, so two
   different states that share a revision are never confused. A legacy state
   without a write id is identified by its content. A snapshot whose base is no

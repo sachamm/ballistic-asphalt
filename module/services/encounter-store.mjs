@@ -60,8 +60,9 @@ function merge(base,fresh,ours,path="") {
   const [b,f,o]=[json(base),json(fresh),json(ours)];
   if(o===b)return copy(fresh);
   if(f===b)return copy(ours);
-  if(Array.isArray(fresh)&&Array.isArray(ours)&&(base===undefined||Array.isArray(base)))return mergeList(base??[],fresh,ours,path);
-  if(isPlain(fresh)&&isPlain(ours)&&(base===undefined||isPlain(base))) {
+  // A collection that was missing or null merges from an empty one.
+  if(Array.isArray(fresh)&&Array.isArray(ours)&&(base==null||Array.isArray(base)))return mergeList(base??[],fresh,ours,path);
+  if(isPlain(fresh)&&isPlain(ours)&&(base==null||isPlain(base))) {
     const from=base??{},result={};
     for(const key of new Set([...Object.keys(fresh),...Object.keys(ours)])) {
       const value=merge(from[key],fresh[key],ours[key],path?`${path}.${key}`:key);
@@ -126,7 +127,7 @@ function assertNoUnkeyedRemovals(base,ours,path="") {
     for(const item of list)if(identity(item)===undefined){const key=json(item);have.set(key,(have.get(key)??0)+1);}
     for(const item of base) {
       const id=identity(item);
-      if(id!==undefined){const match=list.find(other=>identity(other)===id);if(match!==undefined)assertNoUnkeyedRemovals(item,match,`${path} (${id})`);continue;}
+      if(id!==undefined){assertNoUnkeyedRemovals(item,list.find(other=>identity(other)===id),`${path} (${id})`);continue;}
       const key=json(item),n=have.get(key)??0;
       if(n<1)throw new EncounterConflict(path,`${path||"a list"} lost an entry that another save may have queued again`);
       have.set(key,n-1);

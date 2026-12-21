@@ -418,3 +418,34 @@ test("encounter setup stops before the next driver's cleanup when the active GM 
   finally{game.users=users;}
   assert.equal(two.system.boarding.encounter,"old","the second driver was not cleaned up");
 });
+
+test("deleting a keyed record from a stale snapshot is refused when its nested list may hold a requeued entry",async()=>{
+  const seed=readEncounter();seed.grenades=[{id:"g1",hits:[{actorUuid:"A"}]}];await saveEncounter(seed);
+  const stale=readEncounter();
+  const consumer=readEncounter();consumer.grenades[0].hits.shift();await saveEncounter(consumer);
+  const requeue=readEncounter();requeue.grenades[0].hits.push({actorUuid:"A"});await saveEncounter(requeue);
+  stale.grenades=[];
+  await assert.rejects(saveEncounter(stale),/grenades \(g1\)\.hits lost an entry/);
+  assert.deepEqual(live().grenades,[{id:"g1",hits:[{actorUuid:"A"}]}]);
+});
+
+test("a collection initialised from null by both saves keeps both additions and refuses a double claim",async()=>{
+  const seed=readEncounter();seed.pending=null;seed.collisionContacts=null;await saveEncounter(seed);
+  const one=readEncounter(),two=readEncounter();
+  one.pending=[{actorUuid:"A",amount:1}];two.pending=[{actorUuid:"A",amount:1}];
+  await saveEncounter(one);await saveEncounter(two);
+  assert.equal(live().pending.length,2,"two equal independent hits are both kept");
+  const three=readEncounter(),four=readEncounter();
+  three.collisionContacts=[{key:"a|b",status:"applying"}];four.collisionContacts=[{key:"a|b",status:"applying"}];
+  await saveEncounter(three);
+  await assert.rejects(saveEncounter(four),/collisionContacts \(a\|b\) was added by both saves/);
+});
+
+test("off-road wear after the start stops when the active GM changes",async()=>{
+  const p=driver("One"),q=driver("Two"),a=vehicle("First",p),b=vehicle("Second",q);game.actors.push(p,q,a,b);token(a,400,450,0);token(b,600,450,0);canvas.scene=scene;
+  const users=game.users,set=game.settings.set;let started=false;
+  game.settings.set=async(...args)=>{await set(...args);if(args[2]?.active&&!started){started=true;game.users={...users,activeGM:{id:"another-gm"}};}};
+  try{await assert.rejects(command("start"),/The encounter started, but the active GM or the encounter changed before off-road wear was checked for First/);}
+  finally{game.users=users;game.settings.set=set;}
+  assert.equal(live().active,true);
+});
