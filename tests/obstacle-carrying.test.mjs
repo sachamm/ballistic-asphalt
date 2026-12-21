@@ -1680,8 +1680,8 @@ test("every GM correction rechecks the orphan's state after each write",async()=
   try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
   const reserved=carriedEntry(p);p.system.carriedObstacle={id:reserved.id,name:"Crate"};
   update=p.update.bind(p);p.update=async changes=>{const result=await update(changes);scene.regions.splice(0,1);return result;};
-  try{await assert.rejects(command("cancelObstaclePickUp",p,{entryId:reserved.id}),/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back\.$/);}finally{p.update=update;}
-  assert.deepEqual(store()[reserved.id],reserved);
+  try{await assert.rejects(command("cancelObstaclePickUp",p,{entryId:reserved.id}),/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back; the character's record was put back too\.$/);}finally{p.update=update;}
+  assert.deepEqual(store()[reserved.id],reserved);assert.deepEqual(p.system.carriedObstacle,{id:reserved.id,name:"Crate"});
 });
 
 test("a pick-up leaves a record another GM gave the carrier during its first write",async()=>{
@@ -1690,4 +1690,26 @@ test("a pick-up leaves a record another GM gave the carrier during its first wri
   try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/another obstacle was given to this character during the pick-up/);}finally{game.settings.set=set;}
   assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{other});
   assert.deepEqual(p.system.carriedObstacle,{id:"other",name:"Barrel"});assert.equal(scene.regions.length,1);
+});
+
+test("an adoption needs a recipient that may carry it, and a repair accepts a renamed record",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set;await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const orphan=id=>({id,name:id,carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}});
+  // A recreated carrier still naming orphan A can't take B, but can retry A.
+  await set("ballistic-asphalt","carriedObstacles",{"x.a":orphan("x.a"),"x.b":orphan("x.b")});p.system.carriedObstacle={id:"x.a",name:"x.a"};
+  assert.deepEqual(obstacleCorrections(p,scene).map(candidate=>candidate.entryId),["x.a"]);
+  await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/No orphaned obstacle with that record/);
+  assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.a"}),/now carries x\.a/);
+  // A sprinting or crawling recipient is refused until it slows.
+  for(const pace of ["sprint","crawl"]){
+    await set("ballistic-asphalt","carriedObstacles",{"x.b":orphan("x.b")});p.system.carriedObstacle={};p.system.pedestrian.pace=pace;
+    await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.b"}),/No orphaned obstacle with that record/);
+    p.system.pedestrian.pace="walk";
+    assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.b"}),/now carries x\.b/);
+  }
+  // A hook that renames the repaired record still restores it.
+  p.system.carriedObstacle={};const update=p.update.bind(p);
+  p.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id)record.name="Renamed";return update(changes);};
+  try{assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.b"}),/the record of carrying x\.b was restored/);}finally{p.update=update;}
+  assert.equal(p.system.carriedObstacle.id,"x.b");
 });
