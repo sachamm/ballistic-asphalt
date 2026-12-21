@@ -13,11 +13,15 @@ export const RESUME_UNAVAILABLE="This obstacle can't be picked up again from her
 // copies) a short record id, so the GM never picks the wrong one.
 export function labelled(items) {
   const count=new Map();for(const item of items)count.set(item.name,(count.get(item.name)??0)+1);
-  return items.map(item=>{
+  const located=items.map(item=>{
     if(count.get(item.name)<2)return {...item,label:item.name};
     const where=[item.scene,item.square?`square ${item.square.x}, ${item.square.y}`:"",item.record?`record ${item.record}`:""].filter(Boolean).join(", ");
     return {...item,label:where?`${item.name} (${where})`:item.name};
   });
+  // Obstacles in one grid square (smaller than a square, or a coarse grid)
+  // can still match: those add their Region or record id in full.
+  const seen=new Map();for(const item of located)seen.set(item.label,(seen.get(item.label)??0)+1);
+  return located.map(item=>seen.get(item.label)<2?item:{...item,label:`${item.label.replace(/\)$/,"")}${item.label.endsWith(")")?", ":" ("}id ${item.entryId??item.id})`});
 }
 
 // View-only context for the Movable obstacles controls. `choices` lists the

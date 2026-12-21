@@ -2214,3 +2214,31 @@ test("an edit to a Region that isn't an obstacle and isn't stored refreshes no s
   assert.deepEqual(fire("updateRegion",obstacle,{name:"Box"},{}),["Carrier"]);
   assert.deepEqual(fire("deleteRegion",obstacle,{}),["Carrier"]);
 });
+
+test("same-named obstacles in one grid square add their Region id",async()=>{
+  const {locatedChoices}=await import("../module/services/obstacle-carrying.mjs");
+  const {labelled}=await import("../module/sheets/obstacle-availability.mjs");
+  scene.name="Yard";
+  const first=region("Crate",{kind:"obstacle"},rect(100,100,40,40)),second=region("Crate",{kind:"obstacle"},rect(150,100,40,40));
+  assert.deepEqual(labelled(locatedChoices([first,second].map(({id,name})=>({id,name})),scene)).map(choice=>choice.label),[`Crate (Yard, square 1, 1, id ${first.id})`,`Crate (Yard, square 1, 1, id ${second.id})`]);
+});
+
+test("deleting a stored copy's scene refreshes its surviving carrier on every client, and so do namespace and counter changes",async()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",name:"Crate",carrier:p.uuid,from:{scene:"old",region:"r1"}}});
+  const {fire}=sheetRefresh(p,q),user=game.user;
+  game.user={...user,isGM:false};
+  try{
+    assert.deepEqual(fire("deleteScene",{id:"old"}),["Carrier"]);
+    assert.deepEqual(fire("deleteScene",{id:"other"}),[]);
+  }finally{game.user=user;}
+  // Removing this system's whole flag namespace may remove an obstacle.
+  const road=region("Road",{kind:"debris"});road.parent=scene;
+  assert.deepEqual(fire("updateRegion",road,{flags:{"-=ballistic-asphalt":null}},{}),["Carrier"]);
+  assert.deepEqual(fire("updateRegion",road,{flags:{other:{}}},{}),[]);
+  // A counter moving refreshes its character; one given another actor or unlinked refreshes everyone.
+  const counter=scene.tokens.find(token=>token.actor===p);
+  assert.deepEqual(fire("updateToken",counter,{x:200}),["Carrier"]);
+  assert.deepEqual(fire("updateToken",counter,{actorLink:false}),["Bystander","Carrier"]);
+  assert.deepEqual(fire("updateToken",counter,{actorId:q.id}),["Bystander","Carrier"]);
+});

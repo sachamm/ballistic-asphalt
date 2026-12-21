@@ -338,18 +338,33 @@ export function registerGameplay() {
   const regionChanged=(region,changes)=>{
     const flags=region?.toObject?.(true)?.flags?.[ID],marker=flags?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
     const records=store.filter(entry=>entry?.carrier&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
-    if(flags?.terrain?.kind!=="obstacle"&&changes?.flags?.[ID]===undefined&&!records.length)return;
+    // A flag edit includes removing the whole namespace ("-=" key).
+    const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
+    if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length)return;
     refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records)]);
   };
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
   // A character's counter moving or being selected changes what is in reach.
-  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,token=>refreshObstacleSheets([token?.actor]));
+  // Giving a counter another actor, or linking or unlinking it, may move it
+  // away from a character whose sheet then can't be found from the token:
+  // every sheet is refreshed.
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets(action==="update"&&changes&&("actorId" in changes||"actorLink" in changes)?everyone():[token?.actor]));
   Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
   // Deleting a carrier (its actor, an unlinked counter's token or its scene) orphans its
   // stored copy without touching the store or a Region: on the GM's client,
   // refresh every sheet that may now offer a correction for it.
-  const carrierLeft=()=>{if(game.user?.isGM)refreshObstacleSheets(affected(Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(entry=>entry?.carrier&&!actorOf(entry.carrier))));};
-  for(const type of ["Actor","Token","Scene"])Hooks.on(`delete${type}`,carrierLeft);
+  // A deleted scene also takes the Regions stored copies came from or were
+  // being placed as: on every client, refresh the characters those records
+  // (and pending operations on that scene) concern, even when they remain.
+  // One refresh covers both.
+  const carrierLeft=deleted=>{
+    const records=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(Boolean);
+    const gone=game.user?.isGM?records.filter(entry=>entry.carrier&&!actorOf(entry.carrier)):[];
+    const onScene=deleted?records.filter(record=>record.from?.scene===deleted.id||record.placing?.scene===deleted.id||record.scene===deleted.id):[];
+    refreshObstacleSheets(affected([...new Set([...gone,...onScene])]));
+  };
+  for(const type of ["Actor","Token"])Hooks.on(`delete${type}`,()=>carrierLeft());
+  Hooks.on("deleteScene",deleted=>carrierLeft(deleted?.id?deleted:null));
   // A scene switch changes the counters and scene every sheet works from.
   Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}refreshObstacleSheets(everyone());});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
