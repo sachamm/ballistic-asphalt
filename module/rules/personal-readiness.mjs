@@ -62,11 +62,15 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
   if(weapon.type!=="weapon"||!data.personal||data.kind!=="personalWeapon")return blocker("Choose a supported personal weapon.");
   if((data.quantity??1)!==1)return blocker("Use individual weapon records.","Split grouped weapons into one record each.");
   if(!/^(?:\d{1,3}d6(?:[+-]\d{1,3})?|\d{1,4})$/.test(data.damage))return blocker("Use a whole number or Nd6 damage formula.","Correct the weapon's damage on its item sheet.");
-  // Power depends on the chosen pack. Only explain when no choice could supply a shot.
+  // Power depends on the chosen pack. Only explain when no choice could supply
+  // a shot, using the service's own pack eligibility.
   const energy=data.powerPerShot>0;
-  const packShots=energy?Math.max(0,...items.filter(pack=>pack.system.personal&&pack.system.kind==="personalPowerPack"&&pack.system.durability.value>0&&(pack.system.quantity??1)===1).map(pack=>Math.floor(pack.system.power.value/data.powerPerShot))):0;
-  if(energy&&!data.personalBeam&&packShots<1)return blocker("This magnetic weapon requires a carried power pack as well as ammunition.","Carry a charged weapon power pack and choose it under Personal weapon power.");
-  if(energy&&data.personalBeam&&(data.personalPower?.value??0)<1&&packShots<1)return blocker("Insufficient personal weapon power.","Carry a charged weapon power pack and choose it, or record a recharge between encounters.");
+  const packs=energy?items.filter(pack=>pack.system.personal&&pack.system.kind==="personalPowerPack"&&pack.system.durability.value>0&&(pack.system.quantity??1)===1):[];
+  const packShots=Math.max(0,...packs.map(pack=>Math.floor(pack.system.power.value/data.powerPerShot)));
+  const recharge="Choose a pack with enough charge under Personal weapon power, or record a recharge between encounters.";
+  if(energy&&!data.personalBeam&&!packs.length)return blocker("This magnetic weapon requires a carried power pack as well as ammunition.","Carry a charged weapon power pack and choose it under Personal weapon power.");
+  if(energy&&!data.personalBeam&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
+  if(energy&&data.personalBeam&&(data.personalPower?.value??0)<1&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
   try{
     spendShot({ammunition:data.personalBeam?1:data.ammunition.value,lastFired:data.lastFired,crewLastFired:system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
   }catch(error){return blocker(error.message,shotRemedy(error.message,data));}
@@ -93,7 +97,7 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   if(!representedOnFoot(system,state.participants.includes(person.uuid))&&personalReloadVehicles(person,state,actors).length!==1)return blocker("Record the occupied vehicle before reloading.",seatRemedy);
   const data=weapon.system;
   if(data.storedIn)return blocker("Retrieve the weapon and spare from their backpacks before reloading.","Use Move equipment to carry it ready.");
-  if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.","This weapon is destroyed. Repair or replace it between encounters.");
+  if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.",data.durability.value<=0?"This weapon is destroyed. Repair or replace it between encounters.":"");
   if(data.personalProfile==="bazooka"&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker("The anti-armor tube is already loaded.","Fire it before loading another shell.");
   return null;
 }

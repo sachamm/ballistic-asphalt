@@ -119,6 +119,10 @@ test("one firing action per turn is explained for the weapon and for the charact
 test("power refusals are explained only when no power pack could supply a shot",async()=>{
   const magnetic=await fixture({preset:"gaussPistol"});
   const explained=fire(magnetic.p,magnetic.weapon);await sameRefusal(explained,()=>magnetic.shoot(),"magnetic without pack");assert.match(explained.remedy,/Personal weapon power/);
+  resetGameplay();const drained=await fixture({preset:"gaussPistol",start:false});
+  await command("setupPersonal",drained.p,{preset:"powerPack"});const flat=drained.p.items.at(-1);flat.system.power.value=2;await command("start");
+  const insufficient=fire(drained.p,drained.weapon);
+  await sameRefusal(insufficient,()=>drained.shoot(drained.weapon,{powerPackId:flat.id}),"magnetic with a depleted pack");assert.match(insufficient.remedy,/enough charge/);
   resetGameplay();const beam=await fixture({preset:"laserRifle"});
   assert.equal(fire(beam.p,beam.weapon),null,"internal beam charge is enough");
   beam.weapon.system.personalPower.value=0;
