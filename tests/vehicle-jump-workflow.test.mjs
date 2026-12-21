@@ -304,3 +304,33 @@ test("boarding, jumping and exits find the counter on the target scene even when
   await command("disembark",exit.p,{...exit.payload,exitX:3.875,exitY:4.625});await phases(5);
   assert.equal(scene.tokens.filter(t=>t.actor===exit.p).length,1);assert.equal(exit.foot.hidden,false);assert.equal(exit.p.system.onFoot,true);
 });
+
+// A bystander counter whose right edge is at pixel 187.5 on a 50 px/in scene: the
+// exact square at x 3.875 clears it, but either whole-pixel rounding (186 or 187) cuts in.
+function bystander() {
+  const b=driver("Bystander");b.system.pedestrian={pace:"stationary"};game.actors.push(b);
+  return Object.assign(token(b,175,225,0),{width:0.25,height:0.25});
+}
+const overlapsX=(a,b)=>a.x<b.x+b.width*50&&b.x<a.x+a.width*50&&a.y<b.y+b.height*50&&b.y<a.y+a.height*50;
+
+test("rounded landing pixels are checked against neighbouring counters for jumps and ordinary exits",async()=>{
+  const jumper=await customSeated({px:50});jumper.a.system.speed=15;const near=bystander();
+  await assert.rejects(command("jumpFromVehicle",jumper.p,{...jumper.payload,exitX:3.875,exitY:4.625}),/clears the vehicle and neighbouring counters/);
+  assert.equal(jumper.p.system.onFoot,false);assert.equal(jumper.foot.hidden,true);
+  await command("jumpFromVehicle",jumper.p,jumper.payload);
+  assert.equal(jumper.p.system.onFoot,true);assert(!overlapsX(jumper.foot,near),"automatic placement skips the square rounding would push into the neighbour");
+  assert(!overlapsX(jumper.foot,jumper.car));
+  resetGameplay();
+  const walker=await customSeated({px:50});const close=bystander();
+  await assert.rejects(command("disembark",walker.p,{...walker.payload,exitX:3.875,exitY:4.625}),/clears the vehicle and neighbouring counters/);
+  await command("disembark",walker.p,walker.payload);await phases(5);
+  assert.equal(walker.p.system.onFoot,true);assert(!overlapsX(walker.foot,close));assert(!overlapsX(walker.foot,walker.car));
+});
+
+test("a failed rollback of the landing counter is reported for the GM",async()=>{
+  const {p,a,foot,payload}=await customSeated();a.system.speed=30;
+  // The landing move saves, then the visibility write and the move back are both ignored.
+  const original=foot.update;let moved=false;foot.update=async function(changes){if("hidden" in changes)return undefined;if("x" in changes){if(moved)return undefined;moved=true;}return original.call(this,changes);};
+  try{await assert.rejects(command("jumpFromVehicle",p,payload),/landing counter visibility was not saved; the landing counter was not restored \(the earlier counter's size, position or visibility did not save\), so the GM must reset it/);}finally{foot.update=original;}
+  assert.equal(p.system.onFoot,false);assert.equal(p.system.health.value,3);
+});

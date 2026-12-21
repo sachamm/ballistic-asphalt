@@ -1736,14 +1736,17 @@ Write order (an implementation safeguard, not a rule): a jump first saves the
 occupant's encounter membership, then places the landing counter, then saves the
 on-foot state. Each write is confirmed by reading it back, because an update can
 resolve without applying. Before the on-foot state is saved, a failure restores
-the counter and leaves the occupant seated, so the jump can be retried. After it,
+the counter and leaves the occupant seated, so the jump can be retried; the
+restored counter is read back, and any part not restored is reported for the GM. After it,
 the jump is never repeated, and an injury or landing-effect failure is reported
 for the GM to resolve. A stopped exit uses the same placement, and its on-foot
 write also clears the exit record, so no state exists in which the person is
 outside with the exit still pending. Harness release and landing effects follow
 once. A leftover record for someone already outside is cleared, not replayed.
 Counter pixel positions use the first whole-pixel rounding, away from the
-vehicle first, that keeps a clear square clear, and the saved counter is checked.
+vehicle first, whose final pixel rect stays on the scene and clears the vehicle
+and every neighbouring counter; a square with no such rounding is refused (and
+automatic placement tries the next square). The saved counter is checked again.
 Limit: for diagonal vehicles the existing door-adjacency band can accept a
 grid-aligned square that already touches the vehicle; such landings keep that
 adjacency meaning (rounding adds no new overlap) rather than being refused.
