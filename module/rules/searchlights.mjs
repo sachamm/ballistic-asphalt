@@ -35,17 +35,34 @@ export function searchlightAttempt({mode,dice,modifiers={},night=false,smokeBetw
   return {mode,dice,modifiers:result.modifiers,total:result.total,required:result.required,success:result.hit,tracked:result.hit,blinded:mode==="blind"&&result.hit};
 }
 
+// The written fields of the per-turn record. The digest binds them together,
+// so a save that a hook changed is invalid for effects, for the once-per-turn
+// limit and for the command's report alike. Unrelated extra fields are ignored.
+export const SEARCHLIGHT_RECORD_FIELDS=Object.freeze(["turn","mode","operatorId","targetActorUuid","targetName","dice","total","required","tracked","blinded"]);
+const digestOf=record=>JSON.stringify(SEARCHLIGHT_RECORD_FIELDS.map(key=>record[key]??null));
+
 // The persisted per-turn record on the light. It lapses when the turn changes.
 export function searchlightRecord({attempt,turn,operatorId,targetActorUuid,targetName}) {
   if(typeof turn!=="string"||!turn)throw new Error("Searchlight records need the encounter turn.");
   if(typeof targetActorUuid!=="string"||!targetActorUuid)throw new Error("Searchlight records need a target.");
-  return {turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded};
+  const record={turn,mode:attempt.mode,operatorId:String(operatorId??""),targetActorUuid,targetName:String(targetName??""),dice:attempt.dice,total:attempt.total,required:attempt.required,tracked:attempt.tracked,blinded:attempt.blinded};
+  return {...record,digest:digestOf(record)};
+}
+
+// One validity rule: the record belongs to this turn, its fields match its
+// digest, and its outcome is consistent with its roll.
+export function validSearchlightRecord(record,turn) {
+  if(!record||typeof record!=="object"||record.turn!==turn||!SEARCHLIGHT_MODES.includes(record.mode))return false;
+  if(typeof record.digest!=="string"||record.digest!==digestOf(record))return false;
+  if(record.required!==SEARCHLIGHT_REQUIRED[record.mode]||!Number.isInteger(record.dice)||!Number.isFinite(record.total))return false;
+  const success=record.dice!==2&&record.total>=record.required;
+  return record.tracked===success&&record.blinded===(record.mode==="blind"&&success);
 }
 
 const activeRecord=(item,turn)=>{
   if(!workingSearchlight(item))return null;
   const record=system(item).searchlightState;
-  return record&&record.turn===turn&&SEARCHLIGHT_MODES.includes(record.mode)&&record.tracked===true?record:null;
+  return validSearchlightRecord(record,turn)&&record.tracked===true?record:null;
 };
 
 // Read-side: is this target lit, and is this firing vehicle's crew blinded,

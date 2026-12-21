@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Searchlight operation (Classic p. 59): one roll, one write to the light.
-import {attackModifiers,effectiveTargetSpeed} from "../rules/combat.mjs";
-import {SEARCHLIGHT_KIND,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
+import {attackModifiers,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
 import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
@@ -11,6 +11,7 @@ import {personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 
+const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 
@@ -47,16 +48,25 @@ export function targetSearchlight(actor,{id,index}={}) {
 }
 
 // Phase-end damage to a targeted light: its DP absorbs the hit, nothing passes on.
+// The persisted DP decides the report. An unconfirmed write throws, which
+// leaves the hit pending and stops the phase advance for GM review.
 export async function damageSearchlight(actor,hit) {
   const light=actor.items.get(hit.searchlight);
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
-  const result=searchlightDamage({durability:light.system.durability.value,amount:finite(hit.amount,"Damage",{min:0,integer:true})});
-  if(result.absorbed)await light.update({"system.durability.value":result.value});
-  return `${actor.name}: ${light.name} took ${result.absorbed} of ${hit.amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),result=searchlightDamage({durability:light.system.durability.value,amount});
+  let failure;
+  if(result.absorbed) {
+    try {await light.update({"system.durability.value":result.value});}
+    catch(error) {failure=error;}
+    const persisted=actor.items.get(light.id)?.system.durability.value;
+    if(persisted!==result.value)throw new Error(`${actor.name}: ${light.name} damage not recorded (${failure?`update failed: ${errorText(failure)}`:`saved DP is ${persisted}, expected ${result.value}`}); the hit stays pending for GM review.`);
+  }
+  return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved DP matches.`:""}`;
 }
 
-const sameRecord=(stored,record)=>Boolean(stored)&&Object.keys(stored).length===Object.keys(record).length&&Object.entries(record).every(([key,value])=>stored[key]===value);
-const errorText=error=>error?.message??String(error);
+// Recorded means valid under the same rule the effects use, and carrying the
+// fields this roll wrote. Extra fields a hook adds do not matter.
+const sameRecord=(stored,record)=>validSearchlightRecord(stored,record.turn)&&[...SEARCHLIGHT_RECORD_FIELDS,"digest"].every(key=>stored[key]===record[key]);
 
 export async function operateSearchlight(actor,payload,state,user,{crewActor,requireEncounter,phaseKey,assertMovementComplete,tokenFor,tokenPose,roadZones,localState,roll}) {
   if(actor?.type!=="vehicle")throw new Error("Operate a searchlight from its vehicle.");
@@ -70,7 +80,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const mode=choice(payload.mode,["track","blind"],"searchlight use");
   if(state.nightCombat!==true)throw new Error("Searchlights have no effect in daylight; enable night combat first.");
   const turn=turnOf(state);
-  if(light.system.searchlightState?.turn===turn)throw new Error("This searchlight has already been used this turn.");
+  if(validSearchlightRecord(light.system.searchlightState,turn))throw new Error("This searchlight has already been used this turn.");
   await assertMovementComplete(state);
   const operator=crewActor(actor,payload.person,"driver");
   if(actor.system.crew.find(member=>member.actorId===operator.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle equipment.");
@@ -96,7 +106,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
   const firerArc=facing(second,first),targetArc=facing(first,second);
-  const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const relative=effectiveTargetSpeed({firerSpeed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const size=pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side:firerArc,targetType:"body"});
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
@@ -116,8 +126,11 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const outcome=attempt.blinded?`${targetName}'s occupants are blinded and lit for attackers this turn`:attempt.tracked?`${targetName} is lit for attackers this turn`:`no effect this turn`;
   const summary=`${actor.name}, ${light.name} (${mode==="blind"?"blinding":"tracking"}) → ${targetName}: 2d6 ${dice}, total ${attempt.total} vs ${attempt.required}: ${attempt.success?"success":"miss"}; modifiers ${JSON.stringify(attempt.modifiers)}`;
   if(!sameRecord(stored,record)) {
-    const reason=failure?`the update failed (${errorText(failure)})`:result===undefined?"the update was cancelled":"the saved record differs from this roll";
-    throw new Error(`${summary}; not recorded because ${reason}. Review the searchlight record before continuing.`);
+    // A different but valid saved record is what gameplay applies, so report
+    // it as the light's outcome rather than claim nothing was recorded.
+    if(validSearchlightRecord(stored,turn))return `${summary}; the saved record differs from this roll and applies instead: ${stored.blinded?"blinded":stored.tracked?"lit":"no effect on"} ${stored.targetName} this turn. Review the searchlight record.`;
+    const reason=failure?`the update failed (${errorText(failure)})`:result===undefined?"the update was cancelled":"the saved record was changed";
+    throw new Error(`${summary}; not recorded because ${reason}. It has no effect, and the light may be used again this turn.`);
   }
   return `${summary}; ${outcome}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved record matches this roll.`:""}`;
 }

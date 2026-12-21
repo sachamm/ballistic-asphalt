@@ -1055,10 +1055,19 @@ smoke cloud lies between the light and the target. Interpretations:
   between the light and the target block it, as they block a firing line.
 
 The roll result is saved as one replacement of the light's own
-`searchlightState` record. The command then reads the record back. A
-cancelled update, or a record that a hook changed, is reported as not
-recorded. An error raised after the matching record was saved is reported as
-recorded, with the error shown.
+`searchlightState` record, which carries a digest of its written fields. One
+validity rule decides the record's effect, the once-per-turn limit and the
+command's report: the record must belong to the current turn, match its
+digest, and show an outcome consistent with its roll. The command reads the
+record back after saving:
+
+- A cancelled update, or a record whose written fields a hook changed, is
+  reported as not recorded. It has no effect, and the light may roll again.
+- Extra fields a hook adds are ignored, so the record still counts.
+- If a hook replaces it with a different but valid record, the report gives
+  that saved outcome, which is the one that applies.
+- An error raised after the matching record was saved is reported as recorded,
+  with the error shown.
 
 On the read side, an attack against a target that a working light tracked this
 turn takes no night penalty. That includes the reduced −1 for night optics,
@@ -1073,7 +1082,16 @@ checks like a turret. The sheet's target searchlight number counts the
 target's installed lights in item order, and the chosen one must be working.
 A light on a detached sidecar can't be operated or targeted and has no effect.
 At phase end the hit reduces the light's DP. Page 59 does not route excess
-damage, so it is reported and not applied (an interpretation to confirm). Hand weapons cannot target a light yet.
+damage, so it is reported and not applied (an interpretation to confirm). The
+saved DP is read back. If the write was cancelled, adjusted or refused, the
+command raises an error, the hit stays pending and the phase does not
+advance, so the GM can review it.
+
+Relative target speed (p. 27) treats two vehicles as moving toward each other
+when their headings differ by more than 90°, measured the short way round.
+Before this change the comparison didn't wrap, so headings of 0° and 10°
+counted as approaching while 0° and 350° did not. The fix applies to vehicle
+weapons, hand weapons, tripods, area sweeps and searchlights. Hand weapons cannot target a light yet.
 
 Not implemented:
 

@@ -16,6 +16,14 @@ export function rocketPodSize(durability, rockets = 6) {
   return Math.min(rockets, durability * 2);
 }
 
+// Vehicles are "moving toward each other" when their headings differ by more
+// than 90°, measured the short way round (0° and 350° differ by 10°, not 350°).
+export function headingsApproaching(first, second) {
+  finite(first, "Heading"); finite(second, "Heading");
+  const difference = (((first - second) % 360) + 360) % 360;
+  return Math.min(difference, 360 - difference) > 90;
+}
+
 export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc = "side", targetInFirerArc = "side", approaching = false }) {
   nonnegative(firerSpeed, "Firer speed"); nonnegative(targetSpeed, "Target speed");
   for (const arc of [firerInTargetArc, targetInFirerArc]) choice(arc, ["front", "rear", "side"], "relative arc");

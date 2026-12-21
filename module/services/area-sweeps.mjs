@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,headingsApproaching} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -142,7 +142,7 @@ export async function areaSweep(actor, payload, state, user, {
       targetSpeed: entry.speed,
       firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
       targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
-      approaching: Math.abs((first.rotation - entry.second.rotation + 360) % 360) > 90
+      approaching: headingsApproaching(first.rotation,entry.second.rotation)
     });
     const modifiers = attackModifiers({
       range: entry.range,
