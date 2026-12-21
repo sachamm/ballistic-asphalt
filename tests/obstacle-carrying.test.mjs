@@ -1649,3 +1649,14 @@ test("an adoption that stands without its character record is repaired by giving
   assert.match(await command("adoptCarriedObstacle",copy,{entryId:id}),/Carrier copy: the record of carrying Crate was restored/);
   assert.equal(copy.system.carriedObstacle.id,id);assert.equal(scene.regions.length,0);assert.deepEqual(obstacleCorrections(copy,scene),[]);
 });
+
+test("a failed adoption advises a retry only while the adoption is still offered",async()=>{
+  const {p}=walker(),obstacle=crate();
+  const orphan={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{"x.orphan":orphan});await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const update=p.update.bind(p);let first=true;
+  p.update=async changes=>{if(!first)throw new Error("refused");first=false;const result=await update(changes);scene.regions.push(obstacle);return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\.$/);}finally{p.update=update;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"x.orphan":orphan});
+  assert.doesNotMatch(String(obstacleCorrections(p,scene).map(candidate=>candidate.mode)),/adopt/);
+});
