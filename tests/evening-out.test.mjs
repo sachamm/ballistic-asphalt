@@ -105,10 +105,10 @@ test("only the counter that made the maneuver can even out",async()=>{
 
 // 99 px per inch: quarter-inch lines fall on half pixels, and saved token
 // positions are whole pixels.
-async function fractional() {
+async function fractional({x=130,y=396}={}) {
   scene.grid.size=99;
   // y 396 px is a grid line (16 x 24.75 px).
-  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,130,396,0);canvas.scene=scene;
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,x,y,0);canvas.scene=scene;
   await command("start");
   a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid};
   return {a,t};
@@ -141,4 +141,36 @@ test("players are not told what hidden thing blocks evening-out",async()=>{
     assert.match(error.message,/anything it is not already touching/);assert.doesNotMatch(error.message,/oil/);return true;
   });
   assert.equal(t.x,435);
+});
+
+test("an axis already on the grid keeps its saved pixel position",async()=>{
+  // x 148 px is within half a pixel of the 148.5 px line; y 400 px is off the grid.
+  const {a,t}=await fractional({x:148,y:400});
+  // The car's right edge is at 197.5 px; a walker stands from 198 px.
+  const q=driver("Walker");game.actors.push(q);token(q,198,396,0);
+  await command("evenOut",a,{tokenUuid:t.uuid,dx:0,dy:-1});
+  assert.equal(t.x,148);assert.equal(t.y,396);
+});
+
+test("contact anywhere in the swept area refuses evening-out",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,410,410,0);canvas.scene=scene;
+  await command("start");a.system.turnState={...a.system.turnState,phase:phaseKey(saved),maneuverPhase:phaseKey(saved),maneuverToken:t.uuid};
+  // Up and right: the car's left edge goes 4.1 to 4.25 in and its top 4.1 to 4.0 in.
+  // A speck of oil at (4.2, 4.06) is outside both rectangles but inside the sweep.
+  roadDrawing({x:419.5,y:405.5,rotation:0,shape:{width:1,height:1},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:-1}),/contact with oil/);
+  assert.equal(t.x,410);
+});
+
+test("a maneuver whose counter move fails does not allow evening-out",async()=>{
+  const p=driver("Pilot"),a=vehicle("Drifter",p);game.actors.push(p,a);const t=token(a,410,400,0);canvas.scene=scene;
+  await command("start");a.system.speed=50;
+  const update=t.update;t.update=async()=>{throw new Error("token write refused");};
+  await assert.rejects(command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1}),/token write refused/);
+  t.update=update;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/follows a maneuver made this phase/);
+});
+
+test("counter sizes must be whole squares regardless of the pixel tolerance",()=>{
+  assert.throws(()=>gridOffsets({pose:{x:4,y:4,rotation:0},length:1,width:0.504},0.5/99+1e-6),/whole quarter-inch squares/);
 });

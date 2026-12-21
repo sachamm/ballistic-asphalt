@@ -1412,8 +1412,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
-    await actor.update({"system.turnState":replace({...moveLocal,...spent,...(payload.kind!=="straight"?maneuverRecord(phaseKey(state),token.uuid):{}),heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
+    await actor.update({"system.turnState":replace({...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path]})});
     await token.update(tokenPatch,{animate:false});
+    // Evening-out eligibility is recorded only once the maneuver has moved the counter.
+    if(payload.kind!=="straight")await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid)).map(([key,value])=>[`system.turnState.${key}`,value])));
     const zoneOutcome={},road=await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";

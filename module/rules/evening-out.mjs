@@ -23,6 +23,8 @@ const gapBelow=value=>((value%SQUARE)+SQUARE)%SQUARE;
 // Per axis, where the counter's near edge (left or top) sits against the
 // quarter-inch grid. `aligned` axes are already on a line within `tolerance`
 // inches; `down` and `up` are the offsets to the line before and after it.
+// `tolerance` applies to the counter's position; its size must be whole
+// squares to within a millionth of an inch.
 export function gridOffsets({pose,length,width},tolerance=1e-6) {
   if(!parallelToGrid(pose.rotation))throw new Error("The counter is not parallel to the grid lines.");
   finite(length,"Counter length",{min:Number.EPSILON});finite(width,"Counter width",{min:Number.EPSILON});
@@ -30,7 +32,7 @@ export function gridOffsets({pose,length,width},tolerance=1e-6) {
   const half={x:(across?width:length)/2,y:(across?length:width)/2};
   for(const size of [length,width]) {
     const gap=gapBelow(size);
-    if(Math.min(gap,SQUARE-gap)>tolerance)throw new Error("Only counters measuring whole quarter-inch squares can be evened out.");
+    if(Math.min(gap,SQUARE-gap)>1e-6)throw new Error("Only counters measuring whole quarter-inch squares can be evened out.");
   }
   const axis=key=>{
     const gap=gapBelow(pose[key]-half[key]);
@@ -49,8 +51,8 @@ export function evenOutPose(shape,{dx,dy},tolerance=1e-6) {
     const direction=choice(value,DIRECTIONS,`${key.toUpperCase()} direction`),axis=offsets[key];
     if(axis.aligned) {
       if(direction!==0)throw new Error(`The counter is already on the grid lines along ${key.toUpperCase()}.`);
-      // Snap any sub-tolerance error exactly onto the line.
-      move[key]=Math.abs(axis.down)<=tolerance?axis.down:axis.up;
+      // An axis on the grid within tolerance keeps its saved coordinate.
+      move[key]=0;
     } else {
       if(direction===0)throw new Error(`Choose a direction along ${key.toUpperCase()}; the counter is between grid lines.`);
       move[key]=direction<0?axis.down:axis.up;
@@ -58,4 +60,15 @@ export function evenOutPose(shape,{dx,dy},tolerance=1e-6) {
   }
   if(offsets.x.aligned&&offsets.y.aligned)throw new Error("The counter is already exactly on the grid lines.");
   return {...shape.pose,x:shape.pose.x+move.x,y:shape.pose.y+move.y};
+}
+
+// The convex hull of a set of points (monotone chain), counter-clockwise in
+// screen coordinates. A counter translated without turning sweeps exactly the
+// hull of its start and end corners.
+export function convexHull(points) {
+  const sorted=[...points].sort((a,b)=>a.x-b.x||a.y-b.y);
+  if(sorted.length<3)return sorted;
+  const cross=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+  const half=list=>{const out=[];for(const point of list){while(out.length>=2&&cross(out.at(-2),out.at(-1),point)<=0)out.pop();out.push(point);}out.pop();return out;};
+  return [...half(sorted),...half(sorted.reverse())];
 }

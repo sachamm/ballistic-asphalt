@@ -471,10 +471,11 @@ Interpretations for confirmation:
   special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
   corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
-  pixels, so a counter within half a pixel of a line counts as on it, and the
+  pixels, so a counter within half a pixel of a line counts as on it and keeps
+  its saved coordinate on that axis, and the
   contact check below uses the whole-pixel position the token will be saved at.
-- **Contact.** The move may not bring the counter into contact with anything
-  it was not already touching: terrain Regions (including surface Regions),
+- **Contact.** Nowhere in the area it sweeps may the move bring the counter
+  into contact with anything it was not already touching: terrain Regions (including surface Regions),
   road fields such as oil or mines, and other vehicle or pedestrian counters
   on the same scene level. Evening-out is a tidy-up, not travel, so it
   triggers no hazards or zone effects. Only the GM's refusal names what would
