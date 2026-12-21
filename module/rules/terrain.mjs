@@ -510,6 +510,14 @@ export function phaseDamageTaken(before, after) {
   for (const [id, dp] of Object.entries(before.components ?? {})) {
     if (Object.hasOwn(after.components ?? {}, id)) phaseDamage += loss(dp, after.components[id]);
   }
+  // Wheelguard armor counts as armor (metal included) at its wheel's side.
+  for (const [id, was] of Object.entries(before.wheelguards ?? {})) {
+    const now = after.wheelguards?.[id];
+    if (!was || !now) continue;
+    const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
+    phaseDamage += plastic + metal; metalArmorLost += metal;
+    bySide[tirePlacement(now.corner)] += plastic + metal;
+  }
   // Tires (an array or an object keyed by index) are matched by position when
   // the corner there is unchanged, otherwise by a corner that only one tire
   // has in each record, so a reordered list neither adds nor hides damage.

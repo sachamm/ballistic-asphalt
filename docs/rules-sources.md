@@ -412,17 +412,21 @@ and the service `module/services/debris-production.mjs`:
   obstacle picked up before its phase end is retried loses its source record,
   so the retry places another; the GM removes it.
 - **Explosions.** The phase-end report tells the GM to drop the five debris
-  counters (the one-foot drop is done at the table, not simulated). The
-  reminder is saved in the encounter (`explosionReminders`) when the
-  explosion is rolled, before it changes anything, repeated by every attempt
+  counters (the one-foot drop is done at the table, not simulated), once per
+  vehicle per encounter: a wreck that rolls another explosion adds no more
+  (`exploded` records each vehicle that has exploded). The reminder is saved
+  in the encounter (`explosionReminders`) when the explosion is rolled, before it changes anything, repeated by every attempt
   at that phase end, and cleared in the same save that advances the phase, so
   a failed save does not lose it. Limit: like the rest of the end-of-turn fire
   step, a retried phase end rolls fire again; an explosion whose effects were
   interrupted is not re-applied, but its reminder still stands.
 
 Interpretations, flagged for Sacha on #13:
-- **What counts as damage.** Plastic and metal armor (sidecar armor included),
-  every item's DP except personal gear stowed in the vehicle, and tire DP. Only
+- **What counts as damage.** Plastic and metal armor (sidecar armor and
+  wheelguard armor included; a wheelguard's metal counts as lost metal armor,
+  and its loss is placed at its wheel's side), every other item's DP except
+  personal gear stowed in the vehicle, and tire DP. A wheelguard's own DP is a
+  marker that stays 1 while its armor lasts, so it is not counted. Only
   losses count, value by value: a part added or a value raised in the phase
   does not offset damage elsewhere. Occupant injuries are not vehicle damage.
 - **Known limit.** The phase end compares values with the phase start, not

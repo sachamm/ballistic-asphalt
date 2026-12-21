@@ -11,15 +11,19 @@ const SIDES=["front","rear","left","right","top","underbody"];
 const PLACEMENT_NAMES={front:"in front of",rear:"behind",left:"on the left of",right:"on the right of"};
 
 // A vehicle's damage points: armor per side (plastic and metal), sidecar
-// armor, each item's DP and each tire. Personal gear stowed in the vehicle is
-// not part of it.
+// armor, each item's DP, each wheelguard's armor layers and each tire.
+// Personal gear stowed in the vehicle is not part of it. A wheelguard's DP is
+// only a marker that stays 1 while its armor lasts, so its plastic and metal
+// are recorded instead.
 export function vehicleDamageRecord(actor) {
   const armor=source=>Object.fromEntries(SIDES.filter(side=>source?.[side]).map(side=>[side,{plastic:source[side].value??0,metal:source[side].metal??0}]));
-  const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&!String(item.system.kind??"").startsWith("personal"));
+  const guards=actor.items.contents.filter(item=>item.system?.kind==="wheelguard");
+  const components=actor.items.contents.filter(item=>Number.isFinite(item.system?.durability?.value)&&item.system.kind!=="wheelguard"&&!String(item.system.kind??"").startsWith("personal"));
   return {
     armor:armor(actor.system.armor),
     sidecarArmor:armor(actor.system.sidecarArmor),
     components:Object.fromEntries(components.map(item=>[item.id,item.system.durability.value])),
+    wheelguards:Object.fromEntries(guards.map(item=>[item.id,{corner:item.system.guardCorner??"",plastic:item.system.guardArmor?.value??0,metal:item.system.guardMetal?.value??0}])),
     // Keyed by position rather than listed, so the saved encounter holds no list here.
     tires:Object.fromEntries((actor.system.tires??[]).map((tire,index)=>[index,{corner:tire.corner??"",value:tire.value??0,wheelLost:Boolean(tire.wheelLost)}]))
   };

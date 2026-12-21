@@ -1170,7 +1170,9 @@ async function advancePhase(user,payload) {
     // The five-counter reminder is saved before the explosion changes
     // anything, so a retried phase end that does not explode again still gives
     // it; it is cleared in the save that advances the phase.
-    if(fire.exploded){state.explosionReminders={...(state.explosionReminders??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
+    // Only a vehicle's first explosion in the encounter (`exploded`, kept for
+    // the whole encounter): a wreck that rolls another one adds no counters.
+    if(fire.exploded&&!state.exploded?.[actor.uuid]){state.exploded={...(state.exploded??{}),[actor.uuid]:true};state.explosionReminders={...(state.explosionReminders??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
     const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {

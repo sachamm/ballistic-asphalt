@@ -435,3 +435,29 @@ test("a read failure with no message still blocks placement",async()=>{
   assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(Error\)/);
   assert.equal(scene.regions.length,1,"only the unreadable Region; nothing was created");
 });
+
+test("one explosion gives exactly one instruction across two turn ends, even if the wreck rolls another",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  const Fixed=globalThis.Roll;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  const reports=[];
+  try{for(let phase=0;phase<10;phase++)reports.push(await command("next"));}
+  finally{globalThis.Roll=Fixed;}
+  assert.equal(saved.turn,3);
+  assert.equal(reports.join(" ").match(/B exploded: drop five debris counters/g).length,1);
+});
+
+test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;
+  await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];
+  await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:4,metal:1});await command("build",a);
+  await command("start");
+  await command("damage",a,{tire:0,amount:8,wheelDamage:true,laser:true,dice:[6,2]});
+  assert.deepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value,guard.system.durability.value],[1,0,1],"the guard's DP marker is unchanged");
+  assert.match(await command("next"),/Car produced an obstacle \(4 damage this phase, 1 metal armor lost\), placed on the left of it/);
+  assert.deepEqual(produced().map(region=>({...region.toObject().flags[ID].terrain})),[{kind:"obstacle"}]);
+});
