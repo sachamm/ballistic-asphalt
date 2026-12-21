@@ -36,7 +36,9 @@ export function obstacleHandlingRefusal({system,state,participant=false,action})
   const data=system.pedestrian??{},active=Boolean(state?.active);
   if(system.onFoot===false)return "Leave the vehicle before handling an obstacle.";
   if(!controlsAvailable(system))return "This character cannot act.";
-  if(system.boarding?.encounter||system.personalOperation?.encounter)return "Finish the pending action before handling an obstacle.";
+  // Encounter operations finish only in an encounter; between encounters a
+  // stale one is cancelled when the next encounter starts.
+  if(active&&(system.boarding?.encounter||system.personalOperation?.encounter))return "Finish the pending action before handling an obstacle.";
   if(active&&!participant)return "Include this pedestrian in the encounter.";
   if(active&&((data.pace==="rest"&&(data.restPhases??0)<Math.ceil((data.sprintPhases??0)/2))||data.standingUntil>phaseStamp(state)))return "Finish resting or standing up before handling an obstacle.";
   if(data.prone)return "Stand up before handling an obstacle.";

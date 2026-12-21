@@ -240,3 +240,22 @@ test("a GM release during a pending put-down also clears the pending action",asy
   await phases(5);
   assert.equal(scene.regions.length,1,"nothing further happens at the old deadline");
 });
+
+test("an encounter left unfinished doesn't block handling between encounters",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("end");
+  assert.equal(p.system.personalOperation.kind,"obstacleCarry","the stale operation remains until the next encounter");
+  const view=obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:obstacleChoices(scene.tokens[0])}).obstacleCarry;
+  assert.equal(view.pickUpUnavailable,"");
+  assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);
+  assert.deepEqual(p.system.personalOperation,{},"cleared in the same write as the carried record");
+  assert.equal(carryingObstacle(p.system),true);
+  // The next phase reads the operation's own scene, not only the viewed one.
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  game.scenes={get:id=>id===scene.id?scene:undefined};const active=p.getActiveTokens;p.getActiveTokens=()=>[];
+  await phases(5);p.getActiveTokens=active;
+  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
+});

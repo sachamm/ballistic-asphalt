@@ -2789,7 +2789,8 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   carried.
 - During an encounter, pick-up and put-down are five-phase personal operations
   on the same deadline pattern as backpack access. Between encounters they
-  complete at once. A new encounter cancels an unfinished one.
+  complete at once. A new encounter cancels an unfinished one; until then it
+  doesn't block handling between encounters.
 - A pick-up saves the Region's source data on the carrier, then deletes the
   Region. A put-down recreates it, then clears the carried record. Each write
   is read back, and a failed second write rolls the first back.

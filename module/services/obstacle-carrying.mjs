@@ -43,10 +43,12 @@ const carriedSaved=snapshot=>document=>JSON.stringify(document.system.carriedObs
 async function completePickUp(actor,token,region) {
   const source=region.toObject(true);delete source._id;
   const position=token.toObject(true);
-  const snapshot={region:source,name:source.name??region.name??"Obstacle",from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null}};
+  const snapshot={region:source,name:source.name||region.name||"Obstacle",from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null}};
   // A saved sprint or crawl would otherwise carry into the next encounter.
   const pace=["sprint","crawl"].includes(actor.system.pedestrian?.pace)?{"system.pedestrian.pace":"stationary"}:{};
-  await confirmedUpdate(actor,{"system.carriedObstacle":replace(snapshot),...pace},carriedSaved(snapshot),"The carried obstacle");
+  // Clear a finished or stale obstacle operation in the same write.
+  const pending=actor.system.personalOperation?.kind==="obstacleCarry";
+  await confirmedUpdate(actor,{"system.carriedObstacle":replace(snapshot),...pace,...(pending?{"system.personalOperation":replace({})}:{})},document=>carriedSaved(snapshot)(document)&&(!pending||!document.system.personalOperation?.kind),"The carried obstacle");
   try{
     await token.parent.deleteEmbeddedDocuments("Region",[region.id]);
     if(token.parent.regions?.get(region.id))throw new Error("The obstacle Region was not removed");
@@ -96,7 +98,7 @@ async function completePutDown(actor,token,tokenPose) {
     if(scene.regions?.get(id))throw new Error(`${error.message}; the placed obstacle Region was not removed, so the GM must remove one copy`);
     throw error;
   }
-  return `${actor.name}: put down ${snapshot.name ?? "the obstacle"} on the carrier's square.`;
+  return `${actor.name}: put down ${snapshot.name||"the obstacle"} on the carrier's square.`;
 }
 
 export async function obstacleAction(actor,action,payload,state,user,{tokenFor,tokenPose,assertMovementComplete}) {
@@ -131,7 +133,9 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     if(reset||operation.encounter!==state.id)throw new Error("unfinished obstacle handling cleared for a new encounter");
     if(!controlsAvailable(actor.system)||actor.system.onFoot===false)throw new Error("the character can no longer act");
     if(actor.system.pedestrian?.prone)throw new Error("the character is prone");
-    const token=actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);
+    // Read the operation's own scene: the active tokens cover only the viewed one.
+    const token=globalThis.game?.scenes?.get?.(operation.scene)?.tokens?.get(operation.token)??actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);
+    if(token&&token.actor?.uuid!==actor.uuid)throw new Error("the character's counter is no longer on that scene");
     if(!token)throw new Error("the character's counter is no longer on that scene");
     if(operation.action==="pickUp") {
       if(carryingObstacle(actor.system))throw new Error("the character is already carrying an obstacle");
