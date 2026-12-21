@@ -28,7 +28,8 @@ export async function changePortableKit(actor,payload,state,user,{assertMovement
   return `${actor.name}: changing ${kit.name} to ${payload.mode}; completes in ten phases, retaining its old bulk and protection until then.`;
 }
 export async function finishPersonalGear(actor,state,{reset=false,tokenPose}={}) {
-  const operation=actor.system.personalOperation??{};if(operation.kind==="grenadeSetting")return finishGrenadeSetting(actor,state,{reset});if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,state,{reset,tokenPose});if(operation.kind!=="portableKit")return;
+  const operation=actor.system.personalOperation??{};if(operation.kind==="grenadeSetting")return finishGrenadeSetting(actor,state,{reset});if(operation.kind==="backpackStorage")return finishPersonalStorage(actor,state,{reset,tokenPose});// Obstacle operations run once a phase, from finishRecordedObstacleOperations.
+  if(operation.kind==="obstacleCarry")return;if(operation.kind!=="portableKit")return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   let report;
   try {

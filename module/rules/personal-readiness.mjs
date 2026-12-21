@@ -12,6 +12,8 @@ import {personalLoad,personalClip} from "./personal-equipment.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
+import {weaponUseRefusal} from "./weapon-use.mjs";
+import {carryingObstacle} from "./obstacle-carrying.mjs";
 
 // One personal firing action per character per turn is keyed to the encounter and turn.
 export const personalTurnKey=state=>`${state.id}:${state.turn}`;
@@ -39,6 +41,8 @@ const seatRemedy="Ask the GM to record this character's seat in exactly one enco
 // world's actors for the occupied-vehicle lookup.
 export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
   const system=person.system;
+  // The dispatcher's shared weapon-use guard refuses these first.
+  if(weaponUseRefusal(system))return blocker(weaponUseRefusal(system),carryingObstacle(system)?"Put the obstacle down (one turn) to use weapons again.":"Resolve this before using weapons.");
   if(!controlsAvailable(system))return blocker("This character cannot act.","The character must be conscious and not stunned.");
   if(system.personalOperation?.encounter)return blocker("Finish the pending personal equipment action before firing.","Firing is possible once the pending action completes.");
   const {ped,boarding,standing,resting:rest}=busy(system,state);
