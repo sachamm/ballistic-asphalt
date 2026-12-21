@@ -14,6 +14,15 @@ export const SEARCHLIGHT_REQUIRED=Object.freeze({track:3,blind:6});
 export const SEARCHLIGHT_TARGET_MODIFIER=-3;
 // "Firer blinded by searchlight" visibility entry.
 export const SEARCHLIGHT_BLINDED_PENALTY=-10;
+// p. 59: a blinded character's maneuvers are "at +D3". This is difficulty
+// notation, like the p. 8 controlled skid's "+D3 difficulty", not a die roll.
+export const SEARCHLIGHT_BLINDED_MANEUVER=3;
+
+// Extra difficulty for one move by a blinded driver. Straight movement and
+// hazards are not maneuvers, so only an actual maneuver takes it.
+export function blindedManeuverDifficulty({blinded=false,maneuver=false}={}) {
+  return blinded===true&&maneuver===true?SEARCHLIGHT_BLINDED_MANEUVER:0;
+}
 
 const system=item=>item?.system??item??{};
 

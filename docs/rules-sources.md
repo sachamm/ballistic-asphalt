@@ -1119,14 +1119,37 @@ record back after saving:
 
 On the read side, an attack against a target that a working light tracked this
 turn takes no night penalty. That includes the reduced −1 for night optics,
-since the entry is "no penalty for darkness". Only vehicle weapon fire
-(aimed, linked and fixed automatic) and hand-weapon fire read searchlight
-state so far. Area sweeps, tripod weapons, thrown or launched grenades and
-melee still take the night penalty against a tracked target. A firer whose
-vehicle's occupants are blinded this turn takes the p. 27 "firer blinded by
-searchlight" −10 on those same two paths. Fixed automatic fire is exempt,
-consistent with its exemption from personal impairment. A destroyed or packed
-light stops having any effect at once.
+since the entry is "no penalty for darkness". Vehicle weapon fire (aimed,
+linked and fixed automatic), hand-weapon fire, area sweeps, tripod weapons and
+melee read searchlight state. An area sweep checks each pedestrian in its
+cluster separately, so only the tracked ones lose the night entry. Thrown or
+launched grenades still take the night penalty against a tracked target.
+
+A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
+blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
+fired from the vehicle, area sweeps and tripods fired by a tripod gunner inside
+the vehicle. Page 59 states no exemption: "A blinded character can still fire,
+but with a −10 modifier". Fixed automatic fire is exempt, consistent with its
+exemption from personal impairment, because no character aims it (an
+interpretation). Area sweeps and tripods are never automatic, so the −10 always
+applies to them. Page 59 blinds "the driver and crew of another vehicle", and a
+blinding attempt at a pedestrian is refused. An on-foot tripod gunner and a
+melee attacker, who is always on foot, are therefore never blinded by a light.
+Melee takes only the tracking effect. A destroyed or packed light stops having
+any effect at once.
+
+A blinded driver's maneuvers are "at +D3" (p. 59). Classic writes maneuver
+difficulty in this D-notation, as in the p. 8 controlled skid's "+D3
+difficulty", so this is a flat +3 difficulty, not a die roll. The movement plan
+adds it to every maneuver, special maneuvers included, after road, weather,
+bank and aerodynamic adjustments and alongside the oil +D2. A braking
+deceleration that is itself a maneuver (D1 or more, p. 8) also takes +D3.
+Straight movement and hazards are not maneuvers and take nothing. The vehicle's
+driver counts as blinded when its occupants are. The higher difficulty decides
+the control roll, and it is recorded as the phase's maneuver difficulty, as
+weather and oil already are. That record also sets the existing fire penalty
+for maneuvering, an interpretation to confirm. The move and speed reports say
+when the +D3 applied.
 
 Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
 checks like a turret. The sheet's target searchlight number counts the
@@ -1150,12 +1173,10 @@ weapons, hand weapons, tripods, area sweeps and searchlights.
 
 Not implemented:
 
-- The +D3 difficulty on a blinded driver's maneuvers, which needs a
-  per-maneuver roll in movement.
 - The table convention that a blinded player turns away from the board.
 - Tracking's removal of the darkness penalty, and the −10 for blinded
-  characters, for area sweeps, tripod weapons, thrown or launched grenades and
-  melee.
+  characters, for thrown or launched grenades. PRs #108 and #110 own those
+  paths.
 - Campaign retrofits, which quote the listed price but cannot be bought
   because no installation roll is verified.
 
