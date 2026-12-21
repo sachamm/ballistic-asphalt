@@ -7,7 +7,9 @@ import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,i
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
-import {assertPortableShop} from "./portable-shop.mjs";
+import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
+import {portableShopReport} from "../rules/portable-shop.mjs";
+import {distrustOriginalArmor} from "./original-armor.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
@@ -184,10 +186,13 @@ async function confirmedUpdate(actor,update,{unsaved,partial,check="service fund
   const previous=new Map(intended.map(([path])=>[path,foundry.utils.deepClone(readPath(actor,path))]));
   const txId=payment?nextTransactionId():null,ledgerEntry=()=>txId?actor.system.service?.ledger?.[txId]:undefined;
   const copy=()=>Object.fromEntries(intended.map(([path,value])=>[path,foundry.utils.deepClone(value)]));
+  // The whole ledger entry is checked: amount, kind, label and a timestamp
+  // taken during this write, fixed here so no hook can change what is expected.
+  const expected=payment?{delta:payment.delta,kind:payment.kind,label:String(payment.label??"")}:null,startedAt=Date.now();
   let failure;
   try {await (payment?applyFundsTransaction(actor,{...payment,txId},copy()):actor.update(copy()));} catch(error) {failure=error;}
-  const reason=failure?` (${failure.message})`:"",entry=ledgerEntry();
-  const charged=!payment||entry?.delta===payment.delta&&entry?.kind===payment.kind;
+  const reason=failure?` (${failure.message})`:"",entry=ledgerEntry(),endedAt=Date.now();
+  const charged=!payment||Boolean(entry)&&typeof entry==="object"&&Object.keys(entry).length===4&&Object.entries(expected).every(([key,value])=>entry[key]===value)&&Number.isFinite(entry.at)&&entry.at>=startedAt&&entry.at<=endedAt;
   if(charged&&intended.every(([path,value])=>sameValue(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
   if(entry===undefined&&intended.every(([path])=>sameValue(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
   const changed=[...intended.filter(([path])=>!sameValue(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,"")),...(entry===undefined?[]:[`funds ledger entry ${txId}`])];
@@ -226,10 +231,21 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   const purchased={...createPaidModificationStock(quote),stockId};
   stock.push(purchased);
   log.push({operation:"purchase",target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
-  const warning=await confirmedUpdate(actor,{"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
+  // A recorded profile is never rewritten here; only a legacy snapshot is
+  // saved, with the purchase priced from it. Whatever the write did, a
+  // recorded profile that isn't the one priced from is then distrusted.
+  const recorded=Boolean(actor.system.originalArmor?.recorded);
+  let warning;
+  try{warning=await confirmedUpdate(actor,{"system.service.armorStock":stock,"system.service.log":log,...(recorded?{}:{"system.originalArmor":original})},{
     unsaved:"The armor purchase was not saved, so nothing was charged.",
     partial:"The armor purchase was only partly saved."
-  },{delta:-quote.total,kind:"purchase",label:`${facing} ${layer} armor`,insufficient});
+  },{delta:-quote.total,kind:"purchase",label:`${facing} ${layer} armor`,insufficient});}
+  catch(error){
+    const note=await distrustOriginalArmor(actor,original);
+    if(note)error.message+=note;
+    throw error;
+  }
+  warning+=await distrustOriginalArmor(actor,original);
   const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
   // Once the purchase is saved, report installation problems instead of
   // throwing, so the paid stock is not mistaken for a failed purchase.
@@ -257,13 +273,16 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   // Refuse a job the mechanic cannot attempt before rolling or spending time.
   maintenanceRequirements({skill,difficulty:installationProcedure({category:"armor"}).difficulty,tools,wounded});
+  // A partial portable shop searches for the part first (1d100); a missing
+  // part means the mechanic's carried tools are used instead.
+  const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
   const dice=(await roll("2d6")).total;
   // Nothing has been written yet, so these refusals leave the record untouched.
   const {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
   if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll, so this attempt saved nothing. Select it again.");
-  const result=resolvePaidModificationInstall({stock:entry,skill,tools,wounded,dice,design:actor.system.design});
+  const result=resolvePaidModificationInstall({stock:entry,skill,tools:used,wounded,dice,design:actor.system.design});
   const log=serviceLog(actor);
-  log.push({operation:"installArmor",target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools,cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
+  log.push({operation:"installArmor",target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
   const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
   if(result.success) {
     const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
@@ -276,9 +295,10 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",
     partial:"The armor installation was only partly saved."
   });
-  if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); ${result.minutes} service minutes.${warning} ${stockStatus(actor,entry.stockId,entry)}`;
+  const shop=portableShopReport(portableShop);
+  if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); ${result.minutes} service minutes${shop}.${warning} ${stockStatus(actor,entry.stockId,entry)}`;
   const left=result.remainingStock?`; ${result.remainingStock.remainingPoints} paid points remain in stock`:"";
-  const report=`Installed ${result.appliedPoints} ${entry.layer} armor points on the ${entry.facing}${left}; ${result.minutes} service minutes.${warning}`;
+  const report=`Installed ${result.appliedPoints} ${entry.layer} armor points on the ${entry.facing}${left}; ${result.minutes} service minutes${shop}.${warning}`;
   // The armor is already saved, so a refresh failure must not read as an
   // uncompleted installation.
   try {await recalculate?.();}

@@ -5,6 +5,7 @@ import {execute} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
 import {armorPurchaseRequest} from "../module/services/purchases.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
 beforeEach(resetGameplay);
 
 // Worked by hand: a mid-size body's plastic armor costs $16 and weighs 8 lb a
@@ -333,4 +334,47 @@ test("a weapon purchase whose installation throws keeps the receipt and the paid
   globalThis.Roll=BaseRoll;
   assert.match(report,/^Purchased .*\$1600.*Installation was not completed: Dice server unavailable\. The part stays in the parts inventory/);
   assert.equal(fundsBalance(a.system.service),3400);assert.equal(a.system.service.salvaged.length,1);
+});
+
+test("a purchase never rewrites a recorded original armor profile, and distrusts one a hook corrupts",async()=>{
+  // Recorded: the payment write gains a corrupted profile field from a hook.
+  const {a,payload}=await builtCar({mechanic:0});
+  interceptUpdates(a,{mutate:update=>({...update,"system.originalArmor.facings.front.plastic":99})});
+  assert.match(await command("purchaseArmor",a,payload),/\$88, .*so it was marked unrecorded\./);
+  assert.equal(a.system.originalArmor.recorded,false);assert.equal(fundsBalance(a.system.service),412);
+  // Legacy: the snapshot saved with the purchase is corrupted by a hook.
+  interceptUpdates(a,{mutate:update=>{update["system.originalArmor"].facings.front.plastic=99;return update;}});
+  await assert.rejects(command("purchaseArmor",a,payload),/only partly saved.*originalArmor.*so it was marked unrecorded\.$/s);
+  assert.equal(a.system.originalArmor.recorded,false);
+});
+
+test("a first build whose power unit isn't created is left uninitialized, and a retry records the armor then built",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);
+  const create=a.createEmbeddedDocuments;a.createEmbeddedDocuments=async()=>{throw new Error("Item creation failed.");};
+  try{await assert.rejects(command("build",a),/Item creation failed; the vehicle was left uninitialized, so build it again\./);}finally{a.createEmbeddedDocuments=create;}
+  assert.notEqual(a.system.initialized,true);
+  a.system.armor.front.max=30;a.system.armor.front.value=30;
+  await command("build",a);
+  assert.equal(a.system.initialized,true);assert.deepEqual(a.system.originalArmor.facings.front,{plastic:30,metal:0});
+  assert.equal(a.items.filter(item=>item.system.kind==="plant").length,1);
+});
+
+test("a hook that alters the payment's ledger label or timestamp is reported as a partial save",async()=>{
+  for(const alter of [entry=>{entry.label="Edited";},entry=>{entry.at=0;}]) {
+    const {a,payload}=await builtCar({mechanic:0});
+    interceptUpdates(a,{mutate:update=>{for(const [key,value] of Object.entries(update))if(key.startsWith("system.service.ledger."))alter(value);return update;}});
+    await assert.rejects(command("purchaseArmor",a,payload),/only partly saved.*funds ledger entry/s);
+  }
+});
+
+test("armor installation with a partial portable shop searches for the part before rolling",async()=>{
+  const BaseRoll=globalThis.Roll;
+  for(const [die,tools,report] of [[3,"portable",/1d100 3 against 25: part found, \+1/],[90,"improvised",/1d100 90 against 25: part missing, carried tools used/]]) {
+    const {a,payload}=await builtCar();
+    await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.portableShopCase)]);
+    globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d100")this.total=die;return this;}};
+    try{assert.match(await command("purchaseArmor",a,{...payload,tools:"portable"}),report);}finally{globalThis.Roll=BaseRoll;}
+    const entry=a.system.service.log.at(-1);
+    assert.equal(entry.tools,tools);assert.deepEqual([entry.portableShop.die,entry.portableShop.available],[die,die===3]);
+  }
 });
