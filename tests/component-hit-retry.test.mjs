@@ -3,7 +3,7 @@
 // the damage hazard. A failure after the damage saved must not apply it twice.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,documents} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const FLAG="ballistic-asphalt";
@@ -165,4 +165,17 @@ test("a wheelguard interception saved before the tire write failed is reused, no
   assert.match(await command("next"),/tire 1 took 3 damage; shroud intercepted \(3\), absorbed 2/);
   // Without the marker the destroyed guard is skipped and all 5 reach the tire.
   assert.equal(guard.system.guardArmor.value,0);assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
+});
+
+test("a hand weapon's light hit uses the same marker, so a control failure does not damage the light twice",async()=>{
+  const p=driver("Walker"),q=driver("Lamp driver"),b=vehicle("Lamp car",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
+  token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"antiVehicleRifle"});const weapon=p.items.at(-1);
+  await command("preset",b,{preset:"armoredSearchlight"});const lamp=b.items.at(-1);
+  await command("start");
+  await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"searchlight",modifier:10});
+  assert.equal(saved.pending[0].searchlight,lamp.id);failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.match(await command("next"),/damage was already recorded \(DP 2\)/);
+  assert.equal(lamp.system.durability.value,2);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
 });
