@@ -700,7 +700,7 @@ test("the GM finishes an orphaned put-down, and cancelling removes the reservati
   // Another GM removes the placed Region while the copy is being consumed: the copy is put back.
   const placed=scene.regions[0];let once=true;
   game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;await remove.call(scene,"Region",[placed.id]);}return result;};
-  await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/The placed Region of Crate changed or was removed while its put-down was being finished; the stored copy was kept\.$/);
+  await assert.rejects(command("reconcileObstaclePutDown",copy,{entryId:id}),/^Error: The correction stopped: the placed Region changed or was removed; the GM's records were put back\.$/);
   game.settings.set=set;assert.ok(game.settings.get("ballistic-asphalt","carriedObstacles")[id]);
   scene.regions.push(placed);
   assert.match(await command("reconcileObstaclePutDown",copy,{entryId:id}),/interrupted put-down was finished/);
@@ -1480,4 +1480,21 @@ test("each GM correction puts back a first store write that a hook altered",asyn
   await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
   await tamper(()=>command("adoptCarriedObstacle",p,{entryId:"x.orphan"}));
   assert.equal(carryingObstacle(p.system),false);
+});
+
+test("a correction is undone when what it relied on changes during its write, keeping the other change",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles"),orphan={id:"x.orphan",name:"Crate",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}};
+  const op={kind:"obstacleCarry",action:"pickUp",owner:"Actor.gone",scene:scene.id,region:obstacle.id,attempt:"orphan",entry:""};
+  store["x.orphan"]=orphan;store["operation:Actor.gone"]=op;await set("ballistic-asphalt","carriedObstacles",store);
+  // Cancel: another GM removes the source Region during the write; both records come back.
+  let once=true;game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;await remove.call(scene,"Region",[obstacle.id]);}return result;};
+  try{await assert.rejects(command("cancelObstaclePickUp",p,{entryId:"x.orphan"}),/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back\.$/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),store);
+  // Adopt: another GM gives this character a different obstacle during the write.
+  const other={...orphan,id:"x.other",name:"Barrel",carrier:p.uuid};once=true;
+  game.settings.set=async(...args)=>{const result=await set(...args);if(once){once=false;const now=game.settings.get("ballistic-asphalt","carriedObstacles");now["x.other"]=other;await set("ballistic-asphalt","carriedObstacles",now);p.system.carriedObstacle={id:"x.other",name:"Barrel"};}return result;};
+  try{await assert.rejects(command("adoptCarriedObstacle",p,{entryId:"x.orphan"}),/^Error: The adoption stopped: another obstacle was given to this character meanwhile; the GM's records were put back\.$/);}finally{game.settings.set=set;}
+  const after=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.deepEqual(after["x.orphan"],orphan);assert.deepEqual(after["x.other"],other);assert.equal(p.system.carriedObstacle.id,"x.other");
 });

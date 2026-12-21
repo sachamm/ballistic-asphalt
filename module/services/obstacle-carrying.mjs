@@ -234,18 +234,28 @@ export function obstacleCorrections(actor,scene) {
 const scenesOf=scene=>globalThis.game?.scenes?.contents??[scene].filter(Boolean);
 // The one placed Region that is this stored obstacle, or null.
 const matchingPlacement=(entry,scene)=>{const placed=entryPlacements(entry,scenesOf(scene));return placed.length===1&&placementMatches(placed[0],entry)?placed[0]:null;};
-// A correction's first store write: if it doesn't save as intended (a hook
-// altered it, say), the keys it wrote are put back as they were, needing only
-// the primary GM, since what they now hold is this write's.
-async function correctionWrite(changes,guard,what) {
-  const before=rawStore();
-  try{await writeStoreKeys(changes,"The GM's carried-obstacle record was not saved",guard);}
-  catch(error){
-    if(error instanceof TransferStopped)throw error;
-    try{await writeStoreKeys(Object.fromEntries(Object.keys(changes).map(key=>[key,before[key]??null])),"The GM's records were not put back",guardOf(what));}
-    catch{error.message=`${error.message.replace(/\.$/,"")}; the GM's records could not be put back, so the GM must check them.`;}
-    throw error;
-  }
+// The one pattern of every GM correction's store write:
+// 1. snapshot the keys it writes; `holds` checks the rest of the state it was
+//    planned on (a Region, the recipient's record) and returns why not;
+// 2. write, through guardedWrite, only while both still hold;
+// 3. revalidate `holds` after the write;
+// 4. if the write didn't save as intended or `holds` failed, put back only
+//    its own keys (what they hold is this write's, so only the primary GM is
+//    needed), and say so.
+// Returns a guard for the steps that follow: this write must still stand.
+async function correctionWrite(what,changes,holds=()=>null) {
+  const before=rawStore(),keys=Object.keys(changes);
+  const same=values=>keys.every(key=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(values[key]??null));
+  const changed=`the GM's record of this obstacle changed during the ${what}`;
+  const putBack=async(message,guard)=>{
+    try{await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guard);return message;}
+    catch{return `${message.replace(/\.$/,"")}; the GM's records could not be put back, so the GM must check them.`;}
+  };
+  try{await writeStoreKeys(changes,"The GM's carried-obstacle record was not saved",guardOf(what,()=>same(before)?holds():changed));}
+  catch(error){if(error instanceof TransferStopped)throw error;error.message=await putBack(error.message,guardOf(what));throw error;}
+  const reason=checked(holds);
+  if(reason)throw new Error(await putBack(`The ${what} stopped: ${reason.message.replace(/\.$/,"")}; the GM's records were put back.`,guardOf(what,()=>same(changes)?null:changed)));
+  return guardOf(what,()=>same(changes)?null:changed);
 }
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
 // A GM correction works on the named counter's scene, once that counter is
@@ -277,8 +287,8 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   // newer attempt meanwhile is that attempt's, and is kept.
   const attempt=owner?(matches(live)?live.attempt:mirror?.kind==="obstacleCarry"&&matches(mirror)?mirror.attempt:null):null;
   const cancelled=operation=>attempt!==null&&operation?.kind==="obstacleCarry"&&matches(operation)&&operation.attempt===attempt;
-  const guard=tracked("cancellation",entry.id,entry);
-  await correctionWrite(removals,guard,"cancellation");
+  // The original Region must still be there, or cancelling would lose both copies.
+  const guard=await correctionWrite("cancellation",removals,()=>sceneById(entry.from.scene)?.regions?.get(entry.from.region)?null:"the obstacle Region is no longer on its scene");
   const changes={...(actor.system.carriedObstacle?.id===entry.id?{"system.carriedObstacle":replace({})}:{}),...(cancelled(actor.system.personalOperation)?{"system.personalOperation":replace({})}:{})};
   let note="";
   if(Object.keys(changes).length) {
@@ -295,16 +305,8 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
   const scene=requestedScene(actor,payload),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned put-down with that record can be finished.");
-  // The placement is checked again just before the copy is consumed, and
-  // after: if it went meanwhile, the stored copy is put back.
-  const tracking=tracked("correction",entry.id,entry),gone=()=>matchingPlacement(entry,scene)?null:"the placed Region changed or was removed";
-  await correctionWrite({[entry.id]:null},{...tracking,expect:()=>tracking.expect()??gone()},"correction");
-  if(gone()) {
-    let kept="the stored copy was kept";
-    try{await writeCarried(entry.id,entry,tracking);}catch(error){kept=`the stored copy could not be put back (${error.message.replace(/\.$/,"")})`;}
-    throw new Error(`The placed Region of ${entry.name} changed or was removed while its put-down was being finished; ${kept}.`);
-  }
-  const guard=tracking;
+  // The placed Region must still be the stored obstacle, or the last copy goes.
+  const guard=await correctionWrite("correction",{[entry.id]:null},()=>matchingPlacement(entry,scene)?null:"the placed Region changed or was removed");
   // A recreated carrier that still mirrors this record is cleared too.
   let note="";
   if(actor.system.carriedObstacle?.id===target.entryId) {
@@ -322,11 +324,15 @@ async function adoptCarriedObstacle(actor,payload,user) {
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
   const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
-  const guard=tracked("adoption",entry.id,entry);
-  await correctionWrite({[entry.id]:{...entry,carrier:actor.uuid}},guard,"adoption");
-  try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",guard);}
+  // The recipient must still carry nothing: no other stored copy and the
+  // same record, rechecked after the store write and before its record.
+  const recipient=JSON.stringify(previous);
+  const free=()=>JSON.stringify(actor.system.carriedObstacle??{})===recipient&&!Object.values(carriedStore()).some(other=>other?.carrier===actor.uuid&&other.id!==entry.id)?null:"another obstacle was given to this character meanwhile";
+  const guard=await correctionWrite("adoption",{[entry.id]:{...entry,carrier:actor.uuid}},free);
+  try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record)},carriedSaved(record),"The carried obstacle",{...guard,expect:()=>guard.expect()??free()});}
   catch(error){
-    if(error instanceof TransferStopped)throw error;
+    // Stopped before the record was written: only this adoption's copy goes back.
+    if(error instanceof TransferStopped){try{await writeCarried(entry.id,entry,guard);}catch{}throw error;}
     // Only this adoption is undone, and only while it still holds: first the
     // character's record, if it saved this adoption's id (even renamed by a
     // hook), then the stored copy.
