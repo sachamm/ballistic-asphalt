@@ -157,9 +157,13 @@ chooses. Surface Regions now choose it from the scene:
   through `writeRoadConditions`. That function takes one snapshot of every
   field the change derives from (conditions, handling class and status, and
   the design fields the off-road rule reads), compares it immediately before
-  the write, and then confirms the saved record by reading it back. If either
-  check fails, the surface is reported as not changed, and the GM action
-  refuses with the same explanation.
+  the write. Afterwards it reads the whole record back, which must equal the
+  snapshot with only the written fields changed. A rejected write counts as
+  unconfirmed, so the already-committed move still finishes. If any check
+  fails, the surface is reported as not changed, and the GM action refuses
+  with the same explanation. The surface is read under the saved counter, and
+  it is left unchanged when that counter is more than 0.01 in from where the
+  move should have ended.
 - Terrain Regions' saved shapes and flags are part of the movement scene read
   set, so a Region edit during move preparation refuses the move.
 

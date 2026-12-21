@@ -247,6 +247,7 @@ counter, with the same handling-class change as choosing that surface by hand.
 The maneuver made during that move still uses the surface it started on. The
 surface is left unchanged, with a note in the result, when:
 - automation stopped earlier in the move
+- the saved counter is not where the move ended
 - the centre lies in surface Regions of different kinds
 - the vehicle left a surface Region for ground that no surface Region covers
 

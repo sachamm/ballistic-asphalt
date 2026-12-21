@@ -96,29 +96,38 @@ export function conditionsRecord(actor) {
   const {conditions,handlingClass,handling,design={}}=actor.system;
   return JSON.stringify({conditions:roadConditions(conditions),handlingClass,handling,design:CONDITION_DESIGN.map(key=>design[key]??null)});
 }
+// Saved counters within 0.01 in (one pixel at 100 px per inch) of the planned
+// end are where the move ended.
+const SAME_PLACE=0.01;
 export const CONDITIONS_CHANGED="The vehicle's road conditions or handling changed; refresh and try again.";
 export const CONDITIONS_UNCONFIRMED="Road conditions were not confirmed saved. Review the vehicle's road conditions and handling class before trying again.";
 
 // Writes new road conditions together with the handling change they cause.
 // `snapshot` (conditionsRecord, taken when the change was decided) is compared
-// once, immediately before the write, and the saved record is then read back.
+// once, immediately before the write. Afterwards the whole record is read back
+// and must equal the snapshot with only the written fields changed, so a
+// design input changed during the write is caught too. A rejected write is
+// unconfirmed, not an error: the caller's movement is already committed.
 // Returns {saved, reason: null | "changed" | "unconfirmed", change}.
 export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(actor)}={}) {
   if(conditionsRecord(actor)!==snapshot)return {saved:false,reason:"changed",change:null};
   const change=conditionsChange(actor.system.design,actor.system,next);
-  const updated=await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});
-  const saved=actor.system;
-  const confirmed=Boolean(updated)&&JSON.stringify(roadConditions(saved.conditions))===JSON.stringify(change.conditions)&&saved.handlingClass===change.handlingClass&&saved.handling===change.handling;
+  const expected=JSON.stringify({...JSON.parse(snapshot),...change});
+  let updated=null;
+  try{updated=await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});}
+  catch(error){console.warn("ballistic-asphalt | road conditions write rejected",error);updated=null;}
+  const confirmed=Boolean(updated)&&conditionsRecord(actor)===expected;
   return {saved:confirmed,reason:confirmed?null:"unconfirmed",change};
 }
 
-// After a vehicle movement segment: the surface Region under the counter's
-// centre at `to` (default: the saved token pose) becomes the vehicle's road
-// surface, with its handling change (Classic pp. 15, 23). The surface is not
-// changed, and the GM is told why, when automation stopped earlier in the move
-// (`halted`), when the centre lies in surface Regions that disagree, or when
-// the vehicle left a surface Region (centre at `from`) for ground that no
-// surface Region covers. Scenes without surface Regions are unaffected.
+// After a vehicle movement segment: the surface Region under the centre of the
+// saved counter becomes the vehicle's road surface, with its handling change
+// (Classic pp. 15, 23). The surface is not changed, and the GM is told why,
+// when automation stopped earlier in the move (`halted`), when the saved
+// counter is not where the move should have ended (`to`), when the centre
+// lies in surface Regions that disagree, or when the vehicle left a surface
+// Region (centre at `from`) for ground that no surface Region covers. Scenes
+// without surface Regions are unaffected.
 // `refresh(actor)` re-derives equipment handling after a confirmed change.
 export async function settleSurfaceRegion(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
   if(actor?.type!=="vehicle"||!token)return [];
@@ -127,7 +136,9 @@ export async function settleSurfaceRegion(actor,token,{tokenPose,refresh,from=nu
   if(!regions.some(region=>SURFACE_KINDS.includes(region.kind)))return [];
   const current=roadConditions(actor.system.conditions).surface,kept=`road surface left as ${SURFACES[current]}`;
   if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`];
-  const end=surfaceAtPoint(regions,to??geometry.pose);
+  const at=geometry.pose;
+  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>SAME_PLACE)return [`${actor.name}: the counter is not where this move ended; ${kept}, GM sets it`];
+  const end=surfaceAtPoint(regions,at);
   if(end.conflict)return [`${actor.name}: the counter's centre is in surface Regions that disagree (${end.regions.map(region=>`${region.name}: ${SURFACES[region.kind]}`).join(", ")}); ${kept}, GM sets it`];
   if(!end.surface) {
     const start=from?surfaceAtPoint(regions,from):null;

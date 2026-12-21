@@ -138,3 +138,39 @@ test("the GM conditions action still records conditions with the off-road handli
   assert.match(await command("conditions",car,{surface:"offroad",weather:"lightRain",bank:"flat"}),/Car: offroad, lightRain, flat; handling class 0\./);
   assert.equal(car.system.handling,0);
 });
+
+test("a counter that is not where the move ended keeps its surface (pre-review)",async()=>{
+  const {car,counter,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  // Foundry can cancel or change a token update; the saved counter stays put.
+  counter.update=async function(){return this;};
+  assert.match(await move(),/Car: the counter is not where this move ended; road surface left as Paved, GM sets it/);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
+});
+
+test("a rejected surface write is reported and the committed move still finishes (pre-review)",async()=>{
+  const {car,counter,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[END]);
+  const update=car.update,warn=console.warn;console.warn=()=>{};
+  car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.conditions"))throw new Error("validation failed");return update.call(this,patch,...rest);};
+  let report;try{report=await move();}finally{console.warn=warn;}
+  assert.ok(report.includes(`Car, Field: road surface not changed to Open country. ${CONDITIONS_UNCONFIRMED}`));
+  assert.equal(counter.y,400);assert.equal(saved.movementStarted,true);
+  assert.equal(car.system.conditions.surface,"paved");
+});
+
+test("a design input changed during the write is not confirmed (pre-review)",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const update=car.update;car.update=async function(...args){const result=await update.apply(this,args);this.system.design.suspension="offroad";return result;};
+  const result=await writeRoadConditions(car,{surface:"offroad"});
+  assert.equal(result.saved,false);assert.equal(result.reason,"unconfirmed");
+});
+
+test("crash movement that ends in an off-road Region records the new surface",async()=>{
+  const {car,counter}=await moving({speed:60});
+  terrainRegion("Field",{kind:"offroad"},[rect(0,300,400,220)]);
+  car.system.turnState.crash={kind:"skid",total:7,distance:0.5,deceleration:5,tireDamage:"0",firePenalty:null,followup:0,travelHeading:0,direction:1};
+  const report=await command("crash",car,{tokenUuid:counter.uuid});
+  assert.match(report,/Car, Field: road surface Paved to Open country; handling class 0/);
+  assert.equal(car.system.conditions.surface,"offroad");
+});
