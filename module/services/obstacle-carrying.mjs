@@ -102,7 +102,7 @@ async function writeStoreKeys(changes,label,guard) {
 // TransferStopped reports the conflict.
 async function rollBack(what,changes,before,error=null) {
   const holds=(key,value)=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(value??null);
-  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||holds(key,error?.submitted?.[key]));
+  const own=key=>!holds(key,before[key])&&(holds(key,changes[key])||Boolean(error?.submitted)&&key in error.submitted&&holds(key,error.submitted[key]));
   const conflict=`the GM's record of this obstacle changed during the ${what}`,keys=Object.keys(changes).filter(own);
   if(keys.length)await writeStoreKeys(Object.fromEntries(keys.map(key=>[key,before[key]??null])),"The GM's records were not put back",guardOf(what,()=>keys.every(own)?null:conflict));
   if(Object.keys(changes).some(key=>!keys.includes(key)&&!holds(key,before[key])))throw new TransferStopped(what,conflict);
@@ -247,6 +247,9 @@ const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObsta
 // Stores the sanitised Region, records it on the carrier, then removes it.
 // `attempt` is the command's view, taken with its eligibility check: the
 // operation it found (`original`) and the one a completion ends, if any.
+// An interrupted pick-up's source Region still on its scene.
+const SOURCE_BACK="The original obstacle Region is still on its scene; pick it up again to finish the pick-up";
+const sourceBack=(entry,scene)=>Boolean(game.scenes?.get?.(entry.from?.scene)?.regions?.get(entry.from?.region)??(entry.from?.scene===scene.id?scene.regions?.get(entry.from?.region):null));
 async function completePickUp(actor,token,region,tokenPose,resumeEntry=null,{original=null,endOperation=null}={}) {
   // A retry after an interrupted pick-up finishes that pick-up, refreshing the
   // stored copy from the Region as it is now.
@@ -359,7 +362,7 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null}={
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
   // The original Region is still on its scene after an interrupted pick-up.
-  if(game.scenes?.get?.(entry.from?.scene)?.regions?.get(entry.from?.region)??(entry.from?.scene===scene.id?scene.regions?.get(entry.from?.region):null))throw new Error("The original obstacle Region is still on its scene; pick it up again to finish the pick-up");
+  if(sourceBack(entry,scene))throw new Error(SOURCE_BACK);
   // An earlier, interrupted put-down already placed it: finish that one, if
   // that placement is exactly its saved destination, in this carrier's reach.
   const earlier=entryPlacements(entry,game.scenes?.contents??[scene]);
@@ -499,6 +502,8 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     if(user.isGM)return `${actor.name}: no stored obstacle matches this character's record, so the record was cleared. Recreate the obstacle if it should still exist.${await clearCarrier(actor,unbacked,mirroredId)}`;
     throw new Error(`${MISSING_RECORD}.`);
   }
+  // Refused before scheduling, since the put-down could never complete.
+  if(kind==="putDown"&&sourceBack(entry,token.parent))throw new Error(SOURCE_BACK);
   // Recovering an orphaned copy (a GM correction) and finishing an
   // interrupted pick-up complete at once.
   const resumed=resumable&&resumable.from?.scene===token.parent.id?resumable:null;

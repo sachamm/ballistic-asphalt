@@ -1241,3 +1241,25 @@ test("obstacle cleanup compares against its own snapshot, never a re-read key",(
   assert.match(source,/rollBack\("obstacle command"/);
   for(const call of source.matchAll(/clearCarrier\(actor,[^)]*\)/g))assert.match(call[0],/,\w+(\.id)?\)$/);
 });
+
+test("an interrupted pick-up's put-down is refused before scheduling",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
+  let saves=0;game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+  p.system.carriedObstacle={id:carriedEntry(p).id,name:"Crate"};
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  const pace=p.system.pedestrian.pace;
+  await assert.rejects(command("putDownObstacle",p),/original obstacle Region is still on its scene; pick it up again/);
+  assert.equal(obstacleOperation(p),null);assert.equal(p.system.pedestrian.pace,pace);assert.equal(scene.regions.length,1);
+});
+
+test("a failed scheduling's rollback keeps an operation the GM deleted meanwhile",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,key=`operation:${p.uuid}`;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await set("ballistic-asphalt","carriedObstacles",{[key]:{kind:"obstacleCarry",action:"pickUp",owner:p.uuid,attempt:"old",encounter:"old",committed:true,at:0}});
+  const update=p.update.bind(p);let once=true;
+  p.update=async changes=>{if(!once)return update(changes);once=false;await set("ballistic-asphalt","carriedObstacles",{});throw new Error("refused");};
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/refused/);}finally{p.update=update;}
+  assert.equal(obstacleOperation(p),null);
+});
