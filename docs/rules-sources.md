@@ -3003,13 +3003,15 @@ commands follow separately.
   positive allowlist: every key of the Region must either be kept unchanged
   by the copy, or sit at its inert value (no behaviors, no token attachment,
   no shape constraints). Anything else, such as another module's flags,
-  terrain data beyond the supported fields, or a setting the copy can't
-  keep, refuses the pick-up rather than being stripped.
+  terrain data beyond the supported fields, elevation fields other than the
+  bounds, more than 64 levels, or a setting the copy can't keep, refuses the
+  pick-up rather than being stripped.
 - A placed Region is compared with the copy field by field: to a pixel for
   coordinates and sizes, exactly for anchors and rotation, ignoring field
   order and inert native defaults. It may gain no active movement restriction
-  the copy lacks, and keeps the copy's display, restriction, elevation, level
-  and terrain settings. A placement made from another floor keeps the copy's
+  the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
+  attachment, other flags), and keeps the copy's display, restriction,
+  elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
   elevation span and open bounds and is on at most one level.
 
 Interpretations for confirmation:
@@ -3018,7 +3020,8 @@ Interpretations for confirmation:
 - The obstacle is put down with an interior point of its shape on the centre
   of the carrier's square (for a rectangle, its centre), keeping its saved
   shape and tabletop size. A concave shape therefore always lands partly
-  under the carrier.
+  under the carrier. A shape that would collapse at the new scene's scale
+  (a side under one pixel, or an outline that touches itself) is refused.
 - "Cannot use a weapon" refuses every weapon command, on foot and aboard a
   vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
   which the obstacle commands register with the shared weapon-use guard).

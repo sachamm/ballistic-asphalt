@@ -2,7 +2,7 @@
 // Classic p. 23 obstacle carrying: the pure rules and the carrier's limits.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,placedConfigMatches,obstacleRegionData,carriedRegionLoss,carriedAllowance,carryingWeaponRefusal,CARRYING_WEAPON_REFUSAL,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleCarryable,obstacleInReach,obstacleHandlingRefusal,shapesCenteredAt,shapesEquivalent,sameSettings,placedConfigMatches,obstacleRegionData,carriedRegionLoss,carriedAllowance,carryingWeaponRefusal,simplePolygon,CARRYING_WEAPON_REFUSAL,OBSTACLE_CARRY_SPEED} from "../module/rules/obstacle-carrying.mjs";
 import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {pedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
 import {stairSquaresPerTurn} from "../module/rules/pedestrian-stairs.mjs";
@@ -133,4 +133,41 @@ test("placements can't gain a restriction or spread across floors, even on recov
   const box=[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
   assert.equal(shapesEquivalent([{...box[0],x:50,width:12}],box,{anyPosition:true}),false);
   assert.equal(shapesEquivalent([{...box[0],x:50,width:11}],box,{anyPosition:true}),true);
+});
+
+test("an exact placement keeps zero bounds and levels, and gains nothing a pick-up refuses",()=>{
+  const expected=obstacleRegionData(obstacle({elevation:{bottom:0,top:10,topInclusive:false}}));
+  const placed=extra=>({...structuredClone(expected),...extra});
+  assert.equal(placedConfigMatches(placed(),expected),true);
+  assert.equal(placedConfigMatches(placed({elevation:{top:10}}),expected),false,"a zero bottom isn't an open bound");
+  assert.equal(placedConfigMatches(placed({levels:["a","b"]}),expected),false,"a copy without levels gains none");
+  assert.equal(placedConfigMatches(placed({elevation:{bottom:0,top:10,topInclusive:false,extra:1}}),expected),false);
+  for(const [extra,label] of [[{attachment:{token:"T"}},"attachment"],[{behaviors:[{type:"executeScript"}]},"behaviors"],[{flags:{core:{x:1},"ballistic-asphalt":expected.flags["ballistic-asphalt"]}},"other flags"]])
+    for(const exact of [true,false])assert.equal(placedConfigMatches(placed(extra),expected,{placed:exact}),false,`${label}, ${exact?"exact":"recovery"}`);
+});
+
+test("scaling refuses a shape that would collapse",()=>{
+  assert.throws(()=>shapesCenteredAt([rect(0,0,1,10)],{x:50,y:50},0.4),/too small to place/);
+  // A thin neck of a concave outline collapses onto itself when scaled down.
+  const hourglass={type:"polygon",points:[0,0,10,0,10,4,6,4,6,6,10,6,10,10,0,10,0,6,4,6,4,4,0,4]};
+  assert.doesNotThrow(()=>shapesCenteredAt([hourglass],{x:50,y:50},1));
+  assert.throws(()=>shapesCenteredAt([hourglass],{x:50,y:50},0.2),/collapse/);
+  assert.equal(simplePolygon([{x:0,y:0},{x:4,y:0},{x:0,y:4},{x:4,y:4}]),false,"a bow-tie crosses itself");
+  assert.equal(simplePolygon([{x:0,y:0},{x:4,y:0},{x:4,y:4}]),true);
+});
+
+test("a pick-up refuses elevation or levels the copy can't keep",()=>{
+  assert.match(carriedRegionLoss(obstacle({elevation:{bottom:0,top:10,topInclusive:false,slope:1}})),/elevation settings can't be kept/);
+  assert.match(carriedRegionLoss(obstacle({levels:Array.from({length:65},(_,index)=>`l${index}`)})),/level settings can't be kept/);
+  assert.match(carriedRegionLoss(obstacle({levels:["a",7]})),/level settings can't be kept/);
+  assert.equal(carriedRegionLoss(obstacle({elevation:{bottom:0,top:null,topInclusive:false},levels:["a","b"]})),null);
+});
+
+test("handling is refused while another action is pending, outside the encounter or while recovering",()=>{
+  const system={onFoot:true,health:{value:3,max:3},pedestrian:{},carriedObstacle:{}},state={active:true,id:"e",turn:1,phase:3};
+  assert.equal(obstacleHandlingRefusal({system,state,participant:false,action:"pickUp"}),"Include this pedestrian in the encounter.");
+  assert.equal(obstacleHandlingRefusal({system:{...system,personalOperation:{encounter:"e"}},state,participant:true,action:"pickUp"}),"Finish the pending action before handling an obstacle.");
+  assert.equal(obstacleHandlingRefusal({system:{...system,pedestrian:{pace:"crawl"}},state,participant:true,action:"pickUp"}),"Finish sprinting or crawling before handling an obstacle.");
+  assert.equal(obstacleHandlingRefusal({system:{...system,pedestrian:{pace:"rest",restPhases:0,sprintPhases:4}},state,participant:true,action:"pickUp"}),"Finish resting or standing up before handling an obstacle.");
+  assert.equal(obstacleHandlingRefusal({system,state,participant:true,action:"pickUp"}),null);
 });

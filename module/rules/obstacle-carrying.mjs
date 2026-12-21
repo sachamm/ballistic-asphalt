@@ -94,11 +94,17 @@ export function shapesCenteredAt(shapes,center,factor=1) {
   if(shape.type==="polygon"&&(!Array.isArray(shape.points)||shape.points.length<6||shape.points.length%2))throw new RangeError("Obstacle polygons need at least three points.");
   const outline=shapeOutline(shape).map(point=>({x:finite(point.x,"Shape x")*factor,y:finite(point.y,"Shape y")*factor}));
   const anchor=interiorPoint(outline),dx=center.x-anchor.x,dy=center.y-anchor.y;
+  // The rounded result is checked too: scaling down can collapse a thin
+  // shape, which would no longer be the obstacle that was picked up.
   if(shape.type==="rectangle") {
     const width=Math.round(finite(shape.width,"Rectangle width",{min:Number.EPSILON})*factor),height=Math.round(finite(shape.height,"Rectangle height",{min:Number.EPSILON})*factor);
+    if(width<1||height<1)throw new RangeError("The obstacle would be too small to place at this scene's scale.");
     return [{type:"rectangle",x:Math.round(outline[0].x+dx),y:Math.round(outline[0].y+dy),width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
   }
-  return [{type:"polygon",points:outline.flatMap(point=>[Math.round(point.x+dx),Math.round(point.y+dy)]),gridBased:false,hole:false}];
+  const points=outline.map(point=>({x:Math.round(point.x+dx),y:Math.round(point.y+dy)}));
+  if(!simplePolygon(points))throw new RangeError("The obstacle's outline would collapse at this scene's scale.");
+  interiorPoint(points);
+  return [{type:"polygon",points:points.flatMap(point=>[point.x,point.y]),gridBased:false,hole:false}];
 }
 
 // Whether persisted Region shapes are the expected ones, compared field by
@@ -144,6 +150,19 @@ export function sameSettings(have,want) {
   if(Array.isArray(want))return have.length===want.length&&want.every((item,index)=>sameSettings(have[index],item));
   return Object.entries(want).every(([key,value])=>sameSettings(have[key],value))&&Object.keys(have).every(key=>key in want||inertValue(have[key]));
 }
+// Elevation settings compared exactly: bounds (null is open, zero is not),
+// whether the top is inclusive, and no other fields.
+const ELEVATION_FIELDS=["bottom","top","topInclusive"];
+function sameElevation(have,want) {
+  const a=have??{},b=want??{};
+  if(typeof a!=="object"||Object.keys(a).some(key=>!ELEVATION_FIELDS.includes(key)))return false;
+  return (a.bottom??null)===(b.bottom??null)&&(a.top??null)===(b.top??null)&&(a.topInclusive===true)===(b.topInclusive===true);
+}
+// Level lists compared as sets; an absent list is an empty one.
+const sameLevels=(have,want)=>{
+  const a=Array.isArray(have)?[...have].sort():[],b=Array.isArray(want)?[...want].sort():[];
+  return a.length===b.length&&a.every((level,index)=>level===b[index]);
+};
 // For a Region placed from a floor that is no longer known: the elevation
 // span and its open bounds must be the copy's, and a copy limited to levels
 // must be on exactly one level (a copy without levels on none), so a placement
@@ -166,12 +185,45 @@ const terrainKept=(have,want)=>Boolean(have)&&typeof have==="object"&&Object.key
 // when `placed` is the exact placement asked for (recovery checks a Region
 // that may have been placed from another floor).
 export function placedConfigMatches(persisted,expected,{placed=true}={}) {
-  const keys=["name","color","visibility","highlightMode","displayMeasurements","locked","restriction",...(placed?["elevation","levels"]:[])];
+  const keys=["name","color","visibility","highlightMode","displayMeasurements","locked","restriction"];
+  // Nothing a pick-up would refuse (behaviors, attachments, other flags,
+  // unsupported settings) may appear on a placement.
+  if(carriedRegionLoss(persisted))return false;
+  // Exact placement: the same bounds (zero is not an open bound) and levels.
+  if(placed&&!(sameElevation(persisted?.elevation,expected.elevation)&&sameLevels(persisted?.levels,expected.levels)))return false;
   // A copy without restriction settings must not gain an active restriction.
   if(expected.restriction===undefined&&persisted?.restriction?.enabled===true)return false;
   if(!placed&&!placedFloorsMatch(persisted,expected))return false;
   return keys.every(key=>expected[key]===undefined||sameSettings(persisted?.[key],expected[key]))
     &&terrainKept(persisted?.flags?.["ballistic-asphalt"]?.terrain,expected.flags?.["ballistic-asphalt"]?.terrain);
+}
+
+// Whether a closed outline has no repeated neighbouring points and no edges
+// that touch other than at their shared corner.
+const orientation=(a,b,c)=>Math.sign((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x));
+const onSegment=(a,b,p)=>Math.min(a.x,b.x)<=p.x&&p.x<=Math.max(a.x,b.x)&&Math.min(a.y,b.y)<=p.y&&p.y<=Math.max(a.y,b.y);
+function segmentsTouch(a,b,c,d) {
+  const o1=orientation(a,b,c),o2=orientation(a,b,d),o3=orientation(c,d,a),o4=orientation(c,d,b);
+  if(o1!==o2&&o3!==o4)return true;
+  return (o1===0&&onSegment(a,b,c))||(o2===0&&onSegment(a,b,d))||(o3===0&&onSegment(c,d,a))||(o4===0&&onSegment(c,d,b));
+}
+export function simplePolygon(points) {
+  const count=points.length;
+  if(count<3)return false;
+  const edge=index=>[points[index],points[(index+1)%count]];
+  for(let index=0;index<count;index++){const [a,b]=edge(index);if(a.x===b.x&&a.y===b.y)return false;}
+  for(let first=0;first<count;first++)for(let second=first+1;second<count;second++) {
+    const adjacent=second===first+1||(first===0&&second===count-1);
+    const [a,b]=edge(first),[c,d]=edge(second);
+    if(adjacent) {
+      // Neighbouring edges share one corner; folding back along each other is a collapse.
+      const shared=second===first+1?b:a,far=second===first+1?d:c,near=second===first+1?a:b;
+      if(orientation(near,shared,far)===0&&((far.x-shared.x)*(near.x-shared.x)+(far.y-shared.y)*(near.y-shared.y))>0)return false;
+      continue;
+    }
+    if(segmentsTouch(a,b,c,d))return false;
+  }
+  return true;
 }
 
 // The placed shape's outline in tabletop inches, for the reach check.
@@ -241,6 +293,9 @@ export function carriedRegionLoss(source) {
   // Terrain data the copy normalises must lose nothing but inert values.
   // Unknown terrain fields have no known inert value, so any of them refuses.
   if(!terrainKept(own.terrain,kept.flags["ballistic-asphalt"].terrain))return "its terrain settings can't be kept";
+  // Elevation and levels are copied as they are, or the pick-up is refused.
+  if(source.elevation!=null&&!sameElevation(source.elevation,kept.elevation))return "its elevation settings can't be kept";
+  if(source.levels!=null&&!(Array.isArray(source.levels)&&sameLevels(source.levels,kept.levels)&&source.levels.length===kept.levels.length))return "its level settings can't be kept";
   // Movement restriction settings are copied whole, or the pick-up is refused.
   if(source.restriction!=null&&JSON.stringify(source.restriction)!==JSON.stringify(kept.restriction))return "its movement restriction settings can't be kept";
   return null;
