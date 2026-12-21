@@ -69,7 +69,8 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   // and both are read back.
   const warning=await confirmedUpdate(actor,{"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate},{
     unsaved:`The purchase of ${part.name} was not saved, so nothing was charged.`,
-    partial:`The purchase of ${part.name} was only partly saved.`
+    partial:`The purchase of ${part.name} was only partly saved.`,
+    check:"service funds, purchased parts inventory and service log"
   },{delta:-quote.total,kind:"purchase",label:part.name,insufficient});
   const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
   return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning} ${result}`;
@@ -111,6 +112,8 @@ const serviceLog=actor=>foundry.utils.deepClone(actor.system.service?.log??[]);
 function assertStockFits(design,stock) {
   choice(stock?.facing,FACINGS,"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
   finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
+  // The batch is the installation procedure's, never an edited record's.
+  if(stock.batchSize!==undefined&&stock.batchSize!==installationProcedure({category:"armor"}).batchSize)throw new Error("Paid armor stock records a different installation batch; resolve it before buying or installing armor.");
   if(!stock.body||design.body!==stock.body)throw new Error("Paid armor stock does not match the vehicle body; resolve it before buying or installing armor.");
   if(design.body?.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
   if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
@@ -169,7 +172,7 @@ function sameValue(left,right) {
 export class PartialArmorWrite extends Error {}
 // A payment goes through the funds ledger (applyFundsTransaction) in the same
 // update, under a transaction id chosen here so its entry is read back too.
-async function confirmedUpdate(actor,update,{unsaved,partial},payment=null) {
+async function confirmedUpdate(actor,update,{unsaved,partial,check="service funds, paid armor stock and armor"},payment=null) {
   const intended=Object.entries(update).map(([path,value])=>[path,foundry.utils.deepClone(value)]);
   const previous=new Map(intended.map(([path])=>[path,foundry.utils.deepClone(readPath(actor,path))]));
   const txId=payment?nextTransactionId():null,ledgerEntry=()=>txId?actor.system.service?.ledger?.[txId]:undefined;
@@ -181,7 +184,7 @@ async function confirmedUpdate(actor,update,{unsaved,partial},payment=null) {
   if(charged&&intended.every(([path,value])=>sameValue(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
   if(entry===undefined&&intended.every(([path])=>sameValue(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
   const changed=[...intended.filter(([path])=>!sameValue(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,"")),...(entry===undefined?[]:[`funds ledger entry ${txId}`])];
-  throw new PartialArmorWrite(`${partial} Only some fields were saved (${changed.join(", ")})${reason}. Check the vehicle's service funds, paid armor stock and armor before doing anything else; do not repeat this step until the record is corrected.`);
+  throw new PartialArmorWrite(`${partial} Only some fields were saved (${changed.join(", ")})${reason}. Check the vehicle's ${check} before doing anything else; do not repeat this step until the record is corrected.`);
 }
 
 // Describes a paid stock entry from a fresh read of the vehicle, so no message
@@ -236,7 +239,7 @@ function installPlan(actor,stockId,designForArmor) {
   const stock=typeof stockId==="string"&&stockId?validatedStock(actor):[],index=stock.findIndex(entry=>entry.stockId===stockId);
   if(index<0)throw new Error("The paid armor stock entry is not on the vehicle; select it again.");
   const entry=stock[index];assertStockFits(actor.system.design,entry);
-  const batch=Math.min(entry.remainingPoints,entry.batchSize??3);
+  const batch=Math.min(entry.remainingPoints,installationProcedure({category:"armor"}).batchSize);
   assertArmorDesign(designForArmor,armorWithAdded(actor,[{facing:entry.facing,layer:entry.layer,points:batch}]));
   return {stock,index,entry};
 }

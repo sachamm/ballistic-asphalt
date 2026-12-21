@@ -274,3 +274,33 @@ test("a weapon purchase pays through the ledger and a cancelled write charges no
   const ledger=Object.values(a.system.service.ledger??{});
   assert.equal(ledger.length,1);assert.equal(ledger[0].kind,"purchase");assert.equal(ledger[0].delta,-1600);assert.equal(fundsBalance(a.system.service),3400);
 });
+
+test("a rebuild whose save is rejected or cancelled is reported, even when the original profile is already recorded",async()=>{
+  for(const behaviour of ["throw","cancel"]) {
+    resetGameplay();
+    const {a}=await builtCar();
+    const topSpeed=a.system.topSpeed;a.system.design.plant="car2";
+    interceptUpdates(a,undefined,behaviour);
+    await assert.rejects(command("build",a),behaviour==="throw"?/Database write failed/:/The vehicle build was not saved/);
+    assert.equal(a.system.topSpeed,topSpeed,"the old performance stays");
+  }
+});
+
+test("a hook editing the submitted build in place can't record a different original armor profile",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);
+  interceptUpdates(a,undefined,{mutate:update=>{if(update["system.originalArmor"])update["system.originalArmor"].facings.front.plastic=99;return update;}});
+  await assert.rejects(command("build",a),/The vehicle build was not saved; the vehicle was left uninitialized, so build it again\./);
+  assert.equal(a.system.initialized,false);
+  await command("build",a);
+  assert.equal(a.system.originalArmor.facings.front.plastic,20,"the retry records the armor actually built");
+});
+
+test("a partial weapon purchase points the GM at the parts inventory, and stock with a foreign batch size is refused",async()=>{
+  const {p,a,payload}=await builtCar({funds:5000});
+  interceptUpdates(a,{strip:["system.service.salvaged"]});
+  await assert.rejects(command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"}),error=>/only partly saved/.test(error.message)&&/purchased parts inventory/.test(error.message)&&!/armor stock/.test(error.message));
+  resetGameplay();
+  const second=await builtCar();
+  second.a.system.service.armorStock=[{stockId:"s1",facing:"front",layer:"plastic",remainingPoints:2,armorType:"plastic",body:second.a.system.design.body,batchSize:10}];
+  await assert.rejects(command("purchaseArmor",second.a,second.payload),/records a different installation batch/);
+});

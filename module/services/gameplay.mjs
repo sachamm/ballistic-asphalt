@@ -962,14 +962,23 @@ async function resumeTurretHit(actor,hit,state,key) {
   return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}`;
 }
 
-// Saves an update (one document write, applied whole or not at all) and
-// reads back the named paths whether or not it threw: stored means saved;
-// otherwise the error, or a refusal for a save that resolved without them.
-async function confirmedSave(actor,update,paths,label) {
+// Whether a stored value holds every intended one: objects merge on update,
+// so extra or reordered keys are allowed; arrays match position by position.
+function storedHolds(stored,intended) {
+  if(intended===null||typeof intended!=="object")return stored===intended;
+  if(Array.isArray(intended))return Array.isArray(stored)&&stored.length===intended.length&&intended.every((value,index)=>storedHolds(stored[index],value));
+  return Boolean(stored)&&typeof stored==="object"&&Object.keys(intended).every(key=>storedHolds(stored[key],intended[key]));
+}
+// Saves an update and reads back every field whether or not it threw. The
+// intended values are copied first and a separate copy is submitted, so a
+// hook editing the submitted object can't change what is checked. All held
+// means saved; otherwise the error, or a refusal if the save resolved.
+async function confirmedSave(actor,update,label) {
+  const intended=structuredClone(update);
   let failure;
-  try{await actor.update(update);}catch(error){failure=error;}
+  try{await actor.update(structuredClone(update));}catch(error){failure=error;}
   const read=path=>path.split(".").reduce((value,key)=>value?.[key],actor);
-  if(paths.every(path=>JSON.stringify(read(path))===JSON.stringify(update[path])))return;
+  if(Object.entries(intended).every(([path,value])=>storedHolds(read(path),value)))return;
   throw failure??new Error(`${label}.`);
 }
 
@@ -1011,7 +1020,17 @@ async function buildVehicle(actor,state) {
   // recomputed while the vehicle is still uninitialized, so a failed build
   // followed by an armor change and a retry records the armor actually built.
   const originalArmor=actor.system.initialized&&actor.system.originalArmor?.recorded?clone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:!fresh});
-  await confirmedSave(actor,{"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},["system.initialized","system.originalArmor"],"The vehicle build was not saved");
+  const wasInitialized=Boolean(actor.system.initialized);
+  try{await confirmedSave(actor,{"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
+  catch(error) {
+    // A first build that didn't save as intended is left uninitialized, so a
+    // retry recomputes the original armor profile instead of keeping this one.
+    if(wasInitialized||!actor.system.initialized)throw error;
+    let undone=false;
+    try{await actor.update({"system.initialized":false});}catch{}
+    undone=actor.system.initialized!==true;
+    throw new Error(`${error.message.replace(/\.$/,"")}; ${undone?"the vehicle was left uninitialized, so build it again":"the vehicle could not be left uninitialized, so check its original armor profile before building again"}.`);
+  }
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
@@ -1051,7 +1070,7 @@ async function startEncounter(user) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
-    if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await confirmedSave(actor,{"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})},["system.originalArmor"],"The vehicle's original armor profile was not saved");
+    if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await confirmedSave(actor,{"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})},"The vehicle's original armor profile was not saved");
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
