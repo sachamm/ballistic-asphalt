@@ -960,7 +960,7 @@ test("a pick-up rollback reports a pace that didn't come back",async()=>{
   const remove=scene.deleteEmbeddedDocuments,update=p.update.bind(p);
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
   p.update=async changes=>{if(changes["system.pedestrian.pace"]==="sprint")delete changes["system.pedestrian.pace"];return update(changes);};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/carried-obstacle record was not cleared/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),error=>/^disconnected; the character's previous pace \(sprint\) was not restored\.$/.test(error.message));
   scene.deleteEmbeddedDocuments=remove;p.update=update;
 });
 
@@ -1110,4 +1110,35 @@ test("clearing a carrier reports a pending action that wasn't cleared",async()=>
   assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate.*pending obstacle action was not cleared; it is cancelled when next checked\./);
   p.update=update;
   assert.equal(carryingObstacle(p.system),false);assert.equal(obstacleOperation(p),null);
+});
+
+test("a former primary GM leaves scheduling and due operations to the active GM",async()=>{
+  const {p}=walker(),{p:q}=walker("Helper"),first=crate(),second=region("Barrel",{kind:"obstacle"}),gm=game.users.activeGM,update=p.update.bind(p);
+  await command("start");for(const counter of scene.tokens)Object.assign(counter,{x:100,y:100,width:0.25,height:0.25});
+  // The GM changes while the character's record is saved: nothing is committed or rolled back.
+  p.update=async changes=>{const result=await update(changes);game.users.activeGM={id:"new-gm"};return result;};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:first.id}),/The obstacle command stopped: the active GM changed/);
+  p.update=update;game.users.activeGM=gm;
+  assert.equal(obstacleOperation(p).committed,false,"the uncommitted record is left for the active GM");
+  assert.match(await command("next"),/obstacle handling cancelled; its command didn't finish/);
+  // Two due operations: the GM changes while the first completes, so the second is left in place.
+  await command("pickUpObstacle",p,{regionId:first.id,tokenUuid:scene.tokens[0].uuid});
+  await command("pickUpObstacle",q,{regionId:second.id,tokenUuid:scene.tokens[1].uuid});
+  await phases(4);
+  const remove=scene.deleteEmbeddedDocuments.bind(scene);
+  scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove(...args);game.users.activeGM={id:"new-gm"};return result;};
+  // The former GM's phase advance is then refused as a whole by the encounter store.
+  await assert.rejects(command("next"),/Only the active GM saves encounter changes/);
+  scene.deleteEmbeddedDocuments=remove;game.users.activeGM=gm;
+  assert.equal(carriedEntry(p).name,"Crate","the first pick-up finished before the handoff");
+  assert.equal(obstacleOperation(q).committed,true,"the second operation wasn't consumed");
+  assert.match(await command("next"),/Helper: picked up Barrel/);
+});
+
+test("a pick-up doesn't remove the obstacle once the carrier has moved out of reach",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p);
+  p.update=async changes=>{const result=await update(changes);if(changes["system.carriedObstacle"]?.value?.id)Object.assign(scene.tokens[0],{x:900,y:900});return result;};
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The character moved out of reach during the pick-up/);
+  p.update=update;
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);assert.equal(carryingObstacle(p.system),false);
 });
