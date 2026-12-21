@@ -411,8 +411,9 @@ test("chronology: a field just before an exact re-entry boundary still resolves"
 test("chronology: an early terrain stop suppresses every later terrain and road-field event",async()=>{
   const {car,move}=await moving({speed:10});
   terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
-  field("spikes",440,10);
-  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,420,30,10)]);
+  // Spikes within 1/4 in only after 0.45 in, beyond the stop at 0.3 in.
+  field("spikes",420,10);
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,400,30,10)]);
   const report=await move(1);
   assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
   assert.match(report,/Car, tire spikes: touched after Heap; not applied/);
@@ -568,6 +569,42 @@ test("chronology tie policy holds mid-move where a Region and a road field share
   const [heap,paint]=order(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/,/Car, paint: touched after Heap; not applied/);
   assert.ok(heap<paint);
   assert.equal(car.system.turnState.paintedUntil,undefined);
+});
+
+test("spikes reached by proximity before a terrain stop apply as an adjacent contact when direct contact lies beyond it (Codex review)",async()=>{
+  const run=async distance=>{
+    resetGameplay();
+    const {car,move}=await moving({speed:10});
+    // Spikes within 1/4 in after 0.25 in, the wall at 0.30 in, direct contact at 0.50 in.
+    field("spikes",440,10);
+    if(distance>0.3)terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,460,30,10)]);
+    const restore=dice([1]);
+    try{return {car,report:await move(distance)};}finally{restore();}
+  };
+  const {car,report}=await run(1);
+  const [spikes,wall]=order(report,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/,/Car, Wall \(fixed obstacle\): contact/);
+  assert.ok(spikes<wall);
+  assert.doesNotMatch(report,/tire spikes: (direct contact|touched after)/);
+  assert.ok(car.system.tires.some(tire=>tire.value<9));
+  // The same result as stopping the move just short of the wall.
+  const short=await run(0.3);
+  assert.match(short.report,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/);
+  assert.deepEqual(car.system.tires.map(tire=>tire.value),short.car.system.tires.map(tire=>tire.value));
+});
+
+test("spikes reached by proximity before a loss of control apply as an adjacent contact, and a reached direct contact stays direct",async()=>{
+  const {car,move}=await moving({speed:100});
+  car.system.handling=-3;
+  field("spikes",440,10);
+  terrainRegion("Pothole",{kind:"obstacle"},[rect(160,460,30,10)]);
+  const report=await move(2);
+  const [pothole,spikes]=order(report,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/,/Car, tire spikes: adjacent contact/);
+  assert.ok(pothole<spikes);
+  assert.doesNotMatch(report,/tire spikes: (direct contact|touched after)/);
+  resetGameplay();
+  const clear=await moving({speed:10});
+  field("spikes",440,10);
+  assert.match(await clear.move(1),/Car, tire spikes: direct contact/);
 });
 
 test("terrain effects are applied only through contact-pose callbacks",async()=>{

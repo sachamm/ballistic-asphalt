@@ -81,12 +81,21 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   state changes only when the loop reaches an event: debris counts once per
   phase from the first debris hit actually resolved, so debris beyond a stop
   neither suppresses earlier events nor is dropped from the report.
-- **Tie policy:** at the same position, terrain events resolve before road
-  fields. Terrain events then keep scene Region order, and road fields keep
-  scene Drawing order. Positions within 0.004 samples (0.0002 in) of each
-  other count as the same position. That is inside the precision of both
-  contact searches, so a Region and a road field that share an edge always
-  tie.
+- **Tie rule (confirmed ruling, Sacha, 2026-12-20; recorded on #13):** at the
+  same position, terrain events resolve before road fields. Terrain events
+  then keep scene Region order, and road fields keep scene Drawing order.
+  Positions within 0.004 samples (0.0002 in) of each other count as the same
+  position. That is inside the precision of both contact searches, so a
+  Region and a road field that share an edge always tie. This is a settled
+  project ruling, not an open interpretation. Change it only on new source
+  evidence.
+- **Spikes and mines:** direct contact is preferred over a proximity (1/4 in)
+  contact, but only where the vehicle actually gets that far. If automation
+  stops after the proximity contact but before the direct one, the field
+  resolves as an adjacent contact at its proximity pose. For a terrain stop
+  it resolves just before the stopping event. For a loss of control it
+  resolves just after the event that cost control. Moving past a blocker
+  never removes an effect met before it.
 - **Rubble and fixed obstacles:** the event is at the start of the move when the
   vehicle starts touching one and is still touching it at the first sample.
   If the vehicle starts touching one, leaves it and reaches it again, the
