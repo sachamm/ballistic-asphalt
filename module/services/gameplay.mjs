@@ -69,7 +69,7 @@ import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {evenOut,maneuverRecord} from "./evening-out.mjs";
+import {evenOut,maneuverRecord,levelOf as levelOfToken} from "./evening-out.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
@@ -1433,7 +1433,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const reports=[control,...road,...specialReports,...surfaceReports].filter(Boolean);
     // Recorded last, so a failed write cannot skip the move's road effects.
     if(landed)try{
-      await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid,landed)).map(([key,value])=>[`system.turnState.${key}`,value])));
+      await actor.update(Object.fromEntries(Object.entries(maneuverRecord(phaseKey(state),token.uuid,landed,levelOfToken(token))).map(([key,value])=>[`system.turnState.${key}`,value])));
       if(actor.system.turnState?.maneuverPhase!==phaseKey(state))throw new Error("the record was not saved");
     } catch(error){console.warn("ballistic-asphalt | evening-out eligibility not saved",error);reports.push(`evening-out is not available after this maneuver (${error.message})`);}
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;

@@ -104,7 +104,7 @@ test("only the counter that made the maneuver can even out",async()=>{
 });
 
 // The counter's saved centre pose in tabletop inches.
-const poseOf=t=>{const scale=scene.grid.size*15/scene.grid.distance;return {x:(t.x+t.width*scene.grid.size/2)/scale,y:(t.y+t.height*scene.grid.size/2)/scale,rotation:t.rotation};};
+const poseOf=t=>{const scale=scene.grid.size*15/scene.grid.distance;return {x:(t.x+t.width*scene.grid.size/2)/scale,y:(t.y+t.height*scene.grid.size/2)/scale,rotation:t.rotation,level:t.level};};
 
 // 99 px per inch: quarter-inch lines fall on half pixels, and saved token
 // positions are whole pixels.
@@ -227,4 +227,19 @@ test("ending edge to edge with another counter is allowed and spends no movement
   const spent=a.system.turnState.spent;
   await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});
   assert.equal(t.x,450);assert.equal(a.system.turnState.spent,spent,"movement is not spent");
+});
+
+test("evening-out is refused after the counter changes level",async()=>{
+  const {a,t}=await drifted();
+  t.level="upperLevel";
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/changed level since/);
+  assert.equal(t.x,435);
+});
+
+test("a counter moved during the record write is not moved again",async()=>{
+  const {a,t}=await drifted();
+  const update=a.update.bind(a);
+  a.update=async(changes,...rest)=>{const result=await update(changes,...rest);if(Object.keys(changes).some(key=>key.endsWith("evenedOut")))t.x=900;return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/moved while evening out was being recorded/);
+  a.update=update;assert.equal(t.x,900);
 });

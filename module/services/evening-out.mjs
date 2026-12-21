@@ -10,7 +10,7 @@ import {terrainRegionSources} from "./terrain-regions.mjs";
 // The phase key, counter and end pose recorded by a maneuver move, read by the
 // evening-out command: only the counter that maneuvered, still where the
 // maneuver left it, may even out.
-export const maneuverRecord=(phase,tokenUuid,pose)=>({maneuverPhase:phase,maneuverToken:tokenUuid,maneuverPose:{x:pose.x,y:pose.y,rotation:pose.rotation}});
+export const maneuverRecord=(phase,tokenUuid,pose,level=null)=>({maneuverPhase:phase,maneuverToken:tokenUuid,maneuverPose:{x:pose.x,y:pose.y,rotation:pose.rotation,level}});
 const samePose=(a,b,tolerance)=>Boolean(a&&b)&&Math.hypot(a.x-b.x,a.y-b.y)<=tolerance&&Math.abs(((a.rotation-b.rotation)%360+540)%360-180)<=1e-6;
 
 // Why the vehicle cannot even out now, or null. `local` is this phase's
@@ -24,7 +24,7 @@ export function evenOutRefusal(local,phase,tokenUuid=local.maneuverToken) {
   return null;
 }
 
-const levelOf=token=>token.toObject?.(true)?.level??token.level??null;
+export const levelOf=token=>token.toObject?.(true)?.level??token.level??null;
 // Terrain Regions, road fields and other counters on the same scene level that
 // the area swept from `from` to `to` touches. The counter does not turn, so
 // the swept area is the convex hull of its start and end corners; with
@@ -52,7 +52,7 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   if(!parallelToGrid(shape.pose.rotation))throw new Error("Evening-out needs the counter parallel to the grid lines.");
   // Saved token x/y are whole pixels; allow up to that rounding.
   const pixelTolerance=Math.SQRT1_2/shape.scale+1e-6;
-  if(!samePose(local.maneuverPose,shape.pose,pixelTolerance))throw new Error("Evening-out comes straight out of the maneuver; the counter has moved or turned since.");
+  if(!samePose(local.maneuverPose,shape.pose,pixelTolerance)||(local.maneuverPose.level??null)!==levelOf(token))throw new Error("Evening-out comes straight out of the maneuver; the counter has moved, turned or changed level since.");
   // Saved token x/y are whole pixels: half a pixel is the alignment tolerance.
   const ideal=evenOutPose(shape,{dx:payload.dx,dy:payload.dy},0.5/shape.scale+1e-6);
   // Check and save the position the token will actually hold: whole pixels.
@@ -67,6 +67,10 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,updat
   // rather than allowing a second free adjustment.
   await actor.update({"system.turnState.evenedOut":phase});
   if(actor.system.turnState?.evenedOut!==phase)throw new Error("The evening-out record was not saved; the counter was not moved.");
+  // The counter must not have moved during that write: the target and the
+  // contact check were computed from where it stood.
+  const now=tokenPose(token);
+  if(!samePose(now.pose,shape.pose,1e-9)||levelOf(token)!==local.maneuverPose.level)throw new Error("The counter moved while evening out was being recorded; it was not moved, and this phase's evening-out is spent.");
   await updatePose(token,target,shape.scale);
   if(!samePose(tokenPose(token).pose,target,pixelTolerance))throw new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);

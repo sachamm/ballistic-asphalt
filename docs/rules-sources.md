@@ -467,7 +467,8 @@ Interpretations for confirmation:
   other than straight), once per phase, after the maneuver. It doesn't use up
   the phase's one maneuver, since it is part of coming out of one. Only the
   counter that made the maneuver may even out, and only while it is still
-  where the maneuver left it (so not after it has moved or turned again). Braking and
+  where the maneuver left it (not after it has moved, turned or changed scene
+  level). A counter moved during the evening-out record write is not moved again. Braking and
   special-maneuver continuations don't qualify. It is refused while a crash or
   special maneuver is pending.
 - **Grid.** Grid lines are every quarter inch from the canvas's upper-left
