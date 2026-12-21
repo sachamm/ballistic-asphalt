@@ -235,6 +235,14 @@ const scenesOf=scene=>globalThis.game?.scenes?.contents??[scene].filter(Boolean)
 // The one placed Region that is this stored obstacle, or null.
 const matchingPlacement=(entry,scene)=>{const placed=entryPlacements(entry,scenesOf(scene));return placed.length===1&&placementMatches(placed[0],entry)?placed[0]:null;};
 const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,true)?.[0]?.parent??globalThis.canvas?.scene;
+// A GM correction works on the named counter's scene, once that counter is
+// checked to be this character's; without one, on the character's own scene.
+function requestedScene(actor,payload) {
+  if(!payload?.tokenUuid)return correctionScene(actor);
+  const token=globalThis.foundry?.utils?.fromUuidSync?.(payload.tokenUuid);
+  if(token?.documentName!=="Token"||token.actor?.uuid!==actor.uuid)throw new Error("Select this vehicle's owned scene token first.");
+  return token.parent;
+}
 
 // GM correction: cancel the interrupted pick-up stored as `payload.entryId`.
 // The original Region stays as it is. Only records belonging to that entry
@@ -242,7 +250,7 @@ const correctionScene=actor=>actor.token?.parent??actor.getActiveTokens?.(false,
 // pending pick-up operation of that same Region.
 async function cancelInterruptedPickUp(actor,payload,user) {
   if(!user.isGM)throw new Error("Only the GM can cancel an interrupted pick-up.");
-  const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="cancel"&&candidate.entryId===payload.entryId);
+  const target=obstacleCorrections(actor,requestedScene(actor,payload)).find(candidate=>candidate.mode==="cancel"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No interrupted pick-up of that obstacle can be cancelled for this character.");
   const matches=operation=>operation?.action==="pickUp"&&operation.owner===entry.carrier&&operation.scene===entry.from.scene&&operation.region===entry.from.region;
@@ -271,7 +279,7 @@ async function cancelInterruptedPickUp(actor,payload,user) {
 // by consuming the stored copy. The placed Region stays.
 async function reconcileOrphanedPutDown(actor,payload,user) {
   if(!user.isGM)throw new Error("Only the GM can finish an orphaned put-down.");
-  const scene=correctionScene(actor),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
+  const scene=requestedScene(actor,payload),target=obstacleCorrections(actor,scene).find(candidate=>candidate.mode==="reconcile"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned put-down with that record can be finished.");
   // The placement is checked again just before the copy is consumed, and
@@ -297,7 +305,7 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
 // stored as `payload.entryId`.
 async function adoptCarriedObstacle(actor,payload,user) {
   if(!user.isGM)throw new Error("Only the GM can give a character an orphaned obstacle.");
-  const target=obstacleCorrections(actor,correctionScene(actor)).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
+  const target=obstacleCorrections(actor,requestedScene(actor,payload)).find(candidate=>candidate.mode==="adopt"&&candidate.entryId===payload.entryId);
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned obstacle with that record can be given to this character.");
   const record={id:entry.id,name:entry.name},previous=structuredClone(actor.system.carriedObstacle??{});
