@@ -1674,3 +1674,14 @@ test("a light record matching its hit's damage resumes the write",async()=>{
   await command("next");
   assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,0);
 });
+
+test("worn armor whose durability changes during the person's injury write is not overwritten, and the injury is left uncertain",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);await command("wearPersonalArmor",p,{itemId:armor.id});
+  const update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{const result=await update(changes);if(armed&&"system.health.value" in changes){armed=false;armor.system.durability.value=1;}return result;};
+  await command("start");queue(frontHit(b,25));
+  await assert.rejects(command("next"),/Driver: the injury was not saved \(worn armor changed during the write\)/);
+  assert.equal(armor.system.durability.value,1,"the other write is kept");
+  assert.match(await command("next"),/Driver's injury from this hit was interrupted and may or may not have applied/);
+});

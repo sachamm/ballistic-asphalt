@@ -1867,8 +1867,8 @@ GM's note is saved in the write that marks the step done. It is done only when
 the health, body armor, medical record, any incapacitated pedestrian's prone,
 pace and standing fields, and then the worn armor read back, against copies
 taken before the write (compared by content, whatever the key order); the
-person is checked before the worn armor is touched, and armor swapped or
-removed during either write, or the person's fields changed during the armor
+person is checked before the worn armor is touched, and armor swapped,
+removed or with its durability changed since the injury first read it, or the person's fields changed during the armor
 write, leaves the injury uncertain. An injury left
 uncertain, or a crew member no longer aboard, keeps the recorded damage and
 interception dice (a queued pedestrian's, the hit's damage, even once the
