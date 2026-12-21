@@ -1874,6 +1874,26 @@ test("recovering an orphan clears a recreated carrier's copied pending action, a
   }
 });
 
+test("a failed adoption reports a pending action its rollback could not put back, never calling itself undone",async()=>{
+  const {p,obstacle}=await removedCrate();
+  const pending=goneOp(),orphan=goneCopy("x.b","x.b",obstacle.id);
+  await saveStore({"x.b":orphan,"operation:Actor.gone":pending});p.system.personalOperation={...pending};
+  // The source Region returns during the adoption's record write, and a hook
+  // drops the pending action from the rollback's restore.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{if(++calls===1){const result=await update(changes);scene.regions.push(obstacle);return result;}delete changes["system.personalOperation"];return update(changes);};
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; the stored copy and the character's record were put back; the character's pending action could not be put back \(.+\), so the GM must check it\.$/);}finally{p.update=update;}
+  assert.deepEqual(carriedStore()["x.b"],orphan);assert.deepEqual(carriedStore()["operation:Actor.gone"],pending);
+  carryingIs(p,false);assert.deepEqual(p.system.personalOperation,{});
+  // With every restore read back, the adoption says it was undone.
+  resetGameplay();
+  const again=await removedCrate();
+  await saveStore({"x.b":goneCopy("x.b","x.b",again.obstacle.id),"operation:Actor.gone":pending});again.p.system.personalOperation={...pending};
+  afterUpdate(again.p,again.p.update.bind(again.p),async()=>{if(!scene.regions.includes(again.obstacle))scene.regions.push(again.obstacle);});
+  await adoptRefused(again.p,"x.b",/^Error: The adoption stopped: its source Region is back; the adoption was undone\.$/);
+  assert.deepEqual(again.p.system.personalOperation,pending);
+});
+
 test("a takeover of a departed carrier's reservation ends that carrier's pending operation once the Region is removed",async()=>{
   const {p,obstacle,copy}=await orphanedReservation(),key=`operation:${p.uuid}`;
   const pending=pickUpOp(p,obstacle);
