@@ -342,8 +342,11 @@ export function registerGameplay() {
     const records=store.filter(entry=>entry?.id&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
     // A flag edit includes removing the whole namespace ("-=" key).
     const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
-    if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length)return;
-    refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records)]);
+    // A character whose record still names a consumed copy finds its recovery
+    // through this placed Region, on whichever scene it is.
+    const mirrored=marker?everyone().filter(actor=>actor?.system?.carriedObstacle?.id===marker):[];
+    if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length&&!mirrored.length)return;
+    refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records),...mirrored]);
   };
   game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
   // A character's counter moving or being selected changes what is in reach.

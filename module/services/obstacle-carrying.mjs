@@ -306,9 +306,10 @@ export function obstacleCorrections(actor,scene) {
 }
 // Where each offered obstacle is, for the sheet to tell same-named ones apart:
 // a pick-up choice's scene and grid square, and a correction's source scene,
-// the square it was picked up from and a short record id.
+// the square it was picked up from and a short record id. A player sees the
+// scene's navigation name, which a GM may set to hide its real one.
 export function locatedChoices(choices,scene) {
-  return choices.map(choice=>({...choice,sceneId:scene?.id??"",scene:scene?.name??"",square:obstacleSquare(scene?.regions?.get(choice.id)?.toObject?.(true)?.shapes,scene?.grid?.size)}));
+  return choices.map(choice=>({...choice,sceneId:scene?.id??"",scene:(globalThis.game?.user?.isGM?scene?.name:scene?.navName||scene?.name)??"",square:obstacleSquare(scene?.regions?.get(choice.id)?.toObject?.(true)?.shapes,scene?.grid?.size)}));
 }
 export function locatedCorrections(corrections) {
   const store=carriedStore();

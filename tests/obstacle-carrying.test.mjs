@@ -1787,6 +1787,9 @@ test("a Region change refreshes the sheets of characters on its scene and of its
   // A copy stored without a carrier is an orphan: on the GM's client everyone may be offered it.
   await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",carrier:""}});
   assert.deepEqual(fire("deleteRegion",marked,{},{}),["Carrier","Elsewhere"]);
+  // With the copy consumed, a character whose record still names it is refreshed when its placed Region goes.
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{});q.system.carriedObstacle={id:"x",name:"Crate"};
+  assert.deepEqual(fire("deleteRegion",marked,{},{}),["Elsewhere"]);
 });
 
 test("a counter's movement or selection refreshes only its character's sheet, so another sheet keeps its selection and drafts",()=>{
@@ -2250,6 +2253,9 @@ test("same-named obstacles in one grid square add their Region id",async()=>{
   scene.name="Yard";
   const first=region("Crate",{kind:"obstacle"},rect(100,100,40,40)),second=region("Crate",{kind:"obstacle"},rect(150,100,40,40));
   assert.deepEqual(labelled(locatedChoices([first,second].map(({id,name})=>({id,name})),scene)).map(choice=>choice.label),[`Crate (Yard, square 1, 1, id ${first.id})`,`Crate (Yard, square 1, 1, id ${second.id})`]);
+  // A player sees the scene's navigation name, never a name the GM hides behind it.
+  scene.navName="Somewhere";const user=game.user;game.user=owner;
+  try{assert.match(labelled(locatedChoices([first,second].map(({id,name})=>({id,name})),scene))[0].label,/^Crate \(Somewhere, square/);}finally{game.user=user;delete scene.navName;}
 });
 
 test("deleting a stored copy's scene refreshes its surviving carrier on every client, and so do namespace and counter changes",async()=>{
