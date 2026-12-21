@@ -18,8 +18,11 @@ const actionChanges=(system,value)=>({"system.lastFired":value.lastFired,"system
 // One tracked document write. Foundry resolves update() without a document when a
 // pre-update hook cancels it, so a write counts only when the document is returned and a
 // re-read shows the intended fields (the departure-mass check in gameplay.mjs does the same).
-function tracked(label,document,read,changes,written) {
-  const step={label,document,read,changes,before:read(document.system),written,attempted:false};
+// A write that rejects may or may not have persisted. Only a step whose written value is
+// specific to this command (restoreAmbiguous) is rolled back from that state; a firing action
+// looks the same whoever spent it, so after a rejected write it is reported and left spent.
+function tracked(label,document,read,changes,written,{restoreAmbiguous=false}={}) {
+  const step={label,document,read,changes,before:read(document.system),written,attempted:false,ambiguous:false,restoreAmbiguous};
   step.is=value=>same(read(document.system),value);
   step.write=async()=>{
     // Foundry also resolves an empty-diff update without a document, so a write that would
@@ -29,7 +32,9 @@ function tracked(label,document,read,changes,written) {
     // spent or a launcher edited meanwhile is a conflict, never a silent no-op.
     if(!step.is(step.before))throw new Error(`${label[0].toUpperCase()}${label.slice(1)} changed while this command was running; nothing further was written.`);
     step.attempted=true;
-    const updated=await document.update(changes(document.system,written));
+    let updated;
+    try { updated=await document.update(changes(document.system,written)); }
+    catch(error) { step.ambiguous=true;throw error; }
     // Foundry resolves a hook-cancelled update without a document and persists nothing, so a
     // value matching ours afterwards was written by someone else and must not be rolled back.
     if(!updated)step.attempted=false;
@@ -44,6 +49,7 @@ async function rollback(steps) {
   const problems=[];
   for(const step of steps.filter(step=>step.attempted&&!step.is(step.before))) {
     if(!step.is(step.written)){problems.push(`${step.label} (changed elsewhere since this command wrote it)`);continue;}
+    if(step.ambiguous&&!step.restoreAmbiguous){problems.push(`${step.label} (its rejected write may instead have been recorded by another action; left as found)`);continue;}
     try {
       const updated=await step.document.update(step.changes(step.document.system,step.before));
       if(!updated||!step.is(step.before))problems.push(step.label);
@@ -95,7 +101,7 @@ async function loadLauncher(actor,payload,state,user,deps) {
   if(state.active)throw new Error("Load hand-held grenade launchers between encounters.");
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
-  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""});
+  const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""},{restoreAmbiguous:true});
   if(!paid) {
     try { await step.write(); } catch(error) { await recover(error,[step]); }
   } else {
@@ -114,6 +120,10 @@ async function loadLauncher(actor,payload,state,user,deps) {
       // The payment can yield to other commands, so loading is rechecked just before writing.
       if(fresh(state,deps).active)throw new Error("An encounter started while the purchase was being recorded; nothing was loaded.");
       if(!step.is(step.before))throw new Error("The launcher changed while the purchase was being recorded; nothing was loaded.");
+      // Storage, durability, quantity or magazines are outside the snapshot, so the launcher
+      // and its load plan are validated again as they are now.
+      if(launcher(actor,payload.itemId)!==item)throw new Error("The launcher changed while the purchase was being recorded; nothing was loaded.");
+      planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
       await step.write();
     } catch(error) {
       const problems=await rollback([step]);
@@ -140,10 +150,15 @@ export function firePersonalGrenadeLauncher(actor,payload,state,user,deps) {
 async function fireLauncher(actor,payload,state,user,deps) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire the grenade launcher.");
   if(state.active&&actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
-  const pose=await personalEquipmentContext(actor,payload,state,user,deps);
-  // The last asynchronous step: every check below sees the documents as the snapshots will.
-  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent;
-  if(!state.active||!pose.scene)throw new Error("Fire the grenade launcher from an on-foot participant in the current encounter.");
+  // Resolve the token once; then repeat every eligibility check and derive the pose from that
+  // token with no further lookups, so boarding, movement or a spent action during the lookup
+  // is seen before anything is planned or written.
+  let token;
+  await personalEquipmentContext(actor,payload,state,user,{...deps,tokenFor:async(...args)=>token=await deps.tokenFor(...args)});
+  if(state.active&&actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
+  const pose=await personalEquipmentContext(actor,payload,state,user,{...deps,tokenFor:()=>token,assertMovementComplete:()=>{}});
+  const scene=token?.parent;
+  if(!state.active||!pose.scene||!scene)throw new Error("Fire the grenade launcher from an on-foot participant in the current encounter.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
   const limit=personalCarryLimit(actor.system);
   if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
@@ -157,11 +172,10 @@ async function fireLauncher(actor,payload,state,user,deps) {
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
-  // Token lookups above can yield, so the firing action is checked again here, after the last
-  // await: one spent meanwhile must refuse the shot, not look like a no-op.
+  // A firing action spent meanwhile must refuse the shot, never look like a no-op write.
   if(actor.system.lastFired===key)throw new Error("This character has already used this turn's firing action.");
   const steps=[
-    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key}),
+    tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:shot.ammunition.value,capacity:data.ammunition.max,grenadeRounds:shot.remainingRounds,lastFired:key},{restoreAmbiguous:true}),
     tracked("the character's firing action",actor,actionState,actionChanges,{lastFired:key,pace:"stationary"})
   ];
   try { for(const step of steps)await step.write(); }

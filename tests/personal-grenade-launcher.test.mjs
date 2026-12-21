@@ -496,9 +496,9 @@ test("the sheet offers firing only for a valid, nonempty launcher",async()=>{
 test("a firing action spent while the token is resolved refuses the shot and spends nothing",async()=>{
   const {p,item}=await launcherInEncounter();
   const active=p.getActiveTokens.bind(p);let calls=0;
-  p.getActiveTokens=(...args)=>{if(++calls===2)p.system.lastFired=`${saved.id}:${saved.turn}`;return active(...args);};
+  p.getActiveTokens=(...args)=>{if(++calls===1)p.system.lastFired=`${saved.id}:${saved.turn}`;return active(...args);};
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/already used this turn's firing action/);
-  assert.equal(calls,2);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+  assert.equal(calls,1);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
 });
 
 test("a launcher write and its restoration that both persist before rejecting still refund the purchase",async()=>{
@@ -524,9 +524,9 @@ test("a launcher stored or destroyed while the token is resolved cannot fire",as
     resetGameplay();
     const {p,item}=await launcherInEncounter();
     const active=p.getActiveTokens.bind(p);let calls=0;
-    p.getActiveTokens=(...args)=>{if(++calls===2)change(item);return active(...args);};
+    p.getActiveTokens=(...args)=>{if(++calls===1)change(item);return active(...args);};
     await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Retrieve this launcher|destroyed|Repair the invalid backpack/);
-    assert.equal(calls,2);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+    assert.equal(calls,1);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
   }
 });
 
@@ -546,4 +546,62 @@ test("a cancelled firing-action write never rolls back the same action recorded 
   p.update=async changes=>{if(armed&&changes["system.lastFired"]===key){armed=false;p.system.lastFired=key;p.system.pedestrian.pace="stationary";return undefined;}return update(changes);};
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/^Error: Saving the character's firing action was not confirmed; nothing further was written.$/);
   assert.equal(p.system.lastFired,key);assert.equal(p.system.pedestrian.pace,"stationary");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a character who boards during the token lookup cannot fire the launcher",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const active=p.getActiveTokens.bind(p);let calls=0;
+  p.getActiveTokens=(...args)=>{if(++calls===1)p.system.onFoot=false;return active(...args);};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot participant/);
+  assert.equal(calls,1);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a launcher destroyed or stored while a purchase is paid loads nothing and refunds it",async()=>{
+  for(const change of [item=>{item.system.durability.value=0;},item=>{item.system.quantity=2;},item=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];}]) {
+    resetGameplay();
+    const {p,item}=await grenadier({funds:100});
+    const update=p.update.bind(p);let armed=true;
+    p.update=async changes=>{const result=await update(changes);if(armed&&ledgerKey(changes)){armed=false;change(item);}return result;};
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/destroyed|individual launcher|single five-round load/);
+    assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
+    assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
+  }
+});
+
+test("a rejected firing-action write leaves an action recorded elsewhere spent and reports it",async()=>{
+  const {p,item}=await launcherInEncounter();
+  const key=`${saved.id}:${saved.turn}`,update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{if(armed&&changes["system.lastFired"]===key){armed=false;p.system.lastFired=key;p.system.pedestrian.pace="stationary";throw new Error("actor write rejected");}return update(changes);};
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
+    assert.match(error.message,/^actor write rejected Recovery incomplete for the character's firing action \(its rejected write may instead have been recorded by another action; left as found\)/);
+    assert.deepEqual(error.unrestored,["the character's firing action (its rejected write may instead have been recorded by another action; left as found)"]);return true;
+  });
+  assert.equal(p.system.lastFired,key);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
+});
+
+test("a shot queued behind a slow one is refused once the phase has advanced",async()=>{
+  const {p,item}=await grenadier();
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke","paint"]});
+  const other=driver("Second grenadier");other.system.pedestrian={pace:"stationary"};game.actors.push(other);token(other,0,400,0);
+  await command("setupPersonal",other,{preset:"grenadeLauncher"});const second=other.items.at(-1);
+  await command("loadPersonalGrenadeLauncher",other,{itemId:second.id,rounds:["smoke"]});
+  await command("start");
+  let release;const held=new Promise(resolve=>release=resolve),update=item.update.bind(item);
+  item.update=async changes=>{await held;return update(changes);};
+  const stale=phaseKey(saved);
+  const first=command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5});
+  const queuedShot=command("firePersonalGrenadeLauncher",other,{itemId:second.id,x:0.25,y:2.5,phase:stale});
+  await new Promise(resolve=>setTimeout(resolve,5));
+  await command("next");assert.notEqual(phaseKey(saved),stale);
+  release();
+  await assert.rejects(first,/encounter changed before the grenade was recorded/);
+  await assert.rejects(queuedShot,/current encounter phase/);
+  assert.deepEqual(second.system.grenadeRounds,["smoke"]);assert.equal(other.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
+});
+
+test("the sheet offers no launcher actions for a stored, destroyed or stacked launcher",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
+  assert.match(template,/<p>Retrieve, repair or separate this launcher before loading it\.<\/p>/);
 });
