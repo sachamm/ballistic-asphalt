@@ -743,7 +743,7 @@ async function resumeTurretHit(actor,hit,state,key) {
   const effects=actor.system.turnState.fireEffects??[],fireMissing=Boolean(recorded.fire)&&!fireSaved(actor,key);
   if(missingArmor.length||fireMissing) {
     await actor.update({...Object.fromEntries(missingArmor.map(field=>[`system.armor.${side}.${field==="plastic"?"value":"metal"}`,recorded.to[field]])),...(fireMissing?{"system.turnState.fireEffects":[...effects,recorded.fire]}:{})});
-    const unconfirmed=unconfirmedWrite(actor,faceArmor(actor,side),recorded);
+    const unconfirmed=unconfirmedWrite(actor,faceArmor(actor,side),recorded,Boolean(recorded.fire)&&fireSaved(actor,key));
     if(unconfirmed)throw new Error(`${actor.name}: ${side} armor damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
     confirmFire(actor,recorded);
   }
