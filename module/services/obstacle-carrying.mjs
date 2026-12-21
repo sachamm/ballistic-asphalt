@@ -647,11 +647,12 @@ async function completePutDown(actor,token,tokenPose,entry,{endOperation=null,fo
     try{await rollBack("put-down",consumedWrite.written,consumedWrite.prior,failed);consumed=false;return "";}
     catch(rollback){return rollback instanceof TransferStopped?`; the GM's records it still held were put back and the others left as they are, because ${rollback.reason}`:"; the GM's records could not all be put back, so the GM must check them";}
   };
-  // Once consumed, the placed copy must still be there as checked and a
-  // departed carrier still gone; otherwise the consuming write is reversed and
-  // a copy this put-down created is undone.
+  // Once consumed, the placed copy must still be there as checked, a
+  // departed carrier still gone and a released carrier still unable to act;
+  // otherwise the consuming write is reversed and a copy this put-down
+  // created is undone.
   const confirmPlaced=async(present,created=null)=>{
-    const lost=checked(()=>orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile");
+    const lost=checked(()=>released?.()?`The release stopped: ${released()}`:orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile");
     if(!lost)return;
     const note=await reverseConsume();
     if(note)throw new Error(`${lost.message}${note}`);
@@ -767,6 +768,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   if(state.active&&payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   // The GM may set down an obstacle held by a carrier who can no longer act.
+  if(kind==="putDown"&&payload.release===true&&!user.isGM)throw new Error("Only the GM sets down an obstacle for a carrier who can't act.");
   const gmRelease=kind==="putDown"&&user.isGM&&payload.release===true;
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an

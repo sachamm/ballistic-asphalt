@@ -144,7 +144,7 @@ test("the GM sets an obstacle down for a carrier who can't act",async()=>{
   await assert.rejects(command("putDownObstacle",p),/This character cannot act\./);
   // An owner asking for a release is refused, with nothing changed.
   const before=[JSON.stringify(game.settings.get("ballistic-asphalt","carriedObstacles")),JSON.stringify(p.system.carriedObstacle),JSON.stringify(p.system.personalOperation)];
-  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{release:true}},owner),/cannot act/);
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{release:true}},owner),/^Error: Only the GM sets down an obstacle for a carrier who can't act\.$/);
   assert.deepEqual([JSON.stringify(game.settings.get("ballistic-asphalt","carriedObstacles")),JSON.stringify(p.system.carriedObstacle),JSON.stringify(p.system.personalOperation)],before);assert.equal(scene.regions.length,0);
   assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
   assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});assert.deepEqual(p.system.carriedObstacle,{});
@@ -265,6 +265,10 @@ test("the GM can set down an obstacle whose unlinked carrier's counter was recre
   await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/record of this carried obstacle is missing/);
   assert.equal(carriedEntry(copy,{gm:true}),null);
   documents.delete(p.uuid);
+  // Once the carrier is gone, its owner still can't; only the GM can.
+  const before=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/carrier no longer exists; the GM must finish or correct it/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),before);assert.equal(scene.regions.length,0);
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
   assert.match(await command("putDownObstacle",copy),/put down Crate/);
   assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});
@@ -2079,6 +2083,24 @@ test("a GM release stops if the carrier can act again before the stored copy is 
     assert.equal(scene.regions.length,0,when);assert.deepEqual(carriedEntry(p),stored,when);assert.equal(carryingObstacle(p.system),true,when);
     resetGameplay();
   }
+  // Recovering, or leaving foot, while the consuming write runs reverses it.
+  for(const change of ["recovers","boards"]){
+    const {p}=walker(),obstacle=crate();
+    await command("pickUpObstacle",p,{regionId:obstacle.id});
+    p.system.health.value=1;const id=carriedEntry(p).id,set=game.settings.set;
+    game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;if(change==="recovers")p.system.health.value=3;else p.system.onFoot=false;}return result;};
+    try{await assert.rejects(command("putDownObstacle",p,{release:true}),change==="recovers"?/^Error: The release stopped: the carrier can act again, so it puts the obstacle down itself/:/^Error: The release stopped: the carrier is no longer on foot/);}finally{game.settings.set=set;}
+    assert.equal(scene.regions.length,0,change);assert.equal(carriedEntry(p)?.id,id,change);assert.equal(carryingObstacle(p.system),true,change);
+    resetGameplay();
+  }
+});
+
+test("only the GM may ask for a release; a capable owner's release request is refused, with nothing changed",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const before=game.settings.get("ballistic-asphalt","carriedObstacles");
+  for(const health of [3,1])p.system.health.value=health,await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{release:true}},owner),/^Error: Only the GM sets down an obstacle for a carrier who can't act\.$/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),before);assert.equal(scene.regions.length,0);assert.equal(carryingObstacle(p.system),true);
 });
 
 test("a takeover reports a reserved-for carrier who returns even with no pending operation",async()=>{
