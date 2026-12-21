@@ -750,7 +750,7 @@ test("terrain effects are applied only through contact-pose callbacks",async()=>
 test("only a GM can store validated terrain data on a Region",async()=>{
   const region=terrainRegion("Creek",undefined,[rect(0,0,10,10)]);
   await assert.rejects(configureTerrainRegion(region,{kind:"water",depthFeet:1},owner),/GM/);
-  await assert.rejects(configureTerrainRegion(region,{kind:"water"},gm),RangeError);
+  await assert.rejects(configureTerrainRegion(region,{kind:"water"},gm),error=>error instanceof RangeError&&error.message==="Terrain was not set: Water depth (feet) must be a positive number.");
   await assert.rejects(configureTerrainRegion({documentName:"Drawing"},{kind:"debris"},gm),/Region/);
   const round=terrainRegion("Round",undefined,[{type:"ellipse",x:0,y:0,radiusX:5,radiusY:5}]);
   await assert.rejects(configureTerrainRegion(round,{kind:"debris"},gm),/Terrain was not set: .*ellipse/);
