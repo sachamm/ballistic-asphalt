@@ -242,8 +242,8 @@ function orphanHolds(entry,kind,actor,scene) {
   if(kind==="reconcile")return placed.length===1&&placementMatches(placed[0],entry)?null:"the placed Region changed or was removed";
   if(placed.length)return "a placed copy of it exists";
   if(other)return "another obstacle was given to this character meanwhile";
-  // A carrier can't sprint or crawl, so neither can a recipient.
-  return ["sprint","crawl"].includes(actor.system.pedestrian?.pace)?"the character is sprinting or crawling":null;
+  // A carrier is on foot and can't sprint or crawl, so neither can a recipient.
+  return actor.system.onFoot===false?"the character is not on foot":["sprint","crawl"].includes(actor.system.pedestrian?.pace)?"the character is sprinting or crawling":null;
 }
 const scenesOf=scene=>globalThis.game?.scenes?.contents??[scene].filter(Boolean);
 // The one pattern of every GM correction's store write:
@@ -313,21 +313,26 @@ async function cancelInterruptedPickUp(actor,payload,user) {
   if(Object.keys(changes).length) {
     try{await confirmedUpdate(actor,changes,document=>document.system.carriedObstacle?.id!==entry.id&&!cancelled(document.system.personalOperation),"The character's obstacle record",guard);}
     catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
-    try{await guard.settle();}
-    catch(error){
-      // Put back with the stored copy: the character's fields this cancellation
-      // cleared, while they are still as it left them.
-      const restore={...(changes["system.carriedObstacle"]&&!actor.system.carriedObstacle?.id?{"system.carriedObstacle":replace(before.carried)}:{}),...(changes["system.personalOperation"]&&!actor.system.personalOperation?.kind?{"system.personalOperation":replace(before.operation)}:{})};
-      if(JSON.stringify(rawStore()[entry.id]??null)===JSON.stringify(entry)&&Object.keys(restore).length) {
-        const still=guardOf("cancellation",()=>(!restore["system.carriedObstacle"]||!actor.system.carriedObstacle?.id)&&(!restore["system.personalOperation"]||!actor.system.personalOperation?.kind)?null:"the character's record changed");
-        const head=error.message.replace(/\.$/,"");
-        try{await confirmedUpdate(actor,restore,document=>(!restore["system.carriedObstacle"]||document.system.carriedObstacle?.id===before.carried.id)&&(!restore["system.personalOperation"]||document.system.personalOperation?.attempt===before.operation.attempt),"The character's previous record",still);error.message=`${head}; the character's record was put back too.`;}
-        catch(restoreError){error.message=`${head}; the character's record was not put back (${restoreError.message.replace(/\.$/,"")}), so the GM must check it.`;}
-      }
-      throw error;
-    }
+    await settleFields(actor,guard,changes,before,entry,"cancellation");
   }
   return `${actor.name}: interrupted pick-up of ${entry.name} cancelled; the obstacle stays where it is.${note}`;
+}
+
+// Settles a correction that cleared the character's fields in `changes`; if
+// that puts the stored copy back, those fields go back too, while they are
+// still as it left them.
+async function settleFields(actor,guard,changes,before,entry,what) {
+  try{await guard.settle();}
+  catch(error){
+    const restore={...(changes["system.carriedObstacle"]&&!actor.system.carriedObstacle?.id?{"system.carriedObstacle":replace(before.carried)}:{}),...(changes["system.personalOperation"]&&!actor.system.personalOperation?.kind?{"system.personalOperation":replace(before.operation)}:{})};
+    if(JSON.stringify(rawStore()[entry.id]??null)===JSON.stringify(entry)&&Object.keys(restore).length) {
+      const still=guardOf(what,()=>(!restore["system.carriedObstacle"]||!actor.system.carriedObstacle?.id)&&(!restore["system.personalOperation"]||!actor.system.personalOperation?.kind)?null:"the character's record changed");
+      const head=error.message.replace(/\.$/,"");
+      try{await confirmedUpdate(actor,restore,document=>(!restore["system.carriedObstacle"]||document.system.carriedObstacle?.id===before.carried.id)&&(!restore["system.personalOperation"]||document.system.personalOperation?.attempt===before.operation.attempt),"The character's previous record",still);error.message=`${head}; the character's record was put back too.`;}
+      catch(restoreError){error.message=`${head}; the character's record was not put back (${restoreError.message.replace(/\.$/,"")}), so the GM must check it.`;}
+    }
+    throw error;
+  }
 }
 
 // GM correction: finish an orphaned put-down that already placed its Region,
@@ -338,13 +343,17 @@ async function reconcileOrphanedPutDown(actor,payload,user) {
   const entry=target&&carriedStore()[target.entryId];
   if(!entry)throw new Error("No orphaned put-down with that record can be finished.");
   // The placed Region must still be the stored obstacle, or the last copy goes.
-  const guard=await correctionWrite("correction",{[entry.id]:null},()=>orphanHolds(entry,"reconcile",actor,scene));
+  // The departed carrier's pending put-down of it ends with it; others stay.
+  const key=OPERATION+entry.carrier,live=rawStore()[key],removals={[entry.id]:null};
+  if(live?.entry===entry.id&&live.kind==="obstacleCarry"&&"putDown"===live.action)removals[key]=null;
+  const guard=await correctionWrite("correction",removals,()=>orphanHolds(entry,"reconcile",actor,scene));
   // A recreated carrier that still mirrors this record is cleared too.
   let note="";
   if(actor.system.carriedObstacle?.id===target.entryId) {
-    try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The character's carried-obstacle record",guard);}
+    const changes={"system.carriedObstacle":replace({})},before={carried:structuredClone(actor.system.carriedObstacle)};
+    try{await confirmedUpdate(actor,changes,carriedSaved({}),"The character's carried-obstacle record",guard);}
     catch(error){note=` ${error.message.replace(/\.$/,"")}; use Put down as GM to clear it.`;}
-    await guard.settle();
+    await settleFields(actor,guard,changes,before,entry,"correction");
   }
   return `${target.name}: the interrupted put-down was finished; the obstacle stays where it was placed.${note}`;
 }
