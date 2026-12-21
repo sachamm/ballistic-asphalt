@@ -1270,6 +1270,31 @@ elevation, so the check is not yet applied to attack commands and the elevation
 limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
 height difference for thrown weapons, and searchlights stay open.
 
+Weapon declaration implements the rendered Classic p. 55 rule: a vehicle's
+description to other players gives only the class and location of each weapon's
+firing port. The exact weapon stays unknown until it fires, and a multi-fire
+rocket pod counts as a single rocket. The classes are the eight pp. 55–56 weapon
+headings: small-bore projectile (autocannon, machine gun, recoilless rifle, Vulcan
+machine gun), large-bore projectile (anti-tank gun, grenade launcher, spike gun),
+rocket (every rocket, the micromissile and rocket launchers and the pod), laser
+(including infrared), flamethrower, and dropped solid, liquid and gas.
+`weaponDeclarationClass` assigns non-projectile kinds by kind and rockets by their
+rocket repair class. The plain projectile kind covers both bore classes, so it
+uses an exact match with a catalogue preset's weapon signature. An edited record
+that matches no preset is reported as an unclassified weapon instead of being
+guessed into a class. `weaponDeclaration` counts installed vehicle weapons by
+class and location, with sidecar locations kept separate. It leaves out packed
+and personal weapons, and weapons in a lowered concealed turret. That omission
+follows p. 58, which says the pop-up turret hides inside the vehicle so an
+opponent may think it lightly armed; it is an interpretation to confirm. A
+missing mount takes the schema's front default; an unknown mount is reported as
+an unrecorded location. The vehicle sheet shows the declaration as read-only
+text and writes nothing. Not implemented: hiding exact weapon names and
+statistics from players who may not inspect the vehicle, and revealing a weapon
+once it has fired. Page 55 doesn't say whether that reveal lasts beyond the
+encounter. Fired single-shot rockets and destroyed weapons stay declared until
+their records are removed.
+
 ## Bootlegger reversals and T-stops
 
 Rendered Classic pp. 13–14 supply the two maneuvers, their start-of-turn 20–35 mph

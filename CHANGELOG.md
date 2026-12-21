@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show each vehicle's declared weapon ports on its sheet: the class from the
+  weapon headings (small-bore projectile, rocket, dropped gas and so on) and the
+  location, never the exact weapon. A multi-fire rocket pod counts as one rocket.
+  Weapons in a lowered concealed turret aren't listed.
 - Add body blades for cars and trikes, priced as three plastic armor points of
   the body. They use the cycle-blade adjacent pass against an on-foot pedestrian
   in a square beside the counter, and a roll destroys them. Add $20 imitation
