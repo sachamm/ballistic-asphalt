@@ -190,12 +190,17 @@ export function ditchFallChoices(sources) {
  * Refused unless the ditch crossing rule gives a fall. damageRoll is the
  * modified ram roll; the wall gives back all of it times the vehicle's DM.
  */
-export function ditchFallCollision({ speed, weight, widthFeet, hasRamp = false, damageRoll = 0 }) {
+/** Refuses, with the crossing rule's reason, a speed and ditch that make no fall. */
+export function assertDitchFall({ speed, widthFeet, hasRamp = false }) {
   nonnegative(speed, "Vehicle speed");
   if (speed === 0) throw new Error(STATIONARY_DITCH);
-  finite(damageRoll, "Modified ram roll", { integer: true });
   const crossing = ditchCrossingResult({ widthFeet, speed, hasRamp });
   if (crossing.outcome !== "fall-in") throw new Error(`Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in (Classic p. 24). At ${speed} mph this ${widthFeet} ft ditch is not a fall: ${CROSSING_TEXT[crossing.outcome] ?? "the crossing rule gives no fall"}.`);
+}
+
+export function ditchFallCollision({ speed, weight, widthFeet, hasRamp = false, damageRoll = 0 }) {
+  assertDitchFall({ speed, widthFeet, hasRamp });
+  finite(damageRoll, "Modified ram roll", { integer: true });
   const dm = damageModifier(weight), combinedRoll = Math.max(0, damageRoll), damage = Math.floor(combinedRoll * dm);
   return {
     type: "head-on", collisionSpeed: speed, dice: ramDice(speed), dm, combinedRoll, damageGiven: damage,

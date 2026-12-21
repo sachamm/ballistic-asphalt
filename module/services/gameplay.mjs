@@ -76,7 +76,7 @@ import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {planJumpLanding,resolveJumpLanding} from "./jumping.mjs";
 import {planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration} from "./terrain-regions.mjs";
-import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,NO_DITCH,CHOOSE_DITCH,STATIONARY_DITCH} from "../rules/fixed-obstacle-collision.mjs";
+import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
 const ID = "ballistic-asphalt";
@@ -1990,7 +1990,9 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   if(admission==="continued")throw new Error(`${actor.name} has stayed in contact with ${obstacle.name} since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision is possible after a phase end finds the counter clear of the obstacle.`);
   assertContactCapacity(state.collisionContacts,actor.uuid,reference);
   // A fall meets the far wall head-on with the leading face; nothing is chosen.
-  if(ditch&&actor.system.speed===0)throw new Error(STATIONARY_DITCH);
+  // Whether this speed and ditch make a fall at all is settled first, so the
+  // GM gets that reason rather than an equipment refusal.
+  if(ditch)assertDitchFall({speed:Math.abs(actor.system.speed),widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)});
   const selected=ditch?{type:"head-on",side:actor.system.speed<0?"rear":"front",derived:["side"],obstacleDm:null,obstacleDmLabel:null}:selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
   // One guard for every write. The fingerprint covers every input the outcome

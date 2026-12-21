@@ -47,9 +47,9 @@ function region(name,terrain,shape) {
   scene.regions.push(document);return document;
 }
 // The counter's front edge is at y = 500 px; the ditch lies flush against it.
-async function setup({speed=10,widthFeet=3,shape=rect(160,480,30,20)}={}) {
+async function setup({speed=10,widthFeet=3,hasRamp=false,shape=rect(160,480,30,20)}={}) {
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
-  const counter=token(car,150,500,0),ditch=region("Trench",{kind:"ditch",widthFeet},shape);
+  const counter=token(car,150,500,0),ditch=region("Trench",{kind:"ditch",widthFeet,hasRamp},shape);
   canvas.scene=scene;await command("start");car.system.speed=speed;car.system.handling=6;
   const fall=()=>command("ditchFall",car,{tokenUuid:counter.uuid,regionId:ditch.id,phase:phaseKey(saved)});
   return {car,counter,ditch,fall};
@@ -80,14 +80,20 @@ test("a reversing vehicle falls in rear first",async()=>{
 });
 
 test("a speed or width that does not make a fall is refused before any dice or writes",async()=>{
-  for(const [speed,widthFeet,reason] of [[30,3,/30 mph this 3 ft ditch is not a fall/],[10,1,/1 ft ditch is not a fall/],[0,3,/stationary vehicle does not fall into a ditch/]]) {
+  for(const [speed,widthFeet,hasRamp,reason] of [[30,3,false,/30 mph this 3 ft ditch is not a fall/],[10,1,false,/1 ft ditch is not a fall/],[0,3,false,/stationary vehicle does not fall into a ditch/],[42,3,false,/42 mph this 3 ft ditch is not a fall: the rules give no result at this speed/],[10,6,true,/6 ft ditch is not a fall: it has a ramp, so the crossing is a jump/],[10,6,false,/6 ft ditch is not a fall: it is too wide to cross without a ramp/]]) {
     resetGameplay();
-    const {car,fall}=await setup({speed,widthFeet});
+    const {car,fall}=await setup({speed,widthFeet,hasRamp});
     let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
     const before=JSON.stringify(car.system);
     try{await assert.rejects(fall(),reason);}finally{globalThis.Roll=Previous;}
     assert.equal(dice,0);assert.equal(JSON.stringify(car.system),before);assert.equal(saved.collisionContacts,undefined);
   }
+});
+
+test("a ditch that makes no fall is refused for that reason, not for a ramplate",async()=>{
+  const {car,fall}=await setup({speed:30});
+  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Ramplate",system:{kind:"ramplate",mount:"front",durability:{value:1,max:1}}}]);
+  await assert.rejects(fall(),/30 mph this 3 ft ditch is not a fall/);
 });
 
 test("bumper spikes are not rolled against the far wall",async()=>{
