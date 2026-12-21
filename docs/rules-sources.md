@@ -42,9 +42,101 @@ Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
 non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
 (`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
-Foundry scene-region adapters, gameplay command wiring in
-`module/services/gameplay.mjs`, scene/sheet controls and live Foundry v14
-verification remain deferred to subsequent slices under issue #13.
+
+### Scene Region wiring, December 20, 2026
+
+`module/rules/terrain-scene.mjs` converts saved Foundry v14 Region source data
+into rule regions. It reads one shape per Region: an unrotated, top-left-anchored,
+pixel-sized rectangle or an absolute-point polygon. The shape model was checked
+against the installed 14.371 `common/data/data.mjs`. Rotated, anchored,
+grid-based, hole, multi-shape, ellipse and other shapes are reported rather than
+approximated. `terrainEventCandidates` turns contacts into ordered terrain event
+candidates and `terrainEventResolver` settles each one as it is reached;
+`processZones` resolves them with road-field events after vehicle movement
+through `module/services/terrain-regions.mjs` (tests: `tests/terrain-regions.test.mjs`). The
+following are automated from the same Classic pp. 22–24 text:
+
+- Debris (p. 22): every tire takes `1d6 − 3` and the hit is a D1 hazard. A
+  vehicle is hit at most once per phase, recorded as
+  `turnState.terrainDebrisPhase`. Starting on debris does not hit it.
+- Obstacles (p. 23): the same tire damage and a D3 hazard for each obstacle
+  entered.
+- Water (p. 24): a D2 hazard when the vehicle hits water deeper than 1/2 ft.
+- Ditches (p. 24): the crossing hazard by width and speed.
+
+Regions are skipped when their saved elevation range (matching the 14.371
+`RegionDocument._testElevation` bounds) or scene levels exclude the token's
+saved elevation and level.
+
+**Chronological zone resolution.** `processZones` resolves every zone event of
+a move in one path-ordered loop. Events are terrain Region entries, re-entries
+included, rubble or fixed-obstacle touches, and contacts with the system's
+Drawing road fields (mines, spikes, oil, smoke, paint).
+
+- **Positions:** each event has an exact entry position, a fractional index into
+  the 0.05 in sampled path (`sampleMovementPath`). Terrain entries and
+  re-entries come from `detectTerrainRegions`' earliest-contact search
+  (`entryPoints`). Road-field contacts come from `firstContact`, which scans
+  between samples and bisects to the boundary. Neither is rounded to a sample.
+- **Ordering:** events resolve strictly by position, one at a time. Terrain
+  state changes only when the loop reaches an event: debris counts once per
+  phase from the first debris hit actually resolved, so debris beyond a stop
+  neither suppresses earlier events nor is dropped from the report.
+- **Tie rule (confirmed ruling, Sacha, 2026-12-20; recorded on #13):** at the
+  same position, terrain events resolve before road fields. Terrain events
+  then keep scene Region order, and road fields keep scene Drawing order.
+  Positions within 0.004 samples (0.0002 in) of each other count as the same
+  position. That is inside the precision of both contact searches, so a
+  Region and a road field that share an edge always tie. One helper applies
+  it everywhere: ordering events, ordering terrain on its own, and deciding
+  whether a spikes or mine proximity contact comes before a stop. A proximity
+  edge tied with a terrain stop is therefore not reached. This is a settled
+  project ruling, not an open interpretation. Change it only on new source
+  evidence.
+- **Spikes and mines:** direct contact is preferred over a proximity (1/4 in)
+  contact, but only where the vehicle actually gets that far. Terrain stops
+  depend only on geometry, speed and suspension, so the first one is known
+  before anything resolves. A field reached by proximity before it, with its
+  direct contact at or beyond it, is an adjacent contact at its proximity
+  position and resolves in path order like any other event. A loss of control
+  cannot be known in advance. When one cuts off a direct contact, fields
+  already reached by proximity resolve as adjacent contacts just after the
+  event that cost control, in path order, up to the first one that also costs
+  control; the rest are reported and not applied. Moving past a blocker never removes
+  an effect met before it.
+- **Stops:** the move stops being automated at the first event that stops or
+  could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
+  result other than a crossing, or any repeat entry into water or a ditch.
+  Re-entering water or a ditch could drown out the vehicle or drop it into the
+  ditch. Automation also stops once an event costs the vehicle control: a
+  failed or forced control check, or a forced wheel-loss crash. That crash
+  result begins at that point. Every later event, terrain or road field, is
+  reported for the GM and not applied, so mines are not set off and nothing
+  changes. A road field at exactly the stop's position comes after it under
+  the tie policy.
+- **Where effects are read:** each event's effects, including direct hazards,
+  tire damage and the tire-loss hazards that follow, underbody hazards and
+  crash headings, resolve at that event's own entry pose. `applyControl` reads
+  oil at the supplied `at` pose, never the saved final pose. A mine detonates
+  at its entry pose, which is also where its 1 in tire check is measured. The
+  vehicle's selected road conditions are actor settings, not a position, and
+  still apply. Field occupancy is recorded where automation stopped (the
+  terrain stop or the loss-of-control event), or at the end of the move.
+- **Repeat entries:** later entries into an obstacle are reported, and debris
+  stays once per phase. An earlier note about re-entering debris the vehicle
+  started on is withdrawn only when a later debris hit is actually resolved.
+  After a stop, each Region is listed once, and debris that can no longer hit
+  this phase is not listed. A road field the vehicle already
+  occupied is not an event, unless burning oil is due to burn again.
+
+Hazards use the ordinary control workflow, so road conditions still modify them
+(Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
+unstated ditch speed intervals, drowning out, per-turn water deceleration, the
+D3 maneuver cap, rubble blocking and fixed-obstacle collisions are reported
+for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
+the vehicle started on, is reported because it remains an unresolved contract. Surface kinds do not yet change road
+conditions. Region configuration UI, pedestrian terrain effects and live Foundry
+v14 verification remain open under issue #13.
 
 ## Collision geometry and conforming movement helpers
 
@@ -1720,7 +1812,7 @@ explicit center coordinates can select another legal square. Reservations do
 not add free construction space or occupants to other vehicles. Exit placement
 is checked again at completion. Unavailable people/vehicles, missing seats,
 closed doors and new encounters cancel unfinished operations without completing
-the move. Moving exits, opposed boarding and automatic handling of doors on
+the move. Moving exits other than the jump below, opposed boarding and automatic handling of doors on
 additional body facings remain unsupported.
 
 Open doors remain open until closed. For burst/area-effect hits on that side,
@@ -1736,6 +1828,64 @@ models a parked vehicle. Existing prepared vehicles default to running, preservi
 saved behavior rather than inventing an earlier shutdown. An interrupted start
 does not turn the engine on when another encounter begins. With ignition off,
 normal unpowered coasting and braking still apply.
+
+### Jumping from moving vehicles
+
+Rendered Classic p. 45 lets a driver or passenger jump from a moving vehicle.
+The jumper is injured as though struck by a damage-modifier-1 vehicle moving
+10 mph slower, then lands in an adjacent square and may move or fire from the
+next turn. Classic p. 25 also lets occupants jump from a rolling vehicle at any
+time. This profile rolls the shared collision ram dice for the reduced speed
+(reverse speed uses its magnitude; 10 mph or less rolls nothing), clamps a
+negative modified roll at zero and applies the result at once as physical-impact
+injury. Classic p. 46 therefore applies: ordinary and improved body armor do not
+absorb it, while intact impact armor halves it before absorbing it.
+
+Explicit profile choices, because the page does not address them: the jumper
+leaves through the selected left/right side. The jump rule names no door step,
+so it needs no separate door action (the timed door procedure applies to stopped
+vehicles) and leaves the saved door state unchanged; an engaged impact-seat harness
+must be released through the ordinary timed exit; the jump does not use the
+firing action, but it sets the turn's firing/movement marker so the jumper
+neither moves nor fires again until the next turn. The landing square reuses
+the automatic or explicit exit-square placement. The vehicle continues without
+that occupant; an abandoned driver's seat leaves the vehicle driverless under
+the existing controls. Crew-position reservations are retained.
+
+A landing square counts as a square the pedestrian enters (Classic p. 44). After
+the jump or a completed ordinary exit is saved, the landing runs the existing
+on-foot road effects once: spikes roll their entry check, and oil starts a
+fresh consecutive-square count with its footing roll. A jump applies its own
+injury before those checks.
+
+Write order (an implementation safeguard, not a rule): a jump first saves the
+occupant's encounter membership, then places the landing counter, then saves the
+on-foot state. Each write is confirmed by reading it back, because an update can
+resolve without applying. Before the on-foot state is saved, a failure restores
+the counter and leaves the occupant seated, so the jump can be retried; the
+restored counter is read back, and any part not restored is reported for the GM. After it,
+the jump is never repeated, and an injury or landing-effect failure is reported
+for the GM to resolve. A stopped exit uses the same placement, and its on-foot
+write also clears the exit record, so no state exists in which the person is
+outside with the exit still pending. Harness release and landing effects follow
+once. A leftover record for someone already outside is cleared, not replayed.
+Counter pixel positions use the first whole-pixel rounding, away from the
+vehicle first, whose final pixel rect stays inside the scene rectangle (token
+coordinates include scene padding) and clears the vehicle and every neighbouring
+counter; a square with no such rounding is refused, so a landing never overlaps
+the vehicle. The saved counter is checked again. Explicit exit squares sit on the
+quarter-inch grid. Pedestrian steps are relative to the counter, so automatic
+placement may also use a position flush with the door side when a diagonal
+vehicle leaves no clear quarter-inch square inside the door band. If the
+on-foot write fails while the person is still seated, the counter and the seat,
+phase and pedestrian records are restored, and anything not restored is
+reported for the GM.
+
+Classic p. 24 gives off-road jumps a different sideswipe-based figure without
+stating the striking vehicle's damage modifier or which sideswipe case applies.
+That case is not inferred. A jump from a vehicle whose saved surface is open
+country is rejected, and the GM records the adjudicated injury with the existing
+impact-injury control.
 
 ## Pedestrian targets and projectile bursts
 
@@ -2624,6 +2774,27 @@ full turn (five phases). `tests/pedestrian-stairs.test.mjs` covers pure stair
 rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
+
+## Graded Climbing checks
+
+Classic (2014), p. 40, gives everyone Climbing at base level and grades the
+task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll itself is
+the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
+on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
+`climbingTask` in `module/rules/characters.mjs` hold the five grades. The
+existing `skillCheck` command takes an optional `climbingTask`, adds its
+modifier on top of the free additional modifier, the wounded −2 and the
+character's Climbing level, and names the task in the report. A task sent
+with any other skill is refused before rolling. The sheet's skill controls
+offer the grades and send one only with a Climbing check.
+
+Interpretations for confirmation: the building grade is chosen from the
+sheet like the free modifier, so the GM's p. 40 call is applied by whoever
+rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
+duration, height per check or the result of a failed climb, so the check
+reports only success or failure. Moving the counter, timing and any fall
+injury stay with the GM (see "Explicit GM personal-fall amount").
+`tests/climbing-check.test.mjs` drives the command path.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
