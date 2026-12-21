@@ -321,8 +321,33 @@ test("evening-out may not move the counter's centre onto a different road surfac
   const {a,t}=await drifted();
   // The car already overlaps the gravel (from 470 px); its centre would move from 460 to 475.
   terrainRegion("Gravel verge",{x:470,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
-  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/centre onto a different road surface \(Gravel verge\)/);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/centre over a different road surface \(Gravel verge\)/);
   assert.equal(t.x,435);
   // Moving left keeps the centre off the gravel.
   await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});assert.equal(t.x,425);
+});
+
+test("a surface strip the centre would cross refuses evening-out even when both ends are clear of it",async()=>{
+  const {a,t}=await drifted();
+  // The car (435-485 px) already overlaps the strip; its centre would cross it from 460 to 475.
+  terrainRegion("Gravel strip",{x:465,y:0,width:5,height:1000},{terrain:{kind:"gravel"}});
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/centre over a different road surface \(Gravel strip\)/);
+  assert.equal(t.x,435);
+});
+
+test("a redirected counter update is reported for GM review and spends evening-out",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update.bind(t);
+  t.update=async(changes,...rest)=>update({...changes,x:400},...rest);
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/update was changed: it was saved at \(4\.250, 3\.500\), not the checked evened-out position.*spent/);
+  assert.equal(t.x,400);assert.equal(a.system.turnState.evenedOut,phaseKey(saved));
+  t.update=update;
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/already evened out this phase/);
+});
+
+test("an update that also changes the counter's level is reported for GM review",async()=>{
+  const {a,t}=await drifted();
+  const update=t.update.bind(t);
+  t.update=async(changes,...rest)=>{const result=await update(changes,...rest);t.level="upperLevel";return result;};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0}),/on another scene level, not the checked evened-out position/);
 });

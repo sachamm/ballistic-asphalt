@@ -485,9 +485,10 @@ Interpretations for confirmation:
   Ending exactly edge to edge with something (a road field included) is not
   contact, as for movement and terrain elsewhere. Road fields are checked on
   every scene level, as ordinary movement treats them; terrain Regions follow
-  the counter's level. The move also may not take the counter's centre onto a
-  different road surface (the surface Regions under the centre decide it, as
-  for movement), because evening-out settles no road conditions. Walls and
+  the counter's level. The counter's centre also may not pass over or end on a
+  different road surface anywhere along its path (the surface Regions under
+  the centre decide it, as for movement), because evening-out settles no road
+  conditions. Walls and
   scene bounds are checked with the same native endpoint check as ordinary
   movement, and a move they would shorten is refused.
 - **Recording.** A maneuver move allows evening-out only when the counter is
@@ -495,7 +496,9 @@ Interpretations for confirmation:
   effects, so a failure there is reported and the move still completes.
   Evening-out runs every check with no await between them and the counter
   update. A refused update spends nothing. Its use is recorded after the move;
-  if that record fails, the move stands and is reported. No second adjustment
+  if that record fails, the move stands and is reported. If something else
+  changes the update and the counter is saved anywhere but the checked
+  position or level, evening-out is spent and the GM reviews it. No second adjustment
   is possible either way, because the counter has left the maneuver's end
   position.
 
