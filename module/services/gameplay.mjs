@@ -338,52 +338,57 @@ async function processZones(actor,token,path,state) {
     const near=direct&&close&&close.index<direct.index?close:null;
     return {zone,mine,proximity,noop,contact:direct??close,adjacent:!direct&&Boolean(close),near};
   });
-  const events=orderZoneEvents([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.flatMap((field,order)=>!field.contact||field.noop?[]:[{field,index:field.contact.index,order},...(field.near?[{field,index:field.near.index,order,near:true}]:[])])]);
+  fields.forEach((field,order)=>{field.order=order;});
+  const events=orderZoneEvents([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.flatMap(field=>!field.contact||field.noop?[]:[{field,index:field.contact.index,order:field.order},...(field.near?[{field,index:field.near.index,order:field.order,near:true}]:[])])]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false;
   const onLoss=()=>{lostControl=true;},reentryNotes=[];
-  // Spikes or mines reached by proximity whose direct contact is cut off by a
-  // stop resolve as the adjacent contact at their proximity pose.
-  const resolveNear=async()=>{
-    for(const field of fields) {
-      if(!field.nearReached||field.resolved)continue;
-      field.resolved=true;field.contact=field.near;field.adjacent=true;
-      summaries.push(...await resolveRoadField(actor,token,field,state,path,controlAt,onLoss));
-    }
-  };
   // Control is resolved where each event happened: oil at that pose and its heading.
   const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,pose.rotation,{at:pose,onLoss});
   const deps={roll,rollReport,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,pose.rotation,{control:controlAt(pose),onLoss})};
+  const crashKey=()=>JSON.stringify(actor.system.turnState?.crash??null);
+  // Resolves one road field, as a direct contact or (near) as the adjacent
+  // contact at its proximity pose; true when it cost the vehicle control.
+  const runField=async(field,near=false)=>{
+    field.resolved=true;
+    if(near){field.contact=field.near;field.adjacent=true;}
+    lostControl=false;
+    const before=crashKey();
+    summaries.push(...await resolveRoadField(actor,token,field,state,path,controlAt,onLoss));
+    return lostControl||crashKey()!==before;
+  };
+  const loseControlAt=field=>{halted=`loss of control at ${roadNames[field.zone.data.kind]}`;haltedBy=null;stopPose=field.contact.pose;};
+  // Spikes or mines reached by proximity whose direct contact lies beyond a
+  // stop resolve as adjacent contacts, in path order (scene order on ties).
+  // Before a terrain stop they come first and stop at a loss of control; after
+  // a loss of control they were reached before it and still apply.
+  const resolvePending=async(afterLoss=false)=>{
+    const pending=fields.filter(field=>field.nearReached&&!field.resolved).sort((first,second)=>first.near.index-second.near.index||first.order-second.order);
+    for(const field of pending) {
+      if(halted&&!afterLoss)break;
+      if(await runField(field,true)&&!halted)loseControlAt(field);
+    }
+  };
   for(const event of events) {
     if(event.terrain) {
+      // A stopping terrain event first lets pending proximity contacts resolve;
+      // the preview does not change terrain state.
+      if(!halted&&terrain.resolver.next(event.terrain,null,null,{preview:true})?.halts)await resolvePending();
       const resolved=terrain.resolver.next(event.terrain,halted,haltedBy);
       if(!resolved)continue;
       if(halted){summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));continue;}
       lostControl=false;
-      let crashBefore=JSON.stringify(actor.system.turnState?.crash??null);
-      if(resolved.halts) {
-        // Proximity contacts reached before this stop come first.
-        await resolveNear();
-        if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore) {
-          halted=`loss of control at ${roadNames[fields.findLast(field=>field.resolved&&field.near).zone.data.kind]}`;stopPose=resolved.pose;
-          summaries.push(...await resolveTerrainEvent(actor,{...resolved,debrisHit:false,steps:[{type:"note",id:resolved.id,name:resolved.name,kind:resolved.kind,code:"after-stop",after:halted}]},terrain.phase,deps));
-          continue;
-        }
-      }
-      const from=summaries.length;
+      const before=crashKey(),from=summaries.length;
       summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));
       if(resolved.steps.some(step=>step.code==="debris-reentry"))for(let line=from;line<summaries.length;line++)reentryNotes.push(line);
       if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;}
-      else if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolveNear();}
+      else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(true);}
       continue;
     }
-    const field=event.field,name=roadNames[field.zone.data.kind];
+    const field=event.field;
     if(event.near){if(!halted)field.nearReached=true;continue;}
     if(field.resolved)continue;
-    if(halted){field.skipped=true;summaries.push(`${actor.name}, ${name}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);continue;}
-    lostControl=false;field.resolved=true;
-    const crashBefore=JSON.stringify(actor.system.turnState?.crash??null);
-    summaries.push(...await resolveRoadField(actor,token,field,state,path,controlAt,onLoss));
-    if(lostControl||JSON.stringify(actor.system.turnState?.crash??null)!==crashBefore){halted=`loss of control at ${name}`;stopPose=field.contact.pose;await resolveNear();}
+    if(halted){field.skipped=true;summaries.push(`${actor.name}, ${roadNames[field.zone.data.kind]}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);continue;}
+    if(await runField(field)){loseControlAt(field);await resolvePending(true);}
   }
   // A debris hit reached later in the move settles an earlier re-entry question.
   if(terrain.resolver?.debrisTriggered)for(const line of reentryNotes.reverse())summaries.splice(line,1);
@@ -1262,7 +1267,7 @@ async function updateTires(actor,tires,state,heading,{control,onLoss}={}) {
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }
-  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${control?await control(hazard.difficulty):await applyControl(actor,hazard.difficulty,2,state,heading)}`);
+  if(state.active&&state.participants.includes(actor.uuid))for(const hazard of result.hazards)summaries.push(`${actor.name}, ${hazard.corner}: ${control?await control(hazard.difficulty):await applyControl(actor,hazard.difficulty,2,state,heading,{onLoss})}`);
   return summaries;
 }
 

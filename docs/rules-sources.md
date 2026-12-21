@@ -93,10 +93,13 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 - **Spikes and mines:** direct contact is preferred over a proximity (1/4 in)
   contact, but only where the vehicle actually gets that far. If automation
   stops after the proximity contact but before the direct one, the field
-  resolves as an adjacent contact at its proximity pose. For a terrain stop
-  it resolves just before the stopping event. For a loss of control it
-  resolves just after the event that cost control. Moving past a blocker
-  never removes an effect met before it.
+  resolves as an adjacent contact at its proximity pose. Before a terrain
+  stop, such pending fields resolve in path order (scene order on ties) just
+  before the stopping event. If one of them costs control, the rest and the
+  terrain stop are reported and not applied, and the stop is recorded at that
+  field's proximity pose. After a loss of control elsewhere, fields reached by
+  proximity before it resolve just after the event that cost control. Moving
+  past a blocker never removes an effect met before it.
 - **Rubble and fixed obstacles:** the event is at the start of the move when the
   vehicle starts touching one and is still touching it at the first sample.
   If the vehicle starts touching one, leaves it and reaches it again, the

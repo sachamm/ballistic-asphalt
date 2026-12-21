@@ -81,6 +81,7 @@ export function sceneTerrainRegions(sources,scale) {
 // Samples a movement path exactly as detectTerrainRegions and
 // hazards.zoneContact do, so their fractional sample indices line up.
 export function sampleMovementPath(path,step=0.05) {
+  if(!path?.length)return [];
   const samples=[path[0]];
   for(let index=1;index<path.length;index++)samples.push(...sweptPoses(path[index-1],path[index],step).slice(1));
   return samples;
@@ -140,7 +141,8 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
   const noted=new Set();
   return {
     get debrisTriggered(){return debrisTriggered;},
-    next(candidate,halted=null,haltedBy=null) {
+    // With `preview`, returns the same event without changing any state.
+    next(candidate,halted=null,haltedBy=null,{preview=false}={}) {
       const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
       if(halted) {
         // The Region that stopped the vehicle is not listed again.
@@ -148,7 +150,7 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
         // Debris already hit this phase cannot hit again: nothing for the GM to apply.
         if(kind==="debris"&&(debrisTriggeredThisPhase||debrisTriggered))return null;
         if(noted.has(`after:${id}`))return null;
-        noted.add(`after:${id}`);
+        if(!preview)noted.add(`after:${id}`);
         return {id,name,kind,index,pose,afterStop:true,halts:false,debrisHit:false,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]};
       }
       const own=[];let hitsDebris=false;
@@ -178,8 +180,10 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       // One note per Region for repeated re-entries.
       const notes=own.filter(step=>step.type==="note"&&["debris-reentry","obstacle-reentry","reentry"].includes(step.code));
       if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))return null;
-      for(const note of notes)noted.add(`${note.code}:${id}`);
-      if(hitsDebris)debrisTriggered=true;
+      if(!preview) {
+        for(const note of notes)noted.add(`${note.code}:${id}`);
+        if(hitsDebris)debrisTriggered=true;
+      }
       return {id,name,kind,index,pose,afterStop:false,halts:own.some(step=>HALTS.has(step.code)),debrisHit:hitsDebris,steps:own};
     }
   };

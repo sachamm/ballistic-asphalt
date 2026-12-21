@@ -624,6 +624,26 @@ test("spikes reached by proximity before a loss of control apply as an adjacent 
   assert.match(await clear.move(1),/Car, tire spikes: direct contact/);
 });
 
+test("pending proximity contacts before a terrain stop resolve in path order and stop at a loss of control (pre-review)",async()=>{
+  const {car,move}=await moving({speed:100});
+  car.system.handling=-3;
+  car.system.tires.forEach(tire=>{tire.value=3;});
+  // Drawing order is the reverse of path order: the first spikes in scene
+  // order are within 1/4 in after 0.40 in, the second after 0.25 in. The wall
+  // is at 0.45 in, before either direct contact.
+  const later=field("spikes",425,10),earlier=field("spikes",440,10);
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,445,30,10)]);
+  const restore=dice([1]);
+  let report;try{report=await move(1);}finally{restore();}
+  // The earlier spikes strike, destroy the tires and cost control.
+  const [strike,loss,wall,skipped]=order(report,/Car, tire spikes: adjacent contact; trigger 1d6 \[1\] = 1, tire strike/,/unavoidable control loss/,/Car, Wall \(fixed obstacle\): also touched after loss of control at tire spikes; not applied/,/Car, tire spikes: touched after loss of control at tire spikes; not applied/);
+  assert.ok(strike<loss&&loss<wall&&wall<skipped);
+  assert.equal(report.match(/adjacent contact/g).length,1);
+  assert.doesNotMatch(report,/contact with a fixed obstacle/);
+  assert.deepEqual(earlier.flags["ballistic-asphalt"].hazard.checked,[car.uuid]);
+  assert.deepEqual(later.flags["ballistic-asphalt"].hazard.checked,[]);
+});
+
 test("terrain effects are applied only through contact-pose callbacks",async()=>{
   const actor={name:"Car",system:{tires:[{corner:"front-left",value:1,max:9}],turnState:{}},async update(){}};
   const pose={x:1,y:2,rotation:30},calls=[];
