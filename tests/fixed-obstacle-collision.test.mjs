@@ -370,8 +370,9 @@ for(const [label,edit]of outsideEdits)test(`an outside ${label} edit after the R
   await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while the obstacle's remaining DP was saved; nothing more was written\. The collision with Tree .* is recorded as interrupted/);
   assert.equal(car.system.armor.front.value,front);assert.deepEqual(saved.collisionContacts.map(record=>record.status),["applying"]);
 });
-// Vehicle damage owns the vehicle's armor and items; an edit to any other part is caught.
-for(const [label,edit]of outsideEdits.filter(([label])=>!["armor","equipment"].includes(label)))test(`an outside ${label} edit during vehicle damage stops the collision before the control roll`,async()=>{
+// Each damage write may change only the fields it names, so an edit to
+// another face or a new item landing during the write is caught too.
+for(const [label,edit]of outsideEdits)test(`an outside ${label} edit during vehicle damage stops the collision before the control roll`,async()=>{
   const {car,counter,tree,collide}=await setup({dp:40});
   const update=car.update.bind(car);let done=false;
   car.update=async data=>{const result=await update(data);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;edit(car,counter,tree);}return result;};
@@ -438,4 +439,18 @@ for(const [label,change]of [["the grid scale",()=>{scene.grid.size=200;}],["the 
 test("obstacles with the same name and DP get the Region id in their labels",()=>{
   const tree=id=>({id,name:"Tree",shapes:[rect(0,0,10,10)],terrain:{kind:"fixedObstacle",dp:20}});
   assert.deepEqual(fixedObstacleChoices([tree("a1"),tree("b2"),{...tree("c3"),name:"Oak"}]).options.map(option=>option.label),["Tree (20 DP) · a1","Tree (20 DP) · b2","Oak (20 DP)"]);
+});
+
+test("an interrupted collision reports its control hazard, original speed and last completed step",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let done=false;
+  car.update=async data=>{const result=await update(data);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;car.system.armor.left.value-=1;}return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/control hazard D\d+ at 40 mph, final speed \d+ mph; last completed step: (handling was refreshed|the obstacle's remaining DP was saved)\) is recorded as interrupted/);
+});
+
+test("a design edit landing during the armor write is caught",async()=>{
+  const {car,collide}=await setup({dp:40});
+  const update=car.update.bind(car);let done=false;
+  car.update=async data=>{const result=await update(data);if(!done&&Object.keys(data).some(key=>key.startsWith("system.armor"))){done=true;car.system.design.armorType="metal";}return result;};
+  await assert.rejects(collide({type:"head-on",obstacleDm:"1"}),/changed while vehicle damage was applied; nothing more was written/);
 });
