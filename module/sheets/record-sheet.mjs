@@ -4,7 +4,7 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
-import {carriedEntry} from "../services/obstacle-carrying.mjs";
+import {carriedStatus} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
@@ -1298,7 +1298,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
-        ...(document.type==="driver"?(()=>{const tokens=document.getActiveTokens?.(false,true)??[],token=document.token??tokens.find(token=>token.object?.controlled)??tokens[0];return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?obstacleChoices(token):null,recorded:Boolean(carriedEntry(document)),gm:game.user.isGM});})():{}),
+        ...(document.type==="driver"?(()=>{const tokens=document.getActiveTokens?.(false,true)??[],token=document.token??tokens.find(token=>token.object?.controlled)??tokens[0];return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?obstacleChoices(token):null,...carriedStatus(document,{gm:game.user.isGM}),gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],

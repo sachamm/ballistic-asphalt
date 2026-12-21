@@ -2802,15 +2802,21 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   complete at once. A new encounter cancels an unfinished one; until then it
   doesn't block handling between encounters.
 - A pick-up keeps a sanitised copy of the Region in a GM-only world setting
-  (`carriedObstacles`), records only its id and name on the carrier, then
-  deletes the Region. The copy keeps only the name, colour, one supported
-  shape, elevation, levels and the movable-obstacle terrain flag. Behaviors,
-  ownership and other flags are dropped, so a put-down can't recreate
-  anything else, and editing the actor can't supply Region data.
-- A put-down recreates the Region from that copy, clears the carried record,
-  then drops the copy. Each write is read back. A write that throws after it
-  saved counts as saved, and a later failure undoes earlier writes only as far
-  as they actually persisted.
+  (`carriedObstacles`), keyed by a record id and naming the carrier's UUID.
+  It mirrors only that id and the name on the carrier, then deletes the
+  Region. The copy keeps only the name, display settings, one supported shape,
+  elevation, levels and the movable-obstacle terrain flag, so editing the
+  actor can't supply Region data. A Region with behaviors or other flags is
+  refused rather than stripped, so nothing is lost.
+- The stored copy, not the actor's record, decides what a character carries:
+  clearing the actor's record doesn't allow a second pick-up. The GM can also
+  reach a copy through the actor's mirrored id, to set down an obstacle whose
+  unlinked counter was recreated with a new UUID.
+- A put-down recreates the Region from that copy, consumes the copy, then
+  clears the carrier's record. Each write is read back, and a write that
+  throws after it saved counts as saved. If the copy can't be consumed, the
+  placed Region is removed again. If only the carrier's record fails to clear,
+  the put-down stands and the next put-down finishes clearing it.
 - Pixel sizes are converted between scenes with different pixels-per-inch
   scales, so the obstacle keeps its tabletop size.
 - One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:

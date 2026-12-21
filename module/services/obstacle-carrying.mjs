@@ -5,7 +5,7 @@
 // the carrier's square. Commands run on the GM client. Each write is read
 // back, and when a later write fails the earlier ones are undone only as far
 // as they actually persisted.
-import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,obstacleCarryable,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -24,19 +24,37 @@ async function confirmedUpdate(document,changes,saved,label) {
   throw failure??new Error(`${label} was not saved`);
 }
 
-// The GM-only record of carried obstacles, keyed by carrier actor UUID.
+// The GM-only record of carried obstacles, keyed by record id. Each entry
+// names its carrier's UUID. The store, not the owner-editable actor field, is
+// the authority on what a character carries; the actor field mirrors it for
+// display and the movement and weapon limits.
 const carriedStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
-export const carriedEntry=actor=>{
-  const entry=carriedStore()[actor.uuid];
-  return entry&&entry.id===actor.system.carriedObstacle?.id?entry:null;
-};
-async function writeCarried(actor,entry) {
+// The carrier's entry. The GM also reaches an entry through the actor's
+// mirrored id, so an unlinked counter recreated with a new UUID can still be
+// set down.
+export function carriedEntry(actor,{gm=false}={}) {
+  const store=carriedStore(),own=Object.values(store).find(entry=>entry?.carrier===actor.uuid);
+  if(own)return own;
+  const marked=store[actor.system.carriedObstacle?.id];
+  return gm&&marked?marked:null;
+}
+// The actor's system data with the carried record taken from the store.
+const authoritative=(actor,entry)=>entry?{...actor.system,carriedObstacle:{id:entry.id,name:entry.name}}:actor.system;
+async function writeCarried(id,entry) {
   const store=carriedStore();
-  if(entry)store[actor.uuid]=entry;else delete store[actor.uuid];
+  if(entry)store[id]=entry;else delete store[id];
   let failure;
   try{await game.settings.set(ID,CARRIED_OBSTACLES,store);}catch(error){failure=error;}
-  if(JSON.stringify(carriedStore()[actor.uuid]??null)!==JSON.stringify(entry??null))throw failure??new Error("The GM's carried-obstacle record was not saved");
+  if(JSON.stringify(carriedStore()[id]??null)!==JSON.stringify(entry??null))throw failure??new Error("The GM's carried-obstacle record was not saved");
 }
+// What the sheet needs: the carrier's store entry, and whether a put-down of
+// the mirrored id already placed its Region (the service then just clears it).
+export function carriedStatus(actor,{gm=false}={}) {
+  const entry=carriedEntry(actor,{gm});
+  return {entry,placed:!entry&&Boolean(actor.system.carriedObstacle?.id)&&placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0};
+}
+// Regions a put-down of this record created, on any scene.
+const placedRegions=(id,scenes)=>scenes.flatMap(scene=>scene?.regions?.filter?.(region=>region.toObject(true).flags?.[ID]?.placedFrom===id)??[]);
 
 // Movable obstacle Regions whose interior overlaps the token's square or an
 // adjacent square, on the token's own scene, elevation and level.
@@ -56,6 +74,8 @@ function reachableRegion(token,regionId,tokenPose) {
   // it must sanitise and, placed on the carrier's square, be in reach.
   const shape=tokenPose(token);
   try{
+    const loss=carriedRegionLoss(source);
+    if(loss)throw new Error(loss);
     const data=obstacleRegionData(source);
     if(!obstacleInReach(shape.pose,placedOutline(shapesCenteredAt(data.shapes,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale}),shape.scale)))throw new Error("it could not be put down within reach");
   }catch(error){throw new Error(`This obstacle can't be carried: ${error.message.replace(/\.$/,"")}.`);}
@@ -67,20 +87,22 @@ const carriedSaved=record=>document=>JSON.stringify(document.system.carriedObsta
 
 // Stores the sanitised Region, records it on the carrier, then removes it.
 async function completePickUp(actor,token,region,tokenPose) {
+  if(carriedEntry(actor))throw new Error("This character is already carrying an obstacle.");
   const data=obstacleRegionData(region.toObject(true)),position=token.toObject(true);
-  const record={id:`${token.parent.id}.${region.id}`,name:data.name};
-  const entry={...record,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
-  await writeCarried(actor,entry);
-  // A saved sprint or crawl would otherwise carry into the next encounter.
-  const pace=["sprint","crawl"].includes(actor.system.pedestrian?.pace)?{"system.pedestrian.pace":"stationary"}:{};
-  // Clear a finished or stale obstacle operation in the same write.
-  const pending=actor.system.personalOperation?.kind==="obstacleCarry";
+  const record={id:`${token.parent.id}.${region.id}.${foundry.utils.randomID()}`,name:data.name};
+  const entry={...record,carrier:actor.uuid,region:data,from:{scene:token.parent.id,region:region.id,elevation:position.elevation??0,level:position.level??null,scale:tokenPose(token).scale}};
+  await writeCarried(record.id,entry);
   const undoStore=async error=>{
-    try{await writeCarried(actor,null);}catch{/* A stale entry is ignored: its id no longer matches the actor. */}
+    try{await writeCarried(record.id,null);}
+    catch(restore){throw new Error(`${error.message.replace(/\.$/,"")}; ${restore.message.replace(/ was not saved$/," was not cleared")}, so the GM must clear it`);}
     throw error;
   };
-  // Only the carried record decides success; a leftover operation is cleared
-  // by the phase that finishes it, or at the next encounter's start.
+  // A saved sprint or crawl would otherwise carry into the next encounter.
+  const pace=["sprint","crawl"].includes(actor.system.pedestrian?.pace)?{"system.pedestrian.pace":"stationary"}:{};
+  // Clear a finished or stale obstacle operation in the same write. Only the
+  // carried record decides success; a leftover operation is cleared by the
+  // phase that finishes it, or when the next encounter starts.
+  const pending=actor.system.personalOperation?.kind==="obstacleCarry";
   try{await confirmedUpdate(actor,{"system.carriedObstacle":replace(record),...pace,...(pending?{"system.personalOperation":replace({})}:{})},carriedSaved(record),"The carried obstacle");}
   catch(error){return undoStore(error);}
   let failure;
@@ -88,7 +110,7 @@ async function completePickUp(actor,token,region,tokenPose) {
   if(token.parent.regions?.get(region.id)) {
     const error=failure??new Error("The obstacle Region was not removed");
     try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({})},carriedSaved({}),"The carried obstacle");}
-    catch(restore){throw new Error(`${error.message}; ${restore.message.replace(/ was not saved$/," was not cleared")}, so the GM must clear it`);}
+    catch{/* The store decides; the mirrored id alone carries nothing. */}
     return undoStore(error);
   }
   return `${actor.name}: picked up ${record.name}. While carrying it, the character moves one square per turn and can't use weapons.`;
@@ -115,41 +137,44 @@ export function placedObstacleData(entry,token,center,scale) {
 
 const MISSING_RECORD=NO_CARRIED_RECORD.replace(/\.$/,"");
 
-// Recreates the carried Region on the carrier's square, clears the carried
-// record and any pending obstacle operation, then drops the GM's copy. The
-// placed Region must be within the carrier's reach on its own floor and level.
-async function completePutDown(actor,token,tokenPose) {
-  const entry=carriedEntry(actor);
+// Recreates the carried Region on the carrier's square, then consumes the
+// GM's copy, then clears the carrier's mirrored record and any pending
+// obstacle operation. The placed Region must be within the carrier's reach on
+// its own floor and level. Consuming the copy is what completes the transfer,
+// so a later failure can't leave a copy that would place a second Region.
+async function completePutDown(actor,token,tokenPose,entry) {
   if(!entry)throw new Error(MISSING_RECORD);
   const scene=token.parent,shape=tokenPose(token);
   const data=placedObstacleData(entry,token,{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},shape.scale);
   data.flags[ID].placedFrom=entry.id;
-  const placed=()=>scene.regions?.filter?.(region=>region.toObject(true).flags?.[ID]?.placedFrom===entry.id)??[];
-  const remove=async ids=>{try{if(ids.length)await scene.deleteEmbeddedDocuments("Region",ids);}catch{/* Checked below. */}};
-  const before=new Set(placed().map(region=>region.id));
+  const remove=async ids=>{try{if(ids.length)await scene.deleteEmbeddedDocuments("Region",ids);}catch{/* Checked by the caller. */}};
+  const before=new Set(placedRegions(entry.id,[scene]).map(region=>region.id));
   let failure,created;
   try{created=await scene.createEmbeddedDocuments("Region",[data]);}catch(error){failure=error;}
-  // Find what was actually created, even if the call threw afterwards.
-  const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placed().map(region=>region.id).filter(id=>!before.has(id))])];
+  // Find what was actually created, even if the call threw after saving.
+  const ids=[...new Set([...(created??[]).map(region=>region?.id).filter(Boolean),...placedRegions(entry.id,[scene]).map(region=>region.id).filter(id=>!before.has(id))])];
   const id=ids[0],document=id&&scene.regions?.get(id);
-  if(failure||ids.length!==1||!document||document.toObject(true).flags?.[ID]?.terrain?.kind!=="obstacle"||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
+  if(ids.length!==1||!document||document.toObject(true).flags?.[ID]?.terrain?.kind!=="obstacle"||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id)) {
     await remove(ids);
     const error=failure??new Error("The obstacle Region was not placed on the carrier's square");
     if(ids.some(candidate=>scene.regions?.get(candidate)))throw new Error(`${error.message.replace(/\.$/,"")}, and the misplaced copy was not removed, so the GM must remove it`);
     throw error;
   }
-  const pending=actor.system.personalOperation?.kind==="obstacleCarry";
-  try{
-    await confirmedUpdate(actor,{"system.carriedObstacle":replace({}),...(pending?{"system.personalOperation":replace({})}:{})},carriedSaved({}),"The carried obstacle");
-  }catch(error){
-    // The carrier still holds it: remove the placed copy so only one remains.
+  try{await writeCarried(entry.id,null);}
+  catch(error){
     await remove([id]);
     if(scene.regions?.get(id))throw new Error(`${error.message}; the placed obstacle Region was not removed, so the GM must remove one copy`);
     throw error;
   }
-  // The carrier is clear; a stale GM copy left by a failed write is ignored.
-  try{await writeCarried(actor,null);}catch{/* See above. */}
-  return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.`;
+  return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor)}`;
+}
+
+// Clears the mirrored record and any pending obstacle operation; returns a
+// note when that write didn't save (the store already says nothing is held).
+async function clearCarrier(actor) {
+  const pending=actor.system.personalOperation?.kind==="obstacleCarry";
+  try{await confirmedUpdate(actor,{"system.carriedObstacle":replace({}),...(pending?{"system.personalOperation":replace({})}:{})},carriedSaved({}),"The carried obstacle");return "";}
+  catch(error){return ` ${error.message.replace(/\.$/,"")}; put it down again to clear the character's record.`;}
 }
 
 export async function obstacleAction(actor,action,payload,state,user,{tokenFor,tokenPose,assertMovementComplete}) {
@@ -158,19 +183,24 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   // The GM may set down an obstacle held by a carrier who can no longer act.
   const gmRelease=kind==="putDown"&&user.isGM&&payload.release===true;
+  const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   if(gmRelease) {
-    if(!carryingObstacle(actor.system))throw new Error("This character is not carrying an obstacle.");
+    if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
     if(controlsAvailable(actor.system)&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act is released by the GM; the carrier puts it down.");
     if(actor.system.onFoot===false)throw new Error("Place this character's counter on foot before setting the obstacle down.");
   } else {
-    const refusal=obstacleHandlingRefusal({system:actor.system,state,participant:state.active&&state.participants.includes(actor.uuid),action:kind});
+    const refusal=obstacleHandlingRefusal({system,state,participant:state.active&&state.participants.includes(actor.uuid),action:kind});
     if(refusal)throw new Error(refusal);
     if(state.active)await assertMovementComplete(state);
   }
   const token=await tokenFor(actor,payload.tokenUuid,user);
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose):null;
-  if(kind==="putDown"&&!carriedEntry(actor))throw new Error(`${MISSING_RECORD}.`);
-  if(!state.active||gmRelease)return kind==="pickUp"?completePickUp(actor,token,region,tokenPose):completePutDown(actor,token,tokenPose);
+  if(kind==="putDown"&&!entry) {
+    // A put-down whose last write failed left only the mirrored id: finish it.
+    if(placedRegions(actor.system.carriedObstacle?.id,game.scenes?.contents??[token.parent]).length)return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor)}`;
+    throw new Error(`${MISSING_RECORD}.`);
+  }
+  if(!state.active||gmRelease)return kind==="pickUp"?completePickUp(actor,token,region,tokenPose):completePutDown(actor,token,tokenPose,entry);
   const operation={kind:"obstacleCarry",action:kind,owner:actor.uuid,encounter:state.id,scene:token.parent.id,token:token.id,region:region?.id??"",at:phaseStamp(state)+OBSTACLE_HANDLING_PHASES};
   await confirmedUpdate(actor,{"system.personalOperation":replace(operation),"system.pedestrian.pace":"stationary"},document=>JSON.stringify(document.system.personalOperation??{})===JSON.stringify(operation),"The obstacle action");
   return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;
@@ -185,16 +215,18 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     if(reset||operation.encounter!==state.id)throw new Error("unfinished obstacle handling cleared for a new encounter");
     if(!controlsAvailable(actor.system)||actor.system.onFoot===false)throw new Error("the character can no longer act");
     if(actor.system.pedestrian?.prone)throw new Error("the character is prone");
+    if(!state.participants?.includes(actor.uuid))throw new Error("the character is no longer in the encounter");
     // Read the operation's own scene: the active tokens cover only the viewed one.
     const token=globalThis.game?.scenes?.get?.(operation.scene)?.tokens?.get(operation.token)??actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);
     if(token&&token.actor?.uuid!==actor.uuid)throw new Error("the character's counter is no longer on that scene");
     if(!token)throw new Error("the character's counter is no longer on that scene");
     if(operation.action==="pickUp") {
-      if(carryingObstacle(actor.system))throw new Error("the character is already carrying an obstacle");
+      if(carryingObstacle(actor.system)||carriedEntry(actor))throw new Error("the character is already carrying an obstacle");
       report=await completePickUp(actor,token,reachableRegion(token,operation.region,tokenPose),tokenPose);
     } else {
-      if(!carryingObstacle(actor.system))throw new Error("the character is no longer carrying an obstacle");
-      report=await completePutDown(actor,token,tokenPose);
+      const entry=carriedEntry(actor);
+      if(!entry)throw new Error("the character is no longer carrying an obstacle");
+      report=await completePutDown(actor,token,tokenPose,entry);
     }
   }catch(error){report=`${actor.name}: obstacle ${operation.action==="pickUp"?"pick-up":"put-down"} cancelled; ${error.message.replace(/\.$/,"")}.`;}
   if(actor.system.personalOperation?.kind)await confirmedUpdate(actor,{"system.personalOperation":replace({})},document=>!document.system.personalOperation?.kind,"The finished obstacle action");

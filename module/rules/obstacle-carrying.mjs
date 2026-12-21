@@ -103,9 +103,10 @@ export const placedOutline=(shapes,scale)=>shapeOutline(shapes[0]).map(point=>({
 
 const bound=value=>value===null||value===undefined?null:finite(value,"Region elevation");
 // The only Region data a carried obstacle keeps and a put-down recreates:
-// name, colour, one supported terrain shape, elevation, levels and the
-// movable-obstacle terrain flag. Behaviors, other flags and any other keys
-// are dropped, so a put-down never recreates anything but a plain obstacle.
+// name, display settings, one supported terrain shape, elevation, levels and
+// the movable-obstacle terrain flag. Anything else is dropped, so a put-down
+// never recreates more than a plain obstacle; carriedRegionLoss refuses a
+// pick-up that would drop behaviors or other flags.
 export function obstacleRegionData(source) {
   if(!source||typeof source!=="object")throw new RangeError("The carried obstacle record is missing.");
   const terrain=source.flags?.["ballistic-asphalt"]?.terrain;
@@ -120,9 +121,22 @@ export function obstacleRegionData(source) {
   interiorPoint(shapeOutline(clean));
   const data={name:typeof source.name==="string"&&source.name.trim()?source.name.slice(0,120):"Obstacle",shapes:[clean],flags:{"ballistic-asphalt":{terrain:terrainRegionData(terrain)}}};
   if(typeof source.color==="string"&&/^#[0-9a-f]{6}$/i.test(source.color))data.color=source.color;
+  if(Number.isInteger(source.visibility)&&source.visibility>=0&&source.visibility<=2)data.visibility=source.visibility;
+  if(["coverage","shapes"].includes(source.highlightMode))data.highlightMode=source.highlightMode;
+  for(const key of ["displayMeasurements","locked"])if(typeof source[key]==="boolean")data[key]=source[key];
   if(source.elevation&&typeof source.elevation==="object")data.elevation={bottom:bound(source.elevation.bottom),top:bound(source.elevation.top),topInclusive:source.elevation.topInclusive===true};
   if(Array.isArray(source.levels))data.levels=source.levels.filter(level=>typeof level==="string").slice(0,64);
   return data;
+}
+
+// Why a Region can't be carried without losing data the put-down won't
+// recreate, or null.
+export function carriedRegionLoss(source) {
+  const behaviors=source?.behaviors;
+  if(Array.isArray(behaviors)?behaviors.length:behaviors&&Object.keys(behaviors).length)return "it has Region behaviors, which would be lost";
+  const flags=source?.flags??{},own=flags["ballistic-asphalt"]??{};
+  if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom"].includes(key)))return "it has other flags, which would be lost";
+  return null;
 }
 
 // Classic p. 23: a carrier moves at most one quarter-inch square per turn,

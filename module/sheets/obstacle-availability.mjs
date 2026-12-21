@@ -9,15 +9,17 @@ export const NO_OBSTACLE_CHOSEN="Choose an obstacle Region on this character's s
 
 // View-only context for the Movable obstacles controls. `choices` lists the
 // movable obstacles within reach of the character's counter ([] when none),
-// or is null when the character has no counter. `recorded` says whether the
-// GM's copy of the carried obstacle exists. The commands stay enabled:
+// or is null when the character has no counter. `entry` is the GM's stored
+// copy of what the character carries (the authority over the actor's own
+// record) and `placed` says a put-down already placed it. The commands stay
+// enabled:
 // the service checks everything again when one is sent.
-export function obstacleCarryContext({sheetId,person,state,choices,recorded=true,gm=false}) {
-  const system=person.system,carrying=carryingObstacle(system);
+export function obstacleCarryContext({sheetId,person,state,choices,entry=null,placed=false,gm=false}) {
+  const system=entry?{...person.system,carriedObstacle:{id:entry.id,name:entry.name}}:person.system,carrying=carryingObstacle(system);
   if(system.onFoot===false&&!carrying)return {obstacleCarry:null};
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
   const pick=obstacleHandlingRefusal({system,state,participant,action:"pickUp"})??(choices===null?NO_OBSTACLE_TOKEN:choices.length?"":NO_OBSTACLE_CHOSEN);
-  const drop=obstacleHandlingRefusal({system,state,participant,action:"putDown"})??(choices===null?NO_OBSTACLE_TOKEN:recorded?"":NO_CARRIED_RECORD);
+  const drop=obstacleHandlingRefusal({system,state,participant,action:"putDown"})??(choices===null?NO_OBSTACLE_TOKEN:entry||placed?"":NO_CARRIED_RECORD);
   return {obstacleCarry:{
     carrying:carrying?system.carriedObstacle.name||"an obstacle":"",
     weaponRefusal:CARRYING_WEAPON_REFUSAL,
