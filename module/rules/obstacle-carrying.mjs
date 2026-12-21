@@ -120,13 +120,14 @@ export function shapesCenteredAt(shapes,center,factor=1) {
   return [{type:"polygon",points:points.flatMap(point=>[point.x,point.y]),gridBased:false,hole:false}];
 }
 
-// Whether persisted Region shapes are the expected ones, compared field by
-// field rather than as text: coordinates and sizes within a pixel tolerance,
-// other numbers (anchors, rotation) exactly, extra native
+// Whether persisted Region shapes are the expected ones (the canonical form
+// shapesCenteredAt produces), compared field by field rather than as text:
+// the same shape type, point count and order, every coordinate and size
+// within one pixel, other numbers (anchors, rotation) exactly, extra native
 // fields only at an inert default, and an expected inert field that is
-// missing is accepted. With `anyPosition` the shapes may be moved as a whole
-// (size, outline and settings must still match), and the tolerance covers the
-// independent rounding of both placements.
+// missing is accepted. A polygon's bounding box must also match to a pixel.
+// With `anyPosition` the shapes may be moved as a whole: one translation,
+// taken from the first point, must bring every point within that pixel.
 const inertShapeValue=value=>value==null||value===false||value===0||value==="";
 const shapeOrigin=shape=>shape.type==="rectangle"?{x:shape.x,y:shape.y}:{x:shape.points?.[0],y:shape.points?.[1]};
 const extent=points=>{const xs=points.filter((_,index)=>index%2===0),ys=points.filter((_,index)=>index%2===1);return {width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)};};
@@ -137,9 +138,7 @@ function sameExtent(have,want) {
 }
 export function shapesEquivalent(actual,expected,{anyPosition=false}={}) {
   if(!Array.isArray(actual)||!Array.isArray(expected)||actual.length!==expected.length)return false;
-  // Translating the origin adds rounding to coordinates only, not to sizes.
-  const within=tolerance=>(have,want)=>typeof have==="number"&&Number.isFinite(have)&&Math.abs(have-want)<=tolerance;
-  const near=within(anyPosition?2:1),size=within(1);
+  const near=(have,want)=>typeof have==="number"&&Number.isFinite(have)&&Math.abs(have-want)<=1,size=near;
   return expected.every((want,index)=>{
     const have=actual[index];
     if(!have||typeof have!=="object"||have.type!==want.type)return false;
@@ -318,7 +317,8 @@ const KEPT_KEYS=new Set(["name","color","visibility","highlightMode","displayMea
 const INERT_KEYS={
   _id:()=>true,_stats:()=>true,sort:()=>true,
   behaviors:value=>value==null||(Array.isArray(value)?value.length===0:Object.keys(value).length===0),
-  attachment:value=>value==null||value.token==null,
+  // Only an empty token attachment is inert; any other field would be lost.
+  attachment:value=>value==null||(typeof value==="object"&&Object.keys(value).every(key=>key==="token")&&value.token==null),
   _shapeConstraints:value=>value==null
 };
 const LOSS={behaviors:"Region behaviors",attachment:"a token attachment",_shapeConstraints:"shape constraints"};
