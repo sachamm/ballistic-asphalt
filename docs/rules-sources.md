@@ -1824,15 +1824,15 @@ plain inputs the hit reads (the struck and opposite faces, door, items, crew
 gear, turn) and every die rolled for it (door, layer selections,
 location, interception dice). A record is valid only if it equals exactly the
 plan recomputed from those inputs and dice by the same pure function that made
-it (Classic pp. 41, 48–49): each face's armor, the far face, item DP and rocket
-loss, crew injuries, and the fire effect with its modifier, expiry and hit key. Its steps must fit its status: none
-while planned, only the item write while applied, any once written. The vehicle is read before any roll, and a change made while the
+it (Classic pp. 41, 48–49): each face's armor, the far face, crew injuries,
+and the fire effect with its modifier, expiry and hit key; steps need a written
+record. Item damage is not recorded: it is written, as before, once the armor
+reads back, and the record is marked written only after it, so a failed item
+write leaves the hit held for the GM. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
-to the same component is kept. A record is marked applied once its armor and
-fire writes read back (when item writes follow), and written once every write
-does. A write that throws is read back at once, so one that saved anyway is
+to the same component is kept. A write that throws is read back at once, so one that saved anyway is
 confirmed in the same run. On retry, a change found already saved (even partly)
 whose write was never confirmed stops for the GM, since it may be this hit's or
 another write's: the GM restores the value before the hit and advances again,
@@ -1843,9 +1843,8 @@ hit on bare armor, is confirmed by its record. Only a GM encounter record's
 written mark ends these checks; an actor flag's never does. While one hit's
 write on an actor is unconfirmed, a new hit on it waits. If another write
 changes the vehicle (armor, items and their identities, doors,
-crew, or the people aboard and their protective gear) while the plan saves, or a recorded item is gone, the plan is withdrawn
-before any write and the retry recomputes the hit. If that withdrawal (or an
-item write's issue mark withdrawal) cannot be saved, the hit is held by a GM
+crew, or the people aboard and their protective gear) while the plan saves, the plan is withdrawn
+before any write and the retry recomputes the hit. If that withdrawal cannot be saved, the hit is held by a GM
 note saved with a hold record; once the GM has undone any part applied and
 acknowledged it, the hit's records are cleared and it applies in full. A hold
 (this one or an upgrade hold) is released only by the GM's recorded
@@ -1859,13 +1858,8 @@ stops for the GM to discard it; so does a failed participant or target lookup
 (the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
-malformed, so damage that may be applied is never computed again. An item write is marked issued before it is sent: an
-item already at this hit's result before then was set by another write, and
-the GM reconciles it, as for one found so before the item write was confirmed. Items are checked again after that mark saves and after
-each armor write (still where it was struck; a turret weapon must still be one, with the same rocket
-pod), so a change made meanwhile (or a weapon removed) is kept and stops the
-hit. An applied or written record is recomputed from its own inputs, not the
-vehicle, so a remounted or removed item does not block it. A malformed record, or one whose after values
+malformed, so damage that may be applied is never computed again. A written record is recomputed from its own inputs, not the
+vehicle. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, injuries) are marked started, then done; a retry runs

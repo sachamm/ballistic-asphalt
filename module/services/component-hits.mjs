@@ -314,28 +314,8 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
   await writeSteps(state,actor,key,[...stepsOf(state,actor,key),`done:${step}`],`${step} done`);
   return {status:"ran",value};
 }
-// A write marked issued before it is sent (start) and done once confirmed:
-// a value already at its recorded result with no write issued was set by
-// another write, not this hit.
+// Whether this hit's step is marked (start, or done).
 export const stepIssued=(state,actor,key,step,mark="start")=>stepsOf(state,actor,key).includes(`${mark}:${step}`);
-async function issueStep(state,actor,key,step) {
-  const steps=stepsOf(state,actor,key);
-  if(!steps.includes(`start:${step}`))await writeSteps(state,actor,key,[...steps,`start:${step}`],`${step} issued`);
-}
-// Withdraws an issue mark when the write was refused before it was sent; if
-// that save fails, the error says so and the GM reconciles the step.
-export async function issuedWrite(state,actor,key,step,check) {
-  await issueStep(state,actor,key,step);
-  try{return check();}
-  catch(error) {
-    await withdrawOrHold(state,actor,key,()=>writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} not sent`),`issue mark for ${stepLabel(step)}`,error);
-    throw error;
-  }
-}
-export async function finishStep(state,actor,key,step) {
-  const steps=stepsOf(state,actor,key);
-  if(!steps.includes(`done:${step}`))await writeSteps(state,actor,key,[...steps,`done:${step}`],`${step} done`);
-}
 export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
 const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slice(7))?.name??"a crew member"}'s injury`:step==="hazard"?"the damage hazard":step==="tireCrash"?"the wheel-loss crash":step.startsWith("tireHazard:")?"a tire-loss hazard":step==="items"?"the item damage write":step;
 // Takes a settled hit's records out of the state, turning each step left
@@ -366,18 +346,3 @@ async function saveNoteForGM(state,id,text,hit=null) {
 }
 // The GM's unacknowledged reconciliation notes, for each phase-advance report.
 export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);
-
-// Where an item sits (type, kind, location, sidecar): one moved is reconfigured.
-export const placeOf=item=>[item.type,item.system.kind??null,item.system.location??null,Boolean(item.system.onSidecar)].join(":");
-// Any keyed armor hit's item records: as for a turret hit, but any installed
-// item, still where it was struck.
-// live=false checks the records' shape only (a completed record's items may
-// since have been removed or remounted).
-export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
-  // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
-  if(!plain(entry)||!isText(entry.id)||(entry.mount!==undefined&&!isText(entry.mount)))return false;
-  const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
-  const fields=pod?["durability","rockets"]:["durability"];
-  if(present&&!item)return false;
-  return (!item||((turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===pod&&(entry.at===undefined||placeOf(item)===entry.at)))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
-});

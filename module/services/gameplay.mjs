@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -770,7 +770,7 @@ const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"un
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
-  const component=item=>{items[item.id]={type:item.type,mount:item.system.mount??null,pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,at:placeOf(item)};return {id:`item:${item.id}`,value:item.system.durability.value};};
+  const component=item=>{items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0};return {id:`item:${item.id}`,value:item.system.durability.value};};
   const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount).map(component);
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]={kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null)};return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))};});
@@ -804,7 +804,7 @@ function vehicleHitPlan(inputs,hit,rolls,key=null) {
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
   const items=[],crew=[];
-  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,...(info?.type==="weapon"?{mount:info.mount}:{}),...(info?{at:info.at}:{}),from,to:{durability:value,...rockets}};};
+  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,from,to:{durability:value,...rockets}};};
   for(const change of result.changes) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
     if(kind==="item"){const entry=record(id,[...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);entry.to.durability=change.value;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-change.value));items.push(entry);}
@@ -813,7 +813,7 @@ function vehicleHitPlan(inputs,hit,rolls,key=null) {
   const fire=hit.fireModifier&&(!inputs.armorType.toLowerCase().includes("fireproof")||armor.remaining>0)?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0),...(key?{hit:key}:{})}:null;
   const faceRecord=face=>({plastic:inputs.faces[face].plastic,metal:inputs.faces[face].metal}),farRecord=far&&{side:opposite,from:faceRecord(opposite),to:{plastic:far.plastic,metal:far.metal}};
   return {exposure,armor,result,opposite,fire,items,crew,far:farRecord,
-    record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},items,fire,far:farRecord,crew}};
+    record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew}};
 }
 // A keyed hit's record: its inputs and rolls, and the plan they give.
 const armorMarker=(key,inputs,rolls,hit)=>({key,inputs,rolls,...vehicleHitPlan(inputs,hit,rolls,key).record});
@@ -950,28 +950,18 @@ async function damageVehicle(actor, hit, state, prepared, key) {
   if(fire&&!(markerKey&&fireSaved(actor,fire)))update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),fire];
   const marker=markerKey&&{key:markerKey,inputs,rolls,...plan.record};
   // A keyed hit's record is saved before its writes and marked written once
-  // the armor, fire and item writes all read back (component-hits.mjs). Any
-  // change to what the damage reads, while it is prepared or while the plan
-  // saves, withdraws it, and the retry recomputes the hit; every recorded item
-  // must still be there before the first write.
+  // the armor and fire writes read back and the item writes are made
+  // (component-hits.mjs). Any change to what the damage reads, while it is
+  // prepared or while the plan saves, withdraws it, and the retry recomputes the hit.
   const unchanged=()=>same(hitInputs(actor,hit,state),inputs);
   if(marker&&!unchanged())throw new Error(`${actor.name} changed while this hit's damage was being prepared; nothing was applied, and the retry recomputes the hit.`);
-  if(marker)await planHit(state,actor,markerKey,"armor",marker,()=>unchanged()&&isHitItems(actor,{turret:Boolean(hit.turret),present:true})(itemRecords));
+  if(marker)await planHit(state,actor,markerKey,"armor",marker,unchanged);
   // A keyed write that throws is read back: one that saved anyway is confirmed
   // now, since a retry would hold a saved change it never confirmed.
   await readBackWrite(marker,()=>actor.update(update),()=>confirmArmor(actor,marker,farRecord));
   if(marker)confirmArmor(actor,marker,farRecord);
   if(marker)confirmFire(actor,marker);
-  // The armor and fire writes are recorded as confirmed before any item write.
-  if(marker&&itemRecords.length)await markWritten(state,actor,markerKey,"armor","applied");
-  // A keyed hit checks its items again after the armor write, whose hooks may change them.
-  const turret=Boolean(hit.turret);
-  let itemWrites=marker?markedItemWrites(actor,itemRecords,turret,false):itemRecords.map(record=>itemWrite(record));
-  // Checked again after the issue save, which other writes may overtake; a
-  // write refused then was never sent, so its issue mark is withdrawn.
-  if(marker&&itemWrites.length)itemWrites=await issuedWrite(state,actor,markerKey,"items",()=>markedItemWrites(actor,itemRecords,turret,false));
-  if(itemWrites.length)await readBackWrite(marker,()=>actor.updateEmbeddedDocuments("Item",itemWrites),()=>confirmItemDamage(actor,itemRecords,turret));
-  if(marker){confirmItemDamage(actor,itemRecords,turret);if(itemWrites.length)await finishStep(state,actor,markerKey,"items");await markWritten(state,actor,markerKey,"armor");}
+  await writeItems(state,actor,markerKey,itemRecords,Boolean(marker));
   // Crew injuries follow the recorded armor damage, so a failed armor write
   // never leaves them applied; a keyed hit tracks each one as a step.
   const injuryReports=await injureCrew(actor,hit,state,marker?markerKey:null,crew,inputs);
@@ -988,41 +978,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
 // The fields an item write sets.
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets"};
 const itemWrite=(record,fields=Object.keys(record.to))=>({_id:record.id,...Object.fromEntries(fields.map(field=>[ITEM_PATHS[field],record.to[field]]))});
-const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:item.system.durability.value]));
 const faceArmor=(actor,side)=>({plastic:actor.system.armor[side].value,metal:actor.system.armor[side].metal});
-const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapon damage"]:["a component","components","component damage"];
-// The writes completing each recorded item's missing fields; a removed or
-// conflicting item stops the hit. Before the write is issued, a field already
-// at the recorded result was set by another write, and the GM reconciles it.
-function markedItemWrites(actor,records,turret,issued) {
-  const gone=records.filter(record=>!actor.items.get(record.id)),[one,many]=itemLabel(turret);
-  // An outstanding write goes only to the item as it was struck: still a
-  // turret weapon for a turret hit, on the same mount, with the same rocket-pod configuration.
-  const moved=records.filter(record=>actor.items.get(record.id)&&!isHitItems(actor,{turret})([record]));
-  if(moved.length)throw new Error(`${actor.name}: ${moved.map(record=>actor.items.get(record.id).name).join(", ")} changed (remounted or reconfigured) since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
-  if(gone.length)throw new Error(`${actor.name}: ${gone.length===1?one:many} this hit damaged (${gone.map(record=>record.id).join(", ")}) ${gone.length===1?"is":"are"} no longer installed; nothing more was applied. The hit stays pending for GM review.`);
-  return records.flatMap(record=>{
-    const item=actor.items.get(record.id),saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
-    if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
-    // A value already at its result before this hit's write was confirmed:
-    // another write's, or (once issued) possibly this hit's; the GM decides.
-    if(missing.length<Object.keys(record.to).filter(field=>record.to[field]!==record.from[field]).length)throw issued?unconfirmedChange(`${actor.name}: ${item.name}`):new Error(`${actor.name}: ${item.name} was changed by another write before this hit's damage was written; nothing more was applied. The hit stays pending for GM review.`);
-    return missing.length?[itemWrite(record,missing)]:[];
-  });
-}
-// The shared rule per recorded item: conflicts stop for GM review, and any
-// field still at its value before the hit is reported as not recorded.
-function confirmItemDamage(actor,records,turret=true) {
-  const unsaved=[];
-  for(const record of records) {
-    const item=actor.items.get(record.id);
-    if(!item){unsaved.push(`${turret?"weapon":"item"} ${record.id} is no longer installed`);continue;}
-    const saved=itemValues(item,record),missing=missingFields(saved,record.from,record.to);
-    if(!missing)throw conflictError(`${actor.name}: ${item.name} ${Object.keys(record.to).join("/")}`,saved,record);
-    if(missing.length)unsaved.push(`${item.name} ${missing.join("/")} still ${missing.map(field=>saved[field]).join("/")}, expected ${missing.map(field=>record.to[field]).join("/")}`);
-  }
-  if(unsaved.length)throw new Error(`${actor.name}: ${itemLabel(turret)[2]} not recorded (${unsaved.join("; ")}); the hit stays pending for GM review.`);
-}
 // A keyed armor write's read-back (its face and any far face).
 function confirmArmor(actor,record,far) {
   const unconfirmed=unconfirmedRecord(faceArmor(actor,record.side),record)??farUnconfirmed(actor,far);
@@ -1101,11 +1057,12 @@ async function readBackWrite(keyed,write,confirm) {
   try{await write();}
   catch(error){if(!keyed)throw error;try{confirm();}catch{throw error;}}
 }
-// The steps an armor record's status allows: none while planned; only the
-// item write while applied (which needs items); any once written.
-function stepsFit(record,steps) {
-  const items=steps.filter(step=>step.endsWith(":items"));
-  return (!items.length||record.items.length>0)&&(record.written||(record.applied?items.length===steps.length&&record.items.length>0:!steps.length));
+// Item damage, as on main: written, unrecorded, once the armor is confirmed;
+// a keyed hit's record is marked written after it, so a failed item write
+// leaves the armor unconfirmed and the hit held for the GM.
+async function writeItems(state,actor,key,records,keyed) {
+  if(records.length)await actor.updateEmbeddedDocuments("Item",records.map(record=>itemWrite(record)));
+  if(keyed)await markWritten(state,actor,key,"armor");
 }
 // A pending keyed armor hit: completes missing fields from its marker, never
 // recomputing the damage; null without a marker.
@@ -1115,42 +1072,28 @@ async function resumeArmorHit(actor,hit,state,key) {
   const turret=Boolean(hit.turret);
   const recorded=recordMarker(state,actor,key,"armor",{inputs:plain,rolls:plain},raw=>{try{return same(raw,armorMarker(key,raw.inputs,raw.rolls,hit));}catch{return false;}});
   if(!recorded)return null;
-  if(!stepsFit(recorded,stepsOf(state,actor,key)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  // Only outstanding item writes are checked against the live vehicle (a done
-  // item step stands even if the armor record's own mark was lost).
-  const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
-  const items=recorded.written||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=steps.has("items");
+  // Steps follow a written record.
+  if(!recorded.written&&stepsOf(state,actor,key).length)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // The armor and fire writes were confirmed once the record was marked
-  // applied (or written). Before that, a change already saved holds for the GM.
+  // written. Before that, a change already saved holds for the GM.
   const confirmed={written:recorded.applied};
   const side=recorded.side,missingArmor=recordedMissing(faceArmor(actor,side),recorded,`${actor.name}: ${side} armor`,confirmed);
   const far=recorded.far??null,missingFar=far?recordedMissing(faceArmor(actor,far.side),far,`${actor.name}: ${far.side} armor`,confirmed):[];
   const effects=actor.system.turnState.fireEffects??[],fireMissing=!confirmed.written&&Boolean(recorded.fire)&&!fireSaved(actor,recorded.fire);
-  // Nothing of an unconfirmed plan is saved and no item write was issued: if
+  // Nothing of an unconfirmed plan is saved: if
   // the vehicle changed since the plan was made (a refused plan whose
   // withdrawal was lost), it is withdrawn and the hit recomputed.
   if(!confirmed.written&&!same(hitInputs(actor,hit,state),recorded.inputs)){
     await withdrawPlan(state,actor,key,"armor");
     return null;
   }
-  // The live items are checked only once a stale plan is ruled out, so a
-  // remount between attempts recomputes an untouched plan.
-  if(!isHitItems(actor,{turret})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  // Items are checked before any write and again after the armor write.
-  markedItemWrites(actor,items,turret,issued);
   const armorWrites=(entry,fields)=>fields.map(field=>[`system.armor.${entry.side??side}.${field==="plastic"?"value":"metal"}`,entry.to[field]]);
   if(missingArmor.length||missingFar.length||fireMissing) {
     await readBackWrite(true,()=>actor.update({...Object.fromEntries([...armorWrites({...recorded,side},missingArmor),...(far?armorWrites(far,missingFar):[])]),...(fireMissing?{"system.turnState.fireEffects":[...effects,recorded.fire]}:{})}),()=>confirmArmor(actor,recorded,far));
     confirmArmor(actor,recorded,far);
     confirmFire(actor,recorded);
   }
-  // Confirmed before any item write, even when the armor needed none.
-  if(items.length&&!recorded.applied)await markWritten(state,actor,key,"armor","applied");
-  let writes=markedItemWrites(actor,items,turret,issued);
-  if(writes.length){writes=await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued));await readBackWrite(true,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,items,turret));}
-  // An issued write confirmed in full (even one that lost its acknowledgment) is done.
-  if(items.length){confirmItemDamage(actor,items,turret);if(stepIssued(state,actor,key,"items"))await finishStep(state,actor,key,"items");}
-  if(!recorded.written)await markWritten(state,actor,key,"armor");
+  if(!recorded.written)await writeItems(state,actor,key,vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key).items,true);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   await refreshHandlingEquipment(actor);
   // Steps resume from the record; turret hits injure no one.
