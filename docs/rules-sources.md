@@ -1716,89 +1716,63 @@ unlinked token's light is the one damaged. A pedestrian has no light to target.
 
 Queued hits (a light, a tire, a wheelguard, a turret, or any armor hit) are
 made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a key
-from the encounter id and the count of hits resolved so far, which is saved
-with the queue shift. Before its damage write, the hit saves a progress record
-in the GM-controlled encounter state (`hitProgress`), keyed by the actor's
-UUID, the hit's key and the component, as "planned"; once the write is
-confirmed by read-back the record becomes "written". The record is never kept
-in actor or item flags, which the actor's owner can edit. It names the
-component and records every field the write sets, before the hit and after
-it: the light's DP; the tire's DP and loss flags, HC and any handling change
-(with its tire-loss events); the wheelguard's armor and DP; or the armor
-faces, fire effect, each damaged item's DP and rockets, and each crew member's
-injury with its interception dice. A record naming a non-crew actor, or an
-injury larger than the damage that penetrated, is malformed. The fire effect
-carries the hit's key, so a retry finds it by that id and never mistakes an
-identical effect from an earlier hit for it; it is read back after each write,
-and an effect with that key whose modifier or expiry differs from the record
-stops the hit for GM review.
+from the encounter id and the count of hits resolved so far, saved with the
+queue shift. Before its damage write, the hit saves a progress record in the
+GM-controlled encounter state (`hitProgress`, never owner-editable flags),
+keyed by actor UUID, hit key and component, as "planned"; once read-back
+confirms the write it becomes "written". It records every field the write
+sets, before and after (with tire-loss events, the wheelguard's armor, armor
+faces, fire effect, each damaged item's DP and rockets, and each crew
+injury with its interception dice). An injury larger than what penetrated is
+malformed. The fire effect carries the hit's key, so a retry finds it by that id and never mistakes an identical effect from an earlier hit for it; it is read back after each write, and an effect with that key whose modifier or expiry differs from the record stops the hit for GM review.
 
 A written record's damage is never applied or checked again, so later damage
-to the same component (another hit on the same tire) is kept. For a planned
-record one rule compares saved values with it, after the write and again on
-retry. A value equal to the after value is applied. A value still equal to the
-before value is missing, and the retry writes the recorded value for it, even
-when another field of the same write already saved; the damage is never
-computed again. Any other value, such as a hook's adjustment, stops the hit
-for GM review without overwriting it. Once the GM sets the before or the after
-value, the hit can go on. While one hit's damage write on an actor is
-unconfirmed, a new hit on that actor waits, so hits on one component apply in
-order. If another write changes the values a plan records as "before" (armor,
-fire effects or a damaged item) while the plan saves, the plan is withdrawn and
-nothing is written; the retry recomputes the hit. A tire write sets only the
-struck tire, from its value after any wheelguard interception, leaving the
-others as they stand. A wheelguard's record is found by the hit, so a guard
-removed or moved since still counts its confirmed interception (an unconfirmed
-one goes to the GM) but only on the tire corner it covered, and a guard that moves while its plan saves withdraws
-the plan. An item write is marked
-issued before it is sent: an item already at this hit's result before then was
-set by another write, and the GM reconciles it. The items are checked again
-after that mark saves, including a turret weapon still being a turret weapon
-with the same rocket-pod configuration; a write refused then was never sent,
-so its issue mark is withdrawn. A keyed tire hit saves the struck tire's
-identity before any plan or wheelguard write: its corner, its place among that
-corner's tires and the others' DP. Every attempt finds the tire by it, never by
-index, so a reorder is followed (even one that withdrew a plan), while a change
-at the corner, such as paired tires swapped, stops for GM review. A confirmed
-tire hit settles even if the tire has since been removed. A completed record or
-step (a done item write included) is checked for shape only, so a remounted or
-removed item does not block it; the live vehicle is checked only for writes
-still outstanding. An injury not yet started goes only to a person still
-aboard, checked just before it runs; otherwise it is not applied and a stored
-GM note records it. A light removed after its damage was confirmed lets the hit finish,
-and a hit on a light with nothing left to absorb is recorded as done. Turret weapon values are checked again after each armor write, first or
-retry, so a change made meanwhile (or a weapon removed) is kept and stops the
-hit. A malformed record, one filed under another actor, key or component, or
-one whose after values would raise a value or clear a loss flag, stops the hit
-before any effect.
+to the same component is kept. A planned record is compared with the saved
+values after the write and on retry: a value at the after value is applied, one
+still at the before value is written from the record (never recomputed), and
+any other value stops the hit for GM review without overwriting it. While one
+hit's write on an actor is unconfirmed, a new hit on it waits. If another write
+changes a plan's "before" values (armor, fire effects, items, any tire) while
+the plan saves, the plan is withdrawn and the retry recomputes the hit. A tire
+write sets only the struck tire. A wheelguard's record is found by the hit (or
+copied at the upgrade), so a guard removed or moved since keeps its confirmed
+interception; an unconfirmed one goes to the GM. An item write is marked issued
+before it is sent: an item already at this hit's result before then was set by
+another write, and the GM reconciles it. Items are checked again after that
+mark saves (a turret weapon must still be one, with the same rocket pod); a
+write refused then withdraws its mark. A keyed tire hit saves the struck tire's
+identity before any plan or guard write: its corner, its place among that
+corner's tires and their labels, maximums and (but its own) DP. Every attempt
+finds the tire by it, never by index: a reorder is followed, while any other
+change at the corner (paired tires swapped) stops for GM review. A confirmed
+tire hit settles even if the tire is gone. A completed record or step is
+checked for shape only, so a remounted or removed item does not block it. A
+light removed after its confirmed damage lets the hit finish, and a light hit
+with nothing to absorb is recorded as done. Turret weapon values are checked
+again after each armor write. A malformed record, or one whose after values
+would raise a value or clear a loss flag, stops the hit before any effect.
 
 Each follow-up step (an injury, the damage hazard, a tire loss's crash or
 hazards) is marked started, then done; a retry runs only steps not done, and
-injuries use their recorded interception dice. A damage or tire-loss hazard, or a
-wheel-loss crash, is done only when every value its write set (handling, the
-whole crash, fire penalty) reads back. A step that threw reruns only
-if read-back shows it changed nothing (its new roll replaces one that applied
-nothing); otherwise it is not repeated and the GM reconciles it. The
-write that takes the settled hit out of its queue also stores a reconciliation
-note for each such step in the encounter; every phase-advance report repeats
-it until the GM acknowledges it (an Acknowledge button on a vehicle or driver
-sheet). An open note never blocks play; ending the encounter reports it, and it
-carries into the next encounter until acknowledged. A steps record must name its actor and hit and list each start before its
-done; any other stops the hit before any effect. The records are cleared once
-the hit leaves the queue. Upgrade: in an encounter started before this change
-(without the encounter's `hitRecords` mark), a GM's client saves on load which
-hit is at the queue's head, the only one the earlier version could have left
-interrupted, before any new hit is accepted (if that save did not happen, the
-next encounter command saves it first). The same write copies that hit's
-markers an earlier version saved in its vehicle's or items' flags
-(`componentHit`), or records that there were none; only that copy is used,
-reconciled field by field as that version did, and flags are not read again. A
-marker appearing in the flags later is ignored and noted for the GM. Since an
-owner could edit flags before the upgrade, a hit completed from a copied marker
-also leaves a reconciliation note for the GM. A turret marker carrying crew or a far face is
-malformed. Other hits and new encounters ignore such flags. Sidecar hits, part
-of the cycle path, are not yet covered. Limitations: a direct GM damage command keeps no
-record.
+injuries use their recorded dice. A hazard or crash is done only when every
+value its write set reads back. A step that threw reruns only if read-back
+shows it changed nothing; otherwise it is not repeated. An injury goes only to
+a person still aboard, checked once its start saves; otherwise it is not
+applied, the step is done, and the GM gets a stored note. The write that takes
+a settled hit out of its queue stores a reconciliation note for each step left
+uncertain; every phase-advance report repeats it until the GM acknowledges it
+(an Acknowledge button on a record sheet). Notes never block play; ending
+reports them, and they carry into the next encounter. Upgrade: an encounter
+started before this change (no `hitRecords` mark) saves, on GM load or before
+its next command, through the serialized store, which hit is at the queue's
+head (the only one the earlier version could have left interrupted) and a
+copy of that hit's `componentHit` flag markers on its vehicle and items, or
+that there were none. Only that copy is used, reconciled field by field as that
+version did; a flag marker appearing later is ignored and noted for the GM, and
+a completion from a copied marker also leaves a note. A legacy turret marker
+with crew or a far face, or a tire marker naming another tire, is malformed.
+Sidecar hits, part of the cycle path, are not yet covered. Limitations: a
+direct GM damage command and queued pedestrian injuries keep no record.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.

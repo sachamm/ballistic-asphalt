@@ -31,10 +31,9 @@ function records(state,actor) {
 const STATUSES=["planned","written"];
 
 // This hit's stored marker, else null; `written` once its write was confirmed.
-// `legacy`: the document (the actor or one of its items) whose earlier-version
-// flag marker legacyHitCutoff copied into the encounter for the queue head at
-// the upgrade. Only that copy is used, never as written; flags are not read
-// again, and a flag marker for the hit that appeared since goes to a GM note.
+// `legacy`: the actor or item whose flag marker legacyHitCutoff copied for
+// the queue head at the upgrade; only that copy is used, never as written. A
+// flag marker that appeared since goes to a GM note.
 export function hitMarker(state,actor,key,part,fields,consistent=()=>true,legacy=null) {
   // The hit's steps record is checked too, before any effect.
   stepsOf(state,actor,key);
@@ -96,9 +95,8 @@ export async function markWritten(state,actor,key,part,recorded=null) {
 }
 // For an encounter from before hit records (no hitRecords mark), counts the
 // hits up to the queue head (legacyHitsBefore) and copies the head's flag
-// markers, on its target and the target's items, into the encounter
-// (legacyMarkers; empty when there were none). True when newly set, so the
-// caller saves both in one write before any hit is accepted.
+// markers on its target and items (legacyMarkers, empty when none). True when
+// newly set, for the caller to save in one write before any hit.
 export async function legacyHitCutoff(state) {
   if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
   // The earlier version stopped at the first failing hit, so only the queue

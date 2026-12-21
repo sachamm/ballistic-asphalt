@@ -810,7 +810,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   // never recomputes the damage, and replays the recorded tire-loss events.
   const flag=value=>typeof value==="boolean",record=value=>plain(value)&&Object.keys(value).every(field=>TIRE_FIELDS.includes(field))&&isCount(value.durability)&&flag(value.wheelLost)&&flag(value.missing)&&Number.isSafeInteger(value.handlingClass)&&(!Object.hasOwn(value,"handling")||Number.isSafeInteger(value.handling));
   const recorded=key?hitMarker(state,actor,key,"tire",{tire:isCount,from:record,to:record,amount:isCount,summary:isText,events:isTireEvents},raw=>lowers(raw,["handling"]),actor):null;
-  if(recorded&&(!sameFields(recorded.from,recorded.to)||(!recorded.legacy&&!recorded.written&&!isText(recorded.corner))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if(recorded&&(!sameFields(recorded.from,recorded.to)||(recorded.legacy&&recorded.tire!==hitIndex)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // A keyed hit finds its tire by the identity saved when it struck, never by index.
   let tireIndex=key&&!recorded?.written?await struckTire(state,actor,key,hitIndex,recorded?.legacy):recorded?.tire??hitIndex;
   if(!recorded?.written&&!actor.system.tires[tireIndex])throw new Error(`${actor.name}: tire ${tireIndex+1} is not on the vehicle; nothing was applied. The hit stays pending for GM review.`);
@@ -853,27 +853,29 @@ function tireState(actor,index,marker) {
   return Object.fromEntries(Object.keys(marker.to).map(field=>[field,TIRE_KEYS[field]?(field==="durability"?tire.value:Boolean(tire[field])):actor.system[field]]));
 }
 // A keyed tire hit's target, saved before any plan and kept if one is
-// withdrawn: the tire's corner, its place among that corner's tires and the
-// others' DP. Each attempt finds the tire by it: a reorder is followed; any
-// other change at the corner (a pair swapped) stops for GM review.
+// withdrawn: its corner, place among that corner's tires, and their labels,
+// maximums and (but its own) DP. Each attempt, and the save itself, finds the
+// tire by it: a reorder is followed; another change there stops for GM review.
 async function struckTire(state,actor,key,index,legacy=false) {
-  const target=hitMarker(state,actor,key,"target",{corner:isText,nth:isCount,values:value=>Array.isArray(value)&&value.every(isCount)},raw=>raw.nth<raw.values.length);
+  const target=hitMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText)},raw=>raw.nth<raw.tires.length);
+  const spec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
   const at=corner=>actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]);
   if(!target) {
     // A legacy marker predates targets: its own index and corner check stand.
     const tire=actor.system.tires[index];
     if(!tire||legacy)return index;
     const same=at(tire.corner);
-    await recordHitTarget(state,actor,key,{key,corner:tire.corner,nth:same.indexOf(index),values:same.map(other=>actor.system.tires[other].value)});
-    return index;
+    const nth=same.indexOf(index);
+    await recordHitTarget(state,actor,key,{key,corner:tire.corner,nth,tires:same.map((other,place)=>spec(actor.system.tires[other],place===nth))});
+    return struckTire(state,actor,key,index);
   }
   const same=at(target.corner);
-  if(same.length!==target.values.length||!same.every((other,nth)=>nth===target.nth||actor.system.tires[other].value===target.values[nth]))throw new Error(`${actor.name}: the tires at ${target.corner} changed since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
+  if(same.length!==target.tires.length||!same.every((other,nth)=>spec(actor.system.tires[other],nth===target.nth)===target.tires[nth]))throw new Error(`${actor.name}: the tires at ${target.corner} changed since this hit struck; nothing more was applied. The hit stays pending for GM review.`);
   return same[target.nth];
 }
 function tireMarker(actor,tires,index,result,progress) {
   const fields=tire=>({durability:tire.value,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)});
-  return {...progress,corner:actor.system.tires[index].corner,
+  return {...progress,
     from:{...fields(actor.system.tires[index]),handlingClass:actor.system.handlingClass,...(result.handlingLost?{handling:actor.system.handling}:{})},
     to:{...fields(tires[index]),handlingClass:actor.system.handlingClass+result.classChange,...(result.handlingLost?{handling:-6}:{})}};
 }
@@ -1059,15 +1061,18 @@ async function injureCrew(actor,hit,state,key,crew) {
   const reports=[];
   for(const {id,received,kit,vest} of crew) {
     const person=game.actors.get(id);
-    // An injury not yet started goes only to a person still aboard, checked
-    // just before it runs (first run or resume); otherwise a keyed hit stores
-    // a GM note, so the unapplied injury is never lost.
-    if(!(key&&stepIssued(state,actor,key,`injury:${id}`))&&!(person&&actor.system.crew.some(member=>member.actorId===id))) {
-      const text=`${actor.name}: crew member ${person?.name??id} was no longer aboard when hit ${key??""} would have injured them (${received} damage); the GM applies or waives it`;
-      if(key)await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
-      reports.push(text);continue;
-    }
-    reports.push(await hitStep(state,actor,key,`injury:${id}`,`${person?.name??id}'s injury from this hit`,()=>injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}),[person,actor]));
+    // Checked inside the step, after its start saves: a person no longer
+    // aboard is not injured, and a keyed hit stores a GM note and marks the
+    // step done, so a later attempt never applies it (even if they rejoin).
+    reports.push(await hitStep(state,actor,key,`injury:${id}`,`${person?.name??id}'s injury from this hit`,async()=>{
+      const now=game.actors.get(id);
+      if(!(now&&actor.system.crew.some(member=>member.actorId===id))) {
+        const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them (${received} damage); the GM applies or waives it`;
+        if(key)await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
+        return text;
+      }
+      return injurePerson(now,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")});
+    },[person,actor]));
   }
   return reports.filter(Boolean);
 }
@@ -1082,7 +1087,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   const armor=isValues(["plastic","metal"]),turret=Boolean(hit.turret),face=value=>isText(value)&&Object.hasOwn(actor.system.armor,value);
   const extra=turret?{}:{
     far:value=>value===null||(plain(value)&&Object.keys(value).length===3&&face(value.side)&&armor(value.from)&&armor(value.to)&&lowers(value)),
-    // Each injured person must be this vehicle's crew, injured by at most what penetrated.
+    // No one is injured by more than penetrated (the roster is checked as each injury runs).
     crew:value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>plain(entry)&&isText(entry.id)&&isCount(entry.received)&&[entry.kit,entry.vest].every(die=>die===null||(Number.isSafeInteger(die)&&die>=1&&die<=6)))
   };
   // Only turret hits have legacy flag markers.
@@ -1255,8 +1260,10 @@ async function offroadWear(actor,state) {
 // encounter from before hit records; no flag marker is read until then.
 export async function migrateLegacyHitCutoff() {
   if(!game.user?.isGM)return;
+  // Through the serialized store, against the latest saved state, so it never
+  // overwrites progress saved meanwhile (a command does it on its own snapshot).
   const state=encounter();
-  if(state.active&&await legacyHitCutoff(state))await saveEncounter(state);
+  if(state.active&&state.hitRecords!==true&&state.legacyHitsBefore===undefined)await mutateEncounter(async draft=>{if(draft.active&&draft.id===state.id)await legacyHitCutoff(draft);});
 }
 
 // The GM confirms an interrupted step was reconciled: removes its note (by
