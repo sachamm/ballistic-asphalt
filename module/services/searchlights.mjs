@@ -86,6 +86,8 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   if(actor.system.crew.find(member=>member.actorId===operator.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle equipment.");
   const local=localState(actor,state);
   if(local.firePenalty===null)throw new Error("The crash prevents aimed use this turn.");
+  // Same lock as aimed fire: a bootlegger reversal or sideways stop blocks it until the vehicle stops.
+  if(local.specialAimBlocked&&actor.system.speed!==0)throw new Error("This maneuver prevents aimed use until the vehicle stops.");
   const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   const pedestrian=target?.actor?.type==="driver";
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");

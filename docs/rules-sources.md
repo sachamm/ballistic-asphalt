@@ -1068,9 +1068,10 @@ range, stationary, speed, target-size (cycle/trike and pedestrian), the
 operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
 a paint coating on the operator's vehicle, the operator's own impairment and
 paint, any searchlight blinding the operator's own vehicle, posture and an
-explicit extra modifier. The darkness
-entry is left out, as p. 59 directs. Aiming computers and sustained fire are
-left out because they belong to weapons. A natural 2 misses. A total of 3 or
+explicit extra modifier. Like aimed fire, it is refused after a crash that
+prevents aimed fire, and while a bootlegger reversal or sideways stop keeps
+the vehicle moving. The darkness entry is left out, as p. 59 directs. Aiming
+computers and sustained fire are left out because they belong to weapons. A natural 2 misses. A total of 3 or
 more tracks the target. On a blinding attempt (vehicles only), 6 or more also
 blinds the occupants of the target vehicle. Blinding is refused when any
 smoke cloud lies between the light and the target. Interpretations:
@@ -1116,7 +1117,10 @@ At phase end the hit reduces the light's DP. Page 59 does not route excess
 damage, so it is reported and not applied (an interpretation to confirm). The
 saved DP is read back. If the write was cancelled, adjusted or refused, the
 command raises an error, the hit stays pending and the phase does not
-advance, so the GM can review it.
+advance, so the GM can review it. Once the damage is recorded, the target
+vehicle takes the usual enemy-fire hazard for the full incoming damage (p. 15
+rates it by the hits the vehicle takes, with no exception for components), as
+turret hits already do.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.

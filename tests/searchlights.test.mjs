@@ -201,9 +201,11 @@ test("a vehicle's searchlight can be shot at -3 and takes the damage itself at p
   await command("start");
   const report=await command("attack",a,attack);
   assert.match(report,/"location":-3/);assert.equal(saved.pending[0].searchlight,lamp.id);assert.equal(saved.pending[0].turret,false);
-  const front=b.system.armor.front.value;
-  await command("next");
+  const front=b.system.armor.front.value;assert.equal(b.system.handling,3);
+  const resolved=await command("next");
   assert.equal(lamp.system.durability.value,2);assert.equal(b.system.armor.front.value,front);
+  // Three points of enemy fire is a D1 hazard to the vehicle (p. 15), even though only the light took it.
+  assert.equal(b.system.handling,2);assert.match(resolved,/took 3 of 3 damage/);
 });
 
 test("blinding through smoke is refused before any roll, while tracking still rolls with the smoke penalty",async()=>{
@@ -257,7 +259,8 @@ test("a cancelled or refused damage write to a light keeps the hit pending; a th
   const original=lamp.update.bind(lamp);
   lamp.update=async()=>undefined;
   await assert.rejects(command("next"),/Armored vehicle spotlight damage not recorded \(saved DP is 5, expected 2\); the hit stays pending/);
-  assert.equal(lamp.system.durability.value,5);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);
+  // No hazard is applied for damage that was not recorded.
+  assert.equal(lamp.system.durability.value,5);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);
   lamp.update=async update=>{await original(update);lamp.system.durability.value=4;return lamp;};
   await assert.rejects(command("next"),/saved DP is 4, expected 2/);assert.equal(saved.pending.length,1);
   lamp.system.durability.value=5;
@@ -284,4 +287,14 @@ for(const heading of [10,350])test(`mirrored heading ${heading}° gives the same
   const light=await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid});
   assert.match(light,/"speed":0/);
   assert.match(await command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"left"}),/"speed":0/);
+});
+
+test("a bootlegger or sideways-stop aiming lock blocks the light until the vehicle stops, before any roll",async()=>{
+  const {p,a,target,lamp}=await duel();
+  a.system.speed=20;await command("skipMovement",a);a.system.turnState.specialAimBlocked=true;
+  const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
+  await assert.rejects(command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid}),/maneuver prevents aimed use until the vehicle stops/);
+  assert.deepEqual(formulas,[]);assert.deepEqual(lamp.system.searchlightState??{},{});
+  a.system.speed=0;
+  assert.match(await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid}),/is lit for attackers/);
 });

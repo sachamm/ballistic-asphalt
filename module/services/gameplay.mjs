@@ -582,7 +582,14 @@ async function damageTireIndex(actor, index, hit, state) {
 
 async function damageVehicle(actor, hit, state, prepared) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state);
-  if (hit.searchlight) return damageSearchlight(actor, hit);
+  if (hit.searchlight) {
+    // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
+    // enemy fire by the damage the vehicle takes, so the control check applies.
+    const report = await damageSearchlight(actor, hit);
+    const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
+    const control = hazard && driver?.system.health.value >= 2 ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
+    return control ? `${report} ${control}` : report;
+  }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
