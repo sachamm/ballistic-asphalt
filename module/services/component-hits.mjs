@@ -6,7 +6,8 @@
 // and again on retry: equal to "to" is applied, equal to "from" is still
 // missing, and anything else is a conflict that stops for GM review without
 // overwriting it. If a later step throws, the hit stays pending and the retry
-// writes only what is missing. A malformed marker stops before any effect.
+// writes the recorded "to" for each missing field; with a marker it never
+// recomputes the damage. A malformed marker stops before any effect.
 const ID="ballistic-asphalt",FLAG="componentHit";
 export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
@@ -51,22 +52,23 @@ export function missingFields(saved,from,to) {
   return missing;
 }
 const changes=marker=>Object.keys(marker.to).some(field=>marker.from[field]!==marker.to[field]);
-const values=record=>Object.values(record).join("/");
-export const conflictError=(label,saved,marker)=>new Error(`${label} is ${values(saved)}, neither its value before this hit (${values(marker.from)}) nor after it (${values(marker.to)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);
+const values=(record,fields)=>fields.map(field=>record?.[field]).join("/");
+export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marker.to);return new Error(`${label} is ${values(saved,fields)}, neither its value before this hit (${values(marker.from,fields)}) nor after it (${values(marker.to,fields)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);};
 
-// On retry, a marker for this hit: "applied", "missing" (nothing saved, write
-// it) or a thrown conflict.
-export function recordedState(saved,marker,label) {
+// On retry, a marker for this hit: the fields still to write with the
+// recorded "to" (none when applied; some when partly or not saved), or a
+// thrown conflict.
+export function recordedMissing(saved,marker,label) {
   const missing=missingFields(saved,marker.from,marker.to);
   if(!missing)throw conflictError(label,saved,marker);
-  return missing.length?"missing":"applied";
+  return missing;
 }
 // After a write: null when confirmed, else why it was not. A changed value
 // confirms itself; a hit that changes nothing is confirmed only by its whole
 // saved marker, so a cancelled write is never taken as applied.
 export function unconfirmedWrite(document,saved,marker) {
   const missing=missingFields(saved,marker.from,marker.to);
-  if(!missing||missing.length)return `saved ${values(saved)}, expected ${values(marker.to)}`;
+  if(!missing||missing.length)return `saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`;
   return changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
 }
 
@@ -77,7 +79,7 @@ export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators
 // such as a turret hit on bare armor, is confirmed only by its marker. The
 // whole marker is compared, so a same-key marker left by an earlier failed
 // attempt does not confirm a cancelled write.
-const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>same(a[key],b[key])));
+const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
 export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.

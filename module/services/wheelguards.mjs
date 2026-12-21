@@ -3,7 +3,7 @@ import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelgu
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {markerUpdate,hitMarker,isCount,isText,isValues,recordedState,unconfirmedWrite} from "./component-hits.mjs";
+import {markerUpdate,hitMarker,isCount,isText,isValues,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -67,7 +67,15 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
   const corner=actor.system.tires[index].corner;
   if(key&&hit.wheelDamage&&hit.amount!==0)for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner)) {
     const armor=isValues(["plastic","metal"]),recorded=hitMarker(item,key,{guard:id=>id===item.id,amount:isCount,summary:isText,from:armor,to:armor});
-    if(recorded&&recordedState(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`)==="applied"){await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};}
+    if(!recorded)continue;
+    // With a marker, complete any armor field still missing from its recorded values; never roll again.
+    const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);
+    if(missing.length) {
+      await item.update({...Object.fromEntries(missing.map(field=>[field==="plastic"?"system.guardArmor.value":"system.guardMetal.value",recorded.to[field]])),"system.durability.value":recorded.to.plastic+recorded.to.metal>0?1:0});
+      const saved=actor.items.get(item.id),unconfirmed=unconfirmedWrite(saved,guardArmor(saved),recorded);
+      if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
+    }
+    await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};
   }
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};

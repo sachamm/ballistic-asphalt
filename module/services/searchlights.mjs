@@ -10,7 +10,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {markerUpdate,hitMarker,isValues,recordedState} from "./component-hits.mjs";
+import {markerUpdate,hitMarker,isValues,recordedMissing} from "./component-hits.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -65,8 +65,9 @@ export async function damageSearchlight(actor,hit,key) {
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),dp=isValues(["durability"]);
   const recorded=key?hitMarker(light,key,{light:id=>id===light.id,from:dp,to:dp}):null;
-  if(recorded&&recordedState({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`)==="applied")return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;
-  const result=searchlightDamage({durability:light.system.durability.value,amount});
+  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length)return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;
+  // With a marker whose DP is still missing, write its recorded DP, not a new result.
+  const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
   if(result.absorbed) {
     const marker=key&&{key,light:light.id,from:{durability:light.system.durability.value},to:{durability:result.value}};

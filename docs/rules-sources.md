@@ -1192,7 +1192,9 @@ light's DP, the tire's DP (with its tire-loss events), the wheelguard's armor,
 or the turret's armor and each turret weapon's DP and rockets. One rule
 compares saved values with the marker, after the write and again on retry. A
 value equal to the after value is applied. A value still equal to the before
-value is missing, and the retry writes it. Any other value, such as a hook's
+value is missing, and the retry writes the marker's recorded value for it, even
+when another field of the same write already saved; with a marker the damage
+is never computed again. Any other value, such as a hook's
 adjustment or later damage, stops the hit for GM review without overwriting
 it. Once the GM sets the before or the after value, the hit can go on. A write
 that changes a value is confirmed by the saved value. A hit that changes

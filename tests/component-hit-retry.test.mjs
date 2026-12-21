@@ -293,3 +293,43 @@ test("a null marker or one naming another component or a non-turret item is malf
   await assert.rejects(command("next"),/progress marker on Target car is malformed/);
   assert.equal(b.system.armor.top.value,20);assert.equal(weapon.system.durability.value,3);
 });
+
+// Drops one field from the first matching update, keeping the marker.
+function dropField(document,field) {
+  const original=document.update.bind(document);let armed=true;
+  document.update=async update=>{if(armed&&field in update){armed=false;const {[field]:dropped,...rest}=update;return original(rest);}return original(update);};
+}
+
+test("turret armor saved with only one of plastic and metal is completed from the marker, not recomputed",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top={value:20,max:20,metal:2,metalMax:2};
+  queue({...turretHit(b),amount:6,dice:[6]});dropField(b,"system.armor.top.metal");
+  await assert.rejects(command("next"),/top armor damage not recorded \(saved 16\/2, expected 16\/1\)/);
+  assert.deepEqual([b.system.armor.top.value,b.system.armor.top.metal],[16,2]);
+  const recorded=marker(b);
+  assert.match(await command("next"),/6 damage to top was already recorded/);
+  assert.deepEqual([b.system.armor.top.value,b.system.armor.top.metal],[16,1]);
+  assert.deepEqual(recorded.items.map(record=>weapon.id===record.id?weapon.system.durability.value:null),recorded.items.map(record=>record.to.durability));
+  assert.equal(saved.pending.length,0);
+});
+
+test("a wheelguard saved with only one armor field is completed from the marker without a new roll",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.armor.front={value:20,max:20,metal:1,metalMax:1};
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:1});
+  await command("start");queue({...tireHit(b),amount:6,dice:[6]});dropField(guard,"system.guardMetal.value");
+  await assert.rejects(command("next"),/damage not recorded \(saved 0\/1, expected 0\/0\)/);
+  const recorded=marker(guard);assert.notDeepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value],[recorded.to.plastic,recorded.to.metal]);
+  const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
+  await command("next");
+  assert.ok(!formulas.includes("1d6"),"no new interception roll");
+  assert.deepEqual([guard.system.guardArmor.value,guard.system.guardMetal.value],[recorded.to.plastic,recorded.to.metal]);
+  assert.equal(guard.system.durability.value,recorded.to.plastic+recorded.to.metal>0?1:0);
+  assert.equal(b.system.tires[0].value,9-recorded.amount);assert.equal(saved.pending.length,0);
+});
+
+test("a turret weapon removed during its damage write fails with the unconfirmed-write error",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  b.updateEmbeddedDocuments=async()=>{await b.deleteEmbeddedDocuments("Item",[weapon.id]);};
+  await assert.rejects(command("next"),/turret weapon damage not recorded \(weapon .* is no longer installed\); the hit stays pending/);
+});
