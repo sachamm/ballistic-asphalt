@@ -132,7 +132,8 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle collisions are reported
-for the GM, not applied. Re-entering an obstacle within one move, or re-entering debris
+for the GM, not applied. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
+the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
 Region configuration UI, pedestrian terrain effects and live Foundry v14
 verification remain open under issue #13.
@@ -400,6 +401,48 @@ Interpretations for confirmation:
   ramplate damage only against another vehicle. Building and wall double breaches
   (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
   stay with the GM, as they do for vehicle collisions.
+
+### Ditch falls, December 21, 2026 (Issue #13, slice b)
+
+Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
+20 mph falls in and hits the far wall at full speed, taking full damage for its
+speed. The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
+fixed-obstacle collision path) resolves it for a ditch Region the counter
+touches. The pure rule is `ditchFallCollision` in
+`module/rules/fixed-obstacle-collision.mjs`, and the tests are in `tests/ditch-fall.test.mjs`.
+
+- Eligibility comes from the existing ditch crossing rule. Any other outcome is
+  refused before dice with the rule's reason: a crossing, the unstated speed
+  intervals, a ditch too wide without a ramp, or a ramp jump. A stationary
+  vehicle is refused.
+- The fall is a Head-On at the vehicle's speed with its leading face (front, or
+  rear when reversing). The ram dice are those for that speed (p. 20), times
+  the vehicle's DM.
+- The vehicle stops (final speed 0) and records its stop time. The control
+  hazard is the Head-On speed change: one step per 10 mph, at least D1 (pp.
+  20–21). The contact is recorded like a fixed-obstacle contact and kept while
+  the counter touches the ditch, so a fall is not repeated in place.
+
+Interpretations for Sacha to confirm:
+- **The far wall does not break.** p. 24 gives no DP for it and says the
+  vehicle takes "full damage for its speed". Here the wall is a fixed object
+  (p. 22) with no DP limit, so the vehicle takes all the ram damage it gives and
+  the ditch Region is not changed.
+- **No bumper spikes.** Spikes add to the damage a vehicle gives, as in the
+  fixed-obstacle collision.
+  Against a wall that cannot be damaged they would only increase the vehicle's
+  own damage, which the "full damage for its speed" wording does not suggest,
+  so they are not rolled.
+- **The GM triggers the fall.** Movement still stops at the ditch and reports
+  the fall; the GM then resolves it from the record sheet. Where the counter
+  rests in the ditch, and how the vehicle gets out, stay with the GM, since
+  p. 24 does not say.
+
+Limits: the command uses the vehicle's speed when the GM resolves the fall,
+which is the speed movement reported unless the GM changed it in between. A
+contact record names the Region, not its terrain kind: if the GM retags a
+Region from fixed obstacle to ditch (or back) while a counter still touches it,
+the earlier record stands until a phase end finds the counter clear.
 
 
 ## Jumping, falling, and edge drops, December 14, 2026

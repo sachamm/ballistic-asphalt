@@ -1113,6 +1113,43 @@ test("choosing a source counter refreshes the fixed-obstacle controls without a 
   } finally {foundry.utils.fromUuidSync=previous;}
 });
 
+test("choosing a source counter refreshes the ditch-fall controls without a render, and the command sends the chosen ditch",async()=>{
+  const {NO_DITCH}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
+  let listener,ditchChange;
+  const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
+  const ditch=node({addEventListener:(type,handler)=>{if(type==="change")ditchChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_DITCH}),help=node();
+  const group=node({querySelector:selector=>({'[data-input="ditchRegion"]':ditch,'[data-action="ditchFall"]':button,"[data-ditch-status]":status,"[data-ditch-help]":help})[selector]??null});
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
+  sheet.element={querySelector:selector=>({"[data-scene-source]":source,"[data-scene-source-status]":sourceStatus,"[data-ditch-group]":group,'[data-ditch-group] [data-input="ditchRegion"]':ditch})[selector]??null};
+  const shape={type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const trench={id:"d1",name:"Trench",toObject:()=>({name:"Trench",shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"ditch",widthFeet:3}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[trench]}},toObject:()=>({elevation:0})};
+  sheet.document={uuid:"Actor.a",system:{speed:10},items:{contents:[]}};
+  let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map();
+  sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
+  sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._bindSceneSources({});
+    assert.equal(button.disabled,true,"no unique source counter yet");assert.match(status.textContent,/Choose your counter on this scene to list its ditches/);
+    chosen="Scene.home.Token.t";source.value=chosen;listener();
+    assert.equal(button.disabled,false);assert.equal(ditch.disabled,false);
+    assert.deepEqual(ditch.children.map(option=>[option.value,option.textContent]),[["","Choose a ditch"],["d1","Trench (3 ft)"]]);
+    assert.equal(status.textContent,"1 ditch on this counter's scene and level. Choose a ditch Region on this counter's scene and level.");
+    ditch.value="d1";ditchChange();assert.equal(status.textContent,"1 ditch on this counter's scene and level.");
+    const calls=[];sheet._command=(...args)=>calls.push(args);
+    const element=sheet.element;sheet.element={querySelector:selector=>selector==='[data-input="ditchRegion"]'?ditch:element.querySelector(selector)};
+    sheet.constructor.DEFAULT_OPTIONS.actions.ditchFall.call(sheet);
+    assert.deepEqual(calls,[["ditchFall",{regionId:"d1"}]]);sheet.element=element;
+    // A chosen ditch that disappears is not replaced, and the list empties to the refusal.
+    counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();
+    assert.equal(ditch.value,"");assert.equal(button.disabled,true);assert.equal(status.textContent,NO_DITCH);
+    assert.equal(sheet._controlValues.get("ditchRegion"),"");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
 test("a full render keeps a valid obstacle choice and its DM",async()=>{
   const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
   const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},addEventListener(){},focus(){},...extra});

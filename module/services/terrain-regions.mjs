@@ -28,7 +28,7 @@ function noteText(step) {
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
   case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`}`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out and stops working until dried out (GM records this)`;
-  case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph (GM resolves the collision)`;
+  case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
   case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;

@@ -24,7 +24,7 @@ import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
-import {fixedObstacleChoices,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
+import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
@@ -308,6 +308,7 @@ function recordSheet(Base) {
           if(rammerBox)rammerBox.checked=false;
           this._controlValues?.set("collisionRammerConfirmed",false);
           return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto",rammerConfirmed});},
+        ditchFall: function() {return this._command("ditchFall",{regionId:this._input("ditchRegion")});},
         obstacleCollision: function() {return this._command("obstacleCollision",{regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined});},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }
@@ -699,7 +700,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","crash","continueSpecial","operateSearchlight"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","crash","continueSpecial","operateSearchlight"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -714,6 +715,19 @@ function recordSheet(Base) {
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
       return {...ids,...view,sceneId:token?.parent?.id??null,notes,dms:OBSTACLE_DMS};
+    }
+    // Ditch Regions the selected counter could fall into (Classic p. 24). The
+    // command gives the reason when this speed and width do not make a fall.
+    _ditchFallView() {
+      const ids={helpId:`${this.id}-ditch-help`,statusId:`${this.id}-ditch-status`};
+      let token=null;
+      try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
+      let view={options:[],available:false,status:"Choose your counter on this scene to list its ditches."};
+      if(token?.parent)try{view=ditchFallChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Ditches could not be read: ${error.message}`};}
+      const notes=["Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in; it hits the far wall head-on with its leading face."];
+      if(this.document?.system?.speed===0)notes.push(STATIONARY_DITCH);
+      notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
+      return {...ids,...view,sceneId:token?.parent?.id??null,notes};
     }
     _sourcePresentation() {
       const view=sceneSourceView(this._sceneSourceState());
@@ -814,54 +828,58 @@ function recordSheet(Base) {
       if(focused&&select.disabled)status?.focus();
       this._refreshFixedObstacles();
     }
-    // Keeps the fixed-obstacle controls in step with the chosen source counter
-    // and its scene's Regions without a full render.
+    // Keeps the fixed-obstacle and ditch-fall controls in step with the chosen
+    // source counter and its scene's Regions without a full render.
     _refreshFixedObstacles() {
-      const group=this.element?.querySelector?.("[data-obstacle-group]");if(!group)return;
-      const view=this._fixedObstacleView(),select=group.querySelector('[data-input="obstacleRegion"]'),button=group.querySelector('[data-action="obstacleCollision"]');
+      this._refreshRegionGroup({key:"obstacle",group:"[data-obstacle-group]",input:"obstacleRegion",action:"obstacleCollision",view:()=>this._fixedObstacleView(),placeholder:"Choose an obstacle",choose:CHOOSE_OBSTACLE,lost:"The chosen obstacle is no longer available. ",
+        // The obstacle DM belongs to one obstacle: a different choice clears it.
+        changed:group=>{const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";this._controlValues?.set("obstacleDm","");}});
+      this._refreshRegionGroup({key:"ditch",group:"[data-ditch-group]",input:"ditchRegion",action:"ditchFall",view:()=>this._ditchFallView(),placeholder:"Choose a ditch",choose:CHOOSE_DITCH,lost:"The chosen ditch is no longer available. "});
+    }
+    _refreshRegionGroup({key,group:groupSelector,input,action,view:read,placeholder,choose,lost,changed}) {
+      const group=this.element?.querySelector?.(groupSelector);if(!group)return;
+      this._regionScenes??={};this._regionIdentities??={};
+      const view=read(),select=group.querySelector(`[data-input="${input}"]`),button=group.querySelector(`[data-action="${action}"]`);
       // Read focus before disabling: a browser blurs a control as it is disabled.
       const active=group.ownerDocument?.activeElement;
       if(select) {
-        // Region ids are per scene: a different scene is a different obstacle list.
+        // Region ids are per scene: a different scene is a different list.
         const signature=JSON.stringify([view.sceneId,view.options]);
-        if(select._baObstacleSignature!==signature) {
-          // A selection that disappears is never replaced by another obstacle:
+        if(select._baRegionSignature!==signature) {
+          // A selection that disappears is never replaced by another Region:
           // the placeholder is selected and the command refuses it.
           // A freshly rendered select starts on the placeholder; its cached choice is the previous one.
-          const fresh=select._baObstacleSignature===undefined;
-          const previous=(fresh&&!select.value?this._controlValues?.get("obstacleRegion"):select.value)??"",dom=select.ownerDocument,option=(value,label)=>{const node=dom.createElement("option");node.value=value;node.textContent=label;return node;};
-          select.replaceChildren(option("","Choose an obstacle"),...view.options.map(row=>option(row.value,row.label)));
-          select._baObstacleSignature=signature;
+          const fresh=select._baRegionSignature===undefined;
+          const previous=(fresh&&!select.value?this._controlValues?.get(input):select.value)??"",dom=select.ownerDocument,option=(value,label)=>{const node=dom.createElement("option");node.value=value;node.textContent=label;return node;};
+          select.replaceChildren(option("",placeholder),...view.options.map(row=>option(row.value,row.label)));
+          select._baRegionSignature=signature;
           // Scene identity lives on the sheet so a re-rendered select keeps a valid choice.
-          const kept=(this._obstacleScene===undefined||this._obstacleScene===view.sceneId)&&view.options.some(row=>row.value===previous);
-          this._obstacleScene=view.sceneId;
+          const kept=(this._regionScenes[key]===undefined||this._regionScenes[key]===view.sceneId)&&view.options.some(row=>row.value===previous);
+          this._regionScenes[key]=view.sceneId;
           select.value=kept?previous:"";
           // Keep the cached control value in step so a later render cannot restore it.
-          if(!kept&&this._controlValues)this._controlValues.set("obstacleRegion","");
-          if(previous&&!kept&&view.available)select._baObstacleLost=true;
+          if(!kept&&this._controlValues)this._controlValues.set(input,"");
+          if(previous&&!kept&&view.available)select._baRegionLost=true;
         }
-        if(select.value||!view.available)select._baObstacleLost=false;
-        // The obstacle DM belongs to one obstacle: a different choice clears it.
+        if(select.value||!view.available)select._baRegionLost=false;
         const identity=`${view.sceneId}|${select.value}`;
-        if(this._obstacleIdentity!==undefined&&this._obstacleIdentity!==identity) {
-          const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";
-          this._controlValues?.set("obstacleDm","");
-        }
-        this._obstacleIdentity=identity;
-        if(view.available&&!select.value)view.status=`${select._baObstacleLost?"The chosen obstacle is no longer available. ":""}${view.status} ${CHOOSE_OBSTACLE}`;
+        if(changed&&this._regionIdentities[key]!==undefined&&this._regionIdentities[key]!==identity)changed(group);
+        this._regionIdentities[key]=identity;
+        if(view.available&&!select.value)view.status=`${select._baRegionLost?lost:""}${view.status} ${choose}`;
         select.disabled=!view.available;
       }
       if(button)button.disabled=!view.available;
-      const status=group.querySelector("[data-obstacle-status]");if(status&&status.textContent!==view.status)status.textContent=view.status;
+      const status=group.querySelector(`[data-${key}-status]`);if(status&&status.textContent!==view.status)status.textContent=view.status;
       // As for the source select: focus on a control that just became disabled
       // moves to the status that explains why.
       if(!view.available&&status&&(active===select||active===button)){status.tabIndex=-1;status.focus?.();}
-      const help=group.querySelector("[data-obstacle-help]");
-      if(help&&help._baObstacleNotes!==JSON.stringify(view.notes)){const dom=help.ownerDocument;help.replaceChildren(...view.notes.map(note=>{const item=dom.createElement("li");item.textContent=note;return item;}));help._baObstacleNotes=JSON.stringify(view.notes);}
+      const help=group.querySelector(`[data-${key}-help]`);
+      if(help&&help._baRegionNotes!==JSON.stringify(view.notes)){const dom=help.ownerDocument;help.replaceChildren(...view.notes.map(note=>{const item=dom.createElement("li");item.textContent=note;return item;}));help._baRegionNotes=JSON.stringify(view.notes);}
     }
     _bindSceneSources(options) {
       // The obstacle select's status follows the GM's own choice too.
       this.element?.querySelector?.('[data-obstacle-group] [data-input="obstacleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
+      this.element?.querySelector?.('[data-ditch-group] [data-input="ditchRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
@@ -1286,6 +1304,7 @@ function recordSheet(Base) {
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
         fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
+        ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
         tripBlocked:state.active?"Record a new departure between encounters.":tripPending?"Resolve or review the pending maneuver/crash before recording a new departure.":"",
