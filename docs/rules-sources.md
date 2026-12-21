@@ -436,6 +436,12 @@ Interpretations for Sacha to confirm:
   rests in the ditch, and how the vehicle gets out, stay with the GM, since
   p. 24 does not say.
 
+Limits: the command uses the vehicle's speed when the GM resolves the fall,
+which is the speed movement reported unless the GM changed it in between. A
+contact record names the Region, not its terrain kind: if the GM retags a
+Region from fixed obstacle to ditch (or back) while a counter still touches it,
+the earlier record stands until a phase end finds the counter clear.
+
 
 ## Jumping, falling, and edge drops, December 14, 2026
 

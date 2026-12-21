@@ -170,6 +170,17 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
 });
 
+test("a fall reported by movement is resolved by the ditch fall command where the counter stopped",async()=>{
+  const {car,counter,move}=await moving({speed:10});
+  const trench=terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
+  const front=car.system.armor.front.value;
+  assert.match(await move(1),/Trench \(ditch\): too slow to cross; the vehicle falls in/);
+  const report=await command("ditchFall",car,{tokenUuid:counter.uuid,regionId:trench.id,phase:phaseKey(saved)});
+  assert.match(report,/^Car falls into Trench \(3 ft\) and hits the far wall head-on at 10 mph on the front;/);
+  assert.ok(car.system.armor.front.value<=front);assert.equal(car.system.speed,0);
+  assert.deepEqual(saved.collisionContacts.map(record=>[record.region,record.status]),[[trench.id,"applied"]]);
+});
+
 test("a fixed obstacle reached first is reported and nothing behind it is applied",async()=>{
   const {car,move}=await moving({speed:10});
   terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,430,30,20)]);
