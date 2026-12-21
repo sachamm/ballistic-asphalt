@@ -818,6 +818,56 @@ test("a debris step that stops part-way refuses play (picking up its counter) un
   assert.equal(produced().length,1);
 });
 
+test("discarding and re-running a phase end drops its own explosion, so a later real one is still instructed",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.fire)throw new Error("lost end-of-turn record");return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied, but its record could not be saved/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  assert.equal(saved.exploded[b.uuid],true);
+  // The GM undoes the explosion by hand and re-runs the end of the turn.
+  await b.update({"system.destroyed":false,"system.burning":false});
+  assert.match(await command("discardPhaseDebris"),/applied again too/);
+  assert.equal(saved.exploded?.[b.uuid],undefined);
+  assert.equal(b.system.turnState.explosion,null);
+  assert.doesNotMatch(await command("next"),/exploded/);
+  assert.equal(saved.turn,2);
+  // A real explosion next turn is instructed.
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  try{assert.match(await command("next"),/B exploded: drop five debris counters/);}
+  finally{globalThis.Roll=Fixed;}
+});
+
+test("after a discard, play stays refused until the phase is advanced",async()=>{
+  const {a,b,fire}=await duel();
+  await fire("4d6");
+  await game.settings.set(ID,"phaseDebris",{stamp:`${saved.id}:1:1`,digest:"forged"});
+  await command("discardPhaseDebris");
+  await assert.rejects(command("damage",b,{side:"front",amount:5}),/Finish advancing the phase first/);
+  await assert.rejects(command("pickUpObstacle",a,{regionUuid:"none"}),/Finish advancing the phase first/);
+  assert.match(await command("next"),/B produced debris \(12 damage this phase\)/);
+  await command("damage",b,{side:"front",amount:1});
+});
+
+test("an encounter whose old record cannot be cleared does not start, and its vehicles are not reset",async()=>{
+  const p=driver("P"),car=vehicle("Car",p);game.actors.push(p,car);token(car,0,400,0);canvas.scene=scene;
+  car.system.handling=1;
+  await game.settings.set(ID,"phaseDebris",{stamp:"old:1:1",fire:{summaries:[]},digest:"x"});
+  const set=game.settings.set;
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris")throw new Error("storage fault");return set.apply(this,args);};
+  try{await assert.rejects(command("start"),/could not be cleared \(storage fault\)/);}
+  finally{game.settings.set=set;}
+  assert.equal(saved.active,false);
+  assert.equal(car.system.handling,1);
+});
+
 test("wheelguard armor counts: a reflective guard losing 3 plastic and its 1 metal leaves an obstacle at its wheel",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   a.system.design.armorType="reflective";a.system.armor.front.metalMax=1;

@@ -1057,6 +1057,9 @@ async function startEncounter(user) {
   const candidates=canvas.scene?canvas.scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
   const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
+  // No phase end is in progress in a new encounter; cleared before anything
+  // is reset, so a failure here changes nothing.
+  await clearPhaseDebris();
   const resetPeople=game.actors.filter(actor=>actor.type==="driver"&&(actor.system.boarding?.encounter||actor.system.personalOperation?.encounter));
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
@@ -1099,8 +1102,6 @@ async function startEncounter(user) {
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
-  // No phase end is in progress in a new encounter.
-  await clearPhaseDebris();
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat keeps its latest value.

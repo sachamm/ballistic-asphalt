@@ -478,9 +478,12 @@ and the service `module/services/debris-production.mjs`:
   end repeats both kinds of note, and they are cleared in the save that
   advances the phase. If the effects were interrupted and the retry rolls no
   explosion, the report says a possible incomplete explosion needs checking
-  instead of asking for counters. Limit: like the rest of the end-of-turn fire
-  step, a retried phase end rolls fire again, and interrupted effects are not
-  resumed.
+  instead of asking for counters. A retry after the end-of-turn effects were
+  saved does not roll fire again; one after they began but were not saved
+  waits for the GM (see Saved once per phase end). Discarding and re-running
+  them also removes this phase end's explosion records and vehicle marks, so
+  the re-run decides afresh; explosions of earlier phases stay recorded.
+  After a discard, play stays refused until the phase is advanced.
 
 Interpretations, flagged for Sacha on #13:
 - **What counts as damage.** Plastic and metal armor (sidecar armor and

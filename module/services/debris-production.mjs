@@ -4,6 +4,7 @@
 // lost wheel or lost metal armor leave an obstacle instead. The encounter
 // keeps each vehicle's damage points as they stood when the phase began, and
 // the phase end compares them with the vehicle now.
+import {mutateEncounter} from "./encounter-store.mjs";
 import {phaseDamageTaken,producedCounterCorners,debrisOrObstacleGenerated} from "../rules/terrain.mjs";
 
 const ID="ballistic-asphalt";
@@ -128,7 +129,9 @@ export function phaseDebrisStatus(state) {
   if(ledger==null||(isPlain(ledger)&&!Object.keys(ledger).length))return {status:"fresh"};
   if(!isPlain(ledger))return {status:"damaged",problem:"not a record"};
   // The record is checked before its phase mark is trusted.
-  if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:"fresh"}:{status:"damaged",problem:"its check failed"};
+  // A discarded phase end is worked out afresh, but play stays refused until
+  // it is advanced.
+  if("discarded" in ledger)return Object.keys(ledger).length===2&&typeof ledger.discarded==="string"&&ledger.digest===discardDigest(ledger.discarded)?{status:ledger.discarded===stamp?"discarded":"fresh"}:{status:"damaged",problem:"its check failed"};
   if(!wholeRecord(ledger))return {status:"damaged",problem:"its check failed"};
   if(ledger.stamp!==stamp)return {status:"fresh"};
   return {status:ledger.step==="fire"?"fireStarted":ledger.step==="debris"?"debrisStarted":"baseline" in ledger?"use":"fireDone",ledger};
@@ -155,7 +158,7 @@ export function assertPhaseDebrisUsable(state) {
 export function phaseEndInProgress(state) {
   // A damaged record stops the advance, so it stops play too until the GM
   // discards it.
-  return ["use","fireDone","fireStarted","debrisStarted","damaged"].includes(phaseDebrisStatus(state).status);
+  return ["use","fireDone","fireStarted","debrisStarted","damaged","discarded"].includes(phaseDebrisStatus(state).status);
 }
 
 /**
@@ -210,6 +213,16 @@ export async function clearPhaseDebris() {
 export async function discardPhaseDebris(state) {
   const {status}=phaseDebrisStatus(state);
   if(!["damaged","fireStarted"].includes(status))throw new Error("The debris record for this phase end is not damaged or unconfirmed; nothing was discarded.");
+  // An explosion recorded by this phase end is re-run with the rest: its
+  // vehicle mark and its encounter records go, so the re-run decides afresh
+  // (the GM has undone its effects by hand).
+  if(state.phase===5) {
+    const stamp=phaseStamp(state),marked=[];
+    for(const uuid of state.participants??[]){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&actor.system.turnState?.explosion===stamp)marked.push(actor);}
+    for(const actor of marked)await actor.update({"system.turnState.explosion":null});
+    const drop=record=>Object.fromEntries(Object.entries(record??{}).filter(([uuid])=>!marked.some(actor=>actor.uuid===uuid)));
+    await mutateEncounter(draft=>{if(phaseStamp(draft)!==stamp)throw new Error("The encounter moved on; nothing was discarded.");Object.assign(draft,{exploded:drop(draft.exploded),explosionReminders:drop(draft.explosionReminders),explosionPending:drop(draft.explosionPending)});});
+  }
   const marker={discarded:phaseStamp(state),digest:discardDigest(phaseStamp(state))};
   let error=null,confirmed=false;
   try{await game.settings.set(ID,PHASE_DEBRIS,marker);}catch(caught){error=caught;}
