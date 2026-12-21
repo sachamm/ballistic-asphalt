@@ -7,6 +7,10 @@
   takes damage only from weapons that affect vehicles, or 1 point from a
   point-blank shot at a stationary vehicle. Damage resolves at phase end
   through the same light-damage step as vehicle-weapon hits.
+- Fix phase-end hits on a searchlight, tire or turret being applied twice. If
+  the damage saved but the hazard check after it failed, the hit stayed pending
+  and the retry damaged the part again. The damage write now records the hit,
+  and a retry skips the damage and finishes the hazard check.
 - Refuse a reinforced ram face mounted anywhere but the front, in construction
   and in campaign retrofits, as the decoy already was. While an encounter runs,
   a weapon on automatic keeps its programmed magazine order, and its feed can

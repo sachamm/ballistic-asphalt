@@ -10,6 +10,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
+import {HIT_MARKER_PATH,hitMarker,isCount} from "./component-hits.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -57,13 +58,18 @@ export function targetSearchlight(actor,{id,index}={}) {
 // Phase-end damage to a targeted light: its DP absorbs the hit, nothing passes on.
 // The persisted DP decides the report. An unconfirmed write throws, which
 // leaves the hit pending and stops the phase advance for GM review.
-export async function damageSearchlight(actor,hit) {
+// A key marks a pending phase-end hit: the write carries its progress marker,
+// and a retry that finds the marker with the same saved DP skips the write.
+export async function damageSearchlight(actor,hit,key) {
   const light=actor.items.get(hit.searchlight);
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),result=searchlightDamage({durability:light.system.durability.value,amount});
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true});
+  const recorded=key?hitMarker(light,key,{value:isCount}):null;
+  if(recorded&&recorded.value===light.system.durability.value)return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.value}).`;
+  const result=searchlightDamage({durability:light.system.durability.value,amount});
   let failure;
   if(result.absorbed) {
-    try {await light.update({"system.durability.value":result.value});}
+    try {await light.update({"system.durability.value":result.value,...(key?{[HIT_MARKER_PATH]:{key,value:result.value}}:{})});}
     catch(error) {failure=error;}
     const persisted=actor.items.get(light.id)?.system.durability.value;
     if(persisted!==result.value)throw new Error(`${actor.name}: ${light.name} damage not recorded (${failure?`update failed: ${errorText(failure)}`:`saved DP is ${persisted}, expected ${result.value}`}); the hit stays pending for GM review.`);

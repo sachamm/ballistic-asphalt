@@ -1182,6 +1182,23 @@ with no second write path. The light is chosen before the roll and before any
 write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
 
+Phase-end component hits (a light, a tire or a turret) are made retry-safe;
+this is bookkeeping, not a rule. Each pending hit gets a key from the
+encounter id and the count of hits resolved so far, which is saved with the
+queue shift. The damage write carries a progress marker
+(`flags.ballistic-asphalt.componentHit`) in the same update: the light's DP,
+the tire's DP with its tire-loss events, the wheelguard's interception, or the
+turret's armor with its turret weapon values. If a later step throws, such as
+the control check, the hit stays pending. On retry, a marker for this hit whose
+values still match the saved document counts as applied, so the damage is
+skipped and only the later steps run. A cancelled write leaves no marker and
+is written on retry. A write a hook adjusted raises an error and isn't counted
+as applied: its marker no longer matches, so the retry writes the hit again
+from the saved values, as before. A malformed marker or counter stops the hit
+before any effect. Later steps that had partly run, such as a tire-loss hazard
+check before the one that failed, run again on retry. A direct GM damage
+command writes no marker.
+
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
 Before this change the comparison didn't wrap, so headings of 0° and 10°
