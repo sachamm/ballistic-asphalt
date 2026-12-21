@@ -721,8 +721,6 @@ test("a put-down accepts a reordered shape, and recovery accepts only the stored
   scene.createEmbeddedDocuments=create;scene.deleteEmbeddedDocuments=remove;
   await assert.rejects(command("putDownObstacle",p),/misplaced copy of this obstacle/);
   assert.ok(carriedEntry(p),"the stored copy is kept");
-  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
-  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
 });
 
 test("a put-down keeps the copy when the placed Region loses configuration",async()=>{
@@ -775,12 +773,9 @@ test("recovery accepts only the saved destination, found by id even without its 
   await assert.rejects(command("putDownObstacle",p),/must remove it/);
   scene.createEmbeddedDocuments=create;scene.deleteEmbeddedDocuments=remove;
   await assert.rejects(command("putDownObstacle",p),/misplaced copy of this obstacle/,"the carrier's retry refuses the shifted Region");
-  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
-  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
   await scene.deleteEmbeddedDocuments("Region",[scene.regions[0].id]);
   // A hook strips the transfer marker and creation throws after saving: the
   // Region is still found by its saved id and removed, so no duplicate stays.
-  scene.tokens[0].actor=p;documents.set(p.uuid,p);
   scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);delete made[0].source.flags["ballistic-asphalt"].placedFrom;throw new Error("hook failed after saving");};
   await assert.rejects(command("putDownObstacle",p),/hook failed after saving/);
   scene.createEmbeddedDocuments=create;
@@ -825,8 +820,7 @@ test("a hook editing the creation request in place can't pass a moved Region, an
   assert.equal(scene.regions.length,1);
   await assert.rejects(command("pickUpObstacle",other,{regionId:scene.regions[0].id,tokenUuid:helperFoot.uuid}),/last put-down isn't finished/);
   await assert.rejects(command("putDownObstacle",p),/misplaced copy of this obstacle/);
-  const id=carriedEntry(p).id,copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};
-  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  assert.ok(carriedEntry(p),"the stored copy is kept");
 });
 
 test("a pick-up rollback reports a pace that didn't come back",async()=>{
@@ -1184,4 +1178,47 @@ test("a post-write check that throws is rolled back like one that fails",async()
   scene.createEmbeddedDocuments=create;scene.grid.distance=distance;
   assert.equal(scene.regions.length,0,"the new Region was removed");assert.equal(carriedEntry(p).name,"Crate","the stored copy is kept");
   assert.match(await command("putDownObstacle",p),/put down Crate/);
+});
+
+test("a GM release keeps an obstacle action saved while its Region is created",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},create=scene.createEmbeddedDocuments;
+  // A replacement operation and its mirror are saved during Region creation.
+  scene.createEmbeddedDocuments=async(...args)=>{const made=await create(...args);await game.settings.set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),[key]:newer});p.system.personalOperation={...newer};return made;};
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  scene.createEmbeddedDocuments=create;
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null,"the stored copy is consumed");
+  assert.equal(obstacleOperation(p).attempt,"newer","the replacement record survives");
+  assert.equal(p.system.personalOperation.attempt,"newer","and its mirror");
+  // Without a replacement, the release ends the operation it found, and its mirror.
+  const {p:other}=walker("Other carrier"),barrel=region("Barrel",{kind:"obstacle"});
+  await command("end").catch(()=>{});
+  await command("pickUpObstacle",other,{regionId:barrel.id,tokenUuid:scene.tokens.at(-1).uuid});
+  await command("start");Object.assign(scene.tokens.at(-1),{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",other,{tokenUuid:scene.tokens.at(-1).uuid});
+  other.system.health.value=1;
+  await command("putDownObstacle",other,{release:true,tokenUuid:scene.tokens.at(-1).uuid});
+  assert.equal(obstacleOperation(other),null);assert.deepEqual(other.system.personalOperation,{});
+});
+
+test("recovery refuses a placement made before the GM changed the stored obstacle",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  // The put-down saves its destination and places the Region; later store
+  // writes fail and removal does nothing, so both stay.
+  const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
+  let saves=0;game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
+  scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p),/disconnected/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  assert.equal(scene.regions.length,1);
+  // The GM corrects the stored copy between attempts.
+  const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles")),id=carriedEntry(p).id;
+  store[id]={...store[id],name:"Corrected crate"};await game.settings.set("ballistic-asphalt","carriedObstacles",store);
+  await assert.rejects(command("putDownObstacle",p),/^Error: The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; this version has no GM correction for that, so its stored copy is kept unchanged, and the placed Region is left for the GM to check$/);
+  assert.equal(scene.regions.length,1,"the placed Region stays");assert.equal(carriedEntry(p).name,"Corrected crate","the corrected copy stays");
 });
