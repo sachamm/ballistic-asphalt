@@ -2801,23 +2801,39 @@ cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
   on the same deadline pattern as backpack access. Between encounters they
   complete at once. A new encounter cancels an unfinished one; until then it
   doesn't block handling between encounters.
-- A pick-up saves the Region's source data on the carrier, then deletes the
-  Region. A put-down recreates it, then clears the carried record. Each write
-  is read back, and a failed second write rolls the first back.
+- A pick-up keeps a sanitised copy of the Region in a GM-only world setting
+  (`carriedObstacles`), records only its id and name on the carrier, then
+  deletes the Region. The copy keeps only the name, colour, one supported
+  shape, elevation, levels and the movable-obstacle terrain flag. Behaviors,
+  ownership and other flags are dropped, so a put-down can't recreate
+  anything else, and editing the actor can't supply Region data.
+- A put-down recreates the Region from that copy, clears the carried record,
+  then drops the copy. Each write is read back. A write that throws after it
+  saved counts as saved, and a later failure undoes earlier writes only as far
+  as they actually persisted.
+- Pixel sizes are converted between scenes with different pixels-per-inch
+  scales, so the obstacle keeps its tabletop size.
 - One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:
   multiply mph by four for the movement-chart row), so the carrier moves one
-  quarter inch once a turn. Stairs are also limited to one square per turn.
+  quarter inch once a turn. The one-square limit also applies when the pace is
+  set to crawling by gas or a fall rather than by choice. Stairs are also
+  limited to one square per turn.
 
 Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the
   eight adjacent squares.
-- The obstacle is put down centred on the carrier's own square, keeping its
-  saved shape and flags. Finite elevation bounds move with the carrier's
+- The obstacle is put down with an interior point of its shape on the centre
+  of the carrier's square (for a rectangle, its centre), keeping its saved
+  shape. A concave shape therefore always lands partly under the carrier. A
+  pick-up is refused if the shape couldn't be put down in reach. Finite elevation bounds move with the carrier's
   change in elevation since the pick-up, and saved scene levels become the
   carrier's level. The placed Region must be within the carrier's reach, or it
   is removed and the obstacle stays carried.
 - "Cannot use a weapon" refuses personal fire, tripod fire, grenade throws and
   all melee, including unarmed strikes, because both hands hold the obstacle.
+  Aboard a vehicle, it also refuses firing vehicle weapons (single, linked and
+  grenade launcher) and switching automatic fire on. Raising or lowering
+  turrets and wheelguards is not firing and stays allowed.
   Sprinting and crawling are refused while carrying.
 - A carrier who becomes unable to act keeps the obstacle until the GM sets it
   down on the carrier's square. Page 23 doesn't say whether an injured carrier

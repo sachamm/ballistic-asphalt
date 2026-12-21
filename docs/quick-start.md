@@ -212,9 +212,9 @@ Mark a pothole or anything else that can't be lifted with `immovable: true`.
 A pedestrian standing in or beside an `obstacle` Region can pick it up from the
 **Movable obstacles** controls on the character sheet. During an encounter,
 picking it up and putting it down each take one turn. The Region leaves the
-scene while it is carried and comes back centred on the carrier's square. A
-carrier moves one square per turn and can't sprint, crawl, fire, throw grenades
-or strike in melee. If a carrier can no longer act, the GM can set the obstacle
+scene while it is carried and comes back on the carrier's square, at the same
+tabletop size. A carrier moves one square per turn and can't sprint, crawl,
+fire (vehicle weapons included), throw grenades or strike in melee. If a carrier can no longer act, the GM can set the obstacle
 down from the same controls.
 
 After each vehicle move, the system checks the swept counter against tagged

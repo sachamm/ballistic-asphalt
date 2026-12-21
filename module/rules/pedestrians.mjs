@@ -6,7 +6,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {personalSpeedPenalty} from "./personal-armor.mjs";
 import {stairsBlockingFloor} from "./pedestrian-stairs.mjs";
-import {carryingObstacle,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
+import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -32,6 +32,12 @@ function uncappedSpeed(system) {
   return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
 }
 export function pedestrianAllowance(system,state) {
+  const allowance=uncappedAllowance(system,state);
+  if(!carryingObstacle(system))return allowance;
+  const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
+  return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
+}
+function uncappedAllowance(system,state) {
   const data=system.pedestrian??{};
   if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data,state)||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
   if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(30)[state.phase-1]/4:[2,4].includes(state.phase)?0.25:0;}

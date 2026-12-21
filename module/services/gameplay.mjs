@@ -61,7 +61,8 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,reachableObstacles} from "./obstacle-carrying.mjs";
+import {obstacleAction,reachableObstacles,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {carryingObstacle,CARRYING_WEAPON_REFUSAL} from "../rules/obstacle-carrying.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {grenadeFlightCounters} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
@@ -158,6 +159,16 @@ function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
+// Drivers with a pending personal operation, once each by UUID.
+const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
+
+// A crew member still holding a carried obstacle (Classic p. 23) can't use
+// any weapon, vehicle-mounted ones included.
+function weaponCrew(actor,id) {
+  const person=crewActor(actor,id,"driver");
+  if(carryingObstacle(person?.system))throw new Error(CARRYING_WEAPON_REFUSAL);
+  return person;
+}
 function crewActor(actor, id, role) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const scId = sidecarRiderId(actor);
@@ -232,6 +243,8 @@ export function registerGameplay() {
     const records=[...actors,...game.items,...[...actors].flatMap(actor=>actor.items.contents)];
     for (const record of records) for (const app of Object.values(record.apps)) if (app.rendered) app.render({force: true});
   }});
+  // GM-only copies of carried obstacle Regions; players can read but not write them.
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
   for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,()=>clearPreview());
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,()=>clearPreview());
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
@@ -927,7 +940,7 @@ async function startEncounter(user) {
   const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:encounter().nightCombat??false};
   const reflexReports=[];
   for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.boarding?.encounter))await finishBoarding(person,state,{tokenPose,updatePose},{reset:true});
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
+  for(const person of withOperations([...game.actors,...actors])){await finishPersonalReload(person,state,{tokenPose,reset:true});await finishPersonalGear(person,state,{reset:true,tokenPose});}
   for(const actor of actors) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
@@ -1044,7 +1057,9 @@ async function advancePhase(user,payload) {
   summaries.push(...await advanceWorldEffects());
   summaries.push(...await resolveGrenades(state,{tokenPose,roll}));
   summaries.push(...await expireMedical(state));
-  for(const person of game.actors.filter(actor=>actor.type==="driver"&&actor.system.personalOperation?.encounter)) {
+  // Participants include unlinked (token) pedestrians, which game.actors omits.
+  const participants=(await Promise.all(state.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
+  for(const person of withOperations([...game.actors,...participants])) {
     const report=await finishPersonalReload(person,state,{tokenPose});if(report)summaries.push(report);
     const gear=await finishPersonalGear(person,state,{tokenPose});if(gear)summaries.push(gear);
   }
@@ -1300,7 +1315,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
     if(weapon.system.mount==="turret"&&!weapon.system.automatic)throw new Error("A rotating mount cannot use automatic fire.");
     const groundRange=weapon.system.kind==="projectedSpikes"&&!weapon.system.automatic?finite(payload.groundRange,"Automatic ground distance",{min:0.25,max:weapon.system.maxRange??1000}):undefined;
-    const person=crewActor(actor,payload.person,"driver");if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
+    const person=weapon.system.automatic?crewActor(actor,payload.person,"driver"):weaponCrew(actor,payload.person);if(person.system.lastFired===turnKey(state))throw new Error("This crew member has already acted this turn.");
     await weapon.update({"system.automatic":!weapon.system.automatic,"system.sustained":0,"system.lastTarget":"",...(groundRange===undefined?{}:{"system.automaticGroundRange":groundRange})});
     await person.update({"system.lastFired":turnKey(state)});
     return `${weapon.name}: automatic fire ${weapon.system.automatic?"enabled":"disabled"}.`;
@@ -1356,7 +1371,7 @@ async function prepareAttackVolley(actor,payload,state,user) {
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined)}):null;
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
-  const gunner=crewActor(actor,payload.person,"driver");
+  const gunner=weaponCrew(actor,payload.person);
   let frontLinked=false;
   if(group?.trikeFront) {
     const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -1546,7 +1561,7 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
   await assertMovementComplete(state);
-  const gunner=automatic?null:crewActor(actor,payload.person,"driver"),data=weapon.system,local=localState(actor,state);
+  const gunner=automatic?null:weaponCrew(actor,payload.person),data=weapon.system,local=localState(actor,state);
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});

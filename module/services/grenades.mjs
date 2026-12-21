@@ -259,6 +259,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   if((data.quantity??1)!==1)throw new Error("Split grouped launchers into individual records before firing.");
   requireWeaponMount(actor.items.contents,data);
   const gunner=crewActor(actor,payload.person,"driver");
+  if(carryingObstacle(gunner?.system))throw new Error(CARRYING_WEAPON_REFUSAL);
   if(!gunner||actor.system.crew.find(member=>member.actorId===gunner.id)?.role==="passenger")throw new Error("Passengers cannot fire vehicle weapons.");
   if(gunner.id===actor.system.sidecar?.passengerId&&!data.onSidecar)throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   if(!controlsAvailable(gunner.system))throw new Error("This crew member cannot operate weapon controls.");

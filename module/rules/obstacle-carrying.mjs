@@ -8,14 +8,18 @@ import {polygonsOverlapInterior} from "./terrain.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
+import {sceneTerrainRegions,terrainRegionData} from "./terrain-scene.mjs";
 
 // One turn is five phases.
 export const OBSTACLE_HANDLING_PHASES=5;
 // One quarter-inch square per turn is the 2.5 mph pedestrian pace (p. 44).
 export const OBSTACLE_CARRY_SPEED=2.5;
 export const CARRYING_WEAPON_REFUSAL="Put the carried obstacle down before using a weapon.";
+export const NO_CARRIED_RECORD="The GM's record of this carried obstacle is missing, so the GM must restore the obstacle and clear the carrier.";
 
-export const carryingObstacle=system=>Boolean(system?.carriedObstacle?.region);
+// The actor records only an id and a name; the Region data itself is kept in
+// GM-only storage (see the obstacle service).
+export const carryingObstacle=system=>Boolean(system?.carriedObstacle?.id);
 
 // Saved terrain data of a Region a pedestrian may lift: an ordinary obstacle
 // the GM has not marked immovable. Debris, rubble and fixed obstacles are not
@@ -48,27 +52,83 @@ export function obstacleHandlingRefusal({system,state,participant=false,action})
   return null;
 }
 
-const bounds=points=>{
-  const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
-  return {x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2};
-};
-// Region shape source data (pixels) moved so that its bounding-box centre is
-// at `center` (pixels). Supports the rectangle and polygon shapes terrain
-// Regions accept.
-export function shapesCenteredAt(shapes,center) {
+// A point well inside a simple polygon: the middle of the widest inside run
+// of the horizontal line halfway between two neighbouring vertex heights,
+// weighted by that band's height. For a rectangle this is its centre; for a
+// concave shape it lies in the shape, where the bounding-box centre may not.
+export function interiorPoint(points) {
+  const heights=[...new Set(points.map(point=>point.y))].sort((a,b)=>a-b);
+  let best=null;
+  for(let band=1;band<heights.length;band++) {
+    const y=(heights[band-1]+heights[band])/2,crossings=[];
+    points.forEach((point,index)=>{
+      const next=points[(index+1)%points.length];
+      if((point.y<y)!==(next.y<y))crossings.push(point.x+(y-point.y)*(next.x-point.x)/(next.y-point.y));
+    });
+    crossings.sort((a,b)=>a-b);
+    for(let index=0;index+1<crossings.length;index+=2) {
+      const score=(crossings[index+1]-crossings[index])*(heights[band]-heights[band-1]);
+      if(!best||score>best.score)best={x:(crossings[index]+crossings[index+1])/2,y,score};
+    }
+  }
+  if(!best||!(best.score>0))throw new RangeError("Obstacle polygons must enclose an area.");
+  return {x:best.x,y:best.y};
+}
+
+const shapeOutline=shape=>shape.type==="rectangle"
+  ?[{x:shape.x,y:shape.y},{x:shape.x+shape.width,y:shape.y},{x:shape.x+shape.width,y:shape.y+shape.height},{x:shape.x,y:shape.y+shape.height}]
+  :Array.from({length:shape.points.length/2},(_,index)=>({x:shape.points[index*2],y:shape.points[index*2+1]}));
+
+// The Region shape (pixels, already sanitised by obstacleRegionData) scaled by
+// `factor` and moved so that an interior point lies at `center` (pixels).
+// Placing an interior point under the carrier keeps a concave obstacle in
+// reach of the square it is put down from.
+export function shapesCenteredAt(shapes,center,factor=1) {
   if(!Array.isArray(shapes)||shapes.length!==1)throw new RangeError("A carried obstacle needs exactly one shape.");
-  finite(center?.x,"Drop x");finite(center?.y,"Drop y");
+  finite(center?.x,"Drop x");finite(center?.y,"Drop y");finite(factor,"Scene scale ratio",{min:Number.EPSILON});
   const [shape]=shapes;
-  if(shape?.type==="rectangle") {
-    const width=finite(shape.width,"Rectangle width"),height=finite(shape.height,"Rectangle height");
-    return [{...shape,x:Math.round(center.x-width/2),y:Math.round(center.y-height/2)}];
+  if(!["rectangle","polygon"].includes(shape?.type))throw new RangeError(`Region shape type "${shape?.type}" cannot be carried.`);
+  if(shape.type==="polygon"&&(!Array.isArray(shape.points)||shape.points.length<6||shape.points.length%2))throw new RangeError("Obstacle polygons need at least three points.");
+  const outline=shapeOutline(shape).map(point=>({x:finite(point.x,"Shape x")*factor,y:finite(point.y,"Shape y")*factor}));
+  const anchor=interiorPoint(outline),dx=center.x-anchor.x,dy=center.y-anchor.y;
+  if(shape.type==="rectangle") {
+    const width=Math.round(finite(shape.width,"Rectangle width",{min:Number.EPSILON})*factor),height=Math.round(finite(shape.height,"Rectangle height",{min:Number.EPSILON})*factor);
+    return [{type:"rectangle",x:Math.round(outline[0].x+dx),y:Math.round(outline[0].y+dy),width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}];
   }
-  if(shape?.type==="polygon") {
-    const values=shape.points,points=[];
-    if(!Array.isArray(values)||values.length<6||values.length%2)throw new RangeError("Obstacle polygons need at least three points.");
-    for(let index=0;index<values.length;index+=2)points.push({x:finite(values[index],"Polygon x"),y:finite(values[index+1],"Polygon y")});
-    const middle=bounds(points),dx=Math.round(center.x-middle.x),dy=Math.round(center.y-middle.y);
-    return [{...shape,points:points.flatMap(point=>[point.x+dx,point.y+dy])}];
-  }
-  throw new RangeError(`Region shape type "${shape?.type}" cannot be carried.`);
+  return [{type:"polygon",points:outline.flatMap(point=>[Math.round(point.x+dx),Math.round(point.y+dy)]),gridBased:false,hole:false}];
+}
+
+// The placed shape's outline in tabletop inches, for the reach check.
+export const placedOutline=(shapes,scale)=>shapeOutline(shapes[0]).map(point=>({x:point.x/scale,y:point.y/scale}));
+
+const bound=value=>value===null||value===undefined?null:finite(value,"Region elevation");
+// The only Region data a carried obstacle keeps and a put-down recreates:
+// name, colour, one supported terrain shape, elevation, levels and the
+// movable-obstacle terrain flag. Behaviors, other flags and any other keys
+// are dropped, so a put-down never recreates anything but a plain obstacle.
+export function obstacleRegionData(source) {
+  if(!source||typeof source!=="object")throw new RangeError("The carried obstacle record is missing.");
+  const terrain=source.flags?.["ballistic-asphalt"]?.terrain;
+  const {regions:[checked],unsupported}=sceneTerrainRegions([{id:"carried",shapes:source.shapes,terrain:terrain??null}],1);
+  if(!checked)throw new RangeError(unsupported[0]?.reason??"Only movable obstacle Regions can be carried.");
+  const {kind,immovable}=terrainRegionData(terrain);
+  if(!obstacleCarryable({kind,immovable}))throw new RangeError("Only movable obstacle Regions can be carried.");
+  const [shape]=source.shapes;
+  const clean=shape.type==="rectangle"
+    ?{type:"rectangle",x:shape.x,y:shape.y,width:shape.width,height:shape.height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}
+    :{type:"polygon",points:[...shape.points],gridBased:false,hole:false};
+  interiorPoint(shapeOutline(clean));
+  const data={name:typeof source.name==="string"&&source.name.trim()?source.name.slice(0,120):"Obstacle",shapes:[clean],flags:{"ballistic-asphalt":{terrain:terrainRegionData(terrain)}}};
+  if(typeof source.color==="string"&&/^#[0-9a-f]{6}$/i.test(source.color))data.color=source.color;
+  if(source.elevation&&typeof source.elevation==="object")data.elevation={bottom:bound(source.elevation.bottom),top:bound(source.elevation.top),topInclusive:source.elevation.topInclusive===true};
+  if(Array.isArray(source.levels))data.levels=source.levels.filter(level=>typeof level==="string").slice(0,64);
+  return data;
+}
+
+// Classic p. 23: a carrier moves at most one quarter-inch square per turn,
+// whatever pace it has (a gas-forced or fall-forced crawl included). Returns
+// this phase's allowance: `moved` is the distance moved this turn, of which
+// `spent` was moved this phase.
+export function carriedAllowance(allowance,moved,spent) {
+  return Math.max(0,Math.min(allowance,spent+0.25-moved));
 }
