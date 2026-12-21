@@ -56,7 +56,7 @@ import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
-const fundsDisplay=record=>{try{return fundsBalance(record);}catch(error){return `unavailable (${error.message})`;}};
+const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 
 const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
 // Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).

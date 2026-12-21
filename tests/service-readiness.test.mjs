@@ -216,3 +216,14 @@ test("a malformed ledger gives the service's own refusal for paid work and leave
   await command("service",f.car,payload(f,{operation:"salvage"}));
   assert.equal(f.car.system.service.log.at(-1).operation,"salvage");
 });
+
+test("a prepaid launcher installation stays available with a malformed ledger",async()=>{
+  const f=await fixture({funds:5000});await command("preset",f.car,{preset:"rocket"});const launcher=f.car.items.at(-1);launcher.system.ammunition.value=0;
+  const replace=payload(f,{operation:"replaceDisposable",target:launcher.id});
+  await command("service",f.car,replace);assert.equal(f.car.system.service.replacements.length,1);
+  f.car.system.service.ledger={...f.car.system.service.ledger,bad:{delta:null,kind:"x"}};
+  assert.equal(explain(f,replace),null);
+  const logged=f.car.system.service.log.length;
+  await command("service",f.car,replace);
+  assert.equal(f.car.system.service.log.length,logged+1);assert.equal(f.car.system.service.log.at(-1).stage,"install");
+});

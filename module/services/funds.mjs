@@ -16,7 +16,8 @@ export const actorFunds=actor=>fundsBalance(actor?.system?.[fundsRoot(actor)]);
 
 // Transaction ids. While the GM resolves a shared command, ids derive from the
 // command's chat message id and their order within it, so resolving the same
-// message again reuses the same ids and cannot charge twice. Commands are
+// message again meets its own recorded ids and is refused (see
+// applyFundsTransaction) rather than charging twice. Commands are
 // resolved one at a time; scopes are also queued here, so two scopes never
 // overlap and one command cannot take another's ids. Not reentrant: a task
 // must not open another scope.
@@ -38,14 +39,22 @@ export function nextTransactionId() {
 // same update as the ledger entry. A whole funds-record object in `effects` has
 // its funds fields removed: the ledger is written only under its own key.
 // A zero change writes the effects alone. Returns the plan and new balance.
-// A duplicate (the id is already recorded) writes nothing: its same-update
-// effects were applied with the entry. Callers' later item effects still run,
-// so a retried command whose item step failed completes without a new charge.
-export async function applyFundsTransaction(actor,{txId=nextTransactionId(),delta,kind,label="",insufficient},effects={}) {
-  const root=fundsRoot(actor),path=`system.${root}`;
+// An explicit txId that is already recorded is an idempotent no-op that
+// writes nothing (its same-update effects were applied with the entry).
+// A command-scoped id that is already recorded means the same command
+// message is being resolved again; services cannot safely resume their item
+// steps or dice from that point, so the replay is refused before any write.
+// Zero changes still take their scoped position, so a replay is detected
+// wherever the original run paid.
+export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient},effects={}) {
+  const root=fundsRoot(actor),path=`system.${root}`,scoped=txId===undefined;
+  txId??=nextTransactionId();
   const update={...effects};
   if(update[path])update[path]=withoutFunds(update[path]);
-  for(const key of Object.keys(update))if(key.startsWith(`${path}.funds`)||key.startsWith(`${path}.ledger`))throw new Error("Funds change only through their ledger entry.");
+  if(update.system!==undefined)throw new Error("Pass actor update paths, not a nested system object.");
+  for(const key of Object.keys(update))if(key.startsWith(`${path}.funds`)||key.startsWith(`${path}.ledger`)||key.startsWith(`${path}.-=`)||(key===path&&update[key]===null))throw new Error("Funds change only through their ledger entry.");
+  const recorded=actor.system[root]?.ledger;
+  if(scoped&&scope&&recorded&&typeof recorded==="object"&&Object.hasOwn(recorded,txId))throw new FundsRefusal(`Funds transaction ${txId} is already recorded: this command was already resolved. Review the record before submitting it again.`,"funds-replayed");
   if(delta===0) {
     // Unpaid work does not depend on the ledger, so it proceeds even when a
     // malformed ledger leaves the balance unavailable (null).

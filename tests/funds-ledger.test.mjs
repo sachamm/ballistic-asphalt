@@ -59,16 +59,47 @@ test("a retry with the same transaction id charges once",async()=>{
   assert.equal(actorFunds(p),60);assert.deepEqual(Object.keys(p.system.campaign.ledger),["retry-1"]);
 });
 
-test("resolving the same command message again reuses its transaction ids and charges once",async()=>{
+test("resolving the same command message again is refused before it charges or writes",async()=>{
   const p=driver("Buyer");p.system.campaign=record(100);
   const run=()=>withFundsScope("message1",async()=>{
     await applyFundsTransaction(p,{delta:-10,kind:"a"});await applyFundsTransaction(p,{delta:-5,kind:"b"});
   });
-  await run();await run();
+  await run();
+  await assert.rejects(run(),error=>error.code==="funds-replayed");
   assert.deepEqual(Object.keys(p.system.campaign.ledger).sort(),["message1-1","message1-2"]);
   assert.equal(actorFunds(p),85);
+  // A zero change takes its scoped position too, so unpaid effects are not repeated either.
+  const q=driver("Other");q.system.campaign={...record(50),log:[]};
+  const unpaid=()=>withFundsScope("message2",async()=>{await applyFundsTransaction(q,{delta:-5,kind:"a"});await applyFundsTransaction(q,{delta:0,kind:"b"},{"system.campaign.log":[...q.system.campaign.log,{note:"x"}]});});
+  await unpaid();assert.equal(q.system.campaign.log.length,1);
+  await assert.rejects(unpaid(),error=>error.code==="funds-replayed");assert.equal(q.system.campaign.log.length,1);
   // Outside a command scope ids are unique per transaction.
   assert.notEqual(nextTransactionId(),nextTransactionId());
+});
+
+test("replaying a completed purchase command mints no item and charges nothing",async()=>{
+  const p=driver("Buyer");game.actors.push(p);p.system.campaign={...record(500),general:0,months:0,prestige:0,skillPoints:[],skills:[],log:[]};
+  const run=()=>withFundsScope("buy",()=>command("buyPersonal",p,{preset:"rifle"}));
+  await run();
+  await assert.rejects(run(),error=>error.code==="funds-replayed");
+  assert.equal(p.items.length,1);assert.equal(actorFunds(p),360);assert.equal(p.system.campaign.log.length,1);
+  // A campaign entry replay fails closed the same way, after its first debit.
+  const bill=()=>withFundsScope("bill",()=>command("recordCampaign",p,{kind:"funds",amount:-300,note:"Bill"}));
+  await bill();await assert.rejects(bill(),error=>error.code==="funds-replayed");
+  assert.equal(actorFunds(p),60);assert.equal(p.system.campaign.log.length,2);
+});
+
+test("replaying a paid repair whose item step failed is refused before more time, cost or log entries",async()=>{
+  const m=driver("Mechanic"),car=vehicle("Car",m);m.system.mechanic=3;game.actors.push(m,car);
+  await command("preset",car,{preset:"gun"});const weapon=car.items.at(-1);weapon.system.durability.value=2;
+  car.system.service={...record(5000),minutes:0,log:[],salvaged:[]};
+  const repair=()=>withFundsScope("repair",()=>command("service",car,{operation:"repair",target:weapon.id,person:m.id,tools:"basic"}));
+  // The paid record lands, then the item step fails, as an interruption would.
+  const update=weapon.update.bind(weapon);weapon.update=async()=>{weapon.update=update;throw new Error("interrupted");};
+  await assert.rejects(repair(),/interrupted/);assert.equal(weapon.system.durability.value,2);const after=structuredClone(car.system.service);
+  assert.equal(Object.keys(after.ledger).length,1);
+  await assert.rejects(repair(),error=>error.code==="funds-replayed");
+  assert.deepEqual(car.system.service,after);assert.equal(weapon.system.durability.value,2);
 });
 
 test("overlapping command scopes are queued, so neither takes the other's ids",async()=>{
@@ -82,14 +113,6 @@ test("overlapping command scopes are queued, so neither takes the other's ids",a
   await assert.rejects(withFundsScope("msgC",async()=>{throw new Error("boom");}),/boom/);
   await withFundsScope("msgD",()=>applyFundsTransaction(p,{delta:-4,kind:"d"}));
   assert.ok(Object.hasOwn(p.system.campaign.ledger,"msgD-1"));
-});
-
-test("a retried command whose debit is recorded completes without an insufficient-funds refusal",async()=>{
-  const p=driver("Buyer");game.actors.push(p);p.system.campaign={...record(100),general:0,months:0,prestige:0,skillPoints:[],skills:[],log:[]};
-  const run=()=>withFundsScope("retry",()=>command("recordCampaign",p,{kind:"funds",amount:-80,note:"Bill"}));
-  await run();await run();
-  assert.equal(actorFunds(p),20);assert.equal(p.system.campaign.log.length,1);
-  assert.equal(planFundsTransaction(p.system.campaign,{txId:"retry-1",delta:-80,kind:"campaign-entry"}).duplicate,true);
 });
 
 test("prototype property names are not transaction ids or ledger hits",()=>{
@@ -158,7 +181,7 @@ test("no module source writes funds directly",()=>{
   const root=new URL("../module/",import.meta.url),files=[];
   const walk=dir=>{for(const entry of readdirSync(dir,{withFileTypes:true})){const path=join(dir,entry.name);if(entry.isDirectory())walk(path);else if(path.endsWith(".mjs"))files.push(path);}};
   walk(fileURLToPath(root));
-  const direct=[/["'`]system\.(service|campaign)\.(funds|fundsBase|ledger)\b/,/\.funds\s*(?:[-+*/]?=)(?!=)/,/\.fundsBase\s*(?:[-+*/]?=)(?!=)/];
+  const direct=[/["'`]system\.(service|campaign)\.(funds|fundsBase|ledger\w*)\b/,/\.funds\s*(?:[-+*/]?=)(?!=)/,/\.fundsBase\s*(?:[-+*/]?=)(?!=)/];
   assert.ok(files.length>50,"the module tree was scanned");
   const allowed=new Set(["funds-ledger.mjs","funds.mjs"]);
   const hits=files.filter(path=>!allowed.has(path.split(/[\\/]/).at(-1))).flatMap(path=>readFileSync(path,"utf8").split("\n").map((line,index)=>({path,line:index+1,text:line})).filter(({text})=>direct.some(pattern=>pattern.test(text))));

@@ -52,13 +52,13 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     const missing=feed.ammunition.max-feed.ammunition.value;
     if(!missing)throw new Error("The selected magazine is full.");
     cost=missing*finite(item.system.ammoCost,"Ammunition unit cost",{min:Number.EPSILON});
-    if(funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
+    if(cost>0&&funds()<cost)throw new Error(`Reloading requires $${cost} from the vehicle's service funds.`);
   }
   if(action==="replaceDisposable") {
     if(item.type!=="weapon"||!item.system.disposable)throw new Error("Choose a disposable launcher.");
     if(item.system.ammunition.value)throw new Error("This launcher still contains its round.");
     if(!pending)cost=finite(item.system.cost,"Replacement cost",{min:Number.EPSILON});
-    if(funds()<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
+    if(cost>0&&funds()<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
@@ -70,7 +70,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
-    if(funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
+    if(cost>0&&funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
   const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});

@@ -33,6 +33,7 @@ const money=value=>Math.round(value*100)/100;
 // Takes the funds record and derives its ledger balance; a malformed ledger
 // gives the same refusal the service raises when it reads the balance.
 export function requireFunds(record,cost,reason) {
+  if(!(cost>0))return;
   let funds;try{funds=fundsBalance(record);}catch(error){if(error instanceof FundsRefusal)refuse(error.message);throw error;}
   // A shortfall below one cent rounds away; the refusal stands without a remedy.
   if(funds<cost)refuse(reason,money(cost-funds)>0?`Add $${money(cost-funds)} to this vehicle's service funds.`:"");
