@@ -1344,3 +1344,26 @@ test("a turret hit at the head of an encounter that kept tire progress in flags 
   await command("next");
   assert.equal(b.system.armor.top.value,17);assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);assert.deepEqual(saved.reconcile??[],[]);
 });
+
+for(const keyed of [true,false])test(`a wheelguard disabled during ${keyed?"a keyed":"an unkeyed"} hit's roll neither intercepts nor regains durability`,async()=>{
+  const {b,guard}=await guarded(5);if(keyed)queue({...tireHit(b),amount:3});
+  const Base=Roll;let armed=true;
+  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed&&this.formula==="1d6"){armed=false;guard.system.durability.value=0;}return result;}};
+  try{await assert.rejects(keyed?command("next"):command("damage",b,{tire:0,amount:3,wheelDamage:true}),/the wheelguard this hit struck no longer protects the front-left tire/);}finally{globalThis.Roll=Base;}
+  assert.deepEqual([guard.system.guardArmor.value,guard.system.durability.value],[5,0]);assert.equal(b.system.tires[0].value,9);
+});
+
+test("two confirmed wheelguard records for one hit are malformed before either is used",async()=>{
+  const {b,guard}=await guarded();queue({...tireHit(b),amount:5});const key=`${saved.id}:0`;saved.hitProgress={};seedTarget(b,key);
+  for(const [id,amount] of [[guard.id,1],["other",4]])saved.hitProgress[recordId(b,key,`guard:${id}`)]={actor:b.uuid,key,part:`guard:${id}`,status:"written",marker:{key,guard:id,amount,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:0,metal:0,durability:0}}};
+  await malformedNext();
+  assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+test("a tire record beside a written wheelguard record that raised its armor is malformed",async()=>{
+  const {b,guard}=await guarded();queue({...tireHit(b),amount:5});const key=`${saved.id}:0`;
+  seed(b,key,"tire",tireRecord(1,8));seedTarget(b,key);
+  saved.hitProgress[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:"written",marker:{key,guard:guard.id,amount:1,summary:"",from:{plastic:0,metal:0,durability:0},to:{plastic:2,metal:0,durability:1}}};
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});

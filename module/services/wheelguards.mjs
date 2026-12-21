@@ -69,10 +69,17 @@ const GUARD_PATHS={plastic:"system.guardArmor.value",metal:"system.guardMetal.va
 // the struck tire must still be the one this hit names (checkTire throws
 // otherwise) and the guard must still protect its corner, or the hit stops
 // with neither damaged.
-function revalidateTireAndGuard(actor,guardId,corner,checkTire) {
+// A fresh interception also needs the guard still working.
+function revalidateTireAndGuard(actor,guardId,corner,checkTire,fresh=true) {
   checkTire();
   const guard=actor.items.get(guardId);
-  if(guard?.system.kind!=="wheelguard"||guard.system.guardCorner!==corner)throw new Error(`${actor.name}: the wheelguard this hit struck no longer protects the ${corner} tire; nothing more was applied. The hit stays pending for GM review.`);
+  if(guard?.system.kind!=="wheelguard"||guard.system.guardCorner!==corner||(fresh&&!workingWheelguards([guard]).length))throw new Error(`${actor.name}: the wheelguard this hit struck no longer protects the ${corner} tire; nothing more was applied. The hit stays pending for GM review.`);
+}
+// This hit's record for one guard, fully checked (identity, armor fields that
+// only fall, and no more damage passed on than the hit); null if none.
+export function guardRecord(state,actor,key,part,amount) {
+  const id=part.slice(6),armor=isValues(["plastic","metal","durability"]);
+  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,amount:value=>isCount(value)&&value<=amount,summary:isText,from:armor,to:armor},lowers);
 }
 // checkTire: throws unless the struck tire is still the one this hit names.
 export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTire) {
@@ -80,11 +87,12 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   if(key&&hit.wheelDamage&&hit.amount!==0) {
     // This hit's guard record is found by the hit, not by the guards now
     // installed at the corner, so a guard removed or moved since is still found.
+    // One guard intercepts a hit, so more than one record is malformed.
     const parts=new Set(recordedParts(state,actor,key,"guard:"));
+    if(parts.size>1)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
     for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner))parts.add(`guard:${item.id}`);
     for(const part of parts) {
-      const id=part.slice(6),item=actor.items.get(id),armor=isValues(["plastic","metal","durability"]);
-      const recorded=recordMarker(state,actor,key,part,{guard:guard=>guard===id,amount:amount=>isCount(amount)&&amount<=hit.amount,summary:isText,from:armor,to:armor},lowers);
+      const id=part.slice(6),item=actor.items.get(id),recorded=guardRecord(state,actor,key,part,hit.amount);
       if(!recorded)continue;
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
@@ -97,7 +105,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
       // Complete missing armor fields from the marker; never roll again.
       const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);
       if(missing.length) {
-        revalidateTireAndGuard(actor,id,corner,checkTire);
+        revalidateTireAndGuard(actor,id,corner,checkTire,false);
         await item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]])));
         const saved=actor.items.get(item.id),unconfirmed=unconfirmedRecord(guardArmor(saved),recorded);
         if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
@@ -119,7 +127,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
     return {amount:hit.amount,summary};
   }
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0}};
+  const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
   if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker));
   revalidateTireAndGuard(actor,guard.id,corner,checkTire);
   await guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])));

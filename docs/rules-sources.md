@@ -1841,8 +1841,10 @@ follows its tire through the wheelguard roll (a swap of paired tires stops it
 before the guard is damaged), and its write is read back too, by each tire's
 identity, against copies taken before the write. After the wheelguard roll and
 immediately before each guard write, keyed or not, the struck tire and the
-guard protecting its corner are both checked again; a mismatch stops the hit
-with neither damaged. A wheelguard record passing on more damage than the hit,
+guard protecting its corner are both checked again (a fresh interception also
+needs the guard still working, and never raises its DP); a mismatch stops the
+hit with neither damaged. More than one wheelguard record for a hit is
+malformed, and a tire record's guard record is fully checked on every retry. A wheelguard record passing on more damage than the hit,
 a tire record whose DP drop differs from its damage, or a tire record whose
 damage is not exactly its one confirmed guard's remainder (or the whole hit
 when no guard intercepted), is malformed. The vehicle is read before any roll (such
@@ -1897,6 +1899,9 @@ replaced on each stop. A held or stopped head is never stuck: the GM may
 discard it (a Discard button on the note, GM-only), which drops it unapplied
 with its records; any part already applied stays.
 Not covered: sidecar hits and direct GM damage commands, which keep no record.
+A queued tire hit names its tire by index when it is queued, as before; its
+identity is saved when it is first resolved, so a reorder between queueing and
+resolution is not followed (a known limit).
 Known limits, fixed in a follow-up change: a plan whose withdrawal fails after
 another write set the same values can later be taken as this hit's own write;
 and a malformed resolved-hit counter stops every queued hit until it is repaired.
