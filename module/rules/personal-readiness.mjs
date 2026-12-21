@@ -67,7 +67,7 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
   const energy=data.powerPerShot>0;
   const packs=energy?items.filter(pack=>pack.system.personal&&pack.system.kind==="personalPowerPack"&&pack.system.durability.value>0&&(pack.system.quantity??1)===1):[];
   const packShots=Math.max(0,...packs.map(pack=>Math.floor(pack.system.power.value/data.powerPerShot)));
-  const recharge="Choose a pack with enough charge under Personal weapon power, or record a recharge between encounters.";
+  const recharge="Carry a weapon power pack with enough charge and choose it under Personal weapon power, or record a recharge between encounters.";
   if(energy&&!data.personalBeam&&!packs.length)return blocker("This magnetic weapon requires a carried power pack as well as ammunition.","Carry a charged weapon power pack and choose it under Personal weapon power.");
   if(energy&&!data.personalBeam&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
   if(energy&&data.personalBeam&&(data.personalPower?.value??0)<1&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
