@@ -1738,9 +1738,12 @@ on-foot state. Each write is confirmed by reading it back, because an update can
 resolve without applying. Before the on-foot state is saved, a failure restores
 the counter and leaves the occupant seated, so the jump can be retried. After it,
 the jump is never repeated, and an injury or landing-effect failure is reported
-for the GM to resolve. A stopped exit uses the same placement and commit, then
-clears its record before the harness release and landing effects, so a retry
-repeats only the placement.
+for the GM to resolve. A stopped exit uses the same placement, and its on-foot
+write also clears the exit record, so no state exists in which the person is
+outside with the exit still pending. Harness release and landing effects follow
+once. A leftover record for someone already outside is cleared, not replayed.
+Counter pixel positions round away from the vehicle, and the saved counter is
+checked not to overlap it.
 
 Classic p. 24 gives off-road jumps a different sideswipe-based figure without
 stating the striking vehicle's damage modifier or which sideswipe case applies.

@@ -189,11 +189,13 @@ test("a partly saved on-foot state keeps the landing counter and applies no jump
 test("landing placement tolerates whole-pixel rounding on a 50 px/in scene for jumps and ordinary exits",async()=>{
   const jumper=await customSeated({px:50});jumper.a.system.speed=15;
   await command("jumpFromVehicle",jumper.p,{...jumper.payload,exitX:3.875,exitY:4.625});
-  assert.equal(jumper.p.system.onFoot,true);assert.equal(jumper.foot.hidden,false);assert(Math.abs(jumper.foot.x-187.5)<=0.5);
+  assert.equal(jumper.p.system.onFoot,true);assert.equal(jumper.foot.hidden,false);
+  assert.equal(jumper.foot.x,187,"rounded away from the car");assert(jumper.foot.x+jumper.foot.width*50<=jumper.car.x,"no overlap with the car");
   resetGameplay();
   const walker=await customSeated({px:50});
   await command("disembark",walker.p,{...walker.payload,exitX:3.875,exitY:4.625});await phases(5);
-  assert.equal(walker.p.system.onFoot,true);assert.deepEqual(walker.p.system.boarding,{});assert(Math.abs(walker.foot.x-187.5)<=0.5);
+  assert.equal(walker.p.system.onFoot,true);assert.deepEqual(walker.p.system.boarding,{});
+  assert.equal(walker.foot.x,187);assert(walker.foot.x+walker.foot.width*50<=walker.car.x);
 });
 
 test("an unregistered occupant with onFoot unset stays aboard after a failed commit and the created counter is removed",async()=>{
@@ -209,4 +211,45 @@ test("an unregistered occupant with onFoot unset stays aboard after a failed com
   const report=await command("jumpFromVehicle",p,payload);
   assert.equal(p.system.onFoot,true);assert.match(report,/spikes/,"landing effects use the newly created counter");
   const [counter]=countersFor();assert.equal(counter.width,0.25);assert.equal(counter.x,375);assert.equal(counter.y,450);
+});
+
+test("an ordinary exit clears its record in the on-foot write, and a cancelled commit leaves the person seated even if the car then moves",async()=>{
+  const ok=await customSeated();const writes=[];const base=ok.p.update;ok.p.update=async function(changes){writes.push(Object.keys(changes));return base.call(this,changes);};
+  await command("disembark",ok.p,{...ok.payload,exitX:3.875,exitY:4.625});await phases(5);ok.p.update=base;
+  assert.equal(ok.p.system.onFoot,true);assert(writes.some(keys=>keys.includes("system.onFoot")&&keys.includes("system.boarding")),"one write sets on foot and clears the exit");
+  resetGameplay();
+  const {p,a,foot,payload}=await customSeated();landingField("spikes");
+  await command("disembark",p,{...payload,exitX:3.875,exitY:4.625});await phases(4);
+  const before={x:foot.x,y:foot.y,hidden:foot.hidden};
+  const original=p.update;p.update=async function(changes){if(changes["system.onFoot"]===true)return undefined;return original.call(this,changes);};
+  const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{};
+  let report;try{report=await phases(1);}finally{p.update=original;globalThis.Roll=BaseRoll;}
+  assert.match(report,/boarding action cancelled \(The on-foot state was not saved\)/);
+  assert.equal(p.system.onFoot,false);assert.deepEqual(p.system.boarding,{});assert.deepEqual({x:foot.x,y:foot.y,hidden:foot.hidden},before);
+  assert.doesNotMatch(report,/Boarding crew, spikes/,"no pedestrian landing effects ran");
+  a.system.speed=30;a.system.speed=0;await phases(5);assert.equal(p.system.onFoot,false);assert.equal(p.system.health.value,3);
+});
+
+test("a stale exit record for someone already outside is cleared without replaying the landing",async()=>{
+  const {p,payload}=await customSeated();
+  await command("disembark",p,{...payload,exitX:3.875,exitY:4.625});const pending=structuredClone(p.system.boarding);await phases(5);assert.equal(p.system.onFoot,true);
+  landingField("spikes");p.system.boarding={...pending,at:0};
+  const BaseRoll=Roll,formulas=[];globalThis.Roll=class extends BaseRoll{constructor(formula){super(formula);formulas.push(formula);}};
+  let report;try{report=await phases(1);}finally{globalThis.Roll=BaseRoll;}
+  assert.deepEqual(p.system.boarding,{});assert(!formulas.includes("2d6"),"no spike check");assert.doesNotMatch(report,/spikes/);
+});
+
+test("a recreated landing counter keeps the saved hidden state",async()=>{
+  const p=driver("Hidden rider"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;p.system.pedestrian={pace:"stationary",boardHidden:true};game.actors.push(p,a);
+  const car=token(a,400,400,0);canvas.scene=scene;await command("build",a);await command("start");a.system.speed=15;
+  await command("jumpFromVehicle",p,{targetUuid:car.uuid,side:"left",exitX:3.875,exitY:4.625});
+  const [counter]=scene.tokens.filter(t=>t.actor===p);assert.equal(counter.hidden,true);assert.equal(p.system.onFoot,true);
+});
+
+test("a synthetic pedestrian actor uses its own bound counter for paint exposure",async()=>{
+  const walker=driver("Unlinked walker");walker.system.pedestrian={pace:"stationary"};
+  const bound=Object.assign(token(walker,600,600,0),{actorLink:false});Object.assign(walker,{isToken:true,token:bound});canvas.scene=scene;
+  roadDrawing({x:550,y:550,rotation:0,shape:{width:150,height:150},flags:{"ballistic-asphalt":{hazard:{kind:"paint"}}}});
+  await command("setupPersonal",walker,{preset:"nightMask"});const mask=walker.items.at(-1);await command("wearPersonalVision",walker,{itemId:mask.id,mode:"worn"});
+  await command("start");assert.equal(mask.system.painted,true);
 });
