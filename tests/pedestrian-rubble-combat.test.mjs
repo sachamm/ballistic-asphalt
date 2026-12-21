@@ -81,3 +81,27 @@ test("vehicle gunfire at a pedestrian standing in rubble is at -4",async()=>{
   assert.match(report,/"other":6[,}]/);
   assert.doesNotMatch(report,/"braced"/,"a vehicle gunner is not a braced pedestrian");
 });
+
+test("melee: prone in a rubble Region is -5, standing in it adds nothing",async()=>{
+  for(const [prone,expected] of [[true,/"other":-5[,}]/],[false,/"other":0[,}]/]]) {
+    resetGameplay();
+    const p=driver("Brawler"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary",prone};q.system.bodyArmor.value=10;
+    game.actors.push(p,q);const foot=token(p,0,400,0),target=token(q,25,400,0);canvas.scene=scene;
+    await command("start");target.x=foot.x+25;target.y=foot.y;
+    rubble("Rubble heap",rect(target.x,target.y,50,100));
+    assert.match(await command("meleeAttack",p,{targetUuid:target.uuid}),expected);
+  }
+});
+
+test("a tripod operator firing from a rubble Region is braced (+1)",async()=>{
+  const operator=driver("Tripod operator"),far=driver("Far target");
+  operator.system.campaign={funds:3000,log:[]};operator.system.pedestrian={pace:"stationary"};far.system.pedestrian={pace:"stationary"};far.system.bodyArmor={value:20,max:20};
+  game.actors.push(operator,far);token(operator,0,3000,0);const target=token(far,0,0,0);canvas.scene=scene;
+  await command("buyTripod",operator,{preset:"gun"});const tripod=operator.items.at(-1);
+  await command("changeTripod",operator,{itemId:tripod.id,mode:"laidDown"});
+  await command("start");
+  rubble("Fallen wall",rect(0,3000,100,100));
+  const report=await command("fireTripod",operator,{itemId:tripod.id,targetUuid:target.uuid,modifier:10});
+  assert.match(report,/"braced":1/);
+  assert.match(report,/"other":10[,}]/);
+});

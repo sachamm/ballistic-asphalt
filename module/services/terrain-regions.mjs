@@ -18,8 +18,9 @@ export function pedestrianInRubble(token,{tokenPose}) {
   const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
   return rubbleUnder(regions,[shape.pose]).length>0;
 }
-// A targeted pedestrian's cover and rubble modifier (see pedestrianTarget).
-export const pedestrianPosture=(token,{tokenPose})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose})});
+// A targeted pedestrian's cover and rubble modifier (see pedestrianTarget;
+// `fire: false` for melee).
+export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire});
 
 // Saved Region source data only: shapes and flags as persisted, not the
 // prepared client geometry. With a token, Regions whose elevation range or

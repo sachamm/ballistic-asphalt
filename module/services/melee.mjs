@@ -4,7 +4,8 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {bladeAvailable,bladeTargetAllowed,bladeSkillModifier,bladeDamage} from "../rules/personal-blades.mjs";
 import {martialArts,meleeAdjacent,meleeDamage} from "../rules/melee.mjs";
 import {characterSkill} from "../rules/characters.mjs";
-import {pedestrianSpeed,pedestrianTarget,resting,normalRunningSpeed} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,resting,normalRunningSpeed} from "../rules/pedestrians.mjs";
+import {pedestrianPosture} from "./terrain-regions.mjs";
 import {attackModifiers,attackResult} from "../rules/combat.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {choice,finite} from "../rules/validation.mjs";
@@ -29,8 +30,9 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   if(!meleeAdjacent(first,second,shape))throw new Error("Stand in an adjacent occupied square before striking.");
   const scale=tokenPose(source).scale;
   if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks contact.");
-  // Classic p. 37's -4 is for being fired on, not for melee.
-  const posture=person?pedestrianTarget(target.actor.system,{fire:false}):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");
+  // Classic p. 37's -4 is for being fired on, not for melee; prone in rubble
+  // (a rubble Region or rubble cover) is still -5.
+  const posture=person?pedestrianPosture(target,{tokenPose,fire:false}):{blocked:false,modifier:0};if(posture.blocked)throw new Error("The target is fully protected by cover.");
   const mode=choice(payload.mode??"fist",["fist","carriedWeapon","object","blade"],"melee object"),held=["carriedWeapon","blade"].includes(mode)?actor.items.get(payload.itemId):null;
   if(held?.system.storedIn)throw new Error("Retrieve this weapon from its backpack before using it.");
   if(held?.system.attachedTo&&!bladeAvailable(held,actor.items.contents))throw new Error("Retrieve the available rifle before using its attached bayonet.");

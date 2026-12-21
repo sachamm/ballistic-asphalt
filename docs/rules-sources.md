@@ -258,8 +258,9 @@ Interpretations, flagged for Sacha on #13:
   completely behind, solid cover keeps that effect (-2, or untargetable) even
   when its square is in a rubble Region; rubble applies only with open or
   rubble cover.
-- **Melee is not fire.** The -4 is for being fired on, so melee attacks keep
-  their previous modifiers (prone in rubble is still -5).
+- **Melee is not fire.** The -4 is for being fired on, so a standing target
+  in rubble takes no melee penalty. Prone in rubble is -5 in melee too, now
+  also when the rubble is a Region rather than the GM's cover choice.
 - **Searchlight aiming** uses the to-hit table, so its rubble entry applies.
 - **Braced elsewhere.** Bracing against other solid objects (the to-hit
   table's general +1) is not detected; the GM adds it as a modifier.
