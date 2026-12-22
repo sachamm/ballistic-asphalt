@@ -1042,7 +1042,7 @@ async function controlOnce(actor,progress,step,label,run) {
 // driver changed), stops for the GM instead of being dropped.
 function hazardOnce(actor,progress,due,run) {
   if(due)return controlOnce(actor,progress,"hazard","the damage hazard",run);
-  if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
+  if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver or the sidecar changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
   return "";
 }
 
@@ -1056,7 +1056,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}));
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     const cycleRoute = isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide);

@@ -21,7 +21,7 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 // step whose marker saved, and replays the kept dice of any that did not.
 // A queued passenger injury always has its protection recorded.
 const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id))&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&plain(value.injury.protection)));
-export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
+export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, hazardOnce = null, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
   const sc = actor.system.sidecar;
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) {
     // A queued hit that had begun on a sidecar now gone stops for the GM, so
@@ -60,9 +60,11 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
   const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
-  // A hazard whose dice saved but never applied, now not due, stops for the GM.
-  if (progress && !(hazard && (!vehicleDriver || driver?.system.health.value >= 2)) && stepDone(actor, progress, "hazard") === undefined && stepResult(progress, "dice:hazard") !== undefined) throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
-  const control = !(hazard && (!vehicleDriver || driver?.system.health.value >= 2)) ? "" : stepDone(actor, progress, "hazard") !== undefined ? `${actor.name}: the damage hazard from this hit already applied` : await applyControl(actor, hazard, 2, state, hit.travelHeading, progress ? {progress} : undefined);
+  // A queued hit's hazard goes through the shared rule (hazardOnce): one whose
+  // dice saved but never applied, now not due (driver, a detached sidecar),
+  // stops for the GM.
+  const due = Boolean(hazard && (!vehicleDriver || driver?.system.health.value >= 2));
+  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
   return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
 // The sidecar's own damage: armor, fire and items, with the passenger's share
