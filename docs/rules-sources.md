@@ -2015,7 +2015,8 @@ injury by hand and discard it, so an injury is never worked out against other
 protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. A pedestrian target gets
 the same safeguard: their protection (with an active
 tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
-retry uses those dice, and a protection change stops the hit. Likewise an armor step not yet
+retry uses those dice, and a protection change stops the hit (checked again
+after the record saves, just before the injury applies the recorded protection). Likewise an armor step not yet
 applied first compares the struck and opposite faces, and each item it
 damages (DP and rockets), with the values the hit found; if any changed or
 the item is gone, it stops with nothing applied rather than writing its

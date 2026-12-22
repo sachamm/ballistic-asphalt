@@ -897,17 +897,20 @@ async function injuryProtection(person,amount,options,dice=roll) {
 async function protectedInjury(person,amount,state,options,progress) {
   const step=`injury-${person.id}`;
   if(!progress||stepDone(person,progress,step)!==undefined)return injurePerson(person,amount,state,{...options,progress});
-  const gear=protectionGear(person,options.pose);
   let kept=stepResult(progress,step);
   if(kept!==undefined) {
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
     // A die is kept exactly for the protection worn that rolls one.
     const rolls=options.weaponHit&&amount>0;
     if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    if(JSON.stringify(gear)!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
   } else {
     kept=await injuryProtection(person,amount,options);await keepResult(progress,step,kept);
   }
+  // The injury applies the recorded protection and dice: the live gear is read
+  // only here, after the record saved and with no wait before injurePerson
+  // reads it, to stop for the GM if it no longer matches the record.
+  const gear=protectionGear(person,options.pose);
+  if(JSON.stringify(gear)!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
   return injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});
 }
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
