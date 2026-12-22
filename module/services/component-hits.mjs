@@ -161,7 +161,27 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
 
 // This hit's record ids; one naming a part this version never writes for
 // this kind of hit (armor or turret; tire) is malformed.
-const PARTS={armor:part=>part==="armor",tire:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part)};
+// The record set a hit of each kind may hold: parts, the records it may
+// write; requires, what the set must hold given which are there (has(part),
+// or has("guard:") for any guard record), its saved target and whether the
+// hit can meet a wheelguard (eligible). A tire hit's steps come only after its
+// tire record, a tire or guard record only after its target, and a tire
+// record whose target names a guard on a guard-eligible hit only beside that
+// guard's record (an interception or a bypass is recorded before it).
+const HIT_RECORDS={
+  armor:{parts:part=>part==="armor",requires:()=>true},
+  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),requires:({has,target,eligible})=>(!has("steps")||has("tire"))&&(!(has("tire")||has("guard:"))||Boolean(target))&&!(has("tire")&&eligible&&target?.guard&&!has("guard:"))}
+};
+const PARTS=Object.fromEntries(Object.entries(HIT_RECORDS).map(([kind,{parts}])=>[kind,parts]));
+// The hit's whole record set, checked before any write a hit path makes
+// (its target included): its steps, parts and HIT_RECORDS requirements.
+export function checkHitRecords(state,actor,key,kind,context={}) {
+  stepsOf(state,actor,key);
+  const prefix=recordId(actor,key,""),parts=hitRecordIds(state,actor,key,kind).map(id=>id.slice(prefix.length));
+  const has=name=>name.endsWith(":")?parts.some(part=>part.startsWith(name)):parts.includes(name);
+  const target=parts.includes("target")?savedTarget(state,actor,key):null;
+  if(!HIT_RECORDS[kind].requires({has,target,...context}))throw malformedRecord(actor);
+}
 function hitRecordIds(state,actor,key,kind) {
   const prefix=recordId(actor,key,""),ids=Object.keys(records(state,actor)).filter(id=>id.startsWith(prefix));
   if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!PARTS[kind](part);}))throw malformedRecord(actor);

@@ -2021,7 +2021,13 @@ interception still reduces the tire damage without a new roll. A confirmed tire
 hit settles even if the tire was removed since, but a tire record without its
 saved identity is malformed even once written. Steps run only after the tire
 write, so steps without a tire record, or beside a planned one, are malformed
-and the damage is never applied again. A record for a part another kind of hit writes (a tire target
+and the damage is never applied again. A tire hit's whole record set is
+checked before it writes anything, its target included: steps without a tire
+record, a tire or guard record without the target, or a tire record whose
+target names a guard on a guard-eligible hit without that guard's record (an
+interception or bypass is always recorded first) stop the hit with nothing
+written. The struck tire is checked before the interception roll, and before
+a recorded interception is marked written or the handling refreshed. A record for a part another kind of hit writes (a tire target
 beside a turret hit, say) is malformed and releases no legacy hold. The tire
 write's read-back, first or retried, also checks the tire options (body family,
 active suspension) its loss events were computed with, and an unkeyed tire

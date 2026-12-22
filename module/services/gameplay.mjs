@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,planHit,stopText,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,recordHitTarget,recordedParts,tireTarget,tireSpec,tireIdentity,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,assertResolver,markerUpdate,hitMarker,unconfirmedWrite,holdWriteConflict} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,planHit,stopText,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,recordHitTarget,recordedParts,tireTarget,tireSpec,tireIdentity,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,assertResolver,markerUpdate,hitMarker,unconfirmedWrite,holdWriteConflict,checkHitRecords} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {verifiedUpdate,verifiedItemUpdates,payloadSaved,unwrap,noteWrite} from "./verified-write.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
@@ -959,6 +959,10 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   // A confirmed write needs no live tire, so a tire removed since still settles.
   const hitIndex=finite(index,"Tire index",{min:0,integer:true});
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
+  // The whole record set is checked first, before any write (the target's
+  // included): orphan steps, or a guarded target's tire record without its
+  // guard record, stop the hit with nothing written.
+  if(key)checkHitRecords(state,actor,key,"tire",{eligible:guardEligible({...hit,amount})});
   // A pending hit has a key. With its marker (component-hits.mjs rule), the
   // retry writes only the recorded fields still at their value before the hit,
   // never recomputes the damage, and replays the recorded tire-loss events.

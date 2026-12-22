@@ -129,6 +129,9 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
     for(const part of parts) {
       const id=part.slice(6),item=actor.items.get(id),recorded=guardRecord(state,actor,key,part,hit);
       if(!recorded)continue;
+      // The struck tire must be as it was before anything of this record is
+      // used (marked written, the handling refreshed); a malformed record reports first.
+      checkTire();
       if(!item) {
         // A guard gone since: its confirmed interception still stands; an
         // unconfirmed one cannot be checked, so the GM reconciles it.
@@ -162,6 +165,8 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   // With no guard record, the guard must be as it was when the hit struck.
   if(key&&guardEligible(hit)&&!sameValue(strikeGuard(actor,corner),savedTarget(state,actor,key)?.guard??null))throw new Error(`${actor.name}: the wheelguard at the ${corner} tire changed since this hit struck and the hit has no record of its damage; nothing more was applied. The hit stays pending for GM review.`);
   if(!guard||!guardEligible(hit))return {amount:hit.amount,summary:""};
+  // Checked before the roll too, so a tire changed since it struck is never rolled for.
+  checkTire();
   const dice=(await roll("1d6")).total;
   revalidateTireAndGuard(actor,guard.id,corner,checkTire,Boolean(key));
   // A keyed hit's guard is still the one saved with its target, so the

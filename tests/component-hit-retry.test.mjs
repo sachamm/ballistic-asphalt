@@ -1314,6 +1314,9 @@ for(const [label,part,value] of [
 ])test(`${label} is malformed`,async()=>{
   const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
   seed(b,key,part(guard),value(guard,b,key),"written");seedTarget(b,key);
+  // A tire record's guarded target requires its guard record (bypass here),
+  // so this case fails only on its own check.
+  if(part(guard)==="tire")hp.v[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status:"written",marker:{key,...validGuard(b,guard,key,3)}};
   await malformedNext();
   assert.equal(b.system.tires[0].value,9);assert.equal(guard.system.guardArmor.value,2);assert.equal(saved.pending.length,1);
 });
@@ -2816,4 +2819,47 @@ for(const acknowledged of [false,true])test(`a note-only conflict hold${acknowle
   if(acknowledged)saved.holdAcks=[note];else saved.reconcile=[...(saved.reconcile??[]),{id:note,text:"held",hit:key}];
   const back=lookupOf(b,()=>null);
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);}finally{back();}
+});
+
+// #172 agent-review 7935116463 on baa4107.
+// A valid tire record for a guarded vehicle (its HC), and its bypass guard record.
+const guardedTire=(b,amount,durability)=>{const record=tireRecord(amount,durability);for(const side of ["from","to"])record[side].handlingClass=b.system.handlingClass;return record;};
+const seedBypass=(b,guard,key,status="written")=>{hp.v[recordId(b,key,`guard:${guard.id}`)]={actor:b.uuid,key,part:`guard:${guard.id}`,status,marker:{key,...validGuard(b,guard,key,3)}};};
+test("a tire record without the guard record its guarded target requires is malformed",async()=>{
+  const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"tire",guardedTire(b,3,6),"written");seedTarget(b,key);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(guard.system.guardArmor.value,2);assert.equal(saved.pending.length,1);
+});
+
+test("a written tire record with its guarded target's bypass record resumes",async()=>{
+  const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"tire",guardedTire(b,3,6),"planned");seedTarget(b,key);seedBypass(b,guard,key);
+  await command("next");assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
+});
+
+for(const tire of [0,5])test(`an orphan steps record with no target record writes nothing${tire?" (tire not on the vehicle)":""}`,async()=>{
+  const {b}=await setup();queue({...tireHit(b),tire});const key=`${saved.id}:0`;
+  hp.v={[recordId(b,key,"steps")]:{actor:b.uuid,key,part:"steps",steps:["start:hazard","done:hazard"]}};
+  const before=JSON.stringify(hp.v);
+  await malformedNext();
+  assert.equal(JSON.stringify(hp.v),before,"no target record is written");assert.equal(b.system.tires[0].value,9);
+});
+
+test("a struck tire changed after its target saves stops before the wheelguard roll",async()=>{
+  const {b,guard}=await guarded();queue({...tireHit(b),amount:5});
+  afterSave(value=>entries(value).some(entry=>entry?.part==="target"),()=>{b.system.tires[0].value=8;});
+  const Base=Roll;let rolled=0;
+  globalThis.Roll=class extends Base{async evaluate(){if(this.formula==="1d6")rolled++;return super.evaluate();}};
+  try{await assert.rejects(command("next"),/changed since this hit struck/);}finally{globalThis.Roll=Base;}
+  assert.equal(rolled,0,"no interception roll");assert.equal(guard.system.guardArmor.value,2);
+});
+
+test("a planned guard bypass whose tire changed since is not marked written",async()=>{
+  const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
+  hp.v={};seedTarget(b,key);
+  seedBypass(b,guard,key,"planned");
+  b.system.tires[0].value=8;
+  await assert.rejects(command("next"),/changed since this hit struck/);
+  assert.equal(hp.v[recordId(b,key,`guard:${guard.id}`)].status,"planned");
 });
