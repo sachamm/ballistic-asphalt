@@ -864,16 +864,6 @@ test("a cancelled wheel-loss crash keeps its direction and vault dice too",async
   const crash=run.b.system.turnState.crash;
   assert.ok(crash.direction!==undefined||crash.remaining>0,"the fixture's crash rolls a direction or vault die");
 });
-test("a retry that needs dice the first attempt did not roll stops for the GM",async()=>{
-  // Handling 6 at speed 60: the D1 hazard needs no roll (an empty dice list is kept); handling lost before the retry would need one.
-  const {b,lamp}=await setup({light:true});b.system.speed=60;b.system.handling=6;await command("skipMovement",b);queue(lightHit(b,lamp));
-  const restore=fault(b,control,"cancel");
-  await stops(/cancelled before it saved/);restore();
-  assert.deepEqual(Object.values(records())[0].results["dice:hazard"],[],"no dice, kept as such");
-  b.system.handling=-4;
-  await stops(/changed since its dice were rolled; nothing more was applied/);
-  assert.equal(b.system.turnState.crash,undefined);
-});
 test("kept dice that their formula cannot give make the record malformed",async()=>{
   const {b}=await moving(hazardFixture)();
   const restore=fault(b,control,"cancel");
@@ -1656,4 +1646,31 @@ for(const [label,build,change,kept] of [
   await stops(/the target changed since this hit's plan was saved/);restore();
   await stops(/the target changed since this hit's plan was saved/);
   assert.ok(kept(run),"the change is kept");assert.equal(saved.pending.length,1);
+});
+
+test("a retry that needs dice the first attempt did not roll stops for the GM",async()=>{
+  // Handling 6 at speed 60: the D1 hazard needs no roll (an empty dice list is kept); handling lost before the retry would need one.
+  const {b,lamp}=await setup({light:true});b.system.speed=60;b.system.handling=6;await command("skipMovement",b);queue(lightHit(b,lamp));
+  const restore=fault(b,control,"cancel");
+  await stops(/cancelled before it saved/);restore();
+  assert.deepEqual(Object.values(records())[0].results["dice:hazard"],[],"no dice, kept as such");
+  b.system.handling=-4;
+  await stops(/changed since its dice were rolled; nothing more was applied/);
+  assert.equal(b.system.turnState.crash,undefined);
+});
+// #182 review of 50e48d6: a step with progress never records a skip; injury and crash inputs are taken before their rolls.
+test("a hazard whose dice saved before its write was cancelled, then whose driver is incapacitated during the retry's refresh, stops without skipping",async()=>{
+  const {p,b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  const restore=fault(b,control,"cancel");await stops(/./);restore();
+  assert.ok(Object.values(records())[0].results["dice:hazard"],"the hazard's dice are kept");
+  b.system.equipmentHandling=5;const update=b.update.bind(b);b.update=async data=>{const result=await update(data);if("system.equipmentHandling" in data)p.system.health.value=1;return result;};
+  await stops(/no longer due/);assert.equal(Object.values(records())[0].results.hazard,undefined,"nothing is skipped");assert.equal(saved.pending.length,1);
+});
+test("a pedestrian's on-foot state changing during their vest roll stops the injury",async()=>{
+  const {p}=await walker(),health=p.system.health.value,restore=duringRoll(()=>{p.system.onFoot=!p.system.onFoot;});
+  await stops(/the protection of the person this hit injures/);restore();assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+test("a counter turned while a wheel-loss crash's plan saves stops the crash when the hit gives no heading",async()=>{
+  const run=await crashFixture(undefined,{travelHeading:undefined}),restore=duringStoreWrite('"plan:tireCrash"',()=>{run.b.getActiveTokens(false,true)[0].rotation=90;});
+  await stops(changed);restore();assert.equal(run.b.system.turnState.crash,undefined);assert.equal(saved.pending.length,1);
 });
