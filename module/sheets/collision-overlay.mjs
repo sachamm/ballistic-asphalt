@@ -4,7 +4,7 @@
 // pixels). It writes no document and is never seen by other clients. At most
 // one graphic exists; each sheet (`origin`) keeps one request (see below).
 
-import {FACE_STROKE} from "../rules/collision-preview.mjs";
+import {FACE_STROKES} from "../rules/collision-preview.mjs";
 
 const FACE_COLORS={A:0xf0ac52,B:0x52b4f0};
 // The latest overlay each sheet asked for, oldest first; the newest one the
@@ -37,7 +37,8 @@ export function clearCollisionOverlay({origin}={}) {
 export function showCollisionOverlay(overlay,{origin}={}) {
   requests.delete(origin);
   if(overlay)requests.set(origin,overlay);
-  return Boolean(overlay)&&render()===origin;
+  const drawn=render();
+  return Boolean(overlay)&&drawn===origin;
 }
 
 // Shows the newest drawable request, keeping an unchanged graphic still on the current layer.
@@ -48,9 +49,10 @@ function render() {
   if(shown&&shown.key===key&&shown.origin===origin&&usable(shown.graphic)&&shown.graphic.parent===canvas.controls)return origin;
   remove();
   const graphic=new PIXI.Graphics();
-  for(const face of overlay.faces) {
+  // A's wide face first, B's narrow face over it (FACE_STROKES).
+  for(const face of [...overlay.faces].sort((x,y)=>FACE_STROKES[y.vehicle]-FACE_STROKES[x.vehicle])) {
     const [first,...rest]=face.points;
-    graphic.lineStyle(FACE_STROKE,FACE_COLORS[face.vehicle],0.95);
+    graphic.lineStyle(FACE_STROKES[face.vehicle],FACE_COLORS[face.vehicle],1);
     graphic.moveTo(first.x,first.y);
     for(const point of rest)graphic.lineTo(point.x,point.y);
     if(face.closed)graphic.lineTo(first.x,first.y);

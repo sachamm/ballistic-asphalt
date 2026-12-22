@@ -635,7 +635,9 @@ damage itself depends on the roll and is shown as a formula.
 The canvas preview draws that same plan for the GM's client only: a PIXI graphic on
 the controls layer (`module/sheets/collision-overlay.mjs`), drawn from the pure
 `collisionOverlay` geometry (each facing's counter edge, the `obbContact` contact
-point and an outcome label, in scene pixels). It writes no document. It is shown only
+point and an outcome label, in scene pixels). This vehicle's face is a wide stroke under
+the other's narrow one, each inset by half its width, so both stay visible at any
+contact or overlap. It writes no document. It is shown only
 while the GM adjudication panel is open on the source counter's scene. It is redrawn or
 removed with each preview refresh, and removed when the sheet closes.
 

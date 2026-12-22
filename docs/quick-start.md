@@ -181,8 +181,10 @@ and facings, impact speed and ram dice, what each vehicle takes of the roll (the
 DM, ramplates and bumper-spike dice), speeds after, control hazards and any choice that
 differs from the counter contact. It updates as you change the selection, the target or
 the counters, and it never writes anything. While the GM adjudication panel is open,
-the same plan is drawn on the canvas for you alone. Your vehicle's impact face, drawn just inside its counter, is
-orange, the other vehicle's is blue, and a red dot marks the contact point, labelled
+the same plan is drawn on the canvas for you alone. Your vehicle's impact face is a wide
+orange line and the other vehicle's a narrow blue line over it, each just inside its
+counter, so both show even where overlapping counters put them together. A red dot
+marks the contact point, labelled
 with the type, impact speed, ram dice, speeds after and hazards. It disappears when
 the plan is refused, the panel closes or the sheet closes.
 

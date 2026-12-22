@@ -51,11 +51,13 @@ export function facePoints(shape,side) {
   const corners=counterCorners(shape.pose,shape.length,shape.width),pair=FACE_CORNERS[side];
   return pair?pair.map(index=>corners[index]):corners;
 }
-// Face strokes, in scene pixels. Touching faces share a line, so each stroke is
-// drawn inside its own counter, far enough that the two strokes never overlap.
-export const FACE_STROKE=6;
-const FACE_GAP=2;
-export const FACE_INSET=FACE_STROKE/2+FACE_GAP/2;
+// Face strokes, in scene pixels. Counters may touch or overlap at any angle, so
+// visibility does not rest on where the faces fall: this vehicle's face (A) is a
+// wide stroke drawn first, the other's (B) a narrow stroke drawn over it, so A
+// shows on both sides of B even where the two coincide. Each is drawn inside its
+// own counter, by half its width, so at exact contact they do not overlap at all.
+export const FACE_STROKES=Object.freeze({A:10,B:4});
+export const faceInset=vehicle=>FACE_STROKES[vehicle]/2;
 /**
  * A face drawn `depth` inches inside its counter: the same edge of the counter
  * shrunk by `depth` on each side the face uses (along its normal). A front or
@@ -71,13 +73,11 @@ export function insetFacePoints(shape,side,depth) {
  * What the canvas draws for a planned collision, in scene pixels: each impact
  * face (closed when it is a whole outline), drawn just inside its counter, the
  * contact point and a short outcome label. `scale` is pixels per tabletop inch.
- * Counters may overlap at contact: each face then goes in by half the overlap
- * as well, so the two strokes are FACE_GAP apart where their counters meet.
  */
 export function collisionOverlay({sourceShape,targetShape,scale,sideA,sideB,selected,result,finalSpeedA,finalSpeedB}) {
   const pixels=point=>({x:point.x*scale,y:point.y*scale});
-  const {contactPoint:contact,penetration}=obbContact(sourceShape,targetShape),depth=(FACE_INSET+penetration*scale/2)/scale;
-  const face=(vehicle,shape,side)=>({vehicle,side,closed:!FACE_CORNERS[side],points:insetFacePoints(shape,side,depth).map(pixels)});
+  const contact=obbContact(sourceShape,targetShape).contactPoint;
+  const face=(vehicle,shape,side)=>({vehicle,side,closed:!FACE_CORNERS[side],points:insetFacePoints(shape,side,faceInset(vehicle)/scale).map(pixels)});
   const direction=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"})`:"";
   return {
     faces:[face("A",sourceShape,sideA),face("B",targetShape,sideB)],
