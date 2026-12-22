@@ -112,7 +112,7 @@ test("a drop whose ammunition saves but whose port damage a hook strips still co
   const {a,weapon,drop}=await dropper("mine");water("Creek",1,AT_DROPPER);dice(2,6);
   const original=a.update.bind(a);a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.map(({system:{durability,...system},...item})=>({...item,system}))}:patch,...rest);
   let message;try{await drop().catch(error=>{message=error.message;});}finally{a.update=original;}
-  assert.match(message,/saved only in part; check its weapons and mechanisms; set by hand: .+ system\.durability\.value; place the mines field at \([\d.-]+, [\d.-]+\) by hand$/);
+  assert.match(message,new RegExp(`saved only in part; check its weapons and mechanisms; set by hand: .+ system\\.durability\\.value to ${Math.max(0,weapon.system.durability.value-3)}; place the mines field at \\([\\d.-]+, [\\d.-]+\\) by hand$`));
   assert.doesNotMatch(message,/did not fire/);
 });
 

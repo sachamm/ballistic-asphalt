@@ -2199,7 +2199,7 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   try{await saveVehicle(actor,update,planned);}catch(error){
     // A weapon fired if its expenditure landed (ammunition, rockets, or a laser's power); its other fields are set by hand.
     if(error.committed){const miss=(id,test=()=>true)=>error.missing.filter(([item,path])=>item===id&&test(path)).map(([,path])=>path),spend=path=>/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),fired=result=>!miss(result.weapon.id,spend).length&&!(result.cost&&miss(null).length);
-      const names=list=>list.map(item=>item.name).join(", "),landed=results.filter(fired),hits=landed.flatMap(result=>result.hits),unfired=names(results.filter(result=>!fired(result)).map(result=>result.weapon)),unstarted=names((deployment?.updates??[]).filter(item=>miss(item._id).length).map(item=>actor.items.get(item._id)??{name:item._id})),unset=landed.filter(result=>miss(result.weapon.id).length).map(result=>`${result.weapon.name} ${miss(result.weapon.id).join(", ")}`).join("; ");
+      const names=list=>list.map(item=>item.name).join(", "),landed=results.filter(fired),hits=landed.flatMap(result=>result.hits),unfired=names(results.filter(result=>!fired(result)).map(result=>result.weapon)),unstarted=names((deployment?.updates??[]).filter(item=>miss(item._id).length).map(item=>actor.items.get(item._id)??{name:item._id})),unset=landed.filter(result=>miss(result.weapon.id).length).map(result=>`${result.weapon.name} ${error.missing.filter(([item])=>item===result.weapon.id).map(([,path,value])=>`${path} to ${JSON.stringify(value)}`).join(", ")}`).join("; ");
       error.message+=[unfired&&`did not fire: ${unfired}`,unstarted&&`not started: ${unstarted}`,unset&&`set by hand: ${unset}`,hits.length&&`damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`,...landed.flatMap(result=>result.fields).map(placeNote)].filter(Boolean).map(text=>"; "+text).join("");}
     throw error;
   }
@@ -2253,7 +2253,7 @@ async function fireScheduled(actor,weapon,shot,plan,state) {
   // Losing the encounter stops the whole phase's automatic fire.
   const members=encounter().participants??[],left=[actor.uuid,shot.targetActor,...(shot.bystanders??[]).map(victim=>victim.actor)].some(uuid=>uuid&&state.participants.includes(uuid)&&!members.includes(uuid));
   if(!again&&(left||!encounterHolds(state)))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
-  if(!again)try{again=supportedTarget(plan());}catch(error){again=error;}
+  if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=error;}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
 }
