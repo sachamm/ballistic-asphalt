@@ -66,7 +66,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,encounterSceneId,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
@@ -316,7 +316,104 @@ export function registerGameplay() {
   };
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
-  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
+  // Open character sheets show obstacle choices, carried state and the GM's
+  // corrections. Every trigger goes through refreshObstacleSheets, which
+  // rerenders only the sheets of the characters it can change, so an
+  // unrelated counter's movement keeps another sheet's selection and drafts.
+  const refreshObstacleSheets=people=>{for(const person of new Set(people))if(person?.type==="driver")for(const app of Object.values(person.apps??{}))if(app.rendered)app.render({force:true});};
+  // Every world character and every token's character on every scene, so an
+  // unlinked counter's open sheet on a scene nobody views is included.
+  const everyone=()=>[...game.actors,...(game.scenes?.contents??[canvas.scene]).flatMap(scene=>scene?.tokens?.contents??[]).map(token=>token.actor)];
+  const actorOf=uuid=>uuid?globalThis.foundry?.utils?.fromUuidSync?.(uuid)??null:null;
+  // Records' carriers (or operation owners), characters whose record names
+  // one, and, on the GM's client, everyone when an orphan's record changed
+  // (orphanedEntry, a cleared carrier included): any character may be offered
+  // a correction for it.
+  // A record's source and destination scenes too: a reservation or placement
+  // changing there changes what characters on those scenes may pick up.
+  const sceneOf=id=>globalThis.game?.scenes?.get?.(id)??(canvas.scene?.id===id?canvas.scene:null);
+  const onScenes=records=>records.flatMap(record=>[record.from?.scene,record.placing?.scene]).filter(Boolean).flatMap(id=>sceneOf(id)?.tokens?.contents??[]).map(token=>token.actor);
+  // No records, no characters: nothing is scanned.
+  const affected=records=>!records.length?[]:[...(game.user?.isGM&&records.some(orphanedEntry)?everyone():[]),...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
+  let lastStore=null;
+  const storeChanged=value=>{
+    const before=lastStore,after=structuredClone(value??{});lastStore=after;
+    if(!before)return refreshObstacleSheets(everyone());
+    const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(key=>JSON.stringify(before[key]??null)!==JSON.stringify(after[key]??null));
+    refreshObstacleSheets(affected(keys.flatMap(key=>[before[key],after[key]]).filter(Boolean)));
+  };
+  // A Region changes what is in reach on its scene, and the state of a stored
+  // copy picked up from it or placed from it.
+  // Other terrain changes nothing the controls show: a Region that isn't an
+  // obstacle, whose edit doesn't touch this system's flags, and that no stored
+  // copy was picked up from or placed as, refreshes no sheet.
+  const regionChanged=(region,changes)=>{
+    const flags=region?.toObject?.(true)?.flags?.[ID],marker=flags?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+    const records=store.filter(entry=>entry?.id&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
+    // A flag edit includes removing the whole namespace ("-=" key).
+    const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
+    // Such an edit may remove or replace the marker: the copy it named, still
+    // stored, is then no longer known, so every stored copy is refreshed.
+    const ours=changes?.flags?.[ID],unmarked=flagged&&(ours===undefined||ours===null||typeof ours!=="object"||"placedFrom" in ours||"-=placedFrom" in ours);
+    if(unmarked)for(const entry of store)if(entry?.id&&!records.includes(entry))records.push(entry);
+    // A character whose record still names a consumed copy finds its recovery
+    // through this placed Region, on whichever scene it is. A flag edit may
+    // have removed or replaced an earlier marker, which is no longer known:
+    // then every character naming a copy no longer stored is refreshed too.
+    // The scan of every character runs only when a marker or flag edit asks for it.
+    const mirrored=marker||flagged?everyone().filter(actor=>{const id=actor?.system?.carriedObstacle?.id;return Boolean(id)&&(id===marker||flagged&&!store.some(entry=>entry?.id===id));}):[];
+    if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length&&!mirrored.length)return;
+    refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records),...mirrored]);
+  };
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
+  // A character's counter moving or being selected changes what is in reach.
+  // Giving a counter another actor, or linking or unlinking it, may move it
+  // away from a character whose sheet then can't be found from the token:
+  // every sheet is refreshed.
+  // A recreated carrier (an undone deletion) ends the GM's orphan corrections
+  // on other sheets too.
+  const carrierBack=uuid=>Boolean(game.user?.isGM&&uuid&&Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).some(record=>record?.carrier===uuid||record?.owner===uuid));
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets("update"===action&&changes&&("actorId" in changes||"actorLink" in changes)||"create"===action&&carrierBack(token?.actor?.uuid)?everyone():[token?.actor]));
+  Hooks.on("createActor",actor=>{if(carrierBack(actor?.uuid))refreshObstacleSheets(everyone());});
+  Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
+  // Deleting a carrier (its actor, an unlinked counter's token or its scene) orphans its
+  // stored copy without touching the store or a Region: on the GM's client,
+  // refresh every sheet that may now offer a correction for it.
+  // A deleted scene also takes the Regions stored copies came from or were
+  // being placed as: on every client, refresh the characters those records
+  // (and pending operations on that scene) concern, even when they remain.
+  // One refresh covers both.
+  // Only carriers the deleted document took count: an orphan left from earlier
+  // doesn't refresh every sheet on each unrelated deletion.
+  const carrierLeft=(took,scene=null)=>{
+    const records=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(Boolean);
+    const gone=game.user?.isGM?records.filter(entry=>entry.carrier&&took(entry.carrier)&&!actorOf(entry.carrier)):[];
+    const onScene=scene?records.filter(record=>record.from?.scene===scene.id||record.placing?.scene===scene.id||record.scene===scene.id):[];
+    // Characters whose record names a copy placed on the deleted scene lose the
+    // recovery its placed Region offered, even when no stored copy is left.
+    const markers=new Set((scene?.regions?.contents??scene?.regions??[]).map(region=>region?.toObject?.(true)?.flags?.[ID]?.placedFrom).filter(Boolean));
+    const placedHere=markers.size?everyone().filter(actor=>markers.has(actor?.system?.carriedObstacle?.id)):[];
+    refreshObstacleSheets([...affected([...new Set([...gone,...onScene])]),...placedHere]);
+  };
+  Hooks.on("deleteActor",actor=>carrierLeft(uuid=>uuid===actor?.uuid));
+  Hooks.on("deleteToken",token=>carrierLeft(uuid=>uuid===token?.actor?.uuid||Boolean(token?.uuid)&&uuid.startsWith(`${token.uuid}.`)));
+  Hooks.on("deleteScene",scene=>carrierLeft(uuid=>Boolean(scene?.id)&&uuid.startsWith(`Scene.${scene.id}.`),scene?.id?scene:null));
+  // A scene switch changes the counters and scene every sheet works from:
+  // the departing scene's unlinked counters' sheets are refreshed too. On
+  // the primary GM's client it also moves the encounter's scene (below).
+  let departing=[];
+  Hooks.on("canvasTearDown",()=>{departing=(canvas.scene?.tokens.contents??[]).map(token=>token.actor);});
+  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}encounterScene=encounterSceneId();refreshObstacleSheets([...everyone(),...departing]);departing=[];});
+  // The encounter's scene (encounterSceneId) moves when the primary GM views
+  // another scene, which Foundry reports by rerendering the scene navigation,
+  // or when another GM becomes primary: the characters on both scenes, and
+  // every sheet's own character, are refreshed.
+  let encounterScene=null;
+  const encounterMoved=()=>{
+    const before=encounterScene,now=encounterSceneId();if(now===before)return;encounterScene=now;
+    refreshObstacleSheets([...everyone(),...[before,now].flatMap(id=>id?sceneOf(id)?.tokens?.contents??[]:[]).map(token=>token.actor)]);
+  };
+  for(const event of ["renderSceneNavigation","userConnected","updateUser"])Hooks.on(event,encounterMoved);
   // The last phase end's debris records and reports, so a retried advance
   // does not count later damage against the phase that ended.
   game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{},onChange:refreshSheets});
@@ -324,7 +421,11 @@ export function registerGameplay() {
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
-  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>noteOutsideEdit(document,change==="update"?rest[1]:rest[0]));
+  // A Region's behaviors decide whether an obstacle can be carried: their
+  // changes refresh through the same filter, so only an obstacle Region, or
+  // one a stored copy was picked up from or placed as, refreshes sheets.
+  for(const change of ["create","update","delete"])Hooks.on(`${change}RegionBehavior`,behavior=>{if(behavior?.parent)regionChanged(behavior.parent);});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document,change==="update"?rest[0]:undefined);});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
@@ -872,7 +973,8 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   if(recorded) {
     // Steps run only after the tire write is confirmed, so a planned tire
     // record beside any step is malformed.
-    if(!recorded.written&&stepsOf(state,actor,key).length)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    // A written one's steps are a history its runner can leave (stepsFit, as for armor).
+    if(stepsOf(state,actor,key).length&&!(recorded.written&&stepsFit(stepsOf(state,actor,key),tireStepList(state,actor,{...hit,amount},recorded))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
     const missing=recordedMissing(tireState(actor,tireIndex,recorded),recorded,`${actor.name}: tire ${tireIndex+1} ${Object.keys(recorded.to).join("/")}`,{written:recorded.written});
     // The recorded loss events were computed from the tires as they were; any
     // other change since (not a reorder) stops an outstanding write for the GM.
@@ -910,7 +1012,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     // is reported without a slot.
     tireIndex=progress?.at??(key?tireIndex:slotOf(actor,struck,null));
   }
-  const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await controlStep(state,key,actor,control=>applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading,{result:control})):"";
+  const control=tireControl({...hit,amount})?await controlStep(state,key,actor,control=>applyControl(actor,tireControl({...hit,amount}),2,state,hit.travelHeading,{result:control})):"";
   return {report:`${actor.name}: ${tireIndex===null?"the struck tire (its slot changed during the write)":`tire ${tireIndex+1}`} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
 // The fields a tire damage write sets (component-hits.mjs): the struck tire's
@@ -983,8 +1085,15 @@ function tireRecordFits(raw,hit,actor,target) {
   if(!(raw.to.wheelLost===(raw.from.wheelLost||lost)&&raw.to.missing===(raw.from.missing||lost)&&raw.to.handlingClass===raw.from.handlingClass+raw.events.classChange&&Object.hasOwn(raw.to,"handling")===raw.events.handlingLost&&Object.hasOwn(raw.from,"handling")===raw.events.handlingLost&&(!raw.events.handlingLost||raw.to.handling===-6)&&isText(raw.tires)&&plain(raw.options)&&target&&raw.target===targetText(target)))return false;
   try{
     const before=JSON.parse(`[${raw.tires}]`).map(([corner,label,max,value,wheelLost,missing])=>({corner,label,max,value,wheelLost,missing}));
-    const at=before.findIndex(tire=>tire.corner===target.corner&&tire.value===raw.from.durability&&tire.wheelLost===raw.from.wheelLost&&tire.missing===raw.from.missing);
-    if(at<0)return false;
+    // The struck tire as the target names it: its label and maximum, with the
+    // DP and loss flags saved when it was struck, which the record starts from.
+    if(raw.from.durability!==target.dp||!sameValue([raw.from.wheelLost,raw.from.missing],target.flags))return false;
+    const [label,max]=JSON.parse(target.tires[target.nth]),struck=JSON.stringify(tireIdentity({label,max,value:target.dp,wheelLost:target.flags[0],missing:target.flags[1]}));
+    // The corner's recorded tires are the target's, the struck one at its place.
+    const corner=before.flatMap((tire,index)=>tire.corner===target.corner?[index]:[]),spec=index=>JSON.stringify(tireIdentity(before[index]));
+    const wanted=target.tires.map((text,nth)=>nth===target.nth?struck:JSON.stringify(JSON.parse(text))).sort(),had=corner.map(spec).sort();
+    if(!sameValue(had,wanted))return false;
+    const at=corner.find(index=>spec(index)===struck);
     const events=tireLossEvents(before,before.map((tire,index)=>index===at?{...tire,value:raw.to.durability,wheelLost:raw.to.wheelLost,missing:raw.to.missing}:tire),raw.options);
     return events.classChange===raw.events.classChange&&events.handlingLost===raw.events.handlingLost&&events.forcedCrash===raw.events.forcedCrash&&sameValue(events.hazards,raw.events.hazards);
   }catch{return false;}
@@ -1156,7 +1265,24 @@ function groupedInjuries(state,actor,key,label,detail) {
 // for the GM, so nothing follows either; an uncertain injury of one crew
 // member (injury:<id>), airfoil or hazard step is left to the GM's note and
 // the next step runs.
-const HIT_STEPS=[{name:"items",uncertain:"retry"},{name:"injuries",uncertain:"hold"},{name:"aero",uncertain:"note"},{name:"hazard",uncertain:"note"}];
+// A tire hit's steps follow its confirmed tire write (updateTires, then
+// damageTireDetailed): the wheel-loss crash, or else one step per tire-loss
+// hazard (tireHazard:<n>), while the vehicle is in the active encounter; then
+// the damage hazard of wheel damage. An uncertain one is left to the GM's note.
+const HIT_STEPS={
+  armor:[{name:"items",uncertain:"retry"},{name:"injuries",uncertain:"hold"},{name:"aero",uncertain:"note"},{name:"hazard",uncertain:"note"}],
+  tire:[{name:"tireCrash",uncertain:"note"},{name:"tireHazard",uncertain:"note"},{name:"hazard",uncertain:"note"}]
+};
+// Whether a tire write's loss events run as steps: only for a vehicle in the
+// active encounter (updateTires).
+const tireLossRuns=(state,actor)=>Boolean(state.active&&state.participants.includes(actor.uuid));
+// A tire hit's damage hazard: wheel damage at a hazard-rated amount.
+const tireControl=hit=>hit.wheelDamage?damageHazard(hit.controlAmount??hit.amount):0;
+// The steps a written tire hit runs, from its recorded loss events.
+function tireStepList(state,actor,hit,record) {
+  const runs={tireCrash:tireLossRuns(state,actor)&&record.events.forcedCrash,tireHazard:tireLossRuns(state,actor)&&!record.events.forcedCrash,hazard:Boolean(tireControl(hit))};
+  return HIT_STEPS.tire.filter(({name})=>runs[name]).flatMap(step=>step.name==="tireHazard"?record.events.hazards.map((_,index)=>({...step,name:`tireHazard:${index}`})):[step]);
+}
 // A migrated written record (migrateHitStore) wrote its items without a mark:
 // they count as done once a later step started.
 const legacyItemsDone=(state,actor,key,record)=>Boolean(key&&record.migrated)&&stepsOf(state,actor,key).length>0&&!stepsOf(state,actor,key).some(step=>step.endsWith(":items"));
@@ -1167,7 +1293,7 @@ function hitStepList(state,actor,key,hit,record,plan) {
   // version's one grouped step (groupedInjuries) once that has started.
   const crew=record.crew??[],grouped=Boolean(key)&&stepsOf(state,actor,key).includes("start:injuries");
   const injuries=!crew.length?[]:grouped?[{name:"injuries",uncertain:"hold"}]:crew.map(member=>({name:`injury:${member?.id}`,uncertain:"note"}));
-  return HIT_STEPS.flatMap(step=>step.name==="injuries"?injuries:runs[step.name]?[step]:[]);
+  return HIT_STEPS.armor.flatMap(step=>step.name==="injuries"?injuries:runs[step.name]?[step]:[]);
 }
 
 // The hit's fire effect is found by its id (the hit key), read back after each write.
@@ -1292,6 +1418,8 @@ function stepsFit(steps,list) {
 // active GM and the hit the saved queue head (assertResolver). Every effect
 // write helper takes it and calls it just before writing.
 const effectGuard=(state,actor,key)=>key?()=>assertResolver(state,actor,key):()=>{};
+// One guarded effect write: the guard runs immediately before the update.
+const guardedUpdate=(guard,document,data,options)=>{guard();return document.update(data,options);};
 async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   const first=!record.written,far=record.far??null,guard=effectGuard(state,actor,key);
   if(first) {
@@ -2132,13 +2260,13 @@ async function updateTires(actor,tires,state,heading,progress) {
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   // A keyed hit runs its tire-loss crash or hazards as steps, so a retry
   // never repeats one that was applied.
-  if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
+  if(tireLossRuns(state,actor)&&result.forcedCrash) {
     onLoss?.();
     const crashed=await hitStep(state,actor,key,"tireCrash","the wheel-loss crash",()=>wheelLossCrash(actor,state,heading,progress,key),[actor]);
     report(summaries,crashed);
     return summaries;
   }
-  if(state.active&&state.participants.includes(actor.uuid))for(const [index,hazard] of result.hazards.entries())report(summaries,control?await hitStep(state,actor,key,`tireHazard:${index}`,"the tire-loss hazard",()=>control(hazard.difficulty),[actor]):await controlStep(state,key,actor,result=>applyControl(actor,hazard.difficulty,2,state,heading,{onLoss,inherit:progress?.inherit!==false,result}),`tireHazard:${index}`,"the tire-loss hazard"),`${actor.name}, ${hazard.corner}: `);
+  if(tireLossRuns(state,actor))for(const [index,hazard] of result.hazards.entries())report(summaries,control?await hitStep(state,actor,key,`tireHazard:${index}`,"the tire-loss hazard",()=>control(hazard.difficulty),[actor]):await controlStep(state,key,actor,result=>applyControl(actor,hazard.difficulty,2,state,heading,{onLoss,inherit:progress?.inherit!==false,result}),`tireHazard:${index}`,"the tire-loss hazard"),`${actor.name}, ${hazard.corner}: `);
   return summaries;
 }
 // A keyed hit's crash is done only once it reads back as written.
@@ -2148,7 +2276,7 @@ async function wheelLossCrash(actor,state,heading,progress,key=null) {
   const replaces=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total;
   const update=replaces?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),progress?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})}:null;
   const expected=update&&expectedValues(update);
-  if(update)await actor.update(update);
+  if(update)await guardedUpdate(effectGuard(state,actor,key),actor,update);
   if(key&&update&&!updateSaved(actor,expected))throw new Error(`${actor.name}: the wheel-loss crash was not saved; the hit stays pending for GM review.`);
   return `${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`;
 }

@@ -1990,6 +1990,12 @@ never applied twice; a guard plan withdrawn unwritten saves the guard as it now
 is, so the retry recomputes the hit. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity, or naming another, is malformed. A
+wheelguard record must also name the guard saved with that target, and a target
+saved with no guard allows no guard record. A guard record starts from the
+armor saved with that guard, and a keyed hit whose guard changes during the
+interception roll stops for the GM with neither damaged. A tire record starts from the struck
+tire as the target saved it (its DP and loss flags), and its copy of the tires
+at that corner must be exactly the target's, with the struck tire at its place. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
 plan if the guard moves or its armor or armor type changes. The wheelguard
 interception, or its bypass, is found by the hit and never rolled again, so a guard removed after its confirmed
@@ -2085,7 +2091,13 @@ each recorded crew member's injury in turn, airfoils, hazard), and its saved
 history must be one that order can leave: an uncertain item write ends it,
 since a retry completes it, as does the earlier version's grouped injuries
 step, which holds for the GM; an uncertain injury of one crew member, airfoil
-or hazard step is left to the GM and the next step runs. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
+or hazard step is left to the GM and the next step runs. A written tire hit's steps are checked the
+same way against its runner's order: the wheel-loss crash, or else each
+tire-loss hazard, while the vehicle is in the active encounter, then the damage
+hazard of wheel damage, each uncertain one left to the GM. So a damage hazard
+saved done without the crash before it is malformed, and the crash is never run
+again. The crash itself is written only after the check that this client is
+still the active GM resolving the queue head, made after its rolls. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury runs only against the
@@ -3750,9 +3762,12 @@ Commands and records:
   to carry it).
   A record the adoption didn't write is reported, never overwritten, by the
   rollback or by settling.
-- GM put-downs complete at once, even during an encounter, instead of being
-  scheduled. A release (`putDownObstacle` with `{release:true}`, GM only) sets
-  the obstacle down for a carrier on foot who can't act or lies prone; it ends
+- During an encounter, three kinds of put-down complete at once instead of
+  being scheduled: a GM release, a put-down through a recreated carrier, and
+  one whose copy already has a placement to recover. Any other put-down,
+  including a GM's, is scheduled like a player's. A release
+  (`putDownObstacle` with `{release:true}`, GM only) sets the obstacle down
+  for a carrier on foot who can't act or lies prone; it ends
   the pending operation it checked and stops if the carrier can act again,
   stands up or leaves foot before the copy is consumed. A put-down through a
   recreated carrier (its stored copy's carrier no longer exists) is the GM's

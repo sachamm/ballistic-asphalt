@@ -2,7 +2,9 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, vehicleWaterNames } from "../services/gameplay.mjs";
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames } from "../services/gameplay.mjs";
+import {obstacleCarryContext} from "./obstacle-availability.mjs";
+import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
@@ -62,6 +64,8 @@ import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weapo
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
+// Whether an obstacle choice offers any obstacle (beyond its empty option).
+const offersObstacle=select=>[...(select?.options??[])].some(option=>option.value);
 
 const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
 // Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
@@ -227,6 +231,15 @@ function recordSheet(Base) {
         movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
+        // Options are "scene id/Region id", so a choice kept from another scene
+        // with a same-id Region is no longer offered and is cleared; one sent
+        // before the sheet rerenders carries its scene, which the command checks.
+        pickUpObstacle: function() {const [sceneId,regionId]=String(this._input("obstacleRegion")??"").includes("/")?String(this._input("obstacleRegion")).split("/"):[undefined,String(this._input("obstacleRegion")??"")];return this._command("pickUpObstacle",{regionId,...(sceneId?{sceneId}:{})});},
+        putDownObstacle: function() {return this._command("putDownObstacle");},
+        releaseObstacle: function() {return this._command("putDownObstacle",{release:true});},
+        cancelObstaclePickUp: function(event,target) {return this._command("cancelObstaclePickUp",{entryId:target.dataset.entryId});},
+        adoptCarriedObstacle: function(event,target) {return this._command("adoptCarriedObstacle",{entryId:target.dataset.entryId});},
+        reconcileObstaclePutDown: function(event,target) {return this._command("reconcileObstaclePutDown",{entryId:target.dataset.entryId});},
         standUp: function() {return this._command("standUp");},
         personalCover: function() {return this._command("personalCover",{cover:this._input("personalCover")});},
         meleeAttack: function() {return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});},
@@ -384,10 +397,21 @@ function recordSheet(Base) {
       if(this._actionControlsWritable()){
         const values=new Map(this._controlValues??[]);
         for(const input of this.element.querySelectorAll("[data-input]"))if(!input.matches(":disabled"))values.set(input.dataset.input,input.type==="checkbox"?input.checked:input.value);
+        // An obstacle choice records the player's intent, not the rendered
+        // default: it is remembered only once chosen by hand (`_obstacleChosen`,
+        // the empty option included, or cleared because that choice is no
+        // longer offered), and forgotten when no obstacle is offered.
+        const choice=this.element.querySelector?.('[data-input="obstacleRegion"]');
+        if(choice?choice.dataset?.clearMissing!==undefined:this.document?.type==="driver"){
+          if(!offersObstacle(choice))this._forgetObstacleChoice(values);
+          else if(this._obstacleChosen)values.set("obstacleRegion",choice.value);
+          else values.delete("obstacleRegion");
+        }
         this._controlValues=values;
       }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
     }
+    _forgetObstacleChoice(values=this._controlValues) {values?.delete("obstacleRegion");this._obstacleChosen=this._obstacleLost=false;}
     _actionControlsWritable() {
       if(!this.isEditable||this._rulesSupported===false||this.document?.testUserPermission?.(game.user,"OWNER")===false)return false;
       try{validateRulesContext(this.document?.system?.rules);return true;}catch{return false;}
@@ -399,9 +423,18 @@ function recordSheet(Base) {
         // This choice is an action draft, not saved Actor state. Its seeded
         // cached option must never become the unavailable view's true default.
         if(!rendered.has(input))rendered.set(input,input.dataset.input==="personalInjuryKind"?PERSONAL_INJURY_DEFAULT:input.type==="checkbox"?input.checked:input.value);
-        const available=writable&&!input.matches(":disabled"),value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
-        if(available&&input.dataset.reloadSpare&&value!==undefined&&![...input.options].some(option=>option.value===value)){
-          input.value="";this._controlValues.set(input.dataset.input,"");continue;
+        const available=writable&&!input.matches(":disabled");
+        // With no obstacle offered there is nothing to keep or call lost.
+        if(available&&input.dataset.input==="obstacleRegion"&&input.dataset.clearMissing!==undefined&&!offersObstacle(input)){this._forgetObstacleChoice();continue;}
+        const value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
+        // A chosen spare or obstacle that is no longer offered clears the
+        // choice rather than silently becoming another one.
+        if(available&&(input.dataset.reloadSpare||input.dataset.clearMissing!==undefined)&&value!==undefined&&![...input.options].some(option=>option.value===value)){
+          input.value="";this._controlValues.set(input.dataset.input,"");
+          // A pick-up then says the obstacle the player chose is gone, until
+          // they choose again; only a hand-made choice is ever remembered.
+          if(input.dataset.input==="obstacleRegion")this._obstacleLost=true;
+          continue;
         }
         if(value!==undefined){if(input.type==="checkbox"){if(input.checked!==Boolean(value))input.checked=value;}else if((input.tagName!=="SELECT"||[...input.options].some(option=>option.value===value))&&input.value!==String(value))input.value=value;}
       }
@@ -417,7 +450,9 @@ function recordSheet(Base) {
     }
     _bindActionControlDrafts(options) {
       for(const input of this.element.querySelectorAll("[data-input]")){
-        const remember=()=>{this._recordSelection=null;this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
+        // Choosing an obstacle by hand, the empty option included, is the
+        // player's choice and ends the "no longer offered" notice.
+        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleChosen=true;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
         input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
       }
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}
@@ -1231,6 +1266,13 @@ function recordSheet(Base) {
       if(this.document.token?.uuid)return this.document.token.uuid;
       return this._counterOf(this.document);
     }
+    // That counter's document, so what the sheet offers is worked out around
+    // the counter the command will act through.
+    _characterToken() {
+      const uuid=this._characterCounter();
+      if(!uuid)return null;
+      return this.document.token?.uuid===uuid?this.document.token:(this.document.getActiveTokens?.(false,true)??[]).find(token=>token.uuid===uuid)??null;
+    }
     // A seated character acts through its vehicle's counter, chosen by the
     // same rule. The vehicle is the one the services accept (an encounter
     // participant it crews or rides in an attached sidecar of); with no single
@@ -1256,6 +1298,15 @@ function recordSheet(Base) {
       if(selected?.type==="weapon"&&selected.system.link&&!payload.single)return this.document.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link).some(item=>!DROPPED_KINDS.includes(item.system.kind));
       return !DROPPED_KINDS.includes(selected?.system.kind);
     }
+    // Why a pick-up has no obstacle: with none offered, the availability
+    // explanation shown on the sheet; otherwise a neutral prompt, naming a
+    // chosen obstacle only when it actually stopped being offered.
+    _noObstacleChosen() {
+      const select=this.element?.querySelector?.('[data-input="obstacleRegion"][data-clear-missing]');
+      if([...(select?.options??[])].some(option=>option.value))return `Obstacle: choose an obstacle in reach first${this._obstacleLost?"; the one chosen is no longer offered":""}.`;
+      const shown=this.element?.querySelector?.('[data-obstacle-unavailable="pickUp"]')?.textContent?.replace(/^Pick up obstacle unavailable now:\s*/,"").trim();
+      return `Obstacle: ${shown||NO_OBSTACLE_IN_REACH}`;
+    }
     async _command(action,payload={}) {
       const request={action,actorUuid:this.document.uuid,authorId:game.user?.id,stage:"checking"};
       this._lastActionRequest=request;this._actionReportOpenError=false;
@@ -1264,6 +1315,7 @@ function recordSheet(Base) {
       try {
         const numericKeys=this._validateAttackInputs(action,payload,{request});
         this._validateReloadInput(action,payload);
+        if(action==="pickUpObstacle"&&!payload.regionId)throw new Error(this._noObstacleChosen());
         // Convert action numbers only after their current controls and retained
         // incomplete-entry intent have passed local admission, before any await.
         if(action==="pedestrianPace"){const {speed,...rest}=payload;payload={...rest,...(numericKeys.length?{speed:this._input("pedestrianSpeed",true)}:{})};}
@@ -1432,6 +1484,7 @@ function recordSheet(Base) {
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
+        ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,offScene:Boolean(token)&&offEncounterScene(token,state),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,
         startingSkills:document.type==="driver"?Object.entries(SKILLS).map(([key,label])=>({key,label,min:["running","climbing","areaKnowledge"].includes(key)?0:-1,level:["driving","gunnery","running","climbing","areaKnowledge"].includes(key)?0:-1})):[],

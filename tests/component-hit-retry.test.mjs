@@ -2939,3 +2939,110 @@ test("a dependent equipment destruction a hook cancels keeps the hit pending",as
   const original=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async(type,updates)=>updates.some(update=>update._id===spikes.id)?[]:original(type,updates);
   await assert.rejects(command("next"),/the dependent equipment's destruction was not saved/);assert.equal(saved.pending.length,1);
 });
+
+// #172 agent-review: a written tire hit's steps are checked against what its
+// runner emits (the wheel-loss crash before the damage hazard).
+const crashHit=async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;
+  b.system.tires.push({label:"Tire 2",corner:"rear-left",value:0,max:9,wheelLost:true,missing:true});queue(tireHit(b));
+  return b;
+};
+test("a written tire hit whose damage hazard is done but whose wheel-loss crash step is missing is malformed, so the crash is not replayed",async()=>{
+  const b=await crashHit(),key=`${saved.id}:0`;
+  const original=b.update.bind(b);let armed=true;
+  b.update=async update=>{if(armed&&"system.turnState.crash" in update){armed=false;throw new Error("crash failed");}return original(update);};
+  await assert.rejects(command("next"),/crash failed/);
+  assert.equal(b.system.tires[0].wheelLost,true);assert.ok(!b.system.turnState.crash);
+  hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:hazard","done:hazard"]};
+  await malformedNext();
+  assert.ok(!b.system.turnState.crash,"the crash is not run again");assert.equal(saved.pending.length,1);
+});
+test("a written tire hit whose crash and damage hazard ran in the runner's order settles without repeating either",async()=>{
+  const b=await crashHit(),key=`${saved.id}:0`;
+  failControlOnce(b);
+  await assert.rejects(command("next"),/control hook failed/);
+  assert.deepEqual(stepsSaved(b),["start:tireCrash","done:tireCrash"]);
+  const crash=structuredClone(b.system.turnState.crash);
+  assert.match(await command("next"),/wheel-loss crash already applied/);
+  assert.deepEqual(b.system.turnState.crash,crash);assert.equal(saved.pending.length,0);
+});
+
+// A wheelguard record must name the guard saved with the hit's target.
+test("a wheelguard record naming another guard than the saved target's is malformed",async()=>{
+  const {b,guard}=await guardInterrupted(),key=`${saved.id}:0`,id=recordId(b,key,`guard:${guard.id}`);
+  const record=structuredClone(hp.v[id]);delete hp.v[id];
+  record.part="guard:Other0000000001";record.marker.guard="Other0000000001";hp.v[recordId(b,key,record.part)]=record;
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+test("a wheelguard record on a hit whose saved target had no guard is malformed",async()=>{
+  const {b,guard}=await guardInterrupted(),key=`${saved.id}:0`,target=hp.v[recordId(b,key,"target")];
+  target.marker.guard=null;hp.v[recordId(b,key,`guard:${guard.id}`)].marker.target=targetText(target.marker);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+// A tire record starts from the struck tire the saved target names.
+const fields={durability:9,wheelLost:false,missing:false,handlingClass:3};
+const noLoss={classChange:0,handlingLost:false,forcedCrash:false,hazards:[]};
+test("a tire record whose starting DP is not the saved target's is malformed",async()=>{
+  const {b}=await setup();queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"tire",{tire:0,tires:"",from:{...fields,durability:6},to:{...fields,durability:3},amount:3,summary:"",events:noLoss},"written");seedTarget(b,key);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+test("a tire record whose tires at the struck corner are not the saved target's is malformed",async()=>{
+  const {b}=await setup();b.system.tires.push({label:"Tire 2",corner:"front-left",value:9,max:9});queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,"tire",{tire:0,tires:"",from:fields,to:{...fields,durability:6},amount:3,summary:"",events:noLoss});seedTarget(b,key);
+  // The recorded tires leave out the second tire at the struck corner.
+  const id=recordId(b,key,"tire");hp.v[id].marker.tires=hp.v[id].marker.tires.split(",[").filter(text=>!text.includes("Tire 2")).join(",[");
+  assert.ok(!hp.v[id].marker.tires.includes("Tire 2"));
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+
+// The wheel-loss crash is written only while this client still resolves the hit.
+test("a GM handover during the wheel-loss crash roll stops the former resolver before the crash is written",async()=>{
+  const b=await crashHit();
+  const Base=Roll;let armed=true;
+  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed&&this.formula==="2d6"){armed=false;game.users.activeGM=owner;}return result;}};
+  try{await assert.rejects(command("next"),/Only the active GM/);}finally{globalThis.Roll=Base;game.users.activeGM=gm;}
+  assert.equal(b.system.tires[0].wheelLost,true);assert.ok(!b.system.turnState.crash,"the crash is not written");
+  assert.equal(saved.pending.length,1);
+});
+
+// #172 pre-review on eec674b.
+test("a wheelguard record whose starting armor is not the armor saved with the target is malformed",async()=>{
+  const {b,guard}=await guardInterrupted(),key=`${saved.id}:0`,target=hp.v[recordId(b,key,"target")];
+  target.marker.guard={...target.marker.guard,plastic:5};hp.v[recordId(b,key,`guard:${guard.id}`)].marker.target=targetText(target.marker);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+test("a wheelguard whose armor changes during a keyed hit's interception roll is not damaged; the hit stops for the GM",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue({...tireHit(b),amount:5});
+  const Base=Roll;let armed=true;
+  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed&&this.formula==="1d6"){armed=false;guard.system.guardArmor.value=3;}return result;}};
+  try{await assert.rejects(command("next"),/wheelguard at the front-left tire changed during this hit's interception roll/);}finally{globalThis.Roll=Base;}
+  assert.equal(guard.system.guardArmor.value,3);assert.equal(b.system.tires[0].value,9);
+  assert.ok(!ids({hitProgress:hp.v}).some(id=>id.includes("|guard:")),"no guard record is planned");
+});
+for(const cutoff of [null,-1,0.5])test(`a malformed tire cutoff (${cutoff}) stops a tire hit with a flag marker as malformed, applying nothing`,async()=>{
+  const {b}=await setup();queue(tireHit(b));saved.hitRecords=true;saved.legacyTiresBefore=cutoff;
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0,from:{durability:9},to:{durability:9}}}};
+  await migrateLegacyHitCutoff();
+  await assert.rejects(command("next"),/pending-hit progress record is malformed; no damage was applied/);
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+test("a done tire-loss hazard is not repeated when the hit's settlement save fails",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;b.system.tires.push({label:"Tire 2",corner:"front-left",value:9,max:9});queue({...tireHit(b),wheelDamage:false});
+  let armed=true;
+  hookSaves((value,write)=>{if(armed&&Array.isArray(value?.pending)&&value.pending.length===0){armed=false;throw new Error("settlement failed");}return write(value);});
+  await assert.rejects(command("next"),/settlement failed/);
+  assert.deepEqual(stepsSaved(b),["start:tireHazard:0","done:tireHazard:0"]);
+  const handling=b.system.handling;assert.equal(handling,1);
+  assert.match(await command("next"),/tire-loss hazard already applied/);
+  assert.equal(b.system.handling,handling,"the hazard is not applied twice");assert.equal(saved.pending.length,0);
+});

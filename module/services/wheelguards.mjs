@@ -109,11 +109,13 @@ function guardResult(hit,record) {
 // result that is exactly this hit's from the recorded armor); null if none.
 export function guardRecord(state,actor,key,part,hit) {
   const id=part.slice(6),armor=isValues(["plastic","metal","durability"]);
-  // It names the tire it protected (the hit's saved target).
+  // It names the tire it protected (the hit's saved target), and its guard is
+  // the one saved with that target, from the armor saved with it: a target
+  // saved with no guard allows none.
   const target=savedTarget(state,actor,key);
-  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor,target:value=>Boolean(target)&&value===targetText(target)},raw=>{
+  return recordMarker(state,actor,key,part,{guard:guard=>guard===id&&target?.guard?.id===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor,target:value=>Boolean(target)&&value===targetText(target)},raw=>{
     // Bypass or interception, the guard was intact at its recorded start, as planning requires.
-    try{const result=guardResult(hit,raw);return guardIntact(raw.from)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
+    try{const result=guardResult(hit,raw);return sameValue(raw.from,{plastic:target.guard.plastic,metal:target.guard.metal,durability:target.guard.durability})&&guardIntact(raw.from)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
   });
 }
 // checkTire: throws unless the struck tire is still the one this hit names.
@@ -162,6 +164,9 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   if(!guard||!guardEligible(hit))return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
   revalidateTireAndGuard(actor,guard.id,corner,checkTire,Boolean(key));
+  // A keyed hit's guard is still the one saved with its target, so the
+  // record planned next starts from that saved armor.
+  if(key&&!sameValue(strikeGuard(actor,corner),savedTarget(state,actor,key)?.guard??null))throw new Error(`${actor.name}: the wheelguard at the ${corner} tire changed during this hit's interception roll; nothing was applied. The hit stays pending for GM review.`);
   // Its armor type sets laser penetration, so a change to it withdraws the plan too.
   // The tire, and the guard still operational at the corner, are rechecked
   // too: any refusal once the plan saves withdraws it (component-hits.mjs).
