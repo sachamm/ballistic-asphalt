@@ -2051,7 +2051,9 @@ EmbeddedCollectionField), so a marker saves exactly with its values. A
 cancelled update resolves to undefined (common/abstract/document.mjs); every
 step writes a new marker, so undefined means cancelled and the hit stays
 pending with a GM note. Phase ends (with discards and acknowledgments) and store writes each run one
-at a time on the active GM's client (common/utils/semaphore.mjs); a GM handoff
+at a time on the active GM's client (common/utils/semaphore.mjs), each checking
+the active GM again when its turn comes; an identical stop reason already stored
+counts as stored; a GM handoff
 or changed encounter writes no note and publishes only that the hit stopped. A saved plan is never replaced. The store is made
 only when the phase end has queued hits. Limits: steps on different documents
 are not atomic together; a hook that strips values but keeps a marker is taken
