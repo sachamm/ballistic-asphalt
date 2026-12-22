@@ -1976,114 +1976,76 @@ damage command writes no marker.
 Armor and turret hits use hit records and steps.
 
 Records: before its first effect, the queue head gets a record in a GM-only
-store, a flag on a hidden journal entry whose default ownership is none, so it
-stays off players' screens. This hides it from view, as Foundry hides
-concealed equipment; it is not a security boundary, since Foundry v14.371's server sends every world document, flags included, to every logged-in user: world load dumps all documents unfiltered (dist/packages/world.mjs, World; server-document.mjs, static dump, with no ownership test), every modifyDocument result is broadcast to the whole world room (server-backend.mjs), and any user may get any document (_getDocuments, no permission check). The encounter setting, which every client reads,
-keeps only the entry's id. The record holds a random hit id, a random token
-for each step, and, for an armor
-or turret hit, the plain inputs its damage reads (the struck and opposite
-faces, door, items, crew gear, turn) and every die
-rolled for it (door, layer selections, location, interception dice). The
-damage is a pure function of those inputs and dice (Classic pp. 41, 48–49), so
-every attempt works out the same armor, far face, item damage, injuries and
-fire effect. A record that cannot give a plan (a missing hit id, an input
-naming another facing, a negative face value, or rolls missing a die the
-inputs call for: the door die, a pick for each layer, the location, or the
-interception dice of each struck crew member wearing a kit or vest, checked
-after every recorded crew member's gear facts) stops the hit before any effect.
-Once the head's record exists, the encounter marks the head started
-(`hitStarted`, the key alone, saved before any effect and cleared when the
-hit settles or is discarded); a started head whose record is later missing
-from the store stops for the GM instead of getting a new record.
-The store holds only the queue head's record and is cleared once the hit
-settles, keeping the record of whichever hit is then at the queue head. Only
-the active GM writes it, and only for the hit at the queue head (a record for
-one discarded meanwhile is neither made nor saved). A store whose creation is
-cancelled names nothing, and an advance whose phase changed while the store
-was made stops before any effect. A store made while another GM session
-named a valid one is deleted, and the earlier binding stands. A store that is gone or that a player can read stops
-the queue head with its note; the GM discards it, and the next hit makes a new
-store. A new encounter keeps the last encounter's store only while it is valid
-and GM-only; otherwise its first hit makes a new one.
+store: a flag on a hidden journal entry with default ownership none. This
+hides it from view, as Foundry hides concealed equipment. It is not a security
+boundary: Foundry v14.371 sends every world document, flags included, to every
+logged-in user (dist/packages/world.mjs World load; server-document.mjs static
+dump; server-backend.mjs broadcasts each modifyDocument result to the world
+room; _getDocuments checks no permission). The encounter setting keeps only
+the entry's id. The record holds a random hit id, a random token per step and,
+for an armor or turret hit, the inputs its damage reads (struck and opposite
+faces, door, items, crew gear, turn) and every die rolled (door, layer picks,
+location, interception). Damage is a pure function of these (Classic pp. 41,
+48–49), so every attempt works out the same result. A record that cannot give
+a plan (no hit id, a wrong facing, a negative face, missing crew gear facts or
+a missing die) stops the hit before any effect. Once the record exists the
+encounter marks the head started (`hitStarted`, the key alone, cleared when it
+settles or is discarded); a started head whose record is missing stops for
+the GM. The store holds only the queue head's record, written only by the
+active GM and only for the head. A cancelled store creation names nothing; an
+advance whose phase changed meanwhile stops; a store made while another GM
+session named a valid one is deleted. A store that is gone or player-readable
+stops the head for the GM to discard. A new encounter keeps the last store
+only while it is valid and GM-only.
 
-Steps: each effect is one update of one document, writing absolute values from
-the record and, in the same update, the step's marker
-(`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
-store, so a marker shown on an owner's sheet reveals neither the hit id nor
-any other step's token (this guards what the UI shows, not the client's data). A hit's damage is one step: a vehicle hit's armor faces,
-fire effect and damaged items are one update of the vehicle.
-The crew injuries, airfoils and damage hazard follow the
-damage as plain writes, and a retry after one of them saved applies it again
-(as before this change); making each its own step is the follow-up change.
-Destroyed dependents and handling equipment are worked out again from what is
-saved. On retry a step whose marker is present is skipped; one whose marker
-is absent is applied. Markers under any other key are ignored, and the
-markers of settled hits drop off when a later step writes. An armor step not yet
-applied first compares the struck and opposite faces, and each item it
-damages (DP and rockets), with the values the hit found; if any changed or
-the item is gone, it stops with nothing applied rather than writing its
-absolute values over the change, so a weapon destroyed meanwhile is never
-restored. Its penetration was worked out with the crew's protection, so a
-change to it found before the damage step (after a cancelled damage write)
-stops the hit with nothing applied. A crew member this hit injures who no longer exists stops it for
-the GM, checked before the damage step too, so none of the hit applies. A stored record missing a token it was made with is malformed, since
-a new token would hide the saved marker; so is one whose inputs lack the item
-facts (rocket pod or not, rockets) of any item they name, so a pod never loses
-DP without its rockets.
+Steps: each effect is one update of one document, writing absolute values and,
+in the same update, its marker (`flags.ballistic-asphalt.hits.<step token>`).
+Tokens live only in the store, so a marker on an owner's sheet reveals no
+other step (this guards the UI, not the client's data). A vehicle hit's armor
+faces, fire effect and damaged items are one step. Crew injuries, airfoils and
+the damage hazard still follow as plain writes and repeat on retry (as before);
+the follow-up makes them steps. Dependents and handling equipment are worked
+out again from what is saved. A retry skips a step whose marker is present.
+Other keys are ignored, and settled hits' markers drop off on the next write.
+An unapplied armor step first compares both faces, each damaged item (DP,
+rockets) and the struck crew's protection with what the hit found; any change,
+a gone item or a gone crew member stops it with nothing applied, so a weapon
+destroyed meanwhile is never restored. A record missing a token it was made
+with, or item facts (pod, rockets) for an item it names, is malformed.
 
-Foundry facts this relies on (v14): one update of a document and its embedded
-items is saved as a single database batch, so a step's marker saves exactly
-when its values do (common/data/fields.mjs, EmbeddedCollectionField). An
-update a hook or the server cancels resolves to undefined
-(common/abstract/document.mjs, update), and since every step writes a new
-marker its diff is never empty: undefined means cancelled, and the hit stays
-pending with a GM note. A throw also leaves the hit pending and reports the
-error. An unkeyed write (a collision, a GM command) gets the same check: a
-cancelled one is reported as not applied, with no marker or retry; fields it
-would leave unchanged are left out first (a whole-value replacement compared by its value, and each item change by its fields), so a write that changes nothing is
-skipped rather than read as cancelled. Phase ends run one at a time on the
-GM's client, so two advances never resolve the same head at once, and store
-writes run one at a time; both use Foundry's semaphore
-(common/utils/semaphore.mjs). A plan (inputs and rolls) saved for a hit is
-never replaced or dropped by a later write. The store is made only when a
-phase end has queued hits to resolve (with those its automatic fire and
-grenades generate), so a phase with none never needs it. The active GM, the encounter and the queue
-head are checked once as each hit starts. Limits: steps on different
-documents are not atomic together (a failure between them leaves the hit
-pending, and the retry applies the rest); Foundry has no compare-and-swap, so
-a step writes its absolute values over any change made to those fields between
-attempts; a hook that strips a step's values but keeps its marker is taken as
-applied (nothing is read back); and a document's owner can delete its markers,
-which replays that step on their own document. Since the store's step tokens
-reach every client (above), an owner could also forge a marker, but only on a
-document they can already write (their own vehicle or character), whose
-values they could edit directly anyway; marking or damaging a document they
-do not own needs write access they lack.
+Foundry facts this relies on (v14): a document and its embedded items in one
+update are one database batch (common/data/fields.mjs,
+EmbeddedCollectionField), so a marker saves exactly with its values. A
+cancelled update resolves to undefined (common/abstract/document.mjs); every
+step writes a new marker, so undefined means cancelled and the hit stays
+pending with a GM note, as after a throw. An unkeyed write (a collision, a GM
+command) leaves out unchanged fields first, then reports a cancellation as not
+applied. Phase ends and store writes each run one at a time on the GM's client
+(common/utils/semaphore.mjs). A saved plan is never replaced. The store is made
+only when the phase end has queued hits. Limits: steps on different documents
+are not atomic together (the retry applies the rest); there is no
+compare-and-swap; a hook that strips values but keeps a marker is taken as
+applied; an owner can delete or forge markers, but only on documents they can
+already write, whose values they could edit anyway.
 
 Upgrade: in an encounter started before hit records (no `hitRecords` mark),
-the queue head at the first phase end may have been left part-applied with no
-record to tell, so it stops for the GM (conservatively, even if it was never
-started). The GM undoes any part already applied and acknowledges that hit's
-own hold note (an `upgrade:` note; acknowledging a stop note left by another
-failure, or every note at once, releases nothing), and the hit
-then applies in full; or discards it. Once it leaves the queue, or if the queue
-was empty, the encounter takes the mark and every later hit is recorded.
+the queue head at the first phase end may be part-applied with no record, so
+it stops for the GM (conservatively). Acknowledging its own hold note
+(`upgrade:<key>`; not a stop note, nor every note at once) applies it in full;
+discarding drops it. Once it leaves, or if the queue was empty, the encounter
+takes the mark.
 
-Any error that stops a queued hit leaves one note for it, replaced on each stop; a participant that
-cannot be read leaves one only when it is the hit's own target (any other
-fails the advance without a note, since discarding the hit would not fix it),
-and a delayed stop reason of a hit no longer at the queue head is not saved. The note, in the
-encounter every client reads, says only that the hit stopped; its reason
-(which may name crew, damage or concealed equipment) is kept in the GM-only
-store (until the hit settles), shown on the GM's record sheet and in the
-GM's own error notice; the public command message says only that the hit
-stopped. A gone target whose hit has a record, or was started, stops for the GM; the
-sheet leaves out an earlier reason when a stop's own could not be stored. A
-stopped head is never stuck: the GM may discard it (a Discard button on
-the note, GM-only), which drops it unapplied; any part already applied stays.
-Every phase-advance report repeats the open notes until the GM acknowledges
-them; they carry into the next encounter. Not covered: sidecar and cycle body
-hits and direct GM damage commands, which keep no record.
+Any error that stops a queued hit leaves one note for it, replaced on each
+stop (an unreadable participant only when it is the hit's target; a late
+reason for a hit no longer at the head is not saved). The shared note says
+only that the hit stopped; the reason, which may name crew or concealed
+equipment, stays in the GM-only store until the hit settles, shown on the GM's
+sheet (not when a later stop's own could not be stored) and in the GM's error
+notice. A gone target whose hit has a record or was started stops for the GM.
+The GM may discard a stopped head (GM-only Discard on the note); any part
+already applied stays. Open notes repeat in each phase report and carry into
+the next encounter. Not covered: sidecar and cycle body hits and direct GM
+damage commands, which keep no record.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
