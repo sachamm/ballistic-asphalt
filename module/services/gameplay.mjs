@@ -65,7 +65,7 @@ import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,encounterSceneId,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
@@ -315,7 +315,104 @@ export function registerGameplay() {
   };
   game.settings.register(ID,"encounter",{scope: "world",config: false,type: Object,default: {active: false,id: "",turn: 1,phase: 1,participants: [],pending: []},onChange: refreshSheets});
   // Copies of carried obstacle Regions: GM-writable, player-readable.
-  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{}});
+  // Open character sheets show obstacle choices, carried state and the GM's
+  // corrections. Every trigger goes through refreshObstacleSheets, which
+  // rerenders only the sheets of the characters it can change, so an
+  // unrelated counter's movement keeps another sheet's selection and drafts.
+  const refreshObstacleSheets=people=>{for(const person of new Set(people))if(person?.type==="driver")for(const app of Object.values(person.apps??{}))if(app.rendered)app.render({force:true});};
+  // Every world character and every token's character on every scene, so an
+  // unlinked counter's open sheet on a scene nobody views is included.
+  const everyone=()=>[...game.actors,...(game.scenes?.contents??[canvas.scene]).flatMap(scene=>scene?.tokens?.contents??[]).map(token=>token.actor)];
+  const actorOf=uuid=>uuid?globalThis.foundry?.utils?.fromUuidSync?.(uuid)??null:null;
+  // Records' carriers (or operation owners), characters whose record names
+  // one, and, on the GM's client, everyone when an orphan's record changed
+  // (orphanedEntry, a cleared carrier included): any character may be offered
+  // a correction for it.
+  // A record's source and destination scenes too: a reservation or placement
+  // changing there changes what characters on those scenes may pick up.
+  const sceneOf=id=>globalThis.game?.scenes?.get?.(id)??(canvas.scene?.id===id?canvas.scene:null);
+  const onScenes=records=>records.flatMap(record=>[record.from?.scene,record.placing?.scene]).filter(Boolean).flatMap(id=>sceneOf(id)?.tokens?.contents??[]).map(token=>token.actor);
+  // No records, no characters: nothing is scanned.
+  const affected=records=>!records.length?[]:[...(game.user?.isGM&&records.some(orphanedEntry)?everyone():[]),...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
+  let lastStore=null;
+  const storeChanged=value=>{
+    const before=lastStore,after=structuredClone(value??{});lastStore=after;
+    if(!before)return refreshObstacleSheets(everyone());
+    const keys=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(key=>JSON.stringify(before[key]??null)!==JSON.stringify(after[key]??null));
+    refreshObstacleSheets(affected(keys.flatMap(key=>[before[key],after[key]]).filter(Boolean)));
+  };
+  // A Region changes what is in reach on its scene, and the state of a stored
+  // copy picked up from it or placed from it.
+  // Other terrain changes nothing the controls show: a Region that isn't an
+  // obstacle, whose edit doesn't touch this system's flags, and that no stored
+  // copy was picked up from or placed as, refreshes no sheet.
+  const regionChanged=(region,changes)=>{
+    const flags=region?.toObject?.(true)?.flags?.[ID],marker=flags?.placedFrom,store=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+    const records=store.filter(entry=>entry?.id&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
+    // A flag edit includes removing the whole namespace ("-=" key).
+    const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
+    // Such an edit may remove or replace the marker: the copy it named, still
+    // stored, is then no longer known, so every stored copy is refreshed.
+    const ours=changes?.flags?.[ID],unmarked=flagged&&(ours===undefined||ours===null||typeof ours!=="object"||"placedFrom" in ours||"-=placedFrom" in ours);
+    if(unmarked)for(const entry of store)if(entry?.id&&!records.includes(entry))records.push(entry);
+    // A character whose record still names a consumed copy finds its recovery
+    // through this placed Region, on whichever scene it is. A flag edit may
+    // have removed or replaced an earlier marker, which is no longer known:
+    // then every character naming a copy no longer stored is refreshed too.
+    // The scan of every character runs only when a marker or flag edit asks for it.
+    const mirrored=marker||flagged?everyone().filter(actor=>{const id=actor?.system?.carriedObstacle?.id;return Boolean(id)&&(id===marker||flagged&&!store.some(entry=>entry?.id===id));}):[];
+    if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length&&!mirrored.length)return;
+    refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records),...mirrored]);
+  };
+  game.settings.register(ID,CARRIED_OBSTACLES,{scope:"world",config:false,type:Object,default:{},onChange:storeChanged});
+  // A character's counter moving or being selected changes what is in reach.
+  // Giving a counter another actor, or linking or unlinking it, may move it
+  // away from a character whose sheet then can't be found from the token:
+  // every sheet is refreshed.
+  // A recreated carrier (an undone deletion) ends the GM's orphan corrections
+  // on other sheets too.
+  const carrierBack=uuid=>Boolean(game.user?.isGM&&uuid&&Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).some(record=>record?.carrier===uuid||record?.owner===uuid));
+  for(const action of ["create","update","delete"])Hooks.on(`${action}Token`,(token,changes)=>refreshObstacleSheets("update"===action&&changes&&("actorId" in changes||"actorLink" in changes)||"create"===action&&carrierBack(token?.actor?.uuid)?everyone():[token?.actor]));
+  Hooks.on("createActor",actor=>{if(carrierBack(actor?.uuid))refreshObstacleSheets(everyone());});
+  Hooks.on("controlToken",token=>refreshObstacleSheets([(token?.document??token)?.actor]));
+  // Deleting a carrier (its actor, an unlinked counter's token or its scene) orphans its
+  // stored copy without touching the store or a Region: on the GM's client,
+  // refresh every sheet that may now offer a correction for it.
+  // A deleted scene also takes the Regions stored copies came from or were
+  // being placed as: on every client, refresh the characters those records
+  // (and pending operations on that scene) concern, even when they remain.
+  // One refresh covers both.
+  // Only carriers the deleted document took count: an orphan left from earlier
+  // doesn't refresh every sheet on each unrelated deletion.
+  const carrierLeft=(took,scene=null)=>{
+    const records=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(Boolean);
+    const gone=game.user?.isGM?records.filter(entry=>entry.carrier&&took(entry.carrier)&&!actorOf(entry.carrier)):[];
+    const onScene=scene?records.filter(record=>record.from?.scene===scene.id||record.placing?.scene===scene.id||record.scene===scene.id):[];
+    // Characters whose record names a copy placed on the deleted scene lose the
+    // recovery its placed Region offered, even when no stored copy is left.
+    const markers=new Set((scene?.regions?.contents??scene?.regions??[]).map(region=>region?.toObject?.(true)?.flags?.[ID]?.placedFrom).filter(Boolean));
+    const placedHere=markers.size?everyone().filter(actor=>markers.has(actor?.system?.carriedObstacle?.id)):[];
+    refreshObstacleSheets([...affected([...new Set([...gone,...onScene])]),...placedHere]);
+  };
+  Hooks.on("deleteActor",actor=>carrierLeft(uuid=>uuid===actor?.uuid));
+  Hooks.on("deleteToken",token=>carrierLeft(uuid=>uuid===token?.actor?.uuid||Boolean(token?.uuid)&&uuid.startsWith(`${token.uuid}.`)));
+  Hooks.on("deleteScene",scene=>carrierLeft(uuid=>Boolean(scene?.id)&&uuid.startsWith(`Scene.${scene.id}.`),scene?.id?scene:null));
+  // A scene switch changes the counters and scene every sheet works from:
+  // the departing scene's unlinked counters' sheets are refreshed too. On
+  // the primary GM's client it also moves the encounter's scene (below).
+  let departing=[];
+  Hooks.on("canvasTearDown",()=>{departing=(canvas.scene?.tokens.contents??[]).map(token=>token.actor);});
+  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}encounterScene=encounterSceneId();refreshObstacleSheets([...everyone(),...departing]);departing=[];});
+  // The encounter's scene (encounterSceneId) moves when the primary GM views
+  // another scene, which Foundry reports by rerendering the scene navigation,
+  // or when another GM becomes primary: the characters on both scenes, and
+  // every sheet's own character, are refreshed.
+  let encounterScene=null;
+  const encounterMoved=()=>{
+    const before=encounterScene,now=encounterSceneId();if(now===before)return;encounterScene=now;
+    refreshObstacleSheets([...everyone(),...[before,now].flatMap(id=>id?sceneOf(id)?.tokens?.contents??[]:[]).map(token=>token.actor)]);
+  };
+  for(const event of ["renderSceneNavigation","userConnected","updateUser"])Hooks.on(event,encounterMoved);
   // The last phase end's debris records and reports, so a retried advance
   // does not count later damage against the phase that ended.
   game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{},onChange:refreshSheets});
@@ -323,7 +420,11 @@ export function registerGameplay() {
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
-  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>noteOutsideEdit(document,change==="update"?rest[1]:rest[0]));
+  // A Region's behaviors decide whether an obstacle can be carried: their
+  // changes refresh through the same filter, so only an obstacle Region, or
+  // one a stored copy was picked up from or placed as, refreshes sheets.
+  for(const change of ["create","update","delete"])Hooks.on(`${change}RegionBehavior`,behavior=>{if(behavior?.parent)regionChanged(behavior.parent);});
+  for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document,change==="update"?rest[0]:undefined);});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
