@@ -109,7 +109,9 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
     if(saved!==undefined&&canonical(saved)!==canonical(plan))throw changed();
     // A first plan the document no longer matches (changed during the step's waits) is not saved; its staged dice are, with the values and inputs it read (base:<step>), so every retry stops until the GM restores them.
     const base=value=>Object.fromEntries(Object.entries(value).map(([path,entry])=>[path,path==="inputs"?entry:entry[0]])),kept=stepResult(progress,`base:${step}`);
-    if(kept!==undefined&&!sameFacts(base(live()),kept))throw changed();
+    // A saved base is compared by its own paths (the raw values found) and inputs, never by the paths a recomputed outcome writes.
+    const now=key=>{if(key==="inputs")return plainCopy(found?.inputs?.(document));const [head,id,...field]=key.split("."),source=head==="items"?document.items?.get?.(id):document;return plainCopy(source?savedAt(source,head==="items"?field.join("."):key)??null:null);};
+    if(kept!==undefined&&!sameFacts(Object.fromEntries(Object.keys(kept).map(key=>[key,now(key)])),kept))throw changed();
     if(saved===undefined&&!sameFacts(live(),plan)){progress.staged=false;progress.record={...progress.record,results:{...progress.record.results,[`base:${step}`]:base(plan)}};await saveHitRecord(progress.key,progress.record);throw changed();}
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }

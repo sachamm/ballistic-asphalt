@@ -828,7 +828,7 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 // actor's first active counter is used.
 // What a control check or crash reads: speed, handling, conditions, the crash it may replace and the driver's eligibility and skill.
 const controlFacts=state=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0};};
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard"}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
@@ -837,6 +837,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   // `at` reads oil where the event happened; otherwise the saved token pose.
   const token=counter??actor.getActiveTokens(false,true)[0],oil=()=>{if(!road||difficulty<=0||!token)return false;const geometry=tokenPose(token);return roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));};
   const facts=target=>({...controlFacts(state)(target),oil:oil()}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
+  // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded).
+  if(driven&&!seen.able){if(progress)await keepResult(progress,step,{skipped:true});return "";}
   let environment=road&&difficulty>0?conditionDifficulty(seen.conditions):0;
   if(seen.oil)environment+=2;
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
@@ -1036,7 +1038,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // enemy fire by the damage the vehicle takes, so the control check applies.
     const report = await damageSearchlight(actor, hit, progress);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), Boolean(hazard));
+    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
@@ -1153,7 +1155,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   }
   await refreshHandlingEquipment(actor);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress}),Boolean(hazard));
+  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress,driven:true}),Boolean(hazard));
   return {control,injuryReports};
 }
 
