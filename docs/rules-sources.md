@@ -2121,8 +2121,14 @@ acknowledges the note. The record keeps the note's text and is marked once the
 note saves; if the note's save failed, settling the hit saves it then, so the
 injury is never lost. A saved departure is checked before any injury is
 applied: a crew member who rejoins after their departure was recorded (even
-one whose step was left unapplied when the note's save failed) is never
-injured automatically, the note standing for the GM instead. A queued pedestrian's hit keeps no damage record (its one
+one whose step was left unapplied when the note's save failed, whether they
+left during the armor write or before their step started) is never injured
+automatically; their step saves the note instead. A GM acknowledging a
+departure note marks the hit's departure record acknowledged first, so neither
+a retry nor a discard recreates it, even if the write marking it noted had
+failed. An unreadable step history notes every injury the hit may have caused
+as uncertain with its damage (a crew member's recorded injury, or a queued
+pedestrian's hit amount). A queued pedestrian's hit keeps no damage record (its one
 step is the injury), so its steps need none, also after an acknowledged
 upgrade hold. A protection change
 that stops the hit names every injury not yet done, with its damage and dice,

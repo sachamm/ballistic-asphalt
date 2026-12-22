@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing} from "./component-hits.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,saveNoteForGM,recordDeparture,departureOf,injuryDetail,recordHitTarget,recordedParts,tireTarget,tireSpec,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,stopText,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,tireIdentity,assertResolver} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,saveNoteForGM,recordDeparture,departureOf,acknowledgeDeparture,injuryDetail,recordHitTarget,recordedParts,tireTarget,tireSpec,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,stopText,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,tireIdentity,assertResolver} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1234,7 +1234,7 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
       // if its save failed) is the GM's, and no damage is applied.
       const left=key?departureOf(state,actor,key,id):null;
       if(left) {
-        if(!left.noted){await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,left.text);await recordDeparture(state,actor,key,id,left.text,true);}
+        if(!left.noted&&left.acknowledged!==true){await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,left.text);await recordDeparture(state,actor,key,id,left.text,true);}
         return left.text;
       }
       if(!(now&&occupants(actor,state).some(person=>person.id===id))) {
@@ -1643,6 +1643,8 @@ async function acknowledgeReconciliation(user,payload={}) {
   // A hold is released by this recorded acknowledgment, never by a missing note.
   const held=notes.filter(note=>!state.reconcile.includes(note)&&/^(conflict|legacy):/.test(note?.id??"")).map(note=>note.id);
   if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
+  // A departure note's record is marked acknowledged first, so settling never recreates it.
+  if(payload.id!==undefined)await acknowledgeDeparture(state,payload.id);
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }

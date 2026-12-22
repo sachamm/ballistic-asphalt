@@ -2829,6 +2829,15 @@ const BOUNDARY_HITS={
     // Whatever save is then refused, the departure stands: never automatic damage.
     return ()=>assert.equal(p.system.health.value,health,"the departed driver is never injured");
   },
+  // The same, the driver leaving after the armor record is written, before their step starts.
+  "body weapon hit whose crew member left before their step, departure note save interrupted, then rejoined":async()=>{
+    const {p,b}=await setup();queue(frontHit(b,25));const crew=structuredClone(b.system.crew),health=p.system.health.value;
+    afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="written"),()=>{b.system.crew=[];});
+    let refuse=true;const restore=hookSaves(async(value,write)=>{if(refuse&&(value?.reconcile??[]).some(note=>/\|aboard:/.test(note?.id??""))){refuse=false;throw new Error("note save refused");}return write(value);});
+    await assert.rejects(command("next"),/note save refused|was not saved/);
+    restore();b.system.crew=crew;
+    return ()=>assert.equal(p.system.health.value,health,"the departed driver is never injured");
+  },
   "pedestrian hit":async()=>{const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});}
 };
 // Each uninterrupted hit runs again from an encounter saved before hit
@@ -3184,4 +3193,41 @@ test("a crew member who leaves during the armor write, whose departure note is r
   assert.equal(p.system.health.value,health,"the departure stands: the GM's note, never automatic damage");assert.equal(saved.pending.length,0);
   const notes=(saved.reconcile??[]).filter(note=>/Driver/.test(note.text)&&/injur/.test(note.text));
   assert.equal(notes.length,1,JSON.stringify(saved.reconcile));assert.match(notes[0].text,/was no longer aboard when hit \S+ would have injured them \(25 damage|was no longer aboard when hit \S+ would have injured them \(\d+ damage/);
+});
+
+// #173 agent-review 7935037004 on 0d48dfa.
+test("a crew member who leaves before their injury step starts, whose departure note is refused, is not injured when they rejoin",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,crew=structuredClone(b.system.crew);
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="written"),()=>{b.system.crew=[];});
+  let refuse=true;
+  hookSaves(async(value,write)=>{if(refuse&&(value?.reconcile??[]).some(note=>/\|aboard:/.test(note?.id??""))){refuse=false;throw new Error("note save refused");}return write(value);});
+  await assert.rejects(command("next"),/note save refused|was not saved/);
+  b.system.crew=crew;await command("next");
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,0);
+  const notes=(saved.reconcile??[]).filter(note=>/Driver/.test(note.text)&&/injur/.test(note.text));
+  assert.equal(notes.length,1,JSON.stringify(saved.reconcile));assert.match(notes[0].text,/was no longer aboard when hit \S+ would have injured them \(\d+ damage/);
+});
+
+for(const end of ["retry","discard"])test(`a departure note the GM acknowledged after its noted mark failed is never recreated on ${end}`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`,health=p.system.health.value;
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="written"),()=>{b.system.crew=[];});
+  let refuse=true;
+  hookSaves(async(value,write)=>{if(refuse&&entries(value).some(entry=>/^aboard:/.test(entry?.part??"")&&entry.marker?.noted===true)){refuse=false;throw new Error("noted mark refused");}return write(value);});
+  await assert.rejects(command("next"),/noted mark refused|was not saved/);
+  const id=`${b.uuid}|${key}|aboard:${p.id}`;assert.ok(saved.reconcile.some(note=>note.id===id),"the note saved");
+  await execute({action:"acknowledgeReconciliation",payload:{id}},gm);
+  if(end==="retry")await command("next");
+  else assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
+  assert.equal(saved.pending.length,0);assert.equal(p.system.health.value,health);
+  assert.ok(!(saved.reconcile??[]).some(note=>/no longer aboard/.test(note.text)),JSON.stringify(saved.reconcile));
+});
+
+test("a discard over a pedestrian's unreadable step history keeps the injury's damage in an uncertain note",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;await command("start");
+  queue({actorUuid:p.uuid,weapon:true,amount:2});const key=`${saved.id}:0`;
+  hp.v={[recordId(p,key,"steps")]:{actor:p.uuid,key,part:"steps",steps:"corrupted"}};
+  await assert.rejects(command("next"),MALFORMED("Walker"));
+  assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
+  const notes=saved.reconcile.filter(note=>/injur/.test(note.text));
+  assert.ok(notes.some(note=>/Walker's injury from hit \S+ \(2 damage\) may or may not have been applied/.test(note.text)),JSON.stringify(saved.reconcile));
 });

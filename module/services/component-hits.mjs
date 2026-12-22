@@ -116,11 +116,15 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
 // cutoff it is held by. A pedestrian hit keeps no damage record: its one step
 // is its injury. One table for every record read (recordMarker) and the
 // legacy-hold check (holdLegacyHit).
+// injured: the people a hit of the kind may injure, with what the GM needs to
+// finish each by hand ({id, name, entry}: entry is its damage and dice): a
+// crew member's from the written armor record, a queued pedestrian's from
+// the hit's own amount.
 const HIT_KINDS={
-  armor:{parts:part=>part==="armor",damage:"armor",first:"armor",cutoff:"armor"},
-  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire",first:"target",cutoff:"tire"},
-  light:{parts:part=>part==="light",damage:"light",first:"light",cutoff:"light"},
-  pedestrian:{parts:()=>false,damage:null,first:null,cutoff:"armor"}
+  armor:{parts:part=>part==="armor",damage:"armor",first:"armor",cutoff:"armor",injured:({all,prefix})=>{const record=all?.[`${prefix}armor`];return record?.status==="written"&&Array.isArray(record.marker?.crew)?record.marker.crew.filter(plain).map(member=>({id:member.id,name:game.actors?.get?.(member.id)?.name??member.id,entry:member})):[];}},
+  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire",first:"target",cutoff:"tire",injured:()=>[]},
+  light:{parts:part=>part==="light",damage:"light",first:"light",cutoff:"light",injured:()=>[]},
+  pedestrian:{parts:()=>false,damage:null,first:null,cutoff:"armor",injured:({hit,actor,actorId})=>hit&&isCount(hit.amount)?[{id:actorId,name:actor.name,entry:{received:hit.amount}}]:[]}
 };
 // A queued hit's kind (HIT_KINDS); target is its actor, when known.
 export const hitKind=(hit,target=null)=>target?.type==="driver"?"pedestrian":hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor";
@@ -136,10 +140,25 @@ const DEPARTURE=/^aboard:[A-Za-z0-9]+$/;
 export function departureOf(state,actor,key,id) {
   const raw=records(state,actor)[recordId(actor,key,`aboard:${id}`)];
   if(raw===undefined)return null;
-  if(raw?.status!=="written"||raw.marker?.key!==key||raw.marker?.person!==id||!isText(raw.marker?.text)||typeof raw.marker?.noted!=="boolean")throw malformedRecord(actor);
+  if(raw?.status!=="written"||raw.marker?.key!==key||raw.marker?.person!==id||!isText(raw.marker?.text)||typeof raw.marker?.noted!=="boolean"||!["undefined","boolean"].includes(typeof raw.marker?.acknowledged))throw malformedRecord(actor);
   return raw.marker;
 }
-export const recordDeparture=(state,actor,key,id,text,noted)=>saveRecord(state,actor,recordId(actor,key,`aboard:${id}`),{actor:actor.uuid,key,part:`aboard:${id}`,status:"written",marker:{key,person:id,text,noted}},"crew departure");
+// acknowledged: the GM acknowledged its note (acknowledgeDeparture), so it is
+// never recreated, even if the write marking it noted failed.
+export const recordDeparture=(state,actor,key,id,text,noted,acknowledged=false)=>saveRecord(state,actor,recordId(actor,key,`aboard:${id}`),{actor:actor.uuid,key,part:`aboard:${id}`,status:"written",marker:{key,person:id,text,noted,...acknowledged?{acknowledged:true}:{}}},"crew departure");
+// The GM acknowledging a departure note (its id names the actor, hit and
+// person) marks the hit's departure record acknowledged first, while the hit
+// is the queue head and the record is there; a failed mark leaves the note open.
+const DEPARTURE_NOTE=/^(.+)\|([^|]+)\|aboard:([A-Za-z0-9]+)$/;
+export async function acknowledgeDeparture(state,noteId) {
+  const match=DEPARTURE_NOTE.exec(noteId??"");
+  if(!match)return;
+  const [,uuid,key,id]=match;
+  if(!state.active||!state.pending?.length||pendingHitKey(state)!==key)return;
+  const actor=await Promise.resolve().then(()=>fromUuid(uuid)).catch(()=>null)??{uuid,name:"A removed actor"};
+  const left=departureOf(state,actor,key,id);
+  if(left&&left.acknowledged!==true)await recordDeparture(state,actor,key,id,left.text,left.noted,true);
+}
 const partKind=part=>part==="armor"||part==="light"?part:"tire";
 function hitRecordIds(state,actor,key,kind) {
   const prefix=recordId(actor,key,""),all=records(state,actor),ids=Object.keys(all).filter(id=>id.startsWith(prefix));
@@ -424,11 +443,18 @@ export function settleHitProgress(state,actor,key,hit=null) {
   // after the GM acknowledged the departure note.
   const departed=step=>step.startsWith("injury:")&&(all?.[`${prefix}aboard:${step.slice(7)}`]?.status==="written"||(Array.isArray(state.reconcile)?state.reconcile:[]).some(note=>note?.id===`${prefix}aboard:${step.slice(7)}`));
   // A departure whose note was never saved gets it now, from its record.
-  for(const [id,raw] of Object.entries(all??{}))if(id.startsWith(`${prefix}aboard:`)&&raw?.status==="written"&&raw.marker?.noted!==true&&isText(raw.marker?.text))noteForGM(state,id,raw.marker.text);
+  // One the GM acknowledged is done: it is never recreated.
+  for(const [id,raw] of Object.entries(all??{}))if(id.startsWith(`${prefix}aboard:`)&&raw?.status==="written"&&raw.marker?.noted!==true&&raw.marker?.acknowledged!==true&&isText(raw.marker?.text))noteForGM(state,id,raw.marker.text);
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)).filter(step=>!departed(step)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
   // A written hit discarded with recorded injuries never started (its run
   // stopped first) notes each, with its damage and dice, so none is lost.
-  if(all?.[`${prefix}armor`]?.status==="written"&&Array.isArray(crew)&&!steps.includes("start:injuries"))for(const member of crew.filter(plain))if(!steps.includes(`start:injury:${member.id}`)&&!departed(`injury:${member.id}`))noteForGM(state,`${prefix}injury:${member.id}`,`${actor.name}: ${game.actors?.get?.(member.id)?.name??member.id}'s injury from hit ${key} ${injuryDetail(member)} ${readable?"was not applied; the GM applies or waives it":"may or may not have been applied (the hit's progress could not be read); the GM checks it, then applies or waives what is missing"}`);
+  // The people this kind of hit may injure (HIT_KINDS): a crew member's
+  // recorded injury, or, over an unreadable history, a queued pedestrian's
+  // (the hit's own amount; a removed one's stand-in has no type, but its hit
+  // names no side, tire or light).
+  const kind=actor.type===undefined&&hit&&hit.side===undefined&&hit.tire===undefined&&!hit.searchlight?"pedestrian":hitKind(hit,actor);
+  const people=kind==="pedestrian"&&readable?[]:HIT_KINDS[kind].injured({all,prefix,hit,actor,actorId});
+  if(!steps.includes("start:injuries"))for(const person of people)if(!steps.includes(`start:injury:${person.id}`)&&!departed(`injury:${person.id}`))noteForGM(state,`${prefix}injury:${person.id}`,`${actor.name}: ${person.name}'s injury from hit ${key} ${injuryDetail(person.entry)} ${readable?"was not applied; the GM applies or waives it":"may or may not have been applied (the hit's progress could not be read); the GM checks it, then applies or waives what is missing"}`);
 }
 // After the save that settles a hit, removes every record but the saved
 // encounter's queue head's (a removal that fails is retried before the next hit).
