@@ -2195,12 +2195,10 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
   const planned=[...(cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...results.flatMap(result=>Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])),...(deployment?.updates??[]).flatMap(({_id,...patch})=>Object.entries(patch).map(([path,value])=>[_id,path,value]))];
-  // A partial save: recovery for what landed, and what did not.
+  // Saved in part: the planned damage and fields of every weapon whose expenditure moved go to the GM.
   try{await saveVehicle(actor,update,planned);}catch(error){
-    // A weapon fired if its expenditure landed (ammunition, rockets, or a laser's power); its other fields are set by hand.
-    if(error.committed){const miss=(id,test=()=>true)=>error.missing.filter(([item,path])=>item===id&&test(path)).map(([,path])=>path),spend=path=>/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),fired=result=>!miss(result.weapon.id,spend).length&&!(result.cost&&miss(null).length);
-      const names=list=>list.map(item=>item.name).join(", "),landed=results.filter(fired),hits=landed.flatMap(result=>result.hits),unfired=names(results.filter(result=>!fired(result)).map(result=>result.weapon)),unstarted=names((deployment?.updates??[]).filter(item=>miss(item._id).length).map(item=>actor.items.get(item._id)??{name:item._id})),unset=landed.filter(result=>miss(result.weapon.id).length).map(result=>`${result.weapon.name} ${error.missing.filter(([item])=>item===result.weapon.id).map(([,path,value])=>`${path} to ${JSON.stringify(value)}`).join(", ")}`).join("; ");
-      error.message+=[unfired&&`did not fire: ${unfired}`,unstarted&&`not started: ${unstarted}`,unset&&`set by hand: ${unset}`,hits.length&&`damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`,...landed.flatMap(result=>result.fields).map(placeNote)].filter(Boolean).map(text=>"; "+text).join("");}
+    if(error.committed){const spent=error.changed.some(([id])=>id===null)?results.filter(result=>result.cost):[],moved=results.filter(result=>spent.includes(result)||error.changed.some(([id,path])=>id===result.weapon.id&&/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path))),hits=moved.flatMap(result=>result.hits);
+      error.message+=[hits.length&&`; damage not queued, apply it by hand if the shot stands: ${hits.map(damageNote).join(", ")}`,...moved.flatMap(result=>result.fields).map(field=>`; ${placeNote(field)} if the shot stands`)].filter(Boolean).join("");}
     throw error;
   }
   // From here the vehicle update has landed: every failure keeps that status.
@@ -2227,7 +2225,7 @@ async function followUps(actor,results,state,note) {
 }
 const placeNote=field=>`place the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))}) by hand`;
 // The encounter this action read is still the live one, resolved by this GM.
-const encounterHolds=state=>{const live=encounter();return primaryGM()&&live.active&&live.id===state.id&&live.turn===state.turn&&live.phase===state.phase;};
+const encounterHolds=state=>{const live=encounter(),members=live.participants??[];return primaryGM()&&live.active&&live.id===state.id&&live.turn===state.turn&&live.phase===state.phase&&members.length===state.participants.length&&members.every(uuid=>state.participants.includes(uuid));};
 // Any rejected value, as text.
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target, part and kind of damage.
@@ -2251,8 +2249,7 @@ async function fireScheduled(actor,weapon,shot,plan,state) {
   let again;try{supportedTarget(shot);}catch(error){again=error;}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
-  const members=encounter().participants??[],left=[actor.uuid,shot.targetActor,...(shot.bystanders??[]).map(victim=>victim.actor)].some(uuid=>uuid&&state.participants.includes(uuid)&&!members.includes(uuid));
-  if(!again&&(left||!encounterHolds(state)))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
+  if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=error;}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
@@ -2283,7 +2280,10 @@ async function automaticFire(state) {
       reports.push(...await fireScheduled(actor,weapon,await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
     }
   }
-  if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the remaining movement traces were left as they are.");if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
+  if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the remaining movement traces were left as they are.");
+    if(!["vehicle","driver"].includes(actor?.type))continue;
+    try{assertSupportedRecord(actor);}catch(error){reports.push(`${actor.name}: movement trace left for the GM (${rejectionText(error)})`);continue;}
+    await actor.update(actor.type==="vehicle"?{"system.turnState.trace":[]}:{"system.pedestrian.trace":[]});}
   return reports;
 }
 

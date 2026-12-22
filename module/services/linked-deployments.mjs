@@ -14,18 +14,21 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
 }
 
 // The mechanisms' operations, in one vehicle update: all start or none.
-// Reads back planned [itemId, path, value]: all saved, none after a rejection unsaved, else incomplete.
-// Planned values as leaf paths: fields Foundry adds beside them don't count.
+// Reads back each planned leaf path [itemId, path, value] (fields Foundry adds beside them don't count):
+// all live: saved. A rejection with every path as before: unsaved. Otherwise saved in part (`committed`),
+// with a repair line per path that differs from plan and `changed`, the paths that moved.
 const leaves=([id,path,value])=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length?Object.entries(value).flatMap(([key,entry])=>leaves([id,`${path}.${key}`,entry])):[[id,path,value]];
 export async function saveVehicle(actor,update,plan) {
- const planned=plan.flatMap(leaves),read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),landed=()=>planned.filter(entry=>sameValue(read(entry),entry[2])).length;
- const before=landed();let written,failure;
- try{written=await actor.update(update);}catch(error){failure=error;}
- if(!failure&&written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
- const now=landed(),text=failure&&`failed (${String(failure?.message??failure).replace(/\.$/,"")})`;
- if(now===planned.length)return;
- if(failure&&now===before)throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
- throw Object.assign(new Error(`${actor.name}: the vehicle update ${failure?`${text} and may be partly saved`:"saved only in part"}; check its weapons and mechanisms`),{committed:true,missing:planned.filter(entry=>!sameValue(read(entry),entry[2]))});
+ const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),rows=plan.flatMap(leaves).map(entry=>({entry,before:structuredClone(read(entry))}));
+ let written,rejected=false,failure;
+ try{written=await actor.update(update);}catch(error){rejected=true;failure=error;}
+ if(!rejected&&written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+ for(const row of rows)row.live=read(row.entry);
+ if(rows.every(row=>sameValue(row.live,row.entry[2])))return;
+ const text=rejected?`failed (${String(failure?.message??failure??"no reason given").replace(/\.$/,"")})`:"",json=value=>JSON.stringify(value)??"unset";
+ if(rejected&&rows.every(row=>sameValue(row.live,row.before)))throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
+ const repairs=rows.filter(row=>!sameValue(row.live,row.entry[2])).map(({entry:[id,path,value],before,live})=>`${id?actor.items.get(id)?.name??id:actor.name} ${path}: was ${json(before)}, planned ${json(value)}, now ${json(live)}; set it to ${json(value)}`);
+ throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. Repair: ${repairs.join("; ")}`),{committed:true,changed:rows.filter(row=>!sameValue(row.live,row.before)).map(row=>row.entry)});
 }
 export async function startLinkedMechanisms(actor,plan) {
  const items=plan.updates.map(({_id,...update})=>{const item={_id};for(const [path,value] of Object.entries(update)){const keys=path.split(".");let target=item;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=new foundry.data.operators.ForcedReplacement(value);}return item;});

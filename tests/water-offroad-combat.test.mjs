@@ -108,12 +108,11 @@ test("mines dropped in water are placed hidden; a port roll of 1 or 2 damages th
   assert.equal(weapon.system.durability.value,Math.max(0,durability-3));
 });
 
-test("a drop whose ammunition saves but whose port damage a hook strips still counts as fired",async()=>{
+test("a drop whose ammunition saves but whose port damage a hook strips is reported with its field",async()=>{
   const {a,weapon,drop}=await dropper("mine");water("Creek",1,AT_DROPPER);dice(2,6);
   const original=a.update.bind(a);a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.map(({system:{durability,...system},...item})=>({...item,system}))}:patch,...rest);
   let message;try{await drop().catch(error=>{message=error.message;});}finally{a.update=original;}
-  assert.match(message,new RegExp(`saved only in part; check its weapons and mechanisms; set by hand: .+ system\\.durability\\.value to ${Math.max(0,weapon.system.durability.value-3)}; place the mines field at \\([\\d.-]+, [\\d.-]+\\) by hand$`));
-  assert.doesNotMatch(message,/did not fire/);
+  assert.match(message,new RegExp(`saved in part; nothing was queued\\. Repair: .+ system\\.durability\\.value: was ${weapon.system.durability.value}, planned ${Math.max(0,weapon.system.durability.value-3)}, now ${weapon.system.durability.value}; set it to ${Math.max(0,weapon.system.durability.value-3)}; place the mines field at \\([\\d.-]+, [\\d.-]+\\) by hand if the shot stands$`));
 });
 
 test("a flooded port's 1d-3 never repairs the weapon, and smoke from water is placed visibly",async()=>{
