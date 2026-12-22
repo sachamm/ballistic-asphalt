@@ -782,15 +782,16 @@ async function completePutDown(actor,token,tokenPose,entry,options={}) {
   let current=entry;
   return settled(actor,()=>current,"put-down",token.parent,()=>putDown(actor,token,tokenPose,entry,options,value=>{current=value;}),true);
 }
-async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:given=null,released=null},own) {
+async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:given=null,released=null,record=null},own) {
   // Through a recreated carrier, every write up to the consuming one needs the
   // departed carrier still gone and its pending operation still as found
   // (none included: one saved meanwhile stops it too).
   const former=given??formerOperation(entry,actor),watched=Object.keys(former).length||entry.carrier===actor.uuid?former:{[OPERATION+entry.carrier]:null};let consumed=false;
   // A GM release also needs the carrier still unable to act (`released`).
-  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:released?.()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(watched)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid,start=rawStore();
-  // The carrier's record before any consuming write (clearCarrier).
-  const held=structuredClone(actor.system.carriedObstacle??{});
+  // The carrier's record as the command decided on it, unchanged at every
+  // write before consuming (a GM correction passes none: as read here).
+  const held=structuredClone(record??actor.system.carriedObstacle??{}),recordHeld=()=>restoredMatches(held,actor.system.carriedObstacle)?null:"the character's record changed during the put-down";
+  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:recordHeld()??released?.()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(watched)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid,start=rawStore();
   const unchanged=()=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation);
   let consumedWrite=null;
   const consume=async()=>{
@@ -1056,6 +1057,12 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const resumable=kind==="pickUp"&&entry&&entry.from?.region===payload.regionId&&sceneById(entry.from.scene)?.regions?.get(payload.regionId)?entry:orphanReservation;
   // Snapshot with the eligibility check; scheduling writes only over it.
   const key=OPERATION+actor.uuid,checkedOperation=rawStore()[key]??null,former=formerOperation(kind==="putDown"?entry:resumable,actor);
+  // The stored copy and the character's record the command decides on, read
+  // once before its first await: checked again once the awaits return, and
+  // (the record) at every write before a put-down consumes the copy. A newer
+  // operation or mirror is handled by the writes themselves (endOperation,
+  // clearCarrier's consumed operations).
+  const inputs=()=>JSON.stringify([carriedEntry(actor,{gm:user.isGM})??null,actor.system.carriedObstacle??{}]),decidedOn=inputs(),record=structuredClone(actor.system.carriedObstacle??{});
   if(gmRelease) {
     if(!carryingObstacle(system))throw new Error("This character is not carrying an obstacle.");
     if(!releasable()&&actor.system.onFoot!==false)throw new Error("Only a carrier who can't act or is prone is released by the GM; the carrier puts it down.");
@@ -1070,6 +1077,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     if(state.active)await assertMovementComplete(state);
   }
   const token=await tokenFor(actor,payload.tokenUuid,user);
+  if(inputs()!==decidedOn)throw new Error("This character's obstacle records changed while its counter was found; try again.");
   if(!userCanViewScene(token.parent,user))throw new Error(SCENE_NOT_VISIBLE);
   if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
   // A retry is of the reservation on this counter's own scene only.
@@ -1098,7 +1106,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     // A GM release holds only while the carrier still can't act, on foot,
     // checked again at every write before the copy is consumed.
     const released=gmRelease?()=>actor.system.onFoot===false?"the carrier is no longer on foot":!releasable()?"the carrier can act again, so it puts the obstacle down itself":null:null;
-    const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null,former,released};
+    const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null,former,released,record};
     return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
   const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});

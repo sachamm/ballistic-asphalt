@@ -3554,7 +3554,7 @@ Commands and records:
   to carry it).
   A record the adoption didn't write is reported, never overwritten, by the
   rollback or by settling.
- A transfer's writes also need the carrier to hold no other stored obstacle.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
   carrying. Switching automatic fire off, turrets and wheelguards stay
