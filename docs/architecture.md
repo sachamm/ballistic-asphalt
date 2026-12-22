@@ -220,14 +220,18 @@ outcomes and their retry behaviour are in docs/rules-sources.md.
 
 - The queue head's record (a random hit id, a random token per step and, for an armor hit, the inputs
   and dice its damage is computed from) is saved before its first effect in a
-  flag on a hidden journal entry with default ownership none, so players'
-  clients never receive it. The encounter keeps only the entry's id. Store
+  flag on a hidden journal entry with default ownership none, so it stays off
+  players' screens (no journal listing or sheet shows it to them). This hides
+  it from view, as Foundry hides everything else (concealed equipment
+  included); it is not a security boundary: Foundry v14.371's server sends every world document, flags included, to every logged-in user: world load dumps all documents unfiltered (dist/packages/world.mjs, World; server-document.mjs, static dump, with no ownership test), every modifyDocument result is broadcast to the whole world room (server-backend.mjs), and any user may get any document (_getDocuments, no permission check). A player who inspects
+  their client's data can read it. The encounter keeps only the entry's id. Store
   writes go one at a time through `foundry.utils.Semaphore`
   (common/utils/semaphore.mjs), and the active GM, encounter and queue head
   are checked once as each hit starts.
 - Each effect step is one `document.update`, writing absolute values and the
   marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the store,
-  so one visible marker reveals no other). Foundry v14 saves an
+  so no marker shown on a sheet reveals another; like the store, this guards
+  what the UI shows, not the client's data). Foundry v14 saves an
   actor and its embedded items from one update in one database batch
   (common/data/fields.mjs, EmbeddedCollectionField), so the marker saves
   exactly with the step. Only `updateActor` fires for such an update, not

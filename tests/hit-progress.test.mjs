@@ -195,7 +195,7 @@ test("the hit's record is in a GM-only journal entry, saved with its rolls befor
   const restore=fault(b,update=>"system.armor.front.value" in update);
   await assert.rejects(command("next"),/socket lost/);restore();
   const entry=store(),[key]=Object.keys(records()),record=records()[key];
-  assert.deepEqual(entry.ownership,{default:0},"no player may see it");assert.equal(saved.hitStore,entry.id);
+  assert.deepEqual(entry.ownership,{default:0},"no player sees or edits it in the UI (Foundry still sends it to every client)");assert.equal(saved.hitStore,entry.id);
   assert.equal(key,`${saved.id}:0`);assert.equal(record.actor,b.uuid);assert.ok(record.hitId);
   assert.ok(record.inputs&&record.rolls,"the inputs and rolls are saved before the armor write");
   assert.deepEqual(Object.keys(b.flags?.[FLAG]??{}),[],"nothing was written to the vehicle");
@@ -430,7 +430,7 @@ test("records the earlier version kept in the encounter are dropped, and the hea
   const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
   setSaved({...saved,hitProgress:{[`${b.uuid}|${key}|armor`]:{actor:b.uuid,key,part:"armor",status:"planned",marker:{key}}}});
   await migrateLegacyHitCutoff();
-  assert.equal(saved.hitProgress,undefined,"no hit record stays where players can read it");assert.equal(saved.legacyHold,key);
+  assert.equal(saved.hitProgress,undefined,"no hit record stays in the encounter setting players' UI reads");assert.equal(saved.legacyHold,key);
   await assert.rejects(command("next"),/hit \S+ was queued before an upgrade and may be partly applied/);assert.equal(b.system.armor.top.value,20);
   await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${key}`}},gm);
   await command("next");assert.equal(b.system.armor.top.value,17);
@@ -478,7 +478,7 @@ test("an ended encounter that still holds the earlier version's records loses th
   const {b}=await setup();const key=`${saved.id}:0`;
   setSaved({...saved,active:false,pending:[],hitProgress:{[`${b.uuid}|${key}|armor`]:{actor:b.uuid,key,part:"armor"}}});
   await migrateLegacyHitCutoff();
-  assert.equal(saved.hitProgress,undefined,"no hit record stays where players can read it");
+  assert.equal(saved.hitProgress,undefined,"no hit record stays in the encounter setting players' UI reads");
   assert.equal(saved.legacyHold,undefined);assert.equal(saved.legacyHitsBefore,undefined,"an ended encounter takes no cutoff");
 });
 
@@ -527,7 +527,7 @@ test("an old flag marker an owner adds in an encounter started with light and ti
   await command("next");assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
 });
 
-test("a visible step marker reveals no other step's token: markers forged from it or from the hit id skip nothing",async()=>{
+test("a step marker shown on a sheet reveals no other step's token: markers forged from it or from the hit id skip nothing",async()=>{
   const {b}=await setup();queue(frontHit(b,6));
   const restore=fault(b,control);
   await assert.rejects(command("next"),/socket lost/);restore();

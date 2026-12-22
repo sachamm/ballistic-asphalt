@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The GM-only hit store: a flag on a hidden journal entry whose default
-// ownership is none, so players' clients never receive it (Foundry sends a
-// document only to users who may at least see it). The encounter setting,
+// ownership is none, so it stays off players' screens. That hides it from
+// view, as Foundry hides concealed equipment; it is not a security boundary.
+// Foundry v14.371's server sends every world document, flags included, to
+// every user (dist/packages/world.mjs World load and server-document.mjs
+// static dump, with no ownership filter; server-backend.mjs broadcasts each
+// modifyDocument result to the world room; _getDocuments has no permission
+// check), so a player inspecting their client's data can read it. The encounter setting,
 // which every client reads, keeps only the entry's id (hitStore). The store
 // holds the queue head's record alone, {hitId, actor, steps, inputs?, rolls?}
 // (component-hits.mjs), so writing a record drops any record left by a hit
@@ -18,7 +23,7 @@ const serial=fn=>(lock??=new foundry.utils.Semaphore(1)).add(async()=>{
 });
 
 const missing=()=>new Error("The GM-only hit store is missing or no longer GM-only; nothing was applied. The hit stays pending: restore the journal entry, or discard the hit.");
-// No ownership above none but a GM's, so no player can read or edit it.
+// No ownership above none but a GM's: no player sees it in the UI or may edit it.
 const gmOnly=entry=>Object.entries(entry.ownership??{}).every(([id,level])=>level<=NONE||(id!=="default"&&game.users?.get(id)?.isGM===true));
 // The store the encounter names; null before one is made. A named store that
 // is gone, readable by a player or without its records stops every hit that

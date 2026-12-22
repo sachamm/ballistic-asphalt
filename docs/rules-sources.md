@@ -1953,8 +1953,9 @@ Each pending hit gets a key from the encounter id and the count of hits
 resolved so far, which is saved with the queue shift.
 
 Records: before its first effect, the queue head gets a record in a GM-only
-store, a flag on a hidden journal entry whose default ownership is none, so no
-player's client receives it. The encounter setting, which every client reads,
+store, a flag on a hidden journal entry whose default ownership is none, so it
+stays off players' screens. This hides it from view, as Foundry hides
+concealed equipment; it is not a security boundary, since Foundry v14.371's server sends every world document, flags included, to every logged-in user: world load dumps all documents unfiltered (dist/packages/world.mjs, World; server-document.mjs, static dump, with no ownership test), every modifyDocument result is broadcast to the whole world room (server-backend.mjs), and any user may get any document (_getDocuments, no permission check). The encounter setting, which every client reads,
 keeps only the entry's id. The record holds a random hit id, a random token
 for each step, and, for an armor
 or turret hit, the plain inputs its damage reads (the struck and opposite
@@ -1981,8 +1982,8 @@ and GM-only; otherwise its first hit makes a new one.
 Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
 (`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
-store, so a marker an owner can see reveals neither the hit id nor any other
-step's token. A marker is only a completion token: an owner can edit it, so
+store, so a marker shown on an owner's sheet reveals neither the hit id nor
+any other step's token (this guards what the UI shows, not the client's data). A marker is only a completion token: an owner can edit it, so
 it carries no data. What a step works out that a retry needs (a tire step's
 interception and tire-loss events, a sidecar's passenger share, a trike's
 location roll, a light's DP, an injury's protection and dice) is kept in the

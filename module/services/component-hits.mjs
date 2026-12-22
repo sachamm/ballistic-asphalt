@@ -5,7 +5,7 @@
 // from, saved before its first effect. Each effect step is one update of one
 // document. It writes absolute values worked out from that record and, in the
 // same update, the step's marker flags.ballistic-asphalt.hits.<step token>;
-// tokens are kept only in the store, so one visible marker reveals no other. Foundry v14 saves one update
+// tokens are kept only in the store, so no marker shown on a sheet reveals another (this guards what the UI shows, not the client's data; hit-store.mjs). Foundry v14 saves one update
 // of a document and its embedded items as a single database batch
 // (common/data/fields.mjs, EmbeddedCollectionField#_updateDiff), so the
 // marker is saved exactly when the step's values are. On retry a present
