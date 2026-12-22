@@ -206,7 +206,7 @@ test("a crew member removed before the injury stops the hit for the GM",async()=
   const restore=fault(p,update=>"system.health.value" in update);
   await stops(/socket lost/);restore();
   game.actors.splice(game.actors.indexOf(p),1);
-  await stops(new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\) no longer exists; nothing more was applied\\. Apply the injuries by hand, then discard the hit`));
+  await stops(new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\) no longer exists; nothing more was applied\\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \\(each remaining crew injury, airfoil damage, the damage hazard`));
   assert.equal(b.system.armor.front.value,0);
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
@@ -725,6 +725,21 @@ test("kept dice that their formula cannot give make the record malformed",async(
   const kept=Object.values(records())[0].results["dice:tireHazard-front-left"];assert.ok(kept.length,"the control die is kept");
   kept[0].dice=[0];kept[0].total=0;
   await stops(/progress record is malformed; nothing was applied/);
+});
+test("a crew member whose protection changes while the damage plan saves stops the hit before any damage, naming every remaining effect",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=duringStoreWrite('"plan:damage"',()=>{p.system.bodyArmor={value:2,max:2};});
+  await stops(/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck; nothing was applied\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \(each remaining crew injury, airfoil damage, the damage hazard/);restore();
+  assert.equal(b.system.armor.front.value,20,"the vehicle armor is unchanged");assert.equal(p.system.health.value,3);assert.equal(saved.pending.length,1);
+});
+test("a saved injury plan whose protection record is missing is malformed, never rolled again",async()=>{
+  const {p}=await walker();
+  const restore=fault(p,update=>"system.health.value" in update,"cancel");
+  await stops(/cancelled before it saved/);restore();
+  const results=Object.values(records())[0].results;assert.ok(results[`plan:injury-${p.id}`]);delete results[`injury-${p.id}`];
+  const health=p.system.health.value;
+  await stops(/progress record for Walker is malformed/);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
 });
 test("a crew member whose protection changed after a cancelled damage write stops the hit before any damage",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));

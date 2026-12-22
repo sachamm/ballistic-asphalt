@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,stepBase} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,stepBase,RECONCILE} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -900,11 +900,13 @@ async function protectedInjury(person,amount,state,options,progress) {
     const rolls=options.weaponHit&&amount>0;
     if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   } else {
+    // The protection is saved with the injury's plan, so a plan without it is malformed.
+    if(stepResult(progress,`plan:${step}`)!==undefined)throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
     // Staged: saved with the injury's token and plan in one store write.
     kept=await injuryProtection(person,amount,options);const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[step]:kept}};progress.staged=true;
   }
   // Live gear is read only here, after the record saved and with no wait before injurePerson, to stop if it no longer matches; stepUpdate checks again after its last store write.
-  const check=()=>{if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);};
+  const check=()=>{if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. ${RECONCILE}`);};
   check();progress.recheck=check;
   try{return await injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});}finally{delete progress.recheck;}
 }
@@ -1017,11 +1019,11 @@ async function controlOnce(actor,progress,step,label,run) {
 // A damage hazard whose dice were saved but is no longer due (its driver changed) stops for the GM; stillDue is reread right before the write (progress.recheck).
 async function hazardOnce(actor,progress,due,run,stillDue=null) {
   if(due&&progress&&stillDue&&stepDone(actor,progress,"hazard")===undefined){
-    progress.recheck=()=>{if(!stillDue())throw new Error(`${actor.name}: the driver for this hit's damage hazard changed before it applied; nothing more was applied. Apply the hazard by hand if it should, then discard the hit.`);};
+    progress.recheck=()=>{if(!stillDue())throw new Error(`${actor.name}: the driver for this hit's damage hazard changed before it applied; nothing more was applied. ${RECONCILE}`);};
     try{return await controlOnce(actor,progress,"hazard","the damage hazard",run);}finally{delete progress.recheck;}
   }
   if(due)return controlOnce(actor,progress,"hazard","the damage hazard",run);
-  if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
+  if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);
   return "";
 }
 
@@ -1105,33 +1107,36 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const record=plan.record;
   if(stepDone(actor,progress,"damage")===undefined) {
     // Its absolute values apply only over the armor the hit found.
-    if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
+    if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Its penetration used the crew's protection, so a change to it (after a cancelled damage write) stops the hit before any write.
-    if(progress)for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. Apply the hit by hand, then discard it.`);}
-    // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
+    const crewCheck=()=>{for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. ${RECONCILE}`);}
     // Every person it injures must still exist, or none of it applies.
-    if(progress)for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. Apply the hit by hand, then discard it.`);
-    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
+    for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. ${RECONCILE}`);};
+    if(progress)crewCheck();
+    // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
+    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
-    if(progress&&hitFacts(inputs)!==hitFacts(hitInputs(actor,hit,state)))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it, or apply the hit by hand and discard it.`);
+    if(progress&&hitFacts(inputs)!==hitFacts(hitInputs(actor,hit,state)))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
     const items=plan.items.map(entry=>itemChange(entry.id,Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value]))));
     // An unkeyed hit writes its items after, as before (a collision watches each write).
     if(progress&&items.length)update.items=items;
-    await stepUpdate(actor,progress,"damage",update,`${actor.name}: this hit's damage`);
+    // The crew checks run again right before the update, after the plan's store write (progress.recheck).
+    if(progress)progress.recheck=crewCheck;
+    try{await stepUpdate(actor,progress,"damage",update,`${actor.name}: this hit's damage`);}finally{if(progress)delete progress.recheck;}
     if(!progress&&items.length)await actor.updateEmbeddedDocuments("Item",plan.items.map(entry=>({_id:entry.id,...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value]))})));
   }
   const injuryReports=[];
   for(const {id,received,kit,vest} of record.crew??[]) {
     const person=game.actors.get(id);
     if(!person) {
-      if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
+      if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. ${RECONCILE}`);
       injuryReports.push(`crew member ${id}, whom this hit injures (${received} damage), is gone: not applied; the GM applies it by hand if it still applies`);continue;
     }
     // An injury still to apply uses the protection and dice the hit was worked out with, so that protection must be unchanged (stepUpdate rechecks it before the write).
-    const check=()=>{if(JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);};
+    const check=()=>{if(JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. ${RECONCILE}`);};
     const due=progress&&stepDone(person,progress,`injury-${person.id}`)===undefined;
     if(due){check();progress.recheck=check;}
     try{injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress}));}finally{if(due)delete progress.recheck;}
@@ -1410,7 +1415,7 @@ async function advancePhase(user,payload) {
       // The upgrade head waits until the GM acknowledges its stop note (after undoing any applied part), then applies in full.
       if(key===upgradeHead&&state.upgradeRelease!==key)throw Object.assign(new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`),{upgradeHold:true});
       // A gone target with a record, a hold or a started mark waits for the GM.
-      if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
+      if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied. ${RECONCILE}`);
       if(target){
       // The record first: one this version cannot use stops as malformed before a hold asks for acknowledgment.
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};

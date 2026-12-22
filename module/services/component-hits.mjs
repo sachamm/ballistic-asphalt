@@ -26,6 +26,8 @@ export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,st
 export const stepResult=(progress,step)=>{const results=progress?.record?.results;return plain(results)?results[step]:undefined;};
 // Keeps a result in the record without a document write (a location roll).
 export const keepResult=(progress,step,result)=>keepRecordResult(progress,step,result);
+// What every stop of a queued hit tells the GM to do: reconcile all of the hit's remaining effects, not only the step that stopped.
+export const RECONCILE="The hit stays pending for GM review: apply by hand every effect of it not yet applied (each remaining crew injury, airfoil damage, the damage hazard, any tire or light effect), then discard the hit.";
 // A step's dice, rolled once: a keyed step's first attempt keeps them in the GM-only record before it writes (save(); [] when none), and every later attempt replays them in order, so a retry uses the same dice; asking for other or more or fewer dice (the target changed) stops for GM review. roll: formula => {total, dice}.
 // A kept roll matches its formula (n dice of f faces, no modifier): each die within its faces, the total their sum.
 const isRoll=value=>{
@@ -38,7 +40,7 @@ export function stepDice(progress,step,roll) {
   // Dice are saved with their step's plan, so a plan without them is malformed.
   if((kept!==undefined&&!(Array.isArray(kept)&&kept.every(isRoll)))||(kept===undefined&&stepResult(progress,`plan:${step}`)!==undefined))throw new Error("The pending hit's progress record is malformed; nothing was applied. The hit stays pending for GM review.");
   const dice=kept?structuredClone(kept):[];let next=0;
-  const changed=()=>new Error("The target of the pending hit changed since its dice were rolled; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.");
+  const changed=()=>new Error(`The target of the pending hit changed since its dice were rolled; nothing more was applied. ${RECONCILE}`);
   const recorded=async formula=>{
     if(next<dice.length){const saved=dice[next++];if(saved.formula!==formula)throw changed();return {total:saved.total,dice:[...saved.dice]};}
     if(kept!==undefined)throw changed();
@@ -98,16 +100,16 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
-  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
+  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
   if(progress) {
     const plan=writtenPlan(document,update,found),saved=stepResult(progress,`plan:${step}`);
-    if(saved!==undefined&&canonical(saved)!==canonical(plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
+    if(saved!==undefined&&canonical(saved)!==canonical(plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }
   // A token, result and plan already saved are not written again.
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
   // With no wait before the write, the plan's found values and the hit's own check (an injury's protection) are reread after the store writes.
-  if(progress){progress.recheck?.();if(canonical(writtenPlan(document,update))!==canonical(stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);}
+  if(progress){progress.recheck?.();if(canonical(writtenPlan(document,update))!==canonical(stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);}
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);

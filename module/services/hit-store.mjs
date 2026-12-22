@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The GM-only hit store: a flag on a hidden journal entry (default ownership none). That hides it from view; it is not a security boundary, since Foundry v14 sends every world document to every user. The encounter keeps only its id (hitStore); it holds the queue head's record alone, {hitId, actor, steps, inputs?, rolls?}, and writes go through a FIFO semaphore local to the resolving GM's client.
 import {readEncounter,mutateEncounter} from "./encounter-store.mjs";
-import {isText,plain,pendingHitKey} from "./component-hits.mjs";
+import {isText,plain,pendingHitKey,RECONCILE} from "./component-hits.mjs";
 const ID="ballistic-asphalt",NONE=0;
 let lock;
 // Only the active GM, who resolves the queue, writes the store.
@@ -58,7 +58,7 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   if(!entry)throw missing();
   const found=entry.getFlag(ID,"hits")[key];
   // A head marked started (hitStarted) whose record is gone may be partly applied: a new record would hide its markers.
-  if(found===undefined&&readEncounter().hitStarted===key)throw new Error(`The record of hit ${key}, which had started, is missing from the GM-only hit store; nothing was applied. Check what the hit already applied, then discard it.`);
+  if(found===undefined&&readEncounter().hitStarted===key)throw new Error(`The record of hit ${key}, which had started, is missing from the GM-only hit store; nothing was applied. Check what the hit already applied. ${RECONCILE}`);
   if(found!==undefined) {
     if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value)||(found.results!==undefined&&!plain(found.results)))throw malformed();
     // A missing original token would hide a saved marker, so the record is malformed (crew injuries may be added later).
