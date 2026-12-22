@@ -8,6 +8,8 @@ import {mineFieldKey} from "../module/rules/hazards.mjs";
 import {travelHeadingOf} from "../module/rules/collision-geometry.mjs";
 import {resetGameplay,driver,vehicle,token,command,saved,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
+// The active GM's notices (the executing client): where reasons kept out of public reports go.
+const gmNotices=()=>{const list=[];ui.notifications.warn=text=>list.push(text);return list;};
 
 test("remote-only mines cost the same; mines that also go off when run over cost double",()=>{
   for(const [key,base] of [["Mine","mine"],["ImprovedMine","improvedMine"]]) {
@@ -135,10 +137,10 @@ test("a vehicle with two tokens in the blast is hit once",async()=>{
 test("mines recorded as gone off never go off again, even if their counter could not be removed",async()=>{
   const {p,a,t,drawing}=await laid("dualMine");
   nextTurn();
-  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};const gm=gmNotices();
   const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
   scene.deleteEmbeddedDocuments=remove;
-  assert.match(report,/the mine counter could not be removed \(socket lost\); it is recorded as gone off, and the GM removes it/);
+  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it \(the GM has the reason\)/);assert.doesNotMatch(report,/socket lost/,"the reason stays out of the public report");assert.ok(gm.some(text=>/could not be removed \(socket lost\)/.test(text)),"the GM's notice has the reason");
   assert.equal(scene.drawings.length,1);
   // The sheet no longer offers the spent field.
   const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
@@ -172,7 +174,7 @@ test("a detonation whose encounter save fails gives the firing action back, and 
   try{await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/could not be saved \(settings unavailable\); the mines did not go off and the firing action is still available/);}
   finally{game.settings.set=write;}
   assert.equal(p.system.lastFired,before);assert.equal(saved.pending.length,0);assert.equal(saved.detonatedMines,undefined);
-  assert.equal(scene.drawings.length,1);
+  assert.equal(scene.drawings.length,1);assert.notEqual(drawing.getFlag("ballistic-asphalt","spentMine"),true,"a detonation that did not save leaves the field live");
   await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
   assert.equal(saved.pending.filter(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody").length,1);
   assert.equal(p.system.lastFired,`${saved.id}:${saved.turn}`);
@@ -363,8 +365,10 @@ test("a remote field whose deployment record is not saved is reported, and canno
   const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
   await command("build",a);await command("preset",a,{preset:"remoteMine"});const layer=a.items.find(item=>item.system.mineTrigger==="remote");
   await command("start");
-  const set=game.settings.set;game.settings.set=async(scope,key,value)=>{if(value?.remoteMines?.length)throw new Error("socket lost");return set(scope,key,value);};
-  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id}),/the remote control of the mines field .* could not be recorded \(socket lost\); it cannot be set off by remote control/);
+  const set=game.settings.set,gm=gmNotices();game.settings.set=async(scope,key,value)=>{if(value?.remoteMines?.length)throw new Error("socket lost");return set(scope,key,value);};
+  const error=await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id}).then(()=>null,caught=>caught);
+  assert.match(error.message,/the remote control of the mines field .* could not be recorded \(the GM has the reason\); it cannot be set off by remote control/);assert.doesNotMatch(error.message,/socket lost/,"the public report keeps the reason out");
+  assert.ok(gm.some(text=>/could not be recorded \(socket lost\)/.test(text)));
   game.settings.set=set;
   assert.equal(scene.drawings.length,1,"the field is placed");assert.deepEqual(saved.remoteMines??[],[]);
   nextTurn();
@@ -389,8 +393,9 @@ test("a linked volley whose first registration resolves without saving never per
   const [first,second]=a.items.filter(item=>["remote","dual"].includes(item.system.mineTrigger));
   await a.createEmbeddedDocuments("Item",[{name:"Layer link",type:"component",system:{kind:"smartLink",location:"equipment",durability:{value:1,max:1},linkMembers:[first.id,second.id],linkAimedWeapon:first.id}}]);
   await command("start");
-  const set=game.settings.set;let calls=0;game.settings.set=async(scope,key,value)=>{if(value?.remoteMines?.length&&++calls===1)return;return set(scope,key,value);};
-  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:a.items.at(-1).id,person:p.id}),/the remote control of the mines field .* could not be recorded \(The encounter save could not be confirmed/);game.settings.set=set;
+  const set=game.settings.set,gm=gmNotices();let calls=0;game.settings.set=async(scope,key,value)=>{if(value?.remoteMines?.length&&++calls===1)return;return set(scope,key,value);};
+  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:a.items.at(-1).id,person:p.id}),/the remote control of the mines field .* could not be recorded \(the GM has the reason\)/);game.settings.set=set;
+  assert.ok(gm.some(text=>/could not be recorded \(The encounter save could not be confirmed/.test(text)));
   // The store retires a state whose save was not confirmed, and the working state drops the entry, so the unconfirmed registration is never saved later.
   assert.equal(scene.drawings.length,2);assert.ok(!(saved.remoteMines??[]).some(entry=>entry.trigger==="remote"),"the unconfirmed registration is never saved");
 });
@@ -430,9 +435,9 @@ for(const preset of ["mine","dualMine"])test(`a ${preset} contact detonation int
 });
 test("an ordinary mine whose counter could not be removed never goes off again",async()=>{
   const {u,move}=await crossingRun("mine");
-  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};const gm=gmNotices();
   const report=await move();scene.deleteEmbeddedDocuments=remove;u.y=-3000;
-  assert.match(report,/the mine counter could not be removed \(socket lost\); it is recorded as gone off, and the GM removes it/);assert.equal(scene.drawings.length,1);
+  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it \(the GM has the reason\)/);assert.doesNotMatch(report,/socket lost/,"the reason stays out of the public report");assert.ok(gm.some(text=>/could not be removed \(socket lost\)/.test(text)),"the GM's notice has the reason");assert.equal(scene.drawings.length,1);
   const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);nextTurn();c.system.speed=10;
   const armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
   assert.doesNotMatch(crossed,/mines/);assert.equal(c.system.armor.underbody.value,armor);
@@ -468,13 +473,52 @@ test("a failed queue-shift save during contact damage keeps its private diagnost
 });
 for(const preset of ["mine","dualMine"])test(`a gone-off ${preset} counter whose removal failed stays spent in a new encounter`,async()=>{
   const {u,drawing,move}=await crossingRun(preset);
-  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};const gm=gmNotices();
   const report=await move();scene.deleteEmbeddedDocuments=remove;u.y=-3000;
-  assert.match(report,/the mine counter could not be removed \(socket lost\); it is recorded as gone off, and the GM removes it/);
+  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it \(the GM has the reason\)/);assert.doesNotMatch(report,/socket lost/,"the reason stays out of the public report");assert.ok(gm.some(text=>/could not be removed \(socket lost\)/.test(text)),"the GM's notice has the reason");
   assert.equal(scene.drawings.length,1);assert.equal(drawing.getFlag("ballistic-asphalt","spentMine"),true,"the counter itself is flagged spent");
   // A new encounter records nothing as gone off; the flag alone keeps the counter spent.
   saved.detonatedMines=[];saved.pending=[];
   const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);nextTurn();forceTrigger();c.system.speed=10;
   const tires=JSON.stringify(c.system.tires),armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
   assert.doesNotMatch(crossed,/detonated|mines/);assert.equal(c.system.armor.underbody.value,armor);assert.equal(JSON.stringify(c.system.tires),tires);
+});
+// The detonation's write lands, then every read of the stored encounter fails until released: the save's outcome is unknown.
+function unreadableAfterDetonation() {
+  const {set,get}=game.settings;let unreadable=false;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(value?.detonatedMines?.length)unreadable=true;return result;};
+  game.settings.get=(scope,key)=>{if(unreadable&&key!=="carriedObstacles")throw new Error("socket lost reading");return get(scope,key);};
+  return ()=>Object.assign(game.settings,{set,get});
+}
+for(const preset of ["mine","dualMine"])test(`a ${preset} contact detonation whose save cannot be read back stays inert until the GM reconciles; no double trigger, no lost damage`,async()=>{
+  const {b,u,drawing,move}=await crossingRun(preset),tires=b.system.tires.map(tire=>tire.value),underbody=b.system.armor.underbody.value;
+  const release=unreadableAfterDetonation();const error=await move().then(()=>null,caught=>caught);release();
+  assert.match(error.message,/the mines' detonation save could not be read back \(.*socket lost reading.*\)\. The counter is marked spent, so it cannot go off again for now/);
+  assert.match(error.publicMessage,/whether the mines went off could not be confirmed; the field stays inert until the GM checks it/);assert.doesNotMatch(error.publicMessage,/socket lost/);
+  assert.equal(scene.drawings.length,1,"the counter is left for the GM");assert.equal(drawing.getFlag("ballistic-asphalt","spentMine"),true,"never taken as not saved");
+  assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)],"the record did land");
+  // Another vehicle crossing it sets nothing off.
+  u.y=-3000;const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);c.system.speed=10;
+  const armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
+  assert.doesNotMatch(crossed,/detonated/);assert.equal(c.system.armor.underbody.value,armor);
+  // The queued hits resolve once at phase end.
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.ok(b.system.tires.some((tire,index)=>tire.value===tires[index]-1));
+  assert.ok(b.system.tires.every((tire,index)=>tire.value>=tires[index]-1),"each struck tire took its 1 damage once");
+  assert.equal(b.system.armor.underbody.value,underbody-6,"the underbody took its 6 damage once");
+});
+test("a remote detonation whose save cannot be read back stays inert until the GM reconciles; no double trigger, no lost damage",async()=>{
+  const {p,a,drawing}=await laid();
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);saved.participants.push(b.uuid);
+  nextTurn();const underbody=b.system.armor.underbody.value;
+  const release=unreadableAfterDetonation();const error=await command("detonateMines",a,{fieldId:drawing.id,person:p.id}).then(()=>null,caught=>caught);release();
+  assert.match(error.message,/The detonation's save could not be read back \(.*socket lost reading.*\); the firing action stays used\. The counter is marked spent/);
+  assert.match(error.publicMessage,/Whether the mines went off could not be confirmed/);assert.doesNotMatch(error.publicMessage,/socket lost/);
+  assert.equal(scene.drawings.length,1);assert.equal(drawing.getFlag("ballistic-asphalt","spentMine"),true);
+  assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)]);
+  const queued=saved.pending.filter(hit=>hit.actorUuid===b.uuid&&hit.side==="underbody").reduce((sum,hit)=>sum+hit.amount,0);assert.ok(queued>0);
+  // A second firing next turn is refused: the field never goes off twice.
+  nextTurn();await assert.rejects(command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/already gone off/);
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.equal(b.system.armor.underbody.value,Math.max(0,underbody-queued),"the queued underbody damage applied once");
 });

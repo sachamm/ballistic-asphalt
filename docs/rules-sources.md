@@ -4012,9 +4012,17 @@ the underbody damage, and the counter is removed.
   head of the queued hits, and queues its burst. The vehicle hits then resolve
   at once, as recorded steps. The crossing vehicle's tire-loss and underbody
   hazards are read at the contact pose.
-  - If that save fails, the stored encounter is read back. If the gone-off
-    record did not land, nothing applies and the field stays live. If it
-    landed, its hits resolve at phase end and the counter is removed.
+  - The counter is flagged spent before that save. If the save fails, the
+    stored encounter is read back, giving one of three outcomes:
+    - Record absent: nothing applies, the flag is cleared and the field
+      stays live.
+    - Record landed: its hits resolve at phase end and the counter is removed.
+    - Record unreadable: the field stays inert until the GM checks the
+      encounter. The GM then either lets the queued hits resolve or re-arms
+      the counter. An unreadable record is never taken as not saved.
+    Remote detonation follows the same rules.
+  - Reports and chat never carry a failure's raw text. A removal or
+    registration failure gives the reason in the GM's notice only.
   - An interrupted hit, and those after it, resume at phase end, so nothing
     applies twice. The counter is still removed, and the public message keeps
     the GM-only reason out of chat.

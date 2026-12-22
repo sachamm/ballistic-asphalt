@@ -709,27 +709,37 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     }
     const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
     // Whether the gone-off record persisted, read back from the stored encounter.
-    const recorded=()=>{try{const now=encounter();return now.id===state.id&&(now.detonatedMines??[]).includes(key);}catch{return false;}};
-    // One recovery path for every write of the detonation, the first save included. Each failure rethrows the same error with a sanitized
-    // publicMessage: if the gone-off record did not persist, nothing was applied and the field stays live; if it did, the queued hits resolve
-    // at phase end and the counter is removed (or reported for the GM).
+    // One recovery path for every write of the detonation, the first save included; each failure rethrows the same error with a sanitized
+    // publicMessage. The counter is flagged spent before the save, and the save's outcome is three-state: confirmed or read back as landed
+    // (the hits resolve at phase end and the counter is removed), read back as absent (nothing applied, the mark is cleared and the field
+    // stays live), or unknown when the record cannot be read (the field stays inert until the GM reconciles; never taken as not saved).
+    let saving=false,saved=false;
     try {
       if(hits.length) {
         // Only ahead of a queue head that has not started (no started mark or record), so no recorded hit changes key.
         if(state.hitStarted||(state.pending.length&&hasHitRecord(pendingHitKey(state)))){const text=`${actor.name}: the mines went off over a queued hit that has started; nothing was applied and the field stays live. Resolve that hit first.`;throw Object.assign(new Error(text),{publicMessage:text,mineStop:true});}
         await ensureHitStore();
       }
+      if(!await markMineSpent(zone.drawing)){const text=`${actor.name}: the mines' counter could not be marked spent before their detonation was saved; nothing was applied and the field stays live.`;throw Object.assign(new Error(text),{publicMessage:text,mineStop:true});}
       state.pending.unshift(...hits);state.pending.push(...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),key];
-      await saveEncounter(state);
-      await markMineSpent(zone.drawing);
+      saving=true;await saveEncounter(state);saved=true;
       for(const _ of hits)await resolveQueueHead(state,summaries,hit=>hit.controlAt?{onLoss}:{});
     } catch(error) {
-      if(!recorded()) {
+      const outcome=saved?"landed":saving?goneOffRecord(state,key):"absent";
+      if(outcome==="absent") {
+        const cleared=await clearMineSpent(zone.drawing);
         if(!error.mineStop)error.message=`${actor.name}: the mines' detonation could not be recorded (${error.message}); nothing was applied and the field stays live.`;
-        error.publicMessage??=`${actor.name}: the mines' detonation could not be recorded; nothing was applied and the field stays live. The GM has the reason.`;
+        if(!cleared)error.message+=` Its counter's spent mark could not be cleared, so it stays inert until the GM re-arms it (${REARM_MINE}).`;
+        error.publicMessage??=`${actor.name}: the mines' detonation could not be recorded; nothing was applied${cleared?" and the field stays live":""}. The GM has the reason.`;
         throw error;
       }
-      const removed=await removeMineCounter(token.parent,zone.drawing);field.consumed=true;
+      field.consumed=true;
+      if(outcome==="unknown") {
+        error.message=`${actor.name}: the mines' detonation save could not be read back (${error.message}). ${UNKNOWN_DETONATION}`;
+        error.publicMessage=`${actor.name}: whether the mines went off could not be confirmed; the field stays inert until the GM checks it.`;
+        throw error;
+      }
+      const removed=await removeMineCounter(token.parent,zone.drawing);
       error.publicMessage=`${actor.name}: the mine damage was interrupted; the rest of it resolves at phase end. ${error.publicMessage??"The GM has the reason."}`;
       error.message=`${actor.name}: the mine damage was interrupted (${error.message}); the rest of it resolves at phase end, without applying any part twice; ${removed}.`;
       throw error;
@@ -2500,7 +2510,23 @@ async function removeMineCounter(scene,drawing) {
   // Flagged spent first, so a counter whose removal fails stays spent in later encounters too.
   const spent=await markMineSpent(drawing);
   const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawing.id]),()=>!scene.drawings?.get?.(drawing.id));
-  return removed.saved?"mine field removed":`the mine counter could not be removed${removed.error?` (${rejectionText(removed.error)})`:""}; it is recorded as gone off${spent?"":" for this encounter only (its spent mark could not be saved)"}, and the GM removes it`;
+  if(removed.saved)return "mine field removed";
+  // The report is public: the reason goes to the GM's notice only.
+  gmNotice(`The mine counter [${drawing.id}] could not be removed${removed.error?` (${rejectionText(removed.error)})`:" (the deletion did not read back)"}; remove it by hand.`);
+  return `the mine counter could not be removed; it is recorded as gone off${spent?"":" for this encounter only (its spent mark could not be saved)"}, and the GM removes it (the GM has the reason)`;
+}
+// The executing (active GM's) client's notice: a reason kept out of public reports.
+const gmNotice=text=>{ui.notifications?.warn?.(text,{permanent:true});console.warn(`Ballistic Asphalt: ${text}`);};
+// A detonation save's outcome read back from the stored encounter: "landed", "absent", or "unknown" when it cannot be read.
+function goneOffRecord(state,key) {
+  try{const now=encounter();if(now.id!==state.id)return "unknown";return (now.detonatedMines??[]).includes(key)?"landed":"absent";}catch{return "unknown";}
+}
+const REARM_MINE="set the counter drawing's ballistic-asphalt spentMine flag to false";
+const UNKNOWN_DETONATION=`The counter is marked spent, so it cannot go off again for now. Check the encounter: if this field is recorded as gone off with its mine hits queued, let them resolve at phase end and remove the counter; if not, ${REARM_MINE} to re-arm it.`;
+// Clears a spent mark set for a detonation that did not save, judged by read-back; true once it is clear.
+async function clearMineSpent(drawing) {
+  if(drawing.getFlag?.(ID,SPENT_MINE_FLAG)!==true)return true;
+  return (await confirmedWrite(()=>drawing.setFlag(ID,SPENT_MINE_FLAG,false),()=>drawing.getFlag?.(ID,SPENT_MINE_FLAG)!==true)).saved;
 }
 // The persistent spent flag on a gone-off counter, judged by read-back; true once it holds.
 async function markMineSpent(drawing) {
@@ -2561,15 +2587,20 @@ async function detonateMines(actor,payload,state,user) {
   const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true});
   summaries.push(...burst.reports);
   // The firing action (judged by read-back), then one save queuing the hits and recording the field as gone off; if that save does not land, the action is given back.
+  // The counter is marked spent first, so a detonation save whose outcome cannot be read never leaves the field live.
+  if(!await markMineSpent(zone.drawing))throw new Error("The mine counter could not be marked spent; the mines did not go off.");
   const prior=gunner.system.lastFired??null;
   const fired=await confirmedWrite(()=>gunner.update({"system.lastFired":turnKey(state)}),()=>gunner.system.lastFired===turnKey(state));
-  if(!fired.saved)throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the mines did not go off.`),{publicMessage:"The firing action was not recorded; the mines did not go off. The GM has the reason."});
+  if(!fired.saved){await clearMineSpent(zone.drawing);throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the mines did not go off.`),{publicMessage:"The firing action was not recorded; the mines did not go off. The GM has the reason."});}
   state.pending.push(...hits,...burst.hits);
   state.detonatedMines=[...(state.detonatedMines??[]),key];
-  const recorded=await confirmedWrite(()=>saveEncounter(state),()=>(encounter().detonatedMines??[]).includes(key));
+  let saveError=null;try{await saveEncounter(state);}catch(error){saveError=error;}
+  const outcome=saveError?goneOffRecord(state,key):"landed",recorded={saved:outcome==="landed",error:saveError};
+  if(outcome==="unknown")throw Object.assign(saveError,{message:`The detonation's save could not be read back (${saveError.message}); the firing action stays used. ${UNKNOWN_DETONATION}`,publicMessage:"Whether the mines went off could not be confirmed; the field stays inert until the GM checks it."});
   if(!recorded.saved) {
+    const cleared=await clearMineSpent(zone.drawing);
     const back=await confirmedWrite(()=>gunner.update({"system.lastFired":prior}),()=>(gunner.system.lastFired??null)===prior);
-    throw Object.assign(new Error(`The detonation could not be saved${recorded.error?` (${rejectionText(recorded.error)})`:""}; the mines did not go off${back.saved?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}.`),{publicMessage:"The detonation could not be saved; the mines did not go off. The GM has the reason."});
+    throw Object.assign(new Error(`The detonation could not be saved${recorded.error?` (${rejectionText(recorded.error)})`:""}; the mines did not go off${back.saved?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}${cleared?"":`; its counter stays inert until the GM re-arms it (${REARM_MINE})`}.`),{publicMessage:"The detonation could not be saved; the mines did not go off. The GM has the reason."});
   }
   summaries.push("damage resolves at phase end");
   // Gone off whether or not its counter can be removed: a counter left behind is never crossed or set off again.
@@ -2611,9 +2642,11 @@ async function followUps(actor,results,state,note) {
     if(placed?.length&&["remote","dual"].includes(hazard?.trigger)) {
       const drawing=field.scene.drawings.contents.find(entry=>entry.getFlag(ID,"placement")===field.data.flags[ID].placement),entry=drawing&&{key:mineFieldKey(field.scene,drawing),layer:hazard.layer,kind:hazard.kind,trigger:hazard.trigger};
       // Kept in the working state only once confirmed, so a later save (another field of a volley) never persists a registration reported as failed.
-      const prior=state.remoteMines,recorded=entry&&encounterHolds(state)?await confirmedWrite(()=>{state.remoteMines=[...(prior??[]),entry];return saveEncounter(state);},()=>(encounter().remoteMines??[]).some(saved=>matchesRemoteDeployment(saved,entry))):null;
+      const prior=state.remoteMines,recorded=entry&&encounterHolds(state)?await confirmedWrite(()=>{state.remoteMines=[...(prior??[]),entry];return saveEncounter(state);},()=>{try{return (encounter().remoteMines??[]).some(saved=>matchesRemoteDeployment(saved,entry));}catch{return false;}}):null;
       if(!recorded?.saved)state.remoteMines=prior;
-      if(!recorded?.saved)missed.push(`the remote control of ${fieldAt(field)} could not be recorded${recorded?.error?` (${rejectionText(recorded.error)})`:""}; it cannot be set off by remote control${hazard.trigger==="dual"?", only by contact":""}`);
+      // The reason goes to the GM's notice only; the report is public.
+      if(!recorded?.saved&&recorded?.error)gmNotice(`The remote control of ${fieldAt(field)} could not be recorded (${rejectionText(recorded.error)}).`);
+      if(!recorded?.saved)missed.push(`the remote control of ${fieldAt(field)} could not be recorded (the GM has the reason); it cannot be set off by remote control${hazard.trigger==="dual"?", only by contact":""}`);
     }
     if(!placed?.length){unplaced.add(field);missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
   }
