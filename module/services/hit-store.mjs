@@ -60,19 +60,26 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   // A head marked started (hitStarted) whose record is gone may be partly applied: a new record would hide its markers.
   if(found===undefined&&readEncounter().hitStarted===key)throw new Error(`The record of hit ${key}, which had started, is missing from the GM-only hit store; nothing was applied. Check what the hit already applied. ${RECONCILE}`);
   if(found!==undefined) {
-    if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value))throw malformed();
-    // A missing original token would hide a saved marker, so the record is malformed (crew injuries may be added later).
-    if(steps.some(step=>!step.startsWith("injury-")&&!found.steps[step]))throw malformed();
+    if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value)||(found.results!==undefined&&!plain(found.results)))throw malformed();
+    // A missing original token would hide a saved marker, so the record is malformed (crew injuries and tire corners may be added later).
+    if(steps.some(step=>!/^(injury|tireHazard)-/.test(step)&&!found.steps[step]))throw malformed();
     return structuredClone(found);
   }
   const record={hitId:token(),actor:actorUuid,steps:Object.fromEntries(steps.map(step=>[step,token()]))};
   await write(entry,{[key]:record});
   return record;
 });
-// Gives a step the record did not foresee its token, saved before the step writes.
-export async function addStepToken(progress,step) {
-  const record={...progress.record,steps:{...progress.record.steps,[step]:token()}};
-  await saveHitRecord(progress.key,record);progress.record=record;
+// Gives an unforeseen step its token and, with result, keeps what it worked out in the record before it writes, so a retry never reads it from an editable marker.
+export async function addStepToken(progress,step,result) {
+  const record=progress.record,results=plain(record.results)?record.results:{};
+  const next={...record,steps:record.steps[step]?record.steps:{...record.steps,[step]:token()},...(result!==undefined?{results:{...results,[step]:structuredClone(result)}}:{})};
+  await saveHitRecord(progress.key,next);progress.record=next;
+}
+// Keeps a result in the record with no step token (dice, a location roll).
+export async function keepRecordResult(progress,name,result) {
+  const record=progress.record,results=plain(record.results)?record.results:{};
+  const next={...record,results:{...results,[name]:structuredClone(result)}};
+  await saveHitRecord(progress.key,next);progress.record=next;
 }
 // Saves the queue head's record whole; one that would replace or drop a saved plan, or names another hit id, is refused.
 export const saveHitRecord=(key,record)=>serial(async()=>{

@@ -251,24 +251,24 @@ test("searchlight targets are chosen by installed position, and detached sidecar
   assert.throws(()=>targetSearchlight(actor([item("side",{onSidecar:true})],false)),/no working/);
 });
 
-test("a cancelled or refused damage write to a light keeps the hit pending; a throw after saving is confirmed",async()=>{
+test("a cancelled or failed damage write to a light keeps the hit pending; one that saved is not applied twice",async()=>{
   const p=driver("Shooter"),q=driver("Lamp driver"),a=vehicle("Gun car",p),b=vehicle("Lamp car",q);game.actors.push(p,q,a,b);
   token(a,0,400,0);const target=token(b,0,0,180);const weapon=await gun(a);
   await command("preset",b,{preset:"armoredSearchlight"});const lamp=b.items.at(-1);await command("start");
   await command("attack",a,{itemId:weapon.id,targetUuid:target.uuid,person:p.id,targetType:"searchlight",side:"front",modifier:10});
-  const original=lamp.update.bind(lamp);
-  lamp.update=async()=>undefined;
-  await assert.rejects(command("next"),/Armored vehicle spotlight damage not recorded \(saved DP is 5, expected 2\); the hit stays pending/);
+  // The light's DP is saved through its vehicle's update, with the hit's marker.
+  const original=b.update.bind(b);
+  b.update=async()=>undefined;
+  await assert.rejects(command("next"),/Armored vehicle spotlight damage was cancelled before it saved.*The hit stays pending/);
   // No hazard is applied for damage that was not recorded.
   assert.equal(lamp.system.durability.value,5);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);
-  lamp.update=async update=>{await original(update);lamp.system.durability.value=4;return lamp;};
-  await assert.rejects(command("next"),/saved DP is 4, expected 2/);assert.equal(saved.pending.length,1);
-  lamp.system.durability.value=5;
-  lamp.update=async()=>{throw new Error("database refused");};
-  await assert.rejects(command("next"),/update failed: database refused/);assert.equal(saved.pending.length,1);
-  lamp.update=async update=>{await original(update);throw new Error("render hook failed");};
-  assert.match(await command("next"),/took 3 of 3 damage\. The update reported an error after saving \(render hook failed\); the saved DP matches/);
-  assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,0);assert.equal(saved.phase,2);
+  b.update=async()=>{throw new Error("database refused");};
+  await assert.rejects(command("next"),/database refused/);assert.equal(saved.pending.length,1);assert.equal(lamp.system.durability.value,5);
+  b.update=async update=>{await original(update);throw new Error("render hook failed");};
+  await assert.rejects(command("next"),/render hook failed/);assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,1);
+  b.update=original;
+  assert.match(await command("next"),/damage was already recorded \(DP 2\)/);
+  assert.equal(lamp.system.durability.value,2);assert.equal(b.system.handling,2,"the hazard applies once");assert.equal(saved.pending.length,0);assert.equal(saved.phase,2);
 });
 
 test("headings approach only when they differ by more than 90° the short way round",()=>{

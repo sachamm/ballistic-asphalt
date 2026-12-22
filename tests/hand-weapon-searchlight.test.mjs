@@ -73,24 +73,23 @@ test("a pedestrian has no searchlight part",async()=>{
   assert.equal(weapon.system.ammunition.value,10);
 });
 
-test("a cancelled or adjusted damage write keeps the hand-weapon hit pending; a throw after saving is confirmed once",async()=>{
+test("a cancelled or failed damage write keeps the hand-weapon hit pending; one that saved is applied once",async()=>{
   const {p,b,target,weapon,lamps:[lamp]}=await standoff();
   await command("personalAttack",p,attack(weapon,target));
-  const original=lamp.update.bind(lamp);
-  lamp.update=async()=>undefined;
-  await assert.rejects(command("next"),/damage not recorded \(saved DP is 5, expected 2\); the hit stays pending/);
+  const original=b.update.bind(b);
+  b.update=async()=>undefined;
+  await assert.rejects(command("next"),/damage was cancelled before it saved.*The hit stays pending/);
   // No hazard for damage that was not recorded, and the phase does not advance.
   assert.equal(lamp.system.durability.value,5);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);
-  lamp.update=async update=>{await original(update);lamp.system.durability.value=4;return lamp;};
-  await assert.rejects(command("next"),/saved DP is 4, expected 2/);assert.equal(saved.pending.length,1);
-  lamp.system.durability.value=5;
-  lamp.update=async()=>{throw new Error("database refused");};
-  await assert.rejects(command("next"),/update failed: database refused/);assert.equal(saved.pending.length,1);assert.equal(lamp.system.durability.value,5);
-  lamp.update=async update=>{await original(update);throw new Error("render hook failed");};
-  assert.match(await command("next"),/took 3 of 3 damage\. The update reported an error after saving \(render hook failed\); the saved DP matches/);
+  b.update=async()=>{throw new Error("database refused");};
+  await assert.rejects(command("next"),/database refused/);assert.equal(saved.pending.length,1);assert.equal(lamp.system.durability.value,5);
+  b.update=async update=>{await original(update);throw new Error("render hook failed");};
+  await assert.rejects(command("next"),/render hook failed/);assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,1);
+  b.update=original;
+  assert.match(await command("next"),/damage was already recorded \(DP 2\)/);
   assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,0);assert.equal(saved.phase,2);
-  // The confirmed hit is gone, so later phases cannot apply it again.
-  lamp.update=original;await command("next");assert.equal(lamp.system.durability.value,2);
+  // The settled hit is gone, so later phases cannot apply it again.
+  await command("next");assert.equal(lamp.system.durability.value,2);
 });
 
 test("a fired hand weapon cannot be retried for a second hit on the light in the same turn",async()=>{

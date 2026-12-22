@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
 import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged } from "./module/sheets/record-sheet.mjs";
-import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
+import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {CampaignReview} from "./module/sheets/campaign-review.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
@@ -27,6 +27,7 @@ Hooks.once("init", () => {
 
 Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion,openTerrainRegion:region=>TerrainRegionConfig.open(region)};
+  migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
 });
 Hooks.on("preCreateActor",initializeActorCounter);
 Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
