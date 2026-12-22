@@ -93,10 +93,14 @@ export async function addStepToken(progress,step) {
   await saveHitRecord(progress.key,progress.record);
 }
 // Saves the queue head's record whole (an armor hit's inputs and rolls).
+// A plan (inputs and rolls) already saved for this hit is kept: a record
+// that would replace or drop it, or one for another hit id, is refused.
 export const saveHitRecord=(key,record)=>serial(async()=>{
   assertHead(key);
   const entry=store();
   if(!entry)throw missing();
+  const found=entry.getFlag(ID,"hits")[key];
+  if(plain(found)&&(found.hitId!==record.hitId||((found.inputs!==undefined||found.rolls!==undefined)&&(JSON.stringify(found.inputs)!==JSON.stringify(record.inputs)||JSON.stringify(found.rolls)!==JSON.stringify(record.rolls)))))throw new Error("Another attempt already saved this hit's damage plan; nothing was applied. Advance again to apply it from that plan.");
   await write(entry,{[key]:structuredClone(record)});
 });
 // Clears the store once its hits have left the queue, keeping the record of

@@ -2020,7 +2020,7 @@ damages (DP and rockets), with the values the hit found; if any changed or
 the item is gone, it stops with nothing applied rather than writing its
 absolute values over the change, so a weapon destroyed meanwhile is never
 restored. A crew member this hit injures who no longer exists stops it for
-the GM. A stored record missing a token it was made with is malformed, since
+the GM, checked before the damage step too, so none of the hit applies. A stored record missing a token it was made with is malformed, since
 a new token would hide the saved marker; so is one whose inputs lack the item
 facts (rocket pod or not, rockets) of any item they name, so a pod never loses
 DP without its rockets.
@@ -2035,15 +2035,24 @@ pending with a GM note. A throw also leaves the hit pending and reports the
 error. An unkeyed write (a collision, a GM command) gets the same check: a
 cancelled one is reported as not applied, with no marker or retry; fields it
 would leave unchanged are left out first (a whole-value replacement compared by its value, and each item change by its fields), so a write that changes nothing is
-skipped rather than read as cancelled. Store writes run one at a time through Foundry's semaphore
-(common/utils/semaphore.mjs), and the active GM, the encounter and the queue
+skipped rather than read as cancelled. Phase ends run one at a time on the
+GM's client, so two advances never resolve the same head at once, and store
+writes run one at a time; both use Foundry's semaphore
+(common/utils/semaphore.mjs). A plan (inputs and rolls) saved for a hit is
+never replaced or dropped by a later write. The store is made only when a
+phase end has queued hits to resolve (with those its automatic fire and
+grenades generate), so a phase with none never needs it. The active GM, the encounter and the queue
 head are checked once as each hit starts. Limits: steps on different
 documents are not atomic together (a failure between them leaves the hit
 pending, and the retry applies the rest); Foundry has no compare-and-swap, so
 a step writes its absolute values over any change made to those fields between
 attempts; a hook that strips a step's values but keeps its marker is taken as
 applied (nothing is read back); and a document's owner can delete its markers,
-which replays that step on their own document.
+which replays that step on their own document. Since the store's step tokens
+reach every client (above), an owner could also forge a marker, but only on a
+document they can already write (their own vehicle or character), whose
+values they could edit directly anyway; marking or damaging a document they
+do not own needs write access they lack.
 
 Upgrade: an encounter started before hit records (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
