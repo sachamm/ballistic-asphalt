@@ -3279,10 +3279,14 @@ mechanisms"), using the crew member's one firing action for the turn:
   with their new operations, after its dice and right before its first write.
   If a shot that has started writing fails between its weapon and power
   writes, the message says which of the two changed.
-- Every target a shot was checked against must still be supported just before
-  the mechanisms start. A weapon or power write that a Foundry hook cancels
+- Every target a shot was checked against must still be on its scene, for the
+  same actor, and supported just before the mechanisms start. A weapon or power write that a Foundry hook cancels
   (the update resolves with no document) means that shot was not fired: no
   damage is applied and the message says which write was cancelled.
+  A dropped weapon whose field creation is cancelled spends nothing; if its
+  weapon write fails after the field is placed, the message says so. In any
+  volley, a failure after a shot has fired keeps that shot's result in the
+  message and uses the crew member's firing action.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing

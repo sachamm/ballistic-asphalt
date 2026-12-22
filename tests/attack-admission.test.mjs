@@ -114,6 +114,7 @@ test("shared aiming computation is rebuilt after a handling-refresh callback cha
 // Foundry's Document#update resolves undefined when a hook cancels the write.
 test("an unaimed shot whose weapon write is cancelled is not spent and says so",async()=>{
   const f=await fixture("mixed"),ammo=f.second.system.ammunition.value;f.second.update=async()=>undefined;
-  await assert.rejects(command("attack",f.car,f.payload),/^Error: Original admission car, Test gun: the weapon update was cancelled, so this shot was not fired\.$/);
-  assert.equal(f.second.system.ammunition.value,ammo);
+  await assert.rejects(command("attack",f.car,f.payload),/^Error: Original admission car, Test gun: the weapon update was cancelled, so this shot was not fired\. Fired before this: .+\. This firing action is used\.$/s);
+  // The aimed shot before it fired, so the crew action is used.
+  assert.equal(f.second.system.ammunition.value,ammo);assert.equal(f.pilot.system.lastFired,"duel:1");
 });

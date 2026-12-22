@@ -284,6 +284,34 @@ test("a dropped weapon whose write is cancelled after its field is placed says s
  assert.equal(f.dropper.system.ammunition.value,ammo);
 });
 
+test("an ordinary volley that fails after its first shot uses the firing action and keeps that shot's result",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const second=f.weapons[1],original=second.update.bind(second);second.update=async()=>undefined;
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update was cancelled, so this shot was not fired\. Fired before this: .+\. This firing action is used\.$/s);}finally{second.update=original;}
+ assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+ await assert.rejects(command("attack",f.a,{...f.payload,raised:undefined,itemId:second.id,single:true}),/already/i);
+});
+
+test("a dropped weapon whose field creation is cancelled spends nothing for it",async()=>{
+ const f=await setup({oil:true}),ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length,original=scene.createEmbeddedDocuments;
+ scene.createEmbeddedDocuments=async(type,...rest)=>type==="Drawing"?[]:original(type,...rest);
+ try{await assert.rejects(fire(f),/Mixed link car, Oil dispenser: the field's creation was cancelled, so nothing was dropped\./);}finally{scene.createEmbeddedDocuments=original;}
+ assert.equal(f.dropper.system.ammunition.value,ammo);assert.equal(scene.drawings.length,drawings);
+});
+
+test("a dropped weapon whose write fails after its field is placed names the placed field",async()=>{
+ const f=await setup({oil:true}),original=f.dropper.update.bind(f.dropper);f.dropper.update=async()=>{throw new Error("disconnected");};
+ try{await assert.rejects(fire(f),/Mixed link car, Oil dispenser: the field was placed, but the weapon update failed \(disconnected\); check the field and the weapon\./);}finally{f.dropper.update=original;}
+});
+
+test("an aimed target token deleted while a later dropped weapon is checked starts no mechanism",async()=>{
+ const f=await setup({oil:true}),start=state(f),target=foundry.utils.fromUuidSync(f.payload.targetUuid);
+ // Lookup 4 is the dropped weapon's check in the final preparation pass.
+ atLookup(f.payload.tokenUuid,4,()=>scene.deleteEmbeddedDocuments("Token",[target.id]));
+ await assert.rejects(fire(f),/target changed while the action was prepared/);
+ assert.equal(state(f),start);
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};
