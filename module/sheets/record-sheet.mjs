@@ -47,6 +47,8 @@ import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {remoteMineFields} from "./remote-mine-fields.mjs";
+
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
@@ -314,6 +316,7 @@ function recordSheet(Base) {
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
+        detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
@@ -749,7 +752,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -1451,6 +1454,7 @@ function recordSheet(Base) {
         linkCommandHelp:vehicle&&inspector?linkCommandHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:linkLabels}):{},
         automaticGroundProfiles:vehicle&&inspector?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
+        remoteMineFields:vehicle&&state.active?remoteMineFields(document,state):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],
         weaponDeclaration:vehicle?weaponDeclaration(document.items.map(item=>({type:item.type,system:item.system}))):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],

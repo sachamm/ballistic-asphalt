@@ -76,6 +76,25 @@ for (const key of ["lightLaser", "mediumLaser", "laser", "heavyLaser"]) {
   PRESETS[`infrared${key[0].toUpperCase()}${key.slice(1)}`] = preset;
 }
 
+// Remote-controlled mines (Classic p. 32), by radio or cable. Remote-only
+// mines cost the same; mines that go off either by remote control or when run
+// over cost double. "Double the cost" is read as the mines themselves, the
+// layer's ammunition, not the layer.
+for (const key of ["mine", "improvedMine"]) {
+  const base = PRESETS[key], suffix = key[0].toUpperCase() + key.slice(1);
+  const remote = structuredClone(base);
+  remote.name = `Remote-detonated ${base.name[0].toLowerCase()}${base.name.slice(1)}`;
+  remote.flags["ballistic-asphalt"].source.page = 32;
+  remote.system.mineTrigger = "remote";
+  PRESETS[`remote${suffix}`] = remote;
+  const dual = structuredClone(base);
+  dual.name = `Dual-trigger ${base.name[0].toLowerCase()}${base.name.slice(1)}`;
+  dual.flags["ballistic-asphalt"].source.page = 32;
+  dual.system.mineTrigger = "dual";
+  dual.system.ammoCost *= 2;
+  PRESETS[`dual${suffix}`] = dual;
+}
+
 // A universal turret (Classic p. 58) adds $1,000 to any turret, with no
 // extra weight or space, and lifts the ordinary 45-degree elevation limit.
 for(const key of ["turret1","turret2","turret3","popup1","popup2","popup3"]) {
