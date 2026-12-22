@@ -504,12 +504,13 @@ async function adopt(actor,entry,scene) {
   }catch(error){failure=error;cleared=error.result?.cleared??cleared;prior=error.result?.prior??prior;}
   // The mirror this adoption cleared, as it was at that write.
   const previousOperation=prior["system.personalOperation"]??{};
-  // What this adoption wrote, read before any rollback await: the record as
-  // saved (even renamed or stripped by a hook) when its write ran and changed it, and
+  // What this adoption wrote, read before any rollback await: its record,
+  // only while it reads back exactly as written and differs from before, and
   // whether it cleared the mirror. Only those may be restored, each while it
-  // still holds the value written (compared at the write).
-  // A record naming another obstacle is someone else's, never this write's.
-  const wroteRecord=!(failure instanceof TransferStopped)&&!restoredMatches(previous,actor.system.carriedObstacle)&&[entry.id,undefined].includes(actor.system.carriedObstacle?.id);
+  // still holds the value written (compared at the write). A record changed by
+  // a hook or another GM, even naming this obstacle, can't be told from a
+  // concurrent edit, so it is reported, never overwritten.
+  const wroteRecord=!(failure instanceof TransferStopped)&&carriedSaved(record)(actor)&&!restoredMatches(previous,record);
   const ourRecord=wroteRecord?structuredClone(actor.system.carriedObstacle):null,changedOperation=cleared.includes("system.personalOperation");
   // Only this adoption is undone, and only while it still holds: first the
   // stored copy, through rollBack; then, once the copy no longer names this
@@ -542,8 +543,8 @@ const keptFor=(entry,actor)=>rawStore()[entry.id]?.carrier===actor.uuid;
 // A failed adoption's outcome, decided only from a read-back of every field
 // it touches. While the stored copy names this character (`kept`), the
 // character is judged against the adopted state: a former carrier's pending
-// action back in the store, a record naming another obstacle or what
-// orphanHolds("repair") reports blocks it, and the adoption stands only when
+// action back in the store, a record naming another obstacle, another copy
+// picked up meanwhile (copiesOf) or what orphanHolds("repair") reports blocks it, and the adoption stands only when
 // nothing does. Otherwise every field is compared, unconditionally, with the
 // snapshot taken before it: the stored copy and the departed carrier's
 // pending action (`before`), the character's record (`previous`) and its
@@ -559,8 +560,9 @@ function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,origin
   const why=error=>error?` (${error.message.replace(/\.$/,"")})`:"",storeWhy=why(errors.store),conflict=errors.store instanceof TransferStopped;
   const storeReason=conflict?stoppedNote(errors.store,"the stored copy was left as it is"):`the stored copy could not be put back${storeWhy}`;
   if(kept) {
-    const holds=orphanHolds(stored,"repair",actor,scene);
+    const holds=orphanHolds(stored,"repair",actor,scene),{twins}=copiesOf(entry,scene,snapshot);
     const blocking=[...(holds?[`this character still holds ${name} in the GM's records, but ${holds}`]:[]),
+      ...twins.map(twin=>`another copy of it was picked up meanwhile (${twin.id})`),
       ...Object.keys(before).filter(key=>key!==entry.id&&store[key]).map(()=>"the former carrier's pending action was put back without the stored copy"),
       ...(!holds&&record?.id&&!names?["the character's record changed during the adoption and names another obstacle"]:[])];
     const pending=copied(actor.system.personalOperation)?["the character's pending action still shows and is cleared at the next phase"]:[];
