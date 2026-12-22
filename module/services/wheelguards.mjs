@@ -3,7 +3,7 @@ import {workingWheelguards,guardIntact,wheelguardIntercept,wheelguardPair,operat
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {planHit,markWritten,recordMarker,stopText,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue,savedTarget,targetText,refreshTargetGuard} from "./component-hits.mjs";
+import {planHit,markWritten,recordMarker,stopText,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue,savedTarget,targetText,refreshTargetGuard,assertResolver} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -146,6 +146,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
       if(missing.length) {
         // The write is outstanding, so the guard must still be able to take it.
         revalidateTireAndGuard(actor,id,corner,checkTire,true);
+        assertResolver(state,actor,key);
         await readBack(()=>item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]]))),()=>!unconfirmedRecord(guardArmor(actor.items.get(item.id)),recorded));
         assertGuardAfterWrite(actor,id,corner,recorded.armorType,true);
         const saved=actor.items.get(item.id),unconfirmed=unconfirmedRecord(guardArmor(saved),recorded);

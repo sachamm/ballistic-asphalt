@@ -142,6 +142,8 @@ let queue=Promise.resolve();
 const serialized=task=>{const run=queue.then(task);queue=run.catch(()=>{});return run;};
 const activeGM=()=>Boolean(game.users?.activeGM)&&game.users.activeGM.id===game.user?.id;
 const NOT_ACTIVE="Only the active GM saves encounter changes.";
+// The same authority check, for writes kept outside the encounter (hit-store.mjs).
+export const assertActiveGM=()=>{if(!activeGM())throw new Error(NOT_ACTIVE);};
 
 // Writes `next` over `current` (just read) with the next revision and a new
 // write id. Authority and the base are checked again just before the write,

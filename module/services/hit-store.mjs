@@ -4,7 +4,7 @@
 // so players' clients never receive it. The primary GM, who resolves every
 // queued hit, alone reads and writes it; the encounter setting keeps the queue
 // and, as its only trace of the store, the store's journal id (hitStore).
-import {readEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {readEncounter,mutateEncounter,assertActiveGM} from "./encounter-store.mjs";
 const SCOPE="ballistic-asphalt",NONE=0;
 const missing=()=>new Error("The GM-only hit-progress store is missing or no longer GM-only; nothing was applied. The hit stays pending for GM review (restore the journal entry, or discard the hit).");
 // GM-only: no ownership above none but a GM's, so no player can edit or read it.
@@ -18,29 +18,45 @@ function store() {
   if(!entry||!gmOnly(entry)||entry.getFlag(SCOPE,"hitStore")!==true)throw missing();
   return entry;
 }
-// A copy of the saved records; undefined when none were ever saved.
+// A copy of the saved records; undefined while no store is named. A named
+// store is made with its records (ensureHitStore), so one without them lost
+// them: it stops every hit for the GM, never reading as empty.
 export function readProgress() {
-  const value=store()?.getFlag(SCOPE,"hitProgress");
-  return value===undefined?undefined:structuredClone(value);
+  const entry=store();
+  if(!entry)return undefined;
+  const value=entry.getFlag(SCOPE,"hitProgress");
+  if(value===undefined)throw missing();
+  return structuredClone(value);
 }
 // Makes a store and names it in the encounter, before an advance reads the
 // encounter (so no hit's save is rebased over it): when none is named yet, or,
 // replace, in place of one the GM discarded a hit over (hitStoreRepair).
 // True when it wrote.
-export async function ensureHitStore({replace=false}={}) {
-  const now=readEncounter();
-  if(!now.active||(!replace&&now.hitStore!==undefined))return false;
-  const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[SCOPE]:{hitStore:true,hitProgress:{}}}});
-  await mutateEncounter(draft=>{draft.hitStore=entry.id;delete draft.hitStoreRepair;});
-  if(readEncounter().hitStore!==entry.id)throw new Error("The GM-only hit-progress store could not be named in the encounter.");
-  return true;
+// One at a time, and named only over the store it read: a store another
+// call named meanwhile (which may already hold progress) is kept, and this
+// call's own entry removed.
+let making=Promise.resolve();
+export function ensureHitStore({replace=false}={}) {
+  const run=making.then(async()=>{
+    const now=readEncounter();
+    if(!now.active||(!replace&&now.hitStore!==undefined)||(replace&&now.hitStoreRepair!==true))return false;
+    const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[SCOPE]:{hitStore:true,hitProgress:{}}}});
+    await mutateEncounter(draft=>{if(draft.id!==now.id||draft.hitStore!==now.hitStore)return;draft.hitStore=entry.id;delete draft.hitStoreRepair;});
+    if(readEncounter().hitStore!==entry.id){await entry.delete?.();if(readEncounter().id===now.id&&readEncounter().hitStore!==now.hitStore)return false;throw new Error("The GM-only hit-progress store could not be named in the encounter.");}
+    return true;
+  });
+  making=run.catch(()=>{});
+  return run;
 }
-// Saves change(latest records) whole, one change at a time.
+// Saves change(latest records) whole, one change at a time, only on the
+// active GM; guard (the caller's own checks, such as its hit still being the
+// queue head) runs inside the same turn, just before the write.
 let queue=Promise.resolve();
-export function updateProgress(change) {
+export function updateProgress(change,guard=()=>{}) {
   const run=queue.then(async()=>{
+    assertActiveGM();guard();
     const entry=store();
-    if(!entry)throw missing();
+    if(!entry||entry.getFlag(SCOPE,"hitProgress")===undefined)throw missing();
     await entry.update({[`flags.${SCOPE}.hitProgress`]:new foundry.data.operators.ForcedReplacement(change(structuredClone(entry.getFlag(SCOPE,"hitProgress"))))});
   });
   queue=run.catch(()=>{});
