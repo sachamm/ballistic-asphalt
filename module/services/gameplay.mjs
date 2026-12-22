@@ -2203,7 +2203,7 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const hits=results.flatMap(result=>result.hits),missed=[];
   if(hits.length) {
     state.pending.push(...hits);
-    try{await saveEncounter(state);}catch(error){state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`apply this damage by hand (${error.message.replace(/\.$/,"")}): ${hits.map(hit=>`${hit.amount} to ${foundry.utils.fromUuidSync(hit.actorUuid)?.name??hit.actorUuid}${hit.side?` (${hit.side})`:""}`).join(", ")}`);}
+    try{await saveEncounter(state);}catch(error){state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage above was not queued (${error.message.replace(/\.$/,"")}); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){placed=error;}
@@ -2212,6 +2212,12 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const reports=[...results.map(result=>result.report()),...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
+}
+// A hit as the GM would apply it: amount, target, part and kind of damage.
+function damageNote(hit) {
+  const part=hit.personalBurst?"burst":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.sidecar?"sidecar":hit.side;
+  const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
+  return `${hit.amount} to ${foundry.utils.fromUuidSync(hit.actorUuid)?.name??hit.actorUuid}${part?` (${part}${kind.length?`, ${kind.join(", ")}`:""})`:""}`;
 }
 function setPatch(object,path,value) {
   const keys=path.split(".");let target=object;

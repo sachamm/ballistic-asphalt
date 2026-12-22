@@ -325,9 +325,9 @@ test("a field that can't be placed after the commit is reported for the GM to pl
  assert.equal(f.dropper.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
-test("damage that can't be queued after the commit is reported for the GM to apply",async()=>{
- const f=await setup(),original=game.settings.set,ammo=f.weapon.system.ammunition.value;
+test("damage that can't be queued after the commit is reported for the GM to apply, part included",async()=>{
+ const f=await setup();f.payload={...f.payload,targetType:"tire",tire:0};const original=game.settings.set,ammo=f.weapon.system.ammunition.value;
  game.settings.set=async()=>{throw new Error("disconnected");};
- try{await assert.rejects(fire(f),/Saved, but not completed: apply this damage by hand \(disconnected\): \d+ to Mixed link target \(front\)\.$/);}finally{game.settings.set=original;}
+ try{await assert.rejects(fire(f),/Saved, but not completed: the damage above was not queued \(disconnected\); apply it by hand: \d+ to Mixed link target \(tire 1\)\.$/);}finally{game.settings.set=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,0);
 });
