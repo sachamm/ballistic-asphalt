@@ -1058,6 +1058,32 @@ test("a sidecar step's dice and passenger protection are saved in one record wri
   assert.equal(results["dice:sidecar"],undefined,"no dice saved without the protection they go with");
   assert.equal(results.sidecar,undefined);
 });
+test("the first plan saved wins: a tire retry whose tire changed since the cancelled write stops instead of rewriting the plan",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
+  const restore=fault(b,update=>"system.tires" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const plan=JSON.stringify(Object.values(records())[0].results.tire);
+  assert.ok(plan,"the tire outcome is in the saved plan");
+  b.system.tires[0].value=1;
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved; nothing more was applied/);
+  assert.equal(JSON.stringify(Object.values(records())[0].results.tire),plan,"the saved plan is kept");
+  assert.equal(b.system.tires[0].value,1,"nothing is applied over the change");assert.equal(saved.pending.length,1);
+});
+test("a tire step's shroud die and outcome are saved in one record write",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
+  // Fails the store write that carries the tire outcome.
+  const make=JournalEntry.create;let failed=false;
+  JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const hits=Object.values(update)[0];if(!failed&&JSON.stringify(hits?.value??hits).includes('"summary"')){failed=true;throw new Error("store write lost");}return original(update);};return entry;};
+  await assert.rejects(command("next"),/store write lost/);JournalEntry.create=make;
+  assert.equal(failed,true,"the outcome's write was the one refused");
+  const results=Object.values(records())[0].results??{};
+  assert.equal(results["dice:tire"],undefined,"no die saved without the outcome it goes with");
+  assert.equal(results.tire,undefined);
+});
 test("in an upgraded encounter, only the queue head present at the upgrade gets the legacy light and tire checks",async()=>{
   const {b,lamp}=await setup({light:true});delete saved.stepHits;
   await command("next");assert.equal(saved.legacyStepHead,null,"no head at the upgrade");
