@@ -3217,11 +3217,12 @@ from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
 The crew member's firing action is recorded (and confirmed) before any
-mechanism starts. If it doesn't save, nothing starts. Once it has, a batch
-that doesn't fully save leaves it used, and the error names each mechanism
-whose operation changed, with its item id: either the direction its saved
-operation shows, or that a saved operation isn't moving. This is an
-application choice; the failure is still reported, with no rollback.
+mechanism starts. If it doesn't save, nothing starts. The preparation then
+runs again, synchronously, and the mechanisms start in one vehicle update
+(Foundry v14 applies a parent update with its embedded items, matched by
+`_id`, in one database write), so every mechanism starts or none does. If
+that update is cancelled or fails, the firing action stays used. This is an
+application choice.
 
 ## Design-time link validation
 
@@ -3265,49 +3266,43 @@ mechanisms"), using the crew member's one firing action for the turn:
   completes, so the volley fires with the turret and guards as they stand: a
   weapon in a concealed turret still needs the turret raised before it fires.
 - Every member is checked before anything is written, the weapons first as the
-  sheet explains them. Each preparation pass of any attack first records every
-  vehicle and crew input it reads: whether the link is mixed, weapons-only or
-  mechanisms-only, every item (ammunition, durability, link members, mechanism
-  states, mounts and aiming hardware included), the vehicle's design, power,
-  crew and turn state, and the crew member's record. After the last wait before
-  the first write of any attack (a mixed link's mechanism batch, or otherwise
-  the first shot's write, after its dice), a fresh reading must equal the final
-  pass's record by value. For
-  a link that was mixed in either pass, the final record must also equal the
-  first pass's record, so a link can't become weapons-only and skip that check.
-  Otherwise nothing is written. An ordinary volley still rebuilds its plan
-  from changes made before its final pass.
-- The crew member's firing action is recorded first, before any mechanism,
-  field, weapon or power write: before a mixed link's mechanism batch, or
-  otherwise once the first shot has rolled and passed the check below, right
-  before its first write. If it doesn't save, nothing fires. Once it has, it stays used: this
-  implementation counts a shot interrupted by a failed save as using that
-  action. The message then says what saved (mechanisms that started, shots
-  already fired, and whether the interrupted shot's weapon record and the
-  vehicle's power changed).
-- The mechanisms then start in one batch, confirmed by reading it back. If
-  any of them doesn't save, nothing is fired.
-- One check runs at every wait that could let something change: after the
-  crew stamp saves, after each shot's dice and right before its first write,
-  and before its damage is queued. It runs the attack's own preparation again
-  and requires the same plan for every weapon still to fire: the link and its
-  members, each weapon's eligibility and ammunition (rocket count, durability,
-  power), vehicle prerequisites such as an attached sidecar, each target's
-  Token, actor and support, and each shot's range, arc, facing and modifiers
-  (or a dropped weapon's placement). Started mechanisms must still read as
-  started, and the shot about to write must match the reading its dice were
-  rolled for. Every preparation pass after the first must read one consistent
-  state: the vehicle and every Token on its scene, with their actors, read the
-  same at its end as at its start. A shot whose writes have saved is checked
-  by its target alone before its damage is queued. A deployment link's action
-  runs its own preparation again after its crew stamp in the same way.
-- A weapon or power write that a Foundry hook cancels (the update resolves
-  with no document), or that doesn't read back as written, means that shot
-  was not fired: no damage is applied and the message says which write
-  failed. A dropped weapon whose field creation is cancelled spends nothing;
-  if the creation reports an error, the message says the field may have been
-  placed; if its weapon write fails after the field is placed, the message
-  says so.
+  sheet explains them. Any attack (ordinary, mixed or with a dropped weapon)
+  then runs in three steps: prepare, roll every die, commit once.
+- Preparation reads the vehicle, crew and target documents synchronously once
+  they are resolved. Its record of the vehicle's and crew member's inputs (link
+  mode, every item, design, power, crew and turn state) is taken before that
+  resolution. For a link that was mixed in either pass, the final record must
+  equal the first pass's, so a link can't become weapons-only and skip that
+  check. An ordinary volley still rebuilds its plan from changes made before
+  its final pass.
+- Every die the volley needs (to-hit, damage, sidecar splits, bursts, water
+  ports) is rolled before anything is written. Before each shot's dice, the
+  shot resolves its documents again and must match the plan.
+- The commit is guarded by one synchronous check with no wait before the
+  write: admission still holds, the vehicle and crew record read as the final
+  pass read them (allowing for this action's crew stamp), and the same
+  preparation, run again on the current local state, reaches the same plan.
+  That plan covers every shot's target, range, arc, facing and modifiers, or a
+  dropped weapon's placement. If anything differs, the volley is refused with
+  nothing written. JavaScript runs on one thread: another client's change is
+  only applied across a wait, so this check and the write see one state.
+- The crew member's firing action is its own record and is written first,
+  after that check; if it doesn't save, nothing fires. The check then runs
+  again before the commit. Once the stamp has saved, a refused or failed
+  commit leaves the action used. This implementation counts a shot whose
+  save fails as using that action.
+- The commit is one vehicle update carrying every weapon's expenditure, the
+  power used and any mechanism operations. Foundry v14 applies a parent update
+  with its embedded items in one database write: all of it or none (client
+  `Document#update` resolves undefined when a hook cancels it or nothing
+  changed, and rejects on a server error). A cancelled or failed commit writes
+  nothing more and queues no damage.
+- After the commit, damage is queued and dropped fields and spike counters are
+  placed. These can't share the vehicle's write. If one fails, the message
+  says what to apply or place by hand.
+- Limits: the follow-ups aren't atomic with the vehicle update, and there is no
+  compare-and-swap with the server. A change another client saves on the
+  server after the local check, but before the write arrives, is not detected.
 - A request to fire and move mechanisms is refused, not fired as a plain
   volley, once its link no longer holds mechanisms.
 - A link refused because of its mechanisms (a smart link, or a grouped

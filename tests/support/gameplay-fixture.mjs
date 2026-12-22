@@ -53,7 +53,8 @@ class Token {
 export class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
-  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
+  // As Foundry v14, a parent update's `items` are embedded updates matched by _id.
+  async update(update){for(const [path,value]of Object.entries(update)){if(path==="items"){for(const {_id,...patch}of value)for(const [key,entry]of Object.entries(patch))mergePath(this.items.get(_id),key,entry);continue;}mergePath(this,path,value);}return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
   async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}

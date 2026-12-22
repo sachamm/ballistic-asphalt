@@ -30,7 +30,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
-import {prepareLinkedDeployment,startLinkedDeployment,startLinkedMechanisms,recordCrewAction,mechanismFailure} from "./linked-deployments.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
@@ -460,9 +460,21 @@ function singleCounter(actor) {
 }
 async function tokenFor(actor, uuid, user) {
   uuid ||= singleCounter(actor);
-  const token = uuid ? await fromUuid(uuid) : actor.getActiveTokens(false,true)[0];
+  return ownedToken(actor, uuid ? await fromUuid(uuid) : actor.getActiveTokens(false,true)[0], user);
+}
+function ownedToken(actor, token, user) {
   if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error(`Select this ${actor.type==="driver"?"character":"vehicle"}'s owned scene token first.`);
   return token;
+}
+// An attack's firing Token and target, resolved before its synchronous checks;
+// `sceneDocs` reads the same documents from the local state with no await.
+async function resolveDocs(actor,payload) {
+  const uuid=payload.tokenUuid||singleCounter(actor);
+  return {source:uuid?await fromUuid(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?await fromUuid(payload.targetUuid):null};
+}
+function sceneDocs(actor,payload) {
+  const uuid=payload.tokenUuid||singleCounter(actor),lookup=foundry.utils.fromUuidSync;
+  return {source:uuid?lookup(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?lookup(payload.targetUuid):null};
 }
 function tokenPose(token,source=readTokenGeometry(token)) {
   // Foundry can interpolate live Token properties during animation. Rules use
@@ -1687,86 +1699,52 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
-    // What this action has done so far: the final preparation and every
-    // revalidation read the vehicle with these writes allowed for.
-    const progress={admit:readmit,crew:false,deployed:false,written:false,fired:new Set(),current:null,spent:false};
-    const plan=await prepareAttackVolley(actor,payload,state,user,progress);
-    const {linked,unaimedIds,gunner,deployment,snapshot}=plan;
+    const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
-    // Everything the final preparation read must read the same until the
-    // first write, allowing for the crew stamp and any mechanism operations.
-    // A link that was mixed in either reading must also read as it did when
-    // first prepared; an ordinary volley instead adopts changes made before
-    // its final preparation, which rebuilds its plan.
-    let expected=snapshot;
-    if([snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&!sameValue(snapshot,earlyVolley.snapshot))throw new Error(VOLLEY_CHANGED);
-    // The one check at every await boundary: the same preparation runs again
-    // and must reach the same plan for every weapon still to fire (geometry,
-    // targets, link, eligibility and ammunition, vehicle prerequisites), and
-    // started mechanisms must read as started. `aim` is the reading a shot
-    // rolled its dice for, which must match the fresh one.
-    const revalidatePlan=async aim=>{
-      const again=await prepareAttackVolley(actor,payload,state,user,progress);
-      if(!progress.written&&!sameValue(again.snapshot,expected))throw new Error(VOLLEY_CHANGED);
-      if(!sameValue(planKey(again,progress),planKey(plan,progress)))throw new Error(VOLLEY_CHANGED);
-      if(progress.deployed&&!deployment.updates.every(update=>Object.entries(update).every(([path,value])=>path==="_id"||sameValue(path.split(".").reduce((value,key)=>value?.[key],actor.items.get(update._id)),value))))throw new Error(VOLLEY_CHANGED);
-      if(aim!==undefined&&!sameValue(aim??null,again.shots.get(progress.current)?.aim??null))throw new Error(VOLLEY_CHANGED);
+    // A link that was mixed in either reading must read as it did when first
+    // prepared; an ordinary volley adopts changes made before its final pass.
+    if([plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&!sameValue(plan.snapshot,earlyVolley.snapshot))throw new Error(VOLLEY_CHANGED);
+    // Synchronous, so it reads one local state: admission still holds, the
+    // vehicle and crew read as the final pass read them (allowing for this
+    // action's crew stamp), and the same preparation reaches the same plan.
+    let expected=plan.snapshot,stamped=false;
+    const check=()=>{
+      readmit();
+      if(!sameValue(volleySnapshot(actor,payload),expected)||!sameValue(planKey(planVolley(actor,payload,state,user,{stamped})),planKey(plan)))throw new Error(VOLLEY_CHANGED);
     };
-    // The crew member's firing action is recorded before any mechanism, field,
-    // weapon or power write: before a mixed link's mechanism batch, otherwise
-    // once the first shot has rolled and revalidated, right before its first
-    // write. If it doesn't save, nothing fires; once it has, a later failure
-    // leaves it used and the report says what saved.
-    const recordCrew=async()=>{
-      try{await recordCrewAction(gunner,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; nothing was fired.`;throw error;}
-      progress.crew=true;expected={...expected,gunner:{...expected.gunner,lastFired:turnKey(state)}};
-    };
-    // A mixed link's mechanisms start next, in one confirmed batch: if they
-    // don't save, nothing is fired. They keep their position until the
-    // operation completes, so they don't change the volley.
-    const moving=deployment?`${deployment.updates.length} linked mechanism${deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"}`:"";
-    if(deployment) {
-      await recordCrew();
-      try{await revalidatePlan();await startLinkedMechanisms(actor,deployment);}catch(error){if(error instanceof Error)error.message=mechanismFailure(actor,deployment,error,state," Nothing was fired.");throw error;}
-      progress.deployed=true;expected=afterDeployment(expected,deployment);
+    // Every die the volley needs is rolled before anything is written. Each
+    // shot resolves its documents again and must match the plan before its dice.
+    const entries=[];
+    for(const weapon of plan.linked) {
+      const shot=plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computer},await resolveDocs(actor,payload));
+      check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
+      entries.push({shot,rolled:await rollShot(shot,state)});
     }
-    let shot=null;
-    const beforeWrite=async aim=>{
-      if(!progress.crew){await revalidatePlan(aim);await recordCrew();}
-      await revalidatePlan(aim);progress.written=true;shot.writing=true;
-    };
-    // After a shot's writes and damage rolls, before its damage is queued.
-    const beforeDamage=async()=>{progress.spent=true;await revalidatePlan();};
-    // A shot that fails between its writes is reported by what changed.
-    const partial=()=>{
-      if(!shot?.writing)return "";
-      const weaponChanged=!sameValue(itemRecord(shot.weapon).system,shot.before.weapon),powerChanged=actor.system.power.value!==shot.before.power;
-      if(!weaponChanged&&!powerChanged)return "";
-      return ` Partly saved for ${shot.weapon.name}: ${weaponChanged?"its weapon record changed":"its weapon record did not change"}; the vehicle's power ${powerChanged?"changed":"did not"}.`;
-    };
-    const results=[],callbacks={beforeRoll:revalidatePlan,beforeWrite,beforeDamage};
-    try{for(const weapon of linked){
-      Object.assign(progress,{current:weapon.id,spent:false});shot={weapon,before:{weapon:itemRecord(weapon).system,power:actor.system.power.value}};
-      results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,plan.automaticPlans.get(weapon.id),state,user,callbacks):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computer,...callbacks}));
-      progress.fired.add(weapon.id);progress.current=null;
-    }}
-    catch(error){if(!progress.crew)throw error;if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}.${partial()}${results.length?` Fired before this: ${results.join(" ")}`:""}${deployment?` The ${moving} before this and keep moving; this firing action is used.`:" This firing action is used."}`;throw error;}
-    if(deployment)results.push(`${actor.name}: ${moving} with this firing action; completes in five phases.`);
-    return results.join(" ");
+    // The crew member's firing action is its own record, written first: if it
+    // doesn't save, nothing is fired. Once it has, a refused or failed commit
+    // leaves it used.
+    check();
+    try{await recordCrewAction(plan.gunner,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; nothing was fired.`;throw error;}
+    stamped=true;expected={...expected,gunner:{...expected.gunner,lastFired:turnKey(state)}};
+    const moving=plan.deployment?`${plan.deployment.updates.length} linked mechanism${plan.deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"}`:"";
+    // No await from this check to the vehicle update.
+    try{check();return (await commitShots(actor,entries,state,{deployment:plan.deployment,note:moving&&`${actor.name}: ${moving} with this firing action; completes in five phases.`})).join(" ");}
+    catch(error){if(error instanceof Error&&!error.committed)error.message=`${error.message.replace(/\.$/,"")}. Nothing was fired${moving?" and no mechanism was started":""}; this firing action is used.`;throw error;}
   }
   throw new Error(`Unknown action: ${action}`);
 }
 
 // Read-only admission of the complete existing alpha volley. Results prepared
 // before handling refresh are discarded; effects use a new post-refresh plan.
-// With `progress` (the final pass and every revalidation) the pass must read
-// one consistent state: the vehicle and every Token on its scene, with their
-// actors, read the same at its end as at its start. Weapons already fired are
-// skipped, the one being fired is checked without its expenditure, and the
-// crew stamp and started mechanisms this action wrote are allowed for.
-async function prepareAttackVolley(actor,payload,state,user,progress=null) {
-  // Taken before any await of this pass, from the documents it then reads.
-  const snapshot=volleySnapshot(actor,payload),scene=progress?sceneReading(actor,payload):null;
+// The documents are resolved first; the plan is then made synchronously. The
+// snapshot is taken before that await, so a change during it is refused.
+async function prepareAttackVolley(actor,payload,state,user) {
+  const snapshot=volleySnapshot(actor,payload);
+  return {...planVolley(actor,payload,state,user,{docs:await resolveDocs(actor,payload)}),snapshot};
+}
+// `stamped`: this action's own crew stamp is allowed for.
+function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stamped=false}={}) {
+  const snapshot=volleySnapshot(actor,payload);
   const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
   if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
   if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
@@ -1783,41 +1761,36 @@ async function prepareAttackVolley(actor,payload,state,user,progress=null) {
   // its volley, with no await between; a refusal waits until the weapons are
   // checked, the order the sheet explains them in.
   let deployment=null,deploymentRefusal=null;
-  if(mixed&&!progress?.deployed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
+  if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
   const gunner=crewActor(actor,payload.person,"driver");
   let frontLinked=false;
   if(group?.trikeFront) {
-    const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+    const source=ownedToken(actor,docs.source,user),target=docs.target;
     const point=payload.targetType==="ground"?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y")}:target?.documentName==="Token"&&target.parent.id===source.parent.id?tokenPose(target).pose:null;
     frontLinked=point&&inArc(tokenPose(source).pose,point,"front")&&aimed.every(weapon=>["front","left","right"].includes(weapon.system.mount));
   }
   if(group?.trikeFront&&!frontLinked)throw new Error("This ordinary trike link requires a target in the common front arc.");
-  const pending=linked.filter(weapon=>!progress?.fired.has(weapon.id)),spent=weapon=>Boolean(progress?.spent)&&weapon.id===progress.current;
-  for(const weapon of pending) {
+  for(const weapon of linked) {
     const data=weapon.system;
     requireWeaponPower(actor,data);
     requireWeaponMount(actor.items.contents,data);
-    if(!spent(weapon))spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:progress?.crew?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
+    spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:stamped?undefined:gunner.system.lastFired,turnKey:turnKey(state),durability:data.durability.value});
   }
-  const energy=pending.filter(weapon=>weapon.system.kind==="laser"&&!spent(weapon)).reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
+  const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
   if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
   const computer=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
-  // Each shot's plan as plain data: an unaimed shot's fixed-line plan, and the
-  // reading its dice would be rolled for (target, range, arc, facing, shots
-  // and modifiers, or a dropped weapon's placement).
-  const automaticPlans=new Map(),shots=new Map();
-  for(const weapon of pending) {
-    if(unaimedIds.has(weapon.id)){const plan=await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid,{spent:spent(weapon)});automaticPlans.set(weapon.id,plan);shots.set(weapon.id,{plan:{payload:plan.payload,reason:plan.reason??null,ground:Boolean(plan.ground)},aim:plan.aim??null});}
-    else{const checked=await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,validateOnly:true,computerOverride:computer,spent:spent(weapon)});shots.set(weapon.id,{plan:null,aim:checked?.aim??null});}
-    const record=shots.get(weapon.id).aim?.actor;if(record)assertSupportedRecord(foundry.utils.fromUuidSync(record));
+  // Each shot's aim: an unaimed shot along its fixed line, every other shot
+  // from the resolved documents. Its target must be a supported record.
+  const shots=new Map();
+  for(const weapon of linked) {
+    const shot=unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer},docs);
+    if(shot.target?.actor&&!shot.ground)assertSupportedRecord(shot.target.actor);
+    shots.set(weapon.id,shot);
   }
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
-  // Admission is checked first, so its own reason is given.
-  if(progress&&!progress.written)progress.admit();
-  if(progress&&(!sameValue(volleySnapshot(actor,payload),snapshot)||!sameValue(sceneReading(actor,payload),scene)))throw new Error(VOLLEY_CHANGED);
-  return {linked,unaimedIds,gunner,computer,automaticPlans,deployment,snapshot,shots};
+  return {linked,unaimedIds,gunner,computer,deployment,snapshot,shots};
 }
 
 // Every vehicle and crew input an attack's preparation reads, as plain data:
@@ -1834,33 +1807,10 @@ function itemRecord(item) {
 
 const VOLLEY_CHANGED="This link, its weapons, mechanisms or targets changed while the action was prepared; refresh and try again.";
 
-// What a plan commits to for the weapons still to fire. A shot whose writes
-// have saved is compared by its target alone: its dice are already rolled.
-function planKey(plan,progress) {
-  const shots=plan.linked.filter(weapon=>!progress.fired.has(weapon.id)).map(weapon=>{
-    const shot=plan.shots.get(weapon.id);
-    return [weapon.id,progress.spent&&weapon.id===progress.current?{target:shot?.aim?.target??null,actor:shot?.aim?.actor??null}:shot??null];
-  });
-  return {linked:plan.linked.map(weapon=>weapon.id),unaimed:[...plan.unaimedIds],gunner:plan.gunner.id,computer:plan.computer??null,deployment:progress.deployed?null:plan.deployment?.updates??null,shots};
-}
-
-// Every Token on the firing Token's scene, with its actor's record.
-function sceneReading(actor,payload) {
-  const source=payload.tokenUuid?foundry.utils.fromUuidSync(payload.tokenUuid):actor.getActiveTokens(false,true)[0];
-  return (source?.parent?.tokens?.contents??[]).map(token=>{
-    const record=token.actor?.toObject?.()??null;if(record)delete record._stats;
-    return {id:token.id,token:token.toObject(),actor:token.actor?.uuid??null,record};
-  });
-}
-
-// The snapshot as it reads once a mixed link's mechanism batch has saved.
-function afterDeployment(snapshot,plan) {
-  const items=structuredClone(snapshot.items);
-  for(const update of plan.updates){
-    const item=items.find(entry=>entry._id===update._id);
-    for(const [path,value] of Object.entries(update))if(path!=="_id")item.system[path.slice("system.".length)]=structuredClone(value);
-  }
-  return {...snapshot,items};
+// What a plan commits to: the link, crew, aiming bonus, mechanism operations
+// and every shot's aim, as plain data.
+function planKey(plan) {
+  return {linked:plan.linked.map(weapon=>weapon.id),unaimed:[...plan.unaimedIds],gunner:plan.gunner.id,computer:plan.computer??null,deployment:plan.deployment?.updates??null,shots:[...plan.shots].map(([id,shot])=>[id,shot.key])};
 }
 
 function volleySnapshot(actor,payload) {
@@ -2050,12 +2000,14 @@ async function resolveCrash(actor,payload,state,user) {
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }
 
-// `spent`: a volley's revalidation of a shot whose writes have saved.
-async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=false,validateOnly=false,spent=false,computerOverride,automaticSolution,beforeRoll,beforeWrite,beforeDamage}={}) {
+// One shot's aim, read synchronously from resolved documents: every check
+// the shot must pass and what its dice are rolled for. `key` is that reading
+// as plain data, compared with the plan before the dice and before the commit.
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution}={},docs=sceneDocs(actor,payload)) {
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
-  await assertMovementComplete(state);
+  assertMovementSettled(state);
   const gunner=automatic?null:crewActor(actor,payload.person,"driver"),data=weapon.system,local=localState(actor,state);
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);
@@ -2069,15 +2021,15 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   requireWeaponPower(actor,data);
   requireWeaponMount(actor.items.contents,data);
   const shotCount=data.rocketPod?rocketPodSize(data.durability.value,data.rockets):1;
-  if(!shotCount&&!spent)throw new Error("This pod has no live rockets; replace it.");
-  if(!spent)spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
-  if(DROPPED_KINDS.includes(data.kind))return dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly,sharedCrew,beforeRoll,beforeWrite});
+  if(!shotCount)throw new Error("This pod has no live rockets; replace it.");
+  spendShot({ammunition:energy?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,crewLastFired:gunner?.system.lastFired,turnKey:turnKey(state),automatic:automatic||sharedCrew,durability:data.durability.value});
+  if(DROPPED_KINDS.includes(data.kind))return aimDrop(actor,weapon,payload,state,user,docs);
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
-  const source=await tokenFor(actor,payload.tokenUuid,user),ground=payload.targetType==="ground";
+  const source=ownedToken(actor,docs.source,user),ground=payload.targetType==="ground";
   if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
   const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
-  const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
+  const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
   const targetActor=ground?null:target.actor;
@@ -2136,20 +2088,23 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+lit.night+lit.blinded+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
-  const aim={target:target.uuid,actor:targetActor?.uuid??null,shots:spent?null:shotCount,range,arc,side,tire:tire??null,impact,searchlight:lightTarget?.id??null,modifiers};
-  if(validateOnly)return {aim};
-  await beforeRoll?.(aim);
-  const attacks=[];
-  for(let i=0;i<shotCount;i++) {
-    attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
+  const key={target:target.uuid,actor:targetActor?.uuid??null,shots:shotCount,range,arc,side,tire:tire??null,impact,searchlight:lightTarget?.id??null,modifiers};
+  return {type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,pedestrian,targetingSidecar,targetIsCycle,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,key};
+}
+
+// Every die a shot needs, rolled before anything is written.
+async function rollShot(shot,state) {
+  if(shot.type==="fixed")return {};
+  if(shot.type==="drop") {
+    if(!shot.inWater)return {port:"",portDamage:0};
+    const die=(await roll("1d6")).total;
+    if(!waterPortFlooded(die))return {port:`; port roll ${die}: no water backs up`,portDamage:0};
+    const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
+    return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  // After the last await before this shot's first write.
-  await beforeWrite?.(aim);
-  // The patch always changes the firing stamp (spendShot refuses a repeat), so
-  // undefined means a hook cancelled the write, not an empty change.
-  await spendWeaponShot(actor,weapon,{...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,sustained+1)},energy?data.energyCost:0);
-  if(!automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-  let damage=0;const hits=[],burstReports=[];
+  const {weapon:{system:data},payload,energy,shotCount,source,ground,target,pedestrian,targetingSidecar,targetIsCycle,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,modifiers}=shot;
+  const attacks=[];let damage=0;const hits=[],burstReports=[];
+  for(let i=0;i<shotCount;i++)attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
   for(const attack of attacks)if(attack.hit&&!ground) {
     const result=await roll(data.damage);
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
@@ -2168,23 +2123,33 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
       const burst=await burstHits(source.parent,point,radius,state,pedestrian?{primary:target.actor.uuid,pose:second}:{});hits.push(...burst.hits);burstReports.push(...burst.reports);
     }
   }
-  if(hits.length) {
-    // The target must still be the one the shot was resolved against.
-    await beforeDamage?.();
-    if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
-    state.pending.push(...hits);
-    await saveEncounter(state);
-  }
-  if(ground&&attacks.some(attack=>attack.hit)) {
-    const scale=tokenPose(source).scale;
-    await source.parent.createEmbeddedDocuments("Drawing",[{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}]);
-  }
-  return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?"spike counter placed":"no counter placed"):`${damage} damage queued for phase end`}.${burstReports.length?` ${burstReports.join("; ")}; queued for phase end.`:""}`;
+  if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
+  return {attacks,hits,damage,burstReports};
 }
 
-async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid,{spent=false}={}) {
+// What a shot writes and reports, from its aim and its dice. The report is
+// read after the commit.
+function resolveShot(actor,shot,rolled,state) {
+  const weapon=shot.weapon,data=weapon.system;
+  if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
+  const energy=data.kind==="laser",spent={...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?data.energyCost:0;
+  if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
+  const {attacks,hits,damage,burstReports}=rolled,{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
+  const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
+  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,shot.sustained+1)},cost,hits,fields,report:()=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?"spike counter placed":"no counter placed"):`${damage} damage queued for phase end`}.${burstReports.length?` ${burstReports.join("; ")}; queued for phase end.`:""}`};
+}
+
+// An unaimed shot with nothing on its fixed line still spends its shot.
+const fixedShot=(weapon,payload,reason)=>({type:"fixed",weapon,reason,key:{payload,reason}});
+
+// Admission of an unaimed shot along its fixed line, from its resolved Token.
+async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
   await assertMovementComplete(state);
-  const token=await tokenFor(actor,tokenUuid,user),data=weapon.system;
+  return planAutomaticShot(actor,weapon,state,user,await tokenFor(actor,tokenUuid,user));
+}
+function planAutomaticShot(actor,weapon,state,user,token) {
+  assertMovementSettled(state);ownedToken(actor,token,user);
+  const data=weapon.system;
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
   if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   const mount={front:0,right:90,rear:180,left:270}[data.mount];
@@ -2193,14 +2158,13 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid,{spent=fal
   if(data.location==="cargo")throw new Error("Install this weapon before firing it.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);finite(data.toHit,"To hit",{min:2,integer:true});
-  if(!spent&&data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
-  if(!spent)spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
+  if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
+  spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
   if(data.kind==="projectedSpikes") {
     const point=movementPreview(ray,{distance:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
-    let checked;try{checked=await fireWeapon(actor,payload,state,user,{automatic:true,validateOnly:true,spent});}
-    catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return {payload,reason:error.message};}
-    return {payload,ground:true,aim:checked.aim};
+    try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
+    catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message);}
   }
   for(const other of token.parent.tokens.contents) {
     if(other.id===token.id||!(other.actor?.type==="vehicle"||(other.actor?.type==="driver"&&other.actor.system.onFoot!==false&&state.participants.includes(other.actor.uuid))))continue;
@@ -2212,48 +2176,47 @@ async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid,{spent=fal
   }
   candidates.sort((a,b)=>a.range-b.range);
   const candidate=candidates[0],payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"body"};
-  if(!candidate)return {payload,reason:"no vehicle or pedestrian crossed the fixed firing line"};
+  if(!candidate)return fixedShot(weapon,payload,"no vehicle or pedestrian crossed the fixed firing line");
   const angle=ray.rotation*Math.PI/180,solution={...candidate,ray,point:{x:source.x+Math.sin(angle)*candidate.range,y:source.y-Math.cos(angle)*candidate.range}};
   Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source)});
-  let checked;try {checked=await fireWeapon(actor,payload,state,user,{automatic:true,validateOnly:true,spent,automaticSolution:solution});}
+  try {return aimShot(actor,payload,state,user,{automatic:true,automaticSolution:solution},{source:token,target:candidate.target});}
   catch(error) {
     if(!/cloud blocks|wall blocks|blocks the firing line|fully protected by cover/.test(error.message))throw error;
-    return {payload,reason:error.message};
+    return fixedShot(weapon,payload,error.message);
   }
-  return {payload,solution,aim:checked.aim};
 }
 
-// A weapon write that counts as committed once its firing stamp reads back,
-// also when the update rejects after saving.
-// Resolved with a document, the write must also read back as written: a hook
-// may have saved it without the shot's own expenditure.
-async function writeWeapon(weapon,patch,label) {
-  const written=await weapon.update(patch);
-  if(written===undefined)return written;
-  if(!Object.entries(patch).every(([path,value])=>sameValue(path.split(".").reduce((current,key)=>current?.[key],weapon),value)))throw new Error(`${label}: the weapon update didn't save as written, so this shot was not fired; check the weapon.`);
-  return written;
+// One vehicle update carries every weapon's expenditure, the power used and
+// any mechanism operations. Foundry v14 applies a parent update, its embedded
+// items matched by _id, in one database write: all of it or none. It resolves
+// the document when saved, undefined when a hook cancels it or nothing
+// changed, and rejects on a server error. Damage and fields can't share that
+// write; they follow, and a failure is reported for the GM to complete.
+async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
+  const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
+  const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
+  for(const result of results)merge(result.weapon.id,result.patch);
+  for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
+  const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
+  let saved;try{saved=await actor.update(update);}catch(error){if(error instanceof Error)error.message=`${actor.name}: the vehicle update failed (${error.message.replace(/\.$/,"")})`;throw error;}
+  if(saved===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+  const hits=results.flatMap(result=>result.hits),missed=[];
+  if(hits.length) {
+    state.pending.push(...hits);
+    try{await saveEncounter(state);}catch(error){state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`apply this damage by hand (${error.message.replace(/\.$/,"")}): ${hits.map(hit=>`${hit.amount} to ${foundry.utils.fromUuidSync(hit.actorUuid)?.name??hit.actorUuid}${hit.side?` (${hit.side})`:""}`).join(", ")}`);}
+  }
+  for(const field of results.flatMap(result=>result.fields)) {
+    let placed;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){placed=error;}
+    if(!placed?.length)missed.push(`place the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))}) by hand (${placed instanceof Error?placed.message.replace(/\.$/,""):"its creation was cancelled"})`);
+  }
+  const reports=[...results.map(result=>result.report()),...(note?[note]:[])];
+  if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
+  return reports;
 }
-
-// Foundry v14's Document#update resolves undefined when a preUpdate hook
-// cancels the write (or the change is empty), rejects on a server error and
-// otherwise resolves the document. A cancelled weapon or power write means the
-// shot was not fired: it throws before any damage, saying what was cancelled.
-async function spendWeaponShot(actor,weapon,patch,energyCost) {
-  const label=`${actor.name}, ${weapon.name}`;
-  if(await writeWeapon(weapon,patch,label)===undefined)throw new Error(`${label}: the weapon update was cancelled, so this shot was not fired.`);
-  if(!(energyCost>0))return;
-  const power=actor.system.power.value-energyCost;
-  if(await actor.update({"system.power.value":power})===undefined)throw new Error(`${label}: the vehicle's power update was cancelled after the weapon was marked fired, so this shot was not fired.`);
-  if(actor.system.power.value!==power)throw new Error(`${label}: the vehicle's power update didn't save as written after the weapon was marked fired, so this shot was not fired.`);
-}
-
-async function fireAutomaticShot(actor,weapon,plan,state,user,{beforeRoll,beforeWrite,beforeDamage}={}) {
-  if(plan.ground)return fireWeapon(actor,plan.payload,state,user,{automatic:true,beforeRoll,beforeWrite});
-  if(plan.solution)return fireWeapon(actor,plan.payload,state,user,{automatic:true,automaticSolution:plan.solution,beforeRoll,beforeWrite,beforeDamage});
-  const data=weapon.system;
-  await beforeWrite?.(null);
-  await spendWeaponShot(actor,weapon,{...(data.kind==="laser"?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":"","system.sustained":0},data.kind==="laser"?data.energyCost:0);
-  return `${actor.name}, ${weapon.name}: unaimed shot spent; ${plan.reason}.`;
+function setPatch(object,path,value) {
+  const keys=path.split(".");let target=object;
+  for(const key of keys.slice(0,-1))target=target[key]??={};
+  target[keys.at(-1)]=value;
 }
 
 async function automaticFire(state) {
@@ -2267,7 +2230,7 @@ async function automaticFire(state) {
       const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;
-        if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state))await dropWeapon(actor,weapon,null,{tokenUuid:token.uuid},state,game.user);
+        if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state)){const shot=aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});reports.push(...await commitShots(actor,[{shot,rolled:await rollShot(shot,state)}],state));}
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
@@ -2275,8 +2238,8 @@ async function automaticFire(state) {
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(weapon.system.kind==="laser"?(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<weapon.system.energyCost):!ammunitionSupply(weapon.system).ammunition.value)continue;
       if(weapon.system.rocketPod&&!rocketPodSize(weapon.system.durability.value,weapon.system.rockets))continue;
-      const plan=await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid);
-      reports.push(await fireAutomaticShot(actor,weapon,plan,state,game.user));
+      const shot=await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid);
+      reports.push(...await commitShots(actor,[{shot,rolled:await rollShot(shot,state)}],state));
     }
   }
   if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
@@ -2287,13 +2250,17 @@ async function automaticFire(state) {
 // encounter (at a later turn or phase) is not this phase's.
 const pedestrianMovedOn=(actor,state)=>actor?.type==="driver"&&actor.system.pedestrian?.encounter===state.id&&(actor.system.pedestrian?.stamp??0)>phaseStamp(state);
 async function assertMovementComplete(state) {
-  for(const uuid of state.participants) {
-    const actor=await fromUuid(uuid);if(!actor||actor.system.destroyed)continue;
-    // A failed advance may already have moved a pedestrian's record on to
-    // the next phase: its movement for this phase is done.
-    if(pedestrianMovedOn(actor,state))continue;
-    if(movementLeft(actor,state)>0)throw new Error(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
-  }
+  for(const uuid of state.participants)movementDone(await fromUuid(uuid),state);
+}
+function assertMovementSettled(state) {
+  for(const uuid of state.participants)movementDone(foundry.utils.fromUuidSync(uuid),state);
+}
+function movementDone(actor,state) {
+  if(!actor||actor.system.destroyed)return;
+  // A failed advance may already have moved a pedestrian's record on to
+  // the next phase: its movement for this phase is done.
+  if(pedestrianMovedOn(actor,state))return;
+  if(movementLeft(actor,state)>0)throw new Error(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
 }
 
 // Classic p. 23 rates a small tree as a D2 or D3 hazard; p. 57 lets a front
@@ -2720,9 +2687,10 @@ async function settleContacts(state,contactTokens) {
   });
 }
 
-async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=false,sharedCrew=false,beforeRoll,beforeWrite}={}) {
+// A dropped weapon's placement, read synchronously from its resolved Token.
+function aimDrop(actor,weapon,payload,state,user,docs) {
   if(weapon.system.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
-  const token=await tokenFor(actor,payload.tokenUuid,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
+  const token=ownedToken(actor,docs.source,user),{scale,pose,length,width}=tokenPose(token),kind=weapon.system.kind;
   const zoneLength=["mine","improvedMine","spikes"].includes(kind)?0.5:1;
   let mount=weapon.system.automatic?"rear":weapon.system.mount;
   if(mount==="turret")mount=choice(payload.dropMount??"rear",["front","rear","left","right","top","underbody"],"drop direction");
@@ -2736,30 +2704,11 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   // hidden; every use risks water backing up through the open port.
   const water=vehicleWater(token,{tokenPose}),inWater=water.length>0,waterNames=water.map(region=>region.name).join(", ");
   const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,Math.max(...water.map(region=>region.depthFeet))):null;
-  const aim={center,mount,zoneLength,inWater,effect};
-  if(validateOnly)return {aim};
-  await beforeRoll?.(aim);
-  let port="",portDamage=0;
-  if(inWater) {
-    const die=(await roll("1d6")).total;
-    if(waterPortFlooded(die)){const result=await roll(WATER_PORT_DAMAGE);portDamage=Math.max(0,result.total);port=`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`;}
-    else port=`; port roll ${die}: no water backs up`;
-  }
-  // After the last await before the first write.
-  await beforeWrite?.(aim);
-  const weaponPatch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
-  if(effect&&!effect.effective) {
-    if(await writeWeapon(weapon,weaponPatch,`${actor.name}, ${weapon.name}`)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this drop was not recorded.`);
-    if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-    return `${actor.name}: ${roadNames[kind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`;
-  }
-  let placed;try{placed=await token.parent.createEmbeddedDocuments("Drawing",[{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);}
-  catch(error){if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field's creation reported an error (${error.message.replace(/\.$/,"")}); it may have been placed, so check the scene. Its ammunition was not spent.`;throw error;}
-  // A creation hook that cancels the field returns no document: nothing is spent.
-  if(!placed?.length)throw new Error(`${actor.name}, ${weapon.name}: the field's creation was cancelled, so nothing was dropped.`);
-  // The field is already placed; a failed or cancelled weapon write leaves it unspent.
-  let written;try{written=await writeWeapon(weapon,weaponPatch,`${actor.name}, ${weapon.name}`);}catch(error){if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field was placed, but the weapon update failed (${error.message.replace(/\.$/,"")}); check the field and the weapon.`;throw error;}
-  if(written===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled after its field was placed, so its ammunition was not spent; check the field and the weapon.`);
-  if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
-  return `${actor.name}: placed ${roadNames[kind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:inWater?` from water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`;
+  return {type:"drop",weapon,token,scale,pose,center,zoneLength,kind,effect,inWater,waterNames,key:{center,mount,zoneLength,inWater,effect}};
+}
+function resolveDrop(actor,shot,{port,portDamage},state) {
+  const {weapon,token,scale,pose,center,zoneLength,kind,effect,inWater,waterNames}=shot;
+  const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
+  if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[kind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[kind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}}],report:()=>`${actor.name}: placed ${roadNames[kind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:inWater?` from water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
 }
