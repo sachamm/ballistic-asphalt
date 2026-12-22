@@ -3699,9 +3699,12 @@ Commands and records:
   to carry it).
   A record the adoption didn't write is reported, never overwritten, by the
   rollback or by settling.
-- GM put-downs complete at once, even during an encounter, instead of being
-  scheduled. A release (`putDownObstacle` with `{release:true}`, GM only) sets
-  the obstacle down for a carrier on foot who can't act or lies prone; it ends
+- During an encounter, three kinds of put-down complete at once instead of
+  being scheduled: a GM release, a put-down through a recreated carrier, and
+  one whose copy already has a placement to recover. Any other put-down,
+  including a GM's, is scheduled like a player's. A release
+  (`putDownObstacle` with `{release:true}`, GM only) sets the obstacle down
+  for a carrier on foot who can't act or lies prone; it ends
   the pending operation it checked and stops if the carrier can act again,
   stands up or leaves foot before the copy is consumed. A put-down through a
   recreated carrier (its stored copy's carrier no longer exists) is the GM's
