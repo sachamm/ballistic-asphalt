@@ -1996,8 +1996,8 @@ an empty list. A retry that calls for other dice than were kept, more or
 fewer (the target changed meanwhile), stops for the GM, and kept dice their
 formula cannot give make the record malformed. The first plan saved wins: a
 retry that works out another outcome for a step (a sidecar whose passenger
-has left, a light or tire changed meanwhile; a step's saved outcome names every component it changes, with its
-values before and after, so any change to them is caught) stops for the GM instead of
+has left, a light or tire changed meanwhile; every step saves, before it writes, each value it writes with the
+value it found there, items by id, so any change to them is caught) stops for the GM instead of
 rewriting it. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
@@ -2071,7 +2071,8 @@ discard; hits queued after it are never held this way), when an old flag marker 
 every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. That decision is made once, from
 the head's documents before this version applies any of it, and saved
 (`legacyStepDecision`), so a light this version destroys is never taken for
-one the earlier version did. An encounter saved by the earlier record version kept its records in
+one the earlier version did. A light or tire record from part one under such a
+marker stops as malformed (discard it) before any hold note. An encounter saved by the earlier record version kept its records in
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a
 queue head they name waits on the same note; an acknowledgment of that note

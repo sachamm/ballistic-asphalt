@@ -1458,8 +1458,10 @@ async function advancePhase(user,payload) {
       // A gone target with a record, a hold or a started mark waits for the GM.
       if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
-      await holdLegacyHit(state,target,key,hit);
+      // The record first: one this version cannot use (a part-one record)
+      // stops as malformed before a hold asks the GM to acknowledge it.
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
+      await holdLegacyHit(state,target,key,hit);
       // The non-secret started mark (the key alone), saved once the record
       // exists and before any effect: a record lost after it stops the hit.
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}

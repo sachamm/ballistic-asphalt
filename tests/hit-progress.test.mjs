@@ -1255,3 +1255,25 @@ test("a pedestrian's gear changed while the injury's protection record saves sto
   await assert.rejects(command("next"),/protection of the person this hit injures \(4 damage\) changed since it struck; nothing more was applied/);JournalEntry.create=make;
   assert.equal(p.system.health.value,health,"no injury against the changed gear");assert.equal(saved.pending.length,1);
 });
+// Every step saves the values it writes and the values it found: a retry after
+// a cancelled write that finds any of them changed stops, whatever the step.
+const spoilerCar=async()=>{const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);await command("preset",b,{preset:"spoiler"});await command("start");queue({actorUuid:b.uuid,weapon:true,side:"rear",amount:4,travelHeading:0});return {p,b};};
+for(const [label,build,match,change] of [
+  ["airfoil step, its spoiler replaced",spoilerCar,update=>Array.isArray(update.items)&&!Object.keys(update).some(path=>path.startsWith("system.")),async({b})=>{const old=b.items.at(-1);await b.deleteEmbeddedDocuments("Item",[old.id]);await b.createEmbeddedDocuments("Item",[{type:old.type,name:old.name,system:structuredClone(old.system)}]);}],
+  ["tire step, its handling changed",crashFixture,update=>"system.tires" in update,({b})=>{b.system.handling=1;}],
+  ["control step, its handling changed",hazardFixture,control,({b})=>{b.system.handling=1;}]
+])test(`a cancelled ${label} before the retry stops for the GM`,async()=>{
+  const run=await build();
+  const restore=fault(run.b,match,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  await change(run);
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved; nothing more was applied/);
+  assert.equal(saved.pending.length,1);
+});
+test("a part-one light record under an old marker stops as malformed, without a hold asking for acknowledgment",async()=>{
+  const {b,lamp}=await setup({light:true});queue(frontHit(b,3));await command("next");
+  queue(lightHit(b,lamp));delete saved.stepHits;const key=`${saved.id}:1`;
+  b.flags={[FLAG]:{componentHit:{key}}};store().flags[FLAG].hits={[key]:{hitId:"part-one",actor:b.uuid,steps:{damage:"t"}}};
+  await assert.rejects(command("next"),/hit store's record for this hit is malformed/);
+  assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")),"one recovery path: discard");
+});
