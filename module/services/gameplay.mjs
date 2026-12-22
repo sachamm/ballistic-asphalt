@@ -2265,7 +2265,9 @@ function setPatch(object,path,value) {
 async function fireScheduled(actor,weapon,shot,plan,state) {
   let again;try{supportedTarget(shot);}catch(error){again=error;}
   const rolled=again?null:await rollShot(shot,state);
-  if(!again)try{const live=encounter();if(!primaryGM()||!live.active||live.id!==state.id||live.turn!==state.turn||live.phase!==state.phase)throw new Error("the encounter moved on");again=supportedTarget(plan());}catch(error){again=error;}
+  // Losing the encounter stops the whole phase's automatic fire.
+  const live=encounter();if(!again&&(!primaryGM()||!live.active||live.id!==state.id||live.turn!==state.turn||live.phase!==state.phase))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
+  if(!again)try{again=supportedTarget(plan());}catch(error){again=error;}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
 }

@@ -319,6 +319,13 @@ test("a vehicle commit that saves and then rejects queues its damage",async()=>{
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,1);
 });
 
+test("a vehicle commit a hook saves only in part queues nothing and lists the damage",async()=>{
+ const f=await setup({guns:2}),original=f.a.update.bind(f.a);
+ f.a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.slice(1)}:patch,...rest);
+ try{await assert.rejects(fire(f),/^Error: Mixed link car: the vehicle update saved only in part; check its weapons and mechanisms; damage not queued, apply it by hand: \d+ to Mixed link target/);}finally{f.a.update=original;}
+ assert.equal(saved.pending.length,0);
+});
+
 test("a successful volley writes every weapon, the power and the mechanisms in one vehicle update",async()=>{
  const f=await setup({guns:2});Object.assign(f.weapons[1].system,{kind:"laser",energyCost:2});
  const original=f.a.update.bind(f.a),commits=[],power=f.a.system.power.value,ammo=f.weapon.system.ammunition.value;
@@ -359,13 +366,16 @@ for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change=
   const creek=new RegionDocument();Object.assign(creek,{name:"Creek",documentName:"Region"});Object.assign(creek.source,{name:"Creek",shapes:[{type:"rectangle",x:0,y:300,width:100,height:300,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});scene.regions.push(creek);}
  weapon.system.automatic=true;const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
  if(change==="unsupported")saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);
+ // Losing the encounter stops the phase: a later weapon and the traces are untouched.
+ let later;if(change==="phase"){await gun(a);later=a.items.at(-1);later.system.automatic=true;a.system.turnState.trace=[{x:1,y:2}];}
  const ammo=weapon.system.ammunition.value,evaluate=Roll.prototype.evaluate;let changed=false;
  Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
- let report;try{saved.phase=5;report=await command("next");}finally{Roll.prototype.evaluate=evaluate;}
+ let report;try{saved.phase=5;report=await command("next").catch(error=>error.message);}finally{Roll.prototype.evaluate=evaluate;}
  assert.ok(changed,"the dice were rolled");
- assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire not resolved; ${AUTOMATIC_REFUSALS[change].source}; nothing was spent[.;]`));
+ assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire (not resolved|stopped); ${AUTOMATIC_REFUSALS[change].source}; nothing was spent([.;]|$)`));
  assert.equal(weapon.system.ammunition.value,ammo);assert.ok(!weapon.system.lastFired);
  assert.ok(!saved.pending.some(hit=>hit.actorUuid===b.uuid),"no damage queued");
+ if(later){assert.equal(later.system.ammunition.value,20);assert.deepEqual(a.system.turnState.trace,[{x:1,y:2}]);}
 });
 
 // Damage routing is part of the plan: a top shot on a trike hits its exposed

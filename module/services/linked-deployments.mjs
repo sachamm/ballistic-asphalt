@@ -19,19 +19,18 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
 // applies a parent update, its embedded items matched by _id, in one database
 // write: every operation starts or none does. It resolves undefined when a
 // hook cancels it and rejects on a server error.
-// A vehicle update that rejects may have saved, as a crew stamp can: its
-// `planned` [itemId, path, value] read back decide. All: saved. None: not
-// saved. Some: uncertain, reported as possibly saved (`committed`).
+// A vehicle update is read back: its `planned` [itemId, path, value] all
+// present means saved, even if it rejected; a hook may also strip fields.
+// A rejection with none present saved nothing; else it is incomplete (`committed`).
 export async function saveVehicle(actor,update,planned) {
  const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),landed=()=>planned.filter(entry=>sameValue(read(entry),entry[2])).length;
- const before=landed();let written;
- try{written=await actor.update(update);}catch(error){
-  const now=landed(),text=String(error?.message??error).replace(/\.$/,"");
-  if(now===planned.length)return;
-  if(now===before)throw new Error(`${actor.name}: the vehicle update failed (${text})`,{cause:error});
-  throw Object.assign(new Error(`${actor.name}: the vehicle update failed (${text}) and may be partly saved; check its weapons and mechanisms`),{committed:true});
- }
- if(written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+ const before=landed();let written,failure;
+ try{written=await actor.update(update);}catch(error){failure=error;}
+ if(!failure&&written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+ const now=landed(),text=failure&&`failed (${String(failure?.message??failure).replace(/\.$/,"")})`;
+ if(now===planned.length)return;
+ if(failure&&now===before)throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
+ throw Object.assign(new Error(`${actor.name}: the vehicle update ${failure?`${text} and may be partly saved`:"saved only in part"}; check its weapons and mechanisms`),{committed:true});
 }
 export async function startLinkedMechanisms(actor,plan) {
  const items=plan.updates.map(({_id,...update})=>{const item={_id};for(const [path,value] of Object.entries(update)){const keys=path.split(".");let target=item;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=new foundry.data.operators.ForcedReplacement(value);}return item;});
