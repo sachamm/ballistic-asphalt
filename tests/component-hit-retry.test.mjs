@@ -1848,3 +1848,15 @@ test("overlapping store creation keeps one named store and the records saved to 
   assert.equal(game.journal.filter(entry=>entry.flags?.["ballistic-asphalt"]?.hitStore).length,1);
   await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
 });
+
+// #175 Codex r5010025816: an item record that changes nothing has no item step.
+test("a turret hit on a destroyed weapon whose hazard is interrupted settles on retry, not malformed",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;weapon.system.durability.value=0;queue(turretHit(b));
+  let armed=true;
+  hookSaves((value,write)=>{if(armed&&entries(value).some(entry=>entry.steps?.includes("done:hazard"))){armed=false;throw new Error("mark lost");}return write(value);});
+  await assert.rejects(command("next"),/mark lost/);
+  assert.deepEqual(stepsSaved(b),["start:hazard"]);assert.equal(b.system.armor.top.value,0);
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.equal(weapon.system.durability.value,0);assert.equal(b.system.armor.top.value,0);
+  assert.ok(saved.reconcile.some(note=>/the damage hazard from hit \S+ was interrupted/.test(note.text)));
+});

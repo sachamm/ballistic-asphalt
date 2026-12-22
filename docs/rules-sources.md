@@ -1983,7 +1983,9 @@ plan recomputed from those inputs and dice by the same pure function that made
 it (Classic pp. 41, 48–49): each face's armor, the far face, item DP and rocket
 loss (an airfoil's impact damage included), crew injuries, and the fire effect
 with its modifier, expiry and hit key. Its steps must fit its status: none
-while planned, only the item write while applied, any once written. A retry
+while planned, only the item write while applied, any once written. The item
+write is a step only if an item record changes a field: damage to an item
+already destroyed writes nothing and has no step. A retry
 finds the fire effect by the hit key, never mistaking an identical effect from
 an earlier hit for it; one with that key but another modifier or expiry stops
 the hit for GM review, as does a missing one when the fire effects changed since

@@ -1085,6 +1085,11 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
 // are item records here). What an uncertain step (started, never done) does
 // on retry: the item write is completed, and the injuries hold for the GM, so
 // nothing follows either; an uncertain hazard step is left to the GM's note.
+// Whether a hit's item damage is a step: only item records that change a
+// field are written, issued then done; ones that change nothing (an item
+// already destroyed) write nothing and have no step. The runner, the record
+// check and a migrated record's issued write all follow this.
+const itemsStep=items=>items.some(item=>Object.keys(item.to).some(field=>item.to[field]!==item.from[field]));
 const HIT_STEPS=[{name:"items",uncertain:"retry"},{name:"injuries",uncertain:"hold"},{name:"hazard",uncertain:"note"}];
 const UNCERTAIN=Object.fromEntries(HIT_STEPS.map(({name,uncertain})=>[name,uncertain]));
 // Runs a step as the list says an uncertain one is handled.
@@ -1127,12 +1132,12 @@ async function resumeArmorHit(actor,hit,state,key) {
   // outstanding and taken as issued, so a field already at its result holds
   // for the GM (markedItemWrites).
   const recordedSteps=stepsOf(state,actor,key),itemsDone=recordedSteps.includes("done:items");
-  const legacyIssued=recorded.migrated&&recorded.written&&recorded.items.length>0&&!itemsDone&&recordedSteps.every(step=>step==="start:items");
+  const legacyIssued=recorded.migrated&&recorded.written&&itemsStep(recorded.items)&&!itemsDone&&recordedSteps.every(step=>step==="start:items");
   const legacyDone=recorded.migrated&&recorded.written&&!legacyIssued&&!recordedSteps.some(step=>step.endsWith(":items"));
-  const names=recorded.written?[recorded.items.length&&!legacyDone&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&recorded.items.length?["items"]:[];
+  const names=recorded.written?[itemsStep(recorded.items)&&!legacyDone&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&itemsStep(recorded.items)?["items"]:[];
   // An item write that changes something is marked (issued, then done), so a
   // written record with such a change and no done item step is malformed.
-  const itemChange=recorded.items.some(item=>Object.keys(item.to).some(field=>item.to[field]!==item.from[field]));
+  const itemChange=itemsStep(recorded.items);
   if((recorded.applied&&!recorded.written&&!recorded.items.length)||(recorded.written&&!recorded.migrated&&itemChange&&!itemsDone)||(recorded.written&&!legacyIssued&&recordedSteps.includes("start:items")&&!itemsDone)||!stepsFit(recordedSteps,HIT_STEPS.filter(({name})=>names.includes(name))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Only outstanding item writes are checked against the live vehicle (a done
   // item step stands even if the armor record's own mark was lost).
@@ -1199,7 +1204,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   // Checked again after the issue save, which other writes may overtake; a
   // write refused then was never sent, so its issue mark is withdrawn.
   let writes=key?markedItemWrites(actor,items,turret,issued):items.map(entry=>itemWrite(entry));
-  if(key&&writes.length)writes=await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued));
+  if(key&&itemsStep(items)&&writes.length)writes=await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued));
   if(key&&writes.length)assertResolver(state,actor,key);
   if(writes.length)await readBackWrite(key,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,items,turret));
   // An issued write confirmed in full (even one that lost its acknowledgment) is done.
