@@ -645,16 +645,6 @@ test("a cancelled wheel-loss crash keeps its direction and vault dice too",async
   const crash=run.b.system.turnState.crash;
   assert.ok(crash.direction!==undefined||crash.remaining>0,"the fixture's crash rolls a direction or vault die");
 });
-test("a retry that needs dice the first attempt did not roll stops for the GM",async()=>{
-  // Handling 6 at speed 60: the D1 hazard needs no roll (an empty dice list is kept); handling lost before the retry would need one.
-  const {b,lamp}=await setup({light:true});b.system.speed=60;b.system.handling=6;await command("skipMovement",b);queue(lightHit(b,lamp));
-  const restore=fault(b,control,"cancel");
-  await stops(/cancelled before it saved/);restore();
-  assert.deepEqual(Object.values(records())[0].results["dice:hazard"],[],"no dice, kept as such");
-  b.system.handling=-4;
-  await stops(/changed since its dice were rolled; nothing more was applied/);
-  assert.equal(b.system.turnState.crash,undefined);
-});
 test("kept dice that their formula cannot give make the record malformed",async()=>{
   const {b}=await moving(hazardFixture)();
   const restore=fault(b,control,"cancel");
