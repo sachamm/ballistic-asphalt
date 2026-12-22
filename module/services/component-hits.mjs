@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Retry safety for keyed hits (light, tire, wheelguard, turret and armor):
-// per-hit progress records in the GM's encounter state (`hitProgress`), keyed
+// per-hit progress records in GM-only storage (hit-store.mjs), keyed
 // by actor UUID, hit key and part. A record's values before the hit (from) and
 // after it (to) are compared with saved values, field by field: equal to "to"
 // is applied, equal to "from" is still missing, and anything else is a
 // conflict that stops for GM review. The rules are in docs/rules-sources.md
 // (retry safety).
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {readProgress,updateProgress,ensureHitStore} from "./hit-store.mjs";
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
@@ -55,6 +56,8 @@ export function recordedMissing(saved,marker,label,record=null) {
   if(record&&missing.length<Object.keys(marker.to).filter(field=>marker.from[field]!==marker.to[field]).length)throw unconfirmedChange(label);
   return missing;
 }
+// How a stop ends: a queued hit stays pending; a direct command keeps nothing to retry.
+export const stopText=queued=>queued?"The hit stays pending for GM review.":"Nothing is pending for a retry: check the vehicle, then apply the damage again if needed.";
 export const unconfirmedChange=label=>new Error(`${label} already shows this hit's damage, but its write was never confirmed, so it may be this hit's or another write's; nothing more was applied. Check it, then restore the value before the hit and advance again, or discard the hit. The hit stays pending for GM review.`);
 // Structural equality: arrays in order, objects whatever their key order.
 export const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
@@ -82,7 +85,7 @@ export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Obj
 export const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
 const malformedRecord=actor=>new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 function records(state,actor) {
-  const all=state.hitProgress;
+  const all=readProgress();
   if(all!==undefined&&!plain(all))throw malformedRecord(actor);
   return all??{};
 }
@@ -94,27 +97,36 @@ const STATUSES=["planned","written"];
 // confirmed. Flag markers are never read (see holdLegacyHit).
 export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   // The hit's steps record is checked too, before any effect.
-  stepsOf(state,actor,key);
+  stepsOf(state,actor,key);hitRecordIds(state,actor,key);
   const raw=records(state,actor)[recordId(actor,key,part)];
   if(raw===undefined)return null;
   if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
   const marker=raw.marker,written=raw.status==="written";
   for(const [field,check] of Object.entries(fields))if(!check(marker[field]))throw malformedRecord(actor);
   if(!consistent(marker))throw malformedRecord(actor);
-  return {...marker,written};
+  // migrated: saved by the version before item issue marks (migrateHitStore).
+  return {...marker,written,migrated:raw.migrated===true};
 }
 
+// This hit's record ids; one naming a part this version never writes is malformed.
+const PARTS=["armor","steps","conflict","target","tire","light"];
+function hitRecordIds(state,actor,key) {
+  const prefix=recordId(actor,key,""),ids=Object.keys(records(state,actor)).filter(id=>id.startsWith(prefix));
+  if(ids.some(id=>{const part=id.slice(prefix.length);return !PARTS.includes(part)&&!/^guard:[A-Za-z0-9]+$/.test(part);}))throw malformedRecord(actor);
+  return ids;
+}
 // Saves one record change and confirms it in the saved encounter.
 async function saveRecord(state,actor,id,value,what) {
   // Stamped per save, so another client's equal record is never read back as ours.
   if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
-  const all=records(state,actor);
-  if(value===undefined)delete all[id];else all[id]=value;
-  state.hitProgress=all;
+  records(state,actor);
+  // Only for this encounter's queue head, checked against the saved encounter,
+  // so a stale resolution never writes over a hit another client settled.
+  const now=readEncounter(),key=id.split("|")[1];
+  if(now.id!==state.id||!now.pending?.length||pendingHitKey(now)!==key)throw new Error(`${actor.name}: hit ${key} is no longer this encounter's queue head; nothing was saved or applied.`);
   let error=null;
-  // A save refused before writing (a stale snapshot) is never taken as ours.
-  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
-  if(!sameValue(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;});}catch(caught){error=caught;}
+  if(!sameValue(readProgress()?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Saves a marker as planned before its write; refused while another hit on the
 // actor is unconfirmed. If `unchanged` fails (or throws its own refusal) after
@@ -159,14 +171,16 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     // Each hold has its own note id.
     const id=recordId(actor,key,"conflict"),hold=foundry.utils.randomID();
     try {
+      // Only while this hit is still this encounter's queue head. The hold
+      // record holds the hit; a note lost after it is saved again on retry.
+      const head=readEncounter();
+      if(head.id!==state.id||!head.pending?.length||pendingHitKey(head)!==key)throw new Error("the hit is no longer the queue head");
+      await saveRecord(state,actor,id,{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}},"hold");
       await mutateEncounter(draft=>{
-        // Only while this hit is still this encounter's queue head.
         if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
         draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
         noteForGM(draft,`conflict:${key}:${hold}`,text,key);
-        draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}}};
-      });
-      if(!readEncounter().hitProgress?.[id])throw new Error("the hold did not read back");
+      }).catch(()=>{});
       error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}), so the hit is held for the GM.`;
       // The hold's own note is the hit's one note.
       error.held=true;
@@ -190,13 +204,13 @@ export async function holdConflictedHit(state,actor,key) {
     await saveNoteForGM(state,noteId,text,key);
     throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
   }
-  const all=records(state,actor),prefix=`${actor.uuid}|${key}|`;
-  for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];
-  // The acknowledgment is consumed in the same save, so it never releases a later hold.
-  state.hitProgress=all;state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);
+  const prefix=`${actor.uuid}|${key}|`;
+  // The records go first; the acknowledgment is then consumed, and one left
+  // by a failed save names this hold's own note, so it never releases a later one.
   let error=null;
-  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
-  if(Object.keys(readEncounter().hitProgress??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;});}catch(caught){error=caught;}
+  if(!error){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
+  if(Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
 export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);
@@ -244,7 +258,7 @@ function legacyHit(state,key,part) {
 // waits for the GM to discard it, never settling unapplied.
 export const legacyHeld=(state,key,hit)=>legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor");
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(!legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor")||Object.keys(records(state,actor)).some(id=>id.startsWith(`${actor.uuid}|${key}|`)))return;
+  if(!legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor")||hitRecordIds(state,actor,key).length)return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
   // (one dropped by a partial write is saved again).
@@ -290,6 +304,11 @@ export async function runHitStep(state,actor,key,step,run,untouched=()=>false) {
   await writeSteps(state,actor,key,[...stepsOf(state,actor,key),`done:${step}`],`${step} done`);
   return {status:"ran",value};
 }
+// Marks a step started (an item write issued) or done, once.
+export async function markStep(state,actor,key,step,mark) {
+  const steps=stepsOf(state,actor,key);
+  if(!steps.includes(`${mark}:${step}`))await writeSteps(state,actor,key,[...steps,`${mark}:${step}`],`${step} ${mark==="start"?"issued":"done"}`);
+}
 // Whether this hit's step is marked (start, or done).
 export const stepIssued=(state,actor,key,step,mark="start")=>stepsOf(state,actor,key).includes(`${mark}:${step}`);
 export const stepNote=(status,label)=>status==="done"?`${label} already applied`:status==="unknown"?`${label} was interrupted and may or may not have applied; it is not repeated, and the GM reconciles it`:"";
@@ -300,15 +319,16 @@ const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slic
 export function settleHitProgress(state,actor,key,hit=null) {
   // Notes held for this hit (its stops, a legacy hold) leave with it.
   if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
-  const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
-  if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
+  const prefix=`${actor.uuid}|${key}|`;let all;
+  try{all=readProgress();}catch{all=null;}
+  if(all===undefined||(plain(all)&&!Object.keys(all).some(id=>id.startsWith(prefix))))return;
   let steps;
   try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
   // An injury's note keeps its recorded damage and interception dice, the
   // only record the GM has to finish it without rolling again.
   // A crew member's comes from the armor record; a queued pedestrian's is the hit's.
   // A removed target settles under a stand-in that has only its UUID, whose last part is its ID.
-  const crew=all[`${prefix}armor`]?.marker?.crew,actorId=actor.id??String(actor.uuid).split(".").at(-1),detail=step=>{
+  const crew=all?.[`${prefix}armor`]?.marker?.crew,actorId=actor.id??String(actor.uuid).split(".").at(-1),detail=step=>{
     // The earlier one-step version's injuries: every recorded person's, or the pedestrian's.
     if(step==="injuries")return Array.isArray(crew)&&crew.length?` (${crew.filter(plain).map(member=>`${game.actors?.get?.(member.id)?.name??member.id} ${injuryDetail(member)}`).join(", ")})`:hit&&isCount(hit.amount)?` (${hit.amount} damage)`:"";
     if(!step.startsWith("injury:"))return "";
@@ -316,7 +336,48 @@ export function settleHitProgress(state,actor,key,hit=null) {
     return entry?` ${injuryDetail(entry)}`:"";
   };
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
-  for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
+}
+// After the save that settles a hit, removes every record but the saved
+// encounter's queue head's (a removal that fails is retried before the next hit).
+export async function clearSettledRecords() {
+  const now=readEncounter();
+  let head=null;
+  try{head=now.active&&now.pending?.length?pendingHitKey(now):null;}catch{return;}
+  const all=readProgress();
+  if(all===undefined||!plain(all)||Object.keys(all).every(id=>id.split("|")[1]===head))return;
+  await updateProgress(latest=>{const kept=plain(latest)?latest:{};for(const id of Object.keys(kept))if(id.split("|")[1]!==head)delete kept[id];return kept;});
+}
+// Before an advance or discard reads the encounter (primary GM): moves records
+// an earlier version kept there, and makes the GM-only store, a new one when
+// the GM discarded a hit over a malformed or missing store (hitStoreRepair,
+// saved with that discard's queue shift).
+export async function prepareHitStore() {
+  const moved=await migrateHitStore();
+  return await ensureHitStore({replace:readEncounter().hitStoreRepair===true})||moved;
+}
+// True when it wrote.
+// Moves records an earlier version kept in the encounter setting into the
+// GM-only store (primary GM), removing them from the setting only once the
+// store reads back exactly the merged records. A conflicting or malformed
+// store stops for the GM. Moved records are marked migrated: that version
+// wrote items without an issue mark.
+export async function migrateHitStore() {
+  const legacy=readEncounter().hitProgress;
+  if(legacy===undefined)return false;
+  const current=readProgress();
+  if(!plain(legacy)||(current!==undefined&&!plain(current))||Object.keys(legacy).some(id=>current?.[id]!==undefined&&!sameValue(current[id],{...legacy[id],migrated:true})))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage (malformed, or conflicting with records already there); nothing was applied. The hit stays pending for GM review.");
+  const merged={...current,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,{...entry,migrated:true}]))};
+  await ensureHitStore();
+  try{await updateProgress(()=>merged);}catch{}
+  if(!sameValue(readProgress(),merged))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage; they stay there, and nothing was applied. The hit stays pending for GM review.");
+  await mutateEncounter(draft=>{delete draft.hitProgress;});
+  return true;
+}
+// Withdraws a step's start mark after the check that follows its save failed,
+// so the retry never takes a change made meanwhile as this hit's. If that
+// fails, the hit is held for the GM.
+export async function withdrawStart(state,actor,key,step,error) {
+  await withdrawOrHold(state,actor,key,()=>writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} withdrawn`),`${step} mark`,error);
 }
 // An injury's recorded damage and interception dice, for a GM note.
 export const injuryDetail=({received,kit=null,vest=null})=>`(${received} damage${kit!=null?`, kit die ${kit}`:""}${vest!=null?`, vest die ${vest}`:""})`;
@@ -327,7 +388,7 @@ export function noteForGM(state,id,text,hit=null) {
   if(!notes.some(note=>note?.id===id))notes.push({id,text,...(hit?{hit}:{})});
 }
 // Saves a note at once, confirmed by read-back.
-async function saveNoteForGM(state,id,text,hit=null) {
+export async function saveNoteForGM(state,id,text,hit=null) {
   noteForGM(state,id,text,hit);
   let error=null;
   try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}

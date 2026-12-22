@@ -1949,8 +1949,9 @@ are made retry-safe; this is bookkeeping, not a rule. Each pending hit gets a ke
 encounter id and the count of hits resolved so far, which is saved with the
 queue shift.
 
-Every keyed component hit (a light, tire, wheelguard, turret or armor hit): before the damage write, the hit saves a progress record in the
-GM-controlled encounter state (`hitProgress`, never owner-editable flags),
+Every keyed component hit (a light, tire, wheelguard, turret or armor hit): before the damage write, the hit saves a progress record in
+GM-only storage (a flag on a hidden journal entry with no player ownership,
+never the player-readable encounter setting or owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the armor and fire write it becomes "written". Any other status is malformed. Each save carries its own attempt
 id, so another client's record never reads back as this one's. It stores the
@@ -1963,7 +1964,12 @@ and the fire effect with its modifier, expiry and hit key; steps need a written
 record. The facing and open-door eligibility come from the queued hit, never the
 recorded inputs, and every face value must be a count that only falls. The first
 attempt and every retry run one step sequence: armor and fire, items, injuries,
-dependents, airfoils, handling, then the damage hazard. Item damage keeps the turret-weapon rule it had before these records,
+dependents, airfoils, handling, then the damage hazard. A written hit's steps must follow that
+order, each done before the next starts, and a record for any other part of
+the hit is malformed. The item write is issued by its own saved mark, so a
+retry before it is sent still needs every item at its value before the hit;
+a rocket-pod setting changed since the hit stops for the GM. Airfoil damage is
+done only once it reads back. Item damage keeps the turret-weapon rule it had before these records,
 now for every keyed hit: each damaged item's from/to values (DP, and rockets
 for a pod) follow from the written record. They are checked after the armor
 write, whose hooks may change an item, and read back after the item write. The
@@ -2051,7 +2057,8 @@ stops for the GM to discard it; so does a failed participant or target lookup
 the hold cannot be saved, the retry stops wherever the refused change is found
 saved. A steps record without the hit's armor record (even an empty one) is
 malformed, so damage that may be applied is never computed again. A written record is recomputed from its own inputs, not the
-vehicle. A malformed record, or one whose after values
+vehicle. A fire effect saved without its armor holds the hit rather than
+being withdrawn with a stale plan. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, a tire loss's hazards and crash, injuries) are marked started, then done; a retry runs
@@ -2063,7 +2070,7 @@ protection the hit was computed with (gear, and health, body armor and worn
 armor DP each). Each person's injury (a crew member's
 or a queued pedestrian's) is its own step. It goes only to a person still
 aboard, checked once its start saves; otherwise it is not applied, and the
-GM's note is saved in the write that marks the step done. It is done only when
+GM's note is saved to the encounter (read back) before the step is marked done. It is done only when
 the health, body armor, medical record, any incapacitated pedestrian's prone,
 pace and standing fields, and then the worn armor read back, against copies
 taken before the write (compared by content, whatever the key order); the
@@ -2081,6 +2088,21 @@ takes a settled hit out of its queue stores a reconciliation note for each step
 left uncertain; every phase-advance report repeats it until the GM acknowledges
 it (an Acknowledge button on a record sheet). Notes block play only as holds;
 ending reports them, and they carry into the next encounter.
+
+The records hold crew health, gear and item values, so players never receive
+them; the primary GM, who resolves every queued hit, alone reads and writes
+them. The queue stays in the encounter setting, which names the store's journal
+entry (made once an advance is allowed); a named store that is gone or no longer
+GM-only stops the hit until the GM restores it or discards the hit, which
+replaces the store (retried before the next hit if that fails). A record is
+saved only while its hit is the saved encounter's queue head. A settled hit's
+records are removed after the save that takes it out of the queue, and any left
+by a failed removal go before the next hit runs (only the queue head has
+records). Records an earlier version kept in the encounter setting move to the
+store on the primary GM's load, or before the next advance or discard, and leave
+the setting only once the store reads back exactly the merged records. That
+version wrote items without an issue mark, so a moved written record's item
+write counts as issued, or as done once a later step started.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
