@@ -951,15 +951,22 @@ const ack=id=>execute({action:"acknowledgeReconciliation",payload:{id}},gm);
 test("a part-applied armor hit queued before the upgrade is held until the GM acknowledges its note, then applies once",async()=>{
   const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
   b.system.armor.front.value=17;// the earlier version's armor write saved, then its control check failed
+  // Acknowledging a stop note left by a store or lookup failure releases nothing.
+  const make=JournalEntry.create;JournalEntry.create=async()=>{throw new Error("no journal");};
+  await assert.rejects(command("next"),/no journal/);JournalEntry.create=make;await ack(`stop:${key}`);
   await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);
   assert.equal(b.system.armor.front.value,17,"nothing applied while held");assert.equal(saved.pending.length,1);
-  assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`),"the GM gets the stop note");
+  assert.ok(saved.reconcile.some(note=>note.id===`upgrade:${key}`),"the GM gets the hold's note");
   assert.ok(!JSON.stringify(saved.reconcile).includes("Target car"),"the shared note names no target");
   // Acknowledging every note at once releases nothing.
   await ack(undefined);
   await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.armor.front.value,17);
+  // Acknowledging a stop note left by a store or lookup failure releases nothing.
+  {const find=globalThis.fromUuid;globalThis.fromUuid=async()=>{globalThis.fromUuid=find;throw new Error("lookup failed");};}
+  await assert.rejects(command("next"),/lookup failed/);await ack(`stop:${key}`);
+  await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.armor.front.value,17);
   b.system.armor.front.value=20;// the GM undid the part already applied
-  await ack(`stop:${key}`);assert.equal(saved.upgradeRelease,key,"the acknowledgment is kept");
+  await ack(`upgrade:${key}`);assert.equal(saved.upgradeRelease,key,"the acknowledgment is kept");
   await command("next");
   assert.equal(b.system.armor.front.value,17,"applied in full, once");assert.equal(saved.pending.length,0);
   assert.equal(saved.hitRecords,true,"later hits are recorded");assert.equal(saved.upgradeRelease,undefined);
@@ -976,7 +983,7 @@ test("a part-applied turret hit queued before the upgrade is held, whatever its 
 });
 test("an acknowledgment given before the advance is honoured, and an upgraded encounter with no queued hit holds nothing",async()=>{
   const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
-  await assert.rejects(command("next"),/queued before an upgrade/);await ack(`stop:${key}`);
+  await assert.rejects(command("next"),/queued before an upgrade/);await ack(`upgrade:${key}`);
   resetGameplay();
   // The same acknowledgment kept in the encounter, read by a fresh session.
   const run=await setup();queue(frontHit(run.b,3));delete saved.hitRecords;saved.upgradeRelease=`${saved.id}:0`;
@@ -984,4 +991,15 @@ test("an acknowledgment given before the advance is honoured, and an upgraded en
   resetGameplay();const empty=await setup();delete saved.hitRecords;
   await command("next");assert.equal(saved.hitRecords,true,"no head could be part-applied");
   queue(frontHit(empty.b,3));await command("next");assert.equal(empty.b.system.armor.front.value,17);
+});
+test("a stop whose reason could not replace the stored one is not shown with the earlier reason",async()=>{
+  const {b}=await setup();queue(frontHit(b,25));
+  let restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const note=()=>saved.reconcile.find(entry=>entry.id===`stop:${saved.id}:0`);
+  assert.equal(note().stored,true);
+  const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{if(Object.keys(data).some(path=>path.endsWith(".stops")))throw new Error("store write lost");return update(data);};
+  restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
 });

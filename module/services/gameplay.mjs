@@ -1341,9 +1341,10 @@ async function acknowledgeReconciliation(user,payload={}) {
   // A hold is released by this recorded acknowledgment, never by a missing note.
   const held=notes.filter(note=>!state.reconcile.includes(note)&&/^legacy:/.test(note?.id??"")).map(note=>note.id);
   if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
-  // Acknowledging the upgrade head's own stop note releases its hold.
+  // Acknowledging the upgrade head's own hold note (not a stop note, nor every
+  // note at once) releases its hold.
   let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
-  if(state.active&&state.hitRecords!==true&&head&&payload.id===`stop:${head}`)state.upgradeRelease=head;
+  if(state.active&&state.hitRecords!==true&&head&&payload.id===`upgrade:${head}`)state.upgradeRelease=head;
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1364,7 +1365,11 @@ const stopNote=async(key,name,error)=>{
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
     if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
-    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    // The upgrade hold has its own note, released only by acknowledging it.
+    const id=`${error.upgradeHold?"upgrade":"stop"}:${key}`;
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`&&note?.id!==`upgrade:${key}`);noteForGM(draft,id,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    // Whether the reason shown with it on the GM's sheet is this stop's.
+    draft.reconcile.at(-1).stored=stored;
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
 // The steps a queued hit on this target can take, each given its token when
@@ -1419,7 +1424,7 @@ async function advancePhase(user,payload) {
       target=await fromUuid(hit.actorUuid);
       // The upgrade head waits until the GM acknowledges its own stop note
       // (having undone any part already applied); it then applies in full.
-      if(key===upgradeHead&&state.upgradeRelease!==key)throw new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`);
+      if(key===upgradeHead&&state.upgradeRelease!==key)throw Object.assign(new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`),{upgradeHold:true});
       // A gone target with a record, a hold or a started mark waits for the GM.
       if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
