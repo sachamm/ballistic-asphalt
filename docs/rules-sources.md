@@ -2020,8 +2020,11 @@ the passenger's share, protection and interception dice recorded before it
 saved one without that protection is malformed); a hit that had begun on a
 sidecar since removed stops for the GM instead of dropping what is left; the
 passenger's injury and the damage hazard are steps of their own. A trike hit
-on its exposed-wheel side keeps its location roll, so a retry goes the same
-way. A cycle hit is not
+on its exposed-wheel side keeps its location roll and the route it chose (the
+wheel at its corner, or the body), so a retry goes the same way; a recorded
+wheel that is gone stops for the GM. A passenger whose protection changed
+after a cancelled sidecar write stops the hit with none of the sidecar hit
+applied, and the GM applies every effect of it by hand. A cycle hit is not
 yet split into steps: a queued one marks its start, and a retry after that
 stops for the GM. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose

@@ -902,7 +902,7 @@ test("a sidecar step cancelled before it saved still checks its passenger's reco
   const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
   await assert.rejects(command("next"),/cancelled before it saved/);restore();
   q.items.at(-1).system.durability.value=1;
-  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
+  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing of the sidecar hit was applied\. Apply its sidecar armor, fire and item damage, this injury and any damage hazard by hand/);
   assert.equal(q.system.health.value,3);
 });
 
@@ -1196,4 +1196,30 @@ test("a queued passenger injury whose recorded protection is missing makes the r
   delete Object.values(records())[0].results.sidecar.injury.protection;
   await assert.rejects(command("next"),/progress record for Target car is malformed/);
   assert.equal(q.system.health.value,health);
+});
+// Each die shows face (2d6: 12 hits the exposed wheel, 2 the body).
+const fixDice=face=>{globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(face,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};};
+for(const [first,second,route] of [[6,1,"wheel"],[1,6,"body"]])test(`a trike hit interrupted on its ${route} route keeps that route when the retry would roll the other`,async()=>{
+  const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.design={...b.system.design,body:"trikeMedium",wheels:3};
+  b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+  await command("start");queue({actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  fixDice(first);const restore=fault(b,control);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const after=JSON.stringify([b.system.tires[0].value,b.system.armor.front.value]);
+  assert.deepEqual(Object.values(records())[0].results.trikeWheel,{roll:first*2,wheel:route==="wheel",corner:route==="wheel"?"front":null});
+  fixDice(second);await command("next");
+  assert.equal(JSON.stringify([b.system.tires[0].value,b.system.armor.front.value]),after,"the same route, applied once");
+  assert.equal(saved.pending.length,0);
+});
+test("a trike hit whose recorded wheel is gone stops for the GM instead of striking the body",async()=>{
+  const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.design={...b.system.design,body:"trikeMedium",wheels:3};
+  b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+  await command("start");queue({actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  fixDice(6);const restore=fault(b,control);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const armor=b.system.armor.front.value;b.system.tires=b.system.tires.slice(1);
+  await assert.rejects(command("next"),/the front wheel this hit struck is gone; nothing more was applied/);
+  assert.equal(b.system.armor.front.value,armor,"the body is not struck instead");assert.equal(saved.pending.length,1);
 });

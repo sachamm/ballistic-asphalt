@@ -1059,17 +1059,23 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
       if (hitSide === wheelSide) {
-        // A queued hit keeps its location roll in the GM-only record, so a retry
-        // goes the same way (the wheel or the body).
+        // A queued hit keeps its location roll and the route it chose (the
+        // wheel at a corner, or the body) in the GM-only record, so a retry goes
+        // the same way; a recorded wheel that is gone stops for the GM.
         const kept = stepResult(progress, "trikeWheel");
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-        const total = kept?.roll ?? (await roll("2d6")).total;
-        if (progress && kept === undefined) await keepResult(progress, "trikeWheel", {roll: total});
-        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
-        const idx = actor.system.tires.findIndex(t => t.corner === check.tireCorner);
-        if (check.wheelHit && idx >= 0) {
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && (kept.wheel ? isText(kept.corner) : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        let route = kept;
+        if (!route) {
+          const total = (await roll("2d6")).total, check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
+          const wheel = check.wheelHit && actor.system.tires.some(t => t.corner === check.tireCorner);
+          route = {roll: total, wheel, corner: wheel ? check.tireCorner : null};
+          if (progress) await keepResult(progress, "trikeWheel", route);
+        }
+        if (route.wheel) {
+          const idx = actor.system.tires.findIndex(t => t.corner === route.corner);
+          if (idx < 0) throw new Error(`${actor.name}: the ${route.corner} wheel this hit struck is gone; nothing more was applied. Apply the rest by hand, then discard the hit.`);
           const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state, progress);
-          return `${actor.name} trike (${wheelSide} 2d6=${total}): exposed ${wheelSide} wheel hit; ${report}`;
+          return `${actor.name} trike (${wheelSide} 2d6=${route.roll}): exposed ${wheelSide} wheel hit; ${report}`;
         }
       }
     }
