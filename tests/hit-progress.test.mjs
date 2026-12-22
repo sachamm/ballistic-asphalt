@@ -1060,7 +1060,7 @@ test("an outstanding injury whose protection changed stops",async()=>{
   const restore=fault(p,update=>"system.health.value" in update);
   await assert.rejects(command("next"),/socket lost/);restore();
   const health=p.system.health.value;p.system.bodyArmor.value+=3;
-  await assert.rejects(command("next"),/protection of .*, whom this hit injures \(5 damage\), changed since it struck; nothing more was applied/);
+  await assert.rejects(command("next"),/protection of .*, whom this hit injures \(5 damage\), changed since it struck[^;]*; nothing more was applied/);
   assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
 });
 test("an upgrade hold whose detail was not stored still warns and releases",async()=>{
@@ -1095,4 +1095,31 @@ test("a light retry with its plan saved writes no redundant store update (an emp
   const restore=fault(b,update=>Array.isArray(update.items),"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();
   const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{const before=JSON.stringify(entry.flags);const result=await update(data);return JSON.stringify(entry.flags)===before?undefined:result;};
   await command("next");assert.equal(saved.pending.length,0);
+});
+test("an empty queue with a grenade bursting at the upgrade's first phase end waits on a release note",async()=>{
+  const p=driver("Grenadier"),a=vehicle("Car A",driver("A driver"));p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p,a);token(p,0,0,0);token(a,0,320,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});const item=p.items.at(-1);await command("start");
+  await command("throwGrenade",p,{itemId:item.id,x:0,y:4});Object.assign(saved.grenades[0],{landsAt:0,detonatesAt:0});
+  // The earlier version's armor write saved, then it threw before the queue save.
+  delete saved.hitRecords;const armor=JSON.stringify(a.system.armor);
+  await assert.rejects(command("next"),/grenade bursting at this phase end was saved before an upgrade/);
+  const note=saved.reconcile.find(entry=>entry.id===`upgrade:${saved.id}:grenades`);
+  assert.equal(note.upgrade,true);assert.equal(saved.hitRecords,undefined,"not marked until released");assert.equal(saved.grenades.length,1);assert.equal(JSON.stringify(a.system.armor),armor);
+  await ack(note.id);await command("next").catch(()=>{});
+  assert.equal(saved.grenades.length,0,"released, it resolves");assert.equal(saved.hitRecords,true);
+});
+test("a retry after an injury saved and its control check failed skips the marked injury",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,21));
+  const restore=fault(b,control);await assert.rejects(command("next"),/socket lost/);restore();
+  assert.equal(p.system.health.value,2,"the injury applied");
+  await command("next");assert.equal(p.system.health.value,2,"not applied again");assert.equal(saved.pending.length,0);
+});
+for(const [path,arrange] of [
+  ["store creation",()=>{JournalEntry.create=async()=>{game.users.activeGM=owner;throw new Error("Test gun store");};}],
+  ["participant lookup",b=>{const find=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===b.uuid){game.users.activeGM=owner;throw new Error("Test gun lookup");}return find(uuid);};}],
+  ["queue shift",()=>{const set=game.settings.set;game.settings.set=async(scope,key,value)=>{if(value?.resolvedHits===1){game.users.activeGM=owner;throw new Error("Test gun shift");}return set(scope,key,value);};}]
+])test(`a GM handoff during the ${path} publishes only that the hit stopped`,async()=>{
+  const {b}=await setup();queue(frontHit(b,3));arrange(b);
+  const error=await command("next").then(()=>null,caught=>caught);
+  assert.match(String(error?.publicMessage),/active GM changed/);assert.doesNotMatch(String(error?.publicMessage),/Test gun/);
 });

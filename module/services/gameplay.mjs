@@ -71,7 +71,7 @@ import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProg
 import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
-import {grenadeFlightCounters} from "../rules/grenades.mjs";
+import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
@@ -1353,7 +1353,8 @@ async function acknowledgeReconciliation(user,payload={}) {
   if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
   // Acknowledging the upgrade head's own hold note (not a stop note, nor every
   // note at once) releases its hold.
-  let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
+  // With no queue, a grenade hold (see advancePhase) is released.
+  let head=null;try{head=state.pending?.length?pendingHitKey(state):`${state.id}:grenades`;}catch{}
   if(state.active&&state.hitRecords!==true&&head&&payload.id===`upgrade:${head}`)state.upgradeRelease=head;
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
@@ -1365,9 +1366,10 @@ async function acknowledgeReconciliation(user,payload={}) {
 // equipment) goes to the GM-only store and the GM's notice.
 // stored: whether the reason reached the GM-only store; without one (missing
 // or never made) it is only in the GM's error notice.
+const handoffMessage=key=>`Hit ${key} stopped: the encounter or its active GM changed. The active GM refreshes and advances again.`;
 const stopPublicMessage=(key,stored=true)=>`Hit ${key} stopped; the GM has the reason (${stored?"the GM-only hit store, shown on the record sheet":"in the GM's error notice; the hit store could not hold it"}). Fix the cause and advance again, or discard the hit.`;
 const stopNote=async(key,name,error)=>{
-  if(!primaryGM())return;
+  if(!primaryGM()){error.publicMessage??=handoffMessage(key);return;}
   const stored=await saveStopDetail(key,`${name}: ${error.message}`);
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
@@ -1406,7 +1408,15 @@ async function advancePhase(user,payload) {
   // for the GM (upgradeHead). With no head, nothing can be, and hits queued
   // from here on are recorded (the mark saves with the phase end).
   const upgradeHead=state.hitRecords===true||!state.pending.length?null:pendingHitKey(state);
-  if(state.hitRecords!==true&&!upgradeHead)state.hitRecords=true;
+  // So may a grenade bursting at this phase end with the queue empty (its hits
+  // applied before the first queue save): the phase end waits on its note.
+  const grenadeHold=state.hitRecords!==true&&!upgradeHead&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}})?`${state.id}:grenades`:null;
+  if(grenadeHold&&state.upgradeRelease!==grenadeHold){
+    const id=`upgrade:${grenadeHold}`;
+    if(!(state.reconcile??[]).some(note=>note?.id===id)){noteForGM(state,id,"A grenade bursting at this phase end was saved before an upgrade and may be partly applied: undo any part already applied, then release it to resolve in full.");state.reconcile.at(-1).upgrade=true;await saveEncounter(state);}
+    throw Object.assign(new Error("A grenade bursting at this phase end was saved before an upgrade and may be partly applied; undo any part already applied, then release its note."),{publicMessage:"This phase end waits on a GM note (a grenade saved before an upgrade)."});
+  }
+  if(state.hitRecords!==true&&!upgradeHead)settleUpgrade(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   // What those resolved (a grenade's landing and detonation, the hits they
@@ -1452,7 +1462,7 @@ async function advancePhase(user,payload) {
     } catch(error) {
       // A stop leaves its note (stopNote). An entry-guard failure, or a GM no
       // longer the active one, leaves the queue to the active GM: no note.
-      if(error.guard||!primaryGM()){error.publicMessage??=`Hit ${key} stopped: the encounter or its active GM changed. The active GM refreshes and advances again.`;throw error;}
+      if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
       if(!error.held)await stopNote(key,target?.name??"A removed actor",error);
       // Public chat never gets a queued hit's own error text.
       error.publicMessage??=stopPublicMessage(key);
