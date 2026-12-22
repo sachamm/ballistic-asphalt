@@ -153,7 +153,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
         if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
       }
       if(!recorded.written)await markWritten(state,actor,key,part);
-      await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};
+      await refreshHandlingEquipment(actor,()=>assertResolver(state,actor,key));return {amount:recorded.amount,summary:recorded.summary};
     }
   }
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
@@ -182,7 +182,7 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   const saved=actor.items.get(guard.id),unconfirmed=unconfirmedRecord(guardArmor(saved),marker);
   if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}). ${stopText(Boolean(key))}`);
   if(key)await markWritten(state,actor,key,`guard:${guard.id}`);
-  await refreshHandlingEquipment(actor);
+  await refreshHandlingEquipment(actor,key?()=>assertResolver(state,actor,key):undefined);
   return {amount:result.remaining,summary};
 }
 

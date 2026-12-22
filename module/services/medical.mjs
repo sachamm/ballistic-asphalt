@@ -17,7 +17,8 @@ const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,guard=()=>{}}={}) {
+  // guard: a keyed hit's resolver check, run just before each write below.
   finite(amount,"Injury",{min:0,integer:true});
   // The worn armor as the injury first reads it, before any await: any change
   // to it (which item, or its durability) before its own write leaves the
@@ -29,7 +30,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     const die=finite(tripodShieldInterceptionDie??(await new Roll("1d6").evaluate()).total,"Tripod gunshield interception die",{min:1,max:6,integer:true});
     const intercepted=tripodShieldInterception({amount,shieldDP:shield.system.tripodShield.value,die,vehicleEffect});
     if(intercepted.intercepted) {
-      if(intercepted.shieldDamage)await shield.update({"system.tripodShield.value":intercepted.remainingShieldDP});
+      if(intercepted.shieldDamage)await (guard(),shield).update({"system.tripodShield.value":intercepted.remainingShieldDP});
       amount=intercepted.overflow;
       shieldReport=`tripod gunshield 1d6 ${die}, ${intercepted.shieldDamage} shield damage (${intercepted.remainingShieldDP} DP left), ${amount} overflow`;
     } else {
@@ -39,13 +40,13 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const kit=!bypassArmor&&weaponHit&&amount>0?wornPortableKit(person):null;
   if(kit) {
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die===1?Math.min(kit.system.durability.value,amount):0;
-    if(absorbed)await kit.update({"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
+    if(absorbed)await (guard(),kit).update({"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
     kitReport=`portable kit 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;
   if(vest) {
     const die=finite(vestInterceptionDie??(await new Roll("1d6").evaluate()).total,"Vest interception die",{min:1,max:6,integer:true}),absorbed=personalInterception({amount,vestDP:vest.system.durability.value,vestDie:die}).vest;
-    if(absorbed)await vest.update({"system.durability.value":vest.system.durability.value-absorbed});amount-=absorbed;
+    if(absorbed)await (guard(),vest).update({"system.durability.value":vest.system.durability.value-absorbed});amount-=absorbed;
     vestReport=`armored vest 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   if(suit&&amount>0&&(environmentalFire||vehicleFire)) {
@@ -53,7 +54,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(stamp&&previous.last===stamp){amount=0;suitReport="fire suit exposure already counted this turn";}
     else {
       const exposure=fireSuitExposure(previous.turns??0);amount=exposure.damage;
-      await suit.update({"system.thermalExposure":replace({turns:exposure.turns,last:stamp})});suitReport=`fire suit exposure ${exposure.turns} turns, ${amount} injury`;
+      await (guard(),suit).update({"system.thermalExposure":replace({turns:exposure.turns,last:stamp})});suitReport=`fire suit exposure ${exposure.turns} turns, ${amount} injury`;
     }
   } else if(suit&&flamethrower){amount=Math.floor(amount/2);suitReport=`fire suit halves flame injury to ${amount}`;}
   const protectionRoll=!bypassArmor&&vehicleFire&&person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0?(await new Roll("1d6").evaluate()).total:null;
@@ -78,12 +79,12 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   // leaves the injury uncertain rather than damaging another item.
   const worn=person.items.get(wornId),sameWorn=()=>person.system.wornArmor===wornId&&(person.items.get(wornId)?.system.kind==="personalArmor")===wornBefore&&(!wornBefore||person.items.get(wornId).system.durability.value===wornDP);
   if(!sameWorn())throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
-  try{await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});}catch(error){if(!saved())throw error;}
+  try{await (guard(),person).update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});}catch(error){if(!saved())throw error;}
   if(!saved())throw new Error(`${person.name}: the injury was not saved.`);
   if(!sameWorn())throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
   if(wornBefore) {
     const wornSaved=()=>person.system.wornArmor===wornId&&person.items.get(wornId)?.system.durability.value===result.armor;
-    try{await worn.update({"system.durability.value":result.armor});}catch(error){if(!wornSaved())throw error;}
+    try{await (guard(),worn).update({"system.durability.value":result.armor});}catch(error){if(!wornSaved())throw error;}
     if(person.system.wornArmor!==wornId||person.items.get(wornId)?.system.kind!=="personalArmor")throw new Error(`${person.name}: the injury was not saved (worn armor changed during the write).`);
     if(!wornSaved()||!saved())throw new Error(`${person.name}: the injury was not saved (worn armor).`);
   }

@@ -921,6 +921,9 @@ test("a record another client saved equal to ours after our write failed is not 
   });
   await assert.rejects(command("next"),/the progress of this hit \(planned damage\) was not saved/);
   assert.equal(b.system.armor.top.value,20);
+  // The record saved changed is held, never resumed as written.
+  await assert.rejects(command("next"),/saved changed by another write/);
+  assert.equal(b.system.armor.top.value,20);assert.equal(saved.pending.length,1);
 });
 
 test("the GM discards a queue head held by a malformed record; the queue goes on and nothing of it is applied",async()=>{
@@ -2846,4 +2849,93 @@ test("a crew member's protection changed partway through a three-person hit hold
   const texts=saved.reconcile.map(note=>note.text).join("\n");
   assert.match(texts,/Gunner's injury from hit \S+ \(\d+ damage[^)]*\) was not applied/);assert.match(texts,/Passenger's injury from hit \S+ \(\d+ damage[^)]*\) was not applied/);
   assert.doesNotMatch(texts,/Driver's injury/,texts);
+});
+
+// #177 agent-review 7932925071.
+const spoiler=async b=>{await b.createEmbeddedDocuments("Item",[{name:"Spoiler",type:"equipment",system:{kind:"spoiler",durability:{value:4,max:4},impactDamage:0}}]);return b.items.at(-1);};
+
+test("records moved from the encounter are kept there when a hook edits the store payload in place",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b);
+  b.system.armor.top.value=17;hp.v=undefined;saved.hitProgress={[id]:{...entry,status:"written"}};
+  // The hook removes the moved record (marked migrated: the store write) from the payload it was handed.
+  const restore=hookSaves(async(value,write)=>{if(value?.hitProgress?.[id]?.migrated===true)delete value.hitProgress[id];return write(value);});
+  await assert.rejects(command("next"),/could not be moved to GM-only storage/);restore();
+  assert.ok(saved.hitProgress?.[id],"the encounter still holds the record");assert.equal(b.system.armor.top.value,17);
+});
+
+test("a record save whose payload a hook edits in place is not taken as saved",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  hookSaves(async(value,write)=>{for(const entry of entries(value))if(entry?.status==="planned")entry.status="written";return write(value);});
+  await assert.rejects(command("next"),/the progress of this hit \(planned damage\) was not saved/);
+  assert.equal(b.system.armor.top.value,20);
+  // The record saved changed is held, never resumed as written.
+  await assert.rejects(command("next"),/saved changed by another write/);
+  assert.equal(b.system.armor.top.value,20);assert.equal(saved.pending.length,1);
+});
+
+test("a GM handover between the two airfoil writes stops before the second",async()=>{
+  const {b}=await setup();const dam=await airdam(b),rear=await spoiler(b);
+  b.system.armor.front.value=0;b.system.armor.rear.value=0;b.system.crew=[];queue(frontHit(b,12));
+  const original=b.updateEmbeddedDocuments.bind(b);
+  b.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);if(updates.some(update=>update._id===dam.id))game.users.activeGM=owner;return result;};
+  try{await assert.rejects(command("next"),/Only the active GM/);}finally{game.users.activeGM=gm;}
+  assert.equal(dam.system.durability.value,0);assert.equal(rear.system.durability.value,4,"the second airfoil is not damaged");
+});
+
+test("an acknowledged hold whose clearance is cancelled silently keeps its acknowledgment",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`,hold="h1";
+  hp.v={[recordId(b,key,"conflict")]:{actor:b.uuid,key,part:"conflict",status:"written",marker:{key,hold}}};
+  saved.holdAcks=[`conflict:${key}:${hold}`];
+  // The store write is dropped without an error.
+  const restore=hookSaves(async(value,write)=>value?.hitProgress&&!Object.keys(value.hitProgress).length?undefined:write(value));
+  await assert.rejects(command("next"),/could not be cleared/);restore();
+  assert.deepEqual(saved.holdAcks,[`conflict:${key}:${hold}`]);
+  await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
+});
+
+test("records an earlier version left that cannot move stop the queue head with a note the GM discards it from",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));queue(turretHit(b));const key=`${saved.id}:0`;
+  saved.hitProgress=[];
+  await assert.rejects(command("next"),/could not be moved to GM-only storage/);
+  const note=saved.reconcile.find(note=>note.id===`stop:${key}`);assert.ok(note,JSON.stringify(saved.reconcile));assert.match(note.text,/discard the hit/);
+  await execute({action:"discardPendingHit",payload:{key:note.hit}},gm);
+  await command("next");assert.equal(saved.pending.length,0);assert.equal(b.system.armor.top.value,17);
+});
+// #177 pre-review on 081b238.
+test("a GM handover during a person's injury write stops before their worn armor is written",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"bodyArmor"});const armor=p.items.at(-1);await command("wearPersonalArmor",p,{itemId:armor.id});
+  const durability=armor.system.durability.value,update=p.update.bind(p);
+  p.update=async changes=>{const result=await update(changes);if("system.health.value" in changes)game.users.activeGM=owner;return result;};
+  await command("start");queue(frontHit(b,25));
+  try{await assert.rejects(command("next"),/Only the active GM/);}finally{game.users.activeGM=gm;}
+  assert.equal(armor.system.durability.value,durability);
+});
+
+test("records added to the encounter while they move to GM-only storage stay there",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b),other=`${b.uuid}|other:9|steps`;
+  b.system.armor.top.value=17;hp.v=undefined;saved.hitProgress={[id]:{...entry,status:"written"}};
+  const restore=hookSaves(async(value,write)=>{const result=await write(value);if(value?.hitProgress?.[id]?.migrated===true&&saved.hitProgress&&!saved.hitProgress[other])saved.hitProgress={...saved.hitProgress,[other]:{actor:b.uuid,key:"other:9",part:"steps",steps:[]}};return result;});
+  await assert.rejects(command("next"),/changed while they were moved to GM-only storage/);restore();
+  assert.ok(saved.hitProgress?.[other],"the newer record stays in the encounter");
+});
+
+test("a readiness change while the store is made stops the advance",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitStore;
+  const create=JournalEntry.create;JournalEntry.create=async(...args)=>{saved.pendingSweeps=[{id:"sweep"}];return create(...args);};
+  try{await assert.rejects(command("next"),/Resolve pending area-sweep casualty selection/);}finally{JournalEntry.create=create;}
+  assert.equal(b.system.armor.top.value,20);assert.equal(saved.pending.length,1);
+});
+
+test("a handling refresh a hook cancels keeps the hit pending",async()=>{
+  const {b}=await setup();b.system.equipmentHandling=1;queue(frontHit(b,6));
+  const original=b.update.bind(b);b.update=async changes=>"system.equipmentHandling" in changes?b:original(changes);
+  await assert.rejects(command("next"),/the handling refresh was not saved/);assert.equal(saved.pending.length,1);
+});
+
+test("a dependent equipment destruction a hook cancels keeps the hit pending",async()=>{
+  const {b}=await setup();await b.createEmbeddedDocuments("Item",[{name:"Spikes",type:"equipment",system:{kind:"bumperSpikes",mount:"front",durability:{value:1,max:1}}}]);const spikes=b.items.at(-1);
+  b.system.armor.front.value=0;b.system.crew=[];queue(frontHit(b,6));
+  const original=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async(type,updates)=>updates.some(update=>update._id===spikes.id)?[]:original(type,updates);
+  await assert.rejects(command("next"),/the dependent equipment's destruction was not saved/);assert.equal(saved.pending.length,1);
 });
