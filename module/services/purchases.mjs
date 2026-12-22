@@ -81,8 +81,10 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
   catch(error) {
     // Read back: an item made from this entry (installedFrom) and the entry itself.
-    const held=(actor.system.service?.salvaged??[]).some(entry=>entry?.inventoryId===part.inventoryId),installed=actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId),reason=error.message.replace(/\.$/,"");
-    if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry is still in the parts inventory and cannot be installed again; remove it there.":"Refresh the vehicle before play."}`;
+    // The item is found by the id saved on the entry before creation, or by its installedFrom mark.
+    const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
+    const installed=Boolean(entry?.installing&&actor.items.get(entry.installing.itemId))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
+    if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry keeps the saved attempt: install it again to finish recording it, without another roll or a second item.":"Refresh the vehicle before play."}`;
     return `${head} Installation was not completed: ${reason}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
   }
 }
@@ -303,7 +305,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const result=resolvePaidModificationInstall({stock:entry,skill,tools:used,wounded,dice,design:actor.system.design});
   // A successful attempt marks the entry installing first; only the write that lands the stock clears the mark,
   // so armor saved without its stock and log leaves the entry refused until reconciled.
-  const clearMark=async error=>{await confirmedUpdate(actor,{"system.service.armorStock":validatedStockRaw(actor).map(({installing,...item})=>item)},{unsaved:"",partial:""}).catch(()=>{error.message+=" Its installing mark could not be cleared; clear it before installing again.";});return error;};
+  const clearMark=async error=>{await confirmedUpdate(actor,{"system.service.armorStock":validatedStockRaw(actor).map(item=>{if(item?.stockId!==entry.stockId)return item;const {installing,...rest}=item;return rest;})},{unsaved:"",partial:""}).catch(()=>{error.message+=" Its installing mark could not be cleared; clear it before installing again.";});return error;};
   let marking="";
   if(result.success) {
     marking=await confirmedUpdate(actor,{"system.service.armorStock":stock.map((item,at)=>at===index?{...item,installing:true}:item)},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});

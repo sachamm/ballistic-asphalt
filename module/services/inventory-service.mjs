@@ -35,8 +35,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     // A purchased part needs its payment in the ledger; an entry an installed item came from is not installed again.
     if(stock.txId!==undefined&&actor.system.service?.ledger?.[stock.txId]?.delta!==-stock.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before installing it.");
-    if(!stock.inventoryId.startsWith("legacy-")&&installedFrom(actor,stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
-    if(stock.installing)throw new Error(INSTALLING);
+    // An entry with a saved installation resumes it; otherwise one an installed item came from is not installed again.
+    if(stock.installing!==undefined&&!savedInstallation(stock.installing))throw new Error(INSTALLING);
+    if(stock.installing===undefined&&!stock.inventoryId.startsWith("legacy-")&&installedFrom(actor,stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
@@ -61,59 +62,74 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       cost=stats.tireCost;if(fundsBalance(actor.system.service)<cost)throw new Error(`A new matching tire requires $${cost}.`);
     }
   }
-  const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
-  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
-  service.minutes+=attempt.minutes;
-  service.log.push({operation,target:stock?.name??tire.label,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt});
-  // The service record, tire changes and payment are one actor update with the
-  // keyed ledger entry. Only a new tire is paid, and it has no item effect; an
-  // unpaid installed part is still created before its stock is released.
-  const actorEffects={},itemEffects=[];
+  // A saved installation (the roll succeeded, its item may exist) resumes without rolling again.
+  const resumed=operation==="installPart"&&stock.installing!==undefined?stock.installing:null;
+  let attempt,logEntry,portableShop;
+  if(resumed){attempt={success:true,minutes:resumed.minutes};logEntry=resumed.log;portableShop=logEntry.portableShop;}
+  else {
+    const shop=await resolvePortableShop(actor,person,payload.tools,roll);portableShop=shop.portableShop;
+    attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty,tools:shop.tools,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+    logEntry={operation,target:stock?.name??tire.label,mechanicId:person.id,tools:shop.tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt};
+  }
+  // The service record, tire changes and payment are one actor update with the keyed ledger entry, built from the
+  // vehicle's service record as it is then (only this entry, this log entry and these minutes change). Only a new
+  // tire is paid, and it has no item.
+  const actorEffects={};let added=null,item=null;
   if(attempt.success) {
     if(operation==="salvageTire") {
-      service.salvaged.push({inventoryId:`${foundry.utils.randomID()}-${service.log.length}`,name:`${tire.label} (${actor.system.design.tire})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}});
+      added={inventoryId:`${foundry.utils.randomID()}-${(actor.system.service?.log??[]).length+1}`,name:`${tire.label} (${actor.system.design.tire})`,type:"component",tireSpec:tireSpec(),system:{kind:"tire",repairClass:"tire",weight:stats.tireWeight,cost:stats.tireCost,spaces:0,durability:{value:tire.value,max:tire.max}}};
       tire.value=0;tire.missing=true;
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
-    else {
-      if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
-      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;if(!stock.inventoryId.startsWith("legacy-"))data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:stock.inventoryId}};delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});itemEffects.push(()=>actor.createEmbeddedDocuments("Item",[data]));}
-      service.salvaged.splice(index,1);
-    }
+    else if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
+    else item=true;
     if(tire) {
       const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
       const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
       Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
-  // The item must exist before the stock is released: a creation a hook cancels (no error) installs nothing.
-  // The entry is marked installing first, and only the service write that releases it clears the mark: an item
-  // created in a way that can't be confirmed (another item added meanwhile, its installedFrom mark dropped) leaves
-  // the entry refused, never installable twice. Its item is the one with the installedFrom mark.
-  const legacy=Boolean(stock?.inventoryId?.startsWith("legacy-"));
-  if(itemEffects.length&&!legacy)await markInstalling(actor,stock.inventoryId,true);
-  const before=new Set(actor.items.contents.map(item=>item.id)),results=[];
-  for(const effect of itemEffects)results.push(await effect());
-  const found=!itemEffects.length||(legacy?results.every(result=>Array.isArray(result)&&result.length)&&actor.items.contents.length>before.size:installedFrom(actor,stock.inventoryId));
-  if(itemEffects.length&&!found&&!legacy&&actor.items.contents.some(item=>!before.has(item.id)))throw new Error(`${stock.name}: an item was created that can't be confirmed as this part (its installation mark is missing). The entry stays in the parts inventory, marked installing, and is refused until the GM checks the vehicle's equipment and clears or removes it.`);
-  if(itemEffects.length&&!found&&!legacy){await markInstalling(actor,stock.inventoryId,false);}
-  if(itemEffects.length&&!found)throw new Error(`${stock.name}: the installed item was not created (its creation was cancelled); nothing was installed, and the part stays in the parts inventory.`);
-  // Expected values are taken before the write, so a wrapper editing the submitted record in place changes only that.
-  const logLength=service.log.length;
-  await applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label:stock?.name??tire.label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects});
+  // A part installed as an item: the attempt and the item's id are saved on its entry first (a legacy entry gets a
+  // lasting id then), and the item is created with that id. Whether creation throws, returns nothing or a hook drops
+  // its flags, the item is found by that id, so a retry resumes the same attempt and never creates a second item.
+  if(item) {
+    const installing=resumed??{itemId:foundry.utils.randomID(16),log:logEntry,minutes:attempt.minutes};
+    if(!resumed)stock=await saveInstallation(actor,index,stock,installing);
+    if(!actor.items.get(installing.itemId)) {
+      const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.installing;
+      data._id=installing.itemId;data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:stock.inventoryId}};
+      if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
+      let failure=null;
+      try{await actor.createEmbeddedDocuments("Item",[data],{keepId:true});}catch(error){failure=error;}
+      if(!actor.items.get(installing.itemId))throw new Error(`${stock.name}: the installed item was not created (${failure?.message??"its creation was cancelled"}); nothing was installed. The part stays in the parts inventory with this successful attempt saved: install it again to finish without another roll.`);
+    }
+  }
+  const current=actor.system.service??{},log=[...(current.log??[]),logEntry],logLength=log.length;
+  let salvaged=[...(current.salvaged??[])];
+  if(attempt.success&&operation==="installPart")salvaged=salvaged.filter((entry,at)=>!(entry?.inventoryId===stock.inventoryId||(stock.inventoryId.startsWith("legacy-")&&entry?.inventoryId===undefined&&at===index)));
+  if(added)salvaged.push(added);
+  await applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label:stock?.name??tire.label,insufficient:`A new matching tire requires $${cost}.`},{"system.service.salvaged":salvaged,"system.service.log":log,"system.service.minutes":(current.minutes??0)+attempt.minutes,...actorEffects});
   // Read back even when the update resolved: an installed part whose entry is still held, or a record without this attempt, is not reported as done.
-  const saved=actor.system.service??{},held=stock&&!legacy&&attempt.success&&operation==="installPart"&&(saved.salvaged??[]).some(entry=>entry?.inventoryId===stock.inventoryId);
-  if(held||(saved.log??[]).length!==logLength)throw new Error(`${stock?.name??tire.label}: the service record was not saved${held?"; the part was installed, but its entry is still in the parts inventory and cannot be installed again, so remove it there":""}. Check the vehicle's service record before doing anything else.`);
+  const saved=actor.system.service??{},held=attempt.success&&operation==="installPart"&&!stock.inventoryId.startsWith("legacy-")&&(saved.salvaged??[]).some(entry=>entry?.inventoryId===stock.inventoryId);
+  if(held||(saved.log??[]).length!==logLength)throw new Error(`${stock?.name??tire.label}: the service record was not saved${held&&item?"; the part was installed, and its entry keeps the saved attempt: install it again to finish recording it (it is not installed twice)":""}. Check the vehicle's service record before doing anything else.`);
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
-  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
+  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}${resumed?" (resumed from its saved attempt)":""}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
 }
 
-const INSTALLING="An installation of this part may be partly saved; check the vehicle's equipment, then clear the entry's installing mark or remove the entry.";
-// Writes or clears an entry's installing mark, confirmed by reading it back; marking failure stops before any item is created.
-async function markInstalling(actor,inventoryId,installing) {
-  const salvaged=foundry.utils.deepClone(actor.system.service?.salvaged??[]).map(entry=>entry?.inventoryId===inventoryId?(installing?{...entry,installing:true}:(({installing:_,...rest})=>rest)(entry)):entry);
-  try{await actor.update({"system.service.salvaged":salvaged});}catch{}
-  const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===inventoryId);
-  if(Boolean(entry?.installing)!==installing)throw new Error(installing?"The installation could not begin (its mark was not saved), so nothing was installed.":`Nothing was installed, but the entry's installing mark could not be cleared. ${INSTALLING}`);
+const INSTALLING="This part's saved installation is unreadable; the GM checks the vehicle's equipment, then removes the entry or its installing record.";
+// A saved installation: the new item's id, the attempt's log entry and its minutes.
+const savedInstallation=value=>Boolean(value)&&typeof value==="object"&&typeof value.itemId==="string"&&/^[A-Za-z0-9]{1,32}$/.test(value.itemId)&&Boolean(value.log)&&typeof value.log==="object"&&value.log.success===true&&Number.isFinite(value.minutes)&&value.minutes>=0;
+// Saves the attempt on its entry before the item is created, read back; a legacy entry (no id) is found by its
+// position and unchanged content and given a lasting id. Returns the entry as saved.
+async function saveInstallation(actor,index,stock,installing) {
+  const legacy=stock.inventoryId.startsWith("legacy-"),current=foundry.utils.deepClone(actor.system.service?.salvaged??[]);
+  const {inventoryId:_,...content}=stock,at=legacy?index:current.findIndex(entry=>entry?.inventoryId===stock.inventoryId);
+  if(at<0||!current[at]||(legacy&&(current[at].inventoryId!==undefined||JSON.stringify(current[at])!==JSON.stringify(content))))throw new Error("The salvaged inventory entry changed during the installation; nothing was installed. Select it again.");
+  const inventoryId=legacy?`${foundry.utils.randomID()}-installed`:stock.inventoryId;
+  current[at]={...current[at],inventoryId,installing};
+  try{await actor.update({"system.service.salvaged":current});}catch{}
+  const saved=(actor.system.service?.salvaged??[]).find(entry=>entry?.inventoryId===inventoryId);
+  if(saved?.installing?.itemId!==installing.itemId)throw new Error("The installation could not begin (its saved attempt was not recorded), so nothing was installed.");
+  return foundry.utils.deepClone(saved);
 }
 // Whether an item was installed from this parts inventory entry (the mark installPart gives it).
 const installedFrom=(actor,inventoryId)=>actor.items.some(item=>item.flags?.[ID]?.installedFrom===inventoryId);
@@ -133,8 +149,8 @@ export async function transferInventory(actor,payload,user) {
   const [part]=source.salvaged.splice(index,1);
   // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
   if(part.txId!==undefined&&actor.system.service?.ledger?.[part.txId]?.delta!==-part.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
-  // An entry already installed here (installedFrom), or perhaps being installed, can't move on to be installed again.
-  if(part.installing)throw new Error(INSTALLING);
+  // An entry already installed here (installedFrom), or with an installation saved, can't move on to be installed again.
+  if(part.installing!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
   if(!part.inventoryId.startsWith("legacy-")&&installedFrom(actor,part.inventoryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
   delete part.txId;
   let key=part.inventoryId;
