@@ -76,6 +76,9 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   const entry=store();
   if(!entry)throw missing();
   const found=entry.getFlag(ID,"hits")[key];
+  // A head marked started (hitStarted, in the encounter) whose record is
+  // gone may be partly applied: a new record would hide its markers.
+  if(found===undefined&&readEncounter().hitStarted===key)throw new Error(`The record of hit ${key}, which had started, is missing from the GM-only hit store; nothing was applied. Check what the hit already applied, then discard it.`);
   if(found!==undefined) {
     if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value))throw malformed();
     // A token it was made with that is missing would hide a saved marker, so
