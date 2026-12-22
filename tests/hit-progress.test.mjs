@@ -1034,3 +1034,35 @@ test("a phase with no queued hits needs no hit store, so a refused journal creat
   await setup();JournalEntry.create=async()=>undefined;
   assert.match(await command("next"),/phase 2/);assert.equal(store(),undefined);
 });
+
+test("the first plan saved wins: a sidecar retry whose passenger left since the cancelled write stops instead of dropping the injury",async()=>{
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:0,max:0,metal:0,metalMax:0}}});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:2,travelHeading:0});
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.equal(Object.values(records())[0].results.sidecar.injury.id,q.id,"the injury is in the saved plan");
+  game.actors.splice(game.actors.indexOf(q),1);
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved; nothing more was applied/);
+  assert.equal(Object.values(records())[0].results.sidecar.injury.id,q.id,"the saved plan is kept");
+  assert.equal(saved.pending.length,1);
+});
+test("a sidecar step's dice and passenger protection are saved in one record write",async()=>{
+  await sidecarFixture();
+  // Fails the write that carries the sidecar outcome (with the protection).
+  const make=JournalEntry.create;let failed=false;
+  JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const hits=Object.values(update)[0];if(!failed&&JSON.stringify(hits?.value??hits).includes('"absorbed"')){failed=true;throw new Error("store write lost");}return original(update);};return entry;};
+  await assert.rejects(command("next"),/store write lost/);JournalEntry.create=make;
+  const results=Object.values(records())[0].results??{};
+  assert.equal(results["dice:sidecar"],undefined,"no dice saved without the protection they go with");
+  assert.equal(results.sidecar,undefined);
+});
+test("in an upgraded encounter, only the queue head present at the upgrade gets the legacy light and tire checks",async()=>{
+  const {b,lamp}=await setup({light:true});delete saved.stepHits;
+  await command("next");assert.equal(saved.legacyStepHead,null,"no head at the upgrade");
+  lamp.system.durability.value=0;queue(lightHit(b,lamp));
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:${saved.resolvedHits??0}`}}};
+  await command("next");assert.equal(saved.pending.length,0,"a hit queued after the upgrade is not held");
+  assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")));
+});

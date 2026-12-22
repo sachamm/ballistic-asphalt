@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1324,15 +1324,18 @@ function migrateHitProgress(state) {
   return true;
 }
 // An ended encounter loses its records too; only an active one takes a cutoff.
-async function migrateHitState(state) {
-  const probe=structuredClone(state),migrate=draft=>(draft.active?legacyHitCutoff(draft):false)|migrateHitProgress(draft);
+// steps: also record the queue head of an encounter from before light and
+// tire steps, on load and before a head can settle (an advance or discard),
+// so it is the head the upgrade found.
+async function migrateHitState(state,steps=false) {
+  const probe=structuredClone(state),migrate=draft=>(draft.active?legacyHitCutoff(draft)|(steps&&legacyStepCutoff(draft)):false)|migrateHitProgress(draft);
   if(!migrate(probe))return;
   await mutateEncounter(draft=>{if(draft.id===state.id&&draft.active===state.active)migrate(draft);});
 }
 // On load, a GM's client migrates the encounter (migrateHitState).
 export async function migrateLegacyHitCutoff() {
   if(!primaryGM())return;
-  await migrateHitState(encounter());
+  await migrateHitState(encounter(),true);
 }
 
 // The GM's way out for a queue head that cannot go on (held at the upgrade,
@@ -1601,7 +1604,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   const current=encounter();validateEncounterRules(current.rules);
   // An encounter from before hit records, or from the earlier record version,
   // is used only once migrated (if loading did not migrate it).
-  await migrateHitState(current);
+  await migrateHitState(current,action==="next"||action==="discardPendingHit");
   // The GM's recovery commands resolve no participant.
   if(action==="acknowledgeReconciliation")return acknowledgeReconciliation(user,payload);
   if(action==="discardPendingHit")return discardPendingHit(user,payload);

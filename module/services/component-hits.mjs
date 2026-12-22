@@ -67,9 +67,10 @@ export function stepDice(progress,step,roll) {
     if(kept!==undefined)throw changed();
     const result=await roll(formula);dice.push({formula,total:result.total,dice:[...result.dice]});next++;return result;
   };
+  // Staged in the record, saved with the step's outcome in one write (stepUpdate).
   recorded.save=async()=>{
     if(next<dice.length)throw changed();
-    if(kept===undefined)await keepRecordResult(progress,key,dice);
+    if(kept===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[key]:dice}};progress.staged=true;}
   };
   return recorded;
 }
@@ -81,6 +82,8 @@ export function markStep(document,progress,step,value=true) {
   kept[tokenOf(progress,step)]=value;
   return {[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(kept)};
 }
+// JSON with sorted keys, so saved and recomputed plans compare by value.
+const canonical=value=>JSON.stringify(value,(key,entry)=>plain(entry)?Object.fromEntries(Object.keys(entry).sort().map(name=>[name,entry[name]])):entry);
 // An unkeyed update's entries that would change something: a field whose
 // value (a ForcedReplacement unwrapped) differs from the saved one, and each
 // embedded item change with any such field. Foundry resolves an update that
@@ -109,8 +112,11 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   // A step the record has no token for (one not foreseen when it was made)
-  // gets one first, saved with its result.
-  if(progress&&(!tokenOf(progress,step)||result!==undefined))await addStepToken(progress,step,result);
+  // gets one first, saved with its result and staged dice in one write. The
+  // first plan saved wins: a retry that works out another result (the target
+  // changed since) stops for the GM instead of rewriting it.
+  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
+  if(progress&&(!tokenOf(progress,step)||result!==undefined||progress.staged)){await addStepToken(progress,step,result);progress.staged=false;}
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);
@@ -134,6 +140,15 @@ export function legacyHitCutoff(state) {
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
   return true;
 }
+// For an encounter from before light and tire steps (no stepHits mark),
+// records the queue head then (null for none): the only hit an earlier
+// version could have left part-applied. True when newly set, to be saved.
+export function legacyStepCutoff(state) {
+  if(state.stepHits===true||state.legacyStepHead!==undefined)return false;
+  if(!state.pending?.length){state.legacyStepHead=null;return true;}
+  let key;try{key=pendingHitKey(state);}catch{return false;}
+  state.legacyStepHead=key;return true;
+}
 function legacyHit(state,key) {
   if(state.hitRecords===true||state.legacyHitsBefore===undefined)return false;
   // A saved cutoff that cannot be read fails closed: the head stops as malformed.
@@ -154,8 +169,12 @@ function legacyHit(state,key) {
 export function legacyHeld(state,key,hit,actor) {
   if(state.legacyHold===key)return true;
   const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
-  if(component&&actor&&state.stepHits!==true&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
-  if(hit?.searchlight&&actor&&state.stepHits!==true&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0)return true;
+  // Only the queue head present when the encounter was upgraded (legacyStepHead).
+  const head=state.legacyStepHead;
+  if(head!==undefined&&head!==null&&!isText(head))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
+  const legacyStep=state.stepHits!==true&&(head===undefined||head===key);
+  if(component&&actor&&legacyStep&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
+  if(hit?.searchlight&&actor&&legacyStep&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0)return true;
   if(!legacyHit(state,key))return false;
   return !component||!actor;
 }

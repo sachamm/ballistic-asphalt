@@ -1991,13 +1991,17 @@ GM-only record before the step writes. So are every step's dice (a control
 check's control, crash, direction and vault dice, a wheel-loss crash's roll,
 direction and vault dice, a
 wheelguard's interception die, a sidecar's picks): kept once before the first
-write and replayed on every later attempt, whether or not the step's marker
+write, in the same record write as the step's outcome (a sidecar's passenger
+protection included), and replayed on every later attempt, whether or not the step's marker
 saved, so a cancelled or failed write is retried with the dice it rolled, and
 the step's values are worked out again from those dice and what is saved. The
 marker only says whether the step landed. A step that rolled no dice keeps
 an empty list. A retry that calls for other dice than were kept, more or
 fewer (the target changed meanwhile), stops for the GM, and kept dice their
-formula cannot give make the record malformed. A vehicle hit's armor faces,
+formula cannot give make the record malformed. The first plan saved wins: a
+retry that works out another outcome for a step (a sidecar whose passenger
+has left, a light or tire changed meanwhile) stops for the GM instead of
+rewriting it. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and
@@ -2071,7 +2075,9 @@ is well formed; a saved cutoff that cannot be read stops the head as
 malformed). That version kept no record for armor or turret hits, so such a
 head may be partly applied: it waits on a stored GM note until the GM has undone
 any part already applied and acknowledged it, then applies in full. A light or
-tire head waits the same way when an old flag marker (`componentHit`, which
+tire head waits the same way, but only the queue head present at the upgrade
+(recorded as `legacyStepHead` on the GM's load, or before the first advance or
+discard; hits queued after it are never held this way), when an old flag marker (`componentHit`, which
 every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. An encounter saved by the earlier record version kept its records in
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a
