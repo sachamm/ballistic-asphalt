@@ -1087,6 +1087,9 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   if(stepDone(actor,progress,"damage")===undefined) {
     // Its absolute values apply only over the armor the hit found.
     if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
+    // Its penetration was worked out with the crew's protection, so a change
+    // to it (after a cancelled damage write) stops the hit before any write.
+    if(progress)for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. Apply the hit by hand, then discard it.`);}
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
     // Every person it injures must still exist, or none of it applies.
     if(progress)for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. Apply the hit by hand, then discard it.`);
@@ -1288,10 +1291,10 @@ async function acknowledgeReconciliation(user,payload={}) {
   const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
   if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
   state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
-  // Acknowledging the upgrade head's own stop note (not every note at once)
-  // releases its hold.
+  // Acknowledging the upgrade head's own hold note (not a stop note, nor every
+  // note at once) releases its hold.
   let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
-  if(state.active&&state.hitRecords!==true&&head&&payload.id===`stop:${head}`)state.upgradeRelease=head;
+  if(state.active&&state.hitRecords!==true&&head&&payload.id===`upgrade:${head}`)state.upgradeRelease=head;
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1312,7 +1315,11 @@ const stopNote=async(key,name,error)=>{
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
     if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
-    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    // The upgrade hold has its own note, released only by acknowledging it.
+    const id=`${error.upgradeHold?"upgrade":"stop"}:${key}`;
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`&&note?.id!==`upgrade:${key}`);noteForGM(draft,id,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    // Whether the reason shown with it on the GM's sheet is this stop's.
+    draft.reconcile.at(-1).stored=stored;
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
 // The steps a queued hit on this target can take, each given its token when
@@ -1367,7 +1374,7 @@ async function advancePhase(user,payload) {
       target=await fromUuid(hit.actorUuid);
       // The upgrade head waits until the GM acknowledges its own stop note
       // (having undone any part already applied); it then applies in full.
-      if(key===upgradeHead&&state.upgradeRelease!==key)throw new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`);
+      if(key===upgradeHead&&state.upgradeRelease!==key)throw Object.assign(new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`),{upgradeHold:true});
       // A gone target with a record, or a started mark, waits for the GM.
       if(!target&&(state.hitStarted===key||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded; check what it may have applied, then discard the hit.`);
       if(target){

@@ -2023,7 +2023,9 @@ applied first compares the struck and opposite faces, and each item it
 damages (DP and rockets), with the values the hit found; if any changed or
 the item is gone, it stops with nothing applied rather than writing its
 absolute values over the change, so a weapon destroyed meanwhile is never
-restored. A crew member this hit injures who no longer exists stops it for
+restored. Its penetration was worked out with the crew's protection, so a
+change to it found before the damage step (after a cancelled damage write)
+stops the hit with nothing applied. A crew member this hit injures who no longer exists stops it for
 the GM, checked before the damage step too, so none of the hit applies. A stored record missing a token it was made with is malformed, since
 a new token would hide the saved marker; so is one whose inputs lack the item
 facts (rocket pod or not, rockets) of any item they name, so a pod never loses
@@ -2062,7 +2064,8 @@ Upgrade: in an encounter started before hit records (no `hitRecords` mark),
 the queue head at the first phase end may have been left part-applied with no
 record to tell, so it stops for the GM (conservatively, even if it was never
 started). The GM undoes any part already applied and acknowledges that hit's
-own stop note (acknowledging every note at once releases nothing), and the hit
+own hold note (an `upgrade:` note; acknowledging a stop note left by another
+failure, or every note at once, releases nothing), and the hit
 then applies in full; or discards it. Once it leaves the queue, or if the queue
 was empty, the encounter takes the mark and every later hit is recorded.
 
@@ -2074,7 +2077,8 @@ encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
 store (until the hit settles), shown on the GM's record sheet and in the
 GM's own error notice; the public command message says only that the hit
-stopped. A gone target whose hit has a record, or was started, stops for the GM. A
+stopped. A gone target whose hit has a record, or was started, stops for the GM; the
+sheet leaves out an earlier reason when a stop's own could not be stored. A
 stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
 Every phase-advance report repeats the open notes until the GM acknowledges
