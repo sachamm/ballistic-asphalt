@@ -317,8 +317,14 @@ function legacyHit(state,key,part) {
 // waits for the GM to discard it, never settling unapplied.
 export const legacyHeld=(state,key,hit)=>legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor");
 export async function holdLegacyHit(state,actor,key,hit) {
-  const kind=hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor";
-  if(!legacyHit(state,key,kind)||hitRecordIds(state,actor,key,kind).length)return;
+  // Only this version's own first record for the hit (a record object for an
+  // armor hit's armor part, a tire hit's target or a light hit's light,
+  // saved before any other) releases the hold; its contents are checked when
+  // the hit resumes.
+  const kind=hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor",part=kind==="tire"?"target":kind;
+  if(!legacyHit(state,key,kind))return;
+  const ids=hitRecordIds(state,actor,key,kind),first=records(state,actor)[recordId(actor,key,part)];
+  if(ids.length&&plain(first)&&first.part===part)return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
   // (one dropped by a partial write is saved again).

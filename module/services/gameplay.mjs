@@ -1609,6 +1609,9 @@ async function discardPendingHit(user,payload={}) {
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift(),target=await Promise.resolve().then(()=>fromUuid(hit.actorUuid)).catch(()=>null);
   state.resolvedHits=(state.resolvedHits??0)+1;
+  // A malformed upgrade cutoff stopped this head (legacyHit); the discard ends
+  // it there, so the hits after it are never held by it.
+  for(const field of ["legacyHitsBefore","legacyTiresBefore","legacyLightsBefore"])if(state[field]!==undefined&&!isCount(state[field]))state[field]=state.resolvedHits;
   settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key,hit);
   // A malformed or missing progress store holds no readable record: the
   // discard marks it for replacement in the same save as the queue shift, so
