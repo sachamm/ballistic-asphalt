@@ -2034,7 +2034,7 @@ marker its diff is never empty: undefined means cancelled, and the hit stays
 pending with a GM note. A throw also leaves the hit pending and reports the
 error. An unkeyed write (a collision, a GM command) gets the same check: a
 cancelled one is reported as not applied, with no marker or retry; fields it
-would leave unchanged are left out first, so a write that changes nothing is
+would leave unchanged are left out first (a whole-value replacement compared by its value, and each item change by its fields), so a write that changes nothing is
 skipped rather than read as cancelled. Store writes run one at a time through Foundry's semaphore
 (common/utils/semaphore.mjs), and the active GM, the encounter and the queue
 head are checked once as each hit starts. Limits: steps on different

@@ -7,6 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {clearHitRecords,saveStopDetail,stopDetails} from "../module/services/hit-store.mjs";
+import {stepUpdate,itemChange} from "../module/services/component-hits.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,scene,hooks,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -538,4 +539,17 @@ test("a grenade's landing and the hits it queues are saved before their records,
   assert.ok(saved.reconcile.some(note=>note?.id===`stop:${head}`),"the stopped head has its note");
   await discard(head);
   assert.equal(saved.grenadeHistory.length,1);
+});
+
+test("an unkeyed write that would change nothing is skipped, not read as cancelled, items and replacements included",async()=>{
+  const {b,weapon}=await setup({turret:true});
+  // As Foundry does: an update whose diff is empty resolves to undefined.
+  const sent=[];b.update=async update=>{sent.push(update);return undefined;};
+  const unchanged={"system.armor.front.value":b.system.armor.front.value,"system.turnState":new foundry.data.operators.ForcedReplacement(structuredClone(b.system.turnState)),items:[itemChange(weapon.id,{"system.durability.value":weapon.system.durability.value})]};
+  assert.equal(await stepUpdate(b,null,"damage",unchanged,"Target car: no change"),undefined);
+  assert.deepEqual(sent,[],"nothing is sent");
+  // Only the changed item is sent.
+  b.update=async update=>{sent.push(update);return b;};
+  await stepUpdate(b,null,"damage",{...unchanged,items:[...unchanged.items,itemChange("gone",{"system.durability.value":1})]},"Target car: one change");
+  assert.deepEqual(Object.keys(sent[0]),["items"]);assert.equal(sent[0].items.length,1);assert.equal(sent[0].items[0]._id,"gone");
 });
