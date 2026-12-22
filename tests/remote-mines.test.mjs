@@ -376,7 +376,9 @@ test("a dual field set off by contact is recorded as gone off, with its burst, b
   const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,60,500,0);saved.participants.push(walker.uuid);
   nextTurn();forceTrigger();b.system.speed=10;const tires=JSON.stringify(b.system.tires),underbody=b.system.armor.underbody.value;
   const set=game.settings.set;let failed=false;game.settings.set=async(scope,key,value)=>{if(!failed&&(value?.detonatedMines?.length||value?.pending?.some?.(hit=>hit.personalBurst))){failed=true;throw new Error("socket lost");}return set(scope,key,value);};
-  await assert.rejects(command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1}),/socket lost/);game.settings.set=set;
+  const error=await command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1}).then(()=>null,caught=>caught);game.settings.set=set;
+  assert.match(error.message,/the mines' detonation could not be recorded \(socket lost\); nothing was applied and the field stays live/);
+  assert.match(error.publicMessage,/could not be recorded; nothing was applied and the field stays live/);assert.doesNotMatch(error.publicMessage,/socket lost/);
   assert.deepEqual(saved.detonatedMines??[],[],"not recorded as gone off without its burst");assert.ok(!saved.pending.some(hit=>hit.personalBurst));
   assert.equal(scene.drawings.length,1,"the field stays live");
   assert.equal(JSON.stringify(b.system.tires),tires,"no tire damage");assert.equal(b.system.armor.underbody.value,underbody,"no underbody damage");
@@ -434,4 +436,45 @@ test("an ordinary mine whose counter could not be removed never goes off again",
   const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);nextTurn();c.system.speed=10;
   const armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
   assert.doesNotMatch(crossed,/mines/);assert.equal(c.system.armor.underbody.value,armor);
+});
+for(const preset of ["mine","dualMine"])test(`a ${preset} detonation save that lands but is not confirmed removes the counter and resolves the damage once at phase end`,async()=>{
+  const {b,drawing,move}=await crossingRun(preset),tires=b.system.tires.map(tire=>tire.value),underbody=b.system.armor.underbody.value;
+  // The write lands; its read-back then fails once, so the save is unconfirmed (and the store retires the snapshot).
+  const {set,get}=game.settings;let failed=false,unreadable=false;
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(!failed&&value?.detonatedMines?.length){failed=true;unreadable=true;}return result;};
+  game.settings.get=(scope,key)=>{if(unreadable&&key!=="carriedObstacles"){unreadable=false;throw new Error("socket lost after the write");}return get(scope,key);};
+  const error=await move().then(()=>null,caught=>caught);Object.assign(game.settings,{set,get});
+  assert.match(error.message,/the mine damage was interrupted \(.*socket lost after the write.*\); the rest of it resolves at phase end, without applying any part twice; mine field removed/);
+  assert.match(error.publicMessage,/the mine damage was interrupted; the rest of it resolves at phase end/);assert.doesNotMatch(error.publicMessage,/socket lost/);
+  assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)]);assert.equal(scene.drawings.length,0,"the gone-off counter is removed");
+  assert.deepEqual(b.system.tires.map(tire=>tire.value),tires,"nothing applied during the move");assert.equal(b.system.armor.underbody.value,underbody);
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.ok(b.system.tires.some((tire,index)=>tire.value===tires[index]-1));
+  assert.ok(b.system.tires.every((tire,index)=>tire.value>=tires[index]-1),"each struck tire took its 1 damage once");
+  assert.equal(b.system.armor.underbody.value,underbody-6,"the underbody took its 6 damage once");
+});
+test("a failed queue-shift save during contact damage keeps its private diagnostic out of the public message",async()=>{
+  const {b,move}=await crossingRun("mine");
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async(scope,key,value)=>{
+    if(!failed&&value?.resolvedHits>=1){failed=true;for(const entry of game.journal)entry.update=async()=>{throw new Error("hit store refused for Crew Bob");};/* the stop detail cannot be stored either */throw new Error("shift save lost for Crew Bob");}
+    return set(scope,key,value);
+  };
+  const error=await move().then(()=>null,caught=>caught);game.settings.set=set;
+  assert.match(error.message,/shift save lost for Crew Bob/,"the GM's notice keeps the reason");
+  assert.ok(error.publicMessage,"a sanitized public message is set");assert.doesNotMatch(error.publicMessage,/Crew Bob|shift save|hit store refused/);
+  assert.match(error.publicMessage,/the mine damage was interrupted; the rest of it resolves at phase end\. Hit .* stopped; the GM has the reason/);
+  assert.equal(scene.drawings.length,0);assert.ok(saved.pending.some(hit=>hit.actorUuid===b.uuid&&hit.mine));
+});
+for(const preset of ["mine","dualMine"])test(`a gone-off ${preset} counter whose removal failed stays spent in a new encounter`,async()=>{
+  const {u,drawing,move}=await crossingRun(preset);
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
+  const report=await move();scene.deleteEmbeddedDocuments=remove;u.y=-3000;
+  assert.match(report,/the mine counter could not be removed \(socket lost\); it is recorded as gone off, and the GM removes it/);
+  assert.equal(scene.drawings.length,1);assert.equal(drawing.getFlag("ballistic-asphalt","spentMine"),true,"the counter itself is flagged spent");
+  // A new encounter records nothing as gone off; the flag alone keeps the counter spent.
+  saved.detonatedMines=[];saved.pending=[];
+  const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);nextTurn();forceTrigger();c.system.speed=10;
+  const tires=JSON.stringify(c.system.tires),armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
+  assert.doesNotMatch(crossed,/detonated|mines/);assert.equal(c.system.armor.underbody.value,armor);assert.equal(JSON.stringify(c.system.tires),tires);
 });

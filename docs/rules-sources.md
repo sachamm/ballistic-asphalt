@@ -4012,12 +4012,16 @@ the underbody damage, and the counter is removed.
   head of the queued hits, and queues its burst. The vehicle hits then resolve
   at once, as recorded steps. The crossing vehicle's tire-loss and underbody
   hazards are read at the contact pose.
-  - If that save fails, nothing applies and the field stays live.
+  - If that save fails, the stored encounter is read back. If the gone-off
+    record did not land, nothing applies and the field stays live. If it
+    landed, its hits resolve at phase end and the counter is removed.
   - An interrupted hit, and those after it, resume at phase end, so nothing
     applies twice. The counter is still removed, and the public message keeps
     the GM-only reason out of chat.
   - The field never goes off again, even if its counter cannot be removed (a
-    removal that does not read back is reported for the GM).
+    removal that does not read back is reported for the GM). Before removal
+    the counter is flagged spent on the drawing itself, so a surviving counter
+    stays spent in later encounters too (remote fields as well).
   - Mines set off over a queued hit that has already started stop with nothing
     applied, until the GM resolves that hit. No field recorded as
   gone off goes off again, by contact or by remote control, even if its

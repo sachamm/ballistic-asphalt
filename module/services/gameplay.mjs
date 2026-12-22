@@ -14,7 +14,7 @@ import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
-import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
@@ -590,7 +590,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
     const mine=["mine","improvedMine"].includes(zone.data.kind),proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
-    if(remoteOnly(zone.data)||(state.detonatedMines??[]).includes(mineFieldKey(token.parent,zone.drawing)))return {zone,mine,proximity,ignored:true};
+    if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
     // A field already checked this occupancy is a no-op unless burning oil repeats.
     const prior=zone.data.contacts?.[actor.uuid],repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
     const noop=(zone.data.checked??[]).includes(actor.uuid)&&!repeat;
@@ -708,18 +708,29 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
       if(damage.total>0)hits.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,travelHeading:headingOf(at),controlAt:at,inherit:inheritAt(at),mine:true,cause:"mine"});
     }
     const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
-    if(hits.length) {
-      // Only ahead of a queue head that has not started (no started mark or record), so no recorded hit changes key.
-      if(state.hitStarted||(state.pending.length&&hasHitRecord(pendingHitKey(state))))throw new Error(`${actor.name}: the mines went off over a queued hit that has started; nothing was applied and the field stays live. Resolve that hit first.`);
-      await ensureHitStore();
-    }
-    state.pending.unshift(...hits);state.pending.push(...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),key];
-    await saveEncounter(state);
-    try{for(const _ of hits)await resolveQueueHead(state,summaries,hit=>hit.controlAt?{onLoss}:{});}
-    catch(error) {
-      // The same error, so its public text (publicMessage) stays sanitized; the gone-off counter is still removed, or reported for the GM.
+    // Whether the gone-off record persisted, read back from the stored encounter.
+    const recorded=()=>{try{const now=encounter();return now.id===state.id&&(now.detonatedMines??[]).includes(key);}catch{return false;}};
+    // One recovery path for every write of the detonation, the first save included. Each failure rethrows the same error with a sanitized
+    // publicMessage: if the gone-off record did not persist, nothing was applied and the field stays live; if it did, the queued hits resolve
+    // at phase end and the counter is removed (or reported for the GM).
+    try {
+      if(hits.length) {
+        // Only ahead of a queue head that has not started (no started mark or record), so no recorded hit changes key.
+        if(state.hitStarted||(state.pending.length&&hasHitRecord(pendingHitKey(state)))){const text=`${actor.name}: the mines went off over a queued hit that has started; nothing was applied and the field stays live. Resolve that hit first.`;throw Object.assign(new Error(text),{publicMessage:text,mineStop:true});}
+        await ensureHitStore();
+      }
+      state.pending.unshift(...hits);state.pending.push(...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),key];
+      await saveEncounter(state);
+      await markMineSpent(zone.drawing);
+      for(const _ of hits)await resolveQueueHead(state,summaries,hit=>hit.controlAt?{onLoss}:{});
+    } catch(error) {
+      if(!recorded()) {
+        if(!error.mineStop)error.message=`${actor.name}: the mines' detonation could not be recorded (${error.message}); nothing was applied and the field stays live.`;
+        error.publicMessage??=`${actor.name}: the mines' detonation could not be recorded; nothing was applied and the field stays live. The GM has the reason.`;
+        throw error;
+      }
       const removed=await removeMineCounter(token.parent,zone.drawing);field.consumed=true;
-      if(error.publicMessage)error.publicMessage=`${actor.name}: the mine damage was interrupted; the rest of it resolves at phase end. ${error.publicMessage}`;
+      error.publicMessage=`${actor.name}: the mine damage was interrupted; the rest of it resolves at phase end. ${error.publicMessage??"The GM has the reason."}`;
       error.message=`${actor.name}: the mine damage was interrupted (${error.message}); the rest of it resolves at phase end, without applying any part twice; ${removed}.`;
       throw error;
     }
@@ -1291,9 +1302,9 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
+      // Public chat never gets a queued hit's own error text (set before the stop note, which refines it).
+      error.publicMessage??=stopPublicMessage(key,false);
       if(!error.held)await stopNote(key,target?.name??"A removed actor",error);
-      // Public chat never gets a queued hit's own error text.
-      error.publicMessage??=stopPublicMessage(key);
       throw error;
     }
     // The count advances with the shift in one save, so the next hit gets a new key; its notes leave with it and its record is cleared after.
@@ -1305,6 +1316,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       // A save that landed but could not be read back settled the hit: read again, nothing to discard.
       let head,known=false;try{const now=encounter();head=now.pending?.length?pendingHitKey(now):null;known=true;}catch{}
       if(known&&head!==key){error.message+=` Hit ${key} settled (its queue save landed); check the phase report, there is nothing to discard.`;error.publicMessage??=`Hit ${key} settled, but the phase end then failed; the GM has the reason. Advance again.`;await clearHitRecords().catch(()=>{});throw error;}
+      error.publicMessage??=primaryGM()?stopPublicMessage(key,false):handoffMessage(key);
       await stopNote(key,target?.name??"A removed actor",error);throw error;
     }
 }
@@ -2485,8 +2497,15 @@ function remoteMineRecord(actor,weapon) {
 }
 // A gone-off mine's counter, removed and judged by read-back; a removal cancelled or rejected is reported for the GM (the field stays gone off).
 async function removeMineCounter(scene,drawing) {
+  // Flagged spent first, so a counter whose removal fails stays spent in later encounters too.
+  const spent=await markMineSpent(drawing);
   const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawing.id]),()=>!scene.drawings?.get?.(drawing.id));
-  return removed.saved?"mine field removed":`the mine counter could not be removed${removed.error?` (${rejectionText(removed.error)})`:""}; it is recorded as gone off, and the GM removes it`;
+  return removed.saved?"mine field removed":`the mine counter could not be removed${removed.error?` (${rejectionText(removed.error)})`:""}; it is recorded as gone off${spent?"":" for this encounter only (its spent mark could not be saved)"}, and the GM removes it`;
+}
+// The persistent spent flag on a gone-off counter, judged by read-back; true once it holds.
+async function markMineSpent(drawing) {
+  if(drawing.getFlag?.(ID,SPENT_MINE_FLAG)===true)return true;
+  return (await confirmedWrite(()=>drawing.setFlag(ID,SPENT_MINE_FLAG,true),()=>drawing.getFlag?.(ID,SPENT_MINE_FLAG)===true)).saved;
 }
 const remoteOnly=data=>["mine","improvedMine"].includes(data?.kind)&&data.trigger==="remote";
 // The vehicles a mine blast reaches (p. 32): each once, its tires within 1" across all its tokens, and whether a counter is over the mine; posed by its first token reached.
@@ -2521,7 +2540,7 @@ async function detonateMines(actor,payload,state,user) {
   const key=mineFieldKey(scene,zone.drawing);
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
-  if((state.detonatedMines??[]).includes(key))throw new Error("These mines have already gone off.");
+  if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
@@ -2544,13 +2563,13 @@ async function detonateMines(actor,payload,state,user) {
   // The firing action (judged by read-back), then one save queuing the hits and recording the field as gone off; if that save does not land, the action is given back.
   const prior=gunner.system.lastFired??null;
   const fired=await confirmedWrite(()=>gunner.update({"system.lastFired":turnKey(state)}),()=>gunner.system.lastFired===turnKey(state));
-  if(!fired.saved)throw new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the mines did not go off.`);
+  if(!fired.saved)throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the mines did not go off.`),{publicMessage:"The firing action was not recorded; the mines did not go off. The GM has the reason."});
   state.pending.push(...hits,...burst.hits);
   state.detonatedMines=[...(state.detonatedMines??[]),key];
   const recorded=await confirmedWrite(()=>saveEncounter(state),()=>(encounter().detonatedMines??[]).includes(key));
   if(!recorded.saved) {
     const back=await confirmedWrite(()=>gunner.update({"system.lastFired":prior}),()=>(gunner.system.lastFired??null)===prior);
-    throw new Error(`The detonation could not be saved${recorded.error?` (${rejectionText(recorded.error)})`:""}; the mines did not go off${back.saved?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}.`);
+    throw Object.assign(new Error(`The detonation could not be saved${recorded.error?` (${rejectionText(recorded.error)})`:""}; the mines did not go off${back.saved?" and the firing action is still available":", but the firing action may still show as used this turn; the GM checks it"}.`),{publicMessage:"The detonation could not be saved; the mines did not go off. The GM has the reason."});
   }
   summaries.push("damage resolves at phase end");
   // Gone off whether or not its counter can be removed: a counter left behind is never crossed or set off again.

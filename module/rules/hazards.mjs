@@ -91,6 +91,15 @@ export function mineFieldKey(scene,drawing) {
   return drawing?.uuid??`Scene.${scene?.id}.Drawing.${drawing?.id}`;
 }
 
+// The flag a gone-off mine counter carries on its drawing, so a counter whose
+// removal failed stays spent in any later encounter.
+export const SPENT_MINE_FLAG="spentMine";
+// Whether a mine field has gone off: its drawing is flagged spent, or this
+// encounter records its key as gone off.
+export function mineGoneOff(scene,drawing,state={}) {
+  return drawing?.getFlag?.("ballistic-asphalt",SPENT_MINE_FLAG)===true||(state?.detonatedMines??[]).includes(mineFieldKey(scene,drawing));
+}
+
 // Whether a recorded remote-mine deployment is the given field: same field
 // key, laying vehicle, mine kind and trigger. Used by the detonation command
 // and the sheet's field list alike.
