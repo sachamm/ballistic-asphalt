@@ -917,9 +917,10 @@ async function protectedInjury(person,amount,state,{protection,...options},progr
   // The injury applies the recorded protection and dice: the live gear is read
   // only here, after the record saved and with no wait before injurePerson
   // reads it, to stop for the GM if it no longer matches the record.
-  const gear=protectionGear(person,options.pose);
-  if(JSON.stringify(gear)!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
-  return injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});
+  // stepUpdate checks it again after its last store write.
+  const check=()=>{if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);};
+  check();progress.recheck=check;
+  try{return await injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});}finally{delete progress.recheck;}
 }
 // injurePerson's call shape, for the sidecar path.
 const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);
@@ -1036,6 +1037,13 @@ async function damageTireIndex(actor, index, hit, state, progress) {
 async function controlOnce(actor,progress,step,label,run) {
   return stepDone(actor,progress,step)!==undefined?`${actor.name}: ${label} from this hit already applied`:await run();
 }
+// A damage hazard whose dice were saved but not applied, now not due (its
+// driver changed), stops for the GM instead of being dropped.
+function hazardOnce(actor,progress,due,run) {
+  if(due)return controlOnce(actor,progress,"hazard","the damage hazard",run);
+  if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
+  return "";
+}
 
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
@@ -1044,7 +1052,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // enemy fire by the damage the vehicle takes, so the control check applies.
     const report = await damageSearchlight(actor, hit, progress);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
-    const control = hazard && driver?.system.health.value >= 2 ? await controlOnce(actor, progress, "hazard", "the damage hazard", () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : "";
+    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}));
     return control ? `${report} ${control}` : report;
   }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
@@ -1191,7 +1199,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   }
   await refreshHandlingEquipment(actor);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
-  const control=hazard&&driver?.system.health.value>=2?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress})):"";
+  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress}));
   return {control,injuryReports};
 }
 

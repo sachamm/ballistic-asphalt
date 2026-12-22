@@ -1990,7 +1990,10 @@ formula cannot give make the record malformed. The first plan saved wins: a
 retry that works out another outcome for a step (a sidecar whose passenger
 has left, a light or tire changed meanwhile; every step saves, before it writes, each value it writes with the
 value it found there, items by id, so any change to them is caught) stops for the GM instead of
-rewriting it. A vehicle hit's armor faces,
+rewriting it. The values found (and an injury's protection) are read again after the last
+store write, with no wait before the step writes; a plan already saved is not
+written again. A damage hazard whose dice saved but never applied, and that is
+no longer due (its driver changed), stops for the GM. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and
