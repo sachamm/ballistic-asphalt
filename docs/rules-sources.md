@@ -1995,7 +1995,7 @@ document taken before the step's first wait (dice or a store write), for the
 control check, tire, wheel-loss crash, injury and sidecar steps (damage, airfoil
 and light steps work out their write with no wait before it); a damage hazard
 also rechecks its driver (and an attached sidecar) right before it writes, and a
-saved step plan whose dice are missing is malformed; they, and an injury's protection (crew
+saved step plan whose dice are missing is malformed, as is a saved injury plan whose protection record is missing; they, and an injury's protection (crew
 or pedestrian), are read again after the last store write, with no wait before
 the step writes; a pedestrian's protection and dice save with the injury's plan
 in one store write; a plan already saved is not
@@ -2034,9 +2034,8 @@ marker is present is skipped; one whose marker is absent is applied. Markers
 under any other key are ignored, and the markers of settled hits drop off
 when a later step writes. A crew member who no
 longer exists, or whose protection (worn kit, vest, armor and fire suit,
-health, body armor) changed since the hit struck, stops the hit for the GM to apply the
-injury by hand and discard it, so an injury is never worked out against other
-protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. Right before the damage write, the hit's inputs are read again from the vehicle and compared with the recorded ones (all but the turn). If an item was moved, remounted, added or removed, a rocket pod's status changed, or the cage, doors or crew differ, the hit stops with nothing applied. A pedestrian target and a
+health, body armor) changed since the hit struck, stops the hit for the GM, so an injury is never worked out against other
+protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection; the damage step checks the crew again right before its write, after its plan saves. Every such stop gives the GM one recovery instruction: apply by hand every effect of the hit not yet applied (remaining crew injuries, airfoil damage, the damage hazard, tire or light effects), then discard it. A sidecar stop lists the sidecar hit's own effects instead. Right before the damage write, the hit's inputs are read again from the vehicle and compared with the recorded ones (all but the turn). If an item was moved, remounted, added or removed, a rocket pod's status changed, or the cage, doors or crew differ, the hit stops with nothing applied. A pedestrian target and a
 sidecar passenger get the same safeguard: their protection (with an active
 tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
 retry uses those dice, and a protection change stops the hit (checked again

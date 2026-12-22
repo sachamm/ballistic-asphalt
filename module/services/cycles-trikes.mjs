@@ -9,7 +9,7 @@ import {
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase} from "./component-hits.mjs";
+import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,RECONCILE} from "./component-hits.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -26,7 +26,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) {
     // A queued hit that had begun on a sidecar now gone stops for the GM, so
     // its recorded effects (the passenger's injury, the hazard) are not dropped.
-    if (progress && (["sidecar", "dice:sidecar"].some(step => stepResult(progress, step) !== undefined) || stepDone(actor, progress, "sidecar") !== undefined)) throw new Error(`${actor.name}: the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied. Apply the rest by hand, then discard the hit.`);
+    if (progress && (["sidecar", "dice:sidecar"].some(step => stepResult(progress, step) !== undefined) || stepDone(actor, progress, "sidecar") !== undefined)) throw new Error(`${actor.name}: the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied. ${RECONCILE}`);
     return `${actor.name}: no sidecar to damage.`;
   }
   const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
@@ -45,7 +45,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
     const left = person ? null : game.actors?.get?.(outcome.injury.id) ?? null;
     const applied = left && progress && stepDone(left, progress, `injury-${left.id}`) !== undefined;
     if (applied) reports.push(`${left.name}: the injury from this hit already applied`);
-    else if (!person && progress) throw new Error(`${actor.name}: the sidecar passenger this hit injures (${outcome.injury.amount} damage) is no longer aboard; nothing more was applied. Check whether their injury applied, apply it if not and any damage hazard from this hit by hand, then discard the hit.`);
+    else if (!person && progress) throw new Error(`${actor.name}: the sidecar passenger this hit injures (${outcome.injury.amount} damage) is no longer aboard; nothing more was applied. Check whether their injury applied, apply it only if not. ${RECONCILE}`);
     if (person) reports.push(await injurePerson(person, outcome.injury.amount, state, {
       weaponHit: !hit.collision,
       physicalImpact: Boolean(hit.collision),
