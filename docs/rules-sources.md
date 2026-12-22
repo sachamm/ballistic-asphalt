@@ -3285,8 +3285,12 @@ mechanisms"), using the crew member's one firing action for the turn:
   damage is applied and the message says which write was cancelled.
   A dropped weapon whose field creation is cancelled spends nothing; if its
   weapon write fails after the field is placed, the message says so. In any
-  volley, a failure after a shot has fired keeps that shot's result in the
-  message and uses the crew member's firing action.
+  volley, a failure after any effect has saved (a placed field, or a weapon or
+  power write) uses the crew member's firing action, and the message keeps the
+  results of shots already fired. A completed volley's firing action is also
+  read back; if it didn't save, the shots stand and the message says so.
+- The first shot also rechecks its target Token (still on its scene, for the
+  same actor) after its dice, right before its first write.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing

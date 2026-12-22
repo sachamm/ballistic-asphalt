@@ -312,6 +312,28 @@ test("an aimed target token deleted while a later dropped weapon is checked star
  assert.equal(state(f),start);
 });
 
+test("an ordinary volley whose first dropped weapon places its field but isn't spent uses the firing action",async()=>{
+ const f=await setup({oil:true});f.link.system.linkMembers=[f.dropper.id,f.weapon.id];
+ const drawings=scene.drawings.length,original=f.dropper.update.bind(f.dropper);f.dropper.update=async()=>undefined;
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Oil dispenser: the weapon update was cancelled after its field was placed, so its ammunition was not spent; check the field and the weapon\. This firing action is used\.$/);}finally{f.dropper.update=original;}
+ assert.equal(scene.drawings.length,drawings+1,"the field stays");assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("a volley whose crew firing action doesn't save keeps its shots and says so",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const ammo=f.weapons.map(w=>w.system.ammunition.value),original=f.p.update.bind(f.p);f.p.update=async()=>undefined;
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: .+hit.+hit.+ Mixed link car: volley fired; the crew member's firing action was not recorded \(The crew firing action was not confirmed saved\), so the GM must check that it isn't used again this turn\.$/s);}finally{f.p.update=original;}
+ assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo.map(n=>n-1));
+});
+
+test("a target Token deleted while the first shot's dice are rolled spends nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const start=state(f),target=foundry.utils.fromUuidSync(f.payload.targetUuid),evaluate=Roll.prototype.evaluate;let changed=false;
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;await scene.deleteEmbeddedDocuments("Token",[target.id]);}return evaluate.call(this);};
+ try{await assert.rejects(fire(f,{raised:undefined}),/target changed while the action was prepared/);}finally{Roll.prototype.evaluate=evaluate;}
+ assert.equal(state(f),start);
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};
