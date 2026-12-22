@@ -871,7 +871,9 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   if(result)Object.assign(result,{writing:true,handling:check.handling,update:Object.fromEntries(Object.entries(update).map(([path,value])=>[path,structuredClone(unwrap(value))]))});
   // A hit's control write (controlStep) is a verified write: its guard runs
   // first, and every field of it reads back, or the step fails with its text.
-  if(result?.verify)await verifiedUpdate(actor,update,{guard:result.guard,recover:true,failure:result.failure});
+  // A throw stands (its step is then uncertain and left to the GM's note): a
+  // write that changes nothing would otherwise read back as saved.
+  if(result?.verify)await verifiedUpdate(actor,update,{guard:result.guard,failure:result.failure});
   else{result?.guard?.();await actor.update(update);}
   return summary;
 }

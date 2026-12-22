@@ -2078,8 +2078,9 @@ collection, so one removed or replaced meanwhile is not confirmed). A
 cancelled write, or one a hook drops a field from, is never taken as saved,
 so an interception that did not save reduces no injury and the injury is not
 applied. A write that throws but reads back as saved is confirmed only where a
-retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard,
-crash and control writes, and every injury's person and worn-armor writes;
+retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard
+and crash writes, and every injury's person and worn-armor writes (a control
+write's throw stands, its step left to the GM's note);
 elsewhere (a collision's writes, which its own guard may refuse after they
 land) the throw stands. Two-sided airfoil damage is read back again once both
 sides are written. Foundry has no conditional write, so another client's edit

@@ -1825,3 +1825,10 @@ test("a hit whose own writes are the only updates seen resolves",async()=>{
   b.updateEmbeddedDocuments=async(type,rows,options)=>{const result=await items(type,rows,options);for(const row of rows)hooks.updateItem(b.items.get(row._id),row,options,game.user.id);return result;};
   await command("next");assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3);
 });
+
+test("a control write that throws without changing anything is not taken as saved",async()=>{
+  const {b}=await setup({turret:true});b.system.armor.top.value=1;b.system.handling=-6;queue(turretHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async(update,options)=>{if(armed&&"system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update)&&b.system.handling===update["system.handling"]){armed=false;throw new Error("control hook failed");}return original(update,options);};
+  await assert.rejects(command("next"),/control hook failed/);
+});
