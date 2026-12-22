@@ -50,14 +50,20 @@ export function ensureHitStore({replace=false}={}) {
 }
 // Saves change(latest records) whole, one change at a time, only on the
 // active GM; guard (the caller's own checks, such as its hit still being the
-// queue head) runs inside the same turn, just before the write.
+// queue head) runs inside the same turn, just before the write. The write gets
+// its own deep copy, and the caller a separate frozen copy of what it asked
+// for, so a hook editing the payload in place can never edit the expectation
+// it is read back against.
+const deepFreeze=value=>{if(value&&typeof value==="object"){Object.freeze(value);for(const inner of Object.values(value))deepFreeze(inner);}return value;};
 let queue=Promise.resolve();
 export function updateProgress(change,guard=()=>{}) {
   const run=queue.then(async()=>{
     assertActiveGM();guard();
     const entry=store();
     if(!entry||entry.getFlag(SCOPE,"hitProgress")===undefined)throw missing();
-    await entry.update({[`flags.${SCOPE}.hitProgress`]:new foundry.data.operators.ForcedReplacement(change(structuredClone(entry.getFlag(SCOPE,"hitProgress"))))});
+    const next=change(structuredClone(entry.getFlag(SCOPE,"hitProgress"))),expected=deepFreeze(structuredClone(next));
+    await entry.update({[`flags.${SCOPE}.hitProgress`]:new foundry.data.operators.ForcedReplacement(structuredClone(next))});
+    return expected;
   });
   queue=run.catch(()=>{});
   return run;

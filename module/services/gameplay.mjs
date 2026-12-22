@@ -1123,8 +1123,9 @@ async function writeItems(state,actor,records,key,hit,migrated=false) {
 // once: a keyed hit runs it as a step.
 async function aeroStep(state,key,actor,hit,side,amount,opposite,remaining) {
   if(hit.turret)return;
+  const guard=effectGuard(state,actor,key);
   await runStep(state,actor,key,"aero","the airfoil damage",async()=>{
-    const updates=[...await settleAerodynamics(actor,side,amount),...(remaining?await settleAerodynamics(actor,opposite,remaining):[])];
+    const updates=[...await settleAerodynamics(actor,side,amount,guard),...(remaining?await settleAerodynamics(actor,opposite,remaining,guard):[])];
     // Done only once every airfoil write reads back.
     if(key&&!updates.every(({_id,...fields})=>actor.items.get(_id)&&updateSaved(actor.items.get(_id),fields)))throw new Error(`${actor.name}: the airfoil damage was not saved; the hit stays pending for GM review.`);
   },[actor]);
@@ -1173,8 +1174,12 @@ function stepsFit(steps,list) {
 // armor and fire, items, injuries, dependents, airfoils, handling, control.
 // record: a keyed hit's saved record (or an unkeyed hit's plan record); each
 // step writes only what is still missing and is read back.
+// A keyed hit's check before each of its effect writes: this client is the
+// active GM and the hit the saved queue head (assertResolver). Every effect
+// write helper takes it and calls it just before writing.
+const effectGuard=(state,actor,key)=>key?()=>assertResolver(state,actor,key):()=>{};
 async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
-  const first=!record.written,far=record.far??null;
+  const first=!record.written,far=record.far??null,guard=effectGuard(state,actor,key);
   if(first) {
     // Keyed: only fields still at their value before the hit (a change found
     // saved but unconfirmed holds for the GM); unkeyed: the whole write.
@@ -1183,7 +1188,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
     // A copy, so a hook cannot change what is read back; never added twice.
     const fire=record.fire&&!(key&&fireSaved(actor,record.fire))?{"system.turnState.fireEffects":[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)]}:{};
     // A throw is read back: a write that saved anyway is confirmed.
-    if(key)assertResolver(state,actor,key);
+    if(writes.length||fire["system.turnState.fireEffects"])guard();
     if(writes.length||fire["system.turnState.fireEffects"])await readBackWrite(key,()=>actor.update({...Object.fromEntries(writes),...fire}),()=>confirmArmor(actor,record,far));
     if(key){confirmArmor(actor,record,far);confirmFire(actor,record);await markWritten(state,actor,key,"armor");}
   }
@@ -1191,10 +1196,9 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   const runs=new Set(hitStepList(state,actor,key,hit,record,plan).map(({name})=>name));
   if(runs.has("items"))await writeItems(state,actor,plan.items,key,hit,record.migrated);
   const injuryReports=runs.has("injuries")?await injureCrew(actor,hit,state,key,record.crew??[],inputs):[];
-  if(key)assertResolver(state,actor,key);
-  await settleDependents(actor,armorLossFlags(actor.system.armor));
+  await settleDependents(actor,armorLossFlags(actor.system.armor),guard);
   if(runs.has("aero"))await aeroStep(state,key,actor,hit,record.side,record.amount,plan.opposite,plan.result.remaining);
-  await refreshHandlingEquipment(actor);
+  await refreshHandlingEquipment(actor,guard);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
   const control=hazard&&driver?.system.health.value>=2?await controlStep(state,key,actor,control=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,result:control})):"";
   return {control,injuryReports};
@@ -1409,7 +1413,10 @@ async function advancePhase(user,payload) {
   // Once the advance is allowed, the GM-only hit-progress store is made (and
   // records an earlier version kept in the encounter moved there), then the
   // encounter read again, so no later save is rebased over that write.
-  if(await prepareHitStore())state=encounter();
+  // A failure (records an earlier version left that cannot move) stops the
+  // queue head with its note, which the GM answers by discarding the hit.
+  try{if(await prepareHitStore())state=encounter();}
+  catch(error){const now=encounter();let key=null;try{key=now.pending?.length?pendingHitKey(now):null;}catch{}if(key)await stopNote(key,"Hit progress",error);throw error;}
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   // Hits that phase-end fire or grenades queued are saved (with the grenades
