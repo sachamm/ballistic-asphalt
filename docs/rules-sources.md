@@ -2016,7 +2016,9 @@ the tire, HC and handling in one update; its interception and tire-loss
 events drive the steps after it (a replay refreshes handling equipment too).
 A sidecar hit saves the sidecar's armor, fire and items in one update, with
 the passenger's share, protection and interception dice recorded before it
-(a retry of a sidecar step that never saved still checks that protection); the
+(a retry of a sidecar step that never saved still checks that protection, and a
+saved one without that protection is malformed); a hit that had begun on a
+sidecar since removed stops for the GM instead of dropping what is left; the
 passenger's injury and the damage hazard are steps of their own. A trike hit
 on its exposed-wheel side keeps its location roll, so a retry goes the same
 way. A cycle hit is not

@@ -19,10 +19,16 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 // and interception dice kept in the GM-only record before it writes; the
 // passenger's injury (injury-<id>); and the damage hazard. A retry skips each
 // step whose marker saved, and replays the kept dice of any that did not.
-const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&(value.injury.protection===undefined||plain(value.injury.protection))));
+// A queued passenger injury always has its protection recorded.
+const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&plain(value.injury.protection)));
 export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
   const sc = actor.system.sidecar;
-  if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) return `${actor.name}: no sidecar to damage.`;
+  if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) {
+    // A queued hit that had begun on a sidecar now gone stops for the GM, so
+    // its recorded effects (the passenger's injury, the hazard) are not dropped.
+    if (progress && (["sidecar", "dice:sidecar"].some(step => stepResult(progress, step) !== undefined) || stepDone(actor, progress, "sidecar") !== undefined)) throw new Error(`${actor.name}: the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied. Apply the rest by hand, then discard the hit.`);
+    return `${actor.name}: no sidecar to damage.`;
+  }
   const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
   if (amount === 0) return `${actor.name} sidecar: 0 damage.`;
   const side = hit.side ?? "front";

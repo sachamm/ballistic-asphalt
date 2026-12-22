@@ -1179,3 +1179,21 @@ test("in an upgraded encounter, a light this version destroys before a cancelled
   assert.equal(saved.pending.length,0,"the retry applies the hazard instead of holding the hit");
   assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")));
 });
+test("a sidecar removed after its step saved stops the hit instead of dropping the passenger's injury",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(q,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const health=q.system.health.value;
+  Object.assign(b.system,{design:{...b.system.design,sidecar:false},sidecar:{...b.system.sidecar,attached:false,frame:false}});
+  await assert.rejects(command("next"),/the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied/);
+  assert.equal(saved.pending.length,1);assert.equal(q.system.health.value,health);
+});
+test("a queued passenger injury whose recorded protection is missing makes the record malformed",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(q,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const health=q.system.health.value;
+  delete Object.values(records())[0].results.sidecar.injury.protection;
+  await assert.rejects(command("next"),/progress record for Target car is malformed/);
+  assert.equal(q.system.health.value,health);
+});
