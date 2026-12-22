@@ -51,7 +51,7 @@ export async function crewActionNote(person,state) {
 export async function startMechanismsAsAction(actor,plan,person,state,{raised,tail=""}) {
  try{await startLinkedMechanisms(actor,plan);}
  catch(error){
-  if(error?.started?.length){const names=error.started.map(id=>actor.items.get(id)?.name??id).join(", ");error.message=`${error.message.replace(/\.$/,"")}. ${names} started ${raised?"raising":"lowering"} and keep moving, so this firing action is used${await crewActionNote(person,state)}${tail}.`;}
+  if(error?.started?.length){const names=error.started.map(id=>{const name=actor.items.get(id)?.name;return name?`${name} (${id})`:id;}).join(", ");error.message=`${error.message.replace(/\.$/,"")}. ${names} started ${raised?"raising":"lowering"} and keep moving, so this firing action is used${await crewActionNote(person,state)}${tail}.`;}
   throw error;
  }
 }

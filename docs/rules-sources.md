@@ -3217,7 +3217,7 @@ from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
 When only some of a link's mechanisms save, the error names the ones that
-started. Because they keep moving, the crew member's firing action is then
+started, each with its item id. Because they keep moving, the crew member's firing action is then
 recorded (and read back), so it can't be used again this turn. This is an
 application choice; the failure is still reported, with no rollback.
 
@@ -3279,6 +3279,10 @@ mechanisms"), using the crew member's one firing action for the turn:
   with their new operations, after its dice and right before its first write.
   If a shot that has started writing fails between its weapon and power
   writes, the message says which of the two changed.
+- Every target a shot was checked against must still be supported just before
+  the mechanisms start. A weapon or power write that a Foundry hook cancels
+  (the update resolves with no document) means that shot was not fired: no
+  damage is applied and the message says which write was cancelled.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing

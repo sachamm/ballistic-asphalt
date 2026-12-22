@@ -8,7 +8,7 @@ import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,before
 import {startLinkedMechanisms,recordCrewAction} from "../module/services/linked-deployments.mjs";
 beforeEach(resetGameplay);
 
-async function setup({guns=1,turret=false,guardsRaised=true}={}){
+async function setup({guns=1,turret=false,guardsRaised=true,oil=false}={}){
  const p=driver("Mixed link gunner"),a=vehicle("Mixed link car",p),q=driver("Mixed link target pilot"),b=vehicle("Mixed link target",q);
  p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
  const guards=[];
@@ -16,10 +16,11 @@ async function setup({guns=1,turret=false,guardsRaised=true}={}){
  await command("preset",a,{preset:"guardActuator"});const actuator=a.items.at(-1);await command("configureGuardPair",a,{itemId:actuator.id,members:guards.map(g=>g.id),raised:guardsRaised});
  let popup=null;if(turret){await command("preset",a,{preset:"popup1"});popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:false});}
  const weapons=[];for(let i=0;i<guns;i++){await gun(a);weapons.push(a.items.at(-1));}const weapon=weapons[0];
- await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),actuator.id,...(popup?[popup.id]:[])]});
+ let dropper=null;if(oil){await command("preset",a,{preset:"oil"});dropper=a.items.at(-1);}
+ await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),...(dropper?[dropper.id]:[]),actuator.id,...(popup?[popup.id]:[])]});
  await command("build",a);
  const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
- return {a,p,b,link,weapon,weapons,actuator,popup,guards,payload:{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:10,raised:false}};
+ return {a,p,b,link,weapon,weapons,dropper,actuator,popup,guards,payload:{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:10,raised:false}};
 }
 const fire=(f,extra={})=>command("attack",f.a,{...f.payload,...extra});
 const state=f=>JSON.stringify({items:f.a.items.map(item=>item.toObject()),person:f.p.toObject(),target:f.b.toObject()});
@@ -131,7 +132,7 @@ test("raising several mechanisms with a two-gun volley uses one crew action and 
 test("when only some mechanisms save, they keep moving, the action is used and nothing is fired",async()=>{
  const f=await setup({turret:true,guardsRaised:false}),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>original(type,updates.slice(0,1));
- try{await assert.rejects(fire(f,{raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. .+ started raising and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f,{raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. [^,]+ \(d\d+\) started raising and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
  assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
 });
@@ -238,7 +239,7 @@ test("a mixed volley that fails between a shot's weapon and power writes reports
 test("when only some of a deployment link's mechanisms save, they keep moving and the action is used",async()=>{
  const f=await setup({guns:0,turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>original(type,updates.slice(0,1));
- try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. .+ started raising and keep moving, so this firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. [^,]+ \(d\d+\) started raising and keep moving, so this firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
  assert.equal(f.p.system.lastFired,`${saved.id}:1`);
  assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
 });
@@ -247,6 +248,40 @@ test("a fire-and-move request for a link that is no longer mixed writes nothing"
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const start=state(f);
  await assert.rejects(fire(f),/no longer joins weapons with mechanisms/);
  assert.equal(state(f),start);
+});
+
+test("an aimed target outside the encounter made unsupported while a later dropped weapon is checked starts no mechanism",async()=>{
+ const f=await setup({oil:true});
+ // A target outside the encounter is not rechecked with its participants.
+ saved.participants=saved.participants.filter(uuid=>uuid!==f.b.uuid);const start=state(f);
+ // Lookup 4 is the dropped weapon's check in the final preparation pass.
+ atLookup(f.payload.tokenUuid,4,()=>{f.b.system.rules={profile:"unknown"};});
+ await assert.rejects(fire(f));
+ f.b.system.rules=undefined;delete f.b.system.rules;assert.equal(state(f),start);
+});
+
+// Foundry's Document#update resolves undefined when a hook cancels the write.
+test("a weapon write cancelled by a hook fires nothing and says so",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const ammo=f.weapons.map(w=>w.system.ammunition.value),original=f.weapon.update.bind(f.weapon);
+ f.weapon.update=async()=>undefined;
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update was cancelled, so this shot was not fired\.$/);}finally{f.weapon.update=original;}
+ assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);assert.equal(saved.pending.length,0,"no damage queued");
+});
+
+test("a laser's power write cancelled by a hook queues no damage and says what saved",async()=>{
+ const f=await setup();Object.assign(f.weapon.system,{kind:"laser",energyCost:2});
+ const power=f.a.system.power.value,original=f.a.update.bind(f.a);
+ f.a.update=async patch=>Object.hasOwn(patch,"system.power.value")?undefined:original(patch);
+ try{await assert.rejects(fire(f),/^Error: Mixed link car, Test gun: the vehicle's power update was cancelled after the weapon was marked fired, so this shot was not fired\. Partly saved for Test gun: its weapon record changed; the vehicle's power did not\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{f.a.update=original;}
+ assert.equal(f.a.system.power.value,power);assert.equal(saved.pending.length,0,"no damage queued");
+});
+
+
+test("a dropped weapon whose write is cancelled after its field is placed says so",async()=>{
+ const f=await setup({oil:true}),ammo=f.dropper.system.ammunition.value,original=f.dropper.update.bind(f.dropper);f.dropper.update=async()=>undefined;
+ try{await assert.rejects(fire(f),/Mixed link car, Oil dispenser: the weapon update was cancelled after its field was placed, so its ammunition was not spent; check the field and the weapon\. Fired before this: .+ The 1 linked mechanism started lowering/s);}finally{f.dropper.update=original;}
+ assert.equal(f.dropper.system.ammunition.value,ammo);
 });
 
 test("a saved operation read back with its keys in another order counts as started",async()=>{
