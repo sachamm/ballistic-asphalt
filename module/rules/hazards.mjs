@@ -84,3 +84,16 @@ export function cloudDistance(start,end,polygons) {
   for(const interval of intervals){if(interval[0]>previous[1]){total+=previous[1]-previous[0];previous=interval;}else previous[1]=Math.max(previous[1],interval[1]);}
   return (total+previous[1]-previous[0])*length;
 }
+
+// The key a detonated mine field is recorded under in the encounter: the
+// drawing's UUID, which stays distinct across scenes that share drawing ids.
+export function mineFieldKey(scene,drawing) {
+  return drawing?.uuid??`Scene.${scene?.id}.Drawing.${drawing?.id}`;
+}
+
+// Whether a recorded remote-mine deployment is the given field: same field
+// key, laying vehicle, mine kind and trigger. Used by the detonation command
+// and the sheet's field list alike.
+export function matchesRemoteDeployment(entry,{key,layer,kind,trigger}) {
+  return Boolean(entry)&&entry.key===key&&entry.layer===layer&&entry.kind===kind&&entry.trigger===trigger;
+}

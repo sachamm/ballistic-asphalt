@@ -3983,3 +3983,72 @@ counters across that second instead of only where they stand at touchdown:
   earlier record for the same share.
 - `tests/grenade-flight-obstacles.test.mjs` covers the helpers and the saved
   workflow in the gameplay fixture. It has not been verified live in Foundry v14.
+
+## Remote-controlled mines, December 22, 2026 (Issue #9)
+
+Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
+cable. Doing so is a firing action, and the mines go off when the controller
+chooses. Mines that go off either by remote control or when run over cost
+double. The p. 32 blast itself is unchanged: each tire within 1" of any edge of
+the mine counter takes the mine's tire damage, the vehicle over the mines takes
+the underbody damage, and the counter is removed.
+
+- **Layers.** The mine and reinforced mine layers each have a remote-only
+  variant and a dual-trigger variant (`remoteMine`, `dualMine`,
+  `remoteImprovedMine`, `dualImprovedMine`). The weapon records its
+  `mineTrigger`.
+- **Laying.** A field laid by one of these layers records its trigger and the
+  laying vehicle. Placing it works as for any dropped weapon: one vehicle
+  update charges the ammunition and firing action, then the counter is placed.
+  Once the counter is placed, the encounter records the deployment (field
+  UUID, layer, kind and trigger), confirmed by read-back. If that record does
+  not save, the GM is told that the field cannot be set off by remote control.
+  Only a field matching a recorded deployment can be set off remotely, so
+  hazard flags on a hand-made drawing are not enough.
+- **Contact.** Crossing a remote-only field never sets it off. Dual fields keep
+  the ordinary p. 32 crossing check. A dual field set off by contact is
+  recorded as gone off before its counter is removed. No field recorded as
+  gone off goes off again, by contact or by remote control, even if its
+  counter is still on the scene.
+- **Setting off.** The `detonateMines` command, also on the record sheet, lets
+  a crew member of the laying vehicle who is not a passenger set off one of its
+  recorded fields on the vehicle's scene, after movement is complete. It runs
+  in this order:
+  1. Every die is rolled.
+  2. The crew member's firing action for the turn is recorded, judged by
+     read-back.
+  3. One encounter save queues the hits and records the field, by its
+     scene-qualified drawing UUID, as gone off. If that save does not land,
+     the firing action is given back and the mines stay live.
+  4. The counter is removed. If removal fails, the GM is told to remove it.
+- **Who the blast reaches.**
+  - Each vehicle is hit once, however many of its tokens are in the blast.
+  - Its hits carry the heading of its first token that the blast reaches.
+  - As for contact mines, the tire damage is wheel damage that wheelguards do
+    not intercept, and it brings only tire-loss hazards, not the weapon-hit
+    hazard.
+  - Pedestrians in the burst radius take the ordinary mine burst, and a vehicle
+    over the mines does not shield them.
+- **Resolution.** The queued hits resolve at phase end like any other queued
+  hit, as recorded steps (component-hits.mjs). A cancelled or failed write
+  retries without applying anything twice, and a mine tire hit's record calls
+  for no wheelguard die.
+
+Interpretations for confirmation:
+
+- "Double the cost" means the mines, which are the layer's ammunition; the
+  layer costs the same. Remote-only mines cost the same as ordinary ones.
+- The underbody damage, which p. 32 gives to the vehicle that set the mines
+  off, goes to every vehicle whose counter overlaps the mine counter at
+  detonation. Vehicles merely within 1" take only tire damage.
+- The page gives no range for the control, so none is applied, and the
+  controlling vehicle need not still have its layer. A destroyed vehicle
+  cannot set off its mines.
+- Setting mines off is a firing action, so its damage resolves at phase end
+  with weapon fire. Mines that are run over still take effect at once.
+
+Not implemented: choosing radio or cable (p. 32 gives them no different
+effect), cutting a control cable, and remote control of fields laid before the
+encounter or outside it.
+
+Tests: `tests/remote-mines.test.mjs`.
