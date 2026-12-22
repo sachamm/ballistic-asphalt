@@ -126,6 +126,56 @@ test("a worn vest's interception and the injury are one update of the person",as
   assert.equal(saved.pending.length,0);
 });
 
+// Refuses, cancels or interrupts each save of a resolution in turn: every
+// update of the vehicle and its driver, of the hit store, and the encounter
+// save that settles each hit. However it is interrupted, the hits end applied
+// exactly as in an uninterrupted run once the GM advances again.
+// amount: each hit's damage (default: each hit's own) for damage-only hits,
+// with no damage hazard (a driver under 2 DP, no wheel damage).
+async function boundaryRun(amount) {
+  const run=await setup({light:true,turret:true}),sized=hit=>amount===undefined?hit:{...hit,amount,wheelDamage:false};
+  if(amount!==undefined)run.p.system.health.value=1;
+  queue(sized(frontHit(run.b,25)));queue(sized(turretHit(run.b)));queue(sized(tireHit(run.b)));queue(sized(lightHit(run.b,run.lamp)));
+  return run;
+}
+const outcome=({p,b})=>JSON.stringify({vehicle:b.system,driver:p.system,items:b.items.map(item=>item.system)});
+function instrument({p,b},onSave) {
+  let count=0;
+  const wrap=document=>{const original=document.update.bind(document);document.update=async update=>onSave(count++,()=>original(update));};
+  wrap(b);wrap(p);
+  const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data);wrap(entry);return entry;};
+  if(store())wrap(store());
+  const set=game.settings.set;
+  game.settings.set=async(scope,key,value)=>value?.pending&&value.pending.length<saved.pending.length?onSave(count++,()=>set(scope,key,value)):set(scope,key,value);
+  return ()=>count;
+}
+async function boundary(amount,least) {
+  const clean=await boundaryRun(amount);const total=instrument(clean,(index,save)=>save());
+  await command("next");assert.equal(saved.pending.length,0);
+  const expected=outcome(clean),saves=total();
+  assert.ok(saves>=least,`the four hits make several saves (${saves})`);
+  for(let index=0;index<saves;index++)for(const mode of ["refuse","cancel","saved"]) {
+    resetGameplay();const run=await boundaryRun(amount);
+    instrument(run,async(at,save)=>{
+      if(at!==index)return save();
+      if(mode==="cancel")return undefined;
+      if(mode==="saved")await save();
+      throw new Error(`save ${index} ${mode}`);
+    });
+    await command("next").catch(()=>{});
+    for(let attempt=0;saved.pending.length&&attempt<3;attempt++)await command("next");
+    assert.equal(saved.pending.length,0,`save ${index} ${mode}: every hit settles`);
+    assert.equal(outcome(run),expected,`save ${index} ${mode}: applied exactly once`);
+  }
+}
+// 2 damage each: no injury, hazard or tire loss, so each hit is its damage step alone.
+test("boundary: each save of four damage-only hits refused, cancelled or interrupted in turn leaves each applied exactly once",async()=>{
+  await boundary(2,6);
+});
+test("boundary: each save refused, cancelled or interrupted in turn leaves every hit applied exactly once",async()=>{
+  await boundary(undefined,8);
+});
+
 test("an unlinked token's hit is written to the token's actor copy and retried there",async()=>{
   const p=driver("Driver"),base=vehicle("Base car",p);game.actors.push(p,base);
   await command("preset",base,{preset:"armoredSearchlight"});
@@ -567,6 +617,19 @@ async function retryMatchesClean(build,target,match,mode="saved") {
   assert.equal(snapshot(run),expected,"applied exactly once");
 }
 
+test("a queued sidecar hit's damage, passenger injury and hazard each apply once on retry",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+    b.system.crew.push({actorId:q.id,role:"gunner"});
+    Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+    await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+    return {p,q,b};
+  };
+  for(const [label,target,match] of [["sidecar",run=>run.b,update=>"system.sidecarArmor" in update],["injury",run=>run.q,update=>"system.health.value" in update],["hazard",run=>run.b,control]])
+    await retryMatchesClean(build,target,match).catch(error=>{throw new Error(`${label}: ${error.message}`);});
+  resetGameplay();const {q}=await build();await command("next");assert.equal(q.system.health.value,1,"the passenger takes the 2 penetrating points");
+});
+
 test("a tire step that saved a destroyed shroud and threw refreshes handling equipment on replay",async()=>{
   const build=async()=>{
     const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
@@ -613,8 +676,19 @@ test("a tire-loss hazard applies once on retry: its marker skips it",async()=>{
 });
 
 test("a step marker carries no data: an owner editing it changes nothing a retry applies",async()=>{
-  // The tire step's events come from the GM-only record.
-  const run=await hazardFixture();
+  // The sidecar's passenger share comes from the GM-only record.
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+  const restore=fault(q,update=>"system.health.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  for(const token of Object.keys(markers(b)))b.flags[FLAG].hits[token]={absorbed:0,penetrated:99,reports:[],injury:{id:p.id,amount:99},events:{classChange:0,handlingLost:true,forcedCrash:true,hazards:[]}};
+  await command("next");
+  assert.equal(p.system.health.value,3,"the driver is not injured by the edited marker");
+  assert.equal(q.system.health.value,1,"the passenger takes the recorded 2 points");
+  // The tire step's events come from the record too.
+  resetGameplay();const run=await hazardFixture();
   const undo=fault(run.b,control);
   await assert.rejects(command("next"),/socket lost/);undo();
   for(const token of Object.keys(markers(run.b)))run.b.flags[FLAG].hits[token]={amount:0,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:true,hazards:[]}};
@@ -622,10 +696,11 @@ test("a step marker carries no data: an owner editing it changes nothing a retry
   assert.equal(run.b.system.turnState.crash,undefined,"no crash from an edited marker");
 });
 
-// A pedestrian target keeps its protection and dice
+// A pedestrian target and a sidecar passenger keep their protection and dice
 // in the record: a cancelled injury retried after a gear change stops.
 for(const [label,build,person] of [
   ["a pedestrian",async()=>{const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});return p;},null],
+  ["a sidecar passenger",async()=>{const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);b.system.crew.push({actorId:q.id,role:"gunner"});Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:0,max:0,metal:0,metalMax:0}}});await command("setupPersonal",q,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});return q;},null],
 ])test(`${label}'s cancelled injury keeps its dice, and a gear change before the retry stops it`,async()=>{
   const clean=await build();await command("next");const expected=JSON.stringify(clean.system);
   resetGameplay();let person=await build();
@@ -657,6 +732,30 @@ test("a queued hit on a pedestrian injures once on retry",async()=>{
     return {p,b};
   };
   await retryMatchesClean(build,run=>run.p,update=>"system.health.value" in update);
+});
+
+test("a trike hit on its exposed-wheel side keeps its location roll, so a retry goes the same way once",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);
+    b.system.design={...b.system.design,body:"trikeMedium",wheels:3};
+    b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+    await command("start");queue({actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+    return {p,b};
+  };
+  await retryMatchesClean(build,run=>run.b,control);
+});
+
+test("a cycle hit interrupted after it began stops for the GM instead of repeating",async()=>{
+  const p=driver("Rider"),b=vehicle("Cycle",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.design={...b.system.design,body:"cycleMedium",wheels:2};
+  b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear",corner:"rear",value:9,max:9}];
+  await command("start");queue({actorUuid:b.uuid,weapon:true,side:"left",amount:3,travelHeading:0});
+  const restore=fault(b,control);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const before=JSON.stringify([b.system,p.system]);
+  await assert.rejects(command("next"),/this cycle hit may be partly applied/);
+  assert.equal(JSON.stringify([b.system,p.system]),before,"nothing is applied again");
+  await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
 
 // Every die shows `face` (or the die's top face, if lower) for a run.
@@ -693,6 +792,31 @@ test("a cancelled tire step is retried with its kept shroud die",async()=>{
     await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
     return {p,b};
   },run=>run.b,update=>"system.tires" in update);
+});
+// A sidecar with an item and a vested passenger: the pick and the vest die
+// are kept with the sidecar's outcome, before its write.
+async function sidecarFixture() {
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:0,max:0,metal:0,metalMax:0}}});
+  await gun(b);b.items.at(-1).system.onSidecar=true;
+  await command("setupPersonal",q,{preset:"armoredVest",initialMode:"worn"});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+  return {p,q,b};
+}
+test("a sidecar step cancelled, or saved before its passenger's injury, is retried with its kept picks and dice",async()=>{
+  await sameDiceOnRetry(sidecarFixture,run=>run.b,update=>"system.sidecarArmor" in update);
+  await sameDiceOnRetry(sidecarFixture,run=>run.b,update=>"system.sidecarArmor" in update,"saved");
+});
+test("a sidecar passenger's protection is kept with the sidecar's damage, so a gear change after it saved stops the injury",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const kept=Object.values(records())[0].results.sidecar.injury.protection;
+  assert.ok(kept.gear.vest!==null&&kept.dice.vest!==null,"the vest and its die are in the record");
+  q.items.at(-1).system.durability.value=1;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
+  assert.equal(q.system.health.value,3);
 });
 test("a pedestrian's kept tripod shield is matched by item, not DP alone",async()=>{
   const p=driver("Walker"),b=vehicle("Car",driver("Other"));p.system.pedestrian={pace:"stationary"};game.actors.push(p,b);token(b,0,0,0);token(p,0,400,0);canvas.scene=scene;
@@ -773,6 +897,15 @@ test("kept dice that their formula cannot give make the record malformed",async(
   kept[0].dice=[0];kept[0].total=0;
   await assert.rejects(command("next"),/progress record is malformed; nothing was applied/);
 });
+test("a sidecar step cancelled before it saved still checks its passenger's recorded protection",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  q.items.at(-1).system.durability.value=1;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
+  assert.equal(q.system.health.value,3);
+});
+
 test("a crew member whose protection changed after a cancelled damage write stops the hit before any damage",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));
   const restore=fault(b,update=>Array.isArray(update.items)||"system.armor.front.value" in update,"cancel");
@@ -853,7 +986,7 @@ test("an unkeyed 0-damage injury to a person in worn armor changes nothing and i
   assert.equal(JSON.stringify([p.system,p.items.map(item=>item.system)]),before);
 });
 
-test("a kept injury die missing for worn protection makes the record malformed",async()=>{
+test("a kept injury die missing for worn protection, or a trike roll off 2d6, makes the record malformed",async()=>{
   const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
   await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
   let restore=fault(p,update=>"system.health.value" in update,"cancel");
@@ -861,6 +994,15 @@ test("a kept injury die missing for worn protection makes the record malformed",
   Object.values(records())[0].results[`injury-${p.id}`].dice.vest=null;
   await assert.rejects(command("next"),/progress record for Walker is malformed/);
   assert.equal(p.system.health.value,3);
+  resetGameplay();
+  const r=driver("Driver"),t=vehicle("Trike",r);game.actors.push(r,t);token(t,0,0,0);
+  t.system.design={...t.system.design,body:"trikeMedium",wheels:3};
+  t.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+  await command("start");queue({actorUuid:t.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  restore=fault(t,()=>true,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  Object.values(records())[0].results.trikeWheel.roll=13;
+  await assert.rejects(command("next"),/progress record for Trike is malformed/);
 });
 
 test("two overlapping advances resolve the queue head once: phase ends run one at a time",async()=>{
@@ -893,6 +1035,29 @@ test("a phase with no queued hits needs no hit store, so a refused journal creat
   assert.match(await command("next"),/phase 2/);assert.equal(store(),undefined);
 });
 
+test("the first plan saved wins: a sidecar retry whose passenger left since the cancelled write stops instead of dropping the injury",async()=>{
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:0,max:0,metal:0,metalMax:0}}});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:2,travelHeading:0});
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.equal(Object.values(records())[0].results.sidecar.injury.id,q.id,"the injury is in the saved plan");
+  game.actors.splice(game.actors.indexOf(q),1);
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved; nothing more was applied/);
+  assert.equal(Object.values(records())[0].results.sidecar.injury.id,q.id,"the saved plan is kept");
+  assert.equal(saved.pending.length,1);
+});
+test("a sidecar step's dice and passenger protection are saved in one record write",async()=>{
+  await sidecarFixture();
+  // Fails the write that carries the sidecar outcome (with the protection).
+  const make=JournalEntry.create;let failed=false;
+  JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const hits=Object.values(update)[0];if(!failed&&JSON.stringify(hits?.value??hits).includes('"absorbed"')){failed=true;throw new Error("store write lost");}return original(update);};return entry;};
+  await assert.rejects(command("next"),/store write lost/);JournalEntry.create=make;
+  const results=Object.values(records())[0].results??{};
+  assert.equal(results["dice:sidecar"],undefined,"no dice saved without the protection they go with");
+  assert.equal(results.sidecar,undefined);
+});
 test("the first plan saved wins: a tire retry whose tire changed since the cancelled write stops instead of rewriting the plan",async()=>{
   const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
   await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
