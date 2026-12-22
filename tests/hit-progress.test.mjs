@@ -816,7 +816,7 @@ test("a sidecar passenger's protection is kept with the sidecar's damage, so a g
   const kept=Object.values(records())[0].results.sidecar.injury.protection;
   assert.ok(kept.gear.vest!==null&&kept.dice.vest!==null,"the vest and its die are in the record");
   q.items.at(-1).system.durability.value=1;
-  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
+  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied\. Apply the injury and any damage hazard from this hit by hand/);
   assert.equal(q.system.health.value,3);
 });
 test("a pedestrian's kept tripod shield is matched by item, not DP alone",async()=>{
@@ -1376,4 +1376,17 @@ test("a sidecar hit's saved hazard whose driver is no longer able stops instead 
   const restore=fault(b,control,"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();
   p.system.health.value=1;
   await assert.rejects(command("next"),/the damage hazard this hit began is no longer due/);assert.equal(saved.pending.length,1);
+});
+test("a sidecar passenger moved to another crew position after the sidecar step saved is not injured as the passenger",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await assert.rejects(command("next"),/socket lost/);restore();
+  b.system.sidecar.passengerId="";// still aboard as a gunner
+  await assert.rejects(command("next"),/the sidecar passenger this hit injures \(\d+ damage\) is no longer aboard/);
+  assert.equal(q.system.health.value,3);
+});
+test("a recorded trike wheel hit that its roll does not give is malformed",async()=>{
+  fixedDice(6);const {b}=await trike();
+  const restore=fault(b,control);await assert.rejects(command("next"),/socket lost/);restore();
+  Object.values(records())[0].results.trikeWheel={roll:5,wheel:true,corner:"front"};
+  await assert.rejects(command("next"),/progress record for Trike is malformed/);
 });

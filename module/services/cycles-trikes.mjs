@@ -37,9 +37,11 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   const outcome = done ?? await sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, amount, side, suppressFire, progress});
   const reports = [...outcome.reports];
   if (outcome.injury) {
-    const person = occupants ? occupants(actor, state).find(p => p.id === outcome.injury.id) ?? null : null;
-    // A passenger who left after their injury applied (their marker says so)
-    // goes on to the hazard; otherwise the GM checks what applied.
+    // A queued injury applies only to the passenger still in the sidecar. One
+    // who left (or moved to another crew position) after their injury applied
+    // (their marker says so) goes on to the hazard; otherwise the GM checks.
+    const found = occupants ? occupants(actor, state).find(p => p.id === outcome.injury.id) ?? null : null;
+    const person = found && (!progress || sc.passengerId === outcome.injury.id) ? found : null;
     const left = person ? null : game.actors?.get?.(outcome.injury.id) ?? null;
     const applied = left && progress && stepDone(left, progress, `injury-${left.id}`) !== undefined;
     if (applied) reports.push(`${left.name}: the injury from this hit already applied`);
@@ -50,6 +52,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
       flamethrower: hit.flamethrower === true,
       cause: hit.cause ?? "sidecar penetration",
       progress,
+      recovery: "Apply the injury and any damage hazard from this hit by hand, then discard the hit.",
       ...(outcome.injury.protection ? {protection: outcome.injury.protection} : {})
     }));
   }
