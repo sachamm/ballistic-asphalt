@@ -1234,3 +1234,14 @@ test("a cancelled sidecar step retried after its picked item was replaced stops 
   await assert.rejects(command("next"),/the target changed since this hit's plan was saved|changed since its dice were rolled/);
   assert.equal(replacement.system.durability.value,3,"the replacement is not damaged");assert.equal(saved.pending.length,1);
 });
+test("a stop whose reason could not replace the stored one is not shown with the earlier reason",async()=>{
+  const {b}=await setup();queue(frontHit(b,25));
+  let restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const note=()=>saved.reconcile.find(entry=>entry.id===`stop:${saved.id}:0`);
+  assert.equal(note().stored,true);
+  const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{if(Object.keys(data).some(path=>path.endsWith(".stops")))throw new Error("store write lost");return update(data);};
+  restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
+});

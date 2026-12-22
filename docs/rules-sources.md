@@ -1953,35 +1953,27 @@ Each pending hit gets a key from the encounter id and the count of hits
 resolved so far, which is saved with the queue shift.
 
 Records: before its first effect, the queue head gets a record in a GM-only
-store, a flag on a hidden journal entry whose default ownership is none, so it
-stays off players' screens. This hides it from view, as Foundry hides
-concealed equipment; it is not a security boundary, since Foundry v14.371's server sends every world document, flags included, to every logged-in user: world load dumps all documents unfiltered (dist/packages/world.mjs, World; server-document.mjs, static dump, with no ownership test), every modifyDocument result is broadcast to the whole world room (server-backend.mjs), and any user may get any document (_getDocuments, no permission check). The encounter setting, which every client reads,
-keeps only the entry's id. The record holds a random hit id, a random token
-for each step, and, for an armor
-or turret hit, the plain inputs its damage reads (the struck and opposite
-faces, door, items, crew gear, turn) and every die
-rolled for it (door, layer selections, location, interception dice). The
-damage is a pure function of those inputs and dice (Classic pp. 41, 48–49), so
-every attempt works out the same armor, far face, item damage, injuries and
-fire effect. A record that cannot give a plan (a missing hit id, an input
-naming another facing, a negative face value, or rolls missing a die the
-inputs call for: the door die, a pick for each layer, the location, or the
-interception dice of each struck crew member wearing a kit or vest, checked
-after every recorded crew member's gear facts) stops the hit before any effect.
-Once the head's record exists, the encounter marks the head started
-(`hitStarted`, the key alone, saved before any effect and cleared when the
-hit settles or is discarded); a started head whose record is later missing
-from the store stops for the GM instead of getting a new record.
-The store holds only the queue head's record and is cleared once the hit
-settles, keeping the record of whichever hit is then at the queue head. Only
-the active GM writes it, and only for the hit at the queue head (a record for
-one discarded meanwhile is neither made nor saved). A store whose creation is
-cancelled names nothing, and an advance whose phase changed while the store
-was made stops before any effect. A store made while another GM session
-named a valid one is deleted, and the earlier binding stands. A store that is gone or that a player can read stops
-the queue head with its note; the GM discards it, and the next hit makes a new
-store. A new encounter keeps the last encounter's store only while it is valid
-and GM-only; otherwise its first hit makes a new one.
+store: a flag on a hidden journal entry with default ownership none. This
+hides it from view, as Foundry hides concealed equipment. It is not a security
+boundary: Foundry v14.371 sends every world document, flags included, to every
+logged-in user (dist/packages/world.mjs World load; server-document.mjs static
+dump; server-backend.mjs broadcasts each modifyDocument result to the world
+room; _getDocuments checks no permission). The encounter setting keeps only
+the entry's id. The record holds a random hit id, a random token per step and,
+for an armor or turret hit, the inputs its damage reads (struck and opposite
+faces, door, items, crew gear, turn) and every die rolled (door, layer picks,
+location, interception). Damage is a pure function of these (Classic pp. 41,
+48–49), so every attempt works out the same result. A record that cannot give
+a plan (no hit id, a wrong facing, a negative face, missing crew gear facts or
+a missing die) stops the hit before any effect. Once the record exists the
+encounter marks the head started (`hitStarted`, the key alone, cleared when it
+settles or is discarded); a started head whose record is missing stops for
+the GM. The store holds only the queue head's record, written only by the
+active GM and only for the head. A cancelled store creation names nothing; an
+advance whose phase changed meanwhile stops; a store made while another GM
+session named a valid one is deleted. A store that is gone or player-readable
+stops the head for the GM to discard. A new encounter keeps the last store
+only while it is valid and GM-only.
 
 Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
@@ -2050,34 +2042,20 @@ never loses DP without its rockets; a record made by the earlier
 damage-only version lacks the later steps' tokens, so its hit stops for the
 GM to discard.
 
-Foundry facts this relies on (v14): one update of a document and its embedded
-items is saved as a single database batch, so a step's marker saves exactly
-when its values do (common/data/fields.mjs, EmbeddedCollectionField). An
-update a hook or the server cancels resolves to undefined
-(common/abstract/document.mjs, update), and since every step writes a new
-marker its diff is never empty: undefined means cancelled, and the hit stays
-pending with a GM note. A throw also leaves the hit pending and reports the
-error. An unkeyed write (a collision, a GM command) gets the same check: a
-cancelled one is reported as not applied, with no marker or retry; fields it
-would leave unchanged are left out first (a whole-value replacement compared by its value, and each item change by its fields), so a write that changes nothing is
-skipped rather than read as cancelled. Phase ends run one at a time on the
-GM's client, so two advances never resolve the same head at once, and store
-writes run one at a time; both use Foundry's semaphore
-(common/utils/semaphore.mjs). A plan (inputs and rolls) saved for a hit is
-never replaced or dropped by a later write. The store is made only when a
-phase end has queued hits to resolve (with those its automatic fire and
-grenades generate), so a phase with none never needs it. The active GM, the encounter and the queue
-head are checked once as each hit starts. Limits: steps on different
-documents are not atomic together (a failure between them leaves the hit
-pending, and the retry applies the rest); Foundry has no compare-and-swap, so
-a step writes its absolute values over any change made to those fields between
-attempts; a hook that strips a step's values but keeps its marker is taken as
-applied (nothing is read back); and a document's owner can delete its markers,
-which replays that step on their own document. Since the store's step tokens
-reach every client (above), an owner could also forge a marker, but only on a
-document they can already write (their own vehicle or character), whose
-values they could edit directly anyway; marking or damaging a document they
-do not own needs write access they lack.
+Foundry facts this relies on (v14): a document and its embedded items in one
+update are one database batch (common/data/fields.mjs,
+EmbeddedCollectionField), so a marker saves exactly with its values. A
+cancelled update resolves to undefined (common/abstract/document.mjs); every
+step writes a new marker, so undefined means cancelled and the hit stays
+pending with a GM note, as after a throw. An unkeyed write (a collision, a GM
+command) leaves out unchanged fields first, then reports a cancellation as not
+applied. Phase ends and store writes each run one at a time on the GM's client
+(common/utils/semaphore.mjs). A saved plan is never replaced. The store is made
+only when the phase end has queued hits. Limits: steps on different documents
+are not atomic together (the retry applies the rest); there is no
+compare-and-swap; a hook that strips values but keeps a marker is taken as
+applied; an owner can delete or forge markers, but only on documents they can
+already write, whose values they could edit anyway.
 
 Upgrade: an encounter started before hit records (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
@@ -2108,7 +2086,8 @@ encounter every client reads, says only that the hit stopped; its reason
 store (until the hit settles), shown on the GM's record sheet and in the
 GM's own error notice; the public command message says only that the hit
 stopped, or for an upgrade hold the hold's generic note; an upgrade hold's note names no target either; a hold waits on its
-own note. A gone target whose hit has a record or a hold, or was started, stops for the GM. A
+own note. A gone target whose hit has a record or a hold, or was started, stops for the GM; the
+sheet leaves out an earlier reason when a stop's own could not be stored. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
 Every phase-advance report repeats the open notes until the GM acknowledges
