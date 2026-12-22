@@ -64,6 +64,13 @@ test("a penetrating turret hit saves its armor and weapon damage in one update, 
   // 4 damage: 2 to armor, 2 penetrate to the 3-DP turret weapon, once.
   assert.equal(b.system.armor.top.value,0);assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
 });
+for(const [what,change] of [["taken out of its turret",weapon=>{weapon.system.mount="front";}],["made a rocket pod",weapon=>{Object.assign(weapon.system,{rocketPod:true,rockets:2});}]])test(`a turret weapon ${what} after a cancelled damage write stops the hit instead of taking the recorded damage`,async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
+  const restore=fault(b,update=>Array.isArray(update.items),"cancel");
+  await stops(/cancelled before it saved/);restore();change(weapon);
+  await stops(/moved, reconfigured, added or removed since it struck; nothing was applied/);
+  assert.equal(b.system.armor.top.value,2);assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
+});
 
 for(const step of ["damage"])test(`a cancelled ${step} update keeps the hit pending with a GM note, and the retry applies it once`,async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`;
@@ -697,4 +704,5 @@ test("a queue save that landed and then threw reports the hit settled, with no d
   const error=await next().then(()=>null,caught=>caught);
   assert.match(error.message,/settled \(its queue save landed\)/);assert.match(error.publicMessage,/settled/);assert.doesNotMatch(error.publicMessage,/discard/);
   assert.equal(saved.pending.length,0);assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("stop:")));
+  assert.deepEqual(records(),{},"the settled hit's record is cleared");
 });
