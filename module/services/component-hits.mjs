@@ -1,19 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Retry safety for phase-end component hits (light, tire, turret). Each hit's
-// damage write carries a progress marker in the same document update. The
-// marker records the written values before the hit (from) and after it (to).
-// One rule compares saved values with them, field by field, after the write
-// and again on retry: equal to "to" is applied, equal to "from" is still
-// missing, and anything else is a conflict that stops for GM review without
-// overwriting it. If a later step throws, the hit stays pending and the retry
-// writes the recorded "to" for each missing field; with a marker it never
-// recomputes the damage. A malformed marker stops before any effect.
-const ID="ballistic-asphalt",FLAG="componentHit";
-export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
+// Retry safety for queued hits (docs/rules-sources.md): each step is one update of one document writing absolute values from its GM-only store record plus the marker flags.ballistic-asphalt.hits.<step token> (tokens live only in the store, so no sheet shows another step's). Foundry v14 saves a document and its embedded items in one batch, so a present marker means the step landed (skipped) and an absent one means none of it did (applied again); update() resolving undefined means cancelled, and each keyed write adds a marker, so its diff is never empty.
+import {addStepToken} from "./hit-store.mjs";
+const ID="ballistic-asphalt";
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
 export const isText=value=>typeof value==="string";
-const plain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+export const plain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
 
 // The pending queue head's key: the encounter id and how many hits it has
 // resolved. The count is saved with the queue shift, so the key is stable
@@ -24,6 +16,56 @@ export function pendingHitKey(state) {
   if(!isText(state.id)||!state.id||!isCount(count))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
   return `${state.id}:${count}`;
 }
+
+// What every stop of a queued hit tells the GM to do: reconcile all of the hit's remaining effects, not only the step that stopped.
+export const RECONCILE="The hit stays pending for GM review: apply by hand every effect of it not yet applied (each remaining crew injury, airfoil damage, the damage hazard, any tire or light effect), then discard the hit.";
+// progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit (a collision, a GM command) that writes without markers.
+const tokenOf=(progress,step)=>progress?.record?.steps?.[step];
+// The value a step's marker holds on this document, else undefined.
+export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,step);return token?document?.flags?.[ID]?.hits?.[token]:undefined;};
+// A step's marker entry; it replaces the document's markers with this hit's alone, so settled hits' markers drop off.
+export function markStep(document,progress,step,value=true) {
+  const tokens=new Set(Object.values(progress.record.steps)),hits=document.flags?.[ID]?.hits,kept={};
+  for(const [token,saved] of Object.entries(plain(hits)?hits:{}))if(tokens.has(token))kept[token]=saved;
+  kept[tokenOf(progress,step)]=value;
+  return {[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(kept)};
+}
+// An unkeyed update's entries that change something (ForcedReplacement unwrapped): Foundry resolves a no-op update to undefined, which reads as cancelled.
+const replacement=value=>{const Replacement=foundry.data?.operators?.ForcedReplacement;return Boolean(Replacement)&&value instanceof Replacement;};
+const unwrapped=value=>{if(!replacement(value))return value;const Replacement=foundry.data.operators.ForcedReplacement;return typeof Replacement.get==="function"?Replacement.get(value):value.value;};
+const savedAt=(source,path)=>path.split(".").reduce((target,key)=>target?.[key],source);
+const savedSame=(value,saved)=>JSON.stringify(unwrapped(value))===JSON.stringify(saved);
+const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=>!prefix&&key==="_id"?[]:plain(value)&&!replacement(value)?changeLeaves(value,`${prefix}${key}.`):[[`${prefix}${key}`,value]]);
+function changedOnly(document,update) {
+  const kept={};
+  for(const [path,value] of Object.entries(update)) {
+    if(path!=="items"){if(!savedSame(value,savedAt(document,path)))kept[path]=value;continue;}
+    const items=(Array.isArray(value)?value:[]).filter(change=>{const item=document.items?.get?.(change?._id);return !item||changeLeaves(change).some(([field,entry])=>!savedSame(entry,savedAt(item,field)));});
+    if(items.length)kept.items=items;
+  }
+  return kept;
+}
+// A step's update, marked when keyed; landed only when update() returns the document.
+export async function stepUpdate(document,progress,step,update,what,value=true) {
+  // Values already saved are left out, so a no-op unkeyed write is skipped, not read as cancelled.
+  if(!progress)update=changedOnly(document,update);
+  if(!progress&&!Object.keys(update).length)return undefined;
+  // A step the record has no token for (one not foreseen when it was made) gets one first.
+  if(progress&&!tokenOf(progress,step))await addStepToken(progress,step);
+  const result=await document.update(progress?{...update,...markStep(document,progress,step,value)}:update);
+  if(result===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
+  if(result===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);
+  return result;
+}
+// An embedded item change in nested form, as the parent's update carries it.
+export function itemChange(id,paths) {
+  const change={_id:id};
+  for(const [path,value] of Object.entries(paths)){const keys=path.split(".");let target=change;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=value;}
+  return change;
+}
+
+// Light and tire hits keep the per-component marker (componentHit {from, to}): a retry writes "to" where a field is still at "from"; anything else, or a malformed marker, stops for GM review before any effect.
+const FLAG="componentHit",HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
 // The stored marker when it belongs to this hit, else null. Fields maps each
 // required field to its check; consistent checks the record as a whole.
@@ -89,30 +131,20 @@ export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],m
 
 // Tire-loss events recorded with a tire hit, so the retry can still run them.
 export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
-// Turret weapon records: each names a turret weapon of this vehicle once, with
-// matching durability (and, for a rocket pod, rockets) before and after.
-// A recorded weapon that is no longer installed is not malformed: the caller
-// reports it, since the armor damage may already be saved.
-export const isTurretItems=actor=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
-  if(!plain(entry)||!isText(entry.id))return false;
-  const item=actor.items.get(entry.id),pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets");
-  const fields=pod?["durability","rockets"]:["durability"];
-  return (!item||(item.type==="weapon"&&item.system.mount==="turret"&&Boolean(item.system.rocketPod)===pod))&&isValues(fields)(entry.from)&&isValues(fields)(entry.to);
-});
-// A turret hit's fire effect carries the hit's key, so a retry finds this
-// hit's effect by id, never by an identical modifier and expiry.
-export const isFireEffect=key=>value=>value===null||(plain(value)&&Object.keys(value).length===3&&value.hit===key&&Number.isSafeInteger(value.modifier)&&Number.isSafeInteger(value.expires));
-// Whether the recorded fire effect saved: true when exactly one effect has its
-// id and its contents; false when none has its id. Any other effect with the
-// id (changed contents or a duplicate) is a conflict for GM review.
-export function fireSaved(actor,fire) {
-  const found=(actor.system.turnState?.fireEffects??[]).filter(effect=>effect?.hit===fire.hit);
-  if(!found.length)return false;
-  if(found.length===1&&found[0].modifier===fire.modifier&&found[0].expires===fire.expires)return true;
-  throw new Error(`${actor.name}: the fire effect saved for this hit differs from the one recorded (modifier ${fire.modifier}, expires ${fire.expires}); nothing more was applied. The hit stays pending for GM review.`);
-}
 // Damage only lowers recorded values and only sets loss flags. A record that
 // raises a value, or clears a flag, is malformed.
 // Fields in `set` are assigned a fixed value rather than lowered, and are only
 // required to be present on both sides.
 export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));
+
+// Adds a GM reconciliation note (once per id), saved with the state; hit: the queue head's key, so the note leaves when it settles.
+export function noteForGM(state,id,text,hit=null) {
+  const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
+  if(!notes.some(note=>note?.id===id))notes.push({id,text,...(hit?{hit}:{})});
+}
+// A settled or discarded hit's notes (its stops) leave with it.
+export function settleHitNotes(state,key) {
+  if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
+}
+// The GM's unacknowledged reconciliation notes, for each phase-advance report.
+export const reconciliationNotes=state=>(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>isText(note?.id)&&isText(note.text)).map(note=>`GM to reconcile (acknowledge when done): ${note.text}`);
