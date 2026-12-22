@@ -301,16 +301,21 @@ test("a vehicle commit whose save adds a default field to an operation reads as 
  assert.equal(saved.pending.length,1);
 });
 
-// A partial save is reported per path, with the planned damage of every weapon whose expenditure moved.
+// A partial save is classified per weapon or mechanism: one that did not fire or start is only ever reverted.
+const strip=(id,key)=>(f,items)=>items.map(item=>item._id!==id(f)?item:{...item,system:Object.fromEntries(Object.entries(item.system).filter(([name])=>name!==key))});
 const PARTIAL_SAVES={
- rockets:[f=>Object.assign(f.weapon.system,{rocketPod:true,rockets:2}),(f,items)=>items.map(item=>item._id===f.weapon.id?{...item,system:(({rockets,...rest})=>rest)(item.system)}:item),/saved in part; nothing was queued\. Repair: Test gun system\.rockets: was 2, planned 0, now 2; set it to 0; damage not queued, apply it by hand if the shot stands: \d+ to Mixed link target/],
- raised:[()=>{},(f,items)=>items.map(item=>{const op=item.system.guardOperation;return op?{...item,system:{guardOperation:new op.constructor((({raised,...rest})=>rest)(op.value))}}:item;}),/Repair: .+ system\.guardOperation\.raised: was unset, planned false, now unset; set it to false; damage not queued/],
+ lastTarget:[()=>{},strip(f=>f.weapon.id,"lastTarget"),/saved in part; nothing was queued\. Test gun fired; apply its damage by hand: \d+ to Mixed link target[^;]*; repair Test gun system\.lastTarget: was "", planned "[^"]+", now ""; set it to "[^"]+"\. Paired shroud actuators started\.$/],
+ rockets:[f=>Object.assign(f.weapon.system,{rocketPod:true,rockets:2}),strip(f=>f.weapon.id,"rockets"),/saved in part; nothing was queued\. Test gun did not fire; do not deduct its ammunition; revert Test gun system\.ammunition\.value: was 20, planned 19, now 19; set it to 20;/],
+ raised:[()=>{},(f,items)=>items.map(item=>{const op=item.system.guardOperation;return op?{...item,system:{guardOperation:new op.constructor((({raised,...rest})=>rest)(op.value))}}:item;}),/Test gun fired; apply its damage by hand: [^.]+\. Paired shroud actuators started; repair Paired shroud actuators system\.guardOperation\.raised: was unset, planned false, now unset; set it to false\.$/],
+ whole:[f=>{f.weapons[1].name="Second gun";},(f,items)=>items.filter(item=>item._id!==f.weapons[1].id),/Test gun fired; apply its damage by hand: \d+ to Mixed link target[^.]*\. Second gun did not fire; do not deduct its ammunition\. Paired/,{guns:2}],
  falsy:[()=>{},()=>Promise.reject(),/^Error: Mixed link car: the vehicle update failed \(no reason given\)\. Nothing was fired/],
- reverted:[()=>{},null,/failed \(disconnected\) and saved in part; nothing was queued\. Repair: Test gun system\.ammunition\.value: was 20, planned 19, now 20; set it to 19(;|$)/]};
-for(const [name,[before,strip,expected]] of Object.entries(PARTIAL_SAVES))test(`a vehicle commit saved in part (${name}) is reported per path and queues nothing`,async()=>{
- const f=await setup();before(f);
- const message=await swapped(f.a,"update",update=>async(patch,...rest)=>{if(!patch.items)return update(patch,...rest);if(!strip){await update(patch,...rest);f.weapon.system.ammunition.value=20;throw new Error("disconnected");}const items=await strip(f,patch.items);return update({...patch,items},...rest);},()=>fire(f).catch(error=>String(error)));
+ reverted:[()=>{},null,/failed \(disconnected\) and saved in part; nothing was queued\. Test gun did not fire; do not deduct its ammunition; revert .*Test gun system\.lastFired: was "", planned "[^"]+", now "[^"]+"; set it to ""/]};
+for(const [name,[before,cut,expected,options]] of Object.entries(PARTIAL_SAVES))test(`a vehicle commit saved in part (${name}) is reported per weapon and mechanism and queues nothing`,async()=>{
+ const f=await setup(options);before(f);
+ const message=await swapped(f.a,"update",update=>async(patch,...rest)=>{if(!patch.items)return update(patch,...rest);if(!cut){await update(patch,...rest);f.weapon.system.ammunition.value=20;throw new Error("disconnected");}const items=await cut(f,patch.items);return update({...patch,items},...rest);},()=>fire(f).catch(error=>String(error)));
  assert.match(message,expected);assert.equal(saved.pending.length,0);
+ // A weapon that did not fire is never applied, and each of its paths goes back to its value before.
+ for(const clause of message.split(". ").filter(text=>/did not fire/.test(text))){assert.doesNotMatch(clause,/apply|place/);for(const [,was,to] of clause.matchAll(/was ([^,]+), planned [^;]+; set it to ([^;]+)/g))assert.equal(to.replace(/\.$/,""),was);}
 });
 
 test("a successful volley writes every weapon, the power and the mechanisms in one vehicle update",async()=>{
@@ -330,23 +335,23 @@ for(const saves of [false,true])test(`a field whose creation ${saves?"saves and 
  const f=await setup({oil:true}),original=scene.createEmbeddedDocuments,ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length;
  // A rejection that isn't an Error is reported as text; the commit stands.
  scene.createEmbeddedDocuments=async(type,...rest)=>{if(type==="Drawing"){if(saves)await original(type,...rest);throw "disconnected";}return original(type,...rest);};
- try{if(saves){assert.doesNotMatch(await fire(f),/not placed|by hand/);assert.equal(scene.drawings.length,drawings+1);}else await assert.rejects(fire(f),/could not place .+ field.+Saved, but not completed: place the oil field at \([\d.-]+, [\d.-]+\) by hand \(disconnected\)\.$/);}finally{scene.createEmbeddedDocuments=original;}
+ try{if(saves){assert.doesNotMatch(await fire(f),/not placed|by hand/);assert.equal(scene.drawings.length,drawings+1);}else await assert.rejects(fire(f),/could not place .+ field.+Saved, but not completed: the oil field at \([\d.-]+, [\d.-]+\) could not be confirmed placed \(disconnected\); check the scene for it before placing it by hand\.$/);}finally{scene.createEmbeddedDocuments=original;}
  // The vehicle-side effects landed together.
  assert.equal(f.dropper.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
 test("damage that can't be queued after the commit is reported for the GM to apply, part, dice and fire included",async()=>{
  const f=await setup();Object.assign(f.weapon.system,{damage:"2d6",fireModifier:2,burnDuration:3});f.payload={...f.payload,targetType:"tire",tire:0};const ammo=f.weapon.system.ammunition.value;
- await queueFails(()=>assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage was not queued \(disconnected\); apply it by hand: \d+ to Mixed link target \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\)\.$/));
+ await queueFails(()=>assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage could not be confirmed queued \(disconnected\); check the queue for \d+ to Mixed link target \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\) before applying it by hand\.$/));
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,0);
 });
 
 // Scheduled fire is planned again after its dice, with no await before the commit.
-const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/,shooter:/the encounter moved on/,target:/the encounter moved on/,pedestrian:/the encounter moved on/,joined:/the encounter moved on/,schema:/Unsupported saved schema version; preserve\/export this record before conversion/};
-for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances",shooter:"vehicle leaves the encounter",target:"target leaves the encounter",pedestrian:"pedestrian target leaves the encounter",joined:"encounter gains a participant",schema:"vehicle's record becomes unsupported"}[change]} during its dice`} spends nothing`,async()=>{
+const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/,shooter:/the encounter moved on/,target:/the encounter moved on/,pedestrian:/the encounter moved on/,joined:/the encounter moved on/,stamped:/it has already fired/,schema:/Unsupported saved schema version; preserve\/export this record before conversion/};
+for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":change==="stamped"?"drop stamped as fired during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances",shooter:"vehicle leaves the encounter",target:"target leaves the encounter",pedestrian:"pedestrian target leaves the encounter",joined:"encounter gains a participant",schema:"vehicle's record becomes unsupported"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
  let weapon=await gun(a);
- if(change==="speed"){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
+ if(["speed","stamped"].includes(change)){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
   // A port roll is made for a drop in water: the change lands during it.
   const creek=new RegionDocument();Object.assign(creek,{name:"Creek",documentName:"Region"});Object.assign(creek.source,{name:"Creek",shapes:[{type:"rectangle",x:0,y:300,width:100,height:300,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});scene.regions.push(creek);}
  const walker=driver("Automatic walker");walker.system.pedestrian={pace:"stationary"};if(["pedestrian","joined"].includes(change))game.actors.push(walker);
@@ -355,10 +360,10 @@ for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change=
  // Losing the encounter stops the phase, and an unsupported record is skipped: a later weapon and the traces are untouched.
  let later;if(["phase","schema"].includes(change)){await gun(a);later=a.items.at(-1);later.system.automatic=true;a.system.turnState.trace=[{x:1,y:2}];}
  const ammo=weapon.system.ammunition.value;let changed=false;saved.phase=5;
- const report=await onFirstRoll(()=>{changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},shooter:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);},target:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);},pedestrian:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==walker.uuid);},joined:()=>{saved.participants.push(walker.uuid);},schema:()=>{a.system.rules={schemaVersion:99};},speed:()=>{a.system.speed=10;}})[change]();},()=>command("next").catch(error=>error.message));
+ const report=await onFirstRoll(()=>{changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},shooter:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);},target:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);},pedestrian:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==walker.uuid);},joined:()=>{saved.participants.push(walker.uuid);},schema:()=>{a.system.rules={schemaVersion:99};},speed:()=>{a.system.speed=10;},stamped:()=>{weapon.system.lastFired=`${saved.id}:${saved.turn}:${saved.phase}`;}})[change]();},()=>command("next").catch(error=>error.message));
  assert.ok(changed,"the dice were rolled");
  assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire (not resolved|stopped); ${AUTOMATIC_REFUSALS[change].source}; nothing was spent([.;]|$)`));
- assert.equal(weapon.system.ammunition.value,ammo);assert.ok(!weapon.system.lastFired);
+ assert.equal(weapon.system.ammunition.value,ammo);assert.ok(change==="stamped"||!weapon.system.lastFired);
  assert.ok(!saved.pending.some(hit=>[b.uuid,walker.uuid].includes(hit.actorUuid)),"no damage queued");
  if(later){assert.equal(later.system.ammunition.value,20);assert.deepEqual(a.system.turnState.trace,[{x:1,y:2}]);}
  if(change==="schema")assert.match(report,/Automatic car: movement trace left for the GM \(Unsupported saved schema version/);
@@ -379,7 +384,7 @@ test("damage whose queue save lands before rejecting counts as queued, never han
 
 test("a rocket pod's damage that can't be queued keeps its control grouping in the GM's instructions",async()=>{
  const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});
- await queueFails(()=>assert.rejects(fire(f),/apply it by hand: \d+ to Mixed link target \(front, dice \d, no control hazard of its own\), \d+ to Mixed link target \(front, dice \d, control hazard from \d+ damage\)\.$/));
+ await queueFails(()=>assert.rejects(fire(f),/check the queue for \d+ to Mixed link target \(front, dice \d, no control hazard of its own\), \d+ to Mixed link target \(front, dice \d, control hazard from \d+ damage\) before applying it by hand\.$/));
 });
 
 test("a shot key holds a document's uuid, never the record its toJSON serialises",()=>{
@@ -395,7 +400,7 @@ test("a shot key holds a document's uuid, never the record its toJSON serialises
 for(const moved of [false,true])test(`damage queued while the vehicle update is saved ${moved?"after a phase advance is left for the GM":"keeps the other hit"}`,async()=>{
  const f=await setup(),other={actorUuid:f.b.uuid,amount:1,side:"back",weapon:true};
  await afterSave(f.a,()=>mutateEncounter(latest=>{if(moved)latest.phase+=1;else latest.pending.push(other);}),async()=>{
-  if(moved)await assert.rejects(fire(f),/the damage was not queued \(The encounter changed.*\); apply it by hand: \d+ to Mixed link target/);
+  if(moved)await assert.rejects(fire(f),/the damage could not be confirmed queued \(The encounter changed.*\); check the queue for \d+ to Mixed link target .+ before applying it by hand/);
   else{await fire(f);assert.deepEqual(saved.pending.map(hit=>hit.side),["back","front"]);}
  });
 });
@@ -415,4 +420,13 @@ for(const kind of ["drop","miss","leave"])test(`an encounter that ${kind==="leav
  const message=await afterSave(a,()=>{if(kind==="leave")saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);else saved.turn+=1;},()=>command("next").catch(error=>error.message),true);
  assert.match(message,kind==="drop"?/place the .+ by hand \(the encounter moved on\)/:/the encounter moved on; the remaining movement traces were left as they are/);
  assert.equal(scene.drawings?.contents?.length??0,drawings);assert.deepEqual(a.system.turnState.trace,[{x:1,y:2}]);
+});
+
+// The turn stamp is read again at the commit: a weapon stamped while its Token is resolved does not fire twice.
+test("an automatic weapon stamped while its firing Token is resolved spends nothing",async()=>{
+ const p=driver("Automatic gunner"),a=vehicle("Automatic car",p);game.actors.push(p,a);
+ const weapon=await gun(a);weapon.system.automatic=true;const source=token(a,0,400,0);canvas.scene=scene;await command("start");saved.phase=5;
+ beforeLookup(source.uuid,async()=>{weapon.system.lastFired=`${saved.id}:${saved.turn}`;});
+ assert.match(await command("next"),/Automatic car, Test gun: automatic fire not resolved; This weapon has already fired this turn; nothing was spent/);
+ assert.equal(weapon.system.ammunition.value,20);
 });

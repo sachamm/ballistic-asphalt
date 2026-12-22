@@ -13,26 +13,33 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
  return plan;
 }
 
-// The mechanisms' operations, in one vehicle update: all start or none.
-// Reads back each planned leaf path [itemId, path, value] (fields Foundry adds beside them don't count):
-// all live: saved. A rejection with every path as before: unsaved. Otherwise saved in part (`committed`),
-// with a repair line per path that differs from plan and `changed`, the paths that moved.
+// One vehicle update, read back per unit (a weapon or mechanism) by its planned leaf paths [itemId, path, value]
+// (fields Foundry adds beside them don't count). All live: saved. A rejection with every path as before: unsaved.
+// Otherwise saved in part (`committed`), nothing queued: a unit whose key paths (a weapon's expenditure, a
+// mechanism's encounter and at) all landed is done, with its notes and its other paths repaired to plan; any other
+// unit is not done, with every path it moved reverted to its value before. A unit not done is never applied.
 const leaves=([id,path,value])=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length?Object.entries(value).flatMap(([key,entry])=>leaves([id,`${path}.${key}`,entry])):[[id,path,value]];
-export async function saveVehicle(actor,update,plan) {
- const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),rows=plan.flatMap(leaves).map(entry=>({entry,before:structuredClone(read(entry))}));
+export async function saveVehicle(actor,update,units) {
+ const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),table=new Map();
+ const parts=units.map(unit=>({unit,rows:unit.rows.flatMap(leaves).map(entry=>{const at=entry.slice(0,2).join(" ");if(!table.has(at))table.set(at,{entry,before:structuredClone(read(entry))});return table.get(at);})}));
  let written,rejected=false,failure;
  try{written=await actor.update(update);}catch(error){rejected=true;failure=error;}
  if(!rejected&&written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+ const rows=[...table.values()],landed=row=>sameValue(row.live,row.entry[2]),moved=row=>!sameValue(row.live,row.before);
  for(const row of rows)row.live=read(row.entry);
- if(rows.every(row=>sameValue(row.live,row.entry[2])))return;
+ if(rows.every(landed))return;
  const text=rejected?`failed (${String(failure?.message??failure??"no reason given").replace(/\.$/,"")})`:"",json=value=>JSON.stringify(value)??"unset";
- if(rejected&&rows.every(row=>sameValue(row.live,row.before)))throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
- const repairs=rows.filter(row=>!sameValue(row.live,row.entry[2])).map(({entry:[id,path,value],before,live})=>`${id?actor.items.get(id)?.name??id:actor.name} ${path}: was ${json(before)}, planned ${json(value)}, now ${json(live)}; set it to ${json(value)}`);
- throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. Repair: ${repairs.join("; ")}`),{committed:true,changed:rows.filter(row=>!sameValue(row.live,row.before)).map(row=>row.entry)});
+ if(rejected&&!rows.some(moved))throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
+ const fixed=new Set(),line=(row,to)=>`${row.entry[0]?actor.items.get(row.entry[0])?.name??row.entry[0]:actor.name} ${row.entry[1]}: was ${json(row.before)}, planned ${json(row.entry[2])}, now ${json(row.live)}; set it to ${json(to)}`;
+ const report=parts.map(({unit,rows})=>{const keys=rows.filter(row=>unit.key(row.entry)),done=(keys.length?keys:rows).every(landed),fix=rows.filter(row=>!fixed.has(row)&&(done?!landed(row):moved(row)));fix.forEach(row=>fixed.add(row));
+  return [`${unit.name} ${done?unit.done:unit.undone}`,...(done?unit.notes??[]:[]),...fix.map(row=>`${done?"repair":"revert"} ${line(row,done?row.entry[2]:row.before)}`)].join("; ");});
+ throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. ${report.join(". ")}.`),{committed:true});
 }
+// Linked mechanisms as saveVehicle units: started once the operation's encounter and phase landed.
+export const mechanismUnits=(actor,updates)=>updates.map(({_id,...patch})=>({name:actor.items.get(_id)?.name??_id,rows:Object.entries(patch).map(([path,value])=>[_id,path,value]),key:([,path])=>/\.(encounter|at)$/.test(path),done:"started",undone:"was not started"}));
 export async function startLinkedMechanisms(actor,plan) {
  const items=plan.updates.map(({_id,...update})=>{const item={_id};for(const [path,value] of Object.entries(update)){const keys=path.split(".");let target=item;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=new foundry.data.operators.ForcedReplacement(value);}return item;});
- await saveVehicle(actor,{items},plan.updates.flatMap(({_id,...update})=>Object.entries(update).map(([path,value])=>[_id,path,value])));
+ await saveVehicle(actor,{items},mechanismUnits(actor,plan.updates));
 }
 
 // The crew stamp must read back, also when the update rejects after saving.

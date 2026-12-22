@@ -30,7 +30,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
-import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
@@ -1745,7 +1745,6 @@ async function prepareAttackVolley(actor,payload,state,user) {
 }
 // `stamped`: this action's own crew stamp is allowed for.
 function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stamped=false}={}) {
-  const snapshot=volleySnapshot(actor,payload);
   const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
   if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
   if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
@@ -1785,7 +1784,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   }
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
-  return {linked,unaimedIds,gunner,computer,deployment,snapshot,shots};
+  return {linked,unaimedIds,gunner,computer,deployment,shots};
 }
 
 // Every vehicle and crew input an attack's preparation reads, as plain data.
@@ -2194,13 +2193,9 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   for(const result of results)merge(result.weapon.id,result.patch);
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
-  const planned=[...(cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...results.flatMap(result=>Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])),...(deployment?.updates??[]).flatMap(({_id,...patch})=>Object.entries(patch).map(([path,value])=>[_id,path,value]))];
-  // Saved in part: the planned damage and fields of every weapon whose expenditure moved go to the GM.
-  try{await saveVehicle(actor,update,planned);}catch(error){
-    if(error.committed){const spent=error.changed.some(([id])=>id===null)?results.filter(result=>result.cost):[],moved=results.filter(result=>spent.includes(result)||error.changed.some(([id,path])=>id===result.weapon.id&&/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path))),hits=moved.flatMap(result=>result.hits);
-      error.message+=[hits.length&&`; damage not queued, apply it by hand if the shot stands: ${hits.map(damageNote).join(", ")}`,...moved.flatMap(result=>result.fields).map(field=>`; ${placeNote(field)} if the shot stands`)].filter(Boolean).join("");}
-    throw error;
-  }
+  // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
+  const units=[...results.map(result=>({name:result.weapon.name,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
+  await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
   try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.committed=true;throw failure;}
 }
@@ -2209,21 +2204,21 @@ async function followUps(actor,results,state,note) {
   if(hits.length) {
     state.pending.push(...hits);
     const tag=`${state.id}:${Math.random().toString(36).slice(2)}`;hits.forEach((hit,index)=>{hit.queueId=`${tag}:${index}`;});
-    // A rejected save may have landed: the queue, read again by each hit's id, decides.
+    // A rejected save may have landed: each hit's id found in the queue confirms it; one not found is unconfirmed.
     try{await saveEncounter(state);}catch(error){let found=-1;try{const ids=new Set(encounter().pending.map(hit=>hit.queueId));found=hits.filter(hit=>ids.has(hit.queueId)).length;}catch{}
-      if(found!==hits.length){queued=false;state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(found?`the damage queue could not be confirmed (${rejectionText(error)}); check it before applying: ${hits.map(damageNote).join(", ")}`:`the damage was not queued (${rejectionText(error)}); apply it by hand: ${hits.map(damageNote).join(", ")}`);}}
+      if(found!==hits.length){queued=false;state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage could not be confirmed queued (${rejectionText(error)}); check the queue for ${hits.map(damageNote).join(", ")} before applying it by hand`);}}
   }
   for(const field of results.flatMap(result=>result.fields)) {
-    let placed,failure="its creation was cancelled";if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
-      // A rejected creation may have saved: its placement id in the scene decides.
-      failure=rejectionText(error);let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{failure+="; check the scene for it first";}if(found)placed=[found];}}
-    if(!placed?.length){unplaced.add(field);missed.push(`${placeNote(field)} (${failure})`);}
+    let placed,failure="its creation was cancelled",unsure=false;if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
+      // A rejected creation may have saved: its placement id in the scene confirms it; none found is unconfirmed.
+      failure=rejectionText(error);let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{}if(found)placed=[found];else unsure=true;}}
+    if(!placed?.length){unplaced.add(field);missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
   }
   const reports=[...results.map(result=>result.report({queued,placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }
-const placeNote=field=>`place the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))}) by hand`;
+const fieldAt=field=>`the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))})`,placeNote=field=>`place ${fieldAt(field)} by hand`;
 // The encounter this action read is still the live one, resolved by this GM.
 const encounterHolds=state=>{const live=encounter(),members=live.participants??[];return primaryGM()&&live.active&&live.id===state.id&&live.turn===state.turn&&live.phase===state.phase&&members.length===state.participants.length&&members.every(uuid=>state.participants.includes(uuid));};
 // Any rejected value, as text.
@@ -2244,9 +2239,9 @@ function setPatch(object,path,value) {
   target[keys.at(-1)]=value;
 }
 
-// After its dice a scheduled shot is planned again, with no await before its commit.
-async function fireScheduled(actor,weapon,shot,plan,state) {
-  let again;try{supportedTarget(shot);}catch(error){again=error;}
+// After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
+async function fireScheduled(actor,weapon,first,plan,state) {
+  let shot,again;try{shot=supportedTarget(await first());}catch(error){again=error;}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
   if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
@@ -2264,20 +2259,21 @@ async function automaticFire(state) {
     const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&weapon.system.mount!=="turret"&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?installedWorking(actor.items.contents,"plant")&&actor.system.power.value>=weapon.system.energyCost:ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
-    const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};
+    const dropped=weapon=>["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
+    // The phase (drop) or turn stamp, also read again at the commit.
+    const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(weapon.system.lastFired===(dropped(weapon)?phaseKey(state):turnKey(state)))throw new Error("it has already fired");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};
     for(const weapon of actor.items.filter(item=>item.type==="weapon")) {
       if(!eligible(weapon))continue;
-      const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
-      if(dropped) {
+      if(dropped(weapon)) {
         if(!dropDue())continue;
-        if(ready(weapon)&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan(),plan,state));}
+        if(ready(weapon)&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan,plan,state));}
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
       if(weapon.system.kind==="projectedSpikes"&&(!Number.isFinite(weapon.system.automaticGroundRange)||weapon.system.automaticGroundRange<0.25||weapon.system.automaticGroundRange>(weapon.system.maxRange??1000))){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure its fixed ground distance by disabling and enabling automatic mode`);continue;}
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(!ready(weapon))continue;
-      reports.push(...await fireScheduled(actor,weapon,await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
+      reports.push(...await fireScheduled(actor,weapon,()=>prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
     }
   }
   if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the remaining movement traces were left as they are.");
