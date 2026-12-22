@@ -53,7 +53,8 @@ class Token {
 export class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
-  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
+  // Foundry's batch: every embedded change is checked before any applies.
+  async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)for(const [path,value]of Object.entries(change))mergePath(item,path,value);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
   async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
@@ -95,11 +96,25 @@ export function roadDrawing(data) {
   scene.drawings.push(drawing);return drawing;
 }
 
+// A journal entry as GM-only storage reads it: flags, and ownership by level.
+export class JournalDocument {
+  constructor(data){Object.assign(this,structuredClone(data));this.id=`j${++sequence}`;this.flags??={};}
+  getFlag(scope,key){return this.flags[scope]?.[key];}
+  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
+  async delete(){const index=game.journal.indexOf(this);if(index>=0)game.journal.splice(index,1);return this;}
+}
+// Foundry's FIFO semaphore (common/utils/semaphore.mjs): add(fn) runs fn after the ones before it.
+class Semaphore {
+  constructor(max=1){this.max=max;this.queue=Promise.resolve();}
+  add(fn,...args){const run=this.queue.then(()=>fn(...args));this.queue=run.catch(()=>{});return run;}
+}
+let hitIds=0;
 export function resetGameplay(){
   documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
-  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
-  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else if(key==="phaseDebris")phaseDebris=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
+  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
+  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else if(key==="phaseDebris")phaseDebris=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
+  globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
   scene.createEmbeddedDocuments=async(type,records,options={})=>type==="Region"?records.map(record=>{const region=new RegionDocument();if(record._id&&options.keepId)region.id=record._id;region.documentName="Region";region.name=record.name;region.source=structuredClone(record);scene.regions.push(region);return region;}):type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
   scene.deleteEmbeddedDocuments=async(type,ids)=>{
