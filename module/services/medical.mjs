@@ -21,9 +21,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   finite(amount,"Injury",{min:0,integer:true});
   // The person as the injury is worked out from, before any wait (stepBase).
   const base=progress?stepBase(person):null;
-  // A queued hit's injury (progress) is one update of the person, worn gear
-  // included, with its step's marker (component-hits.mjs); a retry finding the
-  // marker skips it.
+  // A queued hit's injury is one update of the person, worn gear included, with its step's marker; a retry finding the marker skips it.
   const step=`injury-${person.id}`;
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
   const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});

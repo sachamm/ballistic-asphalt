@@ -81,9 +81,7 @@ export function targetSearchlight(actor,{id,index}={}) {
 }
 
 // Phase-end damage to a targeted light: its DP absorbs the hit, nothing passes on.
-// progress marks a queued hit (component-hits.mjs): the light's DP is saved
-// through the vehicle's update with the step's marker, and a retry finding the
-// marker skips it.
+// progress marks a queued hit: the light's DP saves through the vehicle's update with the step's marker, and a retry finding it skips it.
 export async function damageSearchlight(actor,hit,progress=null) {
   const light=actor.items.get(hit.searchlight);
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
