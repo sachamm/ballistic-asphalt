@@ -1965,8 +1965,9 @@ record. The facing and open-door eligibility come from the queued hit, never the
 recorded inputs, and every face value must be a count that only falls. The first
 attempt and every retry run one step sequence: armor and fire, items, injuries,
 dependents, airfoils, handling, then the damage hazard. A written hit's steps must follow that
-order, each done before the next starts, and a record for any other part of
-the hit is malformed. The item write is issued by its own saved mark, so a
+order, each done before the next starts except an uncertain airfoil or hazard
+step, which the next step may follow (see the follow-up steps below), and a
+record for any other part of the hit is malformed. The item write is issued by its own saved mark, so a
 retry before it is sent still needs every item at its value before the hit;
 a rocket-pod setting changed since the hit stops for the GM. Airfoil damage is
 done only once it reads back. Item damage keeps the turret-weapon rule it had before these records,
@@ -1979,8 +1980,14 @@ Any other value, or an item no longer installed, stops for the GM. A body hit's 
 damage runs once, as a step. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 A keyed tire hit first saves the struck tire's identity: its corner, its
-place among that corner's tires, and their labels, maximums and DP (but its
-own), and its loss flags, which must not change before its write. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
+place among that corner's tires, and their labels, maximums, DP and loss flags
+(but its own DP and flags, which its write changes), its own loss flags and
+DP, which must not change before its write, and the wheelguard protecting its
+corner (armor and durability), which must be unchanged before a guard roll the
+hit has no record of; tire and wheelguard records name all of it. So a tire or
+guard write whose record was lost after it is found changed and stops the hit,
+never applied twice; a guard plan withdrawn unwritten saves the guard as it now
+is, so the retry recomputes the hit. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity, or naming another, is malformed. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
@@ -1988,7 +1995,15 @@ plan if the guard moves or its armor or armor type changes. The wheelguard
 interception, or its bypass, is found by the hit and never rolled again, so a guard removed after its confirmed
 interception still reduces the tire damage without a new roll. A confirmed tire
 hit settles even if the tire was removed since, but a tire record without its
-saved identity is malformed even once written. An unkeyed tire hit also
+saved identity is malformed even once written. Steps run only after the tire
+write, so steps without a tire record, or beside a planned one, are malformed
+and the damage is never applied again. A record for a part another kind of hit writes (a tire target
+beside a turret hit, say) is malformed and releases no legacy hold. The tire
+write's read-back, first or retried, also checks the tire options (body family,
+active suspension) its loss events were computed with, and an unkeyed tire
+write checks them too. Each guard write, fresh or retried, is read back as the
+same guard still installed, raised at the corner with the armor type its damage
+was computed for. An unkeyed tire hit also
 follows its tire through the wheelguard roll (a swap of paired tires stops it
 before the guard is damaged), and its write is read back too, by each tire's
 identity, against copies taken before the write. After the wheelguard roll and
@@ -2062,7 +2077,12 @@ being withdrawn with a stale plan. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, a tire loss's hazards and crash, injuries) are marked started, then done; a retry runs
-only steps not done. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
+only steps not done. A written vehicle hit runs its steps in one order (item write,
+each recorded crew member's injury in turn, airfoils, hazard), and its saved
+history must be one that order can leave: an uncertain item write ends it,
+since a retry completes it, as does the earlier version's grouped injuries
+step, which holds for the GM; an uncertain injury of one crew member, airfoil
+or hazard step is left to the GM and the next step runs. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury runs only against the
@@ -2093,16 +2113,26 @@ The records hold crew health, gear and item values, so players never receive
 them; the primary GM, who resolves every queued hit, alone reads and writes
 them. The queue stays in the encounter setting, which names the store's journal
 entry (made once an advance is allowed); a named store that is gone or no longer
-GM-only stops the hit until the GM restores it or discards the hit, which
-replaces the store (retried before the next hit if that fails). A record is
-saved only while its hit is the saved encounter's queue head. A settled hit's
+GM-only, or that lost its records, stops the hit until the GM restores it or
+discards the hit, which replaces the store (retried before the next hit if that
+fails); a store is never read as empty. Every record save, and each effect
+after it, needs this client to be the active GM and the hit to be the saved
+encounter's queue head, checked before, inside and after the save, and again before each effect
+that no save precedes (a resumed armor, tire or wheelguard write, an issued item write, dependent
+updates). A refused mark whose withdrawal fails holds the hit by a hold record
+in the store or its note in the encounter, either of which holds it; the
+store is made one call at a time, never replacing a store another call named,
+and moved records are merged with the store's latest records in its own turn. Hits that
+phase-end fire or grenades queue are saved to the queue before any is resolved. A settled hit's
 records are removed after the save that takes it out of the queue, and any left
 by a failed removal go before the next hit runs (only the queue head has
 records). Records an earlier version kept in the encounter setting move to the
 store on the primary GM's load, or before the next advance or discard, and leave
-the setting only once the store reads back exactly the merged records. That
-version wrote items without an issue mark, so a moved written record's item
-write counts as issued, or as done once a later step started.
+the setting only once the store reads back exactly the merged records; ones
+that cannot move leave the setting when the GM discards the hit, with a note.
+That version wrote items without an issue mark, so a moved written armor
+record's item write counts as issued, or as done once a later step started;
+every other record moves unchanged.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
