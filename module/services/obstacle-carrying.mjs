@@ -791,7 +791,10 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
   // The carrier's record as the command decided on it, unchanged at every
   // write before consuming (a GM correction passes none: as read here).
   const held=structuredClone(record??actor.system.carriedObstacle??{}),recordHeld=()=>restoredMatches(held,actor.system.carriedObstacle)?null:"the character's record changed during the put-down";
-  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:recordHeld()??released?.()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(watched)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid,start=rawStore();
+  // Who may still put it down, at every write and once consumed: a GM
+  // release's own condition, else a carrier still on foot.
+  const eligible=()=>released?released():actor.system.onFoot===false?"the carrier is no longer on foot":null;
+  const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:recordHeld()??eligible()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(watched)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid,start=rawStore();
   const unchanged=()=>JSON.stringify(rawStore()[key]??null)===JSON.stringify(endOperation);
   let consumedWrite=null;
   const consume=async()=>{
@@ -817,7 +820,7 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
   // otherwise the consuming write is reversed and a copy this put-down
   // created is undone.
   const confirmPlaced=async(present,created=null)=>{
-    const lost=checked(()=>{const stopped=released?.();return stopped?`The release stopped: ${stopped}`:orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile";});
+    const lost=checked(()=>{const stopped=eligible();return stopped?`The ${released?"release":"put-down"} stopped: ${stopped}`:orphaned(actor,entry)&&!carrierGone(entry)?"The put-down stopped: its carrier exists again":sourceBack(entry,scene)?"The put-down stopped: the original obstacle Region is back on its scene":placedRegions(entry.id,game.scenes?.contents??[scene]).length>1?"The put-down stopped: another copy of this obstacle was placed meanwhile":present()?null:"The put-down stopped: the placed obstacle Region changed or was removed meanwhile";});
     if(!lost)return;
     const note=await reverseConsume();
     if(note)throw new Error(`${lost.message}${note}`);

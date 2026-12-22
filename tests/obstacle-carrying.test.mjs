@@ -1952,6 +1952,22 @@ test("a put-down through a recreated carrier refuses a record replaced during to
   }
 });
 
+test("a put-down stops when its carrier leaves foot during its writes, keeping the stored copy and placing nothing",async()=>{
+  for(const through of ["recreated carrier","carrier"])for(const when of ["placing","creation"]){
+    const {p}=walker(),obstacle=crate(),label=`${through} / ${when}`;
+    await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=structuredClone(carriedEntry(p));
+    let carrier=p;
+    if(through==="recreated carrier"){carrier=driver("Carrier copy");carrier.system.pedestrian={pace:"stationary"};carrier.system.carriedObstacle={id,name:"Crate"};game.actors.push(carrier);scene.tokens[0].actor=carrier;documents.delete(p.uuid);}
+    const set=game.settings.set,create=scene.createEmbeddedDocuments,board=()=>{carrier.system.onFoot=false;};
+    if(when==="placing")afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.placing){game.settings.set=set;board();}});
+    else scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);scene.createEmbeddedDocuments=create;board();return result;};
+    let message;try{message=await outcome(command("putDownObstacle",carrier));}finally{game.settings.set=set;scene.createEmbeddedDocuments=create;}
+    assert.match(message,/^Error: .*the carrier is no longer on foot/,label);
+    assert.equal(scene.regions.length,0,label);assert.equal(carriedStore()[id]?.carrier,stored.carrier,label);assert.equal(carriedStore()[id]?.placing,undefined,label);
+    resetGameplay();
+  }
+});
+
 test("a put-down stops before consuming when the carrier's record is replaced during its writes",async()=>{
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
