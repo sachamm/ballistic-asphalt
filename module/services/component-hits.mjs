@@ -431,7 +431,7 @@ export const placeOf=item=>[item.type,item.system.kind??null,item.system.locatio
 // Whether an installed item is still the one a recorded entry struck: for a
 // turret hit still a turret weapon, on the same mount, with the same rocket-pod
 // setting and placement. One rule before, after and on retry of every write.
-export const itemMatches=(item,entry,turret)=>(turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"?item.system.mount===entry.mount:entry.mount===undefined)&&Boolean(item.system.rocketPod)===(plain(entry.from)&&Object.hasOwn(entry.from,"rockets"))&&placeOf(item)===entry.at;
+export const itemMatches=(item,entry,turret)=>(turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"&&isText(item.system.mount)&&item.system.mount?item.system.mount:undefined)===entry.mount&&Boolean(item.system.rocketPod)===(plain(entry.from)&&Object.hasOwn(entry.from,"rockets"))&&placeOf(item)===entry.at;
 export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
   // Every damaged item is captured with its placement, so one without it fails closed.

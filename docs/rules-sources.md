@@ -1998,9 +1998,12 @@ damage is prepared stops the hit before any plan.
 A written record's damage is never applied or checked again, so later damage
 to the same component is kept. A record is marked applied once its armor and
 fire writes read back (when item writes follow), and written once every write
-does. Each recorded item is checked by one rule before its write, on its read-back
+does. So an applied record without item damage, or a written one whose item
+write is only started, is malformed, and every recorded item is checked for
+structure before any done step is taken as standing. Each recorded item is checked by one rule before its write, on its read-back
 and on retry: still the item struck (for a turret hit a turret weapon, on the
-same mount, with the same rocket-pod setting and placement); one changed stops
+same mount (none for a weapon without one), with the same rocket-pod setting
+and placement; a pod with no rocket count is read as empty); one changed stops
 the hit for the GM. A write that throws is read back at once, so one that saved anyway is
 confirmed in the same run. On retry, a change found already saved (even partly)
 whose write was never confirmed stops for the GM, since it may be this hit's or
@@ -2069,7 +2072,8 @@ records). Records an earlier version kept in the encounter setting move to the
 store on the primary GM's load, or before the next advance or discard, and leave
 the setting only once the store reads back exactly the merged records. That
 version wrote items without an issue mark, so a moved written record's item
-write counts as issued, or as done once a later step started.
+write counts as issued until it is marked done (a failed attempt leaves it
+outstanding), or as done once a later step started.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one

@@ -1700,3 +1700,49 @@ test("a store repair that fails after a discard is retried before the next hit",
   assert.equal(saved.hitStoreRepair,true);
   await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);assert.equal(saved.hitStoreRepair,undefined);
 });
+
+// #175 agent-review on 4a30d52 (P3s) and on db6cda2.
+test("a written turret hit whose item write is only started is malformed",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b),key=`${saved.id}:0`;
+  b.system.armor.top.value=0;hp.v[id]={...entry,status:"written"};
+  hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:items"]};
+  await malformedNext();assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
+});
+
+test("a malformed item record is refused even once its item step is done",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b),key=`${saved.id}:0`;
+  b.system.armor.top.value=0;weapon.system.durability.value=1;
+  const copy=structuredClone(entry);copy.status="written";copy.marker.items[0].at=7;hp.v[id]=copy;
+  hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:items","done:items"]};
+  await malformedNext();assert.equal(saved.pending.length,1);
+});
+
+test("an applied record of a hit with no item damage is malformed",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));const record=await realArmor(b);
+  tamper(record,()=>{},"applied");
+  await malformedNext();assert.equal(saved.pending.length,1);
+  tamper(record,()=>{},"bogus");
+  await malformedNext();assert.equal(saved.pending.length,1);
+});
+
+test("a migrated written turret hit whose item write fails once writes it on retry",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b);
+  b.system.armor.top.value=0;hp.v=undefined;saved.hitProgress={[id]:{...entry,status:"written"}};
+  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
+  b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;throw new Error("socket lost");}return original(type,updates);};
+  await assert.rejects(command("next"),/socket lost/);assert.equal(weapon.system.durability.value,3);
+  await command("next");assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
+});
+
+test("a weapon with no mount carried as cargo is damaged by a keyed hit",async()=>{
+  const {b}=await setup();await gun(b);const weapon=b.items.at(-1);
+  delete weapon.system.mount;weapon.system.location="cargo";b.system.armor.front.value=0;b.system.crew=[];
+  queue(frontHit(b,6));await command("next");
+  assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3);
+});
+
+test("a rocket pod saved without a rocket count is read as empty, not as a conflict",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;Object.assign(weapon.system,{rocketPod:true,rockets:0});queue(turretHit(b));
+  await realArmor(b);delete weapon.system.rockets;
+  await command("next");assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
+});

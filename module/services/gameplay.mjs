@@ -816,7 +816,7 @@ function vehicleHitPlan(inputs,hit,rolls,key=null) {
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
   const items=[],crew=[];
-  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,...(info?.type==="weapon"?{mount:info.mount}:{}),...(info?{at:info.at}:{}),from,to:{durability:value,...rockets}};};
+  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,...(info?.type==="weapon"&&isText(info.mount)&&info.mount?{mount:info.mount}:{}),...(info?{at:info.at}:{}),from,to:{durability:value,...rockets}};};
   for(const change of result.changes) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
     if(kind==="item"){const entry=record(id,[...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);entry.to.durability=change.value;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-change.value));items.push(entry);}
@@ -977,7 +977,7 @@ async function damageVehicle(actor, hit, state, prepared, key) {
 // The fields an item write sets.
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",impactDamage:"system.impactDamage"};
 const itemWrite=(record,fields=Object.keys(record.to))=>({_id:record.id,...Object.fromEntries(fields.map(field=>[ITEM_PATHS[field],record.to[field]]))});
-const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets:field==="impactDamage"?item.system.impactDamage??0:item.system.durability.value]));
+const itemValues=(item,record)=>Object.fromEntries(Object.keys(record.to).map(field=>[field,field==="rockets"?item.system.rockets??0:field==="impactDamage"?item.system.impactDamage??0:item.system.durability.value]));
 const faceArmor=(actor,side)=>({plastic:actor.system.armor[side].value,metal:actor.system.armor[side].metal});
 const itemLabel=turret=>turret?["a turret weapon","turret weapons","turret weapon damage"]:["a component","components","component damage"];
 // The writes completing each recorded item's missing fields; a removed or
@@ -1104,14 +1104,23 @@ async function resumeArmorHit(actor,hit,state,key) {
   const face=value=>plain(value)&&isCount(value.plastic)&&isCount(value.metal);
   const recorded=recordMarker(state,actor,key,"armor",{inputs:plain,rolls:plain},raw=>{try{return raw.inputs.barrier===false&&Object.values(raw.inputs.faces).every(face)&&lowers(raw)&&(!raw.far||lowers(raw.far))&&same(raw,armorMarker(key,raw.inputs,raw.rolls,hit));}catch{return false;}});
   if(!recorded)return null;
+  // Every recorded item is checked for structure first, so a step marked
+  // done never lets a malformed item record through.
+  const turret=Boolean(hit.turret);
+  if(!isHitItems(actor,{turret,live:false})(recorded.items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Steps follow the record's status, in the runner's order (stepsFit): none
-  // while planned, only the item write while applied, any once written.
+  // while planned, only the item write while applied (a status only a hit
+  // with items saves), any once written. A written record's item write was
+  // done before it was marked written, so one only started is malformed.
   // A migrated written record (migrateHitStore) wrote its items without a
-  // mark: done once a later step started, else issued (only missing fields).
-  const legacy=recorded.migrated&&recorded.written&&!stepsOf(state,actor,key).some(step=>step.endsWith(":items"));
-  const legacyIssued=legacy&&!stepsOf(state,actor,key).length&&recorded.items.length>0;
-  const names=recorded.written?[recorded.items.length&&!legacy&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&recorded.items.length?["items"]:[];
-  if(!stepsFit(stepsOf(state,actor,key),names.filter(Boolean)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // mark: done once a later step started; until then its item write is
+  // outstanding and taken as issued, so a field already at its result holds
+  // for the GM (markedItemWrites).
+  const recordedSteps=stepsOf(state,actor,key),itemsDone=recordedSteps.includes("done:items");
+  const legacyIssued=recorded.migrated&&recorded.written&&recorded.items.length>0&&!itemsDone&&recordedSteps.every(step=>step==="start:items");
+  const legacyDone=recorded.migrated&&recorded.written&&!legacyIssued&&!recordedSteps.some(step=>step.endsWith(":items"));
+  const names=recorded.written?[recorded.items.length&&!legacyDone&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&recorded.items.length?["items"]:[];
+  if((recorded.applied&&!recorded.written&&!recorded.items.length)||(recorded.written&&!legacyIssued&&recordedSteps.includes("start:items")&&!itemsDone)||!stepsFit(recordedSteps,names.filter(Boolean)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Only outstanding item writes are checked against the live vehicle (a done
   // item step stands even if the armor record's own mark was lost).
   const steps=new Set(stepIssued(state,actor,key,"items")||legacyIssued?["items"]:[]);
@@ -1133,11 +1142,8 @@ async function resumeArmorHit(actor,hit,state,key) {
     return null;
   }
   // The live items are checked only once a stale plan is ruled out, so a
-  // remount between attempts recomputes an untouched plan.
-  // Structure only: a recorded item since changed is reported as such below.
-  const turret=Boolean(hit.turret);
-  if(!isHitItems(actor,{turret,live:false})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  // Items are checked before any write and again after the armor write.
+  // remount between attempts recomputes an untouched plan. Items are checked
+  // before any write and again after the armor write.
   markedItemWrites(actor,items,turret,issued);
   const {control,injuryReports}=await runHitSteps(state,actor,hit,key,legacyIssued?{...recorded,written:false,applied:true,legacyIssued}:recorded,vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key),recorded.inputs);
   return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
