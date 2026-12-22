@@ -1391,7 +1391,7 @@ const stopNote=async(key,name,error)=>{
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
     if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
-    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is in the command report${stored?" and the GM-only hit store":" only (the GM-only hit store is missing or could not be made, so it could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
 // The steps a queued hit on this target can take, each given its token when
@@ -1438,8 +1438,8 @@ async function advancePhase(user,payload) {
       const now=encounter();
       if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw new Error("The encounter changed while this phase end was resolved; refresh before advancing.");
       target=await fromUuid(hit.actorUuid);
-      // A gone target with a record or a hold waits for the GM.
-      if(!target&&(legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
+      // A gone target with a record, a hold or a started mark waits for the GM.
+      if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
       await holdLegacyHit(state,target,key,hit);
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};

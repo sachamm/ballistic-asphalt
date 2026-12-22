@@ -1131,5 +1131,16 @@ test("a stop whose reason the hit store cannot hold says where the reason is ins
   assert.match(error.message,/could not be made/);
   assert.match(error.publicMessage,/in the GM's error notice; the hit store could not hold it/);
   const note=saved.reconcile.find(entry=>entry?.id===`stop:${saved.id}:0`);
-  assert.match(note.text,/the reason is in the command report only \(the GM-only hit store is missing or could not be made/);
+  assert.match(note.text,/the reason is only in the GM's error notification \(the GM-only hit store is missing or could not keep it\)/);
+});
+
+test("a started hit whose record and target are both gone stops for the GM instead of leaving the queue",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  store().flags[FLAG].hits={};
+  game.actors.splice(game.actors.indexOf(b),1);globalThis.fromUuid=async()=>null;
+  await assert.rejects(command("next"),/its target is gone while the hit is recorded/);
+  assert.equal(saved.pending.length,1);assert.equal(saved.hitStarted,`${saved.id}:0`);
+  await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
