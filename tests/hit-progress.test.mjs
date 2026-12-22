@@ -562,3 +562,96 @@ test("a phase that changed while the store was made stops the advance; a cancell
   await assert.rejects(command("next"),/phase has changed/);assert.equal(b.system.armor.front.value,20);
   JournalEntry.create=create;
 });
+
+// Runs a queued resolution cleanly, then again with one matching save failing
+// (after saving, by default); the retry must end where the clean run did.
+async function retryMatchesClean(build,target,match,mode="saved") {
+  const snapshot=run=>JSON.stringify({actors:game.actors.map(actor=>({system:actor.system,items:actor.items.map(item=>item.system)}))});
+  resetGameplay();const clean=await build();await command("next");assert.equal(saved.pending.length,0);
+  const expected=snapshot(clean);
+  resetGameplay();const run=await build();
+  const restore=fault(target(run),match,mode);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  assert.equal(saved.pending.length,1,"the hit stays pending");
+  await command("next");assert.equal(saved.pending.length,0);
+  assert.equal(snapshot(run),expected,"applied exactly once");
+}
+
+test("a queued sidecar hit's damage, passenger injury and hazard each apply once on retry",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+    b.system.crew.push({actorId:q.id,role:"gunner"});
+    Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+    await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+    return {p,q,b};
+  };
+  for(const [label,target,match] of [["sidecar",run=>run.b,update=>"system.sidecarArmor" in update],["injury",run=>run.q,update=>"system.health.value" in update],["hazard",run=>run.b,control]])
+    await retryMatchesClean(build,target,match).catch(error=>{throw new Error(`${label}: ${error.message}`);});
+  resetGameplay();const {q}=await build();await command("next");assert.equal(q.system.health.value,1,"the passenger takes the 2 penetrating points");
+});
+
+test("a tire step that saved a destroyed shroud and threw refreshes handling equipment on replay",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+    await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+    await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+    await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
+    return {p,b,guard};
+  };
+  await retryMatchesClean(build,run=>run.b,update=>"system.tires" in update);
+});
+
+test("a wheel-loss crash and a tire-loss hazard each apply once on retry",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+    b.system.tires[0].value=3;
+    await command("start");queue({...tireHit(b),controlAmount:0});
+    return {p,b};
+  };
+  resetGameplay();const probe=await build();const report=await command("next");
+  assert.match(report,/wheel-loss crash|tire-loss|front-left:/,"the lost tire brings a crash or hazard");
+  await retryMatchesClean(build,run=>run.b,update=>"system.turnState.crash" in update||control(update));
+});
+
+test("the airfoil step applies once on retry",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+    await command("preset",b,{preset:"spoiler"});
+    await command("start");queue({actorUuid:b.uuid,weapon:true,side:"rear",amount:4,travelHeading:0});
+    return {p,b};
+  };
+  await retryMatchesClean(build,run=>run.b,update=>Array.isArray(update.items)&&!Object.keys(update).some(path=>path.startsWith("system.")));
+});
+
+test("a queued hit on a pedestrian injures once on retry",async()=>{
+  const build=async()=>{
+    const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
+    await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});
+    return {p,b};
+  };
+  await retryMatchesClean(build,run=>run.p,update=>"system.health.value" in update);
+});
+
+test("a trike hit on its exposed-wheel side keeps its location roll, so a retry goes the same way once",async()=>{
+  const build=async()=>{
+    const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);
+    b.system.design={...b.system.design,body:"trikeMedium",wheels:3};
+    b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+    await command("start");queue({actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+    return {p,b};
+  };
+  await retryMatchesClean(build,run=>run.b,control);
+});
+
+test("a cycle hit interrupted after it began stops for the GM instead of repeating",async()=>{
+  const p=driver("Rider"),b=vehicle("Cycle",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.design={...b.system.design,body:"cycleMedium",wheels:2};
+  b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear",corner:"rear",value:9,max:9}];
+  await command("start");queue({actorUuid:b.uuid,weapon:true,side:"left",amount:3,travelHeading:0});
+  const restore=fault(b,control);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const before=JSON.stringify([b.system,p.system]);
+  await assert.rejects(command("next"),/this cycle hit may be partly applied/);
+  assert.equal(JSON.stringify([b.system,p.system]),before,"nothing is applied again");
+  await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
+});

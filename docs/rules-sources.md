@@ -1984,7 +1984,13 @@ update of that person; the airfoils, the damage hazard, a wheel-loss crash and
 each tire-loss hazard are one update each. A light hit saves the light's DP
 through its vehicle's update. A tire hit saves the wheelguard's interception,
 the tire, HC and handling in one update whose marker keeps the interception
-and tire-loss events for the steps after it. Destroyed dependents and handling
+and tire-loss events for the steps after it (a replay refreshes handling
+equipment too). A sidecar hit saves the sidecar's armor, fire and items in one
+update whose marker keeps the passenger's share; that injury and the damage
+hazard are steps of their own. A trike hit on its exposed-wheel side keeps its
+location roll in a marker, so a retry goes the same way. A cycle hit is not
+yet split into steps: a queued one marks its start, and a retry after that
+stops for the GM. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
 marker is present is skipped; one whose marker is absent is applied. Markers
 under any other key are ignored, and the markers of settled hits drop off

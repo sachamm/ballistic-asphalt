@@ -9,15 +9,48 @@ import {
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {stepDone,stepUpdate,itemChange,plain,isCount,isText} from "./component-hits.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
-export async function damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false}) {
+// progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
+// A queued sidecar hit runs as steps: the sidecar's armor, fire and items in
+// one update (sidecar), whose marker keeps the report and the passenger's
+// share; the passenger's injury (injury-<id>); and the damage hazard. A retry
+// skips each step whose marker saved.
+const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)));
+export async function damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
   const sc = actor.system.sidecar;
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) return `${actor.name}: no sidecar to damage.`;
   const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
   if (amount === 0) return `${actor.name} sidecar: 0 damage.`;
   const side = hit.side ?? "front";
+  const done = stepDone(actor, progress, "sidecar");
+  if (done !== undefined && !isSidecarDone(done)) throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  const outcome = done ?? await sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amount, side, suppressFire, progress});
+  const reports = [...outcome.reports];
+  if (outcome.injury) {
+    const person = occupants ? occupants(actor, state).find(p => p.id === outcome.injury.id) ?? null : null;
+    if (!person && progress) throw new Error(`${actor.name}: the sidecar passenger this hit injures (${outcome.injury.amount} damage) is no longer aboard; nothing more was applied. Apply the injury by hand, then discard the hit.`);
+    if (person) reports.push(await injurePerson(person, outcome.injury.amount, state, {
+      weaponHit: !hit.collision,
+      physicalImpact: Boolean(hit.collision),
+      flamethrower: hit.flamethrower === true,
+      cause: hit.cause ?? "sidecar penetration",
+      progress
+    }));
+  }
+  if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
+  if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
+  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
+  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+  const control = !(hazard && (!vehicleDriver || driver?.system.health.value >= 2)) ? "" : stepDone(actor, progress, "hazard") !== undefined ? `${actor.name}: the damage hazard from this hit already applied` : await applyControl(actor, hazard, 2, state, hit.travelHeading, progress ? {progress} : undefined);
+  return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
+}
+// The sidecar's own damage: armor, fire and items, with the passenger's share
+// worked out (applied after, as its own step).
+async function sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amount, side, suppressFire, progress}) {
+  const sc = actor.system.sidecar;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
   const armorType = actor.system.design.sidecarArmorType ?? "plastic";
@@ -32,7 +65,7 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
     burst: Boolean(hit.burst)
   });
   sidecarArmor[side] = {...face, value: armor.plastic, metal: armor.metal};
-  let remaining = armor.remaining;
+  let remaining = armor.remaining,injury = null;
   const itemUpdates = [];
   const reports = [];
   if (remaining > 0) {
@@ -54,12 +87,7 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
         remaining -= loss;
         reports.push(`${item.name} took ${loss} damage`);
       } else {
-        reports.push(await injurePerson(picked.passenger, remaining, state, {
-          weaponHit: !hit.collision,
-          physicalImpact: Boolean(hit.collision),
-          flamethrower: hit.flamethrower === true,
-          cause: hit.cause ?? "sidecar penetration"
-        }));
+        injury = {id: picked.passenger.id, amount: remaining};
         remaining = 0;
       }
     }
@@ -68,14 +96,15 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
   if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
-  await actor.update(update);
-  if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
-  if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
-  if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
-  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
-  const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
-  const control = hazard && (!vehicleDriver || driver?.system.health.value >= 2) ? await applyControl(actor, hazard, 2, state, hit.travelHeading) : "";
-  return `${actor.name} sidecar: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
+  const outcome = {absorbed: armor.absorbed, penetrated: armor.remaining, reports, injury};
+  if (progress) {
+    if (itemUpdates.length) update.items = itemUpdates.map(({_id, ...paths}) => itemChange(_id, paths));
+    await stepUpdate(actor, progress, "sidecar", update, `${actor.name}: the sidecar damage`, outcome);
+  } else {
+    await actor.update(update);
+    if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
+  }
+  return outcome;
 }
 
 export async function damageCycleWeaponHit(actor, hit, state, {

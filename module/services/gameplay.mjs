@@ -979,7 +979,7 @@ async function damageTireIndex(actor, index, hit, state, progress) {
 // A queued hit's control check runs once: its write carries the step's
 // marker (applyControl's progress), and a retry finding it skips the check.
 async function controlOnce(actor,progress,step,label,run) {
-  return stepDone(actor,progress,step)?`${actor.name}: ${label} from this hit already applied`:await run();
+  return stepDone(actor,progress,step)!==undefined?`${actor.name}: ${label} from this hit already applied`:await run();
 }
 
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
@@ -992,21 +992,32 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const control = hazard && driver?.system.health.value >= 2 ? await controlOnce(actor, progress, "hazard", "the damage hazard", () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : "";
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
+      // A cycle's hit is not yet split into steps: a queued one marks its
+      // start, and a retry after that stops for the GM instead of repeating it.
+      if (progress) {
+        if (stepDone(actor, progress, "cycle") !== undefined) throw new Error(`${actor.name}: this cycle hit may be partly applied (its effects are not yet separate steps); check what it applied, apply the rest by hand, then discard the hit.`);
+        await stepUpdate(actor, progress, "cycle", {}, `${actor.name}: the cycle hit's start`);
+      }
       return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
       if (hitSide === wheelSide) {
-        const locRoll = await roll("2d6");
-        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: locRoll.total});
+        // A queued hit keeps its location roll in a step marker, so a retry
+        // goes the same way (the wheel or the body).
+        const kept = stepDone(actor, progress, "trikeWheel");
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll))) throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        const total = kept?.roll ?? (await roll("2d6")).total;
+        if (progress && kept === undefined) await stepUpdate(actor, progress, "trikeWheel", {}, `${actor.name}: the trike location roll`, {roll: total});
+        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
         const idx = actor.system.tires.findIndex(t => t.corner === check.tireCorner);
         if (check.wheelHit && idx >= 0) {
-          const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state);
-          return `${actor.name} trike (${wheelSide} 2d6=${locRoll.total}): exposed ${wheelSide} wheel hit; ${report}`;
+          const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state, progress);
+          return `${actor.name} trike (${wheelSide} 2d6=${total}): exposed ${wheelSide} wheel hit; ${report}`;
         }
       }
     }
@@ -1309,7 +1320,7 @@ const stopNote=async(key,name,error)=>{
 };
 // The steps a queued hit on this target can take, each given its token when
 // the record is made (a step not foreseen here gets one before it writes).
-const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
+const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash","sidecar","trikeWheel","cycle",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
@@ -1893,7 +1904,8 @@ async function updateTires(actor,tires,state,heading,options) {
   const result=options?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[];
   if(!options?.events)await stepUpdate(actor,progress,"tire",{"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result});
-  if(hit?.items?.length)await refreshHandlingEquipment(actor);
+  // A replay refreshes too: the saved step may have destroyed the shroud.
+  if(hit?.items?.length||options?.events)await refreshHandlingEquipment(actor);
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
