@@ -535,6 +535,18 @@ test("a tire step that saved a destroyed shroud and threw refreshes handling equ
   await retryMatchesClean(build,run=>run.b,update=>"system.tires" in update);
 });
 
+test("a hit that destroys the last front shroud and loses a wheel leaves handling at -6",async()=>{
+  const {b}=car();
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  b.system.tires=["front-left","front-right","back-left","back-right"].map((corner,index)=>({label:corner,corner,value:index===0?3:index===1?0:9,max:9,...(index===1?{wheelLost:true,missing:true}:{})}));
+  const penalty=b.system.equipmentHandling;
+  await command("start");queue({...tireHit(b),amount:5,controlAmount:0});
+  await next();
+  assert.equal(guard.system.durability.value,0,"the shroud is destroyed");assert.equal(b.system.tires[0].missing,true,"the wheel is lost");
+  assert.notEqual(penalty,0,"the shroud had a handling effect");assert.equal(b.system.equipmentHandling,0);
+  assert.equal(b.system.handling,-6);assert.equal(saved.pending.length,0);
+});
 // Four tires with the front right already lost: losing the front left
 // immobilizes the car (a forced crash, no hazards). One tire run flat without
 // wheel damage: a tire-loss hazard, no crash.

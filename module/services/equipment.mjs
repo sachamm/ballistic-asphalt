@@ -15,11 +15,15 @@ export function operationalItems(actor) {
 }
 
 export async function refreshHandlingEquipment(actor) {
-  const items=operationalItems(actor);
+  const fields=handlingEquipmentFields(actor,operationalItems(actor));
+  if(fields)await actor.update(fields);
+}
+// The handling refresh for these items (a planned change applied), as update fields; null when nothing changes.
+export function handlingEquipmentFields(actor,items) {
   const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
-  if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});
+  return change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)?{"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)}:null;
 }
 
 export async function configureWheelguard(actor,payload,state) {
