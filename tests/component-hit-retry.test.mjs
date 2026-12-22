@@ -1740,3 +1740,36 @@ test("a weapon another write damages to this hit's result before the first item 
   for(let retry=0;retry<3;retry++)await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written|is held for the GM|already shows this hit's damage/);
   assert.equal(saved.pending.length,1);assert.ok(!stepsSaved(b).includes("done:items"));
 });
+
+// #178 agent-review 7934940661.
+test("a handling refresh a hook drops the handling field from keeps the hit pending",async()=>{
+  const {b}=await setup();b.system.equipmentHandling=1;queue(frontHit(b,6));
+  const original=b.update.bind(b);b.update=async changes=>{if("system.equipmentHandling" in changes)delete changes["system.handling"];return original(changes);};
+  await assert.rejects(command("next"),/the handling refresh was not saved/);assert.equal(saved.pending.length,1);
+});
+
+test("an armor record a hook drops as it is marked written holds the hit, never applying it twice",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  let armed=true;
+  hookSaves(async(value,write)=>{
+    const [id,entry]=Object.entries(value?.hitProgress??{}).find(([,entry])=>entry.part==="armor"&&entry.status==="written")??[];
+    if(!armed||!entry)return write(value);
+    armed=false;const kept={...value.hitProgress};delete kept[id];return write({...value,hitProgress:kept});
+  });
+  await assert.rejects(command("next"),/the progress of this hit \(damage written\) was not saved.*The hit is held for the GM/);
+  assert.equal(b.system.armor.top.value,17);
+  for(let retry=0;retry<2;retry++)await assert.rejects(command("next"),/held|saved changed by another write/);
+  assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,1);
+});
+
+test("a store repair still owed when the encounter ends is made before the next encounter's first hit",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  hp.v=null;await assert.rejects(command("next"),MALFORMED("Target car"));
+  const create=JournalEntry.create;JournalEntry.create=async()=>{throw new Error("journal unavailable");};
+  try{await execute({action:"discardPendingHit",payload:{key}},gm);}finally{JournalEntry.create=create;}
+  assert.equal(saved.hitStoreRepair,true);
+  await command("end");await command("start");
+  assert.equal(saved.hitStoreRepair,true);
+  queue(turretHit(b));await command("next");
+  assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);assert.equal(saved.hitStoreRepair,undefined);
+});

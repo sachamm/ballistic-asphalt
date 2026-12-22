@@ -185,9 +185,11 @@ async function saveRecord(state,actor,id,value,what,{hold=true}={}) {
   let found;try{found=readProgress()?.[id];}catch{found=undefined;}
   if(!sameValue(found,expected)) {
     const failed=new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
-    // A record saved changed (by another write) could change what a retry
-    // does with this hit, so the hit is held for the GM, never resumed from it.
-    if(hold&&found!==undefined&&!sameValue(found,before)) {
+    // A record saved changed (by another write), or one that was there before
+    // this save and is gone after it, could change what a retry does with this
+    // hit (a lost record would let it apply again), so the hit is held for the
+    // GM, never resumed from it.
+    if(hold&&!sameValue(found,before)) {
       const {held}=await holdHit(state,actor,key,`${actor.name}: the progress of hit ${key} was saved changed by another write, so a retry cannot rely on it; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
       if(held){failed.message+=" The hit is held for the GM.";failed.held=true;}
     }

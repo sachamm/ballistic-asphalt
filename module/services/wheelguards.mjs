@@ -3,6 +3,7 @@ import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelgu
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {verifiedUpdate} from "./verified-write.mjs";
 import {markerUpdate,hitMarker,isCount,isText,isValues,lowers,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
@@ -65,7 +66,8 @@ export async function removeEquipment(actor,itemId,state) {
 // The fields a guard damage write sets, as recorded in its marker.
 const guardArmor=item=>({plastic:item?.system.guardArmor.value,metal:item?.system.guardMetal.value,durability:item?.system.durability.value});
 const GUARD_PATHS={plastic:"system.guardArmor.value",metal:"system.guardMetal.value",durability:"system.durability.value"};
-export async function interceptWheelguard(actor,index,hit,roll,key) {
+// guard: a keyed hit's resolver check; its guard writes are then verified writes.
+export async function interceptWheelguard(actor,index,hit,roll,key,check=null) {
   const corner=actor.system.tires[index].corner;
   if(key&&hit.wheelDamage&&hit.amount!==0)for(const item of actor.items.contents.filter(item=>item.system.kind==="wheelguard"&&item.system.guardCorner===corner)) {
     const armor=isValues(["plastic","metal","durability"]),recorded=hitMarker(item,key,{guard:id=>id===item.id,amount:isCount,summary:isText,from:armor,to:armor},lowers);
@@ -73,11 +75,10 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
     // With a marker, complete any armor field still missing from its recorded values; never roll again.
     const missing=recordedMissing(guardArmor(item),recorded,`${actor.name}: ${item.name} armor`);
     if(missing.length) {
-      await item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]])));
-      const saved=actor.items.get(item.id),unconfirmed=unconfirmedWrite(saved,guardArmor(saved),recorded);
-      if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
+      const confirm=()=>{const saved=actor.items.get(item.id),unconfirmed=unconfirmedWrite(saved,guardArmor(saved),recorded);if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);};
+      await verifiedUpdate(item,Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]])),{guard:check??undefined,recover:true,confirm,failure:`${actor.name}: ${item.name} damage was not saved; the hit stays pending for GM review.`});
     }
-    await refreshHandlingEquipment(actor);return {amount:recorded.amount,summary:recorded.summary};
+    await refreshHandlingEquipment(actor,check??undefined);return {amount:recorded.amount,summary:recorded.summary};
   }
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
@@ -85,10 +86,11 @@ export async function interceptWheelguard(actor,index,hit,roll,key) {
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
   const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:result.plastic+result.metal>0?1:0}};
-  await guard.update({...Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])),...(key?markerUpdate(marker):{})});
-  const saved=actor.items.get(guard.id),unconfirmed=key&&unconfirmedWrite(saved,guardArmor(saved),marker);
-  if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
-  await refreshHandlingEquipment(actor);
+  const write=Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])),also=key?markerUpdate(marker):{};
+  const confirm=()=>{const saved=actor.items.get(guard.id),unconfirmed=key&&unconfirmedWrite(saved,guardArmor(saved),marker);if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);};
+  if(check)await verifiedUpdate(guard,write,{guard:check,also,recover:true,confirm,failure:`${actor.name}: ${guard.name} damage was not saved; the hit stays pending for GM review.`});
+  else{await guard.update({...write,...also});confirm();}
+  await refreshHandlingEquipment(actor,check??undefined);
   return {amount:result.remaining,summary};
 }
 

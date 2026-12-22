@@ -2059,17 +2059,30 @@ them. The queue stays in the encounter setting, which names the store's journal
 entry (made once an advance is allowed); a named store that is gone or no longer
 GM-only, or that lost its records, stops the hit until the GM restores it or
 discards the hit, which replaces the store (retried before the next hit if that
-fails); a store is never read as empty. Every record save, and each effect
+fails, including a new encounter's first hit when the replacement was still
+owed at the end of the last); a store is never read as empty. Every record save, and each effect
 after it, needs this client to be the active GM and the hit to be the saved
 encounter's queue head, checked before, inside and after the save, and again before each effect
 that no save precedes (a resumed armor write, an issued item write); every
 effect write helper (dependents, each airfoil write, the handling refresh,
 and each write an injury makes: the person, then any armor, kit or vest)
 runs the same check just before it writes, so a handover between two writes
-stops the second; a hit's dependent and handling writes are read back too. Each store write gets its own copy of its records, read back
+stops the second. Every write a hit makes (armor, items, airfoils,
+dependents, the handling refresh, tires, wheelguards, the wheel-loss crash,
+the control result, and each injury write including a tripod gunshield, kit
+or vest interception) goes through one verified write: the check, a deep copy
+of the payload sent, and every field of it read back against a copy taken
+before the write. A cancelled write, or one a hook drops a field from, is never
+taken as saved, so an interception that did not save reduces no injury and
+the injury is not applied; only a keyed hit's write that throws but reads back
+as saved is confirmed. A legacy flag marker sent with a tire or wheelguard
+write is checked by its own read-back, not the payload's, since values saved
+without it count as applied. Each store write gets its own copy of its records, read back
 against a separate copy, so a hook editing the payload in place cannot pass
-its own edit off as saved, and a record found saved changed by another write
-holds the hit for the GM rather than let a retry rely on it. A refused mark whose withdrawal fails holds the hit by a hold record
+its own edit off as saved, and a record found saved changed by another write,
+or one that was there before a save and is gone after it, holds the hit for
+the GM rather than let a retry rely on it (a lost record would let the hit
+apply again). A refused mark whose withdrawal fails holds the hit by a hold record
 in the store or its note in the encounter, either of which holds it; the
 store is made one call at a time, never replacing a store another call named,
 and moved records are merged with the store's latest records in its own turn.
