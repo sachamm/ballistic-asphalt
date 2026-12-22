@@ -13,7 +13,7 @@
 // markers until they move there too. The record rules are in
 // docs/rules-sources.md (retry safety).
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
-import {readProgress,updateProgress} from "./hit-store.mjs";
+import {readProgress,updateProgress,ensureHitStore} from "./hit-store.mjs";
 const ID="ballistic-asphalt",FLAG="componentHit";
 export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
@@ -153,7 +153,8 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   const marker=raw.marker,written=raw.status==="written";
   for(const [field,check] of Object.entries(fields))if(!check(marker[field]))throw malformedRecord(actor);
   if(!consistent(marker))throw malformedRecord(actor);
-  return {...marker,written};
+  // migrated: saved by the version before item issue marks (migrateHitStore).
+  return {...marker,written,migrated:raw.migrated===true};
 }
 
 // This hit's record ids; one naming a part this version never writes is malformed.
@@ -168,6 +169,10 @@ async function saveRecord(state,actor,id,value,what) {
   // Stamped per save, so another client's equal record is never read back as ours.
   if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
   records(state,actor);
+  // Only for this encounter's queue head, checked against the saved encounter,
+  // so a stale resolution never writes over a hit another client settled.
+  const now=readEncounter(),key=id.split("|")[1];
+  if(now.id!==state.id||!now.pending?.length||pendingHitKey(now)!==key)throw new Error(`${actor.name}: hit ${key} is no longer this encounter's queue head; nothing was saved or applied.`);
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;});}catch(caught){error=caught;}
   if(!sameValue(readProgress()?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
@@ -335,32 +340,54 @@ const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slic
 export function settleHitProgress(state,actor,key) {
   // Notes held for this hit (its stops, a legacy hold) leave with it.
   if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
-  const prefix=`${actor.uuid}|${key}|`,all=readProgress();
-  if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
+  const prefix=`${actor.uuid}|${key}|`;let all;
+  try{all=readProgress();}catch{all=null;}
+  if(all===undefined||(plain(all)&&!Object.keys(all).some(id=>id.startsWith(prefix))))return;
   let steps;
   try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key} was interrupted and may or may not have applied`);
 }
-// After the save that settles a hit, removes every record but the queue head's
-// (a removal that fails is retried before the next hit). A malformed store is
-// replaced only when the GM discards the hit it stopped.
-export async function clearSettledRecords(state,{malformed=false}={}) {
-  const all=readProgress();
-  if(all===undefined||(!plain(all)&&!malformed))return;
+// After the save that settles a hit, removes every record but the saved
+// encounter's queue head's (a removal that fails is retried before the next hit).
+export async function clearSettledRecords() {
+  const now=readEncounter();
   let head=null;
-  try{head=state.active&&state.pending?.length?pendingHitKey(state):null;}catch{return;}
-  const stale=plain(all)?Object.keys(all).filter(id=>id.split("|")[1]!==head):[];
-  if(plain(all)&&!stale.length)return;
+  try{head=now.active&&now.pending?.length?pendingHitKey(now):null;}catch{return;}
+  const all=readProgress();
+  if(all===undefined||!plain(all)||Object.keys(all).every(id=>id.split("|")[1]===head))return;
   await updateProgress(latest=>{const kept=plain(latest)?latest:{};for(const id of Object.keys(kept))if(id.split("|")[1]!==head)delete kept[id];return kept;});
 }
+// Before an advance or discard reads the encounter (primary GM): moves records
+// an earlier version kept there, and makes the GM-only store, a new one when
+// the GM discarded a hit over a malformed or missing store (hitStoreRepair,
+// saved with that discard's queue shift).
+export async function prepareHitStore() {
+  const moved=await migrateHitStore();
+  return await ensureHitStore({replace:readEncounter().hitStoreRepair===true})||moved;
+}
+// True when it wrote.
 // Moves records an earlier version kept in the encounter setting into the
-// GM-only store, then removes them from the setting (primary GM).
+// GM-only store (primary GM), removing them from the setting only once the
+// store reads back exactly the merged records. A conflicting or malformed
+// store stops for the GM. Moved records are marked migrated: that version
+// wrote items without an issue mark.
 export async function migrateHitStore() {
   const legacy=readEncounter().hitProgress;
-  if(legacy===undefined)return;
-  await updateProgress(latest=>latest===undefined?legacy:plain(latest)&&plain(legacy)?{...legacy,...latest}:latest);
-  if(readProgress()===undefined)throw new Error("The hit-progress records could not be moved to GM-only storage.");
+  if(legacy===undefined)return false;
+  const current=readProgress();
+  if(!plain(legacy)||(current!==undefined&&!plain(current))||Object.keys(legacy).some(id=>current?.[id]!==undefined&&!sameValue(current[id],{...legacy[id],migrated:true})))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage (malformed, or conflicting with records already there); nothing was applied. The hit stays pending for GM review.");
+  const merged={...current,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,{...entry,migrated:true}]))};
+  await ensureHitStore();
+  try{await updateProgress(()=>merged);}catch{}
+  if(!sameValue(readProgress(),merged))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage; they stay there, and nothing was applied. The hit stays pending for GM review.");
   await mutateEncounter(draft=>{delete draft.hitProgress;});
+  return true;
+}
+// Withdraws a step's start mark after the check that follows its save failed,
+// so the retry never takes a change made meanwhile as this hit's. If that
+// fails, the hit is held for the GM.
+export async function withdrawStart(state,actor,key,step,error) {
+  await withdrawOrHold(state,actor,key,()=>writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} withdrawn`),`${step} mark`,error);
 }
 // Adds a GM reconciliation note (once per id) to the state, saved with it.
 // hit: the queue head's key, for a note the GM can answer by discarding it.

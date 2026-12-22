@@ -39,8 +39,10 @@ export async function configureWheelguard(actor,payload,state) {
 export async function settleAerodynamics(actor,side,amount) {
   const armor=actor.system.armor[side];
   const updates=aerodynamicDamage(actor.items.contents,{side,amount,armorLost:armor.value+armor.metal===0,metalArmor:armor.metalMax>0});
+  // A copy taken before the write, so a hook editing the payload cannot change what is read back.
+  const expected=structuredClone(updates);
   if(updates.length)await actor.updateEmbeddedDocuments("Item",updates);
-  return updates;
+  return expected;
 }
 
 export async function assignAiming(actor,payload,state) {
