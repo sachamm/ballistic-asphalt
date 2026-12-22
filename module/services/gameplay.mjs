@@ -1040,7 +1040,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
-  if(keyed){keyed.record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,keyed.record);}
+  if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
@@ -1311,10 +1311,11 @@ async function acknowledgeReconciliation(user,payload={}) {
 // or never made) it is only in the GM's error notice.
 const stopPublicMessage=(key,stored=true)=>`Hit ${key} stopped; the GM has the reason (${stored?"the GM-only hit store, shown on the record sheet":"in the GM's error notice; the hit store could not hold it"}). Fix the cause and advance again, or discard the hit.`;
 const stopNote=async(key,name,error)=>{
+  if(!primaryGM())return;
   const stored=await saveStopDetail(key,`${name}: ${error.message}`);
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
-    if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
+    if(!primaryGM()||!draft.pending?.length||pendingHitKey(draft)!==key)return;
     // The upgrade hold has its own note, released only by acknowledging it.
     const id=`${error.upgradeHold?"upgrade":"stop"}:${key}`;
     draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`&&note?.id!==`upgrade:${key}`);noteForGM(draft,id,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
@@ -1370,7 +1371,7 @@ async function advancePhase(user,payload) {
     try {
       // One check at entry: the active GM resolves this encounter's queue head.
       const now=encounter();
-      if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw new Error("The encounter changed while this phase end was resolved; refresh before advancing.");
+      if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw Object.assign(new Error("The encounter changed while this phase end was resolved; refresh before advancing."),{guard:true});
       target=await fromUuid(hit.actorUuid);
       // The upgrade head waits until the GM acknowledges its own stop note
       // (having undone any part already applied); it then applies in full.
@@ -1394,6 +1395,9 @@ async function advancePhase(user,payload) {
       // write, a part gone) leaves one note, with its latest reason, that the
       // GM can answer by fixing the cause or discarding the hit; it leaves when
       // the hit settles. A hold already waits on its own note.
+      // An entry-guard failure, or a GM no longer the active one, leaves the
+      // queue to the active GM: no note, and its own message.
+      if(error.guard||!primaryGM())throw error;
       await stopNote(key,target?.name??"A removed actor",error);
       // Public chat never gets a queued hit's own error text.
       error.publicMessage??=stopPublicMessage(key);
@@ -1554,8 +1558,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // An encounter from before hit records, or from the earlier record version,
   // is used only once migrated (if loading did not migrate it).
   // The GM's recovery commands resolve no participant.
-  if(action==="acknowledgeReconciliation")return acknowledgeReconciliation(user,payload);
-  if(action==="discardPendingHit")return discardPendingHit(user,payload);
+  // Run one at a time with phase ends, so neither interleaves with an advance.
+  if(action==="acknowledgeReconciliation")return phaseEnds(()=>acknowledgeReconciliation(user,payload));
+  if(action==="discardPendingHit")return phaseEnds(()=>discardPendingHit(user,payload));
   // One guarded participant lookup. A failed lookup of the queue head's own
   // target (its crew aboard are not participants), on an advance, leaves the
   // head's stop note, so the GM can discard the hit; any other failure only

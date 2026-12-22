@@ -584,3 +584,11 @@ test("a stop whose reason could not replace the stored one is not shown with the
   await assert.rejects(command("next"),/cancelled before it saved/);restore();
   assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
 });
+test("a GM handoff during a phase end writes no stop note and leaves an upgrade note as it was",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));queue(frontHit(b,3));
+  const note={id:`upgrade:${saved.id}:1`,text:"held",hit:`${saved.id}:1`};saved.reconcile=[structuredClone(note)];
+  const update=b.update.bind(b);b.update=async data=>{const result=await update(data);game.users.activeGM=owner;return result;};
+  const error=await command("next").then(()=>null,caught=>caught);
+  assert.match(String(error?.message),/encounter changed|active GM/);assert.doesNotMatch(String(error?.publicMessage??""),/hit store/);
+  assert.deepEqual(saved.reconcile,[note],"no stop note; the upgrade note is untouched");
+});

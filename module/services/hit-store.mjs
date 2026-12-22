@@ -68,8 +68,9 @@ export const ensureHitStore=()=>serial(async()=>{
 const token=()=>foundry.utils.randomID(16);
 // A write for a hit no longer at the queue head (one discarded meanwhile)
 // changes nothing.
+const headOf=state=>state.active&&state.pending?.length?pendingHitKey(state):null;
 function assertHead(key) {
-  if(pendingHitKey(readEncounter())!==key)throw new Error("This hit is no longer the queue head; nothing was applied. Refresh and advance again.");
+  if(headOf(readEncounter())!==key)throw new Error("This hit is no longer the queue head; nothing was applied. Refresh and advance again.");
 }
 export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   assertHead(key);
@@ -92,8 +93,8 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
 });
 // Gives a step the record did not foresee its token, saved before the step writes.
 export async function addStepToken(progress,step) {
-  progress.record={...progress.record,steps:{...progress.record.steps,[step]:token()}};
-  await saveHitRecord(progress.key,progress.record);
+  const record={...progress.record,steps:{...progress.record.steps,[step]:token()}};
+  await saveHitRecord(progress.key,record);progress.record=record;
 }
 // Saves the queue head's record whole (an armor hit's inputs and rolls).
 // A plan (inputs and rolls) already saved for this hit is kept: a record
@@ -129,7 +130,7 @@ export const clearHitRecords=()=>serial(async()=>{
 // GM-only, never made) or the write failed.
 export const saveStopDetail=(key,text)=>serial(async()=>{
   // A delayed failure of an earlier hit never replaces the current head's detail.
-  let head=null;try{head=pendingHitKey(readEncounter());}catch{}
+  let head=null;try{head=headOf(readEncounter());}catch{}
   if(head!==key)return false;
   const entry=store();
   if(!entry)return false;
