@@ -4014,7 +4014,8 @@ the underbody damage, and the counter is removed.
   hazards are read at the contact pose.
   - If that save fails, nothing applies and the field stays live.
   - An interrupted hit, and those after it, resume at phase end, so nothing
-    applies twice.
+    applies twice. The counter is still removed, and the public message keeps
+    the GM-only reason out of chat.
   - The field never goes off again, even if its counter cannot be removed (a
     removal that does not read back is reported for the GM).
   - Mines set off over a queued hit that has already started stop with nothing

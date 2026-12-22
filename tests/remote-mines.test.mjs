@@ -138,7 +138,7 @@ test("mines recorded as gone off never go off again, even if their counter could
   const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
   const report=await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
   scene.deleteEmbeddedDocuments=remove;
-  assert.match(report,/the mine counter could not be removed; it is recorded as gone off, and the GM removes it/);
+  assert.match(report,/the mine counter could not be removed \(socket lost\); it is recorded as gone off, and the GM removes it/);
   assert.equal(scene.drawings.length,1);
   // The sheet no longer offers the spent field.
   const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
@@ -415,8 +415,10 @@ async function crossingRun(preset) {
 for(const preset of ["mine","dualMine"])test(`a ${preset} contact detonation interrupted after its first hit applied resumes at phase end, applying each hit once`,async()=>{
   const {b,drawing,move}=await crossingRun(preset),tires=b.system.tires.map(tire=>tire.value),underbody=b.system.armor.underbody.value;
   const update=b.update.bind(b);let armed=true;b.update=async data=>{if(armed&&"system.armor.underbody.value" in data){armed=false;throw new Error("socket lost");}return update(data);};
-  await assert.rejects(move(),/the mine damage was interrupted \(.*socket lost.*\); the rest of it resolves at phase end, without applying any part twice/);
-  b.update=update;
+  const error=await move().then(()=>null,caught=>caught);b.update=update;
+  assert.match(error.message,/the mine damage was interrupted \(.*socket lost.*\); the rest of it resolves at phase end, without applying any part twice; mine field removed/);
+  assert.match(error.publicMessage,/the mine damage was interrupted; the rest of it resolves at phase end/);assert.doesNotMatch(error.publicMessage,/socket lost/,"the public text stays free of the GM-only reason");
+  assert.equal(scene.drawings.length,0,"the gone-off counter is removed despite the interruption");
   assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)]);assert.ok(saved.pending.some(hit=>hit.actorUuid===b.uuid&&hit.mine));
   assert.equal(b.system.armor.underbody.value,underbody,"the underbody hit waits");const struck=b.system.tires.filter((tire,index)=>tire.value!==tires[index]).length;assert.ok(struck>0,"the tire hit applied during the move");
   await command("next");
@@ -428,7 +430,7 @@ test("an ordinary mine whose counter could not be removed never goes off again",
   const {u,move}=await crossingRun("mine");
   const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
   const report=await move();scene.deleteEmbeddedDocuments=remove;u.y=-3000;
-  assert.match(report,/the mine counter could not be removed \(socket lost\); the GM removes it/);assert.equal(scene.drawings.length,1);
+  assert.match(report,/the mine counter could not be removed \(socket lost\); it is recorded as gone off, and the GM removes it/);assert.equal(scene.drawings.length,1);
   const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);nextTurn();c.system.speed=10;
   const armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
   assert.doesNotMatch(crossed,/mines/);assert.equal(c.system.armor.underbody.value,armor);

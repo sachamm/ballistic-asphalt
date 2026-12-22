@@ -716,7 +716,15 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     state.pending.unshift(...hits);state.pending.push(...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),key];
     await saveEncounter(state);
     try{for(const _ of hits)await resolveQueueHead(state,summaries,hit=>hit.controlAt?{onLoss}:{});}
-    catch(error){throw new Error(`${actor.name}: the mine damage was interrupted (${error.message}); the rest of it resolves at phase end, without applying any part twice.`);}
+    catch(error) {
+      // The same error, so its public text (publicMessage) stays sanitized; the gone-off counter is still removed, or reported for the GM.
+      const removed=await removeMineCounter(token.parent,zone.drawing);field.consumed=true;
+      if(error.publicMessage)error.publicMessage=`${actor.name}: the mine damage was interrupted; the rest of it resolves at phase end. ${error.publicMessage}`;
+      error.message=`${actor.name}: the mine damage was interrupted (${error.message}); the rest of it resolves at phase end, without applying any part twice; ${removed}.`;
+      throw error;
+    }
+    // The records of the hits just resolved are retired (no queued hit has started: checked above).
+    if(hits.length)await clearHitRecords().catch(()=>{});
     summaries.push(...burst.reports);
   }
   if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
@@ -727,9 +735,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
-    // Judged by read-back: a removal cancelled or rejected is reported for the GM.
-    const removed=await confirmedWrite(()=>token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]),()=>!token.parent.drawings?.get?.(zone.drawing.id));
-    summaries.push(removed.saved?"mine field removed":`the mine counter could not be removed${removed.error?` (${rejectionText(removed.error)})`:""}; the GM removes it`);field.consumed=true;return summaries;
+    summaries.push(await removeMineCounter(token.parent,zone.drawing));field.consumed=true;return summaries;
   }
   contacts[actor.uuid]={kind:zone.data.kind,stamp};
   return summaries;
@@ -2477,6 +2483,11 @@ function remoteMineRecord(actor,weapon) {
   const trigger=weapon.system.mineTrigger??"contact";
   return ["mine","improvedMine"].includes(weapon.system.kind)&&["remote","dual"].includes(trigger)?{trigger,layer:actor.uuid}:{};
 }
+// A gone-off mine's counter, removed and judged by read-back; a removal cancelled or rejected is reported for the GM (the field stays gone off).
+async function removeMineCounter(scene,drawing) {
+  const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawing.id]),()=>!scene.drawings?.get?.(drawing.id));
+  return removed.saved?"mine field removed":`the mine counter could not be removed${removed.error?` (${rejectionText(removed.error)})`:""}; it is recorded as gone off, and the GM removes it`;
+}
 const remoteOnly=data=>["mine","improvedMine"].includes(data?.kind)&&data.trigger==="remote";
 // The vehicles a mine blast reaches (p. 32): each once, its tires within 1" across all its tokens, and whether a counter is over the mine; posed by its first token reached.
 // For contact, the crossing token (first) leads, at its contact pose (firstPose).
@@ -2543,8 +2554,7 @@ async function detonateMines(actor,payload,state,user) {
   }
   summaries.push("damage resolves at phase end");
   // Gone off whether or not its counter can be removed: a counter left behind is never crossed or set off again.
-  const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]),()=>!scene.drawings?.get?.(zone.drawing.id));
-  summaries.push(removed.saved?"mine field removed":"the mine counter could not be removed; it is recorded as gone off, and the GM removes it");
+  summaries.push(await removeMineCounter(scene,zone.drawing));
   return `${summaries.filter(Boolean).join("; ")}.`;
 }
 
