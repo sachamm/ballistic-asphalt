@@ -2089,7 +2089,7 @@ encounter every client reads, says only that the hit stopped; its reason
 store (until the hit settles), shown on the GM's record sheet and in the
 GM's own error notice; the public command message says only that the hit
 stopped, or for an upgrade hold the hold's generic note; an upgrade hold's note names no target either; a hold waits on its
-own note. A gone target whose hit has a record or a hold stops for the GM. A
+own note. A gone target whose hit has a record or a hold, or was started, stops for the GM. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
 Every phase-advance report repeats the open notes until the GM acknowledges
