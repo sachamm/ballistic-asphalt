@@ -68,9 +68,9 @@ test("P0 legacy failure: an unacknowledged Token write leaves spent movement and
   await assert.rejects(command("move",f.a,{tokenUuid:f.ta.uuid,kind:"straight",distance:1}),/insufficient movement/);
 });
 // The spike observed this retry applying the damage again (20 -> 17 -> 14).
-// Every keyed hit now records its planned armor damage in the encounter first
-// and reads a write that throws back, so one that saved completes the hit
-// without a second reduction.
+// A queued hit now writes its armor damage with its step's marker in the same
+// update (its record kept in the GM-only hit store), so a write that saved and
+// threw is skipped on retry instead of reducing the armor again.
 test("P0 legacy failure fixed: losing a damage acknowledgment no longer repeats queued damage on phase retry",async()=>{
   const f=await duel();await declareBoth(f);const update=f.b.update;let interrupted=false;
   f.b.update=async function(data){const result=await update.call(this,data);if(!interrupted&&Object.hasOwn(data,"system.armor.front.value")){interrupted=true;throw new Error("lost damage acknowledgment");}return result;};

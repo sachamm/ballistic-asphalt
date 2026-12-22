@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,hitMarker,isTireEvents,lowers,recordedMissing,unconfirmedWrite,pendingHitKey,isCount,isText,plain,stepDone,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
-import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail} from "./hit-store.mjs";
+import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -1029,7 +1029,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   }
   if(prepared&&prepared.actor!==actor)throw new Error("Prepared damage target differs.");
   const keyed=prepared?null:progress;
-  if(keyed&&(keyed.record.inputs!==undefined||keyed.record.rolls!==undefined)) {
+  // A saved damage step always works from the record (one that lost it is malformed).
+  if(keyed&&(keyed.record.inputs!==undefined||keyed.record.rolls!==undefined||stepDone(actor,keyed,"damage")!==undefined)) {
     // A retry works the damage out again from the stored inputs and rolls,
     // never from the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
@@ -1059,7 +1060,7 @@ function rollsComplete(inputs,hit,rolls) {
 }
 function storedPlan(actor,hit,record) {
   const face=value=>plain(value)&&isCount(value.plastic)&&isCount(value.metal);
-  try{if(plain(record.inputs)&&plain(record.rolls)&&record.inputs.barrier===false&&plain(record.inputs.faces)&&Object.values(record.inputs.faces).every(face)&&plain(record.inputs.items)&&rollsComplete(record.inputs,hit,record.rolls))return vehicleHitPlan(record.inputs,hit,record.rolls);}catch{}
+  try{if(plain(record.inputs)&&plain(record.rolls)&&record.inputs.barrier===false&&Number.isSafeInteger(record.inputs.turn)&&plain(record.inputs.faces)&&Object.values(record.inputs.faces).every(face)&&plain(record.inputs.items)&&rollsComplete(record.inputs,hit,record.rolls))return vehicleHitPlan(record.inputs,hit,record.rolls);}catch{}
   throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 }
 
@@ -1096,7 +1097,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
   }
   await settleDependents(actor,armorLossFlags(actor.system.armor));
-  // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
+  // Front and rear airfoils take a body hit (never a turret hit).
   if(!hit.turret) {
     await settleAerodynamics(actor,record.side,record.amount);
     if(plan.result.remaining)await settleAerodynamics(actor,plan.opposite,plan.result.remaining);
@@ -1171,8 +1172,9 @@ async function startEncounter(user) {
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   // hitRecords: hit progress uses the GM-only hit store (hitStore, kept from
-  // the last encounter); old flag markers are not read.
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,...(previous.hitStore?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
+  // the last encounter, unless it is gone or no longer GM-only: no hit of a
+  // new encounter can have progress there); old flag markers are not read.
+  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
@@ -1278,12 +1280,14 @@ async function discardPendingHit(user,payload={}) {
   requireGM(user);
   const state=encounter();
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
-  const hit=state.pending.shift(),target=await Promise.resolve().then(()=>fromUuid(hit.actorUuid)).catch(()=>null);
+  const hit=state.pending.shift();
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitNotes(state,payload.key);
   // A store that is gone or no longer GM-only is replaced by the next hit's.
   forgetMissingStore(state);
   await saveEncounter(state);
+  // Read only after the save, so no await falls between reading and saving.
+  const target=await Promise.resolve().then(()=>fromUuid(hit.actorUuid)).catch(()=>null);
   await clearHitRecords().catch(()=>{});
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
@@ -1528,7 +1532,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(current.active)for(const uuid of current.participants) {
     let participant;
     try{participant=await fromUuid(uuid);}
-    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&user?.isGM&&current.pending?.length)await stopNote(pendingHitKey(current),"A participant",failed);throw failed;}
+    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&user?.isGM&&current.pending?.length){let key=null;try{key=pendingHitKey(current);}catch{}if(key)await stopNote(key,"A participant",failed);}throw failed;}
     if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }

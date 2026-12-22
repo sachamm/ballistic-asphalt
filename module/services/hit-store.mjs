@@ -121,6 +121,8 @@ export const saveStopDetail=(key,text)=>serial(async()=>{
 export function stopDetails() {
   try{const stops=store()?.getFlag(ID,"stops");return plain(stops)?stops:{};}catch{return {};}
 }
+// Whether an id names a valid GM-only store (a new encounter keeps only one).
+export const isValidStore=id=>Boolean(id&&validStore(id));
 // After a discard over a missing store: the next hit makes a new one.
 export function forgetMissingStore(state) {
   try{store();}catch{state.hitStore=null;}

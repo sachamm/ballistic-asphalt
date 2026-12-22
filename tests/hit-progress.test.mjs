@@ -286,6 +286,33 @@ test("stored rolls missing a struck crew member's interception dice stop the hit
   assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,3);
 });
 
+test("a store lost between encounters is replaced by the next encounter's first hit",async()=>{
+  for(const lose of [()=>{game.journal.splice(game.journal.indexOf(store()),1);},()=>{store().ownership={default:2};}]) {
+    resetGameplay();const run=await setup();
+    queue(frontHit(run.b,3));await command("next");const kept=saved.hitStore;assert.ok(kept);
+    lose();await command("end");await command("start");
+    assert.notEqual(saved.hitStore,kept,"the lost store is not carried over");
+    queue(frontHit(run.b,3));await command("next");
+    assert.equal(saved.pending.length,0);assert.equal(run.b.system.armor.front.value,14);
+  }
+});
+
+test("a rocket pod's DP and rockets are one write, and rockets reloaded since the hit stop its damage step",async()=>{
+  const {b,weapon}=await setup({turret:true});Object.assign(weapon.system,{rocketPod:true,rockets:10});b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
+  const restore=fault(b,update=>Array.isArray(update.items));
+  await assert.rejects(command("next"),/socket lost/);restore();
+  weapon.system.rockets=8;
+  await assert.rejects(command("next"),/Test gun this hit damages changed since it struck or is gone; nothing was applied/);
+  assert.equal(weapon.system.durability.value,3);assert.equal(weapon.system.rockets,8);
+  weapon.system.rockets=10;
+  const writes=[];const original=b.update.bind(b);b.update=async update=>{writes.push(update);return original(update);};
+  await command("next");
+  // 2 penetrate the 3-DP pod: DP 1, and 2 rockets lost per point, in one update.
+  assert.equal(weapon.system.durability.value,1);assert.equal(weapon.system.rockets,6);assert.equal(b.system.armor.top.value,0);
+  const combined=writes.find(update=>Array.isArray(update.items));
+  assert.deepEqual(combined.items[0].system,{durability:{value:1},rockets:6});
+});
+
 // An encounter from before hit records (no hitRecords mark): its queue head
 // may be partly applied, and flags are never trusted.
 test("an upgrade hold's shared note names no target, and a settled hit's stop reason leaves the store",async()=>{
@@ -341,6 +368,8 @@ test("the GM alone discards a stopped queue head; any part already applied stays
 test("open reconciliation notes are reported at the end without blocking it, and carry into the next encounter until acknowledged",async()=>{
   await setup();saved.reconcile=[{id:"x",text:"Target car: something to check"}];
   assert.match(await command("next"),/GM to reconcile \(acknowledge when done\): Target car: something to check/);
+  await command("end");assert.equal(saved.active,false,"the note does not block ending");
+  await command("start");assert.ok(saved.reconcile.some(note=>note.id==="x"),"the note carries into the next encounter");
   assert.match(await execute({action:"acknowledgeReconciliation",payload:{id:"x"}},gm),/Acknowledged 1 reconciliation note/);
   assert.deepEqual(saved.reconcile,[]);
 });

@@ -1994,7 +1994,8 @@ cancelled names nothing, and an advance whose phase changed while the store
 was made stops before any effect. A store made while another GM session
 named a valid one is deleted, and the earlier binding stands. A store that is gone or that a player can read stops
 the queue head with its note; the GM discards it, and the next hit makes a new
-store.
+store. A new encounter keeps the last encounter's store only while it is valid
+and GM-only; otherwise its first hit makes a new one.
 
 Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
