@@ -14,8 +14,9 @@ import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,d
 beforeEach(resetGameplay);
 
 const FLAG="ballistic-asphalt";
+const car=()=>{const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);return {p,b};};
 async function setup({light=false,turret=false}={}) {
-  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  const {p,b}=car();
   if(light)await command("preset",b,{preset:"armoredSearchlight"});
   if(turret){await gun(b);b.items.at(-1).system.mount="turret";}
   await command("start");
@@ -304,7 +305,7 @@ test("stored rolls missing a die the inputs call for stop the hit with no writes
 });
 
 test("stored rolls missing a struck crew member's interception dice stop the hit with no writes",async()=>{
-  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  const {p,b}=car();
   await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue(frontHit(b,25));
   const restore=fault(b,update=>"system.armor.front.value" in update);
   await stops(/socket lost/);restore();
@@ -913,7 +914,7 @@ test("a started hit whose record was cleared from the store stops for the GM ins
   await discard(`${saved.id}:0`);assert.equal(saved.hitStarted,null);
 });
 test("a stored record missing a struck crew member's gear facts and dice together is malformed",async()=>{
-  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  const {p,b}=car();
   await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue(frontHit(b,25));
   const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
   await stops(/cancelled before it saved/);restore();
