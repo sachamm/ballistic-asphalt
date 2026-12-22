@@ -250,12 +250,6 @@ async function roll(formula) {
   return { total: Math.max(0,result.total), dice: result.dice.flatMap(term => term.results.filter(result => result.active).map(result => result.result)) };
 }
 // A pick among n (1dn), as randomIndex rolls it, in roll's shape.
-async function pickRoll(formula) {
-  if(!/^1d\d+$/.test(formula))return roll(formula);
-  finite(Number(formula.slice(2)),"Location count",{min:2,max:100,integer:true});
-  const result=await new Roll(formula).evaluate();
-  return {total:result.total,dice:result.dice.flatMap(term=>term.results.filter(result=>result.active).map(result=>result.result))};
-}
 async function randomIndex(length) {
   if (length <= 1) return 0;
   const result = await new Roll(`1d${finite(length,"Location count",{min:2,max:100,integer:true})}`).evaluate();
@@ -887,8 +881,7 @@ const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"un
 // A crew member's protection as a hit reads it: worn kit, vest, armor and
 // fire suit (which and their DP), health and body armor.
 const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
-// A queued injury outside a vehicle's crew layers (a pedestrian target, a
-// sidecar passenger): its protection and interception dice are kept in the
+// A queued injury outside a vehicle's crew layers (a pedestrian target): its protection and interception dice are kept in the
 // GM-only record before it applies, so a retry uses the same dice and stops
 // for the GM if the protection changed meanwhile.
 // The protection worn (the tripod shield by item and DP) and its interception
@@ -901,12 +894,11 @@ async function injuryProtection(person,amount,options,dice=roll) {
   if(rolls&&gear.vest!==null)kept.vest=(await dice("1d6")).total;
   return {gear,dice:kept};
 }
-// protection: one already kept with an earlier step (the sidecar's damage).
-async function protectedInjury(person,amount,state,{protection,...options},progress) {
+async function protectedInjury(person,amount,state,options,progress) {
   const step=`injury-${person.id}`;
   if(!progress||stepDone(person,progress,step)!==undefined)return injurePerson(person,amount,state,{...options,progress});
   const gear=protectionGear(person,options.pose);
-  let kept=protection??stepResult(progress,step);
+  let kept=stepResult(progress,step);
   if(kept!==undefined) {
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
     // A die is kept exactly for the protection worn that rolls one.
@@ -918,8 +910,6 @@ async function protectedInjury(person,amount,state,{protection,...options},progr
   }
   return injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});
 }
-// injurePerson's call shape, for the sidecar path.
-const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
@@ -1040,32 +1030,21 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const control = hazard && driver?.system.health.value >= 2 ? await controlOnce(actor, progress, "hazard", "the damage hazard", () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : "";
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
-      // A cycle's hit is not yet split into steps: a queued one marks its
-      // start, and a retry after that stops for the GM instead of repeating it.
-      if (progress) {
-        if (stepDone(actor, progress, "cycle") !== undefined) throw new Error(`${actor.name}: this cycle hit may be partly applied (its effects are not yet separate steps); check what it applied, apply the rest by hand, then discard the hit.`);
-        await stepUpdate(actor, progress, "cycle", {}, `${actor.name}: the cycle hit's start`);
-      }
       return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
       if (hitSide === wheelSide) {
-        // A queued hit keeps its location roll in the GM-only record, so a retry
-        // goes the same way (the wheel or the body).
-        const kept = stepResult(progress, "trikeWheel");
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-        const total = kept?.roll ?? (await roll("2d6")).total;
-        if (progress && kept === undefined) await keepResult(progress, "trikeWheel", {roll: total});
-        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
+        const locRoll = await roll("2d6");
+        const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: locRoll.total});
         const idx = actor.system.tires.findIndex(t => t.corner === check.tireCorner);
         if (check.wheelHit && idx >= 0) {
-          const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state, progress);
-          return `${actor.name} trike (${wheelSide} 2d6=${total}): exposed ${wheelSide} wheel hit; ${report}`;
+          const report = await damageTireIndex(actor, idx, {...hit, wheelDamage: true}, state);
+          return `${actor.name} trike (${wheelSide} 2d6=${locRoll.total}): exposed ${wheelSide} wheel hit; ${report}`;
         }
       }
     }
@@ -1396,7 +1375,7 @@ const stopNote=async(key,name,error)=>{
 };
 // The steps a queued hit on this target can take, each given its token when
 // the record is made (a step not foreseen here gets one before it writes).
-const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash","sidecar","trikeWheel","cycle",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
+const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
 // Phase ends (and the hit resolution in them) run one at a time on the GM's
 // client (Foundry's FIFO semaphore), so two advances never resolve the same
 // queue head at once; the later one finds the phase changed.

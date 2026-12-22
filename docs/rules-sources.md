@@ -1989,22 +1989,20 @@ the record and, in the same update, the step's marker
 store, so a marker shown on an owner's sheet reveals neither the hit id nor
 any other step's token (this guards what the UI shows, not the client's data). A marker is only a completion token: an owner can edit it, so
 it carries no data. What a step works out that a retry needs (a tire step's
-interception and tire-loss events, a sidecar's passenger share, a trike's
-location roll, a light's DP, an injury's protection and dice) is kept in the
+interception and tire-loss events, a light's DP, an injury's protection and dice) is kept in the
 GM-only record before the step writes. So are every step's dice (a control
 check's control, crash, direction and vault dice, a wheel-loss crash's roll,
 direction and vault dice, a
-wheelguard's interception die, a sidecar's picks): kept once before the first
-write, in the same record write as the step's outcome (a sidecar's passenger
-protection included), and replayed on every later attempt, whether or not the step's marker
+wheelguard's interception die): kept once before the first
+write, in the same record write as the step's outcome, and replayed on every later attempt, whether or not the step's marker
 saved, so a cancelled or failed write is retried with the dice it rolled, and
 the step's values are worked out again from those dice and what is saved. The
 marker only says whether the step landed. A step that rolled no dice keeps
 an empty list. A retry that calls for other dice than were kept, more or
 fewer (the target changed meanwhile), stops for the GM, and kept dice their
 formula cannot give make the record malformed. The first plan saved wins: a
-retry that works out another outcome for a step (a sidecar whose passenger
-has left, a light or tire changed meanwhile) stops for the GM instead of
+retry that works out another outcome for a step (a light or tire changed
+meanwhile) stops for the GM instead of
 rewriting it. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
@@ -2013,14 +2011,7 @@ each tire-loss hazard are one update each. A light hit saves the light's DP
 through its vehicle's update. A tire hit saves the wheelguard's interception,
 the tire, HC and handling in one update; its interception and tire-loss
 events drive the steps after it (a replay refreshes handling equipment too).
-A sidecar hit saves the sidecar's armor, fire and items in one update, with
-the passenger's share, protection and interception dice recorded before it
-(a retry of a sidecar step that never saved still checks that protection); the
-passenger's injury and the damage hazard are steps of their own. A trike hit
-on its exposed-wheel side keeps its location roll, so a retry goes the same
-way. A cycle hit is not
-yet split into steps: a queued one marks its start, and a retry after that
-stops for the GM. Destroyed dependents and handling
+Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
 marker is present is skipped; one whose marker is absent is applied. Markers
 under any other key are ignored, and the markers of settled hits drop off
@@ -2028,8 +2019,8 @@ when a later step writes. A crew member who no
 longer exists, or whose protection (worn kit, vest, armor and fire suit,
 health, body armor) changed since the hit struck, stops the hit for the GM to apply the
 injury by hand and discard it, so an injury is never worked out against other
-protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. A pedestrian target and a
-sidecar passenger get the same safeguard: their protection (with an active
+protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. A pedestrian target gets
+the same safeguard: their protection (with an active
 tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
 retry uses those dice, and a protection change stops the hit. Likewise an armor step not yet
 applied first compares the struck and opposite faces, and each item it
@@ -2102,8 +2093,9 @@ own note. A gone target whose hit has a record or a hold stops for the GM. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
 Every phase-advance report repeats the open notes until the GM acknowledges
-them; they carry into the next encounter. Not covered: sidecar and cycle body
-hits and direct GM damage commands, which keep no record.
+them; they carry into the next encounter. Not covered: sidecar, cycle body
+and trike exposed-wheel hits and direct GM damage commands, which keep no
+step markers.
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
