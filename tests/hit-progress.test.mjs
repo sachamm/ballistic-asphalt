@@ -1192,3 +1192,29 @@ test("a queue save that landed and then threw reports the hit settled, with no d
   assert.match(error.message,/settled \(its queue save landed\)/);assert.match(error.publicMessage,/settled/);assert.doesNotMatch(error.publicMessage,/discard/);
   assert.equal(saved.pending.length,0);assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("stop:")));
 });
+// A change made during a step's dice: the step's found values are those it was worked out from.
+const duringRoll=change=>{const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){change();return super.evaluate();}};return ()=>{globalThis.Roll=Base;};};
+test("handling changed during a control check's die stops instead of being overwritten",async()=>{
+  const {b}=await moving(hazardFixture)();
+  const restore=duringRoll(()=>{b.system.handling=-3;});
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);restore();
+  assert.equal(b.system.handling,-3);assert.equal(saved.pending.length,1);
+});
+test("a worse crash saved during a wheel-loss crash roll is kept",async()=>{
+  const {b}=await crashFixture();
+  const restore=duringRoll(()=>{b.system.turnState.crash={kind:"worse",total:99};});
+  await command("next").catch(()=>{});restore();
+  assert.equal(b.system.turnState.crash.total,99,"never replaced by the milder crash");
+});
+for(const [kind,build] of [["light",async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}],["body",async()=>{const run=await setup();queue(frontHit(run.b,3));return run;}]])test(`a ${kind} hit's hazard whose driver is incapacitated while its plan saves stops`,async()=>{
+  const {p,b}=await build();const armor=b.system.handling;
+  const restore=duringStoreWrite('"plan:hazard"',()=>{p.system.health.value=1;});
+  await assert.rejects(command("next"),/the driver for this hit's damage hazard changed before it applied/);restore();
+  assert.equal(b.system.handling,armor);assert.equal(saved.pending.length,1);
+});
+test("a saved step plan whose dice entry is missing is malformed, never rolled again",async()=>{
+  const {b}=await moving(hazardFixture)();
+  const restore=fault(b,control,"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const results=Object.values(records())[0].results,key=Object.keys(results).find(name=>name.startsWith("dice:tireHazard"));assert.ok(key);delete results[key];
+  await assert.rejects(command("next"),/progress record is malformed/);
+});

@@ -12,13 +12,15 @@ import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
-import {stepDone,stepUpdate,itemChange} from "./component-hits.mjs";
+import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
 export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,progress=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
+  // The person as the injury is worked out from, before any wait (stepBase).
+  const base=progress?stepBase(person):null;
   // A queued hit's injury (progress) is one update of the person, worn gear
   // included, with its step's marker (component-hits.mjs); a retry finding the
   // marker skips it.
@@ -72,7 +74,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const down=result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter;
   const worn=person.items.get(person.system.wornArmor);
   if(worn?.system.kind==="personalArmor")change(worn,{"system.durability.value":result.armor});
-  await stepUpdate(person,progress,step,{"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{}),...(gear.size?{items:[...gear].map(([id,paths])=>itemChange(id,paths))}:{})},`${person.name}: the injury`);
+  await stepUpdate(person,progress,step,{"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{}),...(gear.size?{items:[...gear].map(([id,paths])=>itemChange(id,paths))}:{})},`${person.name}: the injury`,undefined,base);
   return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${kitReport?`${kitReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 
