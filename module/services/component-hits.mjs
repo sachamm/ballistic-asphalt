@@ -38,7 +38,7 @@ export function stepDice(progress,step,roll) {
   if(!progress)return Object.assign(formula=>roll(formula),{save:async()=>{}});
   const key=`dice:${step}`,kept=stepResult(progress,key);
   // Dice are saved with their step's plan, so a plan without them is malformed.
-  if((kept!==undefined&&!(Array.isArray(kept)&&kept.every(isRoll)))||(kept===undefined&&stepResult(progress,`plan:${step}`)!==undefined))throw new Error("The pending hit's progress record is malformed; nothing was applied. The hit stays pending for GM review.");
+  if((kept!==undefined&&!(Array.isArray(kept)&&kept.every(isRoll)))||(kept===undefined&&["plan","base"].some(name=>stepResult(progress,`${name}:${step}`)!==undefined)))throw new Error("The pending hit's progress record is malformed; nothing was applied. The hit stays pending for GM review.");
   const dice=kept?structuredClone(kept):[];let next=0;
   const changed=()=>new Error(`The target of the pending hit changed since its dice were rolled; nothing more was applied. ${RECONCILE}`);
   const recorded=async formula=>{
@@ -107,7 +107,7 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(progress) {
     const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
     if(saved!==undefined&&canonical(saved)!==canonical(plan))throw changed();
-    // A first plan the document no longer matches (changed during the step's waits) is never saved: what was staged (dice, a protection snapshot) is, with the values and inputs it was worked out from (base:<step>), and every retry stops until the GM restores them.
+    // A first plan the document no longer matches (changed during the step's waits) is not saved; its staged dice are, with the values and inputs it read (base:<step>), so every retry stops until the GM restores them.
     const base=value=>Object.fromEntries(Object.entries(value).map(([path,entry])=>[path,path==="inputs"?entry:entry[0]])),kept=stepResult(progress,`base:${step}`);
     if(kept!==undefined&&!sameFacts(base(live()),kept))throw changed();
     if(saved===undefined&&!sameFacts(live(),plan)){progress.staged=false;progress.record={...progress.record,results:{...progress.record.results,[`base:${step}`]:base(plan)}};await saveHitRecord(progress.key,progress.record);throw changed();}
