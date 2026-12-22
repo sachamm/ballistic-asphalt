@@ -5,7 +5,7 @@ import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
 import {collisionPreview} from "../module/services/gameplay.mjs";
-import {facePoints,collisionOverlay} from "../module/rules/collision-preview.mjs";
+import {facePoints,collisionOverlay,FACE_STROKE,FACE_INSET} from "../module/rules/collision-preview.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "../module/sheets/collision-overlay.mjs";
 
 // A stand-in PIXI that records what is drawn, and a controls layer.
@@ -43,15 +43,31 @@ test("the overlay places both faces and the contact point in scene pixels, with 
   // Rammer facing north, its front touching the crossing car's right side.
   const overlay=collisionOverlay({sourceShape:shape(4.25,5,0),targetShape:shape(4.25,4.25,90),scale:100,sideA:"front",sideB:"right",selected,result,finalSpeedA:20,finalSpeedB:20});
   assert.deepEqual(overlay.faces.map(face=>[face.vehicle,face.side,face.closed,face.points.length]),[["A","front",false,2],["B","right",false,2]]);
-  near(overlay.faces[0].points[0],450,450);near(overlay.faces[0].points[1],400,450);
+  // Each face is drawn just inside its own counter: the rammer's below the shared edge (y=450), the crossing car's above it.
+  near(overlay.faces[0].points[0],450,450+FACE_INSET);near(overlay.faces[0].points[1],400,450+FACE_INSET);
   // Facing east, its right side is its south edge, rear to front.
-  near(overlay.faces[1].points[0],375,450);near(overlay.faces[1].points[1],475,450);
+  near(overlay.faces[1].points[0],375,450-FACE_INSET);near(overlay.faces[1].points[1],475,450-FACE_INSET);
   near(overlay.contact,425,450);
   assert.equal(overlay.label,"t-bone: front / right\n40 mph, 3d6 ram\nafter 20 / 20 mph, D2 / D1");
   // A top impact closes its outline; a sideswipe names its direction.
   const swipe=collisionOverlay({sourceShape:shape(4.25,5,0),targetShape:shape(4.25,4.25,90),scale:100,sideA:"top",sideB:"right",selected:{type:"sideswipe",opposite:true},result:{...result,speed:15,dice:{count:1,modifier:-1}},finalSpeedA:40,finalSpeedB:20});
   assert.equal(swipe.faces[0].closed,true);assert.equal(swipe.faces[0].points.length,4);
   assert.match(swipe.label,/^sideswipe \(opposite\): top \/ right\n15 mph, 1d6-1 ram\n/);
+});
+
+// Touching faces share a line; their strokes (FACE_STROKE wide, centred on each
+// drawn line) must not overlap, or one vehicle's highlight hides the other's.
+for(const [name,source,target,sideA,sideB,type] of [
+  ["T-bone",shape(4.25,5,0),shape(4.25,4.25,90),"front","right","t-bone"],
+  ["head-on",shape(4,5,0),shape(4,4,180),"front","front","head-on"],
+  ["sideswipe",shape(4,4,0),shape(4.5,4,0),"right","left","sideswipe"],
+  ["rotated head-on",shape(4,4,30),{pose:{x:4+Math.sin(Math.PI/6),y:4-Math.cos(Math.PI/6),rotation:210},length:1,width:0.5},"front","front","head-on"]
+])test(`both impact faces stay visible at exact ${name} contact`,()=>{
+  const overlay=collisionOverlay({sourceShape:source,targetShape:target,scale:100,sideA,sideB,selected:{type,opposite:false},result:{speed:20,dice:{count:1,modifier:0},hazardA:1,hazardB:1},finalSpeedA:0,finalSpeedB:0});
+  const [a,b]=overlay.faces.map(face=>face.points);
+  // Distance from a point to the infinite line through A's drawn face.
+  const along={x:a[1].x-a[0].x,y:a[1].y-a[0].y},length=Math.hypot(along.x,along.y),distance=point=>Math.abs((point.x-a[0].x)*along.y-(point.y-a[0].y)*along.x)/length;
+  for(const point of b)assert.ok(distance(point)>=FACE_STROKE-1e-9,`B's stroke is ${distance(point)} px from A's, less than one stroke width`);
 });
 
 async function tbone() {
@@ -99,4 +115,20 @@ test("the drawer shows nothing on another scene or a canvas not ready, and survi
   assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),true);assert.equal(drawn.length,3);
   drawn[2].destroy();drawn[2].destroyOptions="teardown";assert.equal(clearCollisionOverlay(),true);assert.equal(drawn[2].destroyOptions,"teardown");
   assert.equal(showCollisionOverlay(null,{origin:"sheet-a"}),false);
+});
+
+test("an unchanged overlay is kept only while the canvas can still draw it on the current layer",async()=>{
+  const {a,selection}=await tbone(),overlay=collisionPreview(a,selection).overlay;
+  showCollisionOverlay(overlay,{origin:"sheet-a"});
+  // The canvas stops being ready: the same overlay is not kept.
+  canvas.ready=false;assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),false);assert.equal(drawn[0].destroyed,true);canvas.ready=true;
+  showCollisionOverlay(overlay,{origin:"sheet-a"});assert.equal(drawn.length,2);
+  // The canvas shows another scene.
+  const viewed=canvas.scene;canvas.scene={id:"elsewhere"};assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),false);assert.equal(drawn[1].destroyed,true);canvas.scene=viewed;
+  showCollisionOverlay(overlay,{origin:"sheet-a"});assert.equal(drawn.length,3);
+  // A new controls layer replaced the old one while the graphic kept its old parent: it is drawn on the new one.
+  const fresh={children:[],addChild(child){child.parent=this;this.children.push(child);}};canvas.controls=fresh;
+  assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),true);assert.equal(drawn.length,4);assert.deepEqual(fresh.children,[drawn[3]]);
+  // Another sheet showing the same overlay draws its own.
+  showCollisionOverlay(overlay,{origin:"sheet-b"});assert.equal(drawn.length,5);
 });

@@ -4,10 +4,14 @@
 // pixels). It writes no document and is never seen by other clients. One
 // overlay exists at a time; it belongs to the sheet (`origin`) that drew it.
 
+import {FACE_STROKE} from "../rules/collision-preview.mjs";
+
 const FACE_COLORS={A:0xf0ac52,B:0x52b4f0};
 let shown=null;
 
 const usable=graphic=>graphic&&!graphic.destroyed;
+// The canvas can show `overlay`: ready, on its scene, with a controls layer.
+const drawable=overlay=>Boolean(overlay&&canvas?.ready&&canvas.scene?.id===overlay.sceneId&&canvas.controls);
 
 /** Remove the overlay, or only `origin`'s overlay when one is named. */
 export function clearCollisionOverlay({origin}={}) {
@@ -25,13 +29,14 @@ export function clearCollisionOverlay({origin}={}) {
  */
 export function showCollisionOverlay(overlay,{origin}={}) {
   const key=overlay?JSON.stringify(overlay):null;
-  if(shown&&shown.key===key&&shown.origin===origin&&usable(shown.graphic)&&shown.graphic.parent)return true;
+  // An unchanged overlay is kept only while the canvas could still draw it, on the current layer.
+  if(drawable(overlay)&&shown&&shown.key===key&&shown.origin===origin&&usable(shown.graphic)&&shown.graphic.parent===canvas.controls)return true;
   clearCollisionOverlay();
-  if(!overlay||!canvas?.ready||canvas.scene?.id!==overlay.sceneId||!canvas.controls)return false;
+  if(!drawable(overlay))return false;
   const graphic=new PIXI.Graphics();
   for(const face of overlay.faces) {
     const [first,...rest]=face.points;
-    graphic.lineStyle(6,FACE_COLORS[face.vehicle],0.95);
+    graphic.lineStyle(FACE_STROKE,FACE_COLORS[face.vehicle],0.95);
     graphic.moveTo(first.x,first.y);
     for(const point of rest)graphic.lineTo(point.x,point.y);
     if(face.closed)graphic.lineTo(first.x,first.y);
