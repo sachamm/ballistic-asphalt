@@ -1976,8 +1976,9 @@ damage command writes no marker.
 Armor and turret hits use hit records and steps.
 
 Records: before its first effect, the queue head gets a record in a GM-only
-store, a flag on a hidden journal entry whose default ownership is none, so no
-player's client receives it. The encounter setting, which every client reads,
+store, a flag on a hidden journal entry whose default ownership is none, so it
+stays off players' screens. This hides it from view, as Foundry hides
+concealed equipment; it is not a security boundary, since Foundry v14.371's server sends every world document, flags included, to every logged-in user: world load dumps all documents unfiltered (dist/packages/world.mjs, World; server-document.mjs, static dump, with no ownership test), every modifyDocument result is broadcast to the whole world room (server-backend.mjs), and any user may get any document (_getDocuments, no permission check). The encounter setting, which every client reads,
 keeps only the entry's id. The record holds a random hit id, a random token
 for each step, and, for an armor
 or turret hit, the plain inputs its damage reads (the struck and opposite
@@ -2004,8 +2005,8 @@ and GM-only; otherwise its first hit makes a new one.
 Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
 (`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
-store, so a marker an owner can see reveals neither the hit id nor any other
-step's token. A hit's damage is one step: a vehicle hit's armor faces,
+store, so a marker shown on an owner's sheet reveals neither the hit id nor
+any other step's token (this guards what the UI shows, not the client's data). A hit's damage is one step: a vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle.
 The crew injuries, airfoils and damage hazard follow the
 damage as plain writes, and a retry after one of them saved applies it again
