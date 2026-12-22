@@ -2056,7 +2056,8 @@ step writes a new marker, so undefined means cancelled and the hit stays
 pending with a GM note. Phase ends (with discards and acknowledgments) and store writes each run one
 at a time on the active GM's client (common/utils/semaphore.mjs), each checking
 the active GM again when its turn comes; an identical stop reason already stored
-counts as stored; a GM handoff
+counts as stored; a queue save that landed but could not be confirmed is read
+again, and a hit no longer at the head is reported settled (nothing to discard); a GM handoff
 or changed encounter writes no note and publishes only that the hit stopped. A saved plan is never replaced. The store is made
 only when the phase end has queued hits. Limits: steps on different documents
 are not atomic together; a hook that strips values but keeps a marker is taken
@@ -2084,7 +2085,7 @@ given before the upgrade is dropped, so it releases nothing. If a grenade bursts
 the upgrade finds (whatever is queued, then or later), the earlier version may have applied its
 hits before its first queue save, so the phase end waits on a note
 (`legacyGrenadeHold`, with the same warning and Release button) until the GM
-releases it. A hold is released only by the
+releases it. The cutoff that takes it runs before any advance or discard. A hold is released only by the
 GM's recorded acknowledgment of its own note (acknowledging every note at once
 releases none; a note lost without one is saved again). Any error that stops a
 queued hit leaves one note for it, replaced on each stop; a participant that

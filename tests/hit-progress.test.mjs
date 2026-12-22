@@ -1463,3 +1463,26 @@ test("a pedestrian's protection, dice and injury plan are saved in one store wri
   const both=writes.filter(text=>text.includes('"plan:injury-')),alone=writes.filter(text=>/"injury-[^"]*":\{"gear"/.test(text)&&!text.includes('"plan:injury-'));
   assert.equal(both.length,1);assert.ok(/"injury-[^"]*":\{"gear"/.test(both[0]),"the protection saves with the plan");assert.equal(alone.length,0);
 });
+test("a discard before the first advance of an upgraded encounter takes the grenade hold first",async()=>{
+  const p=driver("Grenadier"),a=vehicle("Car A",driver("A driver"));p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p,a);token(p,0,0,0);token(a,0,320,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});const item=p.items.at(-1);await command("start");
+  await command("throwGrenade",p,{itemId:item.id,x:0,y:4});Object.assign(saved.grenades[0],{landsAt:0,detonatesAt:0});
+  queue(frontHit(a,3));delete saved.hitRecords;
+  await discard(`${saved.id}:0`);
+  assert.equal(saved.legacyGrenadeHold,`${saved.id}:grenades`,"the cutoff takes the hold before the discard");
+  await assert.rejects(command("next"),/grenade bursting at this phase end was saved before an upgrade/);assert.equal(saved.grenades.length,1);
+});
+test("an unkeyed hit reports an injury whose crew member is gone instead of skipping it",async()=>{
+  const {p,b}=await setup();
+  const update=b.update.bind(b);b.update=async data=>{const result=await update(data);game.actors.splice(game.actors.indexOf(p),1);return result;};
+  const report=await command("damage",b,{side:"front",amount:25});
+  assert.match(String(report),new RegExp(`crew member ${p.id}, whom this hit injures \\(5 damage\\), is gone: not applied`));
+});
+test("a queue save that landed and then threw reports the hit settled, with no discard advice",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));
+  // The save lands; its confirming read-back then fails once.
+  const set=game.settings.set,get=game.settings.get;game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(value?.resolvedHits===1&&!value.pending?.length){game.settings.set=set;game.settings.get=(...args)=>{game.settings.get=get;throw new Error("read lost");};throw new Error("save reply lost");}return result;};
+  const error=await command("next").then(()=>null,caught=>caught);
+  assert.match(error.message,/settled \(its queue save landed\)/);assert.match(error.publicMessage,/settled/);assert.doesNotMatch(error.publicMessage,/discard/);
+  assert.equal(saved.pending.length,0);assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("stop:")));
+});

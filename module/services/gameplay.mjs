@@ -1192,7 +1192,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     const person=game.actors.get(id);
     if(!person) {
       if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
-      continue;
+      injuryReports.push(`crew member ${id}, whom this hit injures (${received} damage), is gone: not applied; the GM applies it by hand if it still applies`);continue;
     }
     // An injury still to apply uses the protection and dice the hit was worked
     // out with, so the person's protection must be unchanged.
@@ -1529,7 +1529,13 @@ async function advancePhase(user,payload) {
     if(state.hitStarted===key)state.hitStarted=null;
     settleHitNotes(state,key);
     try{await saveEncounter(state);}
-    catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}
+    catch(error){
+      // A save that landed but could not be confirmed (the store's read-back
+      // failed) settled the hit: read again, nothing to discard.
+      let head,known=false;try{const now=encounter();head=now.pending?.length?pendingHitKey(now):null;known=true;}catch{}
+      if(known&&head!==key){error.message+=` Hit ${key} settled (its queue save landed); check the phase report, there is nothing to discard.`;error.publicMessage??=`Hit ${key} settled, but the phase end then failed; the GM has the reason. Advance again.`;throw error;}
+      await stopNote(key,target?.name??"A removed actor",error);throw error;
+    }
     settled=true;
   }
   if(settled)await clearHitRecords().catch(()=>{});
