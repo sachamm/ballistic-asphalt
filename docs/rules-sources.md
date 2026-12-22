@@ -3247,38 +3247,19 @@ application integrity policy, not a source rule.
 
 Page 57 lets one link join any two or more pieces of equipment so that a single
 firing action activates them, including weapons together with other equipment.
-An ordinary link that mixes weapons with raise/lower mechanisms (concealed
-turrets and retractable wheelguard actuators) is fired with a chosen direction
-for its mechanisms ("Fire link and raise mechanisms" or "... lower
-mechanisms"), using the crew member's one firing action for the turn:
-- The sheet reads a mixed link with its mechanisms, as the service does: only
-  its weapons decide whether a map target is needed, so ground and dropped-only
-  volleys need none.
-- Its weapons follow every ordinary link rule, aimed choice and location check
-  included. Mechanisms, and nested links holding only mechanisms, take no part in
-  the volley and set no aimed location.
-- Its mechanisms start the five-phase operation of a deployment link (p. 58),
-  one direction for all; the volley fires with them as they stand.
-- Every member is checked before anything is written, weapons first. An
-  attack (ordinary, mixed or dropped) is prepared, rolls every die, then
-  commits once. Each shot's plan is plain data holding everything its dice,
-  damage routing and writes read, burst bystanders included. Scheduled
-  automatic fire is planned again the same way after its dice.
-- Before the commit one synchronous check, with no wait before the write,
-  re-runs admission and preparation on the current state and must reach the
-  same plan; otherwise nothing is written. The crew stamp is written first;
-  once saved, a refused or failed commit leaves the action used.
-- The commit is one vehicle update (Foundry v14 applies a parent update with
-  its embedded items in one write, or none). Damage and placed fields follow
-  it; a failure reports what to apply or place by hand.
-- Limits: the follow-ups aren't atomic with the vehicle update, and a change
-  saved on the server after the local check is not detected.
-- A request to fire and move mechanisms is refused, not fired as a plain
-  volley, once its link no longer holds mechanisms.
-- A link refused because of its mechanisms (a smart link, or a grouped
-  quantity) is refused with that reason, not a weapon error.
-- Its mechanisms never move on their own: Raise/Lower all linked mechanisms
-  refuses a mixed link, as the p. 57 activation is the whole link.
+An ordinary link mixing weapons with raise/lower mechanisms is fired with one
+chosen direction for its mechanisms, using the crew member's firing action:
+- Its weapons follow every ordinary link rule; mechanisms take no part in the
+  volley. The mechanisms start the five-phase operation of p. 58 and never
+  move on their own.
+- An attack is prepared, rolls every die, then commits once in one vehicle
+  update. A synchronous check just before the write must reach the same plan
+  (shots, targets, burst bystanders), or nothing is written. The crew stamp
+  is written first. Damage and fields follow the commit; a failure reports
+  what to apply by hand. A rejected update whose values read back counts as
+  saved.
+- Limits: follow-ups aren't atomic with the commit, and a change saved on the
+  server after the local check is not detected.
 These ordering and refusal choices are application policy, not source rules.
 The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
 smart link that itself holds a mechanism stays refused; a weapon-only smart

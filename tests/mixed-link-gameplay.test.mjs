@@ -274,6 +274,7 @@ const preparedInputs=[
  ["the later weapon is destroyed",{change:f=>{f.weapons[1].system.durability.value=0;}}],
  ["the later laser loses its power",{before:f=>Object.assign(f.weapons[1].system,{kind:"laser",energyCost:2}),change:f=>{f.a.system.power.value=1;}}],
  ["a burst bystander moves out of the radius",{moments:["crew"],before:f=>{Object.assign(f.weapons[1].system,{burst:true,burstRadius:5});const q=driver("Burst bystander");q.system.pedestrian={pace:"stationary"};game.actors.push(q);saved.participants.push(q.uuid);f.bystander=token(q,50,150,0);},change:f=>{f.bystander.y=4000;}}],
+ ["a burst bystander's Token gets another pedestrian",{moments:["crew"],before:f=>{preparedInputs[preparedInputs.findIndex(([n])=>n.includes("out of the radius"))][1].before(f);const o=driver("Other bystander");o.system.pedestrian={pace:"stationary"};game.actors.push(o);saved.participants.push(o.uuid);f.other=o;},change:f=>{f.bystander.actor=f.other;}}],
  ["a mechanism's operation changes",{change:f=>{f.actuator.system.guardOperation={encounter:saved.id,at:9,raised:true};}}]
 ];
 for(const [name,{moments=["crew","dice"],before,change}] of preparedInputs)for(const moment of moments)test(`${name} during ${moment==="crew"?"the crew stamp's save":"the dice"} is refused`,async()=>{
@@ -310,6 +311,14 @@ for(const failure of ["cancelled","throws"])test(`a vehicle commit that is ${fai
  assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
+// A rejected update that read back saved is followed through.
+test("a vehicle commit that saves and then rejects queues its damage",async()=>{
+ const f=await setup(),original=f.a.update.bind(f.a),ammo=f.weapon.system.ammunition.value;
+ f.a.update=async(patch,...rest)=>{const result=await original(patch,...rest);if(patch.items)throw new Error("disconnected");return result;};
+ try{assert.match(await fire(f),/linked mechanism/);}finally{f.a.update=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,1);
+});
+
 test("a successful volley writes every weapon, the power and the mechanisms in one vehicle update",async()=>{
  const f=await setup({guns:2});Object.assign(f.weapons[1].system,{kind:"laser",energyCost:2});
  const original=f.a.update.bind(f.a),commits=[],power=f.a.system.power.value,ammo=f.weapon.system.ammunition.value;
@@ -341,8 +350,8 @@ test("damage that can't be queued after the commit is reported for the GM to app
 
 // Scheduled automatic fire commits as a volley does: planned again after its
 // dice, with no await before the commit.
-const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/};
-for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported"}[change]} during its dice`} spends nothing`,async()=>{
+const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/};
+for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
  let weapon=await gun(a);
  if(change==="speed"){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
@@ -351,7 +360,7 @@ for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change=
  weapon.system.automatic=true;const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
  if(change==="unsupported")saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);
  const ammo=weapon.system.ammunition.value,evaluate=Roll.prototype.evaluate;let changed=false;
- Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
  let report;try{saved.phase=5;report=await command("next");}finally{Roll.prototype.evaluate=evaluate;}
  assert.ok(changed,"the dice were rolled");
  assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire not resolved; ${AUTOMATIC_REFUSALS[change].source}; nothing was spent[.;]`));

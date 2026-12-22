@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {planLinkedDeployment} from "../rules/linked-deployments.mjs";
+import {planLinkedDeployment,sameValue} from "../rules/linked-deployments.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 
@@ -19,9 +19,23 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
 // applies a parent update, its embedded items matched by _id, in one database
 // write: every operation starts or none does. It resolves undefined when a
 // hook cancels it and rejects on a server error.
+// A vehicle update that rejects may have saved, as a crew stamp can: its
+// `planned` [itemId, path, value] read back decide. All: saved. None: not
+// saved. Some: uncertain, reported as possibly saved (`committed`).
+export async function saveVehicle(actor,update,planned) {
+ const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),landed=()=>planned.filter(entry=>sameValue(read(entry),entry[2])).length;
+ const before=landed();let written;
+ try{written=await actor.update(update);}catch(error){
+  const now=landed(),text=String(error?.message??error).replace(/\.$/,"");
+  if(now===planned.length)return;
+  if(now===before)throw new Error(`${actor.name}: the vehicle update failed (${text})`,{cause:error});
+  throw Object.assign(new Error(`${actor.name}: the vehicle update failed (${text}) and may be partly saved; check its weapons and mechanisms`),{committed:true});
+ }
+ if(written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+}
 export async function startLinkedMechanisms(actor,plan) {
  const items=plan.updates.map(({_id,...update})=>{const item={_id};for(const [path,value] of Object.entries(update)){const keys=path.split(".");let target=item;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=new foundry.data.operators.ForcedReplacement(value);}return item;});
- if(await actor.update({items})===undefined)throw new Error("The linked mechanisms' update was cancelled");
+ await saveVehicle(actor,{items},plan.updates.flatMap(({_id,...update})=>Object.entries(update).map(([path,value])=>[_id,path,value])));
 }
 
 // Records the crew member's firing action for this turn. Foundry's update
@@ -39,6 +53,6 @@ export async function recordCrewAction(person,state) {
 // so nothing that changed meanwhile is overwritten or started.
 export async function startLinkedDeployment(actor,plan,person,state,revalidate) {
  try{await recordCrewAction(person,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started.`;throw error;}
- try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`;throw error;}
+ try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error&&!error.committed)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`;throw error;}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }

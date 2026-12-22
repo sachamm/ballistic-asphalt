@@ -99,6 +99,12 @@ test("caller mutation during refresh cannot reverse a valid admitted direction",
  f.a.update=async patch=>{await original(patch);if("system.equipmentHandling" in patch){request.payload.raised=true;request.payload.itemId="changed";request.payload.person="changed";request.payload.phase="changed";}return f.a;};
  await execute(request,gm);assert(f.mechanisms.every(i=>pending(i).raised===false));assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
+test("a mechanism update that saves and then rejects counts as started",async()=>{
+ const f=await setup(),original=f.a.update.bind(f.a);
+ f.a.update=async(patch,...rest)=>{const result=await original(patch,...rest);if(patch.items)throw Error("disconnected");return result;};
+ try{assert.match(await action(f),/started together/);}finally{f.a.update=original;}
+ assert(f.mechanisms.every(i=>pending(i).encounter===saved.id));
+});
 // The mechanisms start in one vehicle update: all of them or none.
 for(const mode of ["batch throws","batch cancelled","crew throws","crew resolves unsaved"])test(mode+" starts no mechanism",async()=>{
  const f=await setup(),original=f.a.update.bind(f.a);

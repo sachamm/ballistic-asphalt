@@ -30,7 +30,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
-import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction} from "./linked-deployments.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
@@ -517,16 +517,16 @@ function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignore
     if(seen.has(token.actor.uuid))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
     if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle))continue;
-    seen.add(token.actor.uuid);victims.push(token);
+    seen.add(token.actor.uuid);victims.push({token,actor:token.actor.uuid,name:token.actor.name});
   }
   return victims;
 }
 // `victims`: those a shot's plan picked, so its key compares them.
 async function burstHits(scene,point,radius,state,options={}) {
   const hits=[],reports=[];
-  for(const token of options.victims??burstVictims(scene,point,radius,state,options)) {
+  for(const {actor,name} of options.victims??burstVictims(scene,point,radius,state,options)) {
     const damage=await roll("1d6");
-    hits.push({actorUuid:token.actor.uuid,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${token.actor.name}: burst ${rollReport("1d6",damage)}`);
+    hits.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${name}: burst ${rollReport("1d6",damage)}`);
   }
   return {hits,reports};
 }
@@ -2222,8 +2222,8 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   for(const result of results)merge(result.weapon.id,result.patch);
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
-  let saved;try{saved=await actor.update(update);}catch(error){throw new Error(`${actor.name}: the vehicle update failed (${rejectionText(error)})`,{cause:error});}
-  if(saved===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
+  const planned=[...(cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...results.flatMap(result=>Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])),...(deployment?.updates??[]).flatMap(({_id,...patch})=>Object.entries(patch).map(([path,value])=>[_id,path,value]))];
+  try{await saveVehicle(actor,update,planned);}catch(error){const hits=results.flatMap(result=>result.hits);if(error.committed&&hits.length)error.message+=`; damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`;throw error;}
   // From here the vehicle update has landed: every failure keeps that status.
   try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.committed=true;throw failure;}
 }
@@ -2265,7 +2265,7 @@ function setPatch(object,path,value) {
 async function fireScheduled(actor,weapon,shot,plan,state) {
   let again;try{supportedTarget(shot);}catch(error){again=error;}
   const rolled=again?null:await rollShot(shot,state);
-  if(!again)try{again=supportedTarget(plan());}catch(error){again=error;}
+  if(!again)try{const live=encounter();if(!primaryGM()||!live.active||live.id!==state.id||live.turn!==state.turn||live.phase!==state.phase)throw new Error("the encounter moved on");again=supportedTarget(plan());}catch(error){again=error;}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
 }
