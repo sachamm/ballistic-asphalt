@@ -1707,10 +1707,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // before its dice are rolled, and again after its last await, right before
     // its first write.
     let written=false,shot=null,committed=false;
-    const checks=(target,token)=>{readmit();if(target){assertTargetCurrent(token,target);assertSupportedRecord(target);}unchanged();};
-    const beforeEffect=(target,token)=>{if(!written)checks(target,token);};
+    // Every shot's own target is rechecked; admission and the snapshot only
+    // until the first write, since each shot then changes the vehicle.
+    const targetChecks=(target,token)=>{if(target){assertTargetCurrent(token,target);assertSupportedRecord(target);}};
+    const checks=(target,token)=>{if(written)return targetChecks(target,token);readmit();targetChecks(target,token);unchanged();};
+    const beforeEffect=(target,token)=>checks(target,token);
     // A mixed volley's current shot is marked once it starts writing.
-    const beforeWrite=(target,token)=>{if(!written){checks(target,token);written=true;}if(shot)shot.writing=true;};
+    const beforeWrite=(target,token)=>{checks(target,token);written=true;if(shot)shot.writing=true;};
     // Any saved effect (a placed field, a weapon or power write) uses the action.
     const onCommit=()=>{committed=true;};
     const results=[];
@@ -2193,11 +2196,15 @@ function assertTargetCurrent(token,actor) {
 
 // A weapon write that counts as committed once its firing stamp reads back,
 // also when the update rejects after saving.
-async function writeWeapon(weapon,patch,onCommit) {
+// Resolved with a document, the write must also read back as written: a hook
+// may have saved it without the shot's own expenditure.
+async function writeWeapon(weapon,patch,onCommit,label) {
   let written;
   try{written=await weapon.update(patch);}
   catch(error){if(weapon.system.lastFired===patch["system.lastFired"])onCommit?.();throw error;}
-  if(written!==undefined)onCommit?.();
+  if(written===undefined)return written;
+  if(weapon.system.lastFired===patch["system.lastFired"])onCommit?.();
+  if(!Object.entries(patch).every(([path,value])=>sameValue(path.split(".").reduce((current,key)=>current?.[key],weapon),value)))throw new Error(`${label}: the weapon update didn't save as written, so this shot was not fired; check the weapon.`);
   return written;
 }
 
@@ -2206,8 +2213,12 @@ async function writeWeapon(weapon,patch,onCommit) {
 // otherwise resolves the document. A cancelled weapon or power write means the
 // shot was not fired: it throws before any damage, saying what was cancelled.
 async function spendWeaponShot(actor,weapon,patch,energyCost,onCommit) {
-  if(await writeWeapon(weapon,patch,onCommit)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this shot was not fired.`);
-  if(energyCost>0&&await actor.update({"system.power.value":actor.system.power.value-energyCost})===undefined)throw new Error(`${actor.name}, ${weapon.name}: the vehicle's power update was cancelled after the weapon was marked fired, so this shot was not fired.`);
+  const label=`${actor.name}, ${weapon.name}`;
+  if(await writeWeapon(weapon,patch,onCommit,label)===undefined)throw new Error(`${label}: the weapon update was cancelled, so this shot was not fired.`);
+  if(!(energyCost>0))return;
+  const power=actor.system.power.value-energyCost;
+  if(await actor.update({"system.power.value":power})===undefined)throw new Error(`${label}: the vehicle's power update was cancelled after the weapon was marked fired, so this shot was not fired.`);
+  if(actor.system.power.value!==power)throw new Error(`${label}: the vehicle's power update didn't save as written after the weapon was marked fired, so this shot was not fired.`);
 }
 
 async function fireAutomaticShot(actor,weapon,plan,state,user,{beforeEffect,beforeWrite,onCommit,expectedTarget}={}) {
@@ -2711,16 +2722,19 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   beforeWrite?.();
   const weaponPatch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(effect&&!effect.effective) {
-    if(await writeWeapon(weapon,weaponPatch,onCommit)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this drop was not recorded.`);
+    if(await writeWeapon(weapon,weaponPatch,onCommit,`${actor.name}, ${weapon.name}`)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this drop was not recorded.`);
     if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
     return `${actor.name}: ${roadNames[kind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`;
   }
-  const placed=await token.parent.createEmbeddedDocuments("Drawing",[{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);
+  // Tagged so a creation that saves and then rejects can still be found.
+  const dropOperation=foundry.utils.randomID();
+  let placed;try{placed=await token.parent.createEmbeddedDocuments("Drawing",[{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{dropOperation,hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}]);}
+  catch(error){if(token.parent.drawings?.some(drawing=>drawing.flags?.[ID]?.dropOperation===dropOperation)){onCommit?.();if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field was placed, but its creation reported an error (${error.message.replace(/\.$/,"")}), so its ammunition was not spent; check the field and the weapon.`;}throw error;}
   // A creation hook that cancels the field returns no document: nothing is spent.
   if(!placed?.length)throw new Error(`${actor.name}, ${weapon.name}: the field's creation was cancelled, so nothing was dropped.`);
   onCommit?.();
   // The field is already placed; a failed or cancelled weapon write leaves it unspent.
-  let written;try{written=await writeWeapon(weapon,weaponPatch,onCommit);}catch(error){if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field was placed, but the weapon update failed (${error.message.replace(/\.$/,"")}); check the field and the weapon.`;throw error;}
+  let written;try{written=await writeWeapon(weapon,weaponPatch,onCommit,`${actor.name}, ${weapon.name}`);}catch(error){if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field was placed, but the weapon update failed (${error.message.replace(/\.$/,"")}); check the field and the weapon.`;throw error;}
   if(written===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled after its field was placed, so its ammunition was not spent; check the field and the weapon.`);
   if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${roadNames[kind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:inWater?` from water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`;

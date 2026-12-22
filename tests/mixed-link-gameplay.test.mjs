@@ -379,6 +379,32 @@ test("a partly saved batch with a cleared operation doesn't report it as moving"
  try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) has a changed operation that isn't moving; check it, .+ \(d\d+\) started raising and keep moving/);}finally{f.a.updateEmbeddedDocuments=original;}
 });
 
+test("a later shot whose target Token gets another actor during its dice fires nothing at it",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const other=vehicle("Mixed link stand-in",driver("Stand-in pilot"));game.actors.push(other);
+ const ammo=f.weapons[1].system.ammunition.value,target=foundry.utils.fromUuidSync(f.payload.targetUuid),evaluate=Roll.prototype.evaluate;
+ // The first shot rolls to hit and for damage; the third roll is the second shot's.
+ let rolls=0;Roll.prototype.evaluate=async function(){if(++rolls===3)target.actor=other;return evaluate.call(this);};
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: A target changed while the action was prepared; refresh and try again\. Fired before this: .+ This firing action is used\.$/s);}finally{Roll.prototype.evaluate=evaluate;target.actor=f.b;}
+ assert.equal(f.weapons[1].system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("a field that saves before its creation rejects still uses the firing action",async()=>{
+ const f=await setup({oil:true});f.link.system.linkMembers=[f.dropper.id,f.weapon.id];
+ const ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length,original=scene.createEmbeddedDocuments;
+ scene.createEmbeddedDocuments=async(type,...rest)=>{const result=await original(type,...rest);if(type==="Drawing")throw new Error("disconnected after saving");return result;};
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Oil dispenser: the field was placed, but its creation reported an error \(disconnected after saving\), so its ammunition was not spent; check the field and the weapon\. This firing action is used\.$/);}finally{scene.createEmbeddedDocuments=original;}
+ assert.equal(scene.drawings.length,drawings+1);assert.equal(f.dropper.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("a weapon write a hook strips of its expenditure fires nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const ammo=f.weapon.system.ammunition.value,original=f.weapon.update.bind(f.weapon);
+ f.weapon.update=async patch=>original({"system.lastTarget":patch["system.lastTarget"]});
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update didn't save as written, so this shot was not fired; check the weapon\.$/);}finally{f.weapon.update=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(saved.pending.length,0,"no damage queued");
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};

@@ -3297,8 +3297,11 @@ mechanisms"), using the crew member's one firing action for the turn:
 - Each shot must resolve to the target Token and actor its preparation
   validated. The first shot also rechecks its target Token (still on its scene, still
   carrying the actor the shot was resolved against) after its dice, right
-  before its first write. A weapon write that saves and then rejects counts
-  as saved.
+  before its first write; every later shot rechecks its own target the same
+  way. A weapon write that saves and then rejects counts as saved; one that
+  resolves but doesn't read back as written (a hook removed the shot's
+  expenditure) means the shot was not fired. A dropped field that saves and
+  then rejects is found by its operation tag and counts as placed.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing
