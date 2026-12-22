@@ -1317,7 +1317,10 @@ async function buildVehicle(actor,state) {
     if(!fresh)plantData.system.durability.value=0;
     // A power unit saved despite an error completes the build.
     try{await actor.createEmbeddedDocuments("Item",[plantData]);}catch(error){failure=error;}
-    if(!actor.items.some(item=>item.system.kind==="plant"))throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
+    // The created power unit is read back with its durability, as the existing one is.
+    const created=actor.items.find(item=>item.system.kind==="plant");
+    if(!created)throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
+    if(created.system.durability.max!==plantData.system.durability.max||created.system.durability.value!==plantData.system.durability.value)throw await leaveUninitialized(new Error("The power unit was created with other durability than the build gives it; correct it"));
   }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;

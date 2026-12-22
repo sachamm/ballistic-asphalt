@@ -35,7 +35,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     // A purchased part needs its payment in the ledger; an entry an installed item came from is not installed again.
     if(stock.txId!==undefined&&actor.system.service?.ledger?.[stock.txId]?.delta!==-stock.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before installing it.");
-    if(!stock.inventoryId.startsWith("legacy-")&&actor.items.some(item=>item.flags?.[ID]?.installedFrom===stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
+    if(!stock.inventoryId.startsWith("legacy-")&&installedFrom(actor,stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
@@ -85,13 +85,20 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     }
   }
   // The item must exist before the stock is released: a creation a hook cancels (no error) installs nothing.
-  const count=actor.items.contents.length;
-  for(const effect of itemEffects)await effect();
-  if(itemEffects.length&&actor.items.contents.length<=count)throw new Error(`${stock.name}: the installed item was not created (its creation was cancelled); nothing was installed, and the part stays in the parts inventory.`);
+  // A purchased or salvaged part is found by its installedFrom mark, so another item added meanwhile doesn't count.
+  const legacy=Boolean(stock?.inventoryId?.startsWith("legacy-")),count=actor.items.contents.length,results=[];
+  for(const effect of itemEffects)results.push(await effect());
+  if(itemEffects.length&&!(legacy?results.every(result=>Array.isArray(result)&&result.length)&&actor.items.contents.length>count:installedFrom(actor,stock.inventoryId)))throw new Error(`${stock.name}: the installed item was not created (its creation was cancelled); nothing was installed, and the part stays in the parts inventory.`);
   await applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label:stock?.name??tire.label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects});
+  // Read back even when the update resolved: an installed part whose entry is still held, or a record without this attempt, is not reported as done.
+  const saved=actor.system.service??{},held=stock&&!legacy&&attempt.success&&operation==="installPart"&&(saved.salvaged??[]).some(entry=>entry?.inventoryId===stock.inventoryId);
+  if(held||(saved.log??[]).length!==service.log.length)throw new Error(`${stock?.name??tire.label}: the service record was not saved${held?"; the part was installed, but its entry is still in the parts inventory and cannot be installed again, so remove it there":""}. Check the vehicle's service record before doing anything else.`);
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
   return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
 }
+
+// Whether an item was installed from this parts inventory entry (the mark installPart gives it).
+const installedFrom=(actor,inventoryId)=>actor.items.some(item=>item.flags?.[ID]?.installedFrom===inventoryId);
 
 export async function transferInventory(actor,payload,user) {
   const destination=await fromUuid(payload.destinationUuid);
@@ -108,6 +115,8 @@ export async function transferInventory(actor,payload,user) {
   const [part]=source.salvaged.splice(index,1);
   // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
   if(part.txId!==undefined&&actor.system.service?.ledger?.[part.txId]?.delta!==-part.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
+  // An entry already installed here (installedFrom) can't move on to be installed again.
+  if(!part.inventoryId.startsWith("legacy-")&&installedFrom(actor,part.inventoryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
   delete part.txId;
   let key=part.inventoryId;
   for(let suffix=0;target.salvaged.some(entry=>entry.inventoryId===key);suffix++)key=`${foundry.utils.randomID()}-${target.log.length}-${suffix}`;

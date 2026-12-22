@@ -135,7 +135,8 @@ function assertStockFits(design,stock) {
 const armorLabel=({facing,layer,totalPoints})=>`${facing} ${layer} armor (${totalPoints} points)`;
 // Every pending entry must still fit, because it counts toward the design's
 // weight and toward the original armor still vacant.
-function validatedStock(actor) {
+// installing: the stock id whose installing mark this attempt wrote itself.
+function validatedStock(actor,installing=null) {
   const stock=armorStock(actor),ids=new Set(),receipts=new Set();
   for(const entry of stock) {
     // Each entry is selected by its id, which must be present and unique.
@@ -148,11 +149,12 @@ function validatedStock(actor) {
   for(const entry of stock) {
     assertStockFits(actor.system.design,entry);
     // Usable only as its records show: paid in the funds ledger, with the points its logged installations left.
+    // Installations are counted by payment, so a batch restored under another stock id still shows what was installed from it.
     const paid=actor.system.service?.ledger?.[entry.txId];
     if(typeof entry.txId!=="string"||paid?.kind!=="purchase"||paid.delta!==-entry.purchaseCost||paid.label!==armorLabel(entry))throw new Error("Paid armor stock has no matching payment in the funds ledger; resolve it before buying or installing armor.");
-    const installed=(actor.system.service?.log??[]).filter(item=>item?.operation==="installArmor"&&item.stockId===entry.stockId&&item.success).reduce((sum,item)=>sum+item.appliedPoints,0);
+    const installed=(actor.system.service?.log??[]).filter(item=>item?.operation==="installArmor"&&item.txId===entry.txId&&item.success).reduce((sum,item)=>sum+item.appliedPoints,0);
     if(entry.remainingPoints!==entry.totalPoints-installed)throw new Error("Paid armor stock does not match its installation log; resolve it before buying or installing armor.");
-    if(entry.installing)throw new Error("An installation of this paid armor may be partly saved; check the armor and service log, then clear the stock entry's installing mark before buying or installing armor.");
+    if(entry.installing&&entry.stockId!==installing)throw new Error("An installation of this paid armor may be partly saved; check the armor and service log, then clear the stock entry's installing mark before buying or installing armor.");
   }
   return stock;
 }
@@ -247,7 +249,7 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   for(let suffix=0;stock.some(entry=>entry.stockId===stockId);suffix++)stockId=`armor-${foundry.utils.randomID()}-${log.length}-${suffix}`;
   const txId=nextTransactionId(),purchased={...createPaidModificationStock(quote),stockId,txId};
   stock.push(purchased);
-  log.push({operation:"purchase",target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
+  log.push({operation:"purchase",stockId,txId,target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
   // A recorded profile is never rewritten here; only a legacy snapshot is
   // saved, with the purchase priced from it. Whatever the write did, a
   // recorded profile that isn't the one priced from is then distrusted.
@@ -275,8 +277,8 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
 
 // Checks the selected stock against the vehicle as it is now. Runs before the
 // roll and again after it, so a change made while rolling is not overwritten.
-function installPlan(actor,stockId,designForArmor) {
-  const stock=typeof stockId==="string"&&stockId?validatedStock(actor):[],index=stock.findIndex(entry=>entry.stockId===stockId);
+function installPlan(actor,stockId,designForArmor,installing=null) {
+  const stock=typeof stockId==="string"&&stockId?validatedStock(actor,installing):[],index=stock.findIndex(entry=>entry.stockId===stockId);
   if(index<0)throw new Error("The paid armor stock entry is not on the vehicle; select it again.");
   const entry=stock[index];assertStockFits(actor.system.design,entry);
   const batch=Math.min(entry.remainingPoints,installationProcedure({category:"armor"}).batchSize);
@@ -295,16 +297,24 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
   const dice=(await roll("2d6")).total;
   // Nothing has been written yet, so these refusals leave the record untouched.
-  const {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
+  let {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
   if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll, so this attempt saved nothing. Select it again.");
   const result=resolvePaidModificationInstall({stock:entry,skill,tools:used,wounded,dice,design:actor.system.design});
-  const log=serviceLog(actor);
-  log.push({operation:"installArmor",stockId:entry.stockId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
-  const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
   // A successful attempt marks the entry installing first; only the write that lands the stock clears the mark,
   // so armor saved without its stock and log leaves the entry refused until reconciled.
-  const marked=result.success?stock.map((item,at)=>at===index?{...item,installing:true}:item):null;
-  if(marked)await confirmedUpdate(actor,{"system.service.armorStock":marked},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});
+  const clearMark=async error=>{await confirmedUpdate(actor,{"system.service.armorStock":validatedStockRaw(actor).map(({installing,...item})=>item)},{unsaved:"",partial:""}).catch(()=>{error.message+=" Its installing mark could not be cleared; clear it before installing again.";});return error;};
+  let marking="";
+  if(result.success) {
+    marking=await confirmedUpdate(actor,{"system.service.armorStock":stock.map((item,at)=>at===index?{...item,installing:true}:item)},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});
+    // The vehicle may have changed while the mark was saved: it is checked again, and the write below is built from it as it is now.
+    let now;
+    try{now=installPlan(actor,payload.stock,designForArmor,entry.stockId);}catch(error){throw await clearMark(new Error(`The vehicle changed while the installation began (${error.message.replace(/\.$/,"")}), so this attempt saved nothing.`));}
+    if(!sameValue(now.entry,{...entry,installing:true}))throw await clearMark(new Error("The paid armor stock changed while the installation began, so this attempt saved nothing. Select it again."));
+    ({stock,index}=now);
+  }
+  const log=serviceLog(actor);
+  log.push({operation:"installArmor",stockId:entry.stockId,txId:entry.txId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
+  const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
   if(result.success) {
     const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
     if(result.remainingStock)stock[index]=result.remainingStock;else stock.splice(index,1);
@@ -316,10 +326,10 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   try{warning=await confirmedUpdate(actor,update,{
     unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",
     partial:"The armor installation was only partly saved."
-  });}
+  });warning=marking+warning;}
   catch(error){
     // Nothing saved: the mark is cleared again for a retry.
-    if(marked&&!(error instanceof PartialArmorWrite))await confirmedUpdate(actor,{"system.service.armorStock":validatedStockRaw(actor).map(({installing,...item})=>item)},{unsaved:"",partial:""}).catch(()=>{error.message+=" Its installing mark could not be cleared; clear it before installing again.";});
+    if(result.success&&!(error instanceof PartialArmorWrite))throw await clearMark(error);
     throw error;
   }
   const shop=portableShopReport(portableShop);
