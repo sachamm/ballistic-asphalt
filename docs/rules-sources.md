@@ -2000,9 +2000,10 @@ and light steps work out their write with no wait before it). Each step also
 reads its inputs, every other fact its outcome depends on, with that snapshot:
 a control check or wheel-loss crash the speed, handling, conditions, the
 crash it may replace, the driver's eligibility and skill, whether a sidecar
-is attached and the oil under the vehicle; the damage step every fact its plan read (items, mounts, crew and
+is attached, the effective travel heading (the hit's, else the counter's), working brake
+control and the oil under the vehicle; the damage step every fact its plan read (items, mounts, crew and
 their protection, cage, doors); an injury the protection worn, a pedestrian's
-pose, on-foot state and encounter and a sidecar passenger's seat; a tire step the tires, HC, design and
+pose, on-foot state and encounter and a sidecar passenger's seat; a tire step the tires, HC, design, active suspension and
 working shrouds (armor and armor type); a light step the light's kind and DP;
 the airfoil step its changes; a sidecar step the sidecar, its armor type,
 attachment and items (DP, rocket pod and rockets), its passenger aboard and
@@ -2021,7 +2022,8 @@ the step writes; a pedestrian's protection and dice save with the injury's plan
 in one store write; a plan already saved is not
 written again. A damage hazard whose dice saved but never applied, and that is
 no longer due (its driver changed), stops for the GM; a hazard skipped because
-the driver was unable is recorded skipped, so a retry after the driver
+the driver was unable is recorded skipped (only while it has no dice, plan or
+base; with any, it stops for the GM), so a retry after the driver
 recovers or is replaced skips it too; the driver is checked again after the
 handling refresh, right before the hazard's write. Tire corners added after a
 hit began never make its record malformed. A cancelled handling refresh stops the
@@ -2049,15 +2051,17 @@ applied, and the GM applies every effect of it by hand. A cycle hit is not
 yet split into steps: a queued one marks its start, and a retry after that
 stops for the GM. A retry checks the route the hit began on (cycle, trike
 roll, body) first, so a design changed meanwhile (body, reversal) stops for
-the GM; a trike's route is worked out from its design as read before the
-location roll, and the design is read again after the roll and route save,
-before any damage. A sidecar's attachment is compared with the one its damage
+the GM; a trike's route is worked out from its design and whether its exposed
+wheel is present, as read before the location roll, and both are read again
+after the roll and route save, before any damage (a wheel added or removed
+meanwhile stops for the GM). A cycle's design is read again after its start
+marker saves, before any damage. A sidecar's attachment is compared with the one its damage
 recorded after the dependents and handling refresh, right before its hazard. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
 to the hazard, and a passenger's protection change stops with the injury and
 hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike wheel hit must match its roll, and a route missing or
 contradicted by later steps' records is malformed (never rolled again). The
-sidecar seat is checked again right before the passenger's injury writes. Destroyed dependents and handling
+sidecar seat, and that the sidecar is still there, are checked again right before the passenger's injury writes and before the hazard. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
 marker is present is skipped; one whose marker is absent is applied. Markers
 under any other key are ignored, and the markers of settled hits drop off

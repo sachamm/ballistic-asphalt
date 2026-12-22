@@ -1191,7 +1191,7 @@ for(const [first,second,route] of [[6,1,"wheel"],[1,6,"body"]])test(`a trike hit
   fixedDice(first);const restore=fault(b,control);
   await stops(/socket lost/);restore();
   const after=JSON.stringify([b.system.tires[0].value,b.system.armor.front.value]);
-  assert.deepEqual(Object.values(records())[0].results.trikeWheel,{roll:first*2,wheel:route==="wheel",corner:route==="wheel"?"front":null});
+  assert.deepEqual(Object.values(records())[0].results.trikeWheel,{roll:first*2,wheel:route==="wheel",corner:route==="wheel"?"front":null,present:true});
   fixedDice(second);await next();
   assert.equal(JSON.stringify([b.system.tires[0].value,b.system.armor.front.value]),after,"the same route, applied once");
   assert.equal(saved.pending.length,0);
@@ -1204,7 +1204,7 @@ test("a trike hit whose recorded wheel is gone stops for the GM instead of strik
   fixedDice(6);const restore=fault(b,control);
   await stops(/socket lost/);restore();
   const armor=b.system.armor.front.value;b.system.tires=b.system.tires.slice(1);
-  await stops(/the front wheel this hit struck is gone; nothing more was applied/);
+  await stops(/the front wheel this hit.s route was worked out with was removed; nothing more was applied/);
   assert.equal(b.system.armor.front.value,armor,"the body is not struck instead");assert.equal(saved.pending.length,1);
 });
 test("a cancelled sidecar step retried after its picked item was replaced stops instead of damaging the replacement",async()=>{
@@ -1262,14 +1262,14 @@ test("a GM handoff during a phase end writes no stop note and leaves an upgrade 
 // A retry checks the route the hit began on before routing by the current design.
 const trike=async(side="front")=>{const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);b.system.design={...b.system.design,body:"trikeMedium",wheels:3};b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];await command("start");queue({actorUuid:b.uuid,weapon:true,side,amount:3,travelHeading:0});return {b};};
 for(const [label,build,face,change,during] of [
-  ["trike reversed while its wheel route saves",()=>trike(),6,({b})=>{b.system.design.reversed=true;},true],
+  ["trike reversed while its wheel route saves",()=>trike(),6,({b})=>{b.system.design.reversed=true;},'"trikeWheel":{"roll"'],
   ["trike reversed after its wheel route",()=>trike(),6,({b})=>{b.system.design.reversed=true;}],
   ["trike reversed after its rear body hit",()=>trike("rear"),1,({b})=>{b.system.design.reversed=true;}],
   ["trike rebuilt as a car after its wheel route",()=>trike(),6,({b})=>{b.system.design.body="midsize";}],
-  ["cycle rebuilt as a car after its start",async()=>{const {b}=await setup();b.system.design.body="cycleMedium";b.system.design.wheels=2;queue(frontHit(b,3));return {b};},1,({b})=>{b.system.design.body="midsize";b.system.design.wheels=4;}]
+  ...[undefined,'"plan:cycle"'].map(during=>[`cycle rebuilt as a car ${during?"while its start marker saves":"after its start"}`,async()=>{const {b}=await setup();b.system.design.body="cycleMedium";b.system.design.wheels=2;queue(frontHit(b,3));return {b};},1,({b})=>{b.system.design.body="midsize";b.system.design.wheels=4;},during])
 ])test(`a ${label} stops for the GM${during?"":" on retry"}`,async()=>{
   fixedDice(face);const run=await build();
-  if(during){var before=JSON.stringify([run.b.system.armor,run.b.system.tires]);var restore=duringStoreWrite('"trikeWheel":{"roll"',()=>change(run));}
+  if(during){var before=JSON.stringify([run.b.system.armor,run.b.system.tires]);var restore=duringStoreWrite(during,()=>change(run));}
   else{const undo=fault(run.b,control);await stops(/socket lost/);undo();before=JSON.stringify([run.b.system.armor,run.b.system.tires]);change(run);}
   await stops(/the vehicle's design changed since this hit began; nothing more was applied/);restore?.();
   assert.equal(JSON.stringify([run.b.system.armor,run.b.system.tires]),before);
@@ -1673,4 +1673,14 @@ test("a pedestrian's on-foot state changing during their vest roll stops the inj
 test("a counter turned while a wheel-loss crash's plan saves stops the crash when the hit gives no heading",async()=>{
   const run=await crashFixture(undefined,{travelHeading:undefined}),restore=duringStoreWrite('"plan:tireCrash"',()=>{run.b.getActiveTokens(false,true)[0].rotation=90;});
   await stops(changed);restore();assert.equal(run.b.system.turnState.crash,undefined);assert.equal(saved.pending.length,1);
+});
+// #183 review of d431086: a route's inputs are read before its roll, and presence is checked again after each wait.
+test("a trike's exposed wheel removed during the location roll stops instead of sending the hit to the body",async()=>{
+  fixedDice(1);const {b}=await trike(),armor=b.system.armor.front.value;let once=true;const restore=duringRoll(()=>{if(once){once=false;b.system.tires=b.system.tires.slice(1);}});
+  await stops(/the front wheel this hit's route was worked out with was removed; nothing more was applied/);restore();
+  assert.equal(b.system.armor.front.value,armor,"the body is not struck");assert.equal(Object.values(records())[0].results.trikeWheel.present,true);
+});
+test("a sidecar removed while its passenger's injury plan saves stops the injury",async()=>{
+  const {q,b}=await sidecarFixture(),health=q.system.health.value,restore=duringStoreWrite('"plan:injury-',()=>{b.system.design.sidecar=false;});
+  await stops(/the target changed since this hit's plan was saved/);restore();assert.equal(q.system.health.value,health);assert.equal(saved.pending.length,1);
 });

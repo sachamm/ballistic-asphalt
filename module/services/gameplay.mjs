@@ -1073,6 +1073,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
       if (progress) {
         if (stepDone(actor, progress, "cycle") !== undefined) throw new Error(`${actor.name}: this cycle hit may be partly applied (its effects are not yet separate steps); check what it applied, apply the rest by hand, then discard the hit.`);
         await stepUpdate(actor, progress, "cycle", {}, `${actor.name}: the cycle hit's start`);
+        // The design is read again after the marker's wait, before any damage.
+        if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
       return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
@@ -1089,17 +1091,19 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         const bodySeen = progress && (progress.record.inputs !== undefined || progress.record.rolls !== undefined || stepDone(actor, progress, "damage") !== undefined);
         const wheelSeen = progress && (stepDone(actor, progress, "tire") !== undefined || ["tire", "plan:tire", "dice:tire"].some(name => stepResult(progress, name) !== undefined));
         if (progress && (kept === undefined ? bodySeen || wheelSeen || stepDone(actor, progress, "hazard") !== undefined || stepResult(progress, "dice:hazard") !== undefined : kept?.wheel ? bodySeen : wheelSeen)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && (kept.wheel ? (({wheelHit, tireCorner}) => wheelHit === true && tireCorner === kept.corner)(trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll})) : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && typeof kept.present === "boolean" && (!kept.wheel || kept.present) && (kept.wheel ? (({wheelHit, tireCorner}) => wheelHit === true && tireCorner === kept.corner)(trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll})) : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         let route = kept;
         if (!route) {
-          // The design is read before the roll, so a change during it never alters the saved route.
-          const reversed = Boolean(actor.system.design.reversed), total = (await roll("2d6")).total, check = trikeExposedWheelHit({reversed, side: hitSide, roll: total});
-          const wheel = check.wheelHit && actor.system.tires.some(t => t.corner === check.tireCorner);
-          route = {roll: total, wheel, corner: wheel ? check.tireCorner : null};
+          // The route's inputs (the design and whether the exposed wheel is present) are read before the roll, so a change during it never alters the saved route.
+          const reversed = Boolean(actor.system.design.reversed), present = actor.system.tires.some(t => t.corner === wheelSide), total = (await roll("2d6")).total, check = trikeExposedWheelHit({reversed, side: hitSide, roll: total});
+          const wheel = check.wheelHit && present;
+          route = {roll: total, wheel, corner: wheel ? check.tireCorner : null, present};
           if (progress) await keepResult(progress, "trikeWheel", route);
         }
         // The design is read again after the roll and the route's save, before any damage.
         if (progress && !(isTrikeBody(actor.system.design.body) && hitSide === (actor.system.design.reversed ? "rear" : "front"))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
+        // So is the exposed wheel: one added or removed since the route's inputs never sends the hit another way.
+        if (progress && route.present !== actor.system.tires.some(t => t.corner === wheelSide)) throw new Error(`${actor.name}: the ${wheelSide} wheel this hit's route was worked out with was ${route.present ? "removed" : "added"}; nothing more was applied. ${RECONCILE}`);
         if (route.wheel) {
           const idx = actor.system.tires.findIndex(t => t.corner === route.corner);
           if (idx < 0) throw new Error(`${actor.name}: the ${route.corner} wheel this hit struck is gone; nothing more was applied. ${RECONCILE}`);

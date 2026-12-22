@@ -21,9 +21,10 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 // step whose marker saved, and replays the kept dice of any that did not.
 // A queued passenger injury always has its protection recorded.
 const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id))&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&value.injury.amount<=value.penetrated&&plain(value.injury.protection)))&&typeof value.attached==="boolean";
+// Whether the vehicle still has its sidecar (attached, or a detached frame): checked at the start, in the step's inputs, before the injury write and before the hazard.
+const sidecarPresent = vehicle => Boolean(vehicle.system.design.sidecar && (vehicle.system.sidecar?.attached || vehicle.system.sidecar?.frame));
 export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, protectionGear, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, hazardOnce = null, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
-  const sc = actor.system.sidecar;
-  if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) {
+  if (!sidecarPresent(actor)) {
     // A queued hit that had begun on a sidecar now gone stops for the GM, so
     // its recorded effects (the passenger's injury, the hazard) are not dropped.
     if (progress && (["sidecar", "dice:sidecar", "plan:sidecar", "base:sidecar"].some(step => stepResult(progress, step) !== undefined) || stepDone(actor, progress, "sidecar") !== undefined)) throw new Error(`${actor.name}: the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied. ${RECONCILE}`);
@@ -56,15 +57,16 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
       progress,
       recovery: "Apply the injury and any damage hazard from this hit by hand, then discard the hit.",
       // Checked again right before the injury writes: still in the sidecar seat.
-      ...(progress ? {aboard: () => actor.system.sidecar?.passengerId === person.id && occupants(actor, state).some(p => p.id === person.id)} : {}),
+      ...(progress ? {aboard: () => sidecarPresent(actor) && actor.system.sidecar?.passengerId === person.id && occupants(actor, state).some(p => p.id === person.id)} : {}),
       ...(outcome.injury.protection ? {protection: outcome.injury.protection} : {})
     }));
   }
   if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
   // Read after those writes, right before the hazard's eligibility.
+  if (progress && !sidecarPresent(actor) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar this hit struck was removed before its damage hazard; nothing more was applied. ${RECONCILE}`);
   if (progress && outcome.attached !== Boolean(actor.system.sidecar?.attached) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar was ${outcome.attached ? "detached" : "attached"} after this hit struck it, so whether its damage hazard applies can no longer be told; nothing more was applied. ${RECONCILE}`);
-  const hazard = suppressHazard || !actor.system.sidecar?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
+  const hazard = suppressHazard || !sidecarPresent(actor) || !actor.system.sidecar?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
   // A queued hit's hazard goes through the shared rule (hazardOnce): one whose
   // dice saved but never applied, now not due (driver, a detached sidecar),
@@ -80,7 +82,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
   // The vehicle as the step is worked out from, before its picks (stepBase), and its inputs: the sidecar, its armor type, attachment and items, its passenger aboard and their protection.
-  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: Boolean(vehicle.system.design.sidecar && (live?.attached || live?.frame)), attached: Boolean(live?.attached), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
+  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: sidecarPresent(vehicle), attached: Boolean(live?.attached), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
   const base = progress ? stepBase(actor, inputs) : null;
   const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
