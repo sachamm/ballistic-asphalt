@@ -103,10 +103,10 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
-  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
+  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&!sameFacts(stepResult(progress,step),result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
   if(progress) {
     const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
-    if(saved!==undefined&&canonical(saved)!==canonical(plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
+    if(saved!==undefined&&!sameFacts(saved,plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }
   // A token, result and plan already saved are not written again.

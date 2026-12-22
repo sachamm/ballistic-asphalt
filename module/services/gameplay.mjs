@@ -1145,8 +1145,8 @@ function storedPlan(actor,hit,record) {
 }
 
 // The fields an item write sets.
-// What a hit's plan read (its inputs but the turn), as sorted JSON.
-const hitFacts=inputs=>{const {turn,...facts}=inputs;return JSON.stringify(facts,(key,entry)=>plain(entry)?Object.fromEntries(Object.keys(entry).sort().map(name=>[name,entry[name]])):entry);};
+// What a hit's plan read: its inputs but the turn.
+const hitFacts=({turn,...facts})=>facts;
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets"};
 // A vehicle hit's steps, each once when queued: damage (armor, fire, items in one update), each crew injury, airfoils and hazard; dependents and handling equipment are worked out again from what is saved.
 async function runHitSteps(state,actor,hit,progress,plan,inputs) {
@@ -1155,14 +1155,14 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     // Its absolute values apply only over the armor the hit found.
     if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Its penetration used the crew's protection, so a change to it (after a cancelled damage write) stops the hit before any write.
-    const crewCheck=()=>{for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. ${RECONCILE}`);}
+    const crewCheck=()=>{for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&!sameFacts(personGear(person),inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. ${RECONCILE}`);}
     // Every person it injures must still exist, or none of it applies.
     for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. ${RECONCILE}`);};
     if(progress)crewCheck();
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
     if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
-    if(progress&&hitFacts(inputs)!==hitFacts(hitInputs(actor,hit,state)))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
+    if(progress&&!sameFacts(hitFacts(inputs),hitFacts(hitInputs(actor,hit,state))))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
@@ -1465,7 +1465,7 @@ async function advancePhase(user,payload) {
       if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied. ${RECONCILE}`);
       if(target){
       // The record first: one this version cannot use stops as malformed before a hold asks for acknowledgment.
-      const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
+      const record=await hitRecord(key,target.uuid,hitSteps(target),hit),progress={key,hitId:record.hitId,record};
       await holdLegacyHit(state,target,key,hit);
       // The non-secret started mark (the key), saved after the record and before any effect: a record lost after it stops the hit.
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}

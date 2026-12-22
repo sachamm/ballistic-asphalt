@@ -1956,7 +1956,9 @@ Records: before its first effect, the queue head gets a record in a GM-only
 store: a flag on a hidden journal entry with default ownership none. This
 hides it from view, as Foundry hides concealed equipment; it is not a security
 boundary (Foundry v14 sends every world document, flags included, to every
-user). The encounter setting keeps only the entry's id. The record holds a random hit id, a random token per step and,
+user). The encounter setting keeps only the entry's id. The record holds a random hit id, a random token per step, the queued hit
+itself (a retry of a hit whose amount, target or another field changed since
+stops for the GM) and,
 for an armor or turret hit, the inputs its damage reads (struck and opposite
 faces, door, items, crew gear, turn) and every die rolled (door, layer picks,
 location, interception). Damage is a pure function of these (Classic pp. 41,
@@ -1964,8 +1966,9 @@ location, interception). Damage is a pure function of these (Classic pp. 41,
 encounter marks the head started (`hitStarted`, the key alone, cleared when it
 settles or is discarded); a started head whose record is missing stops for
 the GM. The store holds only the queue head's record, written only by the
-active GM. A store that is gone or player-readable stops the head for the GM
-to discard; a duplicate made by another GM session is deleted.
+active GM. A store that is gone or player-readable stops a started head for
+the GM to discard; with no head started (between two hits of an encounter) a
+new store replaces it. A duplicate made by another GM session is deleted.
 
 Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
@@ -1993,8 +1996,17 @@ value it found there, items by id, so any change to them is caught) stops for th
 rewriting it. The values found are those the write was worked out from: a snapshot of the
 document taken before the step's first wait (dice or a store write), for the
 control check, tire, wheel-loss crash, injury and sidecar steps (damage, airfoil
-and light steps work out their write with no wait before it); a damage hazard
-also rechecks its driver (and an attached sidecar) right before it writes, and a
+and light steps work out their write with no wait before it). Each step also
+reads its inputs, every other fact its outcome depends on, with that snapshot:
+a control check or wheel-loss crash the speed, handling, conditions and the
+driver's eligibility and skill; the damage step every fact its plan read
+(items, mounts, crew and their protection, cage, doors); an injury the
+protection worn, a pedestrian's pose and a sidecar passenger's seat; a tire
+step the tires, HC and shrouds; the airfoil step its changes; a sidecar step
+the sidecar, its attachment, its passenger aboard and their protection. The
+inputs save with the plan in the same store write and are read again right
+before the step writes, so a change to any of them stops the hit with nothing
+more applied. A
 saved step plan whose dice are missing is malformed, as is a saved injury plan whose protection record is missing; they, and an injury's protection (crew
 or pedestrian), are read again after the last store write, with no wait before
 the step writes; a pedestrian's protection and dice save with the injury's plan

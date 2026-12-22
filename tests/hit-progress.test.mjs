@@ -225,9 +225,10 @@ test("the hit's record is in a GM-only journal entry, saved with its rolls befor
   assert.deepEqual(records(),{},"the record leaves once the hit settles");
 });
 
-test("a store a player can read, or one that is gone, stops the hit; discarding it makes a new one",async()=>{
+test("a store a player can read, or one that is gone, stops a started hit; discarding it makes a new one",async()=>{
   const {b,weapon}=await setup({turret:true});queue(turretHit(b));
   await next();queue(turretHit(b));queue(turretHit(b));
+  {const restore=fault(b,control);await stops(/socket lost/);restore();}// the head has started
   const entry=store();entry.ownership={default:2};
   const stopped=/GM-only hit store is missing or no longer GM-only; nothing was applied/;
   await stops(stopped);
@@ -382,6 +383,18 @@ test("stored rolls missing a struck crew member's interception dice stop the hit
   assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,3);
 });
 
+test("a store deleted between two hits of one encounter is replaced by the next hit, which has not started",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));await next();const kept=saved.hitStore;
+  game.journal.splice(game.journal.indexOf(store()),1);queue(frontHit(b,3));await next();
+  assert.notEqual(saved.hitStore,kept);assert.equal(saved.pending.length,0);assert.equal(b.system.armor.front.value,14);
+});
+test("a queued hit whose amount changed after its armor write landed stops for the GM instead of injuring with the new amount",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);await stops(/socket lost/);restore();
+  const armor=b.system.armor.front.value,health=p.system.health.value;saved.pending[0].amount=30;
+  await stops(/changed since its record was made \(its amount, target or another damage field\); nothing more was applied/);
+  assert.equal(b.system.armor.front.value,armor);assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
 test("a store lost between encounters is replaced by the next encounter's first hit",async()=>{
   for(const lose of [()=>{game.journal.splice(game.journal.indexOf(store()),1);},()=>{store().ownership={default:2};}]) {
     resetGameplay();const run=await setup();
