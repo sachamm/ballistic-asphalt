@@ -1060,7 +1060,9 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const record=plan.record;
   if(stepDone(actor,progress,"damage")===undefined) {
     // Its absolute values apply only over the armor the hit found.
-    if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck (${entry.from.plastic}/${entry.from.metal}, now ${now.value}/${now.metal}); nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
+    if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
+    // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
+    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
@@ -1073,7 +1075,10 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const injuryReports=[];
   for(const {id,received,kit,vest} of record.crew??[]) {
     const person=game.actors.get(id);
-    if(!person)continue;
+    if(!person) {
+      if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
+      continue;
+    }
     injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
   }
   await settleDependents(actor,armorLossFlags(actor.system.armor));

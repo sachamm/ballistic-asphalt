@@ -64,6 +64,9 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   const found=entry.getFlag(ID,"hits")[key];
   if(found!==undefined) {
     if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value))throw malformed();
+    // A token it was made with that is missing would hide a saved marker, so
+    // the record is malformed (a crew member's injury may be added later).
+    if(steps.some(step=>!step.startsWith("injury-")&&!found.steps[step]))throw malformed();
     return structuredClone(found);
   }
   const record={hitId:token(),actor:actorUuid,steps:Object.fromEntries(steps.map(step=>[step,token()]))};

@@ -202,6 +202,37 @@ test("a stored armor record its plan cannot be worked out from is malformed",asy
   }
 });
 
+test("a stored record that lost a step token it was made with is malformed, so a saved step is never repeated",async()=>{
+  const {p,b}=await setup();p.system.health={value:10,max:10};b.system.armor.front.value=0;queue({...frontHit(b,3),fireModifier:1,burnDuration:1});
+  const restore=fault(b,control);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const key=`${saved.id}:0`,record=records()[key];
+  assert.equal(b.system.turnState.fireEffects.length,1,"the damage step saved its fire effect");
+  const copy=structuredClone(record);delete copy.steps.damage;store().flags[FLAG].hits={[key]:copy};
+  const fires=b.system.turnState.fireEffects.length;
+  await assert.rejects(command("next"),/record for this hit is malformed; nothing was applied/);
+  assert.equal(b.system.turnState.fireEffects.length,fires,"no second fire effect");
+});
+
+test("a turret weapon destroyed since a failed damage step is not restored",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
+  const restore=fault(b,update=>Array.isArray(update.items));
+  await assert.rejects(command("next"),/socket lost/);restore();
+  weapon.system.durability.value=0;
+  await assert.rejects(command("next"),/Test gun this hit damages changed since it struck or is gone; nothing was applied/);
+  assert.equal(weapon.system.durability.value,0);assert.equal(b.system.armor.top.value,2);
+});
+
+test("a crew member removed before the injury stops the hit for the GM",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  game.actors.splice(game.actors.indexOf(p),1);
+  await assert.rejects(command("next"),new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\) no longer exists; nothing more was applied\\. Apply the injuries by hand, then discard the hit`));
+  assert.equal(b.system.armor.front.value,0);
+  await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
+});
+
 // An encounter from before hit records (no hitRecords mark): its queue head
 // may be partly applied, and flags are never trusted.
 test("a hit queued before the upgrade waits for the GM, ignores flags, and applies in full once acknowledged",async()=>{
@@ -328,7 +359,7 @@ test("armor changed since the hit struck stops its damage step; nothing is appli
   const restore=fault(b,update=>"system.armor.front.value" in update);
   await assert.rejects(command("next"),/socket lost/);restore();
   b.system.armor.front.value=12;
-  await assert.rejects(command("next"),/the front armor changed since this hit struck \(20\/0, now 12\/0\); nothing was applied/);
+  await assert.rejects(command("next"),/the front armor changed since this hit struck; nothing was applied/);
   assert.equal(b.system.armor.front.value,12);
   b.system.armor.front.value=20;
   await command("next");assert.equal(b.system.armor.front.value,14);

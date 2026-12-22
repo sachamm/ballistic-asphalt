@@ -2005,9 +2005,13 @@ Destroyed dependents and handling equipment are worked out again from what is
 saved. On retry a step whose marker is present is skipped; one whose marker
 is absent is applied. Markers under any other key are ignored, and the
 markers of settled hits drop off when a later step writes. An armor step not yet
-applied first compares the struck and opposite faces with the values the hit
-found; if either changed, it stops with nothing applied rather than writing
-its absolute values over the change.
+applied first compares the struck and opposite faces, and each item it
+damages (DP and rockets), with the values the hit found; if any changed or
+the item is gone, it stops with nothing applied rather than writing its
+absolute values over the change, so a weapon destroyed meanwhile is never
+restored. A crew member this hit injures who no longer exists stops it for
+the GM. A stored record missing a token it was made with is malformed, since
+a new token would hide the saved marker.
 
 Foundry facts this relies on (v14): one update of a document and its embedded
 items is saved as a single database batch, so a step's marker saves exactly
