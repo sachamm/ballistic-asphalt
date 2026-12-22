@@ -152,6 +152,40 @@ test("a linked weapon changed while the action was prepared writes nothing",asyn
  f.weapon.system.damage="1d6";assert.equal(state(f),start);
 });
 
+// Runs `change` at the nth lookup of `uuid` on the command path. An attack
+// looks its firing counter up once per weapon in each preparation pass.
+function atLookup(uuid,n,change){let count=0;const hook=async()=>{if(++count===n)await change();else beforeLookup(uuid,hook);};beforeLookup(uuid,hook);}
+
+test("a link that loses its mechanism while the action is prepared writes nothing, even as a weapons-only link",async()=>{
+ const f=await setup({guns:2}),start=state(f);
+ atLookup(f.payload.tokenUuid,1,()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];assert.equal(state(f),start);
+});
+
+test("a weapon link that gains a mechanism while the action is prepared writes nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const start=state(f);
+ atLookup(f.payload.tokenUuid,1,()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];assert.equal(state(f),start);
+});
+
+test("a first weapon emptied while the second is validated writes nothing",async()=>{
+ const f=await setup({guns:2}),ammo=f.weapon.system.ammunition.value,start=state(f);
+ // The second weapon's check in the final preparation pass.
+ atLookup(f.payload.tokenUuid,4,()=>{f.weapon.system.ammunition.value=0;});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ f.weapon.system.ammunition.value=ammo;assert.equal(state(f),start);
+});
+
+test("an ordinary weapon link changed while the action is prepared writes nothing",async()=>{
+ const f=await setup({guns:2}),start=state(f);
+ f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const unlinked=state(f);
+ atLookup(f.payload.tokenUuid,4,()=>{f.weapons[1].system.ammunition.value=0;});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ f.weapons[1].system.ammunition.value=f.weapon.system.ammunition.value;assert.equal(state(f),unlinked);
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};

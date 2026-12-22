@@ -3255,10 +3255,16 @@ mechanisms"), using the crew member's one firing action for the turn:
   completes, so the volley fires with the turret and guards as they stand: a
   weapon in a concealed turret still needs the turret raised before it fires.
 - Every member is checked before anything is written, the weapons first as the
-  sheet explains them. The action records everything it decides on when it is
-  first prepared: the link's members, its mechanisms' states and each weapon's
-  aiming and location inputs. Just before the first write, a fresh reading must
-  equal that record by value, or nothing is written.
+  sheet explains them. Each preparation pass of any attack first records every
+  vehicle and crew input it reads: whether the link is mixed, weapons-only or
+  mechanisms-only, every item (ammunition, durability, link members, mechanism
+  states, mounts and aiming hardware included), the vehicle's design, power,
+  crew and turn state, and the crew member's record. Before the first write of
+  any attack, a fresh reading must equal the final pass's record by value. For
+  a link that was mixed in either pass, the final record must also equal the
+  first pass's record, so a link can't become weapons-only and skip that check.
+  Otherwise nothing is written. An ordinary volley still rebuilds its plan
+  from changes made before its final pass.
 - The mechanisms then start in one batch, confirmed by reading it back. If any
   of them doesn't save, nothing is fired, and the message names the ones that
   did start.
