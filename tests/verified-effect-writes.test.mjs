@@ -59,8 +59,7 @@ for(const [label,change] of [["removed",(person,armor)=>{person.items.splice(per
   await assert.rejects(injurePerson(person,2,STATE),/Armored: the injury was not saved \(Plate\)/);
 });
 
-// #178 review 7935493304 on 10e7bff: only a keyed write recovers a throw or
-// says a hit stays pending. Codex r5011198324: the token is unique per client.
+// #178 review 7935493304 on 10e7bff; Codex r5011198324.
 const patient=name=>{const person=driver(name);person.system.health={value:3,max:3};person.system.bodyArmor={value:0,max:0};game.actors.push(person);return person;};
 for(const keyed of [false,true])test(`${keyed?"a keyed":"an unkeyed"} injury whose write throws after saving ${keyed?"is confirmed":"lets the throw stand"}`,async()=>{
   const person=patient("Patient"),original=person.update.bind(person);person.update=async(update,options)=>{await original(update,options);throw new Error("hook failed");};

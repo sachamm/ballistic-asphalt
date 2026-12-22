@@ -183,7 +183,7 @@ async function saveRecord(state,actor,id,value,what,{hold=true}={}) {
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;},check);}catch(caught){error=caught;}
   let found,readable=true;try{found=readProgress()?.[id];}catch{readable=false;}
-  if(!sameValue(found,expected)) {
+  if(!readable||!sameValue(found,expected)) {
     const failed=new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
     // A record saved changed (by another write), or one that was there before
     // this save and is gone after it, could change what a retry does with this
@@ -280,9 +280,10 @@ export async function holdConflictedHit(state,actor,key) {
   // once both read back gone (a clearance cancelled without an error keeps it);
   // one left by a failed save names this hold's own note, so it never releases a later one.
   let error=null;
-  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;});}catch(caught){error=caught;}
+  const check=()=>assertResolver(state,actor,key);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;},check);}catch(caught){error=caught;}
   const marked=()=>[actor,...(actor.items?.contents??[])].filter(document=>document?.flags?.[ID]?.[FLAG]?.key===key);
-  if(!error)for(const document of marked()){try{await document.update({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedDeletion()});}catch(caught){error??=caught;}}
+  if(!error)for(const document of marked()){try{check();if(document.flags?.[ID]?.[FLAG]?.key===key)await document.update({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedDeletion()});}catch(caught){error??=caught;}}
   const cleared=()=>{try{return !Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))&&!marked().length;}catch{return false;}};
   if(!error&&cleared()){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
   if(!cleared()||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
