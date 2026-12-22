@@ -26,7 +26,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) {
     // A queued hit that had begun on a sidecar now gone stops for the GM, so
     // its recorded effects (the passenger's injury, the hazard) are not dropped.
-    if (progress && (["sidecar", "dice:sidecar"].some(step => stepResult(progress, step) !== undefined) || stepDone(actor, progress, "sidecar") !== undefined)) throw new Error(`${actor.name}: the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied. ${RECONCILE}`);
+    if (progress && (["sidecar", "dice:sidecar", "plan:sidecar", "base:sidecar"].some(step => stepResult(progress, step) !== undefined) || stepDone(actor, progress, "sidecar") !== undefined)) throw new Error(`${actor.name}: the sidecar this hit struck is gone, but the hit had already begun; nothing more was applied. ${RECONCILE}`);
     return `${actor.name}: no sidecar to damage.`;
   }
   const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
@@ -41,7 +41,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
     // who left (or moved to another crew position) after their injury applied
     // (their marker says so) goes on to the hazard; otherwise the GM checks.
     const found = occupants ? occupants(actor, state).find(p => p.id === outcome.injury.id) ?? null : null;
-    const person = found && (!progress || sc.passengerId === outcome.injury.id) ? found : null;
+    const person = found && (!progress || actor.system.sidecar?.passengerId === outcome.injury.id) ? found : null;
     const left = person ? null : game.actors?.get?.(outcome.injury.id) ?? null;
     const applied = left && progress && stepDone(left, progress, `injury-${left.id}`) !== undefined;
     if (applied) reports.push(`${left.name}: the injury from this hit already applied`);
@@ -64,7 +64,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
   // Read after those writes, right before the hazard's eligibility.
   if (progress && outcome.attached !== Boolean(actor.system.sidecar?.attached) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar was ${outcome.attached ? "detached" : "attached"} after this hit struck it, so whether its damage hazard applies can no longer be told; nothing more was applied. ${RECONCILE}`);
-  const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
+  const hazard = suppressHazard || !actor.system.sidecar?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
   // A queued hit's hazard goes through the shared rule (hazardOnce): one whose
   // dice saved but never applied, now not due (driver, a detached sidecar),
@@ -123,7 +123,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
         injury = {id: picked.passenger.id, amount: remaining};
         // The passenger's protection and dice, kept with this step's outcome.
         if (progress) {
-          injury.protection = await injuryProtection(picked.passenger, remaining, {weaponHit: !hit.collision}, dice);
+          injury.protection = await injuryProtection(picked.passenger, remaining, {weaponHit: !hit.collision, physicalImpact: Boolean(hit.collision), flamethrower: hit.flamethrower === true}, dice);
           // A retry of a step that never saved still checks the protection
           // its first attempt recorded.
           const prior = stepResult(progress, "sidecar")?.injury;

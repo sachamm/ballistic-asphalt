@@ -1313,6 +1313,16 @@ test("a sidecar detached while the sidecar hit's hazard plan saves stops instead
   await stops(/the control check: the target changed since this hit's plan was saved/);restore();
   assert.equal(b.system.handling,handling);assert.equal(saved.pending.length,1);
 });
+test("a queued flamethrower hit through a sidecar onto a vested passenger applies in full",async()=>{
+  const {q}=await sidecarFixture();saved.pending[0].flamethrower=true;const health=q.system.health.value;
+  await next();assert.equal(saved.pending.length,0);assert.ok(q.system.health.value<health,"the passenger is injured");
+});
+test("a recorded trike wheel route whose roll gives no wheel hit is malformed",async()=>{
+  fixedDice(6);const {b}=await trike();
+  const restore=fault(b,control);await stops(/socket lost/);restore();
+  Object.values(records())[0].results.trikeWheel={roll:5,wheel:true,corner:null};
+  await stops(/progress record for Trike is malformed/);
+});
 test("a recorded sidecar injury larger than the recorded penetration is malformed",async()=>{
   const {q,b}=await sidecarFixture();
   const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await stops(/socket lost/);restore();

@@ -1088,10 +1088,11 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         const bodySeen = progress && (progress.record.inputs !== undefined || progress.record.rolls !== undefined || stepDone(actor, progress, "damage") !== undefined);
         const wheelSeen = progress && (stepDone(actor, progress, "tire") !== undefined || ["tire", "plan:tire", "dice:tire"].some(name => stepResult(progress, name) !== undefined));
         if (progress && (kept === undefined ? bodySeen || wheelSeen || stepDone(actor, progress, "hazard") !== undefined || stepResult(progress, "dice:hazard") !== undefined : kept?.wheel ? bodySeen : wheelSeen)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && (kept.wheel ? trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll}).tireCorner === kept.corner : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && (kept.wheel ? (({wheelHit, tireCorner}) => wheelHit === true && tireCorner === kept.corner)(trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll})) : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         let route = kept;
         if (!route) {
-          const total = (await roll("2d6")).total, check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
+          // The design is read before the roll, so a change during it never alters the saved route.
+          const reversed = Boolean(actor.system.design.reversed), total = (await roll("2d6")).total, check = trikeExposedWheelHit({reversed, side: hitSide, roll: total});
           const wheel = check.wheelHit && actor.system.tires.some(t => t.corner === check.tireCorner);
           route = {roll: total, wheel, corner: wheel ? check.tireCorner : null};
           if (progress) await keepResult(progress, "trikeWheel", route);
