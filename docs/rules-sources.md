@@ -3279,27 +3279,29 @@ mechanisms"), using the crew member's one firing action for the turn:
   from changes made before its final pass.
 - The crew member's firing action is recorded first, before any mechanism,
   field, weapon or power write: before a mixed link's mechanism batch, or
-  otherwise once the first shot has passed its checks, right before its first
-  write. If it doesn't save, nothing fires. Once it has, it stays used: this
+  otherwise once the first shot has rolled and passed the check below, right
+  before its first write. If it doesn't save, nothing fires. Once it has, it stays used: this
   implementation counts a shot interrupted by a failed save as using that
   action. The message then says what saved (mechanisms that started, shots
   already fired, and whether the interrupted shot's weapon record and the
   vehicle's power changed).
-- The mechanisms then start in one batch, confirmed by reading it back, once
-  the link, its records and every target have been checked again after the
-  crew stamp saved (so a mechanism that started meanwhile isn't overwritten).
-  If any of them doesn't save, nothing is fired.
-- Every target a shot was checked against must still be on its scene, for the
-  same actor, and supported just before the first write, both before and after
-  the crew stamp. Each shot must resolve to the target Token and actor its
-  preparation validated, and rechecks them (actor, scene and support) after its
-  dice, right before its first write, after its weapon and power writes, and
-  right before its damage is queued. Each shot also rechecks after its dice
-  that its own weapon can still fire (not destroyed, loaded, not already fired
-  this turn).
-- After the first write, the first shot is checked against the same record
-  with the writes made so far (the crew stamp and any mechanism operations).
-  A weapon or power write that a Foundry hook cancels (the update resolves
+- The mechanisms then start in one batch, confirmed by reading it back. If
+  any of them doesn't save, nothing is fired.
+- One check runs at every wait that could let something change: after the
+  crew stamp saves, after each shot's dice and right before its first write,
+  and before its damage is queued. It runs the attack's own preparation again
+  and requires the same plan for every weapon still to fire: the link and its
+  members, each weapon's eligibility and ammunition (rocket count, durability,
+  power), vehicle prerequisites such as an attached sidecar, each target's
+  Token, actor and support, and each shot's range, arc, facing and modifiers
+  (or a dropped weapon's placement). Started mechanisms must still read as
+  started, and the shot about to write must match the reading its dice were
+  rolled for. Every preparation pass after the first must read one consistent
+  state: the vehicle and every Token on its scene, with their actors, read the
+  same at its end as at its start. A shot whose writes have saved is checked
+  by its target alone before its damage is queued. A deployment link's action
+  runs its own preparation again after its crew stamp in the same way.
+- A weapon or power write that a Foundry hook cancels (the update resolves
   with no document), or that doesn't read back as written, means that shot
   was not fired: no damage is applied and the message says which write
   failed. A dropped weapon whose field creation is cancelled spends nothing;

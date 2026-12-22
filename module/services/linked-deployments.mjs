@@ -4,9 +4,10 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 
 // `withWeapons`: a mixed link's mechanisms, started by the link's firing
-// action; its volley checks the crew member's firing action.
-export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=false}={}) {
- if(!withWeapons&&person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
+// action; its volley checks the crew member's firing action. `stamped`: the
+// revalidation after this action's own crew stamp.
+export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=false,stamped=false}={}) {
+ if(!withWeapons&&!stamped&&person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
  const plan=planLinkedDeployment(actor.items.contents.map(item=>item.toObject(true)),payload.itemId,{design:actor.system.design,encounterId:state.id,stamp:phaseStamp(state),raised:payload.raised,withWeapons});
  if((!actor.system.design?.sidecar||!actor.system.sidecar?.attached)&&plan.updates.some(u=>actor.items.get(u._id)?.system?.onSidecar)) {
   throw new Error("Equipment on a detached sidecar cannot be deployed.");
@@ -66,11 +67,10 @@ export function mechanismFailure(actor,plan,error,state,tail="") {
  return `${String(error.message).replace(/\.$/,"")}.${started}${tail} This firing action is used.`;
 }
 // The firing action is recorded first: if it doesn't save, nothing starts.
-export async function startLinkedDeployment(actor,plan,person,state) {
- // The plan's mechanisms must read the same after the stamp's await, so one
- // that started meanwhile is not overwritten.
- const inputs=()=>plan.dependencies.map(({id})=>{const item=actor.items.get(id);if(!item)return null;const {_stats,...record}=item.toObject();return record;}),before=inputs();
+// `revalidate` reruns the action's whole preparation after the stamp's await,
+// so nothing that changed meanwhile is overwritten or started.
+export async function startLinkedDeployment(actor,plan,person,state,revalidate) {
  try{await recordCrewAction(person,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started.`;throw error;}
- try{if(!sameValue(inputs(),before))throw new Error("Linked mechanism inputs changed while preparing this action; refresh and try again.");await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error)error.message=mechanismFailure(actor,plan,error,state);throw error;}
+ try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error)error.message=mechanismFailure(actor,plan,error,state);throw error;}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }
