@@ -1442,7 +1442,8 @@ const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash","sid
 // client (Foundry's FIFO semaphore), so two advances never resolve the same
 // queue head at once; the later one finds the phase changed.
 let phaseEndLock;
-const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(fn);
+// Each checks the active GM again when its turn comes (a handoff meanwhile).
+const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(()=>{if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");return fn();});
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();

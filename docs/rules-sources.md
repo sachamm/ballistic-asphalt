@@ -2075,8 +2075,8 @@ marker stops as malformed (discard it) before any hold note. An encounter saved 
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a
 queue head they name waits on the same note; an acknowledgment of that note
-given before the upgrade is dropped, so it releases nothing. If the upgrade finds the queue empty
-and a grenade bursts at that phase end, the earlier version may have applied its
+given before the upgrade is dropped, so it releases nothing. If a grenade bursts at the phase end
+the upgrade finds (whatever is queued, then or later), the earlier version may have applied its
 hits before its first queue save, so the phase end waits on a note
 (`legacyGrenadeHold`, with the same warning and Release button) until the GM
 releases it. A hold is released only by the

@@ -1246,8 +1246,9 @@ test("a stop whose reason could not replace the stored one is not shown with the
   const note=()=>saved.reconcile.find(entry=>entry.id===`stop:${saved.id}:0`);
   assert.equal(note().stored,true);
   const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{if(Object.keys(data).some(path=>path.endsWith(".stops")))throw new Error("store write lost");return update(data);};
-  restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
-  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  // Another reason this time (an identical one already stored counts as stored).
+  restore=fault(b,update=>"system.armor.front.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
   assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
 });
 test("a pedestrian's gear changed while the injury's protection record saves stops the hit instead of applying it against other gear",async()=>{
@@ -1399,6 +1400,10 @@ test("an empty queue with a grenade bursting at the upgrade's first phase end wa
   await assert.rejects(command("next"),/grenade bursting at this phase end was saved before an upgrade/);
   const note=saved.reconcile.find(entry=>entry.id===`legacy:${saved.id}:grenades`);
   assert.equal(note.upgrade,true);assert.equal(saved.grenades.length,1);assert.equal(JSON.stringify(a.system.armor),armor);
+  await assert.rejects(command("next"),/grenade bursting/);
+  // A hit queued meanwhile, then discarded, does not bypass the hold.
+  queue(frontHit(a,3));await assert.rejects(command("next"),/grenade bursting/);
+  await execute({action:"discardPendingHit",payload:{key:`${saved.id}:${saved.resolvedHits??0}`}},gm);assert.ok(saved.legacyGrenadeHold);
   await assert.rejects(command("next"),/grenade bursting/);
   await execute({action:"acknowledgeReconciliation",payload:{id:note.id}},gm);await command("next").catch(()=>{});
   assert.equal(saved.grenades.length,0,"released, it resolves");assert.equal(saved.legacyGrenadeHold,undefined);

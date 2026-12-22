@@ -159,9 +159,9 @@ export function legacyHitCutoff(state) {
   // The earlier version stopped at the first failing hit, so only the queue
   // head can have been interrupted.
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
-  // With the queue empty, a grenade bursting at this phase end may be one whose
-  // hits the earlier version applied before its first queue save.
-  if(!state.pending?.length&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}}))state.legacyGrenadeHold=`${state.id}:grenades`;
+  // A grenade bursting at this phase end may be one whose hits the earlier
+  // version applied before its first queue save: held whatever is queued.
+  if((state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}}))state.legacyGrenadeHold=`${state.id}:grenades`;
   return true;
 }
 // For an encounter from before light and tire steps (no stepHits mark),
