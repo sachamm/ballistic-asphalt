@@ -3554,6 +3554,10 @@ Commands and records:
   to carry it).
   A record the adoption didn't write is reported, never overwritten, by the
   rollback or by settling.
+  A message that leaves a character's record naming a copy whose carrier is
+  gone names the correction the sheet offers for that copy, or asks the GM to
+  check it when none is offered. It never advises a GM put-down, which would
+  act on that copy rather than clear the record.
 - During an encounter, three kinds of put-down complete at once instead of
   being scheduled: a GM release, a put-down through a recreated carrier, and
   one whose copy already has a placement to recover. Any other put-down,
