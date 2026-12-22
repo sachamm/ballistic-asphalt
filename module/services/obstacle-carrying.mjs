@@ -746,6 +746,8 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
   // Through a recreated carrier, every write up to the consuming one needs the
   // departed carrier still gone and its pending operation still as found
   // (none included: one saved meanwhile stops it too).
+  // The mirror attempt seen before consumption: cleanup clears only that one.
+  const mirrorBefore=actor.system.personalOperation?.attempt??null;
   const former=given??formerOperation(entry,actor),watched=Object.keys(former).length||entry.carrier===actor.uuid?former:{[OPERATION+entry.carrier]:null};let consumed=false;
   // A GM release also needs the carrier still unable to act (`released`).
   const guard=tracked("put-down",entry.id,entry,actor.uuid,()=>consumed?null:released?.()??(orphaned(actor,entry)&&!carrierGone(entry)?"its carrier exists again":stillHeld(watched)?null:"the former carrier's pending action changed during the put-down")),key=OPERATION+actor.uuid,start=rawStore();
@@ -794,7 +796,7 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
     try{await consume();}
     catch(error){if(error instanceof TransferStopped&&!primaryGM())throw error;throw new Error(`${error.message.replace(/\.$/,"")}${await reverseConsume(error)}.`);}
     await confirmPlaced(()=>scene.regions?.get(earlier[0].id)===earlier[0]&&placementMatches(earlier[0],entry));
-    return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor,guard,entry.id,held.id)}`;
+    return `${actor.name}: the obstacle was already put down.${await clearCarrier(actor,guard,entry.id,held.id,mirrorBefore)}`;
   }
   // Save the destination first, so the Region can be found by id and checked
   // even if creation is interrupted; only then create it.
@@ -861,7 +863,7 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
     return unplace(error);
   }
   await confirmPlaced(()=>JSON.stringify(scene.regions?.get(id)?.toObject(true)??null)===snaps[id],id);
-  return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id,held.id)}`;
+  return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id,held.id,mirrorBefore)}`;
 }
 
 // Every copy of the obstacle `entry` is, read now: its stored copy, another
@@ -963,11 +965,13 @@ async function settleOwnership(actor,before,recorded,entry,what,scene,consumed) 
 // Clears the mirror and any pending operation under the caller's guard,
 // while the record still names `recordId` or `seen` (as captured before the
 // consuming write); returns a note when that write didn't save.
-async function clearCarrier(actor,guard,recordId,seen) {
+async function clearCarrier(actor,guard,recordId,seen,mirrorBefore) {
   const live=obstacleOperation(actor),mirror=actor.system.personalOperation;
   const unchanged={...guard,expect:()=>guard.expect?.()??(carriedEntry(actor,{gm:true})?"another obstacle was given to this character":![recordId,undefined,seen].includes(actor.system.carriedObstacle?.id)||JSON.stringify(obstacleOperation(actor))!==JSON.stringify(live)?"the character's record changed":null)};
-  // An obstacle action's mirror that no live GM record backs, as it is at the write.
-  const pending=value=>value?.kind==="obstacleCarry"&&!(live&&live.attempt===value.attempt);
+  // An obstacle action's mirror that no live GM record backs, as it is at the
+  // write, and (given `mirrorBefore`) still the attempt seen before the
+  // consuming write: a different attempt saved meanwhile is newer and kept.
+  const pending=value=>value?.kind==="obstacleCarry"&&!(live&&live.attempt===value.attempt)&&(mirrorBefore===undefined||value.attempt===mirrorBefore);
   let failure,cleared=pending(mirror)?["system.personalOperation"]:[];
   const operationCleared=document=>!cleared.includes("system.personalOperation")||document.system.personalOperation?.kind!=="obstacleCarry";
   try{({cleared}=await clearIfUnchanged(actor,{"system.carriedObstacle":()=>true,"system.personalOperation":pending},{saved:document=>carriedSaved({})(document)&&operationCleared(document),label:"The character's obstacle record",guard:unchanged}));return "";}
