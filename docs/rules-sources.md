@@ -2020,7 +2020,11 @@ or pedestrian), are read again after the last store write, with no wait before
 the step writes; a pedestrian's protection and dice save with the injury's plan
 in one store write; a plan already saved is not
 written again. A damage hazard whose dice saved but never applied, and that is
-no longer due (its driver changed), stops for the GM. A vehicle hit's armor faces,
+no longer due (its driver changed), stops for the GM; a hazard skipped because
+the driver was unable is recorded skipped, so a retry after the driver
+recovers or is replaced skips it too. A cancelled handling refresh stops the
+hit instead of settling it on stale HC; a step's base saved without its dice is
+malformed. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and

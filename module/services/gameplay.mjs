@@ -839,8 +839,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
   // The values the check is worked out from, before its dice (stepBase).
-  // Its outcome is worked out from these facts as read then (seen), never from values changed during its dice.
-  // `at` reads oil where the event happened; otherwise the saved token pose. Oil is one of its inputs.
+  // Worked out from these facts as read before its dice (seen).
+  // `at` reads oil where the event happened; otherwise the saved token pose.
   const token=counter??actor.getActiveTokens(false,true)[0],oil=()=>{if(!road||difficulty<=0||!token)return false;const geometry=tokenPose(token);return roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));};
   const facts=target=>({...controlFacts(state)(target),oil:oil()}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   let environment=road&&difficulty>0?conditionDifficulty(seen.conditions):0;
@@ -1032,10 +1032,13 @@ async function damageTireIndex(actor, index, hit, state, progress) {
 async function controlOnce(actor,progress,step,label,run) {
   return stepDone(actor,progress,step)!==undefined?`${actor.name}: ${label} from this hit already applied`:await run();
 }
-// A damage hazard whose dice were saved but is no longer due (its driver changed) stops for the GM.
-async function hazardOnce(actor,progress,due,run) {
+// A hazard skipped for an unable driver is recorded, so a retry skips it too; one whose dice saved but is no longer due stops for the GM.
+async function hazardOnce(actor,progress,due,run,hazard=false) {
+  const open=progress&&stepDone(actor,progress,"hazard")===undefined;
+  if(open&&stepResult(progress,"hazard")?.skipped===true)return "";
   if(due)return controlOnce(actor,progress,"hazard","the damage hazard",run);
   if(progress&&stepDone(actor,progress,"hazard")===undefined&&["dice:hazard","plan:hazard"].some(name=>stepResult(progress,name)!==undefined))throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver or the sidecar changed); nothing more was applied. ${RECONCILE}`);
+  if(open&&hazard)await keepResult(progress,"hazard",{skipped:true});
   return "";
 }
 
@@ -1046,7 +1049,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // enemy fire by the damage the vehicle takes, so the control check applies.
     const report = await damageSearchlight(actor, hit, progress);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}));
+    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
   }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, protectionGear, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
@@ -1197,7 +1200,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   }
   await refreshHandlingEquipment(actor);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress}));
+  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress}),Boolean(hazard));
   return {control,injuryReports};
 }
 

@@ -16,7 +16,7 @@ export function operationalItems(actor) {
 
 export async function refreshHandlingEquipment(actor) {
   const fields=handlingEquipmentFields(actor,operationalItems(actor));
-  if(fields)await actor.update(fields);
+  if(fields&&await actor.update(fields)===undefined)throw new Error(`${actor.name}: the handling refresh was cancelled before it saved (a hook or the server refused the update); advance again to retry.`);
 }
 // The handling refresh for these items (a planned change applied), as update fields; null when nothing changes.
 export function handlingEquipmentFields(actor,items) {

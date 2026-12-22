@@ -54,23 +54,7 @@ function fault(document,match,mode="throw",message="socket lost") {
 }
 const control=update=>"system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update);
 
-test("a light hit whose control check throws after the damage saved applies the damage and hazard once on retry",async()=>{
-  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));fault(b,control,"throw","control hook failed");
-  await stops(/control hook failed/);
-  assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);assert.equal(b.system.handling,3);
-  assert.match(await next(),/Armored vehicle spotlight damage was already recorded \(DP 2\)/);
-  assert.equal(lamp.system.durability.value,2,"the light is not damaged a second time");
-  assert.equal(b.system.handling,2,"the D1 hazard applies once");
-  assert.equal(saved.pending.length,0);assert.equal(saved.phase,2);assert.equal(saved.resolvedHits,1);
-});
 
-test("a tire hit whose control check throws after the damage saved applies the damage once on retry",async()=>{
-  const {b}=await setup();queue(tireHit(b));fault(b,control,"throw","control hook failed");
-  await stops(/control hook failed/);
-  assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,1);
-  assert.match(await next(),/tire 1 damage was already recorded \(3 damage\)/);
-  assert.equal(b.system.tires[0].value,6);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
-});
 
 test("a turret hit whose control check throws after the damage saved applies the damage once on retry",async()=>{
   const {b,weapon}=await setup({turret:true});queue(turretHit(b));fault(b,control,"throw","control hook failed");
@@ -113,23 +97,7 @@ for(const step of ["damage","injury"])test(`a cancelled ${step} update keeps the
   assert.equal(saved.pending.length,0);assert.ok(!saved.reconcile.some(note=>note.hit===key),"the note leaves with the hit");
 });
 
-test("a cancelled hazard update keeps the hit pending, and the retry runs it once without repeating the damage",async()=>{
-  const {b}=await setup();queue(frontHit(b,6));
-  const restore=fault(b,control,"cancel");
-  await stops(/Target car: the control check was cancelled before it saved/);restore();
-  assert.equal(b.system.armor.front.value,14);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);
-  assert.match(await next(),/6 damage to front was already recorded/);
-  assert.equal(b.system.armor.front.value,14);assert.equal(b.system.handling,1,"the D2 hazard applies once");assert.equal(saved.pending.length,0);
-});
 
-test("an injury whose update saved but threw is not applied again",async()=>{
-  const {p,b}=await setup();queue(frontHit(b,25));
-  const restore=fault(p,update=>"system.health.value" in update,"saved");
-  await stops(/socket lost/);restore();
-  assert.equal(p.system.health.value,-2);
-  assert.match(await next(),/Target car: 25 damage to front was already recorded.*Driver: the injury from this hit was already applied/);
-  assert.equal(p.system.health.value,-2);assert.equal(b.system.armor.front.value,0);assert.equal(saved.pending.length,0);
-});
 
 test("a worn vest's interception and the injury are one update of the person",async()=>{
   const {p,b}=car();
@@ -746,15 +714,6 @@ for(const [label,build,person] of [
   assert.equal(person.system.health.value,3);
 });
 
-test("the airfoil step applies once on retry",async()=>{
-  const build=async()=>{
-    const {p,b}=car();
-    await command("preset",b,{preset:"spoiler"});
-    await command("start");queue({actorUuid:b.uuid,weapon:true,side:"rear",amount:4,travelHeading:0});
-    return {p,b};
-  };
-  await retryMatchesClean(build,run=>run.b,update=>Array.isArray(update.items)&&!Object.keys(update).some(path=>path.startsWith("system.")));
-});
 
 test("a queued hit on a pedestrian injures once on retry",async()=>{
   const build=()=>walker({vest:false,amount:2});
@@ -1438,12 +1397,6 @@ test("an empty queue with a grenade bursting at the upgrade's first phase end wa
   await execute({action:"acknowledgeReconciliation",payload:{id:note.id}},gm);await next().catch(()=>{});
   assert.equal(saved.grenades.length,0,"released, it resolves");assert.equal(saved.legacyGrenadeHold,undefined);
 });
-test("a retry after an injury saved and its control check failed skips the marked injury",async()=>{
-  const {p,b}=await setup();queue(frontHit(b,21));
-  const restore=fault(b,control);await stops(/socket lost/);restore();
-  assert.equal(p.system.health.value,2,"the injury applied");
-  await next();assert.equal(p.system.health.value,2,"not applied again");assert.equal(saved.pending.length,0);
-});
 for(const [path,arrange] of [
   ["store creation",()=>{JournalEntry.create=async()=>{game.users.activeGM=owner;throw new Error("Test gun store");};}],
   ["participant lookup",b=>{const find=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===b.uuid){game.users.activeGM=owner;throw new Error("Test gun lookup");}return find(uuid);};}],
@@ -1542,6 +1495,71 @@ test("a light removed after its step saved is skipped on retry",async()=>{
   const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
   const restore=fault(b,control);await stops(/socket lost/);restore();
   b.items.splice(b.items.indexOf(lamp),1);await next();assert.equal(saved.pending.length,0);
+});
+test("a step whose base was saved without its dice is malformed, never rolled again",async()=>{
+  const {b}=await moving(hazardFixture)(),restore=duringRoll(()=>{b.system.handling=-3;});
+  await stops(/the target changed since this hit's plan was saved/);restore();
+  const results=Object.values(records())[0].results,key=Object.keys(results).find(name=>name.startsWith("dice:tireHazard"));assert.ok(key);delete results[key];
+  await stops(/progress record is malformed/);
+});
+test("a cancelled handling refresh keeps the hit pending, and the retry refreshes",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));b.system.equipmentHandling=5;
+  const restore=fault(b,update=>"system.equipmentHandling" in update,"cancel");
+  await stops(/handling refresh was cancelled before it saved/);restore();assert.equal(saved.pending.length,1);
+  await next();assert.equal(b.system.equipmentHandling,0);assert.equal(saved.pending.length,0);
+});
+test("a hazard skipped for an unable driver stays skipped on a retry after the driver recovers",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,3));p.system.health.value=1;const handling=b.system.handling,set=game.settings.set;
+  game.settings.set=async(scope,key,value)=>{if(Array.isArray(value?.pending)&&!value.pending.length){game.settings.set=set;throw new Error("settle lost");}return set(scope,key,value);};
+  await stops(/settle lost/);game.settings.set=set;p.system.health.value=3;
+  await next();assert.equal(b.system.handling,handling,"no hazard");assert.equal(saved.pending.length,0);
+});
+test("a light hit whose control check throws after the damage saved applies the damage and hazard once on retry",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));fault(b,control,"throw","control hook failed");
+  await stops(/control hook failed/);
+  assert.equal(lamp.system.durability.value,2);assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);assert.equal(b.system.handling,3);
+  assert.match(await next(),/Armored vehicle spotlight damage was already recorded \(DP 2\)/);
+  assert.equal(lamp.system.durability.value,2,"the light is not damaged a second time");
+  assert.equal(b.system.handling,2,"the D1 hazard applies once");
+  assert.equal(saved.pending.length,0);assert.equal(saved.phase,2);assert.equal(saved.resolvedHits,1);
+});
+test("a tire hit whose control check throws after the damage saved applies the damage once on retry",async()=>{
+  const {b}=await setup();queue(tireHit(b));fault(b,control,"throw","control hook failed");
+  await stops(/control hook failed/);
+  assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,1);
+  assert.match(await next(),/tire 1 damage was already recorded \(3 damage\)/);
+  assert.equal(b.system.tires[0].value,6);assert.equal(b.system.handling,2);assert.equal(saved.pending.length,0);
+});
+test("a cancelled hazard update keeps the hit pending, and the retry runs it once without repeating the damage",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));
+  const restore=fault(b,control,"cancel");
+  await stops(/Target car: the control check was cancelled before it saved/);restore();
+  assert.equal(b.system.armor.front.value,14);assert.equal(b.system.handling,3);assert.equal(saved.pending.length,1);
+  assert.match(await next(),/6 damage to front was already recorded/);
+  assert.equal(b.system.armor.front.value,14);assert.equal(b.system.handling,1,"the D2 hazard applies once");assert.equal(saved.pending.length,0);
+});
+test("an injury whose update saved but threw is not applied again",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update,"saved");
+  await stops(/socket lost/);restore();
+  assert.equal(p.system.health.value,-2);
+  assert.match(await next(),/Target car: 25 damage to front was already recorded.*Driver: the injury from this hit was already applied/);
+  assert.equal(p.system.health.value,-2);assert.equal(b.system.armor.front.value,0);assert.equal(saved.pending.length,0);
+});
+test("the airfoil step applies once on retry",async()=>{
+  const build=async()=>{
+    const {p,b}=car();
+    await command("preset",b,{preset:"spoiler"});
+    await command("start");queue({actorUuid:b.uuid,weapon:true,side:"rear",amount:4,travelHeading:0});
+    return {p,b};
+  };
+  await retryMatchesClean(build,run=>run.b,update=>Array.isArray(update.items)&&!Object.keys(update).some(path=>path.startsWith("system.")));
+});
+test("a retry after an injury saved and its control check failed skips the marked injury",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,21));
+  const restore=fault(b,control);await stops(/socket lost/);restore();
+  assert.equal(p.system.health.value,2,"the injury applied");
+  await next();assert.equal(p.system.health.value,2,"not applied again");assert.equal(saved.pending.length,0);
 });
 test("a saved step plan whose dice entry is missing is malformed, never rolled again",async()=>{
   const {b}=await moving(hazardFixture)();
