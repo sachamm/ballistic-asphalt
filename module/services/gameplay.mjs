@@ -2197,8 +2197,10 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const planned=[...(cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...results.flatMap(result=>Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])),...(deployment?.updates??[]).flatMap(({_id,...patch})=>Object.entries(patch).map(([path,value])=>[_id,path,value]))];
   // A partial save: recovery for what landed, and what did not.
   try{await saveVehicle(actor,update,planned);}catch(error){
-    if(error.committed){const lost=ids=>ids.filter(id=>error.missing.has(id)).map(id=>actor.items.get(id)?.name??id).join(", "),landed=results.filter(result=>!error.missing.has(result.weapon.id)),hits=landed.flatMap(result=>result.hits),unfired=lost(results.map(result=>result.weapon.id)),unstarted=lost((deployment?.updates??[]).map(item=>item._id));
-      error.message+=[unfired&&`did not fire: ${unfired}`,unstarted&&`not started: ${unstarted}`,hits.length&&`damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`,...landed.flatMap(result=>result.fields).map(placeNote)].filter(Boolean).map(text=>"; "+text).join("");}
+    // A weapon fired if its expenditure landed (ammunition, rockets, or a laser's power); bookkeeping is set by hand.
+    if(error.committed){const miss=(id,test=()=>true)=>error.missing.filter(([item,path])=>item===id&&test(path)).map(([,path])=>path),book=path=>["system.lastFired","system.lastTarget","system.sustained"].includes(path),fired=result=>!miss(result.weapon.id,path=>!book(path)).length&&!(result.cost&&miss(null).length);
+      const names=list=>list.map(item=>item.name).join(", "),landed=results.filter(fired),hits=landed.flatMap(result=>result.hits),unfired=names(results.filter(result=>!fired(result)).map(result=>result.weapon)),unstarted=names((deployment?.updates??[]).filter(item=>miss(item._id).length).map(item=>actor.items.get(item._id)??{name:item._id})),unset=landed.filter(result=>miss(result.weapon.id).length).map(result=>`${result.weapon.name} ${miss(result.weapon.id).join(", ")}`).join("; ");
+      error.message+=[unfired&&`did not fire: ${unfired}`,unstarted&&`not started: ${unstarted}`,unset&&`set by hand: ${unset}`,hits.length&&`damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`,...landed.flatMap(result=>result.fields).map(placeNote)].filter(Boolean).map(text=>"; "+text).join("");}
     throw error;
   }
   // From here the vehicle update has landed: every failure keeps that status.
@@ -2211,7 +2213,9 @@ async function followUps(actor,results,state,note) {
     try{await saveEncounter(state);}catch(error){queued=false;state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage was not queued (${rejectionText(error)}); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   }
   for(const field of results.flatMap(result=>result.fields)) {
-    let placed,failure="its creation was cancelled";if(!encounterHolds(state))failure="the encounter moved on";else try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){failure=rejectionText(error);}
+    let placed,failure="its creation was cancelled";if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
+      // A rejected creation may have saved: its placement id in the scene decides.
+      failure=rejectionText(error);let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{failure+="; check the scene for it first";}if(found)placed=[found];}}
     if(!placed?.length){unplaced.add(field);missed.push(`${placeNote(field)} (${failure})`);}
   }
   const reports=[...results.map(result=>result.report({queued,placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
@@ -2275,8 +2279,7 @@ async function automaticFire(state) {
       reports.push(...await fireScheduled(actor,weapon,await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
     }
   }
-  if(state.phase===5&&!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the movement traces were left as they are.");
-  if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
+  if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the remaining movement traces were left as they are.");if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
   return reports;
 }
 

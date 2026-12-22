@@ -25,7 +25,7 @@ export async function saveVehicle(actor,update,plan) {
  const now=landed(),text=failure&&`failed (${String(failure?.message??failure).replace(/\.$/,"")})`;
  if(now===planned.length)return;
  if(failure&&now===before)throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
- throw Object.assign(new Error(`${actor.name}: the vehicle update ${failure?`${text} and may be partly saved`:"saved only in part"}; check its weapons and mechanisms`),{committed:true,missing:new Set(planned.filter(entry=>!sameValue(read(entry),entry[2])).map(entry=>entry[0]))});
+ throw Object.assign(new Error(`${actor.name}: the vehicle update ${failure?`${text} and may be partly saved`:"saved only in part"}; check its weapons and mechanisms`),{committed:true,missing:planned.filter(entry=>!sameValue(read(entry),entry[2]))});
 }
 export async function startLinkedMechanisms(actor,plan) {
  const items=plan.updates.map(({_id,...update})=>{const item={_id};for(const [path,value] of Object.entries(update)){const keys=path.split(".");let target=item;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=new foundry.data.operators.ForcedReplacement(value);}return item;});

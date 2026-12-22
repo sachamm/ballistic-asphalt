@@ -319,11 +319,13 @@ test("a vehicle commit whose save adds a default field to an operation reads as 
 });
 
 // Recovery lists only what landed: the damage of the weapons that fired.
-for(const stripped of ["weapon","mechanism"])test(`a vehicle commit a hook saves without its ${stripped} queues nothing and lists what landed`,async()=>{
- const f=await setup({guns:2}),original=f.a.update.bind(f.a),gone=stripped==="weapon"?f.weapon.id:f.actuator.id;
- f.a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.filter(item=>item._id!==gone)}:patch,...rest);
+for(const stripped of ["weapon","mechanism","lastTarget"])test(`a vehicle commit a hook saves without its ${stripped} queues nothing and lists what landed`,async()=>{
+ const f=await setup({guns:2}),original=f.a.update.bind(f.a),gone=stripped==="mechanism"?f.actuator.id:f.weapon.id;
+ const strip=items=>stripped==="lastTarget"?items.map(item=>item._id===gone?{...item,system:(({lastTarget,...rest})=>rest)(item.system)}:item):items.filter(item=>item._id!==gone);
+ f.a.update=async(patch,...rest)=>original(patch.items?{...patch,items:strip(patch.items)}:patch,...rest);
  let message;try{await fire(f).catch(error=>{message=error.message;});}finally{f.a.update=original;}
- assert.match(message,stripped==="weapon"?/saved only in part; check its weapons and mechanisms; did not fire: Test gun; damage not queued, apply it by hand: \d+ to Mixed link target \(front, dice \d\)\.?$/:new RegExp(`; not started: ${f.actuator.name}; damage not queued, apply it by hand: \\d+ to Mixed link target \\(front, dice \\d\\), \\d+ to`));
+ if(stripped==="lastTarget")assert.match(message,/saved only in part; check its weapons and mechanisms; set by hand: Test gun system\.lastTarget; damage not queued, apply it by hand: \d+ to Mixed link target \(front, dice \d\), \d+ to/);
+ else assert.match(message,stripped==="weapon"?/saved only in part; check its weapons and mechanisms; did not fire: Test gun; damage not queued, apply it by hand: \d+ to Mixed link target \(front, dice \d\)\.?$/:new RegExp(`; not started: ${f.actuator.name}; damage not queued, apply it by hand: \\d+ to Mixed link target \\(front, dice \\d\\), \\d+ to`));
  assert.equal(saved.pending.length,0);
 });
 
@@ -340,11 +342,11 @@ test("a successful volley writes every weapon, the power and the mechanisms in o
  assert.deepEqual(f.actuator.system.guardOperation,{encounter:saved.id,at:5,raised:false});
 });
 
-test("a field that can't be placed after the commit is reported for the GM to place",async()=>{
- const f=await setup({oil:true}),original=scene.createEmbeddedDocuments,ammo=f.dropper.system.ammunition.value;
+for(const saves of [false,true])test(`a field whose creation ${saves?"saves and then rejects counts as placed":"rejects is reported for the GM to place"}`,async()=>{
+ const f=await setup({oil:true}),original=scene.createEmbeddedDocuments,ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length;
  // A rejection that isn't an Error is reported as text; the commit stands.
- scene.createEmbeddedDocuments=async type=>{if(type==="Drawing")throw "disconnected";return original(type);};
- try{await assert.rejects(fire(f),/could not place .+ field.+Saved, but not completed: place the oil field at \([\d.-]+, [\d.-]+\) by hand \(disconnected\)\.$/);}finally{scene.createEmbeddedDocuments=original;}
+ scene.createEmbeddedDocuments=async(type,...rest)=>{if(type==="Drawing"){if(saves)await original(type,...rest);throw "disconnected";}return original(type,...rest);};
+ try{if(saves){assert.doesNotMatch(await fire(f),/not placed|by hand/);assert.equal(scene.drawings.length,drawings+1);}else await assert.rejects(fire(f),/could not place .+ field.+Saved, but not completed: place the oil field at \([\d.-]+, [\d.-]+\) by hand \(disconnected\)\.$/);}finally{scene.createEmbeddedDocuments=original;}
  // The vehicle-side effects landed together.
  assert.equal(f.dropper.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
@@ -427,6 +429,6 @@ for(const kind of ["drop","miss"])test(`an encounter that advances during an aut
  const original=a.update.bind(a),drawings=scene.drawings?.contents?.length??0;
  a.update=async(patch,...rest)=>{const result=await original(patch,...rest);if(patch.items)saved.turn+=1;return result;};
  let message;try{saved.phase=5;await command("next").catch(error=>{message=error.message;});}finally{a.update=original;}
- assert.match(message,kind==="drop"?/place the .+ by hand \(the encounter moved on\)/:/the encounter moved on; the movement traces were left as they are/);
+ assert.match(message,kind==="drop"?/place the .+ by hand \(the encounter moved on\)/:/the encounter moved on; the remaining movement traces were left as they are/);
  assert.equal(scene.drawings?.contents?.length??0,drawings);assert.deepEqual(a.system.turnState.trace,[{x:1,y:2}]);
 });
