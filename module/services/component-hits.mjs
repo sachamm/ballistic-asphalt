@@ -81,6 +81,24 @@ export function markStep(document,progress,step,value=true) {
   kept[tokenOf(progress,step)]=value;
   return {[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(kept)};
 }
+// An unkeyed update's entries that would change something: a field whose
+// value (a ForcedReplacement unwrapped) differs from the saved one, and each
+// embedded item change with any such field. Foundry resolves an update that
+// changes nothing to undefined, which would read as cancelled.
+const replacement=value=>{const Replacement=foundry.data?.operators?.ForcedReplacement;return Boolean(Replacement)&&value instanceof Replacement;};
+const unwrapped=value=>{if(!replacement(value))return value;const Replacement=foundry.data.operators.ForcedReplacement;return typeof Replacement.get==="function"?Replacement.get(value):value.value;};
+const savedAt=(source,path)=>path.split(".").reduce((target,key)=>target?.[key],source);
+const savedSame=(value,saved)=>JSON.stringify(unwrapped(value))===JSON.stringify(saved);
+const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=>!prefix&&key==="_id"?[]:plain(value)&&!replacement(value)?changeLeaves(value,`${prefix}${key}.`):[[`${prefix}${key}`,value]]);
+function changedOnly(document,update) {
+  const kept={};
+  for(const [path,value] of Object.entries(update)) {
+    if(path!=="items"){if(!savedSame(value,savedAt(document,path)))kept[path]=value;continue;}
+    const items=(Array.isArray(value)?value:[]).filter(change=>{const item=document.items?.get?.(change?._id);return !item||changeLeaves(change).some(([field,entry])=>!savedSame(entry,savedAt(item,field)));});
+    if(items.length)kept.items=items;
+  }
+  return kept;
+}
 // A step's update: with its marker when keyed, and landed only when update()
 // returns the document. An unkeyed update (none when empty) gets the same
 // check, without a marker or retry.
@@ -88,7 +106,7 @@ export function markStep(document,progress,step,value=true) {
 export async function stepUpdate(document,progress,step,update,what,result=undefined) {
   // An unkeyed update leaves out values already saved, so a write that would
   // change nothing is skipped rather than read as cancelled.
-  if(!progress)update=Object.fromEntries(Object.entries(update).filter(([path,value])=>path==="items"||value instanceof foundry.data.operators.ForcedReplacement||JSON.stringify(path.split(".").reduce((target,key)=>target?.[key],document))!==JSON.stringify(value)));
+  if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   // A step the record has no token for (one not foreseen when it was made)
   // gets one first, saved with its result.
