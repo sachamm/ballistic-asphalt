@@ -2,6 +2,7 @@
 // Retry safety for queued hits (docs/rules-sources.md): each step is one update of one document writing absolute values from its GM-only store record plus the marker flags.ballistic-asphalt.hits.<step token> (tokens live only in the store, so no sheet shows another step's). Foundry v14 saves a document and its embedded items in one batch, so a present marker means the step landed (skipped) and an absent one means none of it did (applied again); update() resolving undefined means cancelled, and each keyed write adds a marker, so its diff is never empty.
 import {saveEncounter} from "./encounter-store.mjs";
 import {addStepToken,keepRecordResult,saveHitRecord} from "./hit-store.mjs";
+import {grenadePhaseStatus} from "../rules/grenades.mjs";
 const ID="ballistic-asphalt";
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
@@ -97,16 +98,18 @@ function changedOnly(document,update) {
 }
 // A step's update, marked when keyed; landed only when update() returns the document.
 // result: what the step worked out, kept in the GM-only record before it writes.
+const mechanical=value=>plain(value)?Object.fromEntries(Object.entries(value).filter(([key])=>key!=="reports"&&key!=="summary")):value;
 export async function stepUpdate(document,progress,step,update,what,result=undefined,found=null) {
   // Values already saved are left out, so a no-op unkeyed write is skipped, not read as cancelled.
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   const changed=()=>new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`),live=()=>({...writtenPlan(document,update),...(found?.inputs?{inputs:plainCopy(found.inputs(document))}:{})});
   // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
-  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw changed();
+  // Compared by its mechanical facts only: report text (reports, summary) may change with a renamed item.
+  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&!sameFacts(mechanical(stepResult(progress,step)),mechanical(result)))throw changed();
   if(progress) {
     const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
-    if(saved!==undefined&&canonical(saved)!==canonical(plan))throw changed();
+    if(saved!==undefined&&!sameFacts(saved,plan))throw changed();
     // A first plan the document no longer matches (changed during the step's waits) is not saved; its staged dice are, with the values and inputs it read (base:<step>), so every retry stops until the GM restores them.
     const base=value=>Object.fromEntries(Object.entries(value).map(([path,entry])=>[path,path==="inputs"?entry:entry[0]])),kept=stepResult(progress,`base:${step}`);
     // A saved base is compared by its own paths (the raw values found) and inputs, never by the paths a recomputed outcome writes.
@@ -119,6 +122,8 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
   // With no wait before the write, the plan's found values and inputs are reread after the store writes.
   if(progress&&!sameFacts(live(),stepResult(progress,`plan:${step}`)))throw changed();
+  // So are the inputs an earlier step recorded that this one depends on (progress.route: a trike's route), for every later step of the hit.
+  if(progress?.route&&!sameFacts(progress.route.read(),progress.route.seen))throw changed();
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);
@@ -131,6 +136,23 @@ export function itemChange(id,paths) {
   return change;
 }
 
+// For an encounter from before hit records (no hitRecords mark), counts the
+// hits up to the queue head (legacyHitsBefore). True when newly set, for the
+// caller to save in one write before any hit.
+export function legacyHitCutoff(state) {
+  if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
+  // A grenade bursting at this phase end may be one whose hits the earlier
+  // version applied before its first queue save: held whatever is queued, and
+  // whatever the hit counter holds.
+  const hold=state.legacyGrenadeHold===undefined&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}});
+  if(hold)state.legacyGrenadeHold=`${state.id}:grenades`;
+  // A malformed counter saves no cutoff; it is taken once the counter is repaired.
+  if(state.resolvedHits!==undefined&&!isCount(state.resolvedHits))return hold;
+  // The earlier version stopped at the first failing hit, so only the queue
+  // head can have been interrupted.
+  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
+  return true;
+}
 // For an encounter from before light and tire steps (no stepHits mark), records its queue head (null for none), the only hit an earlier version could have part-applied; true when newly set.
 export function legacyStepCutoff(state) {
   if(state.stepHits===true||state.legacyStepHead!==undefined)return false;
@@ -138,29 +160,39 @@ export function legacyStepCutoff(state) {
   let key;try{key=pendingHitKey(state);}catch{return false;}
   state.legacyStepHead=key;return true;
 }
-// Whether a light or tire hit is that head (legacyStepHead).
+function legacyHit(state,key) {
+  if(state.hitRecords===true||state.legacyHitsBefore===undefined)return false;
+  // A saved cutoff that cannot be read fails closed: the head stops as malformed.
+  if(!isCount(state.legacyHitsBefore))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
+  if(!isText(key)||!key.startsWith(`${state.id}:`))return false;
+  const count=Number(key.slice(state.id.length+1));
+  return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
+}
+// Whether a light or tire hit is the head an encounter from before light and tire steps (no stepHits mark) had at the upgrade (legacyStepHead).
 function legacyStepHit(state,key,hit) {
   if(hit?.tire===undefined&&!hit?.searchlight)return false;
   const head=state.legacyStepHead;
   if(head!==undefined&&head!==null&&!isText(head))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
   return state.stepHits!==true&&(head===undefined||head===key);
 }
-// The hold decision for that head, made once from its documents before any effect (legacyStepDecision), so a light this version destroys is never taken for one the earlier did.
-const stepDecision=(state,key)=>plain(state.legacyStepDecision)&&state.legacyStepDecision.key===key&&typeof state.legacyStepDecision.held==="boolean"?state.legacyStepDecision.held:undefined;
-const earlierStepApplied=(key,hit,actor)=>[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key)||(Boolean(hit?.searchlight)&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0);
-// Whether that head is held: an old componentHit marker names it, or it hit a light already destroyed.
+// Whether the queue head may be partly applied by an earlier version: one whose records left the encounter (legacyHold), that legacy light or tire head, or, from before hit records, an armor or turret hit (no record kept). A gone target is held either way.
 export function legacyHeld(state,key,hit,actor) {
-  return legacyStepHit(state,key,hit)&&(stepDecision(state,key)??(actor?earlierStepApplied(key,hit,actor):false));
+  if(state.legacyHold===key)return true;
+  const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
+  // An earlier version could save a light or tire write without its marker (a hook stripped it), so no document tells whether that head applied: it is always held.
+  if(legacyStepHit(state,key,hit))return true;
+  if(!legacyHit(state,key))return false;
+  return !component||!actor;
 }
 // Such a hit waits on a stored GM note and applies in full once the GM undoes any applied part and acknowledges it (or discards it); released only by the recorded acknowledgment, never a missing note.
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(legacyStepHit(state,key,hit)&&stepDecision(state,key)===undefined){state.legacyStepDecision={key,held:earlierStepApplied(key,hit,actor)};await saveEncounter(state);}
   if(!legacyHeld(state,key,hit,actor))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
   // Generic: the encounter every client reads names no target.
   const text=`Pending hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
-  if(!open){state.legacyHold=key;noteForGM(state,id,text,key);await saveEncounter(state);}
+  // upgrade: the sheet labels its button as the release it is.
+  if(!open){state.legacyHold=key;noteForGM(state,id,text,key);state.reconcile.at(-1).upgrade=true;await saveEncounter(state);}
   throw Object.assign(new Error(`${actor.name}: ${text.replace(/^Pending hit/,"hit")}. Nothing was applied.`),{held:true,publicMessage:`${text}.`});
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).

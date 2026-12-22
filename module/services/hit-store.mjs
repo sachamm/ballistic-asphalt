@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The GM-only hit store: a flag on a hidden journal entry (default ownership none). That hides it from view; it is not a security boundary, since Foundry v14 sends every world document to every user. The encounter keeps only its id (hitStore); it holds the queue head's record alone, {hitId, actor, steps, inputs?, rolls?}, and writes go through a FIFO semaphore local to the resolving GM's client.
 import {readEncounter,mutateEncounter} from "./encounter-store.mjs";
-import {isText,plain,pendingHitKey,RECONCILE} from "./component-hits.mjs";
+import {isText,plain,pendingHitKey,RECONCILE,sameFacts} from "./component-hits.mjs";
 const ID="ballistic-asphalt",NONE=0;
 let lock;
 // Only the active GM, who resolves the queue, writes the store.
@@ -30,7 +30,8 @@ const malformed=()=>new Error("The hit store's record for this hit is malformed;
 
 // Makes and names the store when none is (or the named one is lost with no hit queued); true when it did. An advance runs it before any effect and rereads the encounter.
 export const ensureHitStore=()=>serial(async()=>{
-  try{if(store())return false;}catch(error){if(readEncounter().pending?.length)throw error;}
+  // A lost store is replaced when no queued hit has started (hitStarted names the head only once its first effect may land).
+  try{if(store())return false;}catch(error){const now=readEncounter();let head=null;try{head=now.pending?.length?pendingHitKey(now):null;}catch{throw error;}if(head&&now.hitStarted===head)throw error;}
   const encounterId=readEncounter().id;
   const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[ID]:{hitStore:true,hits:{}}}});
   if(!entry)throw new Error("The GM-only hit store could not be made (its creation was cancelled); nothing was applied.");
@@ -52,7 +53,8 @@ const headOf=state=>state.active&&state.pending?.length?pendingHitKey(state):nul
 function assertHead(key) {
   if(headOf(readEncounter())!==key)throw new Error("This hit is no longer the queue head; nothing was applied. Refresh and advance again.");
 }
-export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
+// hit: the queued hit itself, kept in the record so a retry of a hit since changed (amount, target, any damage field) stops.
+export const hitRecord=(key,actorUuid,steps=[],hit=null)=>serial(async()=>{
   assertHead(key);
   const entry=store();
   if(!entry)throw missing();
@@ -63,9 +65,10 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
     if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value)||(found.results!==undefined&&!plain(found.results)))throw malformed();
     // A missing original token would hide a saved marker, so the record is malformed (crew injuries and tire corners may be added later).
     if(steps.some(step=>!/^(injury|tireHazard)-/.test(step)&&!found.steps[step]))throw malformed();
+    if(!sameFacts(found.hit,hit))throw new Error(`Hit ${key} changed since its record was made (its amount, target or another damage field); nothing more was applied. ${RECONCILE}`);
     return structuredClone(found);
   }
-  const record={hitId:token(),actor:actorUuid,steps:Object.fromEntries(steps.map(step=>[step,token()]))};
+  const record={hitId:token(),actor:actorUuid,hit:structuredClone(hit),steps:Object.fromEntries(steps.map(step=>[step,token()]))};
   await write(entry,{[key]:record});
   return record;
 });
@@ -87,7 +90,7 @@ export const saveHitRecord=(key,record)=>serial(async()=>{
   const entry=store();
   if(!entry)throw missing();
   const found=entry.getFlag(ID,"hits")[key];
-  if(plain(found)&&(found.hitId!==record.hitId||((found.inputs!==undefined||found.rolls!==undefined)&&(JSON.stringify(found.inputs)!==JSON.stringify(record.inputs)||JSON.stringify(found.rolls)!==JSON.stringify(record.rolls)))))throw new Error("Another attempt already saved this hit's damage plan; nothing was applied. Advance again to apply it from that plan.");
+  if(plain(found)&&(found.hitId!==record.hitId||((found.inputs!==undefined||found.rolls!==undefined)&&(!sameFacts(found.inputs,record.inputs)||!sameFacts(found.rolls,record.rolls)))))throw new Error("Another attempt already saved this hit's damage plan; nothing was applied. Advance again to apply it from that plan.");
   await write(entry,{[key]:structuredClone(record)});
 });
 // Clears the store once its hits have left the queue, keeping the current head's record; a record left by a failed write names an unused key and goes with the next write.
