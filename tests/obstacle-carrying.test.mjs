@@ -2291,12 +2291,18 @@ test("a departed carrier's pending action saved during a put-down through a recr
 });
 
 test("a direct put-down through a recreated carrier clears the departed carrier's pending action and its matching mirror, keeping a newer mirror",async()=>{
-  for(const mirror of ["matching","newer","newer mirror only"]){
+  for(const mirror of ["matching","newer","newer mirror only","newer mirror before consuming","matching mirror after the start"]){
     const {p}=await carrying(),id=carriedEntry(p).id,copy=carrierCopy({carriedObstacle:{id,name:"Crate"}},p),set=game.settings.set;
     await pendingPutDown(id,copy);
     // A newer action of the recreated carrier, saved with its mirror during the consuming write.
     const newer={kind:"obstacleCarry",action:"pickUp",owner:copy.uuid,attempt:"newer",committed:true,encounter:"y",at:9},key=`operation:${copy.uuid}`;
     if(mirror==="newer")afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;await set(scope,name,{...carriedStore(),[key]:newer});copy.system.personalOperation={...newer};}});
+    // A different attempt's mirror already there when the put-down starts (as
+    // one saved while its token is found), with no GM record: kept. The
+    // consumed operation's own mirror arriving only during consumption: cleared.
+    const pending=copy.system.personalOperation;
+    if(mirror==="newer mirror before consuming")copy.system.personalOperation={...newer};
+    if(mirror==="matching mirror after the start"){copy.system.personalOperation={};afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;copy.system.personalOperation={...pending};}});}
     // Only the mirror changes to a different attempt, with no GM record of it: still kept.
     if(mirror==="newer mirror only")afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;copy.system.personalOperation={...newer};}});
     try{assert.match(await command("putDownObstacle",copy),/put down Crate/,mirror);}finally{game.settings.set=set;}
