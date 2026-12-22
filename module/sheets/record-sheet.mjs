@@ -2,7 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames } from "../services/gameplay.mjs";
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
@@ -47,6 +47,8 @@ import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {remoteMineFields} from "./remote-mine-fields.mjs";
+
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
@@ -316,6 +318,7 @@ function recordSheet(Base) {
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureTurret: function(event,target) {return this._command("configureTurret",{itemId:target.dataset.itemId,raised:target.closest("li").querySelector('[data-turret-initial]')?.checked});},
+        detonateMines: function() {return this._command("detonateMines",{fieldId:this._input("mineField"),person:this._input("firer")});},
         operateSearchlight: function(event,target) {return this._command("operateSearchlight",{itemId:target.dataset.itemId,mode:target.dataset.mode,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,modifier:this._input("modifier",true)});},
         deployTurret: function(event,target) {return this._command("deployTurret",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
         configureLink: function(event,target) {return this._command("configureLink",{itemId:target.dataset.itemId,aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,members:[...target.closest("li").querySelectorAll('[data-link-member]:checked')].map(input=>input.value)});},
@@ -332,7 +335,9 @@ function recordSheet(Base) {
           const rammerBox=this.element.querySelector('[data-input="collisionRammerConfirmed"]'),rammerConfirmed=Boolean(rammerBox?.checked);
           if(rammerBox)rammerBox.checked=false;
           this._controlValues?.set("collisionRammerConfirmed",false);
-          return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto",rammerConfirmed});},
+          // The cleared box changes the plan even if the command is refused.
+          this._refreshCollisionPreview();
+          return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
         ditchFall: function() {return this._command("ditchFall",{regionId:this._input("ditchRegion")});},
         obstacleCollision: function() {return this._command("obstacleCollision",{regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined});},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
@@ -749,7 +754,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -845,6 +850,24 @@ function recordSheet(Base) {
       const status=this.element.querySelector("[data-scene-target-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
       if(focused&&view.disabled)status?.focus();
+      this._refreshCollisionPreview();
+    }
+    // The vehicle collision control's target and selection, as the command reads them.
+    _collisionSelection() {
+      return {targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto"};
+    }
+    // The collision command's plan or refusal for the targeted counter, before any dice.
+    _refreshCollisionPreview() {
+      const node=this.element?.querySelector?.("[data-collision-preview]");if(!node)return;
+      let text;
+      try{const rammerConfirmed=Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked);text=collisionPreview(this.document,{tokenUuid:this._tokenUuid(),...this._collisionSelection(),rammerConfirmed}).text;}
+      catch(error){text=`The collision could not be previewed: ${error?.message??error}`;}
+      if(node.textContent!==text)node.textContent=text;
+    }
+    _bindCollisionPreview(options) {
+      const group=this.element?.querySelector?.("[data-collision-group]");if(!group)return;
+      group.addEventListener("change",()=>this._refreshCollisionPreview(),options);
+      this._refreshCollisionPreview();
     }
 
     _bindSceneTargets(options) {
@@ -876,6 +899,7 @@ function recordSheet(Base) {
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();
       this._refreshFixedObstacles();
+      this._refreshCollisionPreview();
     }
     // Keeps the fixed-obstacle and ditch-fall controls in step with the chosen
     // source counter and its scene's Regions without a full render.
@@ -1164,6 +1188,7 @@ function recordSheet(Base) {
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
       this._bindSceneSources({signal:early.signal});
+      this._bindCollisionPreview({signal:early.signal});
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
@@ -1182,6 +1207,7 @@ function recordSheet(Base) {
       this._projectActionControls(renderedActions);
       this._bindSceneTargets(listenerOptions);
       this._bindSceneSources(listenerOptions);
+      this._bindCollisionPreview(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindArmorPurchase(listenerOptions);
@@ -1413,7 +1439,7 @@ function recordSheet(Base) {
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
-        fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
+        collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
@@ -1445,6 +1471,7 @@ function recordSheet(Base) {
         linkCommandHelp:vehicle&&inspector?linkCommandHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:linkLabels}):{},
         automaticGroundProfiles:vehicle&&inspector?document.items.filter(item=>item.system.kind==="projectedSpikes"&&item.system.location!=="cargo").map(item=>({name:item.name,distance:item.system.automaticGroundRange,configured:item.system.automaticGroundRange>=0.25,automatic:item.system.automatic})):[],
         wheelguards:vehicle?document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,corner:item.system.guardCorner||"Unassigned",plastic:item.system.guardArmor?.max??0,metal:item.system.guardMetal?.max??0,remaining:`${item.system.guardArmor?.value??0} armor + ${item.system.guardMetal?.value??0} metal`,positions:[...new Set(wheelPositions(document.system.design,document.system.design.wheels))].map(value=>({value,label:value,selected:value===item.system.guardCorner}))})):[],
+        remoteMineFields:vehicle&&state.active?remoteMineFields(document,state):[],
         searchlights:vehicle?installedLights(document).map((item,index)=>({id:item.id,number:index+1,name:item.name,condition:`${item.system.durability.value} / ${item.system.durability.max} DP`,last:searchlightStatus(item.system.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`})})):[],
         weaponDeclaration:vehicle?weaponDeclaration(document.items.map(item=>({type:item.type,system:item.system}))):[],
         popupTurrets:vehicle?document.items.filter(item=>item.system.kind==="turret"&&item.system.popUp&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,raised:item.system.turretRaised,pending:Boolean(item.system.turretOperation?.encounter)})):[],

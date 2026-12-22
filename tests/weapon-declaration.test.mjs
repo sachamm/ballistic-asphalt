@@ -16,7 +16,7 @@ test("every catalogue vehicle weapon falls under its pp. 55-56 heading",()=>{
     rocket:["rocket","lightRocket","mediumRocket","miniRocket","rocketPod","microLauncher","launcher"],
     laser:["lightLaser","mediumLaser","laser","heavyLaser","infraredLightLaser","infraredMediumLaser","infraredLaser","infraredHeavyLaser"],
     flamethrower:["flame"],
-    droppedSolid:["mine","improvedMine","spikes"],
+    droppedSolid:["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes"],
     droppedLiquid:["oil","burningOil"],
     droppedGas:["paint","smoke"]
   };

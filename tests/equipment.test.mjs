@@ -131,7 +131,7 @@ test("equipment references survive cloning without sharing installed state",()=>
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
     assert.equal(installed.flags["ballistic-asphalt"].source.publication,"classic-2014");
-    assert([33,55,56,57,58,59].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert([32,33,55,56,57,58,59].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }
