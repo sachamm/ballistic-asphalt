@@ -60,9 +60,10 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
       ...(outcome.injury.protection ? {protection: outcome.injury.protection} : {})
     }));
   }
-  if (progress && outcome.attached !== Boolean(actor.system.sidecar?.attached) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar was ${outcome.attached ? "detached" : "attached"} after this hit struck it, so whether its damage hazard applies can no longer be told; nothing more was applied. ${RECONCILE}`);
   if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
+  // Read after those writes, right before the hazard's eligibility.
+  if (progress && outcome.attached !== Boolean(actor.system.sidecar?.attached) && stepDone(actor, progress, "hazard") === undefined) throw new Error(`${actor.name}: the sidecar was ${outcome.attached ? "detached" : "attached"} after this hit struck it, so whether its damage hazard applies can no longer be told; nothing more was applied. ${RECONCILE}`);
   const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
   // A queued hit's hazard goes through the shared rule (hazardOnce): one whose

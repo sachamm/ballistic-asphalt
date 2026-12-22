@@ -196,8 +196,9 @@ test("boundary: each save refused, cancelled or interrupted in turn leaves every
 test("an unlinked token's hit is written to the token's actor copy and retried there",async()=>{
   const p=driver("Driver"),base=vehicle("Base car",p);game.actors.push(p,base);
   await command("preset",base,{preset:"armoredSearchlight"});
+  // The synthetic copy shares the base actor's id, as an unlinked token's does, under its token's UUID.
   const copy=vehicle("Token car",p),placed=token(copy,0,0,0);
-  documents.delete(copy.uuid);copy.uuid=`${placed.uuid}.Actor.${copy.id}`;documents.set(copy.uuid,copy);
+  documents.delete(copy.uuid);copy.id=base.id;copy.uuid=`${placed.uuid}.Actor.${base.id}`;documents.set(copy.uuid,copy);
   await command("preset",copy,{preset:"armoredSearchlight"});
   const baseLamp=base.items.at(-1),lamp=copy.items.at(-1);
   await command("start");
@@ -1311,17 +1312,23 @@ test("a GM handoff during a phase end writes no stop note and leaves an upgrade 
 });
 // A retry checks the route the hit began on before routing by the current design.
 const trike=async(side="front")=>{const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);b.system.design={...b.system.design,body:"trikeMedium",wheels:3};b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];await command("start");queue({actorUuid:b.uuid,weapon:true,side,amount:3,travelHeading:0});return {b};};
-for(const [label,build,face,change] of [
+for(const [label,build,face,change,during] of [
+  ["trike reversed while its wheel route saves",()=>trike(),6,({b})=>{b.system.design.reversed=true;},true],
   ["trike reversed after its wheel route",()=>trike(),6,({b})=>{b.system.design.reversed=true;}],
   ["trike reversed after its rear body hit",()=>trike("rear"),1,({b})=>{b.system.design.reversed=true;}],
   ["trike rebuilt as a car after its wheel route",()=>trike(),6,({b})=>{b.system.design.body="midsize";}],
   ["cycle rebuilt as a car after its start",async()=>{const {b}=await setup();b.system.design.body="cycleMedium";b.system.design.wheels=2;queue(frontHit(b,3));return {b};},1,({b})=>{b.system.design.body="midsize";b.system.design.wheels=4;}]
-])test(`a ${label} stops for the GM on retry`,async()=>{
+])test(`a ${label} stops for the GM${during?"":" on retry"}`,async()=>{
   fixedDice(face);const run=await build();
-  const restore=fault(run.b,control);await stops(/socket lost/);restore();
-  const before=JSON.stringify([run.b.system.armor,run.b.system.tires]);change(run);
-  await stops(/the vehicle's design changed since this hit began; nothing more was applied/);
+  if(during){var before=JSON.stringify([run.b.system.armor,run.b.system.tires]);var restore=duringStoreWrite('"trikeWheel":{"roll"',()=>change(run));}
+  else{const undo=fault(run.b,control);await stops(/socket lost/);undo();before=JSON.stringify([run.b.system.armor,run.b.system.tires]);change(run);}
+  await stops(/the vehicle's design changed since this hit began; nothing more was applied/);restore?.();
   assert.equal(JSON.stringify([run.b.system.armor,run.b.system.tires]),before);
+});
+test("a sidecar detached during the handling refresh before its hazard stops instead of dropping the hazard",async()=>{
+  const {b}=await sidecarFixture();b.system.equipmentHandling=5;
+  const update=b.update.bind(b);b.update=async data=>{const result=await update(data);if("system.equipmentHandling" in data)Object.assign(b.system.sidecar,{attached:false,frame:true});return result;};
+  await stops(/the sidecar was detached after this hit struck it/);assert.equal(saved.pending.length,1);
 });
 test("a sidecar passenger who left after their injury applied: the retry goes on to the hazard without a second injury",async()=>{
   const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);

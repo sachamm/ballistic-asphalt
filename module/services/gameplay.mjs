@@ -1091,6 +1091,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
           route = {roll: total, wheel, corner: wheel ? check.tireCorner : null};
           if (progress) await keepResult(progress, "trikeWheel", route);
         }
+        // The design is read again after the roll and the route's save, before any damage.
+        if (progress && !(isTrikeBody(actor.system.design.body) && hitSide === (actor.system.design.reversed ? "rear" : "front"))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
         if (route.wheel) {
           const idx = actor.system.tires.findIndex(t => t.corner === route.corner);
           if (idx < 0) throw new Error(`${actor.name}: the ${route.corner} wheel this hit struck is gone; nothing more was applied. ${RECONCILE}`);

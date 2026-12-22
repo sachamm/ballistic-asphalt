@@ -2043,7 +2043,9 @@ applied, and the GM applies every effect of it by hand. A cycle hit is not
 yet split into steps: a queued one marks its start, and a retry after that
 stops for the GM. A retry checks the route the hit began on (cycle, trike
 roll, body) first, so a design changed meanwhile (body, reversal) stops for
-the GM. A queued sidecar injury applies only to the passenger still in the
+the GM; a trike's design is read again after its location roll and route save,
+before any damage. A sidecar's attachment is compared with the one its damage
+recorded after the dependents and handling refresh, right before its hazard. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
 to the hazard, and a passenger's protection change stops with the injury and
 hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike wheel hit must match its roll, and a route missing or
