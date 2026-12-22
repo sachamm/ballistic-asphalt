@@ -1449,3 +1449,12 @@ test("the acting and carrier counters are the ones chosen before a delayed save"
     }
   }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;foundry.utils.fromUuidSync=previous.resolve;}
 });
+
+test("a mixed link's fire buttons send their direction, and other fire buttons send none",()=>{
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{_input:()=>undefined});
+  const sent=[];sheet._command=(action,payload)=>sent.push(payload);
+  const target=raised=>({dataset:{itemId:"root",...(raised===undefined?{}:{raised})},closest:()=>({querySelector:()=>null})});
+  const prior=game.user;game.user={...prior,targets:{first:()=>undefined}};
+  try{for(const raised of ["true","false",undefined])BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},target(raised));}finally{game.user=prior;}
+  assert.deepEqual(sent.map(payload=>payload.raised),[true,false,undefined]);assert.equal("raised" in sent[2],false);
+});

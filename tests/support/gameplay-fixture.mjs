@@ -81,6 +81,20 @@ export async function retractableGuards(actor,{raised=true}={}) {
   await command("configureGuardPair",actor,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised});
   return {guards,actuator};
 }
+// A gunner's car whose link joins its weapons, dropper and mechanisms, facing a target car.
+export async function mixedLinkCar(name,{guns=1,turret=false,turretRaised=false,guardsRaised=true,oil=false,projector=false}={}) {
+  const p=driver(`${name} gunner`),a=vehicle(`${name} car`,p),q=driver(`${name} target pilot`),b=vehicle(`${name} target`,q);
+  p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
+  const {guards,actuator}=await retractableGuards(a,{raised:guardsRaised});
+  let popup=null;if(turret){await command("preset",a,{preset:"popup1"});popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:turretRaised});}
+  const weapons=[];for(let i=0;i<guns;i++){await gun(a);weapons.push(a.items.at(-1));}
+  if(projector){await command("preset",a,{preset:"spikeProjector"});weapons.push(a.items.at(-1));}
+  let dropper=null;if(oil){await command("preset",a,{preset:"oil"});dropper=a.items.at(-1);}
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),...(dropper?[dropper.id]:[]),actuator.id,...(popup?[popup.id]:[])]});
+  await command("build",a);
+  const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
+  return {a,p,b,link,weapon:weapons[0],weapons,dropper,actuator,popup,guards,source,target};
+}
 export async function boardingFixture({harness=true}={}) {
   const p=driver("Boarding crew"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
   const car=token(a,400,400,0),foot=token(p,375,425,0);canvas.scene=scene;
@@ -96,6 +110,9 @@ export function roadDrawing(data) {
   scene.drawings.push(drawing);return drawing;
 }
 
+const lookupHooks=new Map();
+// Runs `hook` (awaited) once, the next time the command path looks up `uuid`.
+export function beforeLookup(uuid,hook){lookupHooks.set(uuid,hook);}
 // A journal entry as GM-only storage reads it: flags, and ownership by level.
 export class JournalDocument {
   constructor(data){Object.assign(this,structuredClone(data));this.id=`j${++sequence}`;this.flags??={};}
@@ -123,7 +140,9 @@ export function resetGameplay(){
     for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);
   };
   globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
-  globalThis.fromUuid=async uuid=>documents.get(uuid);
+  lookupHooks.clear();
+  // A test can run one async step before a document is next looked up (beforeLookup).
+  globalThis.fromUuid=async uuid=>{const hook=lookupHooks.get(uuid);if(hook){lookupHooks.delete(uuid);await hook();}return documents.get(uuid);};
   hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
   globalThis.ui={notifications:{error:()=>{}}};
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(3,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};

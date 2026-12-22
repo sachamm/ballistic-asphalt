@@ -108,6 +108,14 @@ test("mines dropped in water are placed hidden; a port roll of 1 or 2 damages th
   assert.equal(weapon.system.durability.value,Math.max(0,durability-3));
 });
 
+test("a drop whose ammunition saves but whose port damage a hook strips is reported with its field",async()=>{
+  const {a,weapon,drop}=await dropper("mine");water("Creek",1,AT_DROPPER);dice(2,6);
+  const original=a.update.bind(a);a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.map(({system:{durability,...system},...item})=>({...item,system}))}:patch,...rest);
+  let message;try{await drop().catch(error=>{message=error.message;});}finally{a.update=original;}
+  const port=weapon.system.durability.value,left=Math.max(0,port-3);
+  assert.match(message,new RegExp(`saved in part; nothing was queued\\. ${weapon.name} \\(${weapon.id}\\) fired; place the mines field at \\([\\d.-]+, [\\d.-]+\\), hidden by hand; repair ${weapon.name} \\(${weapon.id}\\) system\\.durability\\.value: was ${port}, planned ${left}, now ${port}; set it to ${left}\\.$`));
+});
+
 test("a flooded port's 1d-3 never repairs the weapon, and smoke from water is placed visibly",async()=>{
   const {weapon,drop}=await dropper("smoke");
   water("Creek",1,AT_DROPPER);

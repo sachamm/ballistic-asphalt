@@ -169,3 +169,14 @@ test("the vehicle sheet routes its equipment rows through concealment and explai
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{#if weaponsConcealed\}\}<p data-weapons-concealed>Only this vehicle's owner and the GM see its exact weapons\./);
 });
+
+// A deployment-only link keeps its mechanism list; a mixed link's is cleared with its weapons.
+test("an outside viewer sees a deployment-only link's mechanisms, but not a mixed link's",()=>{
+  const items=[weapon("gun","gun","Machine gun"),component("act","guardActuator","Shroud actuators"),component("act2","guardActuator","Rear actuators"),
+    component("deploy","weaponLink","Deployment link",{linkMembers:["act2"]}),component("mixed","weaponLink","Mixed link",{linkMembers:["gun","act"]})];
+  const rows=rowsFor(items).map(entry=>entry.id==="deploy"?{...entry,deploymentLink:true,mixedLink:false,deploymentMembers:[{label:"Rear actuators",state:"raised"}]}:entry.id==="mixed"?{...entry,mixedLink:true,deploymentMembers:[{label:"Shroud actuators",state:"raised"}]}:entry);
+  const concealed=concealEquipmentRows(rows,items),deploy=concealed.find(entry=>entry.id==="deploy"),mixed=concealed.find(entry=>entry.id==="mixed");
+  assert.deepEqual([deploy.deploymentLink,deploy.mixedLink,deploy.deploymentMembers],[true,false,[{label:"Rear actuators",state:"raised"}]]);
+  assert.deepEqual([mixed.mixedLink,mixed.deploymentMembers],[false,[]]);
+  assert(!visibleText(concealed).includes("Machine gun"));
+});

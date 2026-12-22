@@ -157,6 +157,14 @@
 </fieldset>{{/if}}
 {{#if linkIssue}}<p class="ba-link-issue">{{linkIssue}}</p>{{/if}}
 {{#each linkAimNotes}}<p class="ba-link-issue">{{this}}</p>{{/each}}
+{{#if mixedLink}}<div class="ba-linked-deployment">
+<div id="{{deploymentHelpId}}" data-mixed-link-help>
+<p>One selected crew firing action fires the linked weapons and starts all listed mechanisms together. Raising or lowering takes one second (five phases); each mechanism keeps its current position while waiting, so this volley fires as they stand now.</p>
+<ul>{{#each deploymentMembers}}<li>{{label}} · {{position}}{{#if pending}} · moving{{/if}}</li>{{/each}}</ul>
+{{#unless canFireRaise}}<p>Fire and raise unavailable: {{fireRaiseIssue}}</p>{{/unless}}{{#unless canFireLower}}<p>Fire and lower unavailable: {{fireLowerIssue}}</p>{{/unless}}
+</div>
+{{#if ../active}}{{#with (lookup ../linkCommandHelp id) as |help|}}{{#if help.fireRaiseUnavailable}}<p id="{{help.fireRaiseHelpId}}" class="ba-action-unavailable" data-link-fire-raise-unavailable>Fire link and raise mechanisms unavailable now: {{help.fireRaiseUnavailable}}</p>{{/if}}{{#if help.fireLowerUnavailable}}<p id="{{help.fireLowerHelpId}}" class="ba-action-unavailable" data-link-fire-lower-unavailable>Fire link and lower mechanisms unavailable now: {{help.fireLowerUnavailable}}</p>{{/if}}{{/with}}<button type="button" data-action="fire" data-item-id="{{id}}" data-raised="true" aria-label="Fire link and raise mechanisms: {{linkActionLabel}}" aria-describedby="{{deploymentHelpId}}{{#with (lookup ../linkCommandHelp id) as |help|}}{{#if help.fireRaiseUnavailable}} {{help.fireRaiseHelpId}}{{/if}}{{/with}}" {{#unless canFireRaise}}disabled{{/unless}}>Fire link and raise mechanisms</button><button type="button" data-action="fire" data-item-id="{{id}}" data-raised="false" aria-label="Fire link and lower mechanisms: {{linkActionLabel}}" aria-describedby="{{deploymentHelpId}}{{#with (lookup ../linkCommandHelp id) as |help|}}{{#if help.fireLowerUnavailable}} {{help.fireLowerHelpId}}{{/if}}{{/with}}" {{#unless canFireLower}}disabled{{/unless}}>Fire link and lower mechanisms</button>{{/if}}
+</div>{{/if}}
 {{#if deploymentLink}}<div class="ba-linked-deployment">
 <div id="{{deploymentHelpId}}" data-deployment-link-help>
 <p>One selected crew firing action starts all listed mechanisms together. Raising or lowering takes one second (five phases). Each keeps its current position while waiting and completes separately; an unavailable member may cancel its own movement.</p>

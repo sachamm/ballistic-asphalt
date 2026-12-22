@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {DROPPED_KINDS,LINK_KINDS,linkedWeapons,weaponType} from "./equipment.mjs";
-import {MIXED_LINK_MESSAGE,inspectEquipmentLink} from "./linked-deployments.mjs";
+import {inspectEquipmentLink} from "./linked-deployments.mjs";
 
 const identity=item=>item.id??item._id;
 
@@ -11,29 +11,32 @@ const identity=item=>item.id??item._id;
 // (pp. 33, 58), and a trike may still aim side and front weapons into its
 // common front arc (p. 54). Damage and ammunition are encounter state and are
 // left to the fire-time checks.
+// A mixed link (p. 57) is checked the same way for its weapons; its
+// mechanisms are planned when it is fired.
 export function linkDesignReport(items,linkId,{trike=false}={}) {
   let group;
-  try{group=inspectEquipmentLink(items,linkId,{validateWeapons:false,allowMixed:true});}
+  try{group=inspectEquipmentLink(items,linkId,{validateWeapons:false});}
   catch(error){return {mode:"invalid",usable:false,issue:error.message,aimOptions:[]};}
-  if(group.mode==="mixed")return {mode:"mixed",usable:false,issue:MIXED_LINK_MESSAGE,aimOptions:[],weaponIds:group.weapons.map(identity),mechanismIds:group.mechanisms.map(identity)};
   if(group.mode==="deployment")return {mode:"deployment",usable:true,issue:"",aimOptions:[],mechanisms:group.mechanisms};
+  const mixed=group.mode==="mixed";
   const byType=new Map();
   for(const weapon of group.weapons)if(!DROPPED_KINDS.includes(weapon.system.kind))byType.set(weaponType(weapon.system),[...(byType.get(weaponType(weapon.system))??[]),weapon]);
   const choices=byType.size?[...byType.values()]:[[]];
   const aimOptions=choices.map(weapons=>{
     const weaponId=weapons.length?identity(weapons[0]):"",typeWeaponIds=weapons.map(identity);
-    try{const result=linkedWeapons(items,linkId,{trike,aimedWeaponId:weaponId||undefined});return {weaponId,typeWeaponIds,valid:true,issue:"",trikeFront:result.trikeFront};}
+    try{const result=linkedWeapons(items,linkId,{trike,aimedWeaponId:weaponId||undefined,withMechanisms:mixed});return {weaponId,typeWeaponIds,valid:true,issue:"",trikeFront:result.trikeFront};}
     catch(error){return {weaponId,typeWeaponIds,valid:false,issue:error.message,trikeFront:false};}
   });
   const usable=aimOptions.some(option=>option.valid);
-  return {mode:"weapons",usable,issue:usable?"":aimOptions[0].issue,aimOptions};
+  return {mode:group.mode,usable,issue:usable?"":aimOptions[0].issue,aimOptions,...(mixed?{weaponIds:group.weapons.map(identity),mechanismIds:group.mechanisms.map(identity),mechanisms:group.mechanisms}:{})};
 }
 
 // True only for a well-formed graph that mixes weapons and mechanisms; other
 // malformed graphs keep the caller's existing, more specific refusal.
+// Structural errors are left to the weapon checks; a mechanism-specific refusal is kept.
 export function isMixedLink(items,linkId) {
-  try{return inspectEquipmentLink(items,linkId,{validateWeapons:false,allowMixed:true}).mode==="mixed";}
-  catch{return false;}
+  try{return inspectEquipmentLink(items,linkId,{validateWeapons:false}).mode==="mixed";}
+  catch(error){if(error?.linkClassification)throw error;return false;}
 }
 
 // Links that contain linkId through any chain of saved memberships.
@@ -65,7 +68,7 @@ export function linkActivatesAsSaved(items,linkId,{trike=false}={}) {
 export function defaultLinkAim(items,linkId,{trike=false}={}) {
   const saved=items.find(item=>identity(item)===linkId)?.system.linkAimedWeapon;
   const report=linkDesignReport(items,linkId,{trike});
-  if(report.mode!=="weapons"||!report.usable)return undefined;
+  if(!["weapons","mixed"].includes(report.mode)||!report.usable)return undefined;
   const valid=report.aimOptions.filter(option=>option.valid);
   if(typeof saved==="string"&&saved&&valid.some(option=>option.typeWeaponIds.includes(saved)))return saved;
   return valid[0].weaponId;
