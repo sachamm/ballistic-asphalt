@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {carryingObstacle,obstacleHandlingRefusal,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {NO_OBSTACLE_IN_REACH,OFF_ENCOUNTER_SCENE} from "../services/obstacle-carrying.mjs";
+import {NO_OBSTACLE_IN_REACH,OFF_ENCOUNTER_SCENE,RESUME_ON_OTHER_SCENE} from "../services/obstacle-carrying.mjs";
 
 // The service's own refusals, in its order, for the sheet's obstacle controls.
 // The token check matches the dispatcher's token lookup.
@@ -48,11 +48,12 @@ export function obstacleCarryContext({sheetId,person:document,state,choices,entr
   return withCancel(carryContext({sheetId,person,state,choices,entry,placed,gm,corrections:fixes,offScene}));
 }
 // A choice resumes the pick-up only on the source Region's own scene: another
-// scene may hold a Region with the same id.
+// scene may hold a Region with the same id. From another scene the sheet
+// gives the command's own refusal, naming where to finish it.
 function resumeContext({sheetId,person,state,choices,resume,sceneId,offScene}) {
   const participant=Boolean(state?.active&&state.participants?.includes(person.uuid));
   return {obstacleCarry:{carrying:"",weaponRefusal:CARRYING_WEAPON_REFUSAL,choices:labelled([{...resume,sceneId:resume.scene??""}]),resuming:true,resumeName:resume.name,
-    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(offScene?OFF_ENCOUNTER_SCENE:choices===null?NO_OBSTACLE_TOKEN:choices.some(choice=>choice.id===resume.id)&&(sceneId===undefined||resume.scene===undefined||sceneId===resume.scene)?"":RESUME_UNAVAILABLE),
+    pickUpUnavailable:obstacleHandlingRefusal({system:{...person.system,carriedObstacle:{}},state,participant,action:"pickUp"})??(offScene?OFF_ENCOUNTER_SCENE:choices===null?NO_OBSTACLE_TOKEN:sceneId!==undefined&&resume.scene!==undefined&&sceneId!==resume.scene?RESUME_ON_OTHER_SCENE:choices.some(choice=>choice.id===resume.id)&&(sceneId===undefined||resume.scene===undefined||sceneId===resume.scene)?"":RESUME_UNAVAILABLE),
     pickUpHelpId:`${sheetId}-obstacle-pick-up-unavailable`,putDownUnavailable:"",putDownHelpId:`${sheetId}-obstacle-put-down-unavailable`,release:false}};
 }
 function carryContext({sheetId,person,state,choices,entry,placed,gm,corrections=[],offScene}) {

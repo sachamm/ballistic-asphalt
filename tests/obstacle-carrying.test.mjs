@@ -10,7 +10,7 @@ import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
 import {obstacleCarryContext,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices,execute,registerGameplay,encounter,phaseKey} from "../module/services/gameplay.mjs";
-import {NO_OBSTACLE_IN_REACH,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
+import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 // Distinct ids, as Foundry gives: record ids and saved put-down destinations.
@@ -2451,9 +2451,10 @@ test("a carrier restored after deletion refreshes the GM's sheets, and a resume 
   assert.deepEqual(fire("createToken",{actor:{uuid:"Actor.d99"}}),["Bystander","Carrier"]);
   const user=game.user;game.user={...user,isGM:false};
   try{assert.deepEqual(fire("createActor",{uuid:"Actor.d99"}),[]);}finally{game.user=user;}
-  // A Region with the source's id on another scene doesn't resume the pick-up.
+  // A Region with the source's id on another scene doesn't resume the pick-up;
+  // the sheet gives the command's refusal, naming where to finish it.
   const view=sceneId=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:[{id:"r1",name:"Crate"}],entry:{id:"x",name:"Crate"},resume:{id:"r1",name:"Crate",scene:"old"},sceneId}).obstacleCarry.pickUpUnavailable;
-  assert.equal(view("copy"),RESUME_UNAVAILABLE);
+  assert.equal(view("copy"),RESUME_ON_OTHER_SCENE);
   assert.equal(view("old"),"");
 });
 
@@ -2477,6 +2478,21 @@ test("a Region behavior change refreshes only for an obstacle or a stored copy's
   assert.deepEqual(fire("deleteToken",{uuid:"Scene.scene.Token.t5",actor:{uuid:"Actor.unrelated"}}),[]);
   assert.deepEqual(fire("deleteScene",{id:"elsewhere"}),[]);
   assert.deepEqual(fire("deleteActor",{uuid:"Actor.d99"}),["Bystander","Carrier"]);
+});
+
+test("deleting a scene refreshes a character whose record names a copy placed there, and an unrelated Region edit scans no character",async()=>{
+  const {p}=walker(),q=driver("Bystander");game.actors.push(q);
+  const {fire}=sheetRefresh(p,q);
+  // No stored copy is left; the record names the copy its placed Region recovers.
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{});q.system.carriedObstacle={id:"z",name:"Crate"};
+  const placed={toObject:()=>({flags:{"ballistic-asphalt":{placedFrom:"z",terrain:{kind:"obstacle"}}}})};
+  assert.deepEqual(fire("deleteScene",{id:"gone",regions:[placed]}),["Bystander"]);
+  assert.deepEqual(fire("deleteScene",{id:"gone",regions:[]}),[]);
+  // Other terrain edited outside this system's flags reads no character.
+  const road=region("Road",{kind:"debris"});road.parent=scene;let scans=0;
+  const iterate=game.actors[Symbol.iterator];game.actors[Symbol.iterator]=function(){scans++;return iterate.call(this);};
+  try{assert.deepEqual(fire("updateRegion",road,{name:"Lane"}),[]);}finally{delete game.actors[Symbol.iterator];}
+  assert.equal(scans,0);
 });
 
 test("a failed adoption says it was undone only when every field its rollback restores reads back as before",async()=>{

@@ -352,7 +352,8 @@ export function registerGameplay() {
     // through this placed Region, on whichever scene it is. A flag edit may
     // have removed or replaced an earlier marker, which is no longer known:
     // then every character naming a copy no longer stored is refreshed too.
-    const mirrored=everyone().filter(actor=>{const id=actor?.system?.carriedObstacle?.id;return Boolean(id)&&(id===marker||flagged&&!store.some(entry=>entry?.id===id));});
+    // The scan of every character runs only when a marker or flag edit asks for it.
+    const mirrored=marker||flagged?everyone().filter(actor=>{const id=actor?.system?.carriedObstacle?.id;return Boolean(id)&&(id===marker||flagged&&!store.some(entry=>entry?.id===id));}):[];
     if(flags?.terrain?.kind!=="obstacle"&&!flagged&&!records.length&&!mirrored.length)return;
     refreshObstacleSheets([...(region?.parent?.tokens?.contents??[]).map(token=>token.actor),...affected(records),...mirrored]);
   };
@@ -380,7 +381,11 @@ export function registerGameplay() {
     const records=Object.values(game.settings.get(ID,CARRIED_OBSTACLES)??{}).filter(Boolean);
     const gone=game.user?.isGM?records.filter(entry=>entry.carrier&&took(entry.carrier)&&!actorOf(entry.carrier)):[];
     const onScene=scene?records.filter(record=>record.from?.scene===scene.id||record.placing?.scene===scene.id||record.scene===scene.id):[];
-    refreshObstacleSheets(affected([...new Set([...gone,...onScene])]));
+    // Characters whose record names a copy placed on the deleted scene lose the
+    // recovery its placed Region offered, even when no stored copy is left.
+    const markers=new Set((scene?.regions?.contents??scene?.regions??[]).map(region=>region?.toObject?.(true)?.flags?.[ID]?.placedFrom).filter(Boolean));
+    const placedHere=markers.size?everyone().filter(actor=>markers.has(actor?.system?.carriedObstacle?.id)):[];
+    refreshObstacleSheets([...affected([...new Set([...gone,...onScene])]),...placedHere]);
   };
   Hooks.on("deleteActor",actor=>carrierLeft(uuid=>uuid===actor?.uuid));
   Hooks.on("deleteToken",token=>carrierLeft(uuid=>uuid===token?.actor?.uuid||Boolean(token?.uuid)&&uuid.startsWith(`${token.uuid}.`)));

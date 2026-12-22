@@ -24,6 +24,8 @@ const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===enco
 // During an encounter, obstacles are handled only through a counter on its
 // scene; the command and the sheet's availability both use this.
 export const offEncounterScene=(token,state)=>Boolean(state?.active)&&!onEncounterScene(token);
+// Shared with the sheet, so it explains the refusal the command gives.
+export const RESUME_ON_OTHER_SCENE="This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.";
 export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
 // Every replacement carries its own copy, so an update hook that edits the
 // request in place can't change what the write is checked against.
@@ -1073,7 +1075,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   // A choice made from the sheet names its scene: a stale one, sent after the
   // counter changed scene, is refused rather than meeting a same-id Region.
   // An interrupted pick-up on another scene is named first: choosing again can't fix it.
-  if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error("This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.");
+  if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error(RESUME_ON_OTHER_SCENE);
   if(kind==="pickUp"&&typeof payload.sceneId==="string"&&payload.sceneId!==token.parent.id)throw new Error("This obstacle was chosen on another scene; choose it again from this character's sheet.");
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
