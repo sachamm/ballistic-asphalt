@@ -2058,6 +2058,14 @@ document they can already write (their own vehicle or character), whose
 values they could edit directly anyway; marking or damaging a document they
 do not own needs write access they lack.
 
+Upgrade: in an encounter started before hit records (no `hitRecords` mark),
+the queue head at the first phase end may have been left part-applied with no
+record to tell, so it stops for the GM (conservatively, even if it was never
+started). The GM undoes any part already applied and acknowledges that hit's
+own stop note (acknowledging every note at once releases nothing), and the hit
+then applies in full; or discards it. Once it leaves the queue, or if the queue
+was empty, the encounter takes the mark and every later hit is recorded.
+
 Any error that stops a queued hit leaves one note for it, replaced on each stop; a participant that
 cannot be read leaves one only when it is the hit's own target (any other
 fails the advance without a note, since discarding the hit would not fix it),
@@ -2066,7 +2074,7 @@ encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
 store (until the hit settles), shown on the GM's record sheet and in the
 GM's own error notice; the public command message says only that the hit
-stopped. A gone target whose hit has a record stops for the GM. A
+stopped. A gone target whose hit has a record, or was started, stops for the GM. A
 stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
 Every phase-advance report repeats the open notes until the GM acknowledges

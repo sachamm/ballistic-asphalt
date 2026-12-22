@@ -1268,6 +1268,7 @@ async function discardPendingHit(user,payload={}) {
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift();
   if(state.hitStarted===payload.key)state.hitStarted=null;
+  if(state.hitRecords!==true)settleUpgrade(state);
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitNotes(state,payload.key);
   // A store that is gone or no longer GM-only is replaced by the next hit's.
@@ -1278,6 +1279,8 @@ async function discardPendingHit(user,payload={}) {
   await clearHitRecords().catch(()=>{});
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
+// The upgrade head has left the queue: every later hit is recorded.
+function settleUpgrade(state){state.hitRecords=true;delete state.upgradeRelease;}
 // The GM confirms a note was reconciled: removes it (by id), or every note
 // when no id is given. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
@@ -1285,6 +1288,10 @@ async function acknowledgeReconciliation(user,payload={}) {
   const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
   if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
   state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
+  // Acknowledging the upgrade head's own stop note (not every note at once)
+  // releases its hold.
+  let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
+  if(state.active&&state.hitRecords!==true&&head&&payload.id===`stop:${head}`)state.upgradeRelease=head;
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1305,7 +1312,7 @@ const stopNote=async(key,name,error)=>{
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
     if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
-    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is in the command report${stored?" and the GM-only hit store":" only (the GM-only hit store is missing or could not be made, so it could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
 // The steps a queued hit on this target can take, each given its token when
@@ -1328,6 +1335,12 @@ async function advancePhase(user,payload) {
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
   const generated=JSON.stringify(state);
+  // An encounter from before hit records (no hitRecords mark) may have left
+  // its queue head part-applied, with no record to tell: that head is held
+  // for the GM (upgradeHead). With no head, nothing can be, and hits queued
+  // from here on are recorded (the mark saves with the phase end).
+  const upgradeHead=state.hitRecords===true||!state.pending.length?null:pendingHitKey(state);
+  if(state.hitRecords!==true&&!upgradeHead)state.hitRecords=true;
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   // What those resolved (a grenade's landing and detonation, the hits they
@@ -1352,8 +1365,11 @@ async function advancePhase(user,payload) {
       const now=encounter();
       if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw new Error("The encounter changed while this phase end was resolved; refresh before advancing.");
       target=await fromUuid(hit.actorUuid);
-      // A gone target with a record or a hold waits for the GM.
-      if(!target&&hasHitRecord(key))throw new Error(`its target is gone while the hit is recorded; check what it may have applied, then discard the hit.`);
+      // The upgrade head waits until the GM acknowledges its own stop note
+      // (having undone any part already applied); it then applies in full.
+      if(key===upgradeHead&&state.upgradeRelease!==key)throw new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`);
+      // A gone target with a record, or a started mark, waits for the GM.
+      if(!target&&(state.hitStarted===key||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded; check what it may have applied, then discard the hit.`);
       if(target){
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
       // The non-secret started mark (the key alone), saved once the record
@@ -1381,6 +1397,7 @@ async function advancePhase(user,payload) {
     // cleared after the queue (or replaced by the next hit's).
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
     if(state.hitStarted===key)state.hitStarted=null;
+    if(key===upgradeHead)settleUpgrade(state);
     settleHitNotes(state,key);
     try{await saveEncounter(state);}
     catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}

@@ -503,5 +503,56 @@ test("a stop whose reason the hit store cannot hold says where the reason is ins
   assert.match(error.message,/could not be made/);
   assert.match(error.publicMessage,/in the GM's error notice; the hit store could not hold it/);
   const note=saved.reconcile.find(entry=>entry?.id===`stop:${saved.id}:0`);
-  assert.match(note.text,/the reason is in the command report only \(the GM-only hit store is missing or could not be made/);
+  assert.match(note.text,/the reason is only in the GM's error notification \(the GM-only hit store is missing or could not keep it\)/);
+});
+
+// An encounter from before hit records (no hitRecords mark): its queue head
+// may be part-applied with no record to tell, so it waits for the GM.
+const ack=id=>execute({action:"acknowledgeReconciliation",payload:{id}},gm);
+test("a part-applied armor hit queued before the upgrade is held until the GM acknowledges its note, then applies once",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
+  b.system.armor.front.value=17;// the earlier version's armor write saved, then its control check failed
+  await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);
+  assert.equal(b.system.armor.front.value,17,"nothing applied while held");assert.equal(saved.pending.length,1);
+  assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`),"the GM gets the stop note");
+  assert.ok(!JSON.stringify(saved.reconcile).includes("Target car"),"the shared note names no target");
+  // Acknowledging every note at once releases nothing.
+  await ack(undefined);
+  await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.armor.front.value,17);
+  b.system.armor.front.value=20;// the GM undid the part already applied
+  await ack(`stop:${key}`);assert.equal(saved.upgradeRelease,key,"the acknowledgment is kept");
+  await command("next");
+  assert.equal(b.system.armor.front.value,17,"applied in full, once");assert.equal(saved.pending.length,0);
+  assert.equal(saved.hitRecords,true,"later hits are recorded");assert.equal(saved.upgradeRelease,undefined);
+});
+test("a part-applied turret hit queued before the upgrade is held, whatever its old marker says, and the GM can discard it",async()=>{
+  const {b,weapon}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;const key=`${saved.id}:0`;
+  b.system.armor.top.value=17;b.flags??={};b.flags[FLAG]={...b.flags[FLAG],componentHit:{key,part:"armor"}};
+  await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);
+  assert.equal(b.system.armor.top.value,17);assert.equal(weapon.system.durability.value,3);
+  await discard(key);
+  assert.equal(saved.pending.length,0);assert.equal(b.system.armor.top.value,17,"what was applied stays");assert.equal(saved.hitRecords,true);
+  queue(turretHit(b));await command("next");
+  assert.equal(b.system.armor.top.value,14,"a hit queued after the discard applies normally");
+});
+test("an acknowledgment given before the advance is honoured, and an upgraded encounter with no queued hit holds nothing",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
+  await assert.rejects(command("next"),/queued before an upgrade/);await ack(`stop:${key}`);
+  resetGameplay();
+  // The same acknowledgment kept in the encounter, read by a fresh session.
+  const run=await setup();queue(frontHit(run.b,3));delete saved.hitRecords;saved.upgradeRelease=`${saved.id}:0`;
+  await command("next");assert.equal(run.b.system.armor.front.value,17);
+  resetGameplay();const empty=await setup();delete saved.hitRecords;
+  await command("next");assert.equal(saved.hitRecords,true,"no head could be part-applied");
+  queue(frontHit(empty.b,3));await command("next");assert.equal(empty.b.system.armor.front.value,17);
+});
+test("a started hit whose record and target are both gone stops for the GM instead of leaving the queue",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  store().flags[FLAG].hits={};
+  game.actors.splice(game.actors.indexOf(b),1);globalThis.fromUuid=async()=>null;
+  await assert.rejects(command("next"),/its target is gone while the hit is recorded/);
+  assert.equal(saved.pending.length,1);assert.equal(saved.hitStarted,`${saved.id}:0`);
+  await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
