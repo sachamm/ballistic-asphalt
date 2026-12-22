@@ -216,6 +216,32 @@ test("a crew firing action that saves before its write rejects counts as recorde
  assert.equal(f.p.system.lastFired,`${saved.id}:${saved.turn}`);
 });
 
+test("a mixed link's weapon disabled while the first shot's dice are rolled spends nothing",async()=>{
+ const f=await setup({guns:2}),ammo=f.weapons.map(w=>w.system.ammunition.value);
+ // Dice are only rolled after the mechanisms have saved.
+ const evaluate=Roll.prototype.evaluate;let changed=false;
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;f.weapon.system.durability.value=0;}return evaluate.call(this);};
+ try{await assert.rejects(fire(f),/changed while the action was prepared.*The 1 linked mechanism started lowering before this and keep moving; this firing action is used\./s);}finally{Roll.prototype.evaluate=evaluate;}
+ assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);
+ assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("a mixed volley that fails between a shot's weapon and power writes reports what saved",async()=>{
+ const f=await setup();Object.assign(f.weapon.system,{kind:"laser",energyCost:2});
+ const power=f.a.system.power.value,original=f.a.update.bind(f.a);
+ f.a.update=async patch=>{if(Object.hasOwn(patch,"system.power.value"))throw new Error("disconnected");return original(patch);};
+ try{await assert.rejects(fire(f),/^Error: disconnected\. Partly saved for Test gun: its weapon record changed; the vehicle's power did not\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{f.a.update=original;}
+ assert.equal(f.weapon.system.lastFired,`${saved.id}:1`);assert.equal(f.a.system.power.value,power);
+});
+
+test("when only some of a deployment link's mechanisms save, they keep moving and the action is used",async()=>{
+ const f=await setup({guns:0,turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(type,updates)=>original(type,updates.slice(0,1));
+ try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. .+ started raising and keep moving, so this firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+ assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};

@@ -3216,6 +3216,11 @@ are covered under "Design-time link validation". The
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
+When only some of a link's mechanisms save, the error names the ones that
+started. Because they keep moving, the crew member's firing action is then
+recorded (and read back), so it can't be used again this turn. This is an
+application choice; the failure is still reported, with no rollback.
+
 ## Design-time link validation
 
 Classic (2014), pp. 33, 54, 57 and 58 (original PDF in the external library).
@@ -3270,6 +3275,10 @@ mechanisms"), using the crew member's one firing action for the turn:
 - The mechanisms then start in one batch, confirmed by reading it back. If any
   of them doesn't save, nothing is fired, and the message names the ones that
   did start.
+- After the mechanisms save, the first shot is checked against the same record
+  with their new operations, after its dice and right before its first write.
+  If a shot fails between its weapon and power writes, the message says which
+  of the two changed.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing

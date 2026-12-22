@@ -30,7 +30,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
-import {prepareLinkedDeployment,startLinkedDeployment,startLinkedMechanisms,recordCrewAction} from "./linked-deployments.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment,startMechanismsAsAction,crewActionNote} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
@@ -1523,7 +1523,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     await refreshHandlingEquipment(actor);
     const plan=prepare();
     if(signature(plan)!==expectedInputs||references.some(item=>actor.items.get(item.id)!==item))throw new Error("Linked mechanism inputs changed while preparing this action; refresh and try again.");
-    return startLinkedDeployment(actor,plan,person,state);
+    return startLinkedDeployment(actor,plan,person,state,payload.raised);
   }
   if(action==="adjustServiceFunds")return adjustServiceFunds(actor,payload,state,user);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
@@ -1693,20 +1693,21 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // either reading must also read as it did when first prepared, whichever
     // kind of link it has become; an ordinary volley instead adopts changes
     // made before its final preparation, which rebuilds its plan.
-    // The comparison is repeated after the last await before the first write:
-    // here for a mixed link's mechanism batch, and at the first shot's write
-    // for every other volley.
-    const unchanged=()=>{if(!sameValue(volleySnapshot(actor,payload),snapshot))throw new Error("This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again.");};
+    // The comparison is repeated after the last await before each first write:
+    // here for a mixed link's mechanism batch, and at the first shot's write,
+    // where a mixed link's reading includes its saved mechanism operations.
+    // Once a mixed link's mechanisms save, the expected reading includes them.
+    let expected=snapshot;
+    const unchanged=()=>{if(!sameValue(volleySnapshot(actor,payload),expected))throw new Error("This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again.");};
     const mixedReading=[snapshot.mode,earlyVolley.snapshot.mode].includes("mixed");
     if(mixedReading&&!sameValue(snapshot,earlyVolley.snapshot))throw new Error("This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again.");
     unchanged();
     // Later members legitimately change pending damage. Recheck at the actual
     // first effect only, including awaits inside aimed/dropped firing paths:
     // before its dice are rolled, and again after its last await, right before
-    // its first write. A mixed link's mechanisms have saved by then, so its
-    // snapshot no longer applies; its own gate above came right before their write.
+    // its first write.
     let written=false;
-    const checks=target=>{readmit();if(target)assertSupportedRecord(target);if(!deployment)unchanged();};
+    const checks=target=>{readmit();if(target)assertSupportedRecord(target);unchanged();};
     const beforeEffect=target=>{if(!written)checks(target);};
     const beforeWrite=target=>{if(!written){checks(target);written=true;}};
     const results=[];
@@ -1718,18 +1719,23 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // A mixed link's mechanisms start first, in one confirmed batch: if they
     // don't save, nothing has been fired. They keep their position until the
     // operation completes, so they don't change the volley. The first weapon
-    // effect still runs its own admission and target checks.
+    // effect still runs its own admission, target and snapshot checks.
     const direction=payload.raised?"raising":"lowering",moving=`${deployment.updates.length} linked mechanism${deployment.updates.length===1?"":"s"} started ${direction}`;
     // Once any mechanism moves, the crew member's firing action is used.
-    const crew=async()=>{try{await recordCrewAction(gunner,state);return "";}catch(error){return `; the crew member's firing action was not recorded (${error.message.replace(/\.$/,"")}), so the GM must check that it isn't used again this turn`;}};
-    try{await startLinkedMechanisms(actor,deployment);}
-    catch(error){
-      // Only some saved: those move, nothing is fired, and the action is used.
-      if(error?.started?.length){const names=error.started.map(id=>actor.items.get(id)?.name??id).join(", ");error.message=`${error.message.replace(/\.$/,"")}. ${names} started ${direction} and keep moving, so this firing action is used${await crew()}; nothing was fired.`;}
-      throw error;
-    }
-    try{for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect,beforeWrite}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect,beforeWrite}));}
-    catch(error){const note=await crew();if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}.${results.length?` Fired before this: ${results.join(" ")}`:""} The ${moving} before this and keep moving; this firing action is used${note}.`;throw error;}
+    const crew=()=>crewActionNote(gunner,state);
+    // Only some saved: those move, nothing is fired, and the action is used.
+    await startMechanismsAsAction(actor,deployment,gunner,state,{raised:payload.raised,tail:"; nothing was fired"});
+    expected=afterDeployment(snapshot,deployment);
+    // A shot that fails between its writes is reported by what changed.
+    let shot=null;
+    const partial=()=>{
+      if(!shot)return "";
+      const weaponChanged=!sameValue(itemRecord(shot.weapon).system,shot.before.weapon),powerChanged=actor.system.power.value!==shot.before.power;
+      if(!weaponChanged&&!powerChanged)return "";
+      return ` Partly saved for ${shot.weapon.name}: ${weaponChanged?"its weapon record changed":"its weapon record did not change"}; the vehicle's power ${powerChanged?"changed":"did not"}.`;
+    };
+    try{for(const weapon of linked){shot={weapon,before:{weapon:itemRecord(weapon).system,power:actor.system.power.value}};results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect,beforeWrite}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect,beforeWrite}));}}
+    catch(error){const note=await crew();if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}.${partial()}${results.length?` Fired before this: ${results.join(" ")}`:""} The ${moving} before this and keep moving; this firing action is used${note}.`;throw error;}
     const note=await crew();
     results.push(`${actor.name}: ${moving} with this firing action; completes in five phases${note}.`);
     if(note)throw new Error(results.join(" "));
@@ -1792,13 +1798,29 @@ async function prepareAttackVolley(actor,payload,state,user) {
 // the vehicle's design, power, crew and turn state, and the crew member's own
 // record. Handling is left out: the refresh between passes derives it from
 // the items and conditions recorded here.
+// An item's saved data, without the document metadata every write changes.
+function itemRecord(item) {
+  const {_stats,...record}=item.toObject();
+  return record;
+}
+
+// The snapshot as it reads once a mixed link's mechanism batch has saved.
+function afterDeployment(snapshot,plan) {
+  const items=structuredClone(snapshot.items);
+  for(const update of plan.updates){
+    const item=items.find(entry=>entry._id===update._id);
+    for(const [path,value] of Object.entries(update))if(path!=="_id")item.system[path.slice("system.".length)]=structuredClone(value);
+  }
+  return {...snapshot,items};
+}
+
 function volleySnapshot(actor,payload) {
   const selected=actor.items.get(payload.itemId),explicitLink=Boolean(selected)&&LINK_KINDS.includes(selected.system.kind);
   let mode=!selected?"missing":explicitLink?"weapons":selected.system.link&&!payload.single?"legacy":"single";
   if(explicitLink)try{mode=isMixedLink(actor.items.contents,selected.id)?"mixed":"weapons";}catch{mode="invalid";}
   const {handling,handlingClass,equipmentHandling,activeSuspension,...vehicle}=actor.toObject().system;
   let gunner=null;try{gunner=crewActor(actor,payload.person,"driver").toObject().system;}catch{gunner="unavailable";}
-  return {mode,items:actor.items.contents.map(item=>item.toObject()).sort((a,b)=>a._id<b._id?-1:a._id>b._id?1:0),vehicle,gunner};
+  return {mode,items:actor.items.contents.map(itemRecord).sort((a,b)=>a._id<b._id?-1:a._id>b._id?1:0),vehicle,gunner};
 }
 
 async function createPractice(user) {

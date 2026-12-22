@@ -41,8 +41,22 @@ export async function recordCrewAction(person,state) {
  if(person.system.lastFired===stamp)return;
  throw failure??new Error("The crew firing action was not confirmed saved");
 }
-export async function startLinkedDeployment(actor,plan,person,state) {
- await startLinkedMechanisms(actor,plan);
+// Records the firing action and returns "", or a note saying it wasn't recorded.
+export async function crewActionNote(person,state) {
+ try{await recordCrewAction(person,state);return "";}
+ catch(error){return `; the crew member's firing action was not recorded (${error.message.replace(/\.$/,"")}), so the GM must check that it isn't used again this turn`;}
+}
+// Starts the mechanisms as part of a crew firing action. If only some save,
+// those keep moving, so the action is used, and the error names them.
+export async function startMechanismsAsAction(actor,plan,person,state,{raised,tail=""}) {
+ try{await startLinkedMechanisms(actor,plan);}
+ catch(error){
+  if(error?.started?.length){const names=error.started.map(id=>actor.items.get(id)?.name??id).join(", ");error.message=`${error.message.replace(/\.$/,"")}. ${names} started ${raised?"raising":"lowering"} and keep moving, so this firing action is used${await crewActionNote(person,state)}${tail}.`;}
+  throw error;
+ }
+}
+export async function startLinkedDeployment(actor,plan,person,state,raised) {
+ await startMechanismsAsAction(actor,plan,person,state,{raised});
  try{await recordCrewAction(person,state);}catch(error){throw new Error(`${error.message.replace(/\.$/,"")}. Review pending mechanisms before trying again.`);}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }
