@@ -1998,17 +1998,22 @@ document taken before the step's first wait (dice or a store write), for the
 control check, tire, wheel-loss crash, injury and sidecar steps (damage, airfoil
 and light steps work out their write with no wait before it). Each step also
 reads its inputs, every other fact its outcome depends on, with that snapshot:
-a control check or wheel-loss crash the speed, handling, conditions and the
-driver's eligibility and skill; the damage step every fact its plan read
-(items, mounts, crew and their protection, cage, doors); an injury the
-protection worn, a pedestrian's pose and a sidecar passenger's seat; a tire
-step the tires, HC and shrouds; the airfoil step its changes; a sidecar step
-the sidecar, its armor type, attachment and items, its passenger aboard and
+a control check or wheel-loss crash the speed, handling, conditions, the
+crash it may replace, the driver's eligibility and skill and whether a sidecar
+is attached; the damage step every fact its plan read (items, mounts, crew and
+their protection, cage, doors); an injury the protection worn, a pedestrian's
+pose and a sidecar passenger's seat; a tire step the tires, HC, design and
+working shrouds (armor and armor type); a light step the light's kind and DP;
+the airfoil step its changes; a sidecar step the sidecar, its armor type,
+attachment and items (DP, rocket pod and rockets), its passenger aboard and
 their protection (a recorded passenger share above the recorded penetration is
-malformed). The
-inputs save with the plan in the same store write and are read again right
-before the step writes, so a change to any of them stops the hit with nothing
-more applied. A
+malformed). A control check or crash works out its outcome from these facts as
+read before its dice. The inputs save with the plan in the same store write and
+are read again right before the step writes, so a change to any of them stops
+the hit with nothing more applied. A first plan the document no longer matches
+when it would be saved (changed during the step's dice) is never saved: only
+the dice (or a protection snapshot) are, so once the GM restores the target a
+retry applies with the same dice. A
 saved step plan whose dice are missing is malformed, as is a saved injury plan whose protection record is missing; they, and an injury's protection (crew
 or pedestrian), are read again after the last store write, with no wait before
 the step writes; a pedestrian's protection and dice save with the injury's plan

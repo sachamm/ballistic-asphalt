@@ -832,8 +832,8 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 
 // `token` names the counter the control check is made for; without it the
 // actor's first active counter is used.
-// What a control check or crash reads: speed, handling, conditions, the crash it may replace and the driver's eligibility and skill.
-const controlFacts=state=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0};};
+// What a control check or crash reads: speed, handling, conditions, the crash it may replace, the driver's eligibility and skill, and whether a sidecar is attached (a sidecar hit's hazard is due only then).
+const controlFacts=state=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,sidecar:Boolean(actor.system.sidecar?.attached),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0};};
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard"}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);

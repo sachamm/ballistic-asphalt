@@ -1333,13 +1333,19 @@ test("a sidecar passenger who left after their injury applied: the retry goes on
   await next();
   assert.equal(q.system.health.value,1,"no second injury");assert.equal(saved.pending.length,0);
 });
-// The sidecar's armor type and items are its step's inputs: changed after a cancelled write, or while its plan saves, the planned damage is never applied.
-const fireproof=b=>{b.system.design.sidecarArmorType="fireproof";},offSidecar=b=>{b.items.find(item=>item.system.onSidecar).system.onSidecar=false;};
-for(const [label,change,during] of [["retried after its armor became fireproof",fireproof,false],["whose armor becomes fireproof while its plan saves",fireproof,true],["whose item leaves the sidecar while its plan saves",offSidecar,true]])test(`a sidecar step ${label} stops instead of applying the planned damage`,async()=>{
-  const {b}=await sidecarFixture();saved.pending[0].fireModifier=1;b.system.sidecarArmor.front={value:6,max:6,metal:0,metalMax:0};const fire=JSON.stringify(b.system.turnState.fireEffects??[]);
+// The sidecar's armor type and items (DP, pod and rockets) are its step's inputs: changed after a cancelled write, or while its plan saves, the planned damage is never applied.
+const fireproof=b=>{b.system.design.sidecarArmorType="fireproof";},onSidecar=b=>b.items.find(item=>item.system.onSidecar),offSidecar=b=>{onSidecar(b).system.onSidecar=false;},pod=value=>b=>{Object.assign(onSidecar(b).system,{rocketPod:value,rockets:10});};
+for(const [label,change,during,before] of [["retried after its armor became fireproof",fireproof,false],["whose armor becomes fireproof while its plan saves",fireproof,true],["whose item leaves the sidecar while its plan saves",offSidecar,true],["whose item becomes a rocket pod while its plan saves",pod(true),true],["whose rocket pod stops being one while its plan saves",pod(false),true,pod(true)]])test(`a sidecar step ${label} stops instead of applying the planned damage`,async()=>{
+  const {b}=await sidecarFixture();before?.(b);saved.pending[0].fireModifier=1;b.system.sidecarArmor.front={value:6,max:6,metal:0,metalMax:0};const fire=JSON.stringify(b.system.turnState.fireEffects??[]);
   if(during){const restore=duringStoreWrite('"plan:sidecar"',()=>change(b));await stops(/the sidecar damage: the target changed since this hit's plan was saved/);restore();}
   else{const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");await stops(/cancelled before it saved/);restore();change(b);await stops(/the target changed since this hit's plan was saved/);}
   assert.equal(JSON.stringify(b.system.turnState.fireEffects??[]),fire);assert.equal(b.system.sidecarArmor.front.value,6);assert.equal(saved.pending.length,1);
+});
+test("a sidecar detached while the sidecar hit's hazard plan saves stops instead of applying the hazard",async()=>{
+  const {b}=await sidecarFixture(),handling=b.system.handling;
+  const restore=duringStoreWrite('"plan:hazard"',()=>{Object.assign(b.system.sidecar,{attached:false,frame:true});});
+  await stops(/the control check: the target changed since this hit's plan was saved/);restore();
+  assert.equal(b.system.handling,handling);assert.equal(saved.pending.length,1);
 });
 test("a recorded sidecar injury larger than the recorded penetration is malformed",async()=>{
   const {q,b}=await sidecarFixture();

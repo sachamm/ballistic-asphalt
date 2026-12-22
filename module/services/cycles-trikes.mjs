@@ -9,7 +9,7 @@ import {
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,RECONCILE} from "./component-hits.mjs";
+import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -67,10 +67,9 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
   // A queued hit's hazard goes through the shared rule (hazardOnce): one whose
   // dice saved but never applied, now not due (driver, a detached sidecar),
-  // stops for the GM.
+  // stops for the GM, and its inputs (controlFacts) include the attachment.
   const due = Boolean(hazard && (!vehicleDriver || driver?.system.health.value >= 2));
-  const stillDue = () => Boolean(actor.system.sidecar?.attached && (!vehicleDriver || vehicleDriver(actor, state)?.system.health.value >= 2));
-  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), stillDue) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
+  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
   return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
 // The sidecar's own damage: armor, fire and items, with the passenger's share
@@ -80,7 +79,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
   // The vehicle as the step is worked out from, before its picks (stepBase), and its inputs: the sidecar, its armor type, attachment and items, its passenger aboard and their protection.
-  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => i.id), present: Boolean(vehicle.system.design.sidecar && (live?.attached || live?.frame)), attached: Boolean(live?.attached), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
+  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: Boolean(vehicle.system.design.sidecar && (live?.attached || live?.frame)), attached: Boolean(live?.attached), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
   const base = progress ? stepBase(actor, inputs) : null;
   const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
@@ -127,7 +126,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
           // A retry of a step that never saved still checks the protection
           // its first attempt recorded.
           const prior = stepResult(progress, "sidecar")?.injury;
-          if (prior && (prior.id !== injury.id || JSON.stringify(prior.protection?.gear) !== JSON.stringify(injury.protection.gear))) throw new Error(`${picked.passenger.name}: the protection of the person this hit injures (${remaining} damage) changed since it struck; nothing of the sidecar hit was applied. Apply its sidecar armor, fire and item damage, this injury and any damage hazard by hand, then discard the hit.`);
+          if (prior && (prior.id !== injury.id || !sameFacts(prior.protection?.gear, injury.protection.gear))) throw new Error(`${picked.passenger.name}: the protection of the person this hit injures (${remaining} damage) changed since it struck; nothing of the sidecar hit was applied. Apply its sidecar armor, fire and item damage, this injury and any damage hazard by hand, then discard the hit.`);
         }
         remaining = 0;
       }
