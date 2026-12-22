@@ -15,7 +15,6 @@
 // marker, so its diff is never empty: undefined means cancelled, a throw
 // means failed, and either way the hit stays pending. The rules are in
 // docs/rules-sources.md (retry safety).
-import {saveEncounter} from "./encounter-store.mjs";
 import {addStepToken} from "./hit-store.mjs";
 const ID="ballistic-asphalt";
 
@@ -164,58 +163,13 @@ export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classC
 // required to be present on both sides.
 export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));
 
-// For an encounter from before hit records (no hitRecords mark), counts the
-// hits up to the queue head (legacyHitsBefore). True when newly set, for the
-// caller to save in one write before any hit.
-export function legacyHitCutoff(state) {
-  // A malformed counter saves no cutoff; it is taken once the counter is repaired.
-  if(state.hitRecords===true||state.legacyHitsBefore!==undefined||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
-  // The earlier version stopped at the first failing hit, so only the queue
-  // head can have been interrupted.
-  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
-  return true;
-}
-function legacyHit(state,key) {
-  if(state.hitRecords===true||state.legacyHitsBefore===undefined)return false;
-  // A saved cutoff that cannot be read fails closed: the head stops as malformed.
-  if(!isCount(state.legacyHitsBefore))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
-  if(!isText(key)||!key.startsWith(`${state.id}:`))return false;
-  const count=Number(key.slice(state.id.length+1));
-  return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
-}
-// Whether the queue head may be partly applied by an earlier version: one
-// whose records were moved out of the encounter (legacyHold), or, from before
-// hit records, an armor or turret hit (which kept no record; a light or tire
-// hit keeps its marker). A gone target is held either way.
-export function legacyHeld(state,key,hit,actor) {
-  if(state.legacyHold===key)return true;
-  const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
-  if(!legacyHit(state,key))return false;
-  return !component||!actor;
-}
-// Such a hit waits on a stored GM note; once the GM has undone any part
-// already applied and acknowledged it, the hit applies in full (or the GM
-// discards it). Released only by the recorded acknowledgment, never by a
-// missing note (one dropped by a partial write is saved again).
-export async function holdLegacyHit(state,actor,key,hit) {
-  if(!legacyHeld(state,key,hit,actor))return;
-  const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
-  if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
-  // Generic: the encounter every client reads names no target.
-  const text=`Pending hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
-  if(!open){state.legacyHold=key;noteForGM(state,id,text,key);await saveEncounter(state);}
-  throw Object.assign(new Error(`${actor.name}: ${text.replace(/^Pending hit/,"hit")}. Nothing was applied.`),{held:true,publicMessage:`${text}.`});
-}
-// Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
-export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);
-
 // Adds a GM reconciliation note (once per id) to the state, saved with it.
 // hit: the queue head's key, for a note that leaves when the hit settles.
 export function noteForGM(state,id,text,hit=null) {
   const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
   if(!notes.some(note=>note?.id===id))notes.push({id,text,...(hit?{hit}:{})});
 }
-// A settled or discarded hit's notes (its stops, a legacy hold) leave with it.
+// A settled or discarded hit's notes (its stops) leave with it.
 export function settleHitNotes(state,key) {
   if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
 }

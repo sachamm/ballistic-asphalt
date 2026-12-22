@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {markerUpdate,hitMarker,isTireEvents,lowers,recordedMissing,unconfirmedWrite,pendingHitKey,isCount,isText,plain,stepDone,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
+import {markerUpdate,hitMarker,isTireEvents,lowers,recordedMissing,unconfirmedWrite,pendingHitKey,isCount,isText,plain,stepDone,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,noteForGM} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1259,35 +1259,8 @@ async function offroadWear(actor,state) {
   return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
-// Before any hit, on the active GM: an encounter from before hit records gets
-// its legacy cutoff (legacyHitCutoff), and one saved by the earlier record
-// version loses its hit records, which every client could read (hitProgress).
-// A queue head they name may be partly applied, so it is held for the GM like
-// a legacy hit (legacyHold).
-function migrateHitProgress(state) {
-  if(state.hitProgress===undefined)return false;
-  // Kept until the queue head can be named, so a hit they record is held.
-  let key=null;
-  if(state.pending?.length){try{key=pendingHitKey(state);}catch{return false;}}
-  // An acknowledgment from before the records were dropped releases nothing.
-  if(key&&(!plain(state.hitProgress)||Object.keys(state.hitProgress).some(id=>id.split("|")[1]===key))){state.legacyHold=key;if(Array.isArray(state.holdAcks))state.holdAcks=state.holdAcks.filter(id=>id!==`legacy:${key}`);}
-  delete state.hitProgress;
-  return true;
-}
-// An ended encounter loses its records too; only an active one takes a cutoff.
-async function migrateHitState(state) {
-  const probe=structuredClone(state),migrate=draft=>(draft.active?legacyHitCutoff(draft):false)|migrateHitProgress(draft);
-  if(!migrate(probe))return;
-  await mutateEncounter(draft=>{if(draft.id===state.id&&draft.active===state.active)migrate(draft);});
-}
-// On load, a GM's client migrates the encounter (migrateHitState).
-export async function migrateLegacyHitCutoff() {
-  if(!primaryGM())return;
-  await migrateHitState(encounter());
-}
-
-// The GM's way out for a queue head that cannot go on (held at the upgrade,
-// or stopped for GM review): drops it unapplied, with its notes, in one write.
+// The GM's way out for a queue head that cannot go on (stopped for GM
+// review): drops it unapplied, with its notes, in one write.
 // Any part already applied stays as it is.
 async function discardPendingHit(user,payload={}) {
   requireGM(user);
@@ -1306,16 +1279,12 @@ async function discardPendingHit(user,payload={}) {
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
 // The GM confirms a note was reconciled: removes it (by id), or every note
-// but the holds when no id is given. It never blocks play.
+// when no id is given. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
   requireGM(user);
   const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
   if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
-  // A hold is released only by its own note's id, never by a bulk acknowledgment.
-  state.reconcile=notes.filter(note=>payload.id===undefined?/^legacy:/.test(note?.id??""):note?.id!==payload.id);
-  // A hold is released by this recorded acknowledgment, never by a missing note.
-  const held=notes.filter(note=>!state.reconcile.includes(note)&&/^legacy:/.test(note?.id??"")).map(note=>note.id);
-  if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
+  state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1384,9 +1353,8 @@ async function advancePhase(user,payload) {
       if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw new Error("The encounter changed while this phase end was resolved; refresh before advancing.");
       target=await fromUuid(hit.actorUuid);
       // A gone target with a record or a hold waits for the GM.
-      if(!target&&(legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
+      if(!target&&hasHitRecord(key))throw new Error(`its target is gone while the hit is recorded; check what it may have applied, then discard the hit.`);
       if(target){
-      await holdLegacyHit(state,target,key,hit);
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
       // The non-secret started mark (the key alone), saved once the record
       // exists and before any effect: a record lost after it stops the hit.
@@ -1403,7 +1371,7 @@ async function advancePhase(user,payload) {
       // write, a part gone) leaves one note, with its latest reason, that the
       // GM can answer by fixing the cause or discarding the hit; it leaves when
       // the hit settles. A hold already waits on its own note.
-      if(!error.held)await stopNote(key,target?.name??"A removed actor",error);
+      await stopNote(key,target?.name??"A removed actor",error);
       // Public chat never gets a queued hit's own error text.
       error.publicMessage??=stopPublicMessage(key);
       throw error;
@@ -1561,7 +1529,6 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   const current=encounter();validateEncounterRules(current.rules);
   // An encounter from before hit records, or from the earlier record version,
   // is used only once migrated (if loading did not migrate it).
-  await migrateHitState(current);
   // The GM's recovery commands resolve no participant.
   if(action==="acknowledgeReconciliation")return acknowledgeReconciliation(user,payload);
   if(action==="discardPendingHit")return discardPendingHit(user,payload);

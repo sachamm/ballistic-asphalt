@@ -2058,21 +2058,7 @@ document they can already write (their own vehicle or character), whose
 values they could edit directly anyway; marking or damaging a document they
 do not own needs write access they lack.
 
-Upgrade: an encounter started before hit records (no `hitRecords` mark) saves
-(on GM load or its next command) which hit is at the queue's head, the only one
-the earlier version could have left interrupted (taken only once the hit count
-is well formed; a saved cutoff that cannot be read stops the head as
-malformed). That version kept no record for armor or turret hits, so such a
-head may be partly applied: it waits on a stored GM note until the GM has undone
-any part already applied and acknowledged it, then applies in full. A light or
-tire head keeps its per-component marker (above) and is not held. An encounter saved by the earlier record version kept its records in
-the encounter (`hitProgress`), which every client reads; they are deleted (from
-an ended encounter too; kept while the queue head cannot be named), and a
-queue head they name waits on the same note; an acknowledgment of that note
-given before the upgrade is dropped, so it releases nothing. A hold is released only by the
-GM's recorded acknowledgment of its own note (acknowledging every note at once
-releases none; a note lost without one is saved again). Any error that stops a
-queued hit leaves one note for it, replaced on each stop; a participant that
+Any error that stops a queued hit leaves one note for it, replaced on each stop; a participant that
 cannot be read leaves one only when it is the hit's own target (any other
 fails the advance without a note, since discarding the hit would not fix it),
 and a delayed stop reason of a hit no longer at the queue head is not saved. The note, in the
@@ -2080,9 +2066,8 @@ encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
 store (until the hit settles), shown on the GM's record sheet and in the
 GM's own error notice; the public command message says only that the hit
-stopped, or for an upgrade hold the hold's generic note; an upgrade hold's note names no target either; a hold waits on its
-own note. A gone target whose hit has a record or a hold stops for the GM. A
-held or stopped head is never stuck: the GM may discard it (a Discard button on
+stopped. A gone target whose hit has a record stops for the GM. A
+stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
 Every phase-advance report repeats the open notes until the GM acknowledges
 them; they carry into the next encounter. Not covered: sidecar and cycle body
