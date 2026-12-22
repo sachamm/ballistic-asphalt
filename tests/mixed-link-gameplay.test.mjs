@@ -6,6 +6,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {startLinkedMechanisms,recordCrewAction} from "../module/services/linked-deployments.mjs";
+import {keyData} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
 
 async function setup({guns=1,turret=false,guardsRaised=true,oil=false}={}){
@@ -365,4 +366,13 @@ test("a rocket pod's damage that can't be queued keeps its control grouping in t
  const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});const original=game.settings.set;
  game.settings.set=async()=>{throw new Error("disconnected");};
  try{await assert.rejects(fire(f),/apply it by hand: \d+ to Mixed link target \(front, dice \d, no control hazard of its own\), \d+ to Mixed link target \(front, dice \d, control hazard from \d+ damage\)\.$/);}finally{game.settings.set=original;}
+});
+
+test("a shot key holds a document's uuid, never the record its toJSON serialises",()=>{
+ const doc=(uuid,flags)=>({documentName:"Token",uuid,flags,toJSON(){return {uuid,flags};}});
+ const key=shot=>JSON.stringify(keyData(shot));
+ const first={target:doc("Scene.s.Token.t",{a:1}),hits:[{token:doc("Scene.s.Token.u",{})}],point:{x:1,y:2}};
+ assert.equal(key(first),JSON.stringify({target:"Scene.s.Token.t",hits:[{token:"Scene.s.Token.u"}],point:{x:1,y:2}}));
+ // Unrelated metadata on a referenced document leaves the key unchanged.
+ assert.equal(key({...first,target:doc("Scene.s.Token.t",{a:2,b:3})}),key(first));
 });

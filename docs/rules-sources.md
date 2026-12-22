@@ -3316,7 +3316,8 @@ mechanisms"), using the crew member's one firing action for the turn:
   refuses a mixed link, as the p. 57 activation is the whole link.
 These ordering and refusal choices are application policy, not source rules.
 The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
-smart link with mechanisms stays refused.
+smart link that itself holds a mechanism stays refused; a weapon-only smart
+sublink beside a mechanism fires as an ordinary smart link.
 
 Classic does not define a link that moves some members up and others down at the
 same time. A link activates its equipment with one firing action, and p. 58 gives

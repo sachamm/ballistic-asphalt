@@ -69,6 +69,10 @@ test("a graph that mixes weapons with mechanisms is a usable mixed link, its wea
   assert.equal(apart.usable,false);assert.match(apart.issue,/smart link/);
   // A smart link with mechanisms stays unsupported, awaiting the p. 58 decision.
   assert.match(linkDesignReport([gun("a"),turret("t"),link("smart",["a","t"],true)],"smart").issue,/smart mechanism links are unsupported/);
+  // So is a smart sublink holding a mechanism; a weapon-only smart sublink beside a mechanism is ordinary.
+  assert.match(linkDesignReport([gun("a"),gun("b"),turret("t"),link("smart",["b","t"],true),link("root",["a","smart"])],"root").issue,/smart mechanism links are unsupported/);
+  const beside=linkDesignReport([gun("a"),gun("b","rear"),turret("t"),link("smart",["a","b"],true),link("root",["smart","t"])],"root");
+  assert.equal(beside.mode,"mixed");assert.equal(beside.usable,true);assert.equal(beside.issue,"");assert.deepEqual(beside.mechanismIds,["t"]);
   // Its mechanisms move only when it is fired.
   assert.throws(()=>planLinkedDeployment(items,"pair",{design:{body:"midsize",wheels:4},encounterId:"e",stamp:0,raised:false}),{message:MIXED_DEPLOY_MESSAGE});
   assert.equal(planLinkedDeployment(items,"pair",{design:{body:"midsize",wheels:4},encounterId:"e",stamp:0,raised:false,withWeapons:true}).updates.length,1);

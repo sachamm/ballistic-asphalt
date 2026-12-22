@@ -2145,9 +2145,17 @@ function resolveShot(actor,shot,rolled,state) {
 const fixedShot=(weapon,payload,reason)=>keyed({type:"fixed",weapon,payload,reason});
 // A shot's key is the shot itself as plain data: documents by uuid, the weapon
 // by its whole record. Every input its dice, routing and writes read is in it.
+// Documents become their UUIDs before serialisation: JSON.stringify calls a
+// document's toJSON before any replacer and would key its whole record.
+export function keyData(value) {
+  if(value?.documentName)return value.uuid;
+  if(Array.isArray(value))return value.map(keyData);
+  const proto=value&&typeof value==="object"?Object.getPrototypeOf(value):undefined;
+  return proto===Object.prototype||proto===null?Object.fromEntries(Object.entries(value).map(([name,entry])=>[name,keyData(entry)])):value;
+}
 function keyed(shot) {
   const {weapon,...rest}=shot;
-  return {...shot,key:{weapon:itemRecord(weapon),...JSON.parse(JSON.stringify(rest,(name,value)=>name&&value?.documentName?value.uuid:value))}};
+  return {...shot,key:{weapon:itemRecord(weapon),...JSON.parse(JSON.stringify(keyData(rest)))}};
 }
 
 // Admission of an unaimed shot along its fixed line, from its resolved Token.

@@ -45,7 +45,10 @@ export function inspectEquipmentLink(items,rootId,options={}) {
  };
  visit(rootId);
  if(!mechanisms.length)return options.validateWeapons===false?{mode:"weapons",weapons}:{mode:"weapons",...linkedWeapons(items,rootId,options)};
- if(links.some(item=>item.system.kind!=="weaponLink"))throw classificationError("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
+ // Only a smart link that itself starts a mechanism is refused; a weapon-only
+ // smart sublink beside a mechanism fires as an ordinary smart link.
+ const startsMechanism=item=>deploymentMechanism(item)||(item.type==="component"&&LINK_KINDS.includes(item.system.kind)&&item.system.linkMembers.some(member=>startsMechanism(byId.get(member))));
+ if(links.some(item=>item.system.kind!=="weaponLink"&&startsMechanism(item)))throw classificationError("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
  if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw classificationError("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
  // A mixed link's weapons keep every ordinary aiming rule; its mechanisms only add a deployment.
  if(weapons.length)return options.validateWeapons===false?{mode:"mixed",links,weapons,mechanisms}:{mode:"mixed",links,mechanisms,...linkedWeapons(items,rootId,{...options,withMechanisms:true})};
