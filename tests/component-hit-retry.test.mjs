@@ -1868,3 +1868,42 @@ test("a weapon with an empty mount is damaged by a keyed hit as one with none",a
   queue(frontHit(b,6));await command("next");
   assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3);
 });
+
+// #177 agent-review 7932925071.
+const spoiler=async b=>{await b.createEmbeddedDocuments("Item",[{name:"Spoiler",type:"equipment",system:{kind:"spoiler",durability:{value:4,max:4},impactDamage:0}}]);return b.items.at(-1);};
+
+test("records moved from the encounter are kept there when a hook edits the store payload in place",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b);
+  b.system.armor.top.value=17;hp.v=undefined;saved.hitProgress={[id]:{...entry,status:"written"}};
+  // The hook removes the moved record (marked migrated: the store write) from the payload it was handed.
+  const restore=hookSaves(async(value,write)=>{if(value?.hitProgress?.[id]?.migrated===true)delete value.hitProgress[id];return write(value);});
+  await assert.rejects(command("next"),/could not be moved to GM-only storage/);restore();
+  assert.ok(saved.hitProgress?.[id],"the encounter still holds the record");assert.equal(b.system.armor.top.value,17);
+});
+
+test("a record save whose payload a hook edits in place is not taken as saved",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  hookSaves(async(value,write)=>{for(const entry of entries(value))if(entry?.status==="planned")entry.status="written";return write(value);});
+  await assert.rejects(command("next"),/the progress of this hit \(planned damage\) was not saved/);
+  assert.equal(b.system.armor.top.value,20);
+});
+
+test("an acknowledged hold whose clearance is cancelled silently keeps its acknowledgment",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`,hold="h1";
+  hp.v={[recordId(b,key,"conflict")]:{actor:b.uuid,key,part:"conflict",status:"written",marker:{key,hold}}};
+  saved.holdAcks=[`conflict:${key}:${hold}`];
+  // The store write is dropped without an error.
+  const restore=hookSaves(async(value,write)=>value?.hitProgress&&!Object.keys(value.hitProgress).length?undefined:write(value));
+  await assert.rejects(command("next"),/could not be cleared/);restore();
+  assert.deepEqual(saved.holdAcks,[`conflict:${key}:${hold}`]);
+  await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
+});
+
+test("records an earlier version left that cannot move stop the queue head with a note the GM discards it from",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));queue(turretHit(b));const key=`${saved.id}:0`;
+  saved.hitProgress=[];
+  await assert.rejects(command("next"),/could not be moved to GM-only storage/);
+  const note=saved.reconcile.find(note=>note.id===`stop:${key}`);assert.ok(note,JSON.stringify(saved.reconcile));assert.match(note.text,/discard the hit/);
+  await execute({action:"discardPendingHit",payload:{key:note.hit}},gm);
+  await command("next");assert.equal(saved.pending.length,0);assert.equal(b.system.armor.top.value,17);
+});

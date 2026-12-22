@@ -176,12 +176,13 @@ export function assertResolver(state,actor,key) {
 async function saveRecord(state,actor,id,value,what) {
   // Stamped per save, so another client's equal record is never read back as ours.
   if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
+  const expected=structuredClone(value);
   records(state,actor);
   const key=id.split("|")[1],check=()=>assertResolver(state,actor,key);
   check();
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;},check);}catch(caught){error=caught;}
-  if(!sameValue(readProgress()?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  if(!sameValue(readProgress()?.[id],expected))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
   check();
 }
 // Saves a marker as planned before its write; refused while another hit on the
@@ -252,11 +253,13 @@ export async function holdConflictedHit(state,actor,key) {
     throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
   }
   const prefix=`${actor.uuid}|${key}|`;
-  // The records go first; the acknowledgment is then consumed, and one left
+  // The records go first, and the acknowledgment is consumed only once they
+  // read back gone (a clearance cancelled without an error keeps it); one left
   // by a failed save names this hold's own note, so it never releases a later one.
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;});}catch(caught){error=caught;}
-  if(!error){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
+  const cleared=()=>{try{return !Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix));}catch{return false;}};
+  if(!error&&cleared()){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
   if(Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
@@ -414,9 +417,9 @@ export async function migrateHitStore() {
   await ensureHitStore();
   // Merged against the latest records, in the store's own turn.
   let merged;
-  try{await updateProgress(latest=>{
+  try{merged=await updateProgress(latest=>{
     if(latest!==undefined&&!plain(latest)||Object.keys(legacy).some(id=>latest?.[id]!==undefined&&!sameValue(latest[id],moved(legacy[id]))))throw new Error("conflict");
-    return merged={...latest,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,moved(entry)]))};
+    return {...latest,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,moved(entry)]))};
   });}catch{}
   if(merged===undefined||!sameValue(readProgress(),merged))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage; they stay there, and nothing was applied. The hit stays pending for GM review.");
   await mutateEncounter(draft=>{delete draft.hitProgress;});
