@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged,stepBase} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -835,6 +835,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
+  // The values the check is worked out from, before its dice (stepBase).
+  const base=progress?stepBase(actor):null;
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=counter??actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
@@ -876,7 +878,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   }
   // A queued hit's check (progress) writes its step's marker with it.
   await dice.save();
-  await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`);
+  await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
   return summary;
 }
 
@@ -1013,9 +1015,9 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    // The tires the write is worked out from: the plan's found values, so a
-    // tire changed during the interception roll stops the step.
-    const found={"system.tires":structuredClone(tires)};
+    // The vehicle the write is worked out from (stepBase): a tire or HC changed
+    // during the interception roll stops the step.
+    const found=progress?stepBase(actor):null;
     const dice=stepDice(progress,"tire",roll);
     intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
     await dice.save();
@@ -1045,7 +1047,12 @@ async function controlOnce(actor,progress,step,label,run) {
 }
 // A damage hazard whose dice were saved but not applied, now not due (its
 // driver changed), stops for the GM instead of being dropped.
-function hazardOnce(actor,progress,due,run) {
+// stillDue: read again right before the write (progress.recheck).
+async function hazardOnce(actor,progress,due,run,stillDue=null) {
+  if(due&&progress&&stillDue&&stepDone(actor,progress,"hazard")===undefined){
+    progress.recheck=()=>{if(!stillDue())throw new Error(`${actor.name}: the driver for this hit's damage hazard changed before it applied; nothing more was applied. Apply the hazard by hand if it should, then discard the hit.`);};
+    try{return await controlOnce(actor,progress,"hazard","the damage hazard",run);}finally{delete progress.recheck;}
+  }
   if(due)return controlOnce(actor,progress,"hazard","the damage hazard",run);
   if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver or the sidecar changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
   return "";
@@ -1058,7 +1065,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // enemy fire by the damage the vehicle takes, so the control check applies.
     const report = await damageSearchlight(actor, hit, progress);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
-    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}));
+    const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), () => vehicleDriver(actor, state)?.system.health.value >= 2);
     return control ? `${report} ${control}` : report;
   }
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
@@ -1214,7 +1221,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   }
   await refreshHandlingEquipment(actor);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
-  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress}));
+  const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress}),()=>vehicleDriver(actor,state)?.system.health.value>=2);
   return {control,injuryReports};
 }
 
@@ -2073,10 +2080,10 @@ async function updateTires(actor,tires,state,heading,options) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
     onLoss?.();
     const person=vehicleDriver(actor,state);
-    const dice=stepDice(progress,"tireCrash",roll),crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
+    const base=progress?stepBase(actor):null,dice=stepDice(progress,"tireCrash",roll),crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
     const update=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),options?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0})}:{};
     await dice.save();
-    await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`);
+    await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`,undefined,base);
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;
   }

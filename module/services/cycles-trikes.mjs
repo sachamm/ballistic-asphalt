@@ -9,7 +9,7 @@ import {
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText} from "./component-hits.mjs";
+import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase} from "./component-hits.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -66,7 +66,8 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   // dice saved but never applied, now not due (driver, a detached sidecar),
   // stops for the GM.
   const due = Boolean(hazard && (!vehicleDriver || driver?.system.health.value >= 2));
-  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
+  const stillDue = () => Boolean(actor.system.sidecar?.attached && (!vehicleDriver || vehicleDriver(actor, state)?.system.health.value >= 2));
+  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), stillDue) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
   return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
 // The sidecar's own damage: armor, fire and items, with the passenger's share
@@ -75,6 +76,8 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   const sc = actor.system.sidecar;
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
+  // The vehicle as the step is worked out from, before its picks (stepBase).
+  const base = progress ? stepBase(actor) : null;
   const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
@@ -136,7 +139,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   if (progress) {
     if (itemUpdates.length) update.items = itemUpdates.map(({_id, ...paths}) => itemChange(_id, paths));
     await dice.save();
-    await stepUpdate(actor, progress, "sidecar", update, `${actor.name}: the sidecar damage`, outcome);
+    await stepUpdate(actor, progress, "sidecar", update, `${actor.name}: the sidecar damage`, outcome, base);
   } else {
     await actor.update(update);
     if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);

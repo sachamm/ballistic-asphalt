@@ -1990,8 +1990,12 @@ formula cannot give make the record malformed. The first plan saved wins: a
 retry that works out another outcome for a step (a sidecar whose passenger
 has left, a light or tire changed meanwhile; every step saves, before it writes, each value it writes with the
 value it found there, items by id, so any change to them is caught) stops for the GM instead of
-rewriting it. The values found are those the write was worked out from (a tire step's tires
-as copied before its interception roll); they, and an injury's protection (crew
+rewriting it. The values found are those the write was worked out from: a snapshot of the
+document taken before the step's first wait (dice or a store write), for the
+control check, tire, wheel-loss crash, injury and sidecar steps (damage, airfoil
+and light steps work out their write with no wait before it); a damage hazard
+also rechecks its driver (and an attached sidecar) right before it writes, and a
+saved step plan whose dice are missing is malformed; they, and an injury's protection (crew
 or pedestrian), are read again after the last store write, with no wait before
 the step writes; a pedestrian's protection and dice save with the injury's plan
 in one store write; a plan already saved is not

@@ -60,7 +60,8 @@ const isRoll=value=>{
 export function stepDice(progress,step,roll) {
   if(!progress)return Object.assign(formula=>roll(formula),{save:async()=>{}});
   const key=`dice:${step}`,kept=stepResult(progress,key);
-  if(kept!==undefined&&!(Array.isArray(kept)&&kept.every(isRoll)))throw new Error("The pending hit's progress record is malformed; nothing was applied. The hit stays pending for GM review.");
+  // Dice are saved with their step's plan, so a plan without them is malformed.
+  if((kept!==undefined&&!(Array.isArray(kept)&&kept.every(isRoll)))||(kept===undefined&&stepResult(progress,`plan:${step}`)!==undefined))throw new Error("The pending hit's progress record is malformed; nothing was applied. The hit stays pending for GM review.");
   const dice=kept?structuredClone(kept):[];let next=0;
   const changed=()=>new Error("The target of the pending hit changed since its dice were rolled; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.");
   const recorded=async formula=>{
@@ -97,12 +98,20 @@ const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=
 // Every value a step writes, with the value it found there (items by id):
 // saved with the step before it writes, so a retry that would write other
 // values, or over other values, stops (first plan wins).
-// found: the values a patch was worked out from, by path (the live ones otherwise).
+// The document as a step's patch is worked out from (stepBase), taken before
+// the step's first wait (dice, a store write): stepUpdate records its values as
+// the plan's found values, so any change made during those waits stops it.
+const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+export function stepBase(document) {
+  const items=new Map((document.items?.contents??[]).map(item=>[item.id,{system:plainCopy(item.system)}]));
+  return {system:plainCopy(document.system),items:{get:id=>items.get(id)}};
+}
+// found: the step's base (stepBase); the live document otherwise.
 function writtenPlan(document,update,found=null) {
-  const plan={};
+  const plan={},from=found??document;
   for(const [path,value] of Object.entries(update)) {
-    if(path!=="items"){plan[path]=[(found&&path in found?found[path]:savedAt(document,path))??null,unwrapped(value)??null];continue;}
-    for(const change of Array.isArray(value)?value:[]){const item=document.items?.get?.(change?._id);for(const [field,entry] of changeLeaves(change))plan[`items.${change._id}.${field}`]=[item?savedAt(item,field)??null:null,unwrapped(entry)??null];}
+    if(path!=="items"){plan[path]=[savedAt(path.startsWith("system.")?from:document,path)??null,unwrapped(value)??null];continue;}
+    for(const change of Array.isArray(value)?value:[]){const item=from.items?.get?.(change?._id);for(const [field,entry] of changeLeaves(change))plan[`items.${change._id}.${field}`]=[item?savedAt(item,field)??null:null,unwrapped(entry)??null];}
   }
   return JSON.parse(JSON.stringify(plan));
 }
