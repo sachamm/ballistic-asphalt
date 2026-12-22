@@ -1328,13 +1328,15 @@ async function acknowledgeReconciliation(user,payload={}) {
 // hit store (saveStopDetail) and to the GM in the command's error.
 // The public command message gets only this; the detail (which may name
 // concealed equipment or crew) goes to the GM-only store and the GM's notice.
-const stopPublicMessage=key=>`Hit ${key} stopped; the GM has the reason (the GM-only hit store, shown on the record sheet). Fix the cause and advance again, or discard the hit.`;
+// stored: whether the reason reached the GM-only store; without one (missing
+// or never made) it is only in the GM's error notice.
+const stopPublicMessage=(key,stored=true)=>`Hit ${key} stopped; the GM has the reason (${stored?"the GM-only hit store, shown on the record sheet":"in the GM's error notice; the hit store could not hold it"}). Fix the cause and advance again, or discard the hit.`;
 const stopNote=async(key,name,error)=>{
-  error.publicMessage=stopPublicMessage(key);
-  await saveStopDetail(key,`${name}: ${error.message}`);
+  const stored=await saveStopDetail(key,`${name}: ${error.message}`);
+  error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
     if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
-    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is in the command report and the GM-only hit store. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is in the command report${stored?" and the GM-only hit store":" only (the GM-only hit store is missing or could not be made, so it could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
 // The steps a queued hit on this target can take, each given its token when

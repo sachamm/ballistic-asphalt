@@ -125,13 +125,16 @@ export const clearHitRecords=()=>serial(async()=>{
 // A stopped hit's details (its reason may name crew, damage or concealed
 // equipment) are kept here for the GM; the shared encounter note stays generic.
 // Only the queue head's are kept. Best effort: the GM also gets the error itself.
+// True when saved; false when there is no store to hold it (missing, not
+// GM-only, never made) or the write failed.
 export const saveStopDetail=(key,text)=>serial(async()=>{
   // A delayed failure of an earlier hit never replaces the current head's detail.
   let head=null;try{head=pendingHitKey(readEncounter());}catch{}
-  if(head!==key)return;
+  if(head!==key)return false;
   const entry=store();
-  if(entry)await entry.update({[`flags.${ID}.stops`]:new foundry.data.operators.ForcedReplacement({[key]:text})});
-}).catch(()=>{});
+  if(!entry)return false;
+  return await entry.update({[`flags.${ID}.stops`]:new foundry.data.operators.ForcedReplacement({[key]:text})})!==undefined;
+}).catch(()=>false);
 // The stored stop details, for the GM's record sheet.
 export function stopDetails() {
   try{const stops=store()?.getFlag(ID,"stops");return plain(stops)?stops:{};}catch{return {};}
