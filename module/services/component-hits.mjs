@@ -8,11 +8,12 @@
 // overwriting it. If a later step throws, the hit stays pending and the retry
 // writes the recorded "to" for each missing field; with a marker it never
 // recomputes the damage. A malformed marker stops before any effect.
-// Turret and armor hits instead keep per-hit progress records in the GM's
-// encounter state (`hitProgress`, below); light and tire hits keep their flag
+// Turret and armor hits instead keep per-hit progress records in GM-only
+// storage (hit-store.mjs); light and tire hits keep their flag
 // markers until they move there too. The record rules are in
 // docs/rules-sources.md (retry safety).
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {readProgress,updateProgress} from "./hit-store.mjs";
 const ID="ballistic-asphalt",FLAG="componentHit";
 export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
@@ -133,7 +134,7 @@ export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Obj
 export const recordId=(actor,key,part)=>`${actor.uuid}|${key}|${part}`;
 const malformedRecord=actor=>new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 function records(state,actor) {
-  const all=state.hitProgress;
+  const all=readProgress();
   if(all!==undefined&&!plain(all))throw malformedRecord(actor);
   return all??{};
 }
@@ -166,13 +167,10 @@ function hitRecordIds(state,actor,key) {
 async function saveRecord(state,actor,id,value,what) {
   // Stamped per save, so another client's equal record is never read back as ours.
   if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
-  const all=records(state,actor);
-  if(value===undefined)delete all[id];else all[id]=value;
-  state.hitProgress=all;
+  records(state,actor);
   let error=null;
-  // A save refused before writing (a stale snapshot) is never taken as ours.
-  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
-  if(!sameValue(readEncounter().hitProgress?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;});}catch(caught){error=caught;}
+  if(!sameValue(readProgress()?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Saves a marker as planned before its write; refused while another hit on the
 // actor is unconfirmed. If `unchanged` fails after the save, the plan is withdrawn.
@@ -199,14 +197,16 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     // Each hold has its own note id.
     const id=recordId(actor,key,"conflict"),hold=foundry.utils.randomID();
     try {
+      // Only while this hit is still this encounter's queue head. The hold
+      // record holds the hit; a note lost after it is saved again on retry.
+      const head=readEncounter();
+      if(head.id!==state.id||!head.pending?.length||pendingHitKey(head)!==key)throw new Error("the hit is no longer the queue head");
+      await saveRecord(state,actor,id,{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}},"hold");
       await mutateEncounter(draft=>{
-        // Only while this hit is still this encounter's queue head.
         if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
         draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
         noteForGM(draft,`conflict:${key}:${hold}`,text,key);
-        draft.hitProgress={...(plain(draft.hitProgress)?draft.hitProgress:{}),[id]:{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}}};
-      });
-      if(!readEncounter().hitProgress?.[id])throw new Error("the hold did not read back");
+      }).catch(()=>{});
       error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}), so the hit is held for the GM.`;
       // The hold's own note is the hit's one note.
       error.held=true;
@@ -230,13 +230,13 @@ export async function holdConflictedHit(state,actor,key) {
     await saveNoteForGM(state,noteId,text,key);
     throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
   }
-  const all=records(state,actor),prefix=`${actor.uuid}|${key}|`;
-  for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];
-  // The acknowledgment is consumed in the same save, so it never releases a later hold.
-  state.hitProgress=all;state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);
+  const prefix=`${actor.uuid}|${key}|`;
+  // The records go first; the acknowledgment is then consumed, and one left
+  // by a failed save names this hold's own note, so it never releases a later one.
   let error=null;
-  try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}
-  if(Object.keys(readEncounter().hitProgress??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;});}catch(caught){error=caught;}
+  if(!error){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
+  if(Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
 export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);
@@ -335,12 +335,32 @@ const stepLabel=step=>step.startsWith("injury:")?`${game.actors?.get?.(step.slic
 export function settleHitProgress(state,actor,key) {
   // Notes held for this hit (its stops, a legacy hold) leave with it.
   if(Array.isArray(state.reconcile))state.reconcile=state.reconcile.filter(note=>note?.hit!==key);
-  const prefix=`${actor.uuid}|${key}|`,all=state.hitProgress;
+  const prefix=`${actor.uuid}|${key}|`,all=readProgress();
   if(!plain(all)||!Object.keys(all).some(id=>id.startsWith(prefix)))return;
   let steps;
   try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key} was interrupted and may or may not have applied`);
-  for(const id of Object.keys(all))if(id.startsWith(prefix))delete all[id];
+}
+// After the save that settles a hit, removes every record but the queue head's
+// (a removal that fails is retried before the next hit). A malformed store is
+// replaced only when the GM discards the hit it stopped.
+export async function clearSettledRecords(state,{malformed=false}={}) {
+  const all=readProgress();
+  if(all===undefined||(!plain(all)&&!malformed))return;
+  let head=null;
+  try{head=state.active&&state.pending?.length?pendingHitKey(state):null;}catch{return;}
+  const stale=plain(all)?Object.keys(all).filter(id=>id.split("|")[1]!==head):[];
+  if(plain(all)&&!stale.length)return;
+  await updateProgress(latest=>{const kept=plain(latest)?latest:{};for(const id of Object.keys(kept))if(id.split("|")[1]!==head)delete kept[id];return kept;});
+}
+// Moves records an earlier version kept in the encounter setting into the
+// GM-only store, then removes them from the setting (primary GM).
+export async function migrateHitStore() {
+  const legacy=readEncounter().hitProgress;
+  if(legacy===undefined)return;
+  await updateProgress(latest=>latest===undefined?legacy:plain(latest)&&plain(legacy)?{...legacy,...latest}:latest);
+  if(readProgress()===undefined)throw new Error("The hit-progress records could not be moved to GM-only storage.");
+  await mutateEncounter(draft=>{delete draft.hitProgress;});
 }
 // Adds a GM reconciliation note (once per id) to the state, saved with it.
 // hit: the queue head's key, for a note the GM can answer by discarding it.
