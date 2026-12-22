@@ -869,11 +869,8 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
 }
 
 const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top"};
-// Everything a vehicle hit's damage reads, as plain data: its damage is a pure
-// function of these inputs, the hit and its rolls (vehicleHitPlan), so a
-// keyed hit's record is checked by computing it again.
-// A crew member's protection as a hit reads it: worn kit, vest, armor and
-// fire suit (which and their DP), health and body armor.
+// A hit's damage is a pure function of these plain inputs, the hit and its rolls (vehicleHitPlan), so a keyed record is checked by recomputing it.
+// A crew member's protection as a hit reads it (kit, vest, armor, fire suit and their DP, health).
 const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
@@ -893,12 +890,9 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
     near:side==="top"?turret:side==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:side==="underbody"?turret:side==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn};
 }
-// The damage those inputs and rolls give: armor, interior, the far face, item
-// records, injuries and fire.
-// rolls: the door die, layer and location picks, and personal interception dice.
+// The damage those inputs and rolls (door die, layer and location picks, personal interception dice) give.
 function vehicleHitPlan(inputs,hit,rolls) {
-  // The facing and open-door eligibility come from the hit, never the inputs,
-  // so a record naming another facing never matches its recompute.
+  // Facing and open-door eligibility come from the hit, never the inputs, so a record naming another facing never matches.
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
   const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
@@ -997,8 +991,7 @@ async function damageTireIndex(actor, index, hit, state, key) {
   return (await damageTireDetailed(actor, index, hit, state, key)).report;
 }
 
-// progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
-// Light and tire hits keep their earlier per-component marker (progress.key).
+// progress: a queued hit's {key, hitId, record}, or null; light and tire hits keep their per-component marker (progress.key).
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress?.key);
   if (hit.searchlight) {
@@ -1032,8 +1025,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   const keyed=prepared?null:progress;
   // A saved damage step always works from the record (one that lost it is malformed).
   if(keyed&&(keyed.record.inputs!==undefined||keyed.record.rolls!==undefined||stepDone(actor,keyed,"damage")!==undefined)) {
-    // A retry works the damage out again from the stored inputs and rolls,
-    // never from the vehicle as it is now.
+    // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
     return `${actor.name}: ${record.amount} damage to ${record.side}${recorded?" was already recorded":" (from this hit's record)"}; armor absorbed ${record.absorbed}; ${record.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
@@ -1044,10 +1036,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   const {control,injuryReports}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
-// A stored armor record's plan; a record it cannot give one for is malformed.
-// Whether stored rolls hold every die the inputs call for, as prepareVehicleDamage
-// rolls them: the door die, one pick per layer, the location, and personal
-// interception dice for exactly the struck crew wearing a kit or vest.
+// Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
   const die=value=>Number.isSafeInteger(value)&&value>=1&&value<=6,pick=(value,length)=>Number.isSafeInteger(value)&&value>=0&&value<Math.max(1,length);
   if(inputs.open&&!hit.burst?!die(rolls.door):rolls.door!==null)return false;
@@ -1062,8 +1051,7 @@ function rollsComplete(inputs,hit,rolls) {
   const ids=Object.keys(rolls.personal);
   return ids.length===struck.length&&struck.every(id=>plain(rolls.personal[id])&&die(rolls.personal[id].kit)&&die(rolls.personal[id].vest));
 }
-// Whether stored inputs carry the item facts (pod, rockets) for every item
-// their layers name, so a pod's rocket loss is never dropped.
+// Whether stored inputs carry the item facts (pod, rockets) for every item their layers name, so a pod's rocket loss is never dropped.
 function itemsComplete(inputs) {
   const layers=[inputs.near,inputs.far,inputs.turret,...(Array.isArray(inputs.center)?inputs.center:[])];
   if(!layers.every(Array.isArray))return false;
@@ -1077,18 +1065,13 @@ function storedPlan(actor,hit,record) {
 
 // The fields an item write sets.
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets"};
-// The one step sequence of a vehicle hit, first attempt and retry alike. A
-// queued hit runs its damage step once (its marker): the armor faces, fire
-// effect and items in one vehicle update. The injuries, airfoils and damage
-// hazard follow it. Destroyed dependents and handling equipment are worked
-// out again from what is saved.
+// One step sequence for a vehicle hit, first attempt and retry alike: one damage step (armor faces, fire, items), then injuries, airfoils and hazard; destroyed dependents and handling equipment are worked out again from what is saved.
 async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const record=plan.record;
   if(stepDone(actor,progress,"damage")===undefined) {
     // Its absolute values apply only over the armor the hit found.
     if(progress)for(const entry of [record,record.far].filter(Boolean)){const now=actor.system.armor[entry.side];if(now.value!==entry.from.plastic||now.metal!==entry.from.metal)throw new Error(`${actor.name}: the ${entry.side} armor changed since this hit struck; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
-    // Its penetration was worked out with the crew's protection, so a change
-    // to it (after a cancelled damage write) stops the hit before any write.
+    // Its penetration used the crew's protection, so a change to it (after a cancelled damage write) stops the hit before any write.
     if(progress)for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. Apply the hit by hand, then discard it.`);}
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
     // Every person it injures must still exist, or none of it applies.
@@ -1262,9 +1245,7 @@ async function offroadWear(actor,state) {
   return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
-// The GM's way out for a queue head that cannot go on (stopped for GM
-// review): drops it unapplied, with its notes, in one write.
-// Any part already applied stays as it is.
+// The GM's way out for a stopped queue head: drops it unapplied, with its notes, in one write; any applied part stays.
 async function discardPendingHit(user,payload={}) {
   requireGM(user);
   const state=encounter();
@@ -1282,25 +1263,19 @@ async function discardPendingHit(user,payload={}) {
   await clearHitRecords().catch(()=>{});
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
-// The upgrade head has left the queue: every later hit is recorded.
-// The mark waits while a grenade hold remains (grenadeHold), checked first
-// if it never was, whichever path settles (advance, discard).
+// The upgrade head has left the queue: later hits are recorded, once any grenade hold (checked first if it never was) is released.
 function settleUpgrade(state){delete state.upgradeRelease;checkGrenadeHold(state);if(!state.grenadeHold)state.hitRecords=true;}
-// In an encounter from before hit records, a grenade bursting at the first
-// such phase end may have had its hits applied before the first queue save:
-// checked once, the hold stays in the encounter until its note is released.
+// In a pre-record encounter, a grenade bursting at the first such phase end may have applied hits before the first queue save: checked once, held until its note is released.
 function checkGrenadeHold(state) {
   if(state.hitRecords!==true&&state.grenadeHold===undefined)state.grenadeHold=(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}})?`${state.id}:grenades`:null;
 }
-// The GM confirms a note was reconciled: removes it (by id), or every note
-// when no id is given. It never blocks play.
+// The GM confirms a note was reconciled: removes it by id, or every note without one. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
   requireGM(user);
   const state=encounter(),notes=Array.isArray(state.reconcile)?state.reconcile:[];
   if(payload.id!==undefined&&!notes.some(note=>note?.id===payload.id))throw new Error("That reconciliation note is no longer open.");
   state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
-  // Acknowledging the upgrade head's own hold note (not a stop note, nor every
-  // note at once) releases its hold.
+  // Acknowledging the upgrade head's own hold note (not a stop note, nor every note at once) releases its hold.
   let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
   if(state.active&&state.hitRecords!==true&&head&&payload.id===`upgrade:${head}`)state.upgradeRelease=head;
   // So does a grenade hold's own note (null: checked and released).
@@ -1309,12 +1284,7 @@ async function acknowledgeReconciliation(user,payload={}) {
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
 
-// Every stop of a queued hit leaves one note, with its latest reason, if the
-// hit is still the queue head. The shared note and the public command message
-// say only that it stopped; its reason (which may name crew or concealed
-// equipment) goes to the GM-only store and the GM's notice.
-// stored: whether the reason reached the GM-only store; without one (missing
-// or never made) it is only in the GM's error notice.
+// Each stop of a queued hit still at the head leaves one generic note; its reason (which may name crew or concealed equipment) goes to the GM-only store and GM notice. stored: whether the store got it.
 const handoffMessage=key=>`Hit ${key} stopped: the encounter or its active GM changed. The active GM refreshes and advances again.`;
 const stopPublicMessage=(key,stored=true)=>`Hit ${key} stopped; the GM has the reason (${stored?"the GM-only hit store, shown on the record sheet":"in the GM's error notice; the hit store could not hold it"}). Fix the cause and advance again, or discard the hit.`;
 const stopNote=async(key,name,error)=>{
@@ -1323,8 +1293,7 @@ const stopNote=async(key,name,error)=>{
   error.publicMessage=stopPublicMessage(key,stored);
   await mutateEncounter(draft=>{
     if(!primaryGM()||!draft.pending?.length||pendingHitKey(draft)!==key)return;
-    // The upgrade hold has its own note, released only by acknowledging it.
-    // Its warning and release label are in the note itself, not the GM-only detail.
+    // The upgrade hold has its own note (warning and release label in it), released only by acknowledging it.
     const id=`${error.upgradeHold?"upgrade":"stop"}:${key}`;
     draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`&&note?.id!==`upgrade:${key}`);noteForGM(draft,id,error.upgradeHold?`Hit ${key} was queued before an upgrade and may be partly applied: undo any part already applied, then release it to apply in full, or discard it.`:`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
     if(error.upgradeHold)draft.reconcile.at(-1).upgrade=true;
@@ -1332,12 +1301,9 @@ const stopNote=async(key,name,error)=>{
     draft.reconcile.at(-1).stored=stored;
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
-// The steps a queued hit on this target can take, each given its token when
-// the record is made (a step not foreseen here gets one before it writes).
+// The steps a queued hit on this target can take, each tokened when the record is made (an unforeseen step gets one before it writes).
 const hitSteps=()=>["damage"];
-// Phase ends (and the hit resolution in them) run one at a time on the GM's
-// client (Foundry's FIFO semaphore), so two advances never resolve the same
-// queue head at once; the later one finds the phase changed.
+// Phase ends run one at a time on the GM's client (Foundry's FIFO semaphore), so two advances never resolve one queue head; the later finds the phase changed.
 let phaseEndLock;
 // Each checks the active GM again when its turn comes (a handoff meanwhile).
 const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(()=>{if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");return fn();});
@@ -1353,10 +1319,7 @@ async function advancePhase(user,payload) {
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
   const generated=JSON.stringify(state);
-  // An encounter from before hit records (no hitRecords mark) may have left
-  // its queue head part-applied, with no record to tell: that head is held
-  // for the GM (upgradeHead). With no head, nothing can be, and hits queued
-  // from here on are recorded (the mark saves with the phase end).
+  // A pre-record encounter (no hitRecords mark) may have a part-applied queue head, held for the GM (upgradeHead); with no head, hits are recorded from here on.
   const upgradeHead=state.hitRecords===true||!state.pending.length?null:pendingHitKey(state);
   // So may a grenade's hits (checkGrenadeHold), whatever is queued later.
   checkGrenadeHold(state);
@@ -1368,12 +1331,9 @@ async function advancePhase(user,payload) {
   if(state.hitRecords!==true&&!upgradeHead)settleUpgrade(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
-  // What those resolved (a grenade's landing and detonation, the hits they
-  // queue) is saved before any hit's record or write, so a stopped hit is in
-  // the saved queue (discardable) and a retry never rolls the landing again.
+  // What those resolved (grenade landings, detonations, queued hits) is saved before any hit's record or write: a stopped hit is discardable and a retry never rerolls the landing.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
-  // Queued hits need the GM-only store, made before any hit; one lost with
-  // hits queued stops the head with its note, so the GM can discard it.
+  // Queued hits need the GM-only store, made before any hit; one lost with hits queued stops the head with its note.
   if(state.pending.length) {
     let made;
     try{made=await ensureHitStore();}
@@ -1388,15 +1348,13 @@ async function advancePhase(user,payload) {
       const now=encounter();
       if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw Object.assign(new Error("The encounter changed while this phase end was resolved; refresh before advancing."),{guard:true});
       target=await fromUuid(hit.actorUuid);
-      // The upgrade head waits until the GM acknowledges its own stop note
-      // (having undone any part already applied); it then applies in full.
+      // The upgrade head waits until the GM acknowledges its stop note (after undoing any applied part), then applies in full.
       if(key===upgradeHead&&state.upgradeRelease!==key)throw Object.assign(new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`),{upgradeHold:true});
       // A gone target with a record, or a started mark, waits for the GM.
       if(!target&&(state.hitStarted===key||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded; check what it may have applied, then discard the hit.`);
       if(target){
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
-      // The non-secret started mark (the key alone), saved once the record
-      // exists and before any effect: a record lost after it stops the hit.
+      // The non-secret started mark (the key), saved after the record and before any effect: a record lost after it stops the hit.
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       let targetPose=null;
       if(target.type==="driver") {
@@ -1406,25 +1364,21 @@ async function advancePhase(user,payload) {
       }
       summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}):await damageVehicle(target,hit,state,undefined,progress));}
     } catch(error) {
-      // A stop leaves its note (stopNote). An entry-guard failure, or a GM no
-      // longer the active one, leaves the queue to the active GM: no note.
+      // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
       await stopNote(key,target?.name??"A removed actor",error);
       // Public chat never gets a queued hit's own error text.
       error.publicMessage??=stopPublicMessage(key);
       throw error;
     }
-    // The count advances with the shift, in the same save, so the next hit gets
-    // a new key; the hit's notes leave with it, and its stored record is
-    // cleared after the queue (or replaced by the next hit's).
+    // The count advances with the shift in one save, so the next hit gets a new key; its notes leave with it and its record is cleared after.
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
     if(state.hitStarted===key)state.hitStarted=null;
     if(key===upgradeHead)settleUpgrade(state);
     settleHitNotes(state,key);
     try{await saveEncounter(state);}
     catch(error){
-      // A save that landed but could not be confirmed (the store's read-back
-      // failed) settled the hit: read again, nothing to discard.
+      // A save that landed but could not be read back settled the hit: read again, nothing to discard.
       let head,known=false;try{const now=encounter();head=now.pending?.length?pendingHitKey(now):null;known=true;}catch{}
       if(known&&head!==key){error.message+=` Hit ${key} settled (its queue save landed); check the phase report, there is nothing to discard.`;error.publicMessage??=`Hit ${key} settled, but the phase end then failed; the GM has the reason. Advance again.`;throw error;}
       await stopNote(key,target?.name??"A removed actor",error);throw error;
@@ -1572,14 +1526,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(!primaryGM()) throw new Error("Only the active GM resolves shared commands.");
   validateCommandVersion(version);
   const current=encounter();validateEncounterRules(current.rules);
-  // The GM's recovery commands resolve no participant.
-  // Run one at a time with phase ends, so neither interleaves with an advance.
+  // The GM's recovery commands resolve no participant and run one at a time with phase ends.
   if(action==="acknowledgeReconciliation")return phaseEnds(()=>acknowledgeReconciliation(user,payload));
   if(action==="discardPendingHit")return phaseEnds(()=>discardPendingHit(user,payload));
-  // One guarded participant lookup. A failed lookup of the queue head's own
-  // target (its crew aboard are not participants), on an advance, leaves the
-  // head's stop note, so the GM can discard the hit; any other failure only
-  // throws, and discarding the hit would not fix it.
+  // A failed lookup of the queue head's own target on an advance leaves the head's stop note so the GM can discard it; any other failure only throws.
   if(current.active)for(const uuid of current.participants) {
     let participant;
     try{participant=await fromUuid(uuid);}

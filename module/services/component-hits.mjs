@@ -1,20 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Retry safety for queued (phase-end) hits. Each queue head has a record in
-// the GM-only hit store (hit-store.mjs): a hitId, a random token for each
-// step, and, for an armor hit, the inputs and rolls its damage is computed
-// from, saved before its first effect. Each effect step is one update of one
-// document. It writes absolute values worked out from that record and, in the
-// same update, the step's marker flags.ballistic-asphalt.hits.<step token>;
-// tokens are kept only in the store, so no marker shown on a sheet reveals another (this guards what the UI shows, not the client's data; hit-store.mjs). Foundry v14 saves one update
-// of a document and its embedded items as a single database batch
-// (common/data/fields.mjs, EmbeddedCollectionField#_updateDiff), so the
-// marker is saved exactly when the step's values are. On retry a present
-// marker means the step landed and is skipped; an absent one means none of it
-// did, and it is applied again. A marker under any other key is ignored. update() resolves to undefined when a hook or the server cancels it
-// (common/abstract/document.mjs#update), and every step's update writes a new
-// marker, so its diff is never empty: undefined means cancelled, a throw
-// means failed, and either way the hit stays pending. The rules are in
-// docs/rules-sources.md (retry safety).
+// Retry safety for queued hits (docs/rules-sources.md): each step is one update of one document writing absolute values from its GM-only store record plus the marker flags.ballistic-asphalt.hits.<step token> (tokens live only in the store, so no sheet shows another step's). Foundry v14 saves a document and its embedded items in one batch, so a present marker means the step landed (skipped) and an absent one means none of it did (applied again); update() resolving undefined means cancelled, and each keyed write adds a marker, so its diff is never empty.
 import {addStepToken} from "./hit-store.mjs";
 const ID="ballistic-asphalt";
 
@@ -32,23 +17,18 @@ export function pendingHitKey(state) {
   return `${state.id}:${count}`;
 }
 
-// progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit
-// (a collision, a GM command), whose steps write without markers, as before.
+// progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit (a collision, a GM command) that writes without markers.
 const tokenOf=(progress,step)=>progress?.record?.steps?.[step];
 // The value a step's marker holds on this document, else undefined.
 export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,step);return token?document?.flags?.[ID]?.hits?.[token]:undefined;};
-// The update entry for a step's marker. It replaces the document's markers
-// with this hit's alone, so markers of settled hits drop off as it writes.
+// A step's marker entry; it replaces the document's markers with this hit's alone, so settled hits' markers drop off.
 export function markStep(document,progress,step,value=true) {
   const tokens=new Set(Object.values(progress.record.steps)),hits=document.flags?.[ID]?.hits,kept={};
   for(const [token,saved] of Object.entries(plain(hits)?hits:{}))if(tokens.has(token))kept[token]=saved;
   kept[tokenOf(progress,step)]=value;
   return {[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(kept)};
 }
-// An unkeyed update's entries that would change something: a field whose
-// value (a ForcedReplacement unwrapped) differs from the saved one, and each
-// embedded item change with any such field. Foundry resolves an update that
-// changes nothing to undefined, which would read as cancelled.
+// An unkeyed update's entries that change something (ForcedReplacement unwrapped): Foundry resolves a no-op update to undefined, which reads as cancelled.
 const replacement=value=>{const Replacement=foundry.data?.operators?.ForcedReplacement;return Boolean(Replacement)&&value instanceof Replacement;};
 const unwrapped=value=>{if(!replacement(value))return value;const Replacement=foundry.data.operators.ForcedReplacement;return typeof Replacement.get==="function"?Replacement.get(value):value.value;};
 const savedAt=(source,path)=>path.split(".").reduce((target,key)=>target?.[key],source);
@@ -63,12 +43,9 @@ function changedOnly(document,update) {
   }
   return kept;
 }
-// A step's update: with its marker when keyed, and landed only when update()
-// returns the document. An unkeyed update (none when empty) gets the same
-// check, without a marker or retry.
+// A step's update, marked when keyed; landed only when update() returns the document.
 export async function stepUpdate(document,progress,step,update,what,value=true) {
-  // An unkeyed update leaves out values already saved, so a write that would
-  // change nothing is skipped rather than read as cancelled.
+  // Values already saved are left out, so a no-op unkeyed write is skipped, not read as cancelled.
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   // A step the record has no token for (one not foreseen when it was made) gets one first.
@@ -85,12 +62,7 @@ export function itemChange(id,paths) {
   return change;
 }
 
-// Light and tire hits keep the earlier per-component marker
-// (flags.ballistic-asphalt.componentHit), written with their damage. It
-// records the written values before the hit (from) and after it (to); a retry
-// writes the recorded "to" for each field still at "from", and anything else
-// is a conflict that stops for GM review. A malformed marker stops before any
-// effect.
+// Light and tire hits keep the per-component marker (componentHit {from, to}): a retry writes "to" where a field is still at "from"; anything else, or a malformed marker, stops for GM review before any effect.
 const FLAG="componentHit",HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
 
 // The stored marker when it belongs to this hit, else null. Fields maps each
@@ -163,8 +135,7 @@ export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classC
 // required to be present on both sides.
 export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));
 
-// Adds a GM reconciliation note (once per id) to the state, saved with it.
-// hit: the queue head's key, for a note that leaves when the hit settles.
+// Adds a GM reconciliation note (once per id), saved with the state; hit: the queue head's key, so the note leaves when it settles.
 export function noteForGM(state,id,text,hit=null) {
   const notes=state.reconcile=Array.isArray(state.reconcile)?state.reconcile:[];
   if(!notes.some(note=>note?.id===id))notes.push({id,text,...(hit?{hit}:{})});
