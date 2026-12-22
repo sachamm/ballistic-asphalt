@@ -12,7 +12,7 @@
 // storage (hit-store.mjs); light and tire hits keep their flag
 // markers until they move there too. The record rules are in
 // docs/rules-sources.md (retry safety).
-import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {readEncounter,saveEncounter,mutateEncounter,assertActiveGM} from "./encounter-store.mjs";
 import {readProgress,updateProgress,ensureHitStore} from "./hit-store.mjs";
 const ID="ballistic-asphalt",FLAG="componentHit";
 export const HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
@@ -164,18 +164,26 @@ function hitRecordIds(state,actor,key) {
   if(ids.some(id=>!PARTS.includes(id.slice(prefix.length))))throw malformedRecord(actor);
   return ids;
 }
-// Saves one record change and confirms it in the saved encounter.
+// The one check before every progress write and every effect that follows
+// it: this client is the active GM, and the hit is still the saved
+// encounter's queue head, so a stale or handed-over resolution stops.
+export function assertResolver(state,actor,key) {
+  assertActiveGM();
+  const now=readEncounter();
+  if(now.id!==state.id||!now.pending?.length||pendingHitKey(now)!==key)throw new Error(`${actor.name}: hit ${key} is no longer this encounter's queue head; nothing more was saved or applied.`);
+}
+// Saves one record change and confirms it in the GM-only store; the resolver
+// is checked before, inside the serialized write, and after the read-back.
 async function saveRecord(state,actor,id,value,what) {
   // Stamped per save, so another client's equal record is never read back as ours.
   if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
   records(state,actor);
-  // Only for this encounter's queue head, checked against the saved encounter,
-  // so a stale resolution never writes over a hit another client settled.
-  const now=readEncounter(),key=id.split("|")[1];
-  if(now.id!==state.id||!now.pending?.length||pendingHitKey(now)!==key)throw new Error(`${actor.name}: hit ${key} is no longer this encounter's queue head; nothing was saved or applied.`);
+  const key=id.split("|")[1],check=()=>assertResolver(state,actor,key);
+  check();
   let error=null;
-  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;});}catch(caught){error=caught;}
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;},check);}catch(caught){error=caught;}
   if(!sameValue(readProgress()?.[id],value))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  check();
 }
 // Saves a marker as planned before its write; refused while another hit on the
 // actor is unconfirmed. If `unchanged` fails after the save, the plan is withdrawn.
@@ -204,8 +212,6 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     try {
       // Only while this hit is still this encounter's queue head. The hold
       // record holds the hit; a note lost after it is saved again on retry.
-      const head=readEncounter();
-      if(head.id!==state.id||!head.pending?.length||pendingHitKey(head)!==key)throw new Error("the hit is no longer the queue head");
       await saveRecord(state,actor,id,{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}},"hold");
       await mutateEncounter(draft=>{
         if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
@@ -371,12 +377,15 @@ export async function prepareHitStore() {
 // store reads back exactly the merged records. A conflicting or malformed
 // store stops for the GM. Moved records are marked migrated: that version
 // wrote items without an issue mark.
+// Only a written armor record needs the earlier version's item semantics;
+// every other record moves unchanged.
+const moved=entry=>plain(entry)&&entry.part==="armor"&&entry.status==="written"?{...entry,migrated:true}:entry;
 export async function migrateHitStore() {
   const legacy=readEncounter().hitProgress;
   if(legacy===undefined)return false;
   const current=readProgress();
-  if(!plain(legacy)||(current!==undefined&&!plain(current))||Object.keys(legacy).some(id=>current?.[id]!==undefined&&!sameValue(current[id],{...legacy[id],migrated:true})))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage (malformed, or conflicting with records already there); nothing was applied. The hit stays pending for GM review.");
-  const merged={...current,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,{...entry,migrated:true}]))};
+  if(!plain(legacy)||(current!==undefined&&!plain(current))||Object.keys(legacy).some(id=>current?.[id]!==undefined&&!sameValue(current[id],moved(legacy[id]))))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage (malformed, or conflicting with records already there); nothing was applied. The hit stays pending for GM review.");
+  const merged={...current,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,moved(entry)]))};
   await ensureHitStore();
   try{await updateProgress(()=>merged);}catch{}
   if(!sameValue(readProgress(),merged))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage; they stay there, and nothing was applied. The hit stays pending for GM review.");

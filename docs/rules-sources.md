@@ -2033,7 +2033,11 @@ being withdrawn with a stale plan. A malformed record, or one whose after values
 would raise a value, stops the hit before any effect.
 
 Follow-up steps (hazards, injuries) are marked started, then done; a retry runs
-only steps not done. A hazard or crash is done only when its write reads back
+only steps not done. A written hit runs its steps in one order (item write,
+injuries, airfoils, hazard), and its saved history must be one that order can
+leave: an uncertain item write or injury step ends it, since a retry completes
+the one and holds on the other, while an uncertain airfoil or hazard step is
+left to the GM and the next step runs. A hazard or crash is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury is done only when the person
@@ -2052,16 +2056,21 @@ The records hold crew health, gear and item values, so players never receive
 them; the primary GM, who resolves every queued hit, alone reads and writes
 them. The queue stays in the encounter setting, which names the store's journal
 entry (made once an advance is allowed); a named store that is gone or no longer
-GM-only stops the hit until the GM restores it or discards the hit, which
-replaces the store (retried before the next hit if that fails). A record is
-saved only while its hit is the saved encounter's queue head. A settled hit's
+GM-only, or that lost its records, stops the hit until the GM restores it or
+discards the hit, which replaces the store (retried before the next hit if that
+fails); a store is never read as empty. Every record save, and each effect
+after it, needs this client to be the active GM and the hit to be the saved
+encounter's queue head, checked before, inside and after the save. Hits that
+phase-end fire or grenades queue are saved to the queue before any is resolved. A settled hit's
 records are removed after the save that takes it out of the queue, and any left
 by a failed removal go before the next hit runs (only the queue head has
 records). Records an earlier version kept in the encounter setting move to the
 store on the primary GM's load, or before the next advance or discard, and leave
-the setting only once the store reads back exactly the merged records. That
-version wrote items without an issue mark, so a moved written record's item
-write counts as issued, or as done once a later step started.
+the setting only once the store reads back exactly the merged records; ones
+that cannot move leave the setting when the GM discards the hit, with a note.
+That version wrote items without an issue mark, so a moved written armor
+record's item write counts as issued, or as done once a later step started;
+every other record moves unchanged.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
