@@ -3216,8 +3216,9 @@ are covered under "Design-time link validation". The
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
-When only some of a link's mechanisms save, the error names the ones that
-started, each with its item id. Because they keep moving, the crew member's firing action is then
+When only some of a link's mechanisms save, or one is saved differently
+(for example changed by a hook), the error names the ones that started, each
+with its item id. Because they keep moving, the crew member's firing action is then
 recorded (and read back), so it can't be used again this turn. This is an
 application choice; the failure is still reported, with no rollback.
 
@@ -3289,8 +3290,10 @@ mechanisms"), using the crew member's one firing action for the turn:
   power write) uses the crew member's firing action, and the message keeps the
   results of shots already fired. A completed volley's firing action is also
   read back; if it didn't save, the shots stand and the message says so.
-- The first shot also rechecks its target Token (still on its scene, for the
-  same actor) after its dice, right before its first write.
+- The first shot also rechecks its target Token (still on its scene, still
+  carrying the actor the shot was resolved against) after its dice, right
+  before its first write. A weapon write that saves and then rejects counts
+  as saved.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing

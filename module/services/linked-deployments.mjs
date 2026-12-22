@@ -17,17 +17,19 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
 // Item and crew persistence are separate calls. Failed intermediate state is
 // retained for review; these local readbacks are not a transaction or durability.
 // The mechanisms' pending operations, in one batch confirmed by reading back.
-// A failure lists, as `error.started`, the mechanism ids whose operation did
-// save, so the caller can report what moves.
+// Success needs every operation to read back exactly as planned. A failure
+// lists, as `error.started`, the mechanism ids whose operation was saved, even
+// changed by a hook on the way, so the caller can report what moves.
 export async function startLinkedMechanisms(actor,plan) {
+ const fieldOf=update=>Object.keys(update).find(key=>key!=="_id").slice("system.".length);
+ const current=update=>actor.items.get(update._id)?.system[fieldOf(update)];
+ const before=plan.updates.map(update=>structuredClone(current(update)));
  const updates=plan.updates.map(update=>Object.fromEntries(Object.entries(update).map(([key,value])=>[key,key==="_id"?value:new foundry.data.operators.ForcedReplacement(value)])));
  let failure;
  try{await actor.updateEmbeddedDocuments("Item",updates);}catch(error){failure=error;}
- const started=plan.updates.filter(update=>{
-  const item=actor.items.get(update._id),path=Object.keys(update).find(key=>key!=="_id"),field=path.slice("system.".length);
-  return item&&sameValue(item.system[field],update[path]);
- }).map(update=>update._id);
- if(failure||started.length!==plan.updates.length){
+ const exact=plan.updates.every(update=>sameValue(current(update),update[`system.${fieldOf(update)}`]));
+ const started=plan.updates.filter((update,index)=>actor.items.get(update._id)&&!sameValue(current(update),before[index])).map(update=>update._id);
+ if(failure||!exact){
   const error=failure instanceof Error?failure:new Error("Linked deployment was not confirmed saved. Review pending mechanisms before trying again.");
   error.started=started;throw error;
  }

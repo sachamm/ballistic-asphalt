@@ -1717,7 +1717,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(!deployment) {
       // Once any effect has saved, a later failure still uses the firing action.
       try{for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect,beforeWrite,onCommit}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect,beforeWrite,onCommit}));}
-      catch(error){if(committed&&error instanceof Error){const note=await crewActionNote(gunner,state);error.message=`${error.message.replace(/\.$/,"")}.${results.length?` Fired before this: ${results.join(" ")}`:""} This firing action is used${note}.`;}throw error;}
+      catch(error){if(!committed)throw error;const note=await crewActionNote(gunner,state);if(error instanceof Error){error.message=`${error.message.replace(/\.$/,"")}.${results.length?` Fired before this: ${results.join(" ")}`:""} This firing action is used${note}.`;}throw error;}
       // The shots stand; a stamp that doesn't save is reported with them.
       const note=await crewActionNote(gunner,state);
       if(note)throw new Error(`${results.join(" ")} ${actor.name}: volley fired${note}.`);
@@ -2042,6 +2042,8 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:await fromUuid(payload.targetUuid);
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
+  // The actor this shot is resolved against; its Token must still carry it at the write.
+  const targetActor=ground?null:target.actor;
   if(pedestrian&&posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   if(pedestrian&&!["body","pedestrian"].includes(payload.targetType??"body"))throw new Error("Select the pedestrian rather than a vehicle part.");
   if(!pedestrian&&payload.targetType==="pedestrian")throw new Error("Select an on-foot pedestrian target.");
@@ -2097,14 +2099,14 @@ async function fireWeapon(actor,payload,state,user,{automatic=false,sharedCrew=f
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+lit.night+lit.blinded+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
-  if(validateOnly)return {target:ground?null:{token:target,actor:target.actor}};
-  beforeEffect?.(ground?null:target.actor,ground?null:target);
+  if(validateOnly)return {target:ground?null:{token:target,actor:targetActor}};
+  beforeEffect?.(targetActor,ground?null:target);
   const attacks=[];
   for(let i=0;i<shotCount;i++) {
     attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
   }
   // After the last await before this shot's first write.
-  beforeWrite?.(ground?null:target.actor,ground?null:target);
+  beforeWrite?.(targetActor,ground?null:target);
   // The patch always changes the firing stamp (spendShot refuses a repeat), so
   // undefined means a hook cancelled the write, not an empty change.
   await spendWeaponShot(actor,weapon,{...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state),"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,sustained+1)},energy?data.energyCost:0,onCommit);
@@ -2186,13 +2188,22 @@ function assertTargetCurrent(token,actor) {
   if(token&&(foundry.utils.fromUuidSync(token.uuid)!==token||token.actor!==actor))throw new Error("A target changed while the action was prepared; refresh and try again.");
 }
 
+// A weapon write that counts as committed once its firing stamp reads back,
+// also when the update rejects after saving.
+async function writeWeapon(weapon,patch,onCommit) {
+  let written;
+  try{written=await weapon.update(patch);}
+  catch(error){if(weapon.system.lastFired===patch["system.lastFired"])onCommit?.();throw error;}
+  if(written!==undefined)onCommit?.();
+  return written;
+}
+
 // Foundry v14's Document#update resolves undefined when a preUpdate hook
 // cancels the write (or the change is empty), rejects on a server error and
 // otherwise resolves the document. A cancelled weapon or power write means the
 // shot was not fired: it throws before any damage, saying what was cancelled.
 async function spendWeaponShot(actor,weapon,patch,energyCost,onCommit) {
-  const written=await weapon.update(patch);if(written!==undefined)onCommit?.();
-  if(written===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this shot was not fired.`);
+  if(await writeWeapon(weapon,patch,onCommit)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this shot was not fired.`);
   if(energyCost>0&&await actor.update({"system.power.value":actor.system.power.value-energyCost})===undefined)throw new Error(`${actor.name}, ${weapon.name}: the vehicle's power update was cancelled after the weapon was marked fired, so this shot was not fired.`);
 }
 
@@ -2697,8 +2708,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   beforeWrite?.();
   const weaponPatch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(effect&&!effect.effective) {
-    if(await weapon.update(weaponPatch)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this drop was not recorded.`);
-    onCommit?.();
+    if(await writeWeapon(weapon,weaponPatch,onCommit)===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled, so this drop was not recorded.`);
     if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
     return `${actor.name}: ${roadNames[kind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`;
   }
@@ -2707,7 +2717,7 @@ async function dropWeapon(actor,weapon,gunner,payload,state,user,{validateOnly=f
   if(!placed?.length)throw new Error(`${actor.name}, ${weapon.name}: the field's creation was cancelled, so nothing was dropped.`);
   onCommit?.();
   // The field is already placed; a failed or cancelled weapon write leaves it unspent.
-  let written;try{written=await weapon.update(weaponPatch);}catch(error){if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field was placed, but the weapon update failed (${error.message.replace(/\.$/,"")}); check the field and the weapon.`;throw error;}
+  let written;try{written=await writeWeapon(weapon,weaponPatch,onCommit);}catch(error){if(error instanceof Error)error.message=`${actor.name}, ${weapon.name}: the field was placed, but the weapon update failed (${error.message.replace(/\.$/,"")}); check the field and the weapon.`;throw error;}
   if(written===undefined)throw new Error(`${actor.name}, ${weapon.name}: the weapon update was cancelled after its field was placed, so its ammunition was not spent; check the field and the weapon.`);
   if(!weapon.system.automatic&&!sharedCrew)await gunner.update({"system.lastFired":turnKey(state)});
   return `${actor.name}: placed ${roadNames[kind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:inWater?` from water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`;

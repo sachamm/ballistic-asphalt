@@ -334,6 +334,29 @@ test("a target Token deleted while the first shot's dice are rolled spends nothi
  assert.equal(state(f),start);
 });
 
+test("a target Token given another actor while the first shot's dice are rolled spends nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const other=vehicle("Mixed link stand-in",driver("Stand-in pilot"));game.actors.push(other);
+ const start=state(f),target=foundry.utils.fromUuidSync(f.payload.targetUuid),evaluate=Roll.prototype.evaluate;let changed=false;
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;target.actor=other;}return evaluate.call(this);};
+ try{await assert.rejects(fire(f,{raised:undefined}),/target changed while the action was prepared/);}finally{Roll.prototype.evaluate=evaluate;target.actor=f.b;}
+ assert.equal(state(f),start);
+});
+
+test("a weapon write that saves and then rejects still uses the firing action",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const original=f.weapon.update.bind(f.weapon);f.weapon.update=async patch=>{await original(patch);throw new Error("disconnected after saving");};
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: disconnected after saving\. This firing action is used\.$/);}finally{f.weapon.update=original;}
+ assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("a mechanism operation a hook changes while saving it counts as started",async()=>{
+ const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={...f.actuator.system.guardOperation,at:6};return result;};
+ try{await assert.rejects(fire(f),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. Paired shroud actuators \(d\d+\) started lowering and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};
