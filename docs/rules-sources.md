@@ -3554,7 +3554,19 @@ Commands and records:
   to carry it).
   A record the adoption didn't write is reported, never overwritten, by the
   rollback or by settling.
- A transfer's writes also need the carrier to hold no other stored obstacle.
+- GM put-downs complete at once, even during an encounter, instead of being
+  scheduled. A release (`putDownObstacle` with `{release:true}`, GM only) sets
+  the obstacle down for a carrier on foot who can't act or lies prone; it ends
+  the pending operation it checked and stops if the carrier can act again,
+  stands up or leaves foot before the copy is consumed. A put-down through a
+  recreated carrier (its stored copy's carrier no longer exists) is the GM's
+  only; it ends the departed carrier's pending operation and its matching
+  mirror, and stops if that carrier returns or its operation changes. Every
+  put-down decides on the stored copy and the character's record as read
+  before its counter is found, is refused if either changed meanwhile, and
+  stops before consuming the copy if the record changes or the carrier leaves
+  foot.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
   carrying. Switching automatic fire off, turrets and wheelguards stay

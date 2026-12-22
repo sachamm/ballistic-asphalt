@@ -2183,6 +2183,46 @@ test("a GM release through a recreated carrier stops when the departed carrier's
   assert.ok(store[id]&&!store[id].placing);assert.deepEqual(store[key],newer);assert.equal(scene.regions.length,0);
 });
 
+test("a put-down through a recreated carrier refuses a record replaced during token resolution, keeping it",async()=>{
+  for(const release of [false,true]){
+    const {p}=walker(),obstacle=crate();
+    await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=structuredClone(carriedEntry(p));
+    const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};if(release)copy.system.health.value=1;
+    game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+    // Another GM replaces the record (an unbacked one) while the counter is found.
+    const other={id:"x.other",name:"Other"},get=fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===scene.tokens[0].uuid)copy.system.carriedObstacle={...other};return get(uuid);};
+    try{await assert.rejects(command("putDownObstacle",copy,{release,tokenUuid:scene.tokens[0].uuid}),/^Error: This character's obstacle records changed while its counter was found; try again\.$/,String(release));}finally{globalThis.fromUuid=get;}
+    assert.deepEqual(copy.system.carriedObstacle,other);assert.deepEqual(carriedStore()[id],stored);assert.equal(scene.regions.length,0);
+    resetGameplay();
+  }
+});
+
+test("a put-down stops when its carrier leaves foot during its writes, keeping the stored copy and placing nothing",async()=>{
+  for(const through of ["recreated carrier","carrier"])for(const when of ["placing","creation"]){
+    const {p}=walker(),obstacle=crate(),label=`${through} / ${when}`;
+    await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=structuredClone(carriedEntry(p));
+    let carrier=p;
+    if(through==="recreated carrier"){carrier=driver("Carrier copy");carrier.system.pedestrian={pace:"stationary"};carrier.system.carriedObstacle={id,name:"Crate"};game.actors.push(carrier);scene.tokens[0].actor=carrier;documents.delete(p.uuid);}
+    const set=game.settings.set,create=scene.createEmbeddedDocuments,board=()=>{carrier.system.onFoot=false;};
+    if(when==="placing")afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.placing){game.settings.set=set;board();}});
+    else scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);scene.createEmbeddedDocuments=create;board();return result;};
+    let message;try{message=await outcome(command("putDownObstacle",carrier));}finally{game.settings.set=set;scene.createEmbeddedDocuments=create;}
+    assert.match(message,/^Error: .*the carrier is no longer on foot/,label);
+    assert.equal(scene.regions.length,0,label);assert.equal(carriedStore()[id]?.carrier,stored.carrier,label);assert.equal(carriedStore()[id]?.placing,undefined,label);
+    resetGameplay();
+  }
+});
+
+test("a put-down stops before consuming when the carrier's record is replaced during its writes",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  // The record is replaced right after the destination is saved, before the copy is consumed.
+  const other={id:"x.other",name:"Other"},set=game.settings.set;
+  afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.placing){game.settings.set=set;p.system.carriedObstacle={...other};}});
+  try{await assert.rejects(command("putDownObstacle",p),/the character's record changed during the put-down/);}finally{game.settings.set=set;}
+  assert.deepEqual(p.system.carriedObstacle,other);assert.ok(carriedStore()[id]);assert.equal(scene.regions.length,0);
+});
+
 test("a put-down through a recreated carrier is undone when the departed carrier returns during it",async()=>{
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=carriedEntry(p);
