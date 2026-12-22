@@ -69,10 +69,7 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   await write(entry,{[key]:record});
   return record;
 });
-// Gives a step the record did not foresee its token and, with result, keeps
-// what the step worked out (its rolls, events or shares) in the record: saved
-// before the step writes, so a retry never reads them from a marker an owner
-// can edit.
+// Gives an unforeseen step its token and, with result, keeps what it worked out in the record before it writes, so a retry never reads it from an editable marker.
 export async function addStepToken(progress,step,result) {
   const record=progress.record,results=plain(record.results)?record.results:{};
   const next={...record,steps:record.steps[step]?record.steps:{...record.steps,[step]:token()},...(result!==undefined?{results:{...results,[step]:structuredClone(result)}}:{})};

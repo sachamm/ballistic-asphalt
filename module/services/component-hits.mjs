@@ -20,22 +20,14 @@ export function pendingHitKey(state) {
 
 // progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit (a collision, a GM command) that writes without markers.
 const tokenOf=(progress,step)=>progress?.record?.steps?.[step];
-// Whether a step's marker is on this document (true), else undefined. A
-// marker is only a completion token: an owner can edit it, so it carries no
-// data a retry reads (stepResult does, from the GM-only record).
+// Whether a step's marker is on this document (true), else undefined; owners can edit markers, so a retry reads data only from the GM-only record (stepResult).
 export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,step);return token&&document?.flags?.[ID]?.hits?.[token]!==undefined?true:undefined;};
 // What a step worked out, kept in the GM-only record (addStepToken).
 export const stepResult=(progress,step)=>{const results=progress?.record?.results;return plain(results)?results[step]:undefined;};
 // Keeps a result in the record without a document write (a location roll).
 export const keepResult=(progress,step,result)=>keepRecordResult(progress,step,result);
-// A step's dice, rolled once. A keyed step's first attempt keeps them in the
-// GM-only record before it writes (save(), an empty list when it rolled
-// none); every later attempt replays them in order, whether or not its marker
-// saved, so a cancelled or failed write is retried with the same dice. The
-// marker only says the step landed. A retry that asks for other dice than
-// were kept, more or fewer (the target changed since), stops for GM review. An unkeyed step rolls as before. roll: formula => {total, dice}.
-// A kept roll is checked against its formula (n dice of f faces, no modifier):
-// each die within its faces and the total their sum.
+// A step's dice, rolled once: a keyed step's first attempt keeps them in the GM-only record before it writes (save(); [] when none), and every later attempt replays them in order, so a retry uses the same dice; asking for other or more or fewer dice (the target changed) stops for GM review. roll: formula => {total, dice}.
+// A kept roll matches its formula (n dice of f faces, no modifier): each die within its faces, the total their sum.
 const isRoll=value=>{
   const match=plain(value)&&isText(value.formula)?/^([1-9]\d?)d([1-9]\d{0,2})$/.exec(value.formula):null;
   return Boolean(match)&&Array.isArray(value.dice)&&value.dice.length===Number(match[1])&&value.dice.every(die=>Number.isSafeInteger(die)&&die>=1&&die<=Number(match[2]))&&value.total===value.dice.reduce((sum,die)=>sum+die,0);
@@ -74,12 +66,8 @@ const unwrapped=value=>{if(!replacement(value))return value;const Replacement=fo
 const savedAt=(source,path)=>path.split(".").reduce((target,key)=>target?.[key],source);
 const savedSame=(value,saved)=>JSON.stringify(unwrapped(value))===JSON.stringify(saved);
 const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=>!prefix&&key==="_id"?[]:plain(value)&&!replacement(value)?changeLeaves(value,`${prefix}${key}.`):[[`${prefix}${key}`,value]]);
-// Every value a step writes, with the value it found there (items by id):
-// saved with the step before it writes, so a retry that would write other
-// values, or over other values, stops (first plan wins).
-// The document as a step's patch is worked out from (stepBase), taken before
-// the step's first wait (dice, a store write): stepUpdate records its values as
-// the plan's found values, so any change made during those waits stops it.
+// Every value a step writes with the value it found (items by id), saved before the write: a retry writing other values, or over others, stops (first plan wins).
+// The document as a step's patch is worked out from, taken before its first wait (stepBase): stepUpdate records these as found values, so a change during the waits stops it.
 const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 export function stepBase(document) {
   const items=new Map((document.items?.contents??[]).map(item=>[item.id,{system:plainCopy(item.system)}]));
@@ -109,10 +97,7 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   // Values already saved are left out, so a no-op unkeyed write is skipped, not read as cancelled.
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
-  // A step the record has no token for (one not foreseen when it was made)
-  // gets one first, saved with its result and staged dice in one write. The
-  // first plan saved wins: a retry that works out another result (the target
-  // changed since) stops for the GM instead of rewriting it.
+  // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
   if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
   if(progress) {
     const plan=writtenPlan(document,update,found),saved=stepResult(progress,`plan:${step}`);
@@ -121,8 +106,7 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   }
   // A token, result and plan already saved are not written again.
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
-  // With no wait before the write, the values the plan found are read again,
-  // with the hit's own check (an injury's protection), after the store writes.
+  // With no wait before the write, the plan's found values and the hit's own check (an injury's protection) are reread after the store writes.
   if(progress){progress.recheck?.();if(canonical(writtenPlan(document,update))!==canonical(stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);}
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
@@ -136,38 +120,28 @@ export function itemChange(id,paths) {
   return change;
 }
 
-// For an encounter from before light and tire steps (no stepHits mark),
-// records the queue head then (null for none): the only hit an earlier
-// version could have left part-applied. True when newly set, to be saved.
+// For an encounter from before light and tire steps (no stepHits mark), records its queue head (null for none), the only hit an earlier version could have part-applied; true when newly set.
 export function legacyStepCutoff(state) {
   if(state.stepHits===true||state.legacyStepHead!==undefined)return false;
   if(!state.pending?.length){state.legacyStepHead=null;return true;}
   let key;try{key=pendingHitKey(state);}catch{return false;}
   state.legacyStepHead=key;return true;
 }
-// Whether a light or tire hit is the head an encounter from before light and
-// tire steps had at the upgrade (legacyStepHead), the only one an earlier
-// version could have left part-applied.
+// Whether a light or tire hit is that head (legacyStepHead).
 function legacyStepHit(state,key,hit) {
   if(hit?.tire===undefined&&!hit?.searchlight)return false;
   const head=state.legacyStepHead;
   if(head!==undefined&&head!==null&&!isText(head))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
   return state.stepHits!==true&&(head===undefined||head===key);
 }
-// The hold decision for that head, made once from its documents before any
-// effect of this version (legacyStepDecision), so a light this version
-// destroys is never taken for one the earlier version did.
+// The hold decision for that head, made once from its documents before any effect (legacyStepDecision), so a light this version destroys is never taken for one the earlier did.
 const stepDecision=(state,key)=>plain(state.legacyStepDecision)&&state.legacyStepDecision.key===key&&typeof state.legacyStepDecision.held==="boolean"?state.legacyStepDecision.held:undefined;
 const earlierStepApplied=(key,hit,actor)=>[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key)||(Boolean(hit?.searchlight)&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0);
-// Whether that head is held for the GM: an old flag marker (componentHit)
-// names it, or it hit a light already destroyed.
+// Whether that head is held: an old componentHit marker names it, or it hit a light already destroyed.
 export function legacyHeld(state,key,hit,actor) {
   return legacyStepHit(state,key,hit)&&(stepDecision(state,key)??(actor?earlierStepApplied(key,hit,actor):false));
 }
-// Such a hit waits on a stored GM note; once the GM has undone any part
-// already applied and acknowledged it, the hit applies in full (or the GM
-// discards it). Released only by the recorded acknowledgment, never by a
-// missing note (one dropped by a partial write is saved again).
+// Such a hit waits on a stored GM note and applies in full once the GM undoes any applied part and acknowledges it (or discards it); released only by the recorded acknowledgment, never a missing note.
 export async function holdLegacyHit(state,actor,key,hit) {
   if(legacyStepHit(state,key,hit)&&stepDecision(state,key)===undefined){state.legacyStepDecision={key,held:earlierStepApplied(key,hit,actor)};await saveEncounter(state);}
   if(!legacyHeld(state,key,hit,actor))return;

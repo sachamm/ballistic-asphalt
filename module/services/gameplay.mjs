@@ -880,11 +880,8 @@ const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"un
 // A hit's damage is a pure function of these plain inputs, the hit and its rolls (vehicleHitPlan), so a keyed record is checked by recomputing it.
 // A crew member's protection as a hit reads it (kit, vest, armor, fire suit and their DP, health).
 const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
-// A queued injury outside a vehicle's crew layers (a pedestrian target): its protection and interception dice are kept in the
-// GM-only record before it applies, so a retry uses the same dice and stops
-// for the GM if the protection changed meanwhile.
-// The protection worn (the tripod shield by item and DP) and its interception
-// dice, rolled in injurePerson's order.
+// A queued injury outside crew layers (a pedestrian): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
+// The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null);return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null};};
 async function injuryProtection(person,amount,options,dice=roll) {
   const gear=protectionGear(person,options.pose),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
@@ -906,10 +903,7 @@ async function protectedInjury(person,amount,state,options,progress) {
     // Staged: saved with the injury's token and plan in one store write.
     kept=await injuryProtection(person,amount,options);const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[step]:kept}};progress.staged=true;
   }
-  // The injury applies the recorded protection and dice: the live gear is read
-  // only here, after the record saved and with no wait before injurePerson
-  // reads it, to stop for the GM if it no longer matches the record.
-  // stepUpdate checks it again after its last store write.
+  // Live gear is read only here, after the record saved and with no wait before injurePerson, to stop if it no longer matches; stepUpdate checks again after its last store write.
   const check=()=>{if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);};
   check();progress.recheck=check;
   try{return await injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});}finally{delete progress.recheck;}
@@ -981,11 +975,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
   return {actor,side:inputs.side,amount:hit.amount,open:inputs.open,doorRoll,exposure:plan.exposure,armor:plan.armor,opposite:plan.opposite,result:plan.result,inputs,rolls,plan};
 }
 
-// progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
-// A queued tire hit is one step: the shroud's interception, the tire and the
-// handling in one update, with the interception and the tire-loss events kept
-// in the GM-only record for the steps after it (the wheel-loss crash, the tire-loss
-// hazards and the damage hazard, each run once).
+// progress: a queued hit's {key, hitId, record}, or null. A queued tire hit is one step (interception, tire and handling in one update); its interception and tire-loss events are kept in the record for the crash and hazards after it, each run once.
 async function damageTireDetailed(actor, index, hit, state, progress=null) {
   const tireIndex=finite(index,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
@@ -997,8 +987,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    // The vehicle the write is worked out from (stepBase): a tire or HC changed
-    // during the interception roll stops the step.
+    // The vehicle the write is worked out from (stepBase): a tire or HC changed during the interception roll stops the step.
     const found=progress?stepBase(actor):null;
     const dice=stepDice(progress,"tire",roll);
     intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
@@ -1007,8 +996,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
     if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
-    // The plan names the tire and shroud it changes, with their values before
-    // and after, so a retry that finds either changed stops (first plan wins).
+    // The plan names the tire and shroud it changes, before and after, so a retry finding either changed stops.
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
     const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null};
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,{hit:{progress,found,items:intercepted.guard?[intercepted.guard]:[],value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
@@ -1022,14 +1010,11 @@ const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&
 async function damageTireIndex(actor, index, hit, state, progress) {
   return (await damageTireDetailed(actor, index, hit, state, progress)).report;
 }
-// A queued hit's control check runs once: its write carries the step's
-// marker (applyControl's progress), and a retry finding it skips the check.
+// A queued hit's control check runs once: its write carries the step's marker, and a retry finding it skips the check.
 async function controlOnce(actor,progress,step,label,run) {
   return stepDone(actor,progress,step)!==undefined?`${actor.name}: ${label} from this hit already applied`:await run();
 }
-// A damage hazard whose dice were saved but not applied, now not due (its
-// driver changed), stops for the GM instead of being dropped.
-// stillDue: read again right before the write (progress.recheck).
+// A damage hazard whose dice were saved but is no longer due (its driver changed) stops for the GM; stillDue is reread right before the write (progress.recheck).
 async function hazardOnce(actor,progress,due,run,stillDue=null) {
   if(due&&progress&&stillDue&&stepDone(actor,progress,"hazard")===undefined){
     progress.recheck=()=>{if(!stillDue())throw new Error(`${actor.name}: the driver for this hit's damage hazard changed before it applied; nothing more was applied. Apply the hazard by hand if it should, then discard the hit.`);};
@@ -1141,9 +1126,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
       if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
       injuryReports.push(`crew member ${id}, whom this hit injures (${received} damage), is gone: not applied; the GM applies it by hand if it still applies`);continue;
     }
-    // An injury still to apply uses the protection and dice the hit was worked
-    // out with, so the person's protection must be unchanged.
-    // stepUpdate checks it again right before the injury writes.
+    // An injury still to apply uses the protection and dice the hit was worked out with, so that protection must be unchanged (stepUpdate rechecks it before the write).
     const check=()=>{if(JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);};
     const due=progress&&stepDone(person,progress,`injury-${person.id}`)===undefined;
     if(due){check();progress.recheck=check;}
@@ -1228,8 +1211,7 @@ async function startEncounter(user) {
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
-  // hitRecords: hits use the GM-only store (a valid one is kept); stepHits:
-  // light and tire hits are steps too (old flag markers are not read).
+  // hitRecords: hits use the GM-only store (a valid one is kept); stepHits: light and tire hits are steps (old flag markers unread).
   const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
@@ -1302,9 +1284,7 @@ async function offroadWear(actor,state) {
   return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
-// steps: record the queue head of an encounter from before light and
-// tire steps, on load and before a head can settle (an advance or discard),
-// so it is the head the upgrade found.
+// steps: record a pre-step encounter's queue head on load and before a head can settle (advance, discard), so it is the head the upgrade found.
 async function migrateHitState(state,steps=false) {
   const probe=structuredClone(state),migrate=draft=>Boolean(draft.active&&steps&&legacyStepCutoff(draft));
   if(!migrate(probe))return;
@@ -1428,8 +1408,7 @@ async function advancePhase(user,payload) {
       // A gone target with a record, a hold or a started mark waits for the GM.
       if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
-      // The record first: one this version cannot use (a part-one record)
-      // stops as malformed before a hold asks the GM to acknowledge it.
+      // The record first: one this version cannot use stops as malformed before a hold asks for acknowledgment.
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
       if(key!==upgradeHead)await holdLegacyHit(state,target,key,hit);
       // The non-secret started mark (the key), saved after the record and before any effect: a record lost after it stops the hit.
@@ -1604,8 +1583,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(!primaryGM()) throw new Error("Only the active GM resolves shared commands.");
   validateCommandVersion(version);
   const current=encounter();validateEncounterRules(current.rules);
-  // An encounter from before hit records, or from the earlier record version,
-  // is used only once migrated (if loading did not migrate it).
+  // An encounter from before hit records or the earlier record version is used only once migrated.
   await migrateHitState(current,action==="next"||action==="discardPendingHit");
   // The GM's recovery commands resolve no participant and run one at a time with phase ends.
   if(action==="acknowledgeReconciliation")return phaseEnds(()=>acknowledgeReconciliation(user,payload));
@@ -1976,12 +1954,7 @@ async function damageTires(actor,formula,{half=false,select=()=>true,wheelDamage
   return summaries;
 }
 
-// options.events replays a queued hit's saved tire step without writing it
-// again. options.hit {progress, items, value} makes the write a queued hit's
-// tire step (its marker holds value and the events), with the shroud's change
-// (items) in the same update; the crash and each hazard then run once.
-// options.control resolves tire-loss hazards at a contact pose, and
-// options.onLoss is told when the vehicle loses control.
+// options.events replays a queued hit's saved tire step without writing; options.hit {progress, items, value} makes the write that step (marker with value and events, shroud change in the same update), then the crash and each hazard run once; options.control resolves tire-loss hazards at a contact pose; options.onLoss is told of a control loss.
 async function updateTires(actor,tires,state,heading,options) {
   const {control,onLoss,hit}=options??{},progress=hit?.progress??null;
   const result=options?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));

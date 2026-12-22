@@ -59,9 +59,7 @@ export async function removeEquipment(actor,itemId,state) {
   return `${item.name} removed from ${actor.name}.`;
 }
 
-// The shroud's interception of a tire hit. It writes nothing: the caller
-// saves the shroud's change (guard) with the tire's, in one update, so a
-// queued hit's retry never rolls or damages the shroud twice.
+// The shroud's interception of a tire hit; it writes nothing, as the caller saves the shroud's change with the tire's in one update, so a retry never rolls or damages it twice.
 export async function interceptWheelguard(actor,index,hit,roll) {
   const corner=actor.system.tires[index].corner;
   const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
