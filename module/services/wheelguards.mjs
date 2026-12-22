@@ -109,9 +109,10 @@ function guardResult(hit,record) {
 // result that is exactly this hit's from the recorded armor); null if none.
 export function guardRecord(state,actor,key,part,hit) {
   const id=part.slice(6),armor=isValues(["plastic","metal","durability"]);
-  // It names the tire it protected (the hit's saved target).
+  // It names the tire it protected (the hit's saved target), and its guard is
+  // the one saved with that target: a target saved with no guard allows none.
   const target=savedTarget(state,actor,key);
-  return recordMarker(state,actor,key,part,{guard:guard=>guard===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor,target:value=>Boolean(target)&&value===targetText(target)},raw=>{
+  return recordMarker(state,actor,key,part,{guard:guard=>guard===id&&target?.guard?.id===id,armorType:isText,bypass:value=>typeof value==="boolean",amount:isCount,summary:isText,from:armor,to:armor,target:value=>Boolean(target)&&value===targetText(target)},raw=>{
     // Bypass or interception, the guard was intact at its recorded start, as planning requires.
     try{const result=guardResult(hit,raw);return guardIntact(raw.from)&&lowers(raw)&&sameValue(result.to,raw.to)&&result.amount===raw.amount;}catch{return false;}
   });

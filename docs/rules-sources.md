@@ -2008,6 +2008,10 @@ never applied twice; a guard plan withdrawn unwritten saves the guard as it now
 is, so the retry recomputes the hit. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity, or naming another, is malformed. A
+wheelguard record must also name the guard saved with that target, and a target
+saved with no guard allows no guard record. A tire record starts from the struck
+tire as the target saved it (its DP and loss flags), and its copy of the tires
+at that corner must be exactly the target's, with the struck tire at its place. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
 plan if the guard moves or its armor or armor type changes. The wheelguard
 interception, or its bypass, is found by the hit and never rolled again, so a guard removed after its confirmed
@@ -2092,7 +2096,13 @@ only steps not done. A written vehicle hit runs its steps in one order (item wri
 injuries, airfoils, hazard), and its saved history must be one that order can
 leave: an uncertain item write or injury step ends it, since a retry completes
 the one and holds on the other, while an uncertain airfoil or hazard step is
-left to the GM and the next step runs. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
+left to the GM and the next step runs. A written tire hit's steps are checked the
+same way against its runner's order: the wheel-loss crash, or else each
+tire-loss hazard, while the vehicle is in the active encounter, then the damage
+hazard of wheel damage, each uncertain one left to the GM. So a damage hazard
+saved done without the crash before it is malformed, and the crash is never run
+again. The crash itself is written only after the check that this client is
+still the active GM resolving the queue head, made after its rolls. A hazard or crash (including the wheel-loss crash) is done only when its write reads back
 the values the check computed, copied before the write so a hook cannot change
 them. A hazard that threw reruns only if the vehicle is unchanged; otherwise it
 is not repeated and the GM reconciles it. An injury is done only when the person

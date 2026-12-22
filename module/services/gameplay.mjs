@@ -872,7 +872,8 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   if(recorded) {
     // Steps run only after the tire write is confirmed, so a planned tire
     // record beside any step is malformed.
-    if(!recorded.written&&stepsOf(state,actor,key).length)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    // A written one's steps are a history its runner can leave (stepsFit, as for armor).
+    if(stepsOf(state,actor,key).length&&!(recorded.written&&stepsFit(stepsOf(state,actor,key),tireStepList(state,actor,{...hit,amount},recorded))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
     const missing=recordedMissing(tireState(actor,tireIndex,recorded),recorded,`${actor.name}: tire ${tireIndex+1} ${Object.keys(recorded.to).join("/")}`,{written:recorded.written});
     // The recorded loss events were computed from the tires as they were; any
     // other change since (not a reorder) stops an outstanding write for the GM.
@@ -910,7 +911,7 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     // is reported without a slot.
     tireIndex=progress?.at??(key?tireIndex:slotOf(actor,struck,null));
   }
-  const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await controlStep(state,key,actor,control=>applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading,{result:control})):"";
+  const control=tireControl({...hit,amount})?await controlStep(state,key,actor,control=>applyControl(actor,tireControl({...hit,amount}),2,state,hit.travelHeading,{result:control})):"";
   return {report:`${actor.name}: ${tireIndex===null?"the struck tire (its slot changed during the write)":`tire ${tireIndex+1}`} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
 // The fields a tire damage write sets (component-hits.mjs): the struck tire's
@@ -983,8 +984,15 @@ function tireRecordFits(raw,hit,actor,target) {
   if(!(raw.to.wheelLost===(raw.from.wheelLost||lost)&&raw.to.missing===(raw.from.missing||lost)&&raw.to.handlingClass===raw.from.handlingClass+raw.events.classChange&&Object.hasOwn(raw.to,"handling")===raw.events.handlingLost&&Object.hasOwn(raw.from,"handling")===raw.events.handlingLost&&(!raw.events.handlingLost||raw.to.handling===-6)&&isText(raw.tires)&&plain(raw.options)&&target&&raw.target===targetText(target)))return false;
   try{
     const before=JSON.parse(`[${raw.tires}]`).map(([corner,label,max,value,wheelLost,missing])=>({corner,label,max,value,wheelLost,missing}));
-    const at=before.findIndex(tire=>tire.corner===target.corner&&tire.value===raw.from.durability&&tire.wheelLost===raw.from.wheelLost&&tire.missing===raw.from.missing);
-    if(at<0)return false;
+    // The struck tire as the target names it: its label and maximum, with the
+    // DP and loss flags saved when it was struck, which the record starts from.
+    if(raw.from.durability!==target.dp||!sameValue([raw.from.wheelLost,raw.from.missing],target.flags))return false;
+    const [label,max]=JSON.parse(target.tires[target.nth]),struck=JSON.stringify(tireIdentity({label,max,value:target.dp,wheelLost:target.flags[0],missing:target.flags[1]}));
+    // The corner's recorded tires are the target's, the struck one at its place.
+    const corner=before.flatMap((tire,index)=>tire.corner===target.corner?[index]:[]),spec=index=>JSON.stringify(tireIdentity(before[index]));
+    const wanted=target.tires.map((text,nth)=>nth===target.nth?struck:JSON.stringify(JSON.parse(text))).sort(),had=corner.map(spec).sort();
+    if(!sameValue(had,wanted))return false;
+    const at=corner.find(index=>spec(index)===struck);
     const events=tireLossEvents(before,before.map((tire,index)=>index===at?{...tire,value:raw.to.durability,wheelLost:raw.to.wheelLost,missing:raw.to.missing}:tire),raw.options);
     return events.classChange===raw.events.classChange&&events.handlingLost===raw.events.handlingLost&&events.forcedCrash===raw.events.forcedCrash&&sameValue(events.hazards,raw.events.hazards);
   }catch{return false;}
@@ -1142,15 +1150,32 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
 // on retry: the item write is completed, and the injuries hold for the GM, so
 // nothing follows either; an uncertain airfoil or hazard step is left to the
 // GM's note and the next step runs.
-const HIT_STEPS=[{name:"items",uncertain:"retry"},{name:"injuries",uncertain:"hold"},{name:"aero",uncertain:"note"},{name:"hazard",uncertain:"note"}];
-const UNCERTAIN=Object.fromEntries(HIT_STEPS.map(({name,uncertain})=>[name,uncertain]));
+// A tire hit's steps follow its confirmed tire write (updateTires, then
+// damageTireDetailed): the wheel-loss crash, or else one step per tire-loss
+// hazard (tireHazard:<n>), while the vehicle is in the active encounter; then
+// the damage hazard of wheel damage. An uncertain one is left to the GM's note.
+const HIT_STEPS={
+  armor:[{name:"items",uncertain:"retry"},{name:"injuries",uncertain:"hold"},{name:"aero",uncertain:"note"},{name:"hazard",uncertain:"note"}],
+  tire:[{name:"tireCrash",uncertain:"note"},{name:"tireHazard",uncertain:"note"},{name:"hazard",uncertain:"note"}]
+};
+const UNCERTAIN=Object.fromEntries(HIT_STEPS.armor.map(({name,uncertain})=>[name,uncertain]));
+// Whether a tire write's loss events run as steps: only for a vehicle in the
+// active encounter (updateTires).
+const tireLossRuns=(state,actor)=>Boolean(state.active&&state.participants.includes(actor.uuid));
+// A tire hit's damage hazard: wheel damage at a hazard-rated amount.
+const tireControl=hit=>hit.wheelDamage?damageHazard(hit.controlAmount??hit.amount):0;
+// The steps a written tire hit runs, from its recorded loss events.
+function tireStepList(state,actor,hit,record) {
+  const runs={tireCrash:tireLossRuns(state,actor)&&record.events.forcedCrash,tireHazard:tireLossRuns(state,actor)&&!record.events.forcedCrash,hazard:Boolean(tireControl(hit))};
+  return HIT_STEPS.tire.filter(({name})=>runs[name]).flatMap(step=>step.name==="tireHazard"?record.events.hazards.map((_,index)=>({...step,name:`tireHazard:${index}`})):[step]);
+}
 // A migrated written record (migrateHitStore) wrote its items without a mark:
 // they count as done once a later step started.
 const legacyItemsDone=(state,actor,key,record)=>Boolean(key&&record.migrated)&&stepsOf(state,actor,key).length>0&&!stepsOf(state,actor,key).some(step=>step.endsWith(":items"));
 // The steps this hit runs, from its record and plan.
 function hitStepList(state,actor,key,hit,record,plan) {
   const runs={items:plan.items.length>0&&!legacyItemsDone(state,actor,key,record),injuries:(record.crew?.length??0)>0,aero:!hit.turret,hazard:true};
-  return HIT_STEPS.filter(({name})=>runs[name]);
+  return HIT_STEPS.armor.filter(({name})=>runs[name]);
 }
 // Runs a step as the list says an uncertain one is handled.
 const runStep=(state,actor,key,step,label,run,watched=[])=>UNCERTAIN[step]==="hold"?heldStep(state,actor,key,step,label,run,watched):hitStep(state,actor,key,step,label,run,watched);
@@ -1283,6 +1308,8 @@ function stepsFit(steps,list) {
 // active GM and the hit the saved queue head (assertResolver). Every effect
 // write helper takes it and calls it just before writing.
 const effectGuard=(state,actor,key)=>key?()=>assertResolver(state,actor,key):()=>{};
+// One guarded effect write: the guard runs immediately before the update.
+const guardedUpdate=(guard,document,data,options)=>{guard();return document.update(data,options);};
 async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   const first=!record.written,far=record.far??null,guard=effectGuard(state,actor,key);
   if(first) {
@@ -2123,13 +2150,13 @@ async function updateTires(actor,tires,state,heading,progress) {
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   // A keyed hit runs its tire-loss crash or hazards as steps, so a retry
   // never repeats one that was applied.
-  if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
+  if(tireLossRuns(state,actor)&&result.forcedCrash) {
     onLoss?.();
     const crashed=await hitStep(state,actor,key,"tireCrash","the wheel-loss crash",()=>wheelLossCrash(actor,state,heading,progress,key),[actor]);
     report(summaries,crashed);
     return summaries;
   }
-  if(state.active&&state.participants.includes(actor.uuid))for(const [index,hazard] of result.hazards.entries())report(summaries,control?await hitStep(state,actor,key,`tireHazard:${index}`,"the tire-loss hazard",()=>control(hazard.difficulty),[actor]):await controlStep(state,key,actor,result=>applyControl(actor,hazard.difficulty,2,state,heading,{onLoss,inherit:progress?.inherit!==false,result}),`tireHazard:${index}`,"the tire-loss hazard"),`${actor.name}, ${hazard.corner}: `);
+  if(tireLossRuns(state,actor))for(const [index,hazard] of result.hazards.entries())report(summaries,control?await hitStep(state,actor,key,`tireHazard:${index}`,"the tire-loss hazard",()=>control(hazard.difficulty),[actor]):await controlStep(state,key,actor,result=>applyControl(actor,hazard.difficulty,2,state,heading,{onLoss,inherit:progress?.inherit!==false,result}),`tireHazard:${index}`,"the tire-loss hazard"),`${actor.name}, ${hazard.corner}: `);
   return summaries;
 }
 // A keyed hit's crash is done only once it reads back as written.
@@ -2139,7 +2166,7 @@ async function wheelLossCrash(actor,state,heading,progress,key=null) {
   const replaces=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total;
   const update=replaces?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),progress?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})}:null;
   const expected=update&&expectedValues(update);
-  if(update)await actor.update(update);
+  if(update)await guardedUpdate(effectGuard(state,actor,key),actor,update);
   if(key&&update&&!updateSaved(actor,expected))throw new Error(`${actor.name}: the wheel-loss crash was not saved; the hit stays pending for GM review.`);
   return `${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`;
 }
