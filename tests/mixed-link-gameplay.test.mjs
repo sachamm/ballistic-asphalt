@@ -5,7 +5,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup} from "./support/gameplay-fixture.mjs";
-import {startLinkedMechanisms} from "../module/services/linked-deployments.mjs";
+import {startLinkedMechanisms,recordCrewAction} from "../module/services/linked-deployments.mjs";
 beforeEach(resetGameplay);
 
 async function setup({guns=1,turret=false,guardsRaised=true}={}){
@@ -184,6 +184,36 @@ test("an ordinary weapon link changed while the action is prepared writes nothin
  atLookup(f.payload.tokenUuid,4,()=>{f.weapons[1].system.ammunition.value=0;});
  await assert.rejects(fire(f),/changed while the action was prepared/);
  f.weapons[1].system.ammunition.value=f.weapon.system.ammunition.value;assert.equal(state(f),unlinked);
+});
+
+test("a weapon link that gains a mechanism at the first shot's lookup spends nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const start=state(f);
+ // Lookups 1-4 are the two preparation passes; the 5th is the first shot's own.
+ atLookup(f.payload.tokenUuid,5,()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];assert.equal(state(f),start);
+});
+
+test("a weapon emptied while the first shot's dice are rolled spends nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const ammo=f.weapons[1].system.ammunition.value,start=state(f);
+ // Dice are only rolled once the action has been admitted.
+ const evaluate=Roll.prototype.evaluate;let changed=false;
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;f.weapons[1].system.ammunition.value=0;}return evaluate.call(this);};
+ try{await assert.rejects(fire(f),/changed while the action was prepared/);}finally{Roll.prototype.evaluate=evaluate;}
+ f.weapons[1].system.ammunition.value=ammo;assert.equal(state(f),start);
+});
+
+test("a smart link with a mechanism is refused for that reason",async()=>{
+ const f=await setup();f.link.system.kind="smartLink";const start=state(f);
+ await assert.rejects(fire(f),/smart mechanism links are unsupported/);
+ assert.equal(state(f),start);
+});
+
+test("a crew firing action that saves before its write rejects counts as recorded",async()=>{
+ const f=await setup(),original=f.p.update.bind(f.p);
+ f.p.update=async patch=>{await original(patch);throw new Error("socket closed after the save");};
+ try{await recordCrewAction(f.p,saved);}finally{f.p.update=original;}
+ assert.equal(f.p.system.lastFired,`${saved.id}:${saved.turn}`);
 });
 
 test("a saved operation read back with its keys in another order counts as started",async()=>{

@@ -33,9 +33,11 @@ export function linkDesignReport(items,linkId,{trike=false}={}) {
 
 // True only for a well-formed graph that mixes weapons and mechanisms; other
 // malformed graphs keep the caller's existing, more specific refusal.
+// A structural error is left to the weapon checks, which report it as for any
+// link; a link refused because of its mechanisms keeps that specific refusal.
 export function isMixedLink(items,linkId) {
   try{return inspectEquipmentLink(items,linkId,{validateWeapons:false}).mode==="mixed";}
-  catch{return false;}
+  catch(error){if(error?.linkClassification)throw error;return false;}
 }
 
 // Links that contain linkId through any chain of saved memberships.

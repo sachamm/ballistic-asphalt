@@ -20,6 +20,10 @@ export const MIXED_DIRECTION_MESSAGE="Choose raise or lower for the mechanisms t
 
 // Classify a selected graph without relaxing existing weapon aiming rules.
 // Nonweapon nesting, deduplication and supported leaves are bounded app policy.
+// A refusal that depends on the link holding mechanisms: no weapon check can
+// report it, so callers that classify a link pass it on (isMixedLink).
+export function classificationError(message){return Object.assign(new Error(message),{linkClassification:true});}
+
 export function inspectEquipmentLink(items,rootId,options={}) {
  const byId=new Map(items.map(item=>[identity(item),item])),links=[],weapons=[],mechanisms=[],seen=new Set();
  const root=byId.get(rootId);
@@ -41,8 +45,8 @@ export function inspectEquipmentLink(items,rootId,options={}) {
  };
  visit(rootId);
  if(!mechanisms.length)return options.validateWeapons===false?{mode:"weapons",weapons}:{mode:"weapons",...linkedWeapons(items,rootId,options)};
- if(links.some(item=>item.system.kind!=="weaponLink"))throw new Error("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
- if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw new Error("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
+ if(links.some(item=>item.system.kind!=="weaponLink"))throw classificationError("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
+ if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw classificationError("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
  // A mixed link's weapons keep every ordinary aiming rule; its mechanisms only add a deployment.
  if(weapons.length)return options.validateWeapons===false?{mode:"mixed",links,weapons,mechanisms}:{mode:"mixed",links,mechanisms,...linkedWeapons(items,rootId,{...options,withMechanisms:true})};
  return {mode:"deployment",links,mechanisms};

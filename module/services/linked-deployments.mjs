@@ -34,9 +34,12 @@ export async function startLinkedMechanisms(actor,plan) {
 }
 
 // Records the crew member's firing action for this turn; throws unless it reads back.
+// Confirmed by reading the stamp back, also when the update rejects after saving.
 export async function recordCrewAction(person,state) {
- const stamp=fireTurnKey(state);await person.update({"system.lastFired":stamp});
- if(person.system.lastFired!==stamp)throw new Error("The crew firing action was not confirmed saved");
+ const stamp=fireTurnKey(state);let failure;
+ try{await person.update({"system.lastFired":stamp});}catch(error){failure=error;}
+ if(person.system.lastFired===stamp)return;
+ throw failure??new Error("The crew firing action was not confirmed saved");
 }
 export async function startLinkedDeployment(actor,plan,person,state) {
  await startLinkedMechanisms(actor,plan);

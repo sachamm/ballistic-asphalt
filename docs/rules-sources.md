@@ -3259,8 +3259,10 @@ mechanisms"), using the crew member's one firing action for the turn:
   vehicle and crew input it reads: whether the link is mixed, weapons-only or
   mechanisms-only, every item (ammunition, durability, link members, mechanism
   states, mounts and aiming hardware included), the vehicle's design, power,
-  crew and turn state, and the crew member's record. Before the first write of
-  any attack, a fresh reading must equal the final pass's record by value. For
+  crew and turn state, and the crew member's record. After the last wait before
+  the first write of any attack (a mixed link's mechanism batch, or otherwise
+  the first shot's write, after its dice), a fresh reading must equal the final
+  pass's record by value. For
   a link that was mixed in either pass, the final record must also equal the
   first pass's record, so a link can't become weapons-only and skip that check.
   Otherwise nothing is written. An ordinary volley still rebuilds its plan
@@ -3272,6 +3274,8 @@ mechanisms"), using the crew member's one firing action for the turn:
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing
   action was recorded.
+- A link refused because of its mechanisms (a smart link, or a grouped
+  quantity) is refused with that reason, not a weapon error.
 - Its mechanisms never move on their own: Raise/Lower all linked mechanisms
   refuses a mixed link, as the p. 57 activation is the whole link.
 These ordering and refusal choices are application policy, not source rules.
