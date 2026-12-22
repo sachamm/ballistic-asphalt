@@ -618,6 +618,19 @@ Not implemented, and still open under Issue #22:
   simultaneous multi-vehicle impacts, so this needs a design decision.
 - Sheet/canvas previews and live Foundry v14 verification.
 
+
+### Sheet collision preview (issue #22)
+
+The vehicle collision control previews the collision with the targeted counter
+before any dice. It adds no rule and no interpretation. `planVehicleCollision`
+(`module/services/gameplay.mjs`) holds the command's admission and plan, and both
+the command and the preview call it. The preview therefore gives the command's own
+refusal, or the plan from `collisionResult` with no roll: the type and facings
+(pp. 18-21), the impact speed and ram dice (p. 21), each vehicle's damage factors
+(the other vehicle's DM, a ramplate doubling or halving (p. 57) and a bumper-spike
+die at the contact facing (p. 57)), the speeds after and the control hazards. The
+damage itself depends on the roll and is shown as a formula.
+
 ## Fixed-object collisions, December 20, 2026 (Issue #22)
 
 `module/rules/fixed-obstacle-collision.mjs`, the GM `obstacleCollision` command
