@@ -32,13 +32,21 @@ export function readProgress() {
 // encounter (so no hit's save is rebased over it): when none is named yet, or,
 // replace, in place of one the GM discarded a hit over (hitStoreRepair).
 // True when it wrote.
-export async function ensureHitStore({replace=false}={}) {
-  const now=readEncounter();
-  if(!now.active||(!replace&&now.hitStore!==undefined))return false;
-  const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[SCOPE]:{hitStore:true,hitProgress:{}}}});
-  await mutateEncounter(draft=>{draft.hitStore=entry.id;delete draft.hitStoreRepair;});
-  if(readEncounter().hitStore!==entry.id)throw new Error("The GM-only hit-progress store could not be named in the encounter.");
-  return true;
+// One at a time, and named only over the store it read: a store another
+// call named meanwhile (which may already hold progress) is kept, and this
+// call's own entry removed.
+let making=Promise.resolve();
+export function ensureHitStore({replace=false}={}) {
+  const run=making.then(async()=>{
+    const now=readEncounter();
+    if(!now.active||(!replace&&now.hitStore!==undefined)||(replace&&now.hitStoreRepair!==true))return false;
+    const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[SCOPE]:{hitStore:true,hitProgress:{}}}});
+    await mutateEncounter(draft=>{if(draft.id!==now.id||draft.hitStore!==now.hitStore)return;draft.hitStore=entry.id;delete draft.hitStoreRepair;});
+    if(readEncounter().hitStore!==entry.id){await entry.delete?.();if(readEncounter().id===now.id&&readEncounter().hitStore!==now.hitStore)return false;throw new Error("The GM-only hit-progress store could not be named in the encounter.");}
+    return true;
+  });
+  making=run.catch(()=>{});
+  return run;
 }
 // Saves change(latest records) whole, one change at a time, only on the
 // active GM; guard (the caller's own checks, such as its hit still being the

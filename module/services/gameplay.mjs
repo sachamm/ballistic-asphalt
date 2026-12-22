@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {planHit,assertResolver,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1114,6 +1114,7 @@ async function writeItems(state,actor,records,key,hit,migrated=false) {
   let writes;
   try{writes=hitItemWrites(actor,records,hit,!issued);}
   catch(error){if(!issued)await withdrawStart(state,actor,key,"items",error);throw error;}
+  assertResolver(state,actor,key);
   if(writes.length)await readBackWrite(true,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,records,hit));
   confirmItemDamage(actor,records,hit);
   await markStep(state,actor,key,"items","done");
@@ -1182,6 +1183,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
     // A copy, so a hook cannot change what is read back; never added twice.
     const fire=record.fire&&!(key&&fireSaved(actor,record.fire))?{"system.turnState.fireEffects":[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)]}:{};
     // A throw is read back: a write that saved anyway is confirmed.
+    if(key)assertResolver(state,actor,key);
     if(writes.length||fire["system.turnState.fireEffects"])await readBackWrite(key,()=>actor.update({...Object.fromEntries(writes),...fire}),()=>confirmArmor(actor,record,far));
     if(key){confirmArmor(actor,record,far);confirmFire(actor,record);await markWritten(state,actor,key,"armor");}
   }
@@ -1189,6 +1191,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   const runs=new Set(hitStepList(state,actor,key,hit,record,plan).map(({name})=>name));
   if(runs.has("items"))await writeItems(state,actor,plan.items,key,hit,record.migrated);
   const injuryReports=runs.has("injuries")?await injureCrew(actor,hit,state,key,record.crew??[],inputs):[];
+  if(key)assertResolver(state,actor,key);
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   if(runs.has("aero"))await aeroStep(state,key,actor,hit,record.side,record.amount,plan.opposite,plan.result.remaining);
   await refreshHandlingEquipment(actor);

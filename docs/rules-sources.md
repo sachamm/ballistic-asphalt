@@ -1986,8 +1986,9 @@ record. The facing and open-door eligibility come from the queued hit, never the
 recorded inputs, and every face value must be a count that only falls. The first
 attempt and every retry run one step sequence: armor and fire, items, injuries,
 dependents, airfoils, handling, then the damage hazard. A written hit's steps must follow that
-order, each done before the next starts, and a record for any other part of
-the hit is malformed. The item write is issued by its own saved mark, so a
+order, each done before the next starts except an uncertain airfoil or hazard
+step, which the next step may follow (see the follow-up steps below), and a
+record for any other part of the hit is malformed. The item write is issued by its own saved mark, so a
 retry before it is sent still needs every item at its value before the hit;
 a rocket-pod setting changed since the hit stops for the GM. Airfoil damage is
 done only once it reads back. Item damage keeps the turret-weapon rule it had before these records,
@@ -2060,7 +2061,12 @@ GM-only, or that lost its records, stops the hit until the GM restores it or
 discards the hit, which replaces the store (retried before the next hit if that
 fails); a store is never read as empty. Every record save, and each effect
 after it, needs this client to be the active GM and the hit to be the saved
-encounter's queue head, checked before, inside and after the save. Hits that
+encounter's queue head, checked before, inside and after the save, and again before each effect
+that no save precedes (a resumed armor write, an issued item write, dependent
+updates). A refused mark whose withdrawal fails holds the hit by a hold record
+in the store or its note in the encounter, either of which holds it; the
+store is made one call at a time, never replacing a store another call named,
+and moved records are merged with the store's latest records in its own turn. Hits that
 phase-end fire or grenades queue are saved to the queue before any is resolved. A settled hit's
 records are removed after the save that takes it out of the queue, and any left
 by a failed removal go before the next hit runs (only the queue head has

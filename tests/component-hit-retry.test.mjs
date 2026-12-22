@@ -5,6 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
 import {planHit} from "../module/services/component-hits.mjs";
+import {ensureHitStore} from "../module/services/hit-store.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner,JournalDocument,ForcedReplacement} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -954,9 +955,10 @@ test("a refused plan whose withdrawal fails holds the hit for the GM, then appli
   assert.equal(b.system.armor.top.value,14);assert.equal(saved.pending.length,0);assert.deepEqual(openRecords(b),[]);
 });
 
-test("a refused plan whose withdrawal and hold both fail stops for the GM when its result is found saved",async()=>{
+test("a refused plan whose withdrawal and both hold saves fail stops for the GM when its result is found saved",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
-  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},2);
+  // The withdrawal, the hold record and the hold note all fail.
+  const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;},3);
   await assert.rejects(command("next"),/could not be withdrawn \(.*\) nor the hit held \(.*\); the retry stops for the GM/);restore();
   assert.ok(PLANNED({hitProgress:hp.v}),"the stale plan is still saved");assert.equal(conflictNote(),undefined);
   await assert.rejects(command("next"),HELD("top armor"));
@@ -1584,4 +1586,34 @@ test("a phase-end grenade's hits are saved to the queue before they are resolved
   await command("throwGrenade",p,{itemId:p.items[0].id,x:1.25,y:3.75});
   for(let i=0;i<12&&saved.grenades.length;i++)await command("next");
   assert.equal(saved.grenades.length,0);assert.equal(q.system.bodyArmor.value,7);assert.equal(saved.pending.length,0);
+});
+
+test("a refused item mark whose withdrawal and hold record fail is still held by its note, so another write's result is never taken as this hit's",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  // Another write sets the weapon to this hit's result as its item mark saves;
+  // the mark's withdrawal and the hold record then fail, only the note saves.
+  const restore=refuseAfter(value=>entries(value).some(entry=>entry.steps?.includes("start:items")),()=>{weapon.system.durability.value=1;},2);
+  await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
+  assert.ok(stepsSaved(b).includes("start:items"),"the mark could not be withdrawn");assert.ok(conflictNote());
+  await assert.rejects(command("next"),/undo any part of the hit already applied/);
+  assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,1);
+  // The GM undoes what was applied and acknowledges: the hit applies in full.
+  b.system.armor.top.value=1;weapon.system.durability.value=3;
+  await execute({action:"acknowledgeReconciliation",payload:{id:conflictNote().id}},gm);
+  await command("next");assert.equal(weapon.system.durability.value,1);assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,0);
+});
+
+test("a resumed planned hit stops before its armor write when the GM hands over first",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));await realArmor(b);
+  const lookup=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{game.users.activeGM=owner;return lookup(uuid);};
+  try{await assert.rejects(command("next"),/Only the active GM/);}finally{globalThis.fromUuid=lookup;game.users.activeGM=gm;}
+  assert.equal(b.system.armor.top.value,20);
+});
+
+test("overlapping store creation keeps one named store and the records saved to it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitStore;
+  const [first,second]=await Promise.all([ensureHitStore(),ensureHitStore()]);
+  assert.deepEqual([first,second],[true,false]);
+  assert.equal(game.journal.filter(entry=>entry.flags?.["ballistic-asphalt"]?.hitStore).length,1);
+  await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
 });
