@@ -1097,6 +1097,8 @@ function storedPlan(actor,hit,record) {
 }
 
 // The fields an item write sets.
+// What a hit's plan read (its inputs but the turn), as sorted JSON.
+const hitFacts=inputs=>{const {turn,...facts}=inputs;return JSON.stringify(facts,(key,entry)=>plain(entry)?Object.fromEntries(Object.keys(entry).sort().map(name=>[name,entry[name]])):entry);};
 const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets"};
 // One step sequence for a vehicle hit, first attempt and retry alike, each step once when queued: damage (armor faces, fire, items in one vehicle update), each crew injury, airfoils and hazard; destroyed dependents and handling equipment are worked out again from what is saved.
 async function runHitSteps(state,actor,hit,progress,plan,inputs) {
@@ -1110,6 +1112,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     // Every person it injures must still exist, or none of it applies.
     if(progress)for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. Apply the hit by hand, then discard it.`);
     if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
+    // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
+    if(progress&&hitFacts(inputs)!==hitFacts(hitInputs(actor,hit,state)))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it, or apply the hit by hand and discard it.`);
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
@@ -1437,7 +1441,7 @@ async function advancePhase(user,payload) {
     catch(error){
       // A save that landed but could not be read back settled the hit: read again, nothing to discard.
       let head,known=false;try{const now=encounter();head=now.pending?.length?pendingHitKey(now):null;known=true;}catch{}
-      if(known&&head!==key){error.message+=` Hit ${key} settled (its queue save landed); check the phase report, there is nothing to discard.`;error.publicMessage??=`Hit ${key} settled, but the phase end then failed; the GM has the reason. Advance again.`;throw error;}
+      if(known&&head!==key){error.message+=` Hit ${key} settled (its queue save landed); check the phase report, there is nothing to discard.`;error.publicMessage??=`Hit ${key} settled, but the phase end then failed; the GM has the reason. Advance again.`;await clearHitRecords().catch(()=>{});throw error;}
       await stopNote(key,target?.name??"A removed actor",error);throw error;
     }
     settled=true;
