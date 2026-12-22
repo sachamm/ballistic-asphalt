@@ -122,11 +122,28 @@ async function clearIfUnchanged(document,clears,{set={},saved=(current,result)=>
 // through these two helpers; the repair only while orphanHolds("repair") allows it.
 const ADOPT_LATER="the GM can give it to a character with adoptCarriedObstacle";
 const repairAdvice=(actor,held)=>{const why=orphanHolds(held,"repair",actor,correctionScene(actor));return why?`the GM must check it, as no repair is offered because ${why}`:`repair the record with adoptCarriedObstacle for ${held.id}`;};
+// How the GM clears a character's record of `id` that no stored copy of its
+// own backs, or null for Put down as GM. That put-down clears a record only
+// when no stored copy is reached through it: one whose carrier is gone is put
+// down through this character instead (refused once its source is back), so
+// the correction the sheet offers for it is named, or a check when none is.
+const RECORD_REMEDIES={
+  cancel:id=>`cancel the interrupted pick-up of it with cancelObstaclePickUp for ${id}`,
+  reconcile:id=>`finish the orphaned put-down of it with reconcileObstaclePutDown for ${id}`,
+  adopt:id=>`give it to this character with adoptCarriedObstacle for ${id}`
+};
+function recordRemedy(actor,id,scene=correctionScene(actor)) {
+  const stored=carriedStore()[id];
+  if(!stored||stored.carrier===actor.uuid||!carrierGone(stored))return null;
+  const offered=obstacleCorrections(actor,scene).find(fix=>fix.entryId===id);
+  return offered?RECORD_REMEDIES[offered.mode](id):`check it, as no correction of ${id} is offered`;
+}
 function leftOnCharacter(actor,recordId,pendingOf) {
   const record=Boolean(recordId)&&actor.system.carriedObstacle?.id===recordId,operation=Boolean(pendingOf?.(actor.system.personalOperation)),held=carriedEntry(actor,{gm:true});
   if(record&&held&&held.id!==recordId)return `the character's record still names it while the character holds ${held.name||"another obstacle"} (${held.id}); ${repairAdvice(actor,held)}${operation?", and its pending action is cleared at the next phase":""}`;
-  if(record&&operation)return "the character's record still names it and its pending action still shows; the pending action is cleared at the next phase, then use Put down as GM to clear the record";
-  if(record)return "the character's record still names it; use Put down as GM to clear it";
+  const remedy=record?recordRemedy(actor,recordId):null;
+  if(record&&operation)return `the character's record still names it and its pending action still shows; the pending action is cleared at the next phase, then ${remedy?`the GM must ${remedy}`:"use Put down as GM to clear the record"}`;
+  if(record)return `the character's record still names it; ${remedy?`the GM must ${remedy}`:"use Put down as GM to clear it"}`;
   return operation?"its pending action still shows and is cleared at the next phase":"";
 }
 
@@ -1037,7 +1054,7 @@ async function settleOwnership(actor,before,recorded,entry,what,scene,consumed,w
   try{await clearIfUnchanged(actor,{"system.carriedObstacle":value=>JSON.stringify(value??{})===JSON.stringify(record)},{label:"The character's obstacle record",guard:guardOf(what,()=>holdsOther(actor.uuid,null)?"another obstacle was given to this character":null)});}catch{}
   // Kept while another obstacle is held: settled() advises the repair.
   const left=actor.system.carriedObstacle?.id;
-  return {note:` ${lost}; this character no longer carries it, ${!left?"so its record was cleared":left!==id||holdsOther(actor.uuid,null)?"and its record was kept":"but its record was not cleared, so the GM must clear it with Put down as GM"}.`};
+  return {note:` ${lost}; this character no longer carries it, ${!left?"so its record was cleared":left!==id||holdsOther(actor.uuid,null)?"and its record was kept":`but its record was not cleared, so the GM must ${recordRemedy(actor,id,scene)??"clear it with Put down as GM"}`}.`};
 }
 
 // Clears the mirror and any pending operation under the caller's guard,

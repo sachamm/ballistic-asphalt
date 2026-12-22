@@ -1746,9 +1746,14 @@ test("a failed adoption advises a retry only while the adoption is still offered
   await saveStore({"x.orphan":orphan});await removeRegion(obstacle);
   const update=p.update.bind(p);let first=true;
   p.update=async changes=>{if(!first)throw new Error("refused");first=false;const result=await update(changes);scene.regions.push(obstacle);return result;};
-  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\. The GM's record of Crate names another character; this character no longer carries it, but its record was not cleared, so the GM must clear it with Put down as GM\.$/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\. The GM's record of Crate names another character; this character no longer carries it, but its record was not cleared, so the GM must cancel the interrupted pick-up of it with cancelObstaclePickUp for x\.orphan\.$/);}finally{p.update=update;}
   storeIs({"x.orphan":orphan});
   assert.doesNotMatch(String(obstacleCorrections(p,scene).map(candidate=>candidate.mode)),/adopt/);
+  // The advice names a command that runs: Put down as GM would reach the
+  // orphaned copy and be refused, while the cancellation clears the record.
+  await assert.rejects(command("putDownObstacle",p),/original obstacle Region is still on its scene/);
+  assert.match(await cancelling(p,"x.orphan"),/interrupted pick-up of Crate cancelled/);
+  assert.deepEqual(p.system.carriedObstacle,{});storeIs({});
 });
 
 test("a put-down that fails after placing drops its destination, so a restored source can be picked up",async()=>{
