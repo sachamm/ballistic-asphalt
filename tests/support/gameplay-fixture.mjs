@@ -81,6 +81,20 @@ export async function retractableGuards(actor,{raised=true}={}) {
   await command("configureGuardPair",actor,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised});
   return {guards,actuator};
 }
+// A gunner's car whose link joins its weapons, dropper and mechanisms, facing a target car.
+export async function mixedLinkCar(name,{guns=1,turret=false,turretRaised=false,guardsRaised=true,oil=false,projector=false}={}) {
+  const p=driver(`${name} gunner`),a=vehicle(`${name} car`,p),q=driver(`${name} target pilot`),b=vehicle(`${name} target`,q);
+  p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
+  const {guards,actuator}=await retractableGuards(a,{raised:guardsRaised});
+  let popup=null;if(turret){await command("preset",a,{preset:"popup1"});popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:turretRaised});}
+  const weapons=[];for(let i=0;i<guns;i++){await gun(a);weapons.push(a.items.at(-1));}
+  if(projector){await command("preset",a,{preset:"spikeProjector"});weapons.push(a.items.at(-1));}
+  let dropper=null;if(oil){await command("preset",a,{preset:"oil"});dropper=a.items.at(-1);}
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),...(dropper?[dropper.id]:[]),actuator.id,...(popup?[popup.id]:[])]});
+  await command("build",a);
+  const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
+  return {a,p,b,link,weapon:weapons[0],weapons,dropper,actuator,popup,guards,source,target};
+}
 export async function boardingFixture({harness=true}={}) {
   const p=driver("Boarding crew"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
   const car=token(a,400,400,0),foot=token(p,375,425,0);canvas.scene=scene;

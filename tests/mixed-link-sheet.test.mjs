@@ -12,22 +12,7 @@ const {driver,vehicle,token,gun,command,phases,resetGameplay,gm}=fixture;
 const {execute}=await import("../module/services/gameplay.mjs");
 beforeEach(resetGameplay);
 
-async function setup({guns=1,oil=false,projector=false,turret=false}={}){
- const p=driver("Sheet gunner"),a=vehicle("Sheet car",p),q=driver("Sheet target pilot"),b=vehicle("Sheet target",q);
- p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
- const guards=[];
- for(const side of ["left","right"]){await command("preset",a,{preset:"wheelguard"});const guard=a.items.at(-1);guards.push(guard);await command("configureWheelguard",a,{itemId:guard.id,corner:"front-"+side,plastic:5,metal:0});}
- await command("preset",a,{preset:"guardActuator"});const actuator=a.items.at(-1);await command("configureGuardPair",a,{itemId:actuator.id,members:guards.map(g=>g.id),raised:true});
- const weapons=[];for(let i=0;i<guns;i++){await gun(a);weapons.push(a.items.at(-1));}
- if(projector){await command("preset",a,{preset:"spikeProjector"});weapons.push(a.items.at(-1));}
- let popup=null;if(turret){await command("preset",a,{preset:"popup1"});popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:true});}
- let dropper=null;if(oil){await command("preset",a,{preset:"oil"});dropper=a.items.at(-1);}
- await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);
- await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),...(dropper?[dropper.id]:[]),actuator.id,...(popup?[popup.id]:[])]});
- await command("build",a);
- const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=fixture.scene;await command("start");
- return {a,p,b,link,weapons,dropper,actuator,popup,guards,source,target};
-}
+const setup=options=>fixture.mixedLinkCar("Sheet",{turretRaised:true,...options});
 
 // The sheet as rendered: form values, source counter and map target; requests are captured.
 function sheetFor(f,{values={},targeted=true}={}){
