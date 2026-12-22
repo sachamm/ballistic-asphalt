@@ -68,8 +68,9 @@ export const ensureHitStore=()=>serial(async()=>{
 const token=()=>foundry.utils.randomID(16);
 // A write for a hit no longer at the queue head (one discarded meanwhile)
 // changes nothing.
+const headOf=state=>state.active&&state.pending?.length?pendingHitKey(state):null;
 function assertHead(key) {
-  if(pendingHitKey(readEncounter())!==key)throw new Error("This hit is no longer the queue head; nothing was applied. Refresh and advance again.");
+  if(headOf(readEncounter())!==key)throw new Error("This hit is no longer the queue head; nothing was applied. Refresh and advance again.");
 }
 export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   assertHead(key);
@@ -96,14 +97,14 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
 // can edit.
 export async function addStepToken(progress,step,result) {
   const record=progress.record,results=plain(record.results)?record.results:{};
-  progress.record={...record,steps:record.steps[step]?record.steps:{...record.steps,[step]:token()},...(result!==undefined?{results:{...results,[step]:structuredClone(result)}}:{})};
-  await saveHitRecord(progress.key,progress.record);
+  const next={...record,steps:record.steps[step]?record.steps:{...record.steps,[step]:token()},...(result!==undefined?{results:{...results,[step]:structuredClone(result)}}:{})};
+  await saveHitRecord(progress.key,next);progress.record=next;
 }
 // Keeps a result in the record with no step token (dice, a location roll).
 export async function keepRecordResult(progress,name,result) {
   const record=progress.record,results=plain(record.results)?record.results:{};
-  progress.record={...record,results:{...results,[name]:structuredClone(result)}};
-  await saveHitRecord(progress.key,progress.record);
+  const next={...record,results:{...results,[name]:structuredClone(result)}};
+  await saveHitRecord(progress.key,next);progress.record=next;
 }
 // Saves the queue head's record whole (an armor hit's inputs and rolls).
 // A plan (inputs and rolls) already saved for this hit is kept: a record
@@ -139,7 +140,7 @@ export const clearHitRecords=()=>serial(async()=>{
 // GM-only, never made) or the write failed.
 export const saveStopDetail=(key,text)=>serial(async()=>{
   // A delayed failure of an earlier hit never replaces the current head's detail.
-  let head=null;try{head=pendingHitKey(readEncounter());}catch{}
+  let head=null;try{head=headOf(readEncounter());}catch{}
   if(head!==key)return false;
   const entry=store();
   if(!entry)return false;
