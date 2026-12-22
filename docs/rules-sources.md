@@ -2094,10 +2094,13 @@ Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 the earlier version could have left interrupted (taken only once the
 hit count is well formed). That version kept turret
 progress in owner-editable flags, which are no longer read for turret or armor
-hits, so such a head, unless it has a record here, may be partly applied: it
+hits, so such a head, unless it has its armor record here (steps or other
+records alone do not release it), may be partly applied: it
 waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
-is a separate follow-up change.) A light or tire head keeps its flag marker
+is a separate follow-up change.) A saved cutoff that is not a whole count of
+hits stops the queue head as malformed, applying nothing; the GM's discard of
+that head ends the cutoff there. A light or tire head keeps its flag marker
 and is not held. Any error that stops a queued hit (including malformed progress, a malformed
 hold record, or a failed save taking it out of the queue while it is still the
 head) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may
