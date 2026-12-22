@@ -37,8 +37,8 @@ export function clearCollisionOverlay({origin}={}) {
 export function showCollisionOverlay(overlay,{origin}={}) {
   requests.delete(origin);
   if(overlay)requests.set(origin,overlay);
-  const drawn=render();
-  return Boolean(overlay)&&drawn===origin;
+  render();
+  return Boolean(overlay&&shown)&&shown.origin===origin;
 }
 
 // Shows the newest drawable request, keeping an unchanged graphic still on the current layer.

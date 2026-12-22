@@ -137,6 +137,8 @@ test("the drawer shows nothing on another scene or a canvas not ready, and survi
   assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),true);assert.equal(drawn.length,3);
   drawn[2].destroy();drawn[2].destroyOptions="teardown";assert.equal(clearCollisionOverlay(),true);assert.equal(drawn[2].destroyOptions,"teardown");
   assert.equal(showCollisionOverlay(null,{origin:"sheet-a"}),false);
+  // An unnamed request the canvas cannot draw is not reported as shown.
+  canvas.ready=false;assert.equal(showCollisionOverlay(overlay),false);canvas.ready=true;clearCollisionOverlay();
 });
 
 test("an unchanged overlay is kept only while the canvas can still draw it on the current layer",async()=>{
@@ -157,7 +159,9 @@ test("an unchanged overlay is kept only while the canvas can still draw it on th
 
 test("A's wide face is drawn under B's narrow one whatever order the overlay lists them, as at a deep head-on overlap",()=>{
   // The deep head-on overlap where both front faces fall on one line.
-  const overlay=collisionOverlay({sourceShape:shape(4,5,0),targetShape:shape(4,4.58,180),scale:100,sideA:"front",sideB:"front",selected:{type:"head-on",opposite:false},result:{speed:20,dice:{count:1,modifier:0},hazardA:1,hazardB:1},finalSpeedA:0,finalSpeedB:0});
+  const overlay=collisionOverlay({sourceShape:shape(4,5,0),targetShape:shape(4,4.07,180),scale:100,sideA:"front",sideB:"front",selected:{type:"head-on",opposite:false},result:{speed:20,dice:{count:1,modifier:0},hazardA:1,hazardB:1},finalSpeedA:0,finalSpeedB:0});
+  // Both drawn faces fall on y = 455 px.
+  for(const face of overlay.faces)for(const point of face.points)assert.ok(Math.abs(point.y-455)<1e-9,`${face.vehicle} face at y=${point.y}`);
   canvas.scene=scene;showCollisionOverlay({sceneId:scene.id,...overlay,faces:[...overlay.faces].reverse()},{origin:"sheet-a"});
   const widths=drawn.at(-1).calls.filter(call=>call[0]==="lineStyle").slice(0,2).map(call=>call[1]);
   assert.deepEqual(widths,[FACE_STROKES.A,FACE_STROKES.B]);
