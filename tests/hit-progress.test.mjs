@@ -1369,3 +1369,11 @@ test("a light retry with its plan saved writes no redundant store update (an emp
   const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{const before=JSON.stringify(entry.flags);const result=await update(data);return JSON.stringify(entry.flags)===before?undefined:result;};
   await command("next");assert.equal(saved.pending.length,0);
 });
+test("a sidecar hit's saved hazard whose driver is no longer able stops instead of being dropped",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:"",side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+  const restore=fault(b,control,"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  p.system.health.value=1;
+  await assert.rejects(command("next"),/the damage hazard this hit began is no longer due/);assert.equal(saved.pending.length,1);
+});

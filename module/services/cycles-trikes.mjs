@@ -57,6 +57,8 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (refreshHandlingEquipment) await refreshHandlingEquipment(actor);
   const hazard = suppressHazard || !sc?.attached || hit.collision ? 0 : damageHazard(hit.controlAmount ?? amount);
   const driver = vehicleDriver ? vehicleDriver(actor, state) : null;
+  // A hazard whose dice saved but never applied, now not due, stops for the GM.
+  if (progress && !(hazard && (!vehicleDriver || driver?.system.health.value >= 2)) && stepDone(actor, progress, "hazard") === undefined && stepResult(progress, "dice:hazard") !== undefined) throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver changed); nothing more was applied. Apply it by hand if it should, then discard the hit.`);
   const control = !(hazard && (!vehicleDriver || driver?.system.health.value >= 2)) ? "" : stepDone(actor, progress, "hazard") !== undefined ? `${actor.name}: the damage hazard from this hit already applied` : await applyControl(actor, hazard, 2, state, hit.travelHeading, progress ? {progress} : undefined);
   return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
