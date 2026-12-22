@@ -174,6 +174,14 @@ counters apart. A genuine second impact while they still touch is not supported 
 adjudicate it with the damage tool. If a collision is interrupted partway, it is not
 repeated. Adjudicate the rest with the damage tool.
 
+Below the **Vehicle collision** controls, the sheet previews the collision for the
+targeted counter before anything is rolled. It shows the refusal the command would give
+now (counters apart, continued contact, the other vehicle as rammer), or the plan: type
+and facings, impact speed and ram dice, what each vehicle takes of the roll (the other's
+DM, ramplates and bumper-spike dice), speeds after, control hazards and any choice that
+differs from the counter contact. It updates as you change the selection, the target or
+the counters, and it never writes anything.
+
 **Fixed obstacle collision**, in the same GM panel, resolves a vehicle hitting a
 Region tagged `fixedObstacle` (see Terrain Regions). Position the counter
 touching the Region and choose the obstacle, then **Head-on** or **Sideswipe**:

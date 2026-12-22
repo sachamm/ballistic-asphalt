@@ -247,6 +247,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   preserve stock across failed attempts, and transfer salvage between owned vehicles.
 - [ ] Extend collision geometry and conforming movement beyond GM positioning.
   - [x] Resolve collisions with DP-rated fixed-obstacle Regions (Classic p. 22).
+  - [x] Preview a vehicle collision on the sheet before the roll: the command's own
+    refusal or plan (type, facings, ram dice, damage factors, speeds after, hazards).
+    Canvas previews, corner-pivot conforming (Figure 10) and multi-vehicle collisions remain open.
   - [ ] Fixed-obstacle limits: an outside edit that lands inside one of the
     collision's own writes is detected afterwards and interrupts the collision,
     but is not prevented (Foundry has no conditional update); for the obstacle,

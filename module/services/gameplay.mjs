@@ -22,6 +22,7 @@ import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
+import {collisionPlanText,ramFormula} from "../rules/collision-preview.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -2594,9 +2595,10 @@ function hazardRequest(payload) {
   return {difficulty,smallTree:payload.smallTree===true};
 }
 
-async function collide(actor,payload,state,user) {
-  requireGM(user);
-  const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+// The collision the command would resolve between two counters, read
+// synchronously with no write: each refusal it makes before its dice, in order,
+// then its plan. The sheet preview reads the same plan, so the two agree.
+function planVehicleCollision(actor,source,target,payload,state) {
   if(!target?.actor||target.actor.type!=="vehicle"||target.parent.id!==source.parent.id||target.id===source.id)throw new Error("Choose another vehicle in this scene.");
   if(target.actor.uuid===actor.uuid)throw new Error("Collision participants must use distinct vehicle records, not two linked counters for one vehicle.");
   const sourceRecords=new Set(ruleDocuments(actor).map(document=>document.uuid));
@@ -2610,9 +2612,6 @@ async function collide(actor,payload,state,user) {
   if(admission==="continued")throw new Error(`${actor.name} and ${target.actor.name} have remained in contact since their collision in turn ${prior.turn}, phase ${prior.phase}. Continued contact is not a new collision, so no damage or speed change applies. A new collision between them is possible after a phase end finds their counters apart.`);
   assertContactCapacity(state.collisionContacts,actor.uuid,target.actor.uuid);
   const geometry=counterCollisionGeometry(sourceShape,targetShape,{speedA:actor.system.speed,speedB:target.actor.system.speed});
-  // A crash after the collision travels the way each vehicle was moving:
-  // backwards for a reversing vehicle.
-  const headingA=travelHeadingOf(sourceShape.pose,actor.system.speed),headingB=travelHeadingOf(targetShape.pose,target.actor.system.speed);
   const selected=selectCollision(payload,geometry),{sideA,sideB}=selected;
   if(selected.reversed)throw new Error(`Counter geometry shows ${target.actor.name} as the ramming vehicle. A ${selected.type} collision treats the vehicle whose record resolves it as the rammer, so resolve it from ${target.actor.name}'s record. On a border case the GM may confirm that ${actor.name} rammed.`);
   // Retain the existing configuration admission even when its design weight
@@ -2620,8 +2619,37 @@ async function collide(actor,payload,state,user) {
   const designA=designFor(actor),designB=designFor(target.actor);
   const massA=collisionMass(actor.system,()=>designA.weight),massB=collisionMass(target.actor.system,()=>designB.weight);
   const input={type:selected.type,speedA:Math.abs(actor.system.speed),speedB:Math.abs(target.actor.system.speed),weightA:massA.mass,weightB:massB.mass,opposite:selected.opposite,ramplateA:ramplateAtContact(actor.items.contents,sideA),ramplateB:ramplateAtContact(target.actor.items.contents,sideB)};
+  return {sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input};
+}
+// The sheet's read-only plan for a collision with the targeted counter: the
+// refusal the command would give now, or its type, facings, impact speed, ram
+// dice, each vehicle's damage factors, speeds after and control hazards.
+export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
+  try {
+    const state=encounter();
+    if(!state.active)return {ready:false,text:"Start an encounter to resolve collisions."};
+    const source=tokenUuid?foundry.utils.fromUuidSync(tokenUuid):null;
+    if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)return {ready:false,text:"Choose your counter on this scene to preview a collision."};
+    if(!targetUuid)return {ready:false,text:"Target the other vehicle's counter to preview a collision."};
+    const target=foundry.utils.fromUuidSync(targetUuid);
+    const {selected,sideA,sideB,input}=planVehicleCollision(actor,source,target,selection,state);
+    const result=collisionResult(input);
+    return {ready:true,text:collisionPlanText({nameA:actor.name,nameB:target.actor.name,selected,result,sideA,sideB,ramplateA:input.ramplateA,ramplateB:input.ramplateB,
+      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),
+      finalSpeedA:collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB:collisionFinalSpeed(target.actor.system.speed,result.speedB)})};
+  } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
+}
+// A speed after a collision keeps the vehicle's direction sign.
+const collisionFinalSpeed=(speed,result)=>(Math.sign(speed||1)*result)||0;
+async function collide(actor,payload,state,user) {
+  requireGM(user);
+  const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  const {sourceShape,targetShape,geometry,selected,sideA,sideB,massA,massB,input}=planVehicleCollision(actor,source,target,payload,state);
+  // A crash after the collision travels the way each vehicle was moving:
+  // backwards for a reversing vehicle.
+  const headingA=travelHeadingOf(sourceShape.pose,actor.system.speed),headingB=travelHeadingOf(targetShape.pose,target.actor.system.speed);
   const initial=collisionResult(input);
-  const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
+  const formula=ramFormula(initial.dice),damage=await roll(formula);
   // Spikes at the contact facing add one die to the damage their vehicle gives;
   // an impact with no damage dice gives no damage to add to.
   const spikesA=initial.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)?await roll("1d6"):null;
@@ -2642,7 +2670,7 @@ async function collide(actor,payload,state,user) {
   }
   // Final speeds keep each vehicle's direction sign; computed once for the
   // update and for any recovery report.
-  const finalSpeedA=(Math.sign(actor.system.speed||1)*result.speedA)||0,finalSpeedB=(Math.sign(target.actor.system.speed||1)*result.speedB)||0;
+  const finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
   // Record the contact as "applying" before the first effect. If this save
   // fails nothing has been applied and an ordinary retry resolves it once.
   // Once it succeeds, a repeated command is refused until the record reads
@@ -2784,7 +2812,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   const fall={speed,weight:mass.mass,widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)};
   // A ditch that this speed does not fall into is refused here, before any dice.
   const initial=ditch?ditchFallCollision(fall):fixedObstacleCollision(input);
-  const formula=initial.dice.count?`${initial.dice.count}d6${initial.dice.modifier?initial.dice.modifier>0?`+${initial.dice.modifier}`:initial.dice.modifier:""}`:"0",damage=await roll(formula);
+  const formula=ramFormula(initial.dice),damage=await roll(formula);
   // The wall does not break, so spikes would add only to damage it never takes.
   const spikes=!ditch&&initial.dice.count&&bumperSpikesAtContact(actor.items.contents,selected.side)?await roll("1d6"):null;
   const signedRoll=damage.dice.reduce((sum,value)=>sum+value,0)+(initial.dice.count?initial.dice.modifier:0);

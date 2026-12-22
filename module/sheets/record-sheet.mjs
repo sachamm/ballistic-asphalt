@@ -2,7 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames } from "../services/gameplay.mjs";
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
@@ -330,7 +330,9 @@ function recordSheet(Base) {
           const rammerBox=this.element.querySelector('[data-input="collisionRammerConfirmed"]'),rammerConfirmed=Boolean(rammerBox?.checked);
           if(rammerBox)rammerBox.checked=false;
           this._controlValues?.set("collisionRammerConfirmed",false);
-          return this._command("collision",{targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto",rammerConfirmed});},
+          // The cleared box changes the plan even if the command is refused.
+          this._refreshCollisionPreview();
+          return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
         ditchFall: function() {return this._command("ditchFall",{regionId:this._input("ditchRegion")});},
         obstacleCollision: function() {return this._command("obstacleCollision",{regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined});},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
@@ -843,6 +845,24 @@ function recordSheet(Base) {
       const status=this.element.querySelector("[data-scene-target-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
       if(focused&&view.disabled)status?.focus();
+      this._refreshCollisionPreview();
+    }
+    // The vehicle collision control's target and selection, as the command reads them.
+    _collisionSelection() {
+      return {targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto"};
+    }
+    // The collision command's plan or refusal for the targeted counter, before any dice.
+    _refreshCollisionPreview() {
+      const node=this.element?.querySelector?.("[data-collision-preview]");if(!node)return;
+      let text;
+      try{const rammerConfirmed=Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked);text=collisionPreview(this.document,{tokenUuid:this._tokenUuid(),...this._collisionSelection(),rammerConfirmed}).text;}
+      catch(error){text=`The collision could not be previewed: ${error?.message??error}`;}
+      if(node.textContent!==text)node.textContent=text;
+    }
+    _bindCollisionPreview(options) {
+      const group=this.element?.querySelector?.("[data-collision-group]");if(!group)return;
+      group.addEventListener("change",()=>this._refreshCollisionPreview(),options);
+      this._refreshCollisionPreview();
     }
 
     _bindSceneTargets(options) {
@@ -874,6 +894,7 @@ function recordSheet(Base) {
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();
       this._refreshFixedObstacles();
+      this._refreshCollisionPreview();
     }
     // Keeps the fixed-obstacle and ditch-fall controls in step with the chosen
     // source counter and its scene's Regions without a full render.
@@ -1162,6 +1183,7 @@ function recordSheet(Base) {
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
       this._bindSceneSources({signal:early.signal});
+      this._bindCollisionPreview({signal:early.signal});
       this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
@@ -1180,6 +1202,7 @@ function recordSheet(Base) {
       this._projectActionControls(renderedActions);
       this._bindSceneTargets(listenerOptions);
       this._bindSceneSources(listenerOptions);
+      this._bindCollisionPreview(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindActionFeedback();
@@ -1396,7 +1419,7 @@ function recordSheet(Base) {
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
-        fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
+        collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
