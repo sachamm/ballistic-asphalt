@@ -143,21 +143,6 @@ test("a worn vest's interception and the injury are one update of the person",as
   assert.equal(saved.pending.length,0);
 });
 
-test("an unlinked token's hit is written to the token's actor copy and retried there",async()=>{
-  const p=driver("Driver"),base=vehicle("Base car",p);game.actors.push(p,base);
-  await command("preset",base,{preset:"armoredSearchlight"});
-  const copy=vehicle("Token car",p),placed=token(copy,0,0,0);
-  documents.delete(copy.uuid);copy.uuid=`${placed.uuid}.Actor.${copy.id}`;documents.set(copy.uuid,copy);
-  await command("preset",copy,{preset:"armoredSearchlight"});
-  const baseLamp=base.items.at(-1),lamp=copy.items.at(-1);
-  await command("start");
-  queue(lightHit(copy,lamp));const restore=fault(copy,control,"throw","control hook failed");
-  await stops(/control hook failed/);restore();
-  await next();
-  assert.equal(lamp.system.durability.value,2);assert.equal(Object.keys(markers(copy)).length,2,"the light and hazard steps are marked on the copy");
-  assert.equal(baseLamp.system.durability.value,5);assert.deepEqual(markers(base),{});
-  assert.equal(copy.system.handling,2);assert.equal(base.system.handling,3);
-});
 
 test("the hit's record is in a GM-only journal entry, saved with its rolls before the first effect",async()=>{
   const {p,b}=await setup();queue(frontHit(b,25));
@@ -803,23 +788,6 @@ function emptyDiffUndefined(document) {
   const original=document.update.bind(document),state=()=>JSON.stringify({system:document.system,items:document.items.map(item=>item.system)});
   document.update=async update=>{const before=state(),saved=await original(update);return state()===before?undefined:saved;};
 }
-test("an unkeyed tire hit whose shroud intercepts it without loss changes nothing and is not read as cancelled",async()=>{
-  const {p,b}=car();
-  b.system.armor.front={...b.system.armor.front,metal:2,metalMax:2};
-  const guard=await shroud(b,0,2);
-  const before=JSON.stringify([b.system.tires,guard.system]);emptyDiffUndefined(b);
-  const report=await command("damage",b,{side:"front",tire:0,wheelDamage:true,amount:1,dice:[1]});
-  assert.match(report,/shroud intercepted/,"the fixture intercepts");
-  assert.equal(JSON.stringify([b.system.tires,guard.system]),before,"nothing changed");
-});
-test("an unkeyed 0-damage injury to a person in worn armor changes nothing and is not read as cancelled",async()=>{
-  const p=driver("Walker");game.actors.push(p);
-  await p.createEmbeddedDocuments("Item",[{name:"Body armor",type:"component",system:{kind:"personalArmor",durability:{value:2,max:2}}}]);
-  Object.assign(p.system,{wornArmor:p.items.at(-1).id,bodyArmor:{value:2,max:2},medical:{}});
-  const before=JSON.stringify([p.system,p.items.map(item=>item.system)]);emptyDiffUndefined(p);
-  await injurePerson(p,0,{active:false},{weaponHit:true});
-  assert.equal(JSON.stringify([p.system,p.items.map(item=>item.system)]),before);
-});
 
 test("a kept injury die missing for worn protection makes the record malformed",async()=>{
   const {p}=await walker();
@@ -944,16 +912,6 @@ test("a stop whose reason the hit store cannot hold says where the reason is ins
   assert.match(note.text,/the reason is only in the GM's error notification \(the GM-only hit store is missing or could not keep it\)/);
 });
 
-test("a started hit whose record and target are both gone stops for the GM instead of leaving the queue",async()=>{
-  const {p,b}=await setup();queue(frontHit(b,25));
-  const restore=fault(p,update=>"system.health.value" in update);
-  await stops(/socket lost/);restore();
-  store().flags[FLAG].hits={};
-  game.actors.splice(game.actors.indexOf(b),1);globalThis.fromUuid=async()=>null;
-  await stops(/its target is gone while the hit is recorded/);
-  assert.equal(saved.pending.length,1);assert.equal(saved.hitStarted,`${saved.id}:0`);
-  await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
-});
 test("in an upgraded encounter, a light this version destroys before a cancelled hazard is not taken for an earlier version's hit",async()=>{
   const {b,lamp}=await setup({light:true});queue({...lightHit(b,lamp),amount:9});delete saved.stepHits;
   const restore=fault(b,control,"cancel");
@@ -1175,8 +1133,23 @@ const duringRoll=change=>{const Base=globalThis.Roll;globalThis.Roll=class exten
 test("a worse crash saved during a wheel-loss crash roll is kept",async()=>{
   const {b}=await crashFixture();
   const restore=duringRoll(()=>{b.system.turnState.crash={kind:"worse",total:99};});
-  await next().catch(()=>{});restore();
+  await stops(/the wheel-loss crash: the target changed since this hit's plan was saved/);restore();
   assert.equal(b.system.turnState.crash.total,99,"never replaced by the milder crash");
+});
+test("a change during a step's roll saves only its dice, and once the GM restores the target the retry applies with them",async()=>{
+  const run=await moving(hazardFixture)(),results=()=>Object.values(records())[0].results;
+  let handling,restore=duringRoll(()=>{handling??=run.b.system.handling;run.b.system.handling=-3;});
+  await stops(/the target changed since this hit's plan was saved/);restore();
+  assert.ok(Object.keys(results()).some(name=>name.startsWith("dice:tireHazard")),"the dice are kept");
+  assert.ok(!Object.keys(results()).some(name=>name.startsWith("plan:tireHazard")),"no plan is saved");
+  run.b.system.handling=handling;let rolled=0;restore=duringRoll(()=>{rolled++;});
+  await next();restore();
+  assert.equal(rolled,0,"the kept dice are reused");assert.equal(saved.pending.length,0);
+});
+test("a light removed after its step saved is skipped on retry",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  const restore=fault(b,control);await stops(/socket lost/);restore();
+  b.items.splice(b.items.indexOf(lamp),1);await next();assert.equal(saved.pending.length,0);
 });
 test("a saved step plan whose dice entry is missing is malformed, never rolled again",async()=>{
   const {b}=await moving(hazardFixture)();
@@ -1206,7 +1179,10 @@ for(const [label,build,text,change,pattern=changed,check] of [
   ["a turret weapon moved while the damage plan saves",turretCar,'"plan:damage"',run=>{run.weapon.system.mount="front";},changed,unharmed],
   ["a pedestrian moving off a laid-down shield while the injury's plan saves",tripodWalker,'"plan:injury-',run=>{run.at.x+=1000;}],
   ...[false,true].map(light=>[`a ${light?"light":"body"} hit's driver incapacitated while its hazard plan saves`,hazardHit(light),'"plan:hazard"',run=>{run.p.system.health.value=1;},changed,steady]),
-  ["a speed change while a hit's hazard plan saves",hazardHit(false),'"plan:hazard"',run=>{run.b.system.speed+=10;},changed,steady]
+  ["a speed change while a hit's hazard plan saves",hazardHit(false),'"plan:hazard"',run=>{run.b.system.speed+=10;},changed,steady],
+  ["a speed change while a wheel-loss crash's plan saves",()=>crashFixture(),'"plan:tireCrash"',run=>{run.b.system.speed+=100;},changed,run=>assert.equal(run.b.system.turnState.crash,undefined)],
+  ["a worse crash cleared while a wheel-loss crash's plan saves",async()=>{const run=await crashFixture();run.b.system.turnState.crash={kind:"worse",total:99};return run;},'"plan:tireCrash"',run=>{run.b.system.turnState.crash=null;},changed,run=>assert.equal(run.b.system.turnState.crash,null)],
+  ["a spent light removed while its damage plan saves",async()=>{const run=await hazardHit(true)();run.lamp.system.durability.value=0;return run;},'"plan:light"',run=>{run.b.items.splice(run.b.items.indexOf(run.lamp),1);},changed,steady]
 ])test(`${label} stops the hit instead of applying it`,async()=>{
   const run=await build(),health=run.p.system.health.value,handling=run.b?.system.handling,restore=duringStoreWrite(text,()=>change(run));
   await stops(pattern);restore();

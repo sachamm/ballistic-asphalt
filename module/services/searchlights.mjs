@@ -12,7 +12,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {isCount,stepDone,stepResult,stepUpdate,itemChange} from "./component-hits.mjs";
+import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -83,16 +83,17 @@ export function targetSearchlight(actor,{id,index}={}) {
 // Phase-end damage to a targeted light: its DP absorbs the hit, nothing passes on.
 // progress marks a queued hit: the light's DP saves through the vehicle's update with the step's marker, and a retry finding it skips it.
 export async function damageSearchlight(actor,hit,progress=null) {
-  const light=actor.items.get(hit.searchlight);
-  if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),done=stepDone(actor,progress,"light");
+  // A light step already saved is skipped first, even with its light since removed.
+  const light=actor.items.get(hit.searchlight),done=stepDone(actor,progress,"light");
   if(done!==undefined) {
     const kept=stepResult(progress,"light");
     if(!isCount(kept?.durability))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: ${light.name} damage was already recorded (DP ${kept.durability}).`;
+    return `${actor.name}: ${light?.name??"the light"} damage was already recorded (DP ${kept.durability}).`;
   }
+  if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true});
   const result=searchlightDamage({durability:light.system.durability.value,amount});
-  await stepUpdate(actor,progress,"light",result.absorbed?{items:[itemChange(light.id,{"system.durability.value":result.value})]}:{},`${actor.name}: ${light.name} damage`,{id:light.id,before:light.system.durability.value,durability:result.value});
+  await stepUpdate(actor,progress,"light",result.absorbed?{items:[itemChange(light.id,{"system.durability.value":result.value})]}:{},`${actor.name}: ${light.name} damage`,{id:light.id,before:light.system.durability.value,durability:result.value},progress?stepBase(actor,a=>{const now=a.items.get(light.id);return [now?.system.kind??null,now?.system.durability.value??null];}):null);
   return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;
 }
 
