@@ -2115,3 +2115,10 @@ test("a hit whose item records change nothing saves no applied status",async()=>
   await command("next");
   assert.equal(saved.pending.length,0);assert.ok(!statuses.includes("applied"),`statuses: ${statuses.join(",")}`);assert.ok(statuses.includes("written"));
 });
+
+test("a control write that throws without changing anything is not taken as saved",async()=>{
+  const {b}=await setup({turret:true});b.system.armor.top.value=1;b.system.handling=-6;queue(turretHit(b));
+  const original=b.update.bind(b);let armed=true;
+  b.update=async(update,options)=>{if(armed&&"system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update)&&b.system.handling===update["system.handling"]){armed=false;throw new Error("control hook failed");}return original(update,options);};
+  await assert.rejects(command("next"),/control hook failed/);
+});
