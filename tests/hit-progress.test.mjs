@@ -1708,3 +1708,20 @@ test("a sidecar item renamed after a cancelled sidecar write does not block the 
   const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");await stops(/cancelled before it saved/);restore();
   gun.name="Renamed gun";await next();assert.equal(saved.pending.length,0);assert.ok(gun.system.durability.value<3,"the item took its damage");
 });
+// #183 review of ce65d51: every trike hit's route stays an input of later steps; a recorded outcome needs each optional part its saved inputs call for.
+test("a trike hit from the rear, reversed while its hazard plan saves, stops the hazard",async()=>{
+  const {b}=await trike("rear"),handling=b.system.handling,restore=duringStoreWrite('"plan:hazard"',()=>{b.system.design.reversed=true;});
+  await stops(/the target changed since this hit's plan was saved/);restore();assert.equal(b.system.turnState.crash,undefined);assert.equal(saved.pending.length,1);
+});
+for(const [label,edit] of [["its passenger's injury replaced with none",r=>{r.sidecar.injury=null;}],["an injury to a passenger its inputs show was not aboard",r=>{r["plan:sidecar"].inputs.aboard=false;}]])test(`a recorded sidecar outcome with ${label} is malformed`,async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await stops(/socket lost/);restore();
+  const results=Object.values(records())[0].results;assert.ok(results.sidecar.injury,"the passenger is struck");edit(results);
+  await stops(/progress record for Target car is malformed/);assert.equal(q.system.health.value,3);
+});
+for(const [label,face,edit] of [["no shroud change though its shroud intercepted",1,r=>{r.tire.guard=null;}],["a shroud change though its die bypassed the shroud",6,r=>{r.tire.guard={id:r["plan:tire"].inputs.guards[0][0],before:{plastic:2,metal:0},after:{plastic:0,metal:0}};}]])test(`a recorded tire step with ${label} is malformed`,async()=>{
+  const {b}=car();await shroud(b,2);await command("start");queue({...tireHit(b),amount:1});fixedDice(face);
+  const restore=fault(b,control);await stops(/socket lost/);restore();
+  const results=Object.values(records())[0].results;assert.equal(results.tire.guard===null,face===6);edit(results);
+  await stops(/progress record for Target car is malformed/);assert.equal(saved.pending.length,1);
+});

@@ -29,7 +29,7 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,waterPortFlooded,WATER_PO
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
-import {workingWheelguards} from "../rules/wheelguards.mjs";
+import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
 import {MIXED_LINK_MESSAGE} from "../rules/linked-deployments.mjs";
@@ -999,7 +999,10 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
   // The interception and events come from the GM-only record, never the marker.
   const done=stepDone(actor,progress,"tire")!==undefined?stepResult(progress,"tire")??null:undefined;
-  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)&&plain(done.tire)&&(done.guard===null||plain(done.guard))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // With its saved inputs and die: a shroud change exactly when a working shroud at the tire's corner was rolled for and intercepted, and then that shroud.
+  const guardDue=done=>{const inputs=stepResult(progress,"plan:tire")?.inputs,dice=stepResult(progress,"dice:tire"),guard=Array.isArray(inputs?.guards)?inputs.guards.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner):undefined,rolled=Boolean(guard&&hit.wheelDamage&&amount>0);
+    if(!plain(inputs)||!Array.isArray(dice)||dice.length!==(rolled?1:0))return undefined;return rolled&&wheelguardIntercept(inputs.design,done.tire.corner,dice[0].total)?guard[0]:null;};
+  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)&&plain(done.tire)&&done.tire.index===tireIndex&&isText(done.tire.corner)&&(done.guard===null||plain(done.guard))&&(done.guard?.id??null)===guardDue(done)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0;
   if(done) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
@@ -1060,6 +1063,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const hitSide = hit.side ?? "front";
     const cycleRoute = isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide);
     const trikeRoute = !cycleRoute && isTrikeBody(actor.system.design.body) && hitSide === (actor.system.design.reversed ? "rear" : "front");
+    // Every trike hit's route inputs (the design, reversal and, for its exposed-wheel side, the wheel below) stay inputs of each later step, reread right before each writes.
+    if (progress && !cycleRoute && isTrikeBody(actor.system.design.body)) {const reversed = Boolean(actor.system.design.reversed); progress.route = {seen: {trike: true, reversed}, read: () => ({trike: isTrikeBody(actor.system.design.body), reversed: Boolean(actor.system.design.reversed)})};}
     // A retry checks the route the hit began on (a cycle hit, a trike's
     // location roll or the body's record) before any route by the current
     // design: a design changed meanwhile (body, reversal) stops for the GM.

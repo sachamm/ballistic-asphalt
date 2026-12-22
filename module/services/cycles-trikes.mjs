@@ -22,7 +22,8 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 // A queued passenger injury always has its protection recorded.
 // Each item's loss, and the passenger's share: exactly the penetration left after the items.
 const itemLoss=entry=>entry.before?.durability-entry.after?.durability;
-const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id)&&isCount(itemLoss(entry)))&&isCount(value.penetrated)&&value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)<=value.penetrated&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&value.injury.amount===value.penetrated-value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)&&plain(value.injury.protection)))&&typeof value.attached==="boolean";
+// With its saved inputs: an injury exactly when a passenger was aboard and penetration remains after the items, and then to that passenger.
+const isSidecarDone=(value,inputs)=>plain(value)&&plain(inputs)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id)&&isCount(itemLoss(entry)))&&isCount(value.penetrated)&&value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)<=value.penetrated&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null)===!(inputs.aboard===true&&value.penetrated-value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)>0)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&value.injury.id===inputs.passenger&&isCount(value.injury.amount)&&value.injury.amount===value.penetrated-value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)&&plain(value.injury.protection)))&&typeof value.attached==="boolean";
 // Whether the vehicle still has its sidecar (attached, or a detached frame), and whether it is attached: the shared predicates for every sidecar hit step's checks and inputs (the hazard's too).
 const sidecarPresent = vehicle => Boolean(vehicle.system.design.sidecar && (vehicle.system.sidecar?.attached || vehicle.system.sidecar?.frame));
 export const sidecarAttached = vehicle => Boolean(vehicle.system.design?.sidecar && vehicle.system.sidecar?.attached);
@@ -37,7 +38,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   if (amount === 0) return `${actor.name} sidecar: 0 damage.`;
   const side = hit.side ?? "front";
   const done = stepDone(actor, progress, "sidecar") !== undefined ? stepResult(progress, "sidecar") ?? null : undefined;
-  if (done !== undefined && !isSidecarDone(done)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if (done !== undefined && !isSidecarDone(done, stepResult(progress, "plan:sidecar")?.inputs)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   const outcome = done ?? await sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryProtection, protectionGear, occupants, amount, side, suppressFire, progress});
   const reports = [...outcome.reports];
   if (outcome.injury) {

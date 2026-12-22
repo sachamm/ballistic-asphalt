@@ -2007,8 +2007,9 @@ pose, on-foot state and encounter and a sidecar passenger's seat; a tire step th
 working shrouds (armor and armor type); a light step the light's kind and DP;
 the airfoil step its changes; a sidecar step the sidecar, its armor type,
 attachment and items (DP, rocket pod and rockets), its passenger aboard and
-their protection (a recorded passenger share other than the penetration left after the items is
-malformed; a retry compares the step's mechanical outcome, never its report text). A control check or crash works out its outcome from these facts as
+their protection (a recorded passenger share other than the penetration left after the items, a
+missing injury when the saved inputs show a passenger aboard and penetration left,
+or an injury otherwise, is malformed; a retry compares the step's mechanical outcome, never its report text). A control check or crash works out its outcome from these facts as
 read before its dice. The inputs save with the plan in the same store write and
 are read again right before the step writes, so a change to any of them stops
 the hit with nothing more applied. A first plan the document no longer matches
@@ -2033,7 +2034,7 @@ fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and
 each tire-loss hazard are one update each. A light hit saves the light's DP
-through its vehicle's update. A tire hit saves the wheelguard's interception,
+through its vehicle's update. A tire hit saves the wheelguard's interception (a recorded shroud change exactly when its saved inputs and die give one),
 the tire, HC and handling in one update; its interception and tire-loss
 events drive the steps after it (a replay refreshes handling equipment too).
 A sidecar hit saves the sidecar's armor, fire and items in one update (its
@@ -2054,7 +2055,7 @@ roll, body) first, so a design changed meanwhile (body, reversal) stops for
 the GM; a trike's route is worked out from its design and whether its exposed
 wheel is present, as read before the location roll, and both are read again
 after the roll and route save, before any damage (a wheel added or removed
-meanwhile stops for the GM); the route's inputs stay inputs of every later step of the hit, read again right before each writes. A cycle's design is read again after its start
+meanwhile stops for the GM); the route's inputs (for any trike hit routed by facing, its design and reversal) stay inputs of every later step of the hit, read again right before each writes. A cycle's design is read again after its start
 marker saves, before any damage. A sidecar's attachment is compared with the one its damage
 recorded after the dependents and handling refresh, right before its hazard. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
