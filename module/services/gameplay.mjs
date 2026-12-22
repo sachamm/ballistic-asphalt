@@ -2335,14 +2335,15 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
 }
 async function followUps(actor,results,state,note) {
   const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set(),unqueued=new Set();
-  // Queued only while the encounter holds. A rejected save may have landed: each hit's id found in the queue confirms it.
+  // Queued only while the encounter holds. After any save, resolved or rejected, each hit's id found in the queue confirms it.
   if(hits.length&&!encounterHolds(state)){hits.forEach(hit=>unqueued.add(hit));missed.push(`the damage was not queued (the encounter moved on); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   else if(hits.length) {
     state.pending.push(...hits);
     const tag=`${state.id}:${Math.random().toString(36).slice(2)}`;hits.forEach((hit,index)=>{hit.queueId=`${tag}:${index}`;});
-    try{await saveEncounter(state);}catch(error){let ids=new Set();try{ids=new Set(encounter().pending.map(hit=>hit.queueId));}catch{}
-      const lost=hits.filter(hit=>!ids.has(hit.queueId));lost.forEach(hit=>unqueued.add(hit));state.pending.splice(0,Infinity,...state.pending.filter(hit=>!unqueued.has(hit)));
-      if(lost.length)missed.push(`the damage could not be confirmed queued (${rejectionText(error)}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);}
+    let failure="the saved queue lacks them",ids=new Set();try{await saveEncounter(state);}catch(error){failure=rejectionText(error);}
+    try{ids=new Set(encounter().pending.map(hit=>hit.queueId));}catch{}
+    const lost=hits.filter(hit=>!ids.has(hit.queueId));lost.forEach(hit=>unqueued.add(hit));state.pending.splice(0,Infinity,...state.pending.filter(hit=>!unqueued.has(hit)));
+    if(lost.length)missed.push(`the damage could not be confirmed queued (${failure}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);
   }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed,failure="its creation was cancelled",unsure=false;if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){

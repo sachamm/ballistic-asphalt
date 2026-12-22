@@ -176,6 +176,10 @@ test("a smart link with a mechanism is refused for that reason",async()=>{
  assert.equal(state(f),start);
 });
 
+test("a crew firing action rejected with a string before saving throws an Error",async()=>{
+ const f=await setup();
+ await swapped(f.p,"update",()=>async()=>{throw "lost";},()=>assert.rejects(recordCrewAction(f.p,saved),error=>error instanceof Error&&error.message==="The crew firing action failed (lost)"));
+});
 for(const reason of [new Error("socket closed after the save"),undefined,false])test(`a crew firing action that saves before its write rejects (${String(reason)}) counts as recorded`,async()=>{
  const f=await setup();
  await afterSave(f.p,()=>{throw reason;},()=>recordCrewAction(f.p,saved));
@@ -309,6 +313,7 @@ const PARTIAL_SAVES={
  raised:[()=>{},(f,items)=>items.map(item=>{const op=item.system.guardOperation;return op?{...item,system:{guardOperation:new op.constructor((({raised,...rest})=>rest)(op.value))}}:item;}),/Test gun \(\w+\) fired; apply its damage by hand: [^.]+\. Paired shroud actuators \(\w+\) started; repair Paired shroud actuators \(\w+\) system\.guardOperation\.raised: was unset, planned false, now unset; set it to false\.$/],
  whole:[f=>{f.weapons[1].name="Second gun";},(f,items)=>items.filter(item=>item._id!==f.weapons[1].id),/Test gun \(\w+\) fired; apply its damage by hand: \d+ to Mixed link target[^.]*\. Second gun \(\w+\) did not fire; do not deduct its ammunition\. Paired/,{guns:2}],
  falsy:[()=>{},()=>Promise.reject(),/^Error: Mixed link car: the vehicle update failed \(no reason given\)\. Nothing was fired/],
+ conflict:[()=>{},(f,items)=>{f.weapon.system.ammunition.value=10;return strip(f=>f.weapon.id,"ammunition")(f,items);},/Test gun \(\w+\) did not fire; do not deduct its ammunition; Test gun \(\w+\) system\.ammunition\.value: conflicting value 10 \(expected before 20 or planned 19\); reconcile by hand;/],
  reverted:[()=>{},null,/failed \(disconnected\) and saved in part; nothing was queued\. Test gun \(\w+\) did not fire; do not deduct its ammunition; revert .*Test gun \(\w+\) system\.lastFired: was "", planned "[^"]+", now "[^"]+"; set it to ""/]};
 for(const [name,[before,cut,expected,options]] of Object.entries(PARTIAL_SAVES))test(`a vehicle commit saved in part (${name}) is reported per weapon and mechanism and queues nothing`,async()=>{
  const f=await setup(options);before(f);
@@ -452,9 +457,9 @@ test("a shot's key and its dice use the weapon's prepared values, not its stored
  assert.deepEqual(formulas,["2d6","2d6"]);
 });
 
-test("a queue save that rejects with one of two hits stored leaves only the other for the GM to check",async()=>{
+for(const rejects of [true,false])test(`a queue save that ${rejects?"rejects":"resolves"} with one of two hits stored leaves only the other for the GM to check`,async()=>{
  const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});
- const message=await swapped(game.settings,"set",set=>async(scope,key,value)=>{if(value?.pending?.length!==2)return set(scope,key,value);await set(scope,key,{...value,pending:value.pending.slice(0,1)});throw new Error("disconnected");},()=>fire(f).catch(String));
+ const message=await swapped(game.settings,"set",set=>async(scope,key,value)=>{if(value?.pending?.length!==2)return set(scope,key,value);await set(scope,key,{...value,pending:value.pending.slice(0,1)});if(rejects)throw new Error("disconnected");},()=>fire(f).catch(String));
  // The shot's report and the GM's check name only the unconfirmed hit.
- assert.match(message,/^Error: Mixed link car, Test gun → Mixed link target: (2d6 \d+, total \d+ vs 7: hit; ){2}modifiers \{[^}]+\}; 6 damage \(3 queued for phase end, 3 not queued\)\. Mixed link car: 1 linked mechanism started lowering with this firing action; completes in five phases\. Saved, but not completed: the damage could not be confirmed queued \(disconnected\); check the queue for 3 to Mixed link target \(front, dice 3, control hazard from 6 damage\) before applying it by hand\.$/);assert.equal(saved.pending.length,1);
+ assert.match(message,/^Error: Mixed link car, Test gun → Mixed link target: (2d6 \d+, total \d+ vs 7: hit; ){2}modifiers \{[^}]+\}; 6 damage \(3 queued for phase end, 3 not queued\)\. Mixed link car: 1 linked mechanism started lowering with this firing action; completes in five phases\. Saved, but not completed: the damage could not be confirmed queued \([^)]+\); check the queue for 3 to Mixed link target \(front, dice 3, control hazard from 6 damage\) before applying it by hand\.$/);assert.equal(saved.pending.length,1);
 });

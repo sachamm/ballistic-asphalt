@@ -17,8 +17,9 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
 // (fields Foundry adds beside them don't count). All live: saved. A rejection with every path as before: unsaved.
 // Otherwise saved in part (`committed`), nothing queued: a unit whose key paths (a weapon's expenditure, a
 // mechanism's encounter and at) all landed is done, with its notes and its other paths repaired to plan; any other
-// unit is not done, with every path it moved reverted to its value before. A unit not done is never applied.
-const leaves=([id,path,value])=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length?Object.entries(value).flatMap(([key,entry])=>leaves([id,`${path}.${key}`,entry])):[[id,path,value]];
+// unit is not done, with every path it moved reverted to its value before. A unit not done is never applied; a value
+// matching neither before nor plan is left to the GM to reconcile.
+const reason=failure=>String(failure?.message??failure??"no reason given").replace(/\.$/,""),leaves=([id,path,value])=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length?Object.entries(value).flatMap(([key,entry])=>leaves([id,`${path}.${key}`,entry])):[[id,path,value]];
 export async function saveVehicle(actor,update,units) {
  const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),table=new Map();
  const parts=units.map(unit=>({unit,rows:unit.rows.flatMap(leaves).map(entry=>{const at=entry.slice(0,2).join(" ");if(!table.has(at))table.set(at,{entry,before:structuredClone(read(entry))});return table.get(at);})}));
@@ -28,12 +29,12 @@ export async function saveVehicle(actor,update,units) {
  const rows=[...table.values()],landed=row=>sameValue(row.live,row.entry[2]),moved=row=>!sameValue(row.live,row.before);
  for(const row of rows)row.live=read(row.entry);
  if(rows.every(landed))return;
- const text=rejected?`failed (${String(failure?.message??failure??"no reason given").replace(/\.$/,"")})`:"",json=value=>JSON.stringify(value)??"unset";
+ const text=rejected?`failed (${reason(failure)})`:"",json=value=>JSON.stringify(value)??"unset";
  if(rejected&&!rows.some(moved))throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
  // An item as "Name (id)": identically named weapons stay distinct.
- const label=id=>id?`${actor.items.get(id)?.name??"item"} (${id})`:actor.name,fixed=new Set(),line=(row,to)=>`${label(row.entry[0])} ${row.entry[1]}: was ${json(row.before)}, planned ${json(row.entry[2])}, now ${json(row.live)}; set it to ${json(to)}`;
+ const label=id=>id?`${actor.items.get(id)?.name??"item"} (${id})`:actor.name,fixed=new Set(),line=(row,to,verb)=>{const at=`${label(row.entry[0])} ${row.entry[1]}`,[before,planned,live]=[row.before,row.entry[2],row.live].map(json);return moved(row)&&!landed(row)?`${at}: conflicting value ${live} (expected before ${before} or planned ${planned}); reconcile by hand`:`${verb} ${at}: was ${before}, planned ${planned}, now ${live}; set it to ${json(to)}`;};
  const report=parts.map(({unit,rows})=>{const keys=rows.filter(row=>unit.key(row.entry)),done=(keys.length?keys:rows).every(landed),fix=rows.filter(row=>!fixed.has(row)&&(done?!landed(row):moved(row)));fix.forEach(row=>fixed.add(row));
-  return [`${label(unit.id)} ${done?unit.done:unit.undone}`,...(done?unit.notes??[]:[]),...fix.map(row=>`${done?"repair":"revert"} ${line(row,done?row.entry[2]:row.before)}`)].join("; ");});
+  return [`${label(unit.id)} ${done?unit.done:unit.undone}`,...(done?unit.notes??[]:[]),...fix.map(row=>line(row,done?row.entry[2]:row.before,done?"repair":"revert"))].join("; ");});
  throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. ${report.join(". ")}.`),{committed:true});
 }
 // Linked mechanisms as saveVehicle units: started once the operation's encounter and phase landed.
@@ -49,7 +50,7 @@ export async function recordCrewAction(person,state) {
  try{written=await person.update({"system.lastFired":stamp});}catch(error){rejected=true;failure=error;}
  if(!rejected&&written===undefined)throw new Error("The crew firing action was cancelled");
  if(person.system.lastFired===stamp)return;
- throw failure||new Error(`The crew firing action ${rejected?"failed (no reason given)":"was not confirmed saved"}`);
+ throw failure instanceof Error?failure:new Error(`The crew firing action ${rejected?`failed (${reason(failure)})`:"was not confirmed saved"}`);
 }
 // The firing action is recorded first; `revalidate` reruns the preparation after its await.
 export async function startLinkedDeployment(actor,plan,person,state,revalidate) {
