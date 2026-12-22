@@ -2074,7 +2074,10 @@ any part already applied and acknowledged it, then applies in full. A light or
 tire head waits the same way, but only the queue head present at the upgrade
 (recorded as `legacyStepHead` on the GM's load, or before the first advance or
 discard; hits queued after it are never held this way), when an old flag marker (`componentHit`, which
-every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. An encounter saved by the earlier record version kept its records in
+every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. That decision is made once, from
+the head's documents before this version applies any of it, and saved
+(`legacyStepDecision`), so a light this version destroys is never taken for
+one the earlier version did. An encounter saved by the earlier record version kept its records in
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a
 queue head they name waits on the same note; an acknowledgment of that note

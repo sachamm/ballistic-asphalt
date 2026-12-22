@@ -1004,3 +1004,13 @@ test("a started hit whose record and target are both gone stops for the GM inste
   assert.equal(saved.pending.length,1);assert.equal(saved.hitStarted,`${saved.id}:0`);
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
+test("in an upgraded encounter, a light this version destroys before a cancelled hazard is not taken for an earlier version's hit",async()=>{
+  const {b,lamp}=await setup({light:true});queue({...lightHit(b,lamp),amount:9});delete saved.stepHits;
+  const restore=fault(b,control,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.equal(lamp.system.durability.value,0,"the light was destroyed by this version");
+  assert.equal(saved.legacyStepDecision.held,false,"the hold was decided before any effect");
+  await command("next");
+  assert.equal(saved.pending.length,0,"the retry applies the hazard instead of holding the hit");
+  assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")));
+});

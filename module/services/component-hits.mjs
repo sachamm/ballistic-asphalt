@@ -166,15 +166,24 @@ function legacyHit(state,key) {
 // (an earlier version wrote neither DP nor marker when it absorbed nothing,
 // so whether its hazard applied cannot be told); or, from before hit records, an armor or turret hit (which kept no
 // record). A gone target is held either way.
+// Whether a light or tire hit is the head an encounter from before light and
+// tire steps had at the upgrade (legacyStepHead), the only one an earlier
+// version could have left part-applied.
+function legacyStepHit(state,key,hit) {
+  if(hit?.tire===undefined&&!hit?.searchlight)return false;
+  const head=state.legacyStepHead;
+  if(head!==undefined&&head!==null&&!isText(head))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
+  return state.stepHits!==true&&(head===undefined||head===key);
+}
+// The hold decision for that head, made once from its documents before any
+// effect of this version (legacyStepDecision), so a light this version
+// destroys is never taken for one the earlier version did.
+const stepDecision=(state,key)=>plain(state.legacyStepDecision)&&state.legacyStepDecision.key===key&&typeof state.legacyStepDecision.held==="boolean"?state.legacyStepDecision.held:undefined;
+const earlierStepApplied=(key,hit,actor)=>[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key)||(Boolean(hit?.searchlight)&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0);
 export function legacyHeld(state,key,hit,actor) {
   if(state.legacyHold===key)return true;
   const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
-  // Only the queue head present when the encounter was upgraded (legacyStepHead).
-  const head=state.legacyStepHead;
-  if(head!==undefined&&head!==null&&!isText(head))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
-  const legacyStep=state.stepHits!==true&&(head===undefined||head===key);
-  if(component&&actor&&legacyStep&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
-  if(hit?.searchlight&&actor&&legacyStep&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0)return true;
+  if(legacyStepHit(state,key,hit)&&(stepDecision(state,key)??(actor?earlierStepApplied(key,hit,actor):false)))return true;
   if(!legacyHit(state,key))return false;
   return !component||!actor;
 }
@@ -183,6 +192,7 @@ export function legacyHeld(state,key,hit,actor) {
 // discards it). Released only by the recorded acknowledgment, never by a
 // missing note (one dropped by a partial write is saved again).
 export async function holdLegacyHit(state,actor,key,hit) {
+  if(legacyStepHit(state,key,hit)&&stepDecision(state,key)===undefined){state.legacyStepDecision={key,held:earlierStepApplied(key,hit,actor)};await saveEncounter(state);}
   if(!legacyHeld(state,key,hit,actor))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
