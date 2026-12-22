@@ -466,8 +466,7 @@ function ownedToken(actor, token, user) {
   if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error(`Select this ${actor.type==="driver"?"character":"vehicle"}'s owned scene token first.`);
   return token;
 }
-// An attack's firing Token and target, resolved before its synchronous checks;
-// `sceneDocs` reads the same documents from the local state with no await.
+// An attack's Token and target, resolved before its synchronous checks (sceneDocs reads them with no await).
 async function resolveDocs(actor,payload) {
   const uuid=payload.tokenUuid||singleCounter(actor);
   return {source:uuid?await fromUuid(uuid):actor.getActiveTokens(false,true)[0],target:payload.targetType!=="ground"&&payload.targetUuid?await fromUuid(payload.targetUuid):null};
@@ -1710,28 +1709,22 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="attack") {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
-    // A link that was mixed in either reading must read as it did when first
-    // prepared; an ordinary volley adopts changes made before its final pass.
+    // A link mixed in either reading must read as first prepared.
     if([plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&!sameValue(plan.snapshot,earlyVolley.snapshot))throw new Error(VOLLEY_CHANGED);
-    // Synchronous, so it reads one local state: admission still holds, the
-    // vehicle and crew read as the final pass read them (allowing for this
-    // action's crew stamp), and the same preparation reaches the same plan.
+    // Synchronous, one local state: admission holds and the same preparation reaches the same plan.
     let expected=plan.snapshot,stamped=false;
     const check=()=>{
       readmit();
       if(!sameValue(volleySnapshot(actor,payload),expected)||!sameValue(planKey(planVolley(actor,payload,state,user,{stamped})),planKey(plan)))throw new Error(VOLLEY_CHANGED);
     };
-    // Every die the volley needs is rolled before anything is written. Each
-    // shot resolves its documents again and must match the plan before its dice.
+    // Every die is rolled before anything is written; each shot must match the plan before its dice.
     const entries=[];
     for(const weapon of plan.linked) {
       const shot=plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computer},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
       entries.push({shot,rolled:await rollShot(shot,state)});
     }
-    // The crew member's firing action is its own record, written first: if it
-    // doesn't save, nothing is fired. Once it has, a refused or failed commit
-    // leaves it used.
+    // The crew stamp is written first; once saved, a refused or failed commit leaves it used.
     check();
     try{await recordCrewAction(plan.gunner,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; nothing was fired.`;throw error;}
     stamped=true;expected={...expected,gunner:{...expected.gunner,lastFired:turnKey(state)}};
@@ -1745,8 +1738,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
 
 // Read-only admission of the complete existing alpha volley. Results prepared
 // before handling refresh are discarded; effects use a new post-refresh plan.
-// The documents are resolved first; the plan is then made synchronously. The
-// snapshot is taken before that await, so a change during it is refused.
+// Snapshot before the document await, then plan synchronously: a change during it is refused.
 async function prepareAttackVolley(actor,payload,state,user) {
   const snapshot=volleySnapshot(actor,payload);
   return {...planVolley(actor,payload,state,user,{docs:await resolveDocs(actor,payload)}),snapshot};
@@ -1757,8 +1749,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const selected=actor.items.get(payload.itemId),explicitLink=selected&&LINK_KINDS.includes(selected.system.kind);
   if(selected?.type!=="weapon"&&!explicitLink)throw new Error("Choose a weapon or configured link.");
   if(explicitLink&&selected.system.durability.value<=0)throw new Error("This weapon link is disabled.");
-  // Classic p. 57: a mixed link fires its weapons and starts its deployment
-  // mechanisms (p. 58) with one firing action, in one direction chosen here.
+  // Classic p. 57: a mixed link fires its weapons and starts its mechanisms (p. 58) in one firing action.
   const mixed=explicitLink&&isMixedLink(actor.items.contents,selected.id);
   if(mixed&&typeof payload.raised!=="boolean")throw new Error(MIXED_DIRECTION_MESSAGE);
   // A request to move mechanisms is never fired as a plain volley.
@@ -1766,9 +1757,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined),withMechanisms:mixed}):null;
-  // A mixed link's mechanisms are planned from the same reading of the link as
-  // its volley, with no await between; a refusal waits until the weapons are
-  // checked, the order the sheet explains them in.
+  // Mechanisms planned from the same reading, no await between; their refusal waits for the weapon checks.
   let deployment=null,deploymentRefusal=null;
   if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
@@ -1789,8 +1778,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
   if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
   const computer=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
-  // Each shot's aim: an unaimed shot along its fixed line, every other shot
-  // from the resolved documents. Its target must be a supported record.
+  // Each shot's aim, with a supported target record.
   const shots=new Map();
   for(const weapon of linked) {
     shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer},docs)));
@@ -1800,12 +1788,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   return {linked,unaimedIds,gunner,computer,deployment,snapshot,shots};
 }
 
-// Every vehicle and crew input an attack's preparation reads, as plain data:
-// the link mode, every item (weapons with their ammunition, durability and
-// locations, link members, mechanism operations, mounts and aiming hardware),
-// the vehicle's design, power, crew and turn state, and the crew member's own
-// record. Handling is left out: the refresh between passes derives it from
-// the items and conditions recorded here.
+// Every vehicle and crew input an attack's preparation reads, as plain data.
 // An item's saved data, without the document metadata every write changes.
 function itemRecord(item) {
   const {_stats,...record}=item.toObject();
@@ -1816,8 +1799,7 @@ const supportedTarget=shot=>{if(shot.target?.actor&&!shot.ground)assertSupported
 
 const VOLLEY_CHANGED="This link, its weapons, mechanisms or targets changed while the action was prepared; refresh and try again.";
 
-// What a plan commits to: the link, crew, aiming bonus, mechanism operations
-// and every shot's aim, as plain data.
+// What a plan commits to, as plain data.
 function planKey(plan) {
   return {linked:plan.linked.map(weapon=>weapon.id),unaimed:[...plan.unaimedIds],gunner:plan.gunner.id,computer:plan.computer??null,deployment:plan.deployment?.updates??null,shots:[...plan.shots].map(([id,shot])=>[id,shot.key])};
 }
@@ -2009,9 +1991,7 @@ async function resolveCrash(actor,payload,state,user) {
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }
 
-// One shot's aim, read synchronously from resolved documents: every check
-// the shot must pass and what its dice are rolled for. `key` is that reading
-// as plain data, compared with the plan before the dice and before the commit.
+// One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
 function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution}={},docs=sceneDocs(actor,payload)) {
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
@@ -2137,8 +2117,7 @@ async function rollShot(shot,state) {
   return {attacks,hits,damage,burstReports};
 }
 
-// What a shot writes and reports, from its aim and its dice. The report is
-// read after the commit.
+// What a shot writes and reports, from its aim and its dice.
 function resolveShot(actor,shot,rolled,state) {
   const weapon=shot.weapon,data=weapon.system;
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
@@ -2151,10 +2130,8 @@ function resolveShot(actor,shot,rolled,state) {
 
 // An unaimed shot with nothing on its fixed line still spends its shot.
 const fixedShot=(weapon,payload,reason)=>keyed({type:"fixed",weapon,payload,reason});
-// A shot's key is the shot itself as plain data: documents by uuid, the weapon
-// by its whole record. Every input its dice, routing and writes read is in it.
-// Documents become their UUIDs before serialisation: JSON.stringify calls a
-// document's toJSON before any replacer and would key its whole record.
+// A shot's key: everything its dice, routing and writes read, documents by uuid.
+// UUIDs before serialisation: JSON.stringify calls toJSON before any replacer.
 export function keyData(value) {
   if(value?.documentName)return value.uuid;
   if(Array.isArray(value))return value.map(keyData);
@@ -2210,12 +2187,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   }
 }
 
-// One vehicle update carries every weapon's expenditure, the power used and
-// any mechanism operations. Foundry v14 applies a parent update, its embedded
-// items matched by _id, in one database write: all of it or none. It resolves
-// the document when saved, undefined when a hook cancels it or nothing
-// changed, and rejects on a server error. Damage and fields can't share that
-// write; they follow, and a failure is reported for the GM to complete.
+// One vehicle update (Foundry v14: one database write, all or none); damage and fields follow it.
 async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const results=entries.map(({shot,rolled})=>resolveShot(actor,shot,rolled,state)),items=new Map();
   const merge=(id,patch)=>{const item=items.get(id)??{_id:id};for(const [path,value] of Object.entries(patch))setPatch(item,path,value);items.set(id,item);};
@@ -2267,9 +2239,7 @@ function setPatch(object,path,value) {
   target[keys.at(-1)]=value;
 }
 
-// A scheduled shot is committed as a volley is: after its dice it is planned
-// again, with no await before its commit, and must match the reading its dice
-// were rolled for. Otherwise nothing is spent.
+// After its dice a scheduled shot is planned again, with no await before its commit.
 async function fireScheduled(actor,weapon,shot,plan,state) {
   let again;try{supportedTarget(shot);}catch(error){again=error;}
   const rolled=again?null:await rollShot(shot,state);
@@ -2321,8 +2291,7 @@ function assertMovementSettled(state) {
 }
 function movementDone(actor,state) {
   if(!actor||actor.system.destroyed)return;
-  // A failed advance may already have moved a pedestrian's record on to
-  // the next phase: its movement for this phase is done.
+  // A failed advance may already have moved a pedestrian's record on: its movement is done.
   if(pedestrianMovedOn(actor,state))return;
   if(movementLeft(actor,state)>0)throw new Error(`${actor.name} still has movement to resolve. ${actor.type==="driver"?"Finish or decline its remaining steps.":"The GM may explicitly waive it."}`);
 }

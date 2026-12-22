@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Classic p. 57: one link can activate any equipment with one firing action,
-// weapons together with other equipment. A mixed ordinary link fires its
-// weapons and starts its deployment mechanisms (p. 58) in that action.
+// Classic p. 57: a mixed link fires its weapons and starts its mechanisms (p. 58) in one firing action.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup,RegionDocument} from "./support/gameplay-fixture.mjs";
@@ -127,8 +125,7 @@ test("a linked weapon changed while the action was prepared writes nothing",asyn
  f.weapon.system.damage="1d6";assert.equal(state(f),start);
 });
 
-// Runs `change` at the nth lookup of `uuid` on the command path. An attack
-// looks its firing counter up as it prepares, then again for each shot before its dice.
+// Runs `change` at the nth lookup of `uuid` (once to prepare, then once per shot).
 function atLookup(uuid,n,change){let count=0;const hook=async()=>{if(++count===n)await change();else beforeLookup(uuid,hook);};beforeLookup(uuid,hook);}
 
 test("a link that loses its mechanism while the action is prepared writes nothing, even as a weapons-only link",async()=>{
@@ -259,10 +256,7 @@ test("a deployment link's mechanism started during the crew stamp's save is not 
  assert.deepEqual(f.actuator.system.guardOperation,moving);assert.deepEqual(f.popup.system.turretOperation??{},{});
 });
 
-// Every input the volley's preparation reads, changed while its dice are
-// rolled or while the crew stamp saves: the synchronous check before the
-// commit refuses it. Changed during the dice, nothing is written; changed
-// during the stamp, only the stamp is.
+// An input changed during the dice (nothing written) or the crew stamp (only the stamp) is refused.
 const preparedInputs=[
  ["the target moves out of the firing arc",{change:(f,target)=>{target.y=800;}}],
  ["the target moves to another range",{change:(f,target)=>{target.y=100;}}],
@@ -299,9 +293,7 @@ test("a deployment link whose sidecar detaches during the crew stamp's save star
  assert.deepEqual(f.actuator.system.guardOperation??{},{});assert.deepEqual(f.popup.system.turretOperation??{},{});
 });
 
-// The volley commits once: one vehicle update carries every weapon's
-// expenditure, the power used and the mechanism operations (Foundry v14
-// applies a parent update with its embedded items in one database write).
+// The volley commits in one vehicle update.
 for(const failure of ["cancelled","throws"])test(`a vehicle commit that is ${failure==="cancelled"?"cancelled by a hook":"rejected by the server"} writes nothing and queues no damage`,async()=>{
  const f=await setup({guns:2}),original=f.a.update.bind(f.a),items=JSON.stringify(f.a.items.map(item=>item.toObject().system));
  f.a.update=async(patch,...rest)=>{if(!patch.items)return original(patch,...rest);if(failure==="throws")throw new Error("disconnected");return undefined;};
@@ -364,8 +356,7 @@ test("damage that can't be queued after the commit is reported for the GM to app
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,0);
 });
 
-// Scheduled automatic fire commits as a volley does: planned again after its
-// dice, with no await before the commit.
+// Scheduled fire is planned again after its dice, with no await before the commit.
 const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/};
 for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
@@ -387,8 +378,7 @@ for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change=
  if(later){assert.equal(later.system.ammunition.value,20);assert.deepEqual(a.system.turnState.trace,[{x:1,y:2}]);}
 });
 
-// Damage routing is part of the plan: a top shot on a trike hits its exposed
-// turret if it has one, so a turret added during the crew stamp is refused.
+// Routing is planned: a trike's exposed turret added during the crew stamp is refused.
 test("a trike target that gains an exposed turret during the crew stamp's save is refused",async()=>{
  const f=await setup();f.b.system.design.body="trikeLight";const original=f.p.update.bind(f.p),ammo=f.weapon.system.ammunition.value;
  f.p.update=async patch=>{const result=await original(patch);await f.b.createEmbeddedDocuments("Item",[{name:"Target turret",type:"component",system:{kind:"turret",location:"body"}}]);return result;};
@@ -411,8 +401,7 @@ test("a shot key holds a document's uuid, never the record its toJSON serialises
  assert.equal(key({...first,target:doc("Scene.s.Token.t",{a:2,b:3})}),key(first));
 });
 
-// The damage queue is saved against the encounter as it is after the vehicle
-// update: a hit queued meanwhile is kept, a phase advance refuses the save.
+// The queue save keeps a hit queued meanwhile and refuses a phase advance.
 for(const moved of [false,true])test(`damage queued while the vehicle update is saved ${moved?"after a phase advance is left for the GM":"keeps the other hit"}`,async()=>{
  const f=await setup(),original=f.a.update.bind(f.a),other={actorUuid:f.b.uuid,amount:1,side:"back",weapon:true};
  f.a.update=async patch=>{const result=await original(patch);await mutateEncounter(latest=>{if(moved)latest.phase+=1;else latest.pending.push(other);});return result;};
@@ -430,8 +419,7 @@ test("a weapon formula changed during the attack roll and restored before the da
  assert.deepEqual(formulas,["2d6","1d6"]);
 });
 
-// An encounter that moves on during an automatic shot's vehicle update: no
-// field is placed and the movement traces are left as they are.
+// The encounter moving on during an automatic update: no field placed, traces kept.
 for(const kind of ["drop","miss"])test(`an encounter that advances during an automatic ${kind==="drop"?"drop":"unaimed shot"}'s update places nothing and keeps the traces`,async()=>{
  const p=driver("Automatic gunner"),a=vehicle("Automatic car",p);game.actors.push(p,a);
  let weapon=await gun(a);if(kind==="drop"){await command("preset",a,{preset:"oil"});weapon.system.automatic=false;weapon=a.items.at(-1);}
