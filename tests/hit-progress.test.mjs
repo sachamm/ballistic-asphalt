@@ -1223,3 +1223,14 @@ test("a trike hit whose recorded wheel is gone stops for the GM instead of strik
   await assert.rejects(command("next"),/the front wheel this hit struck is gone; nothing more was applied/);
   assert.equal(b.system.armor.front.value,armor,"the body is not struck instead");assert.equal(saved.pending.length,1);
 });
+test("a cancelled sidecar step retried after its picked item was replaced stops instead of damaging the replacement",async()=>{
+  fixDice(1);const {b}=await sidecarFixture();// the item is picked first
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const plan=Object.values(records())[0].results.sidecar;
+  assert.equal(plan.items.length,1,"the plan names the item it strikes");
+  const old=b.items.find(item=>item.system.onSidecar);await gun(b);const replacement=b.items.at(-1);replacement.system.onSidecar=true;replacement.name=old.name;
+  await b.deleteEmbeddedDocuments("Item",[old.id]);
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved|changed since its dice were rolled/);
+  assert.equal(replacement.system.durability.value,3,"the replacement is not damaged");assert.equal(saved.pending.length,1);
+});

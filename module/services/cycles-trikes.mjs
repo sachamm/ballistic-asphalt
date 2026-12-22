@@ -20,7 +20,7 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 // passenger's injury (injury-<id>); and the damage hazard. A retry skips each
 // step whose marker saved, and replays the kept dice of any that did not.
 // A queued passenger injury always has its protection recorded.
-const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&plain(value.injury.protection)));
+const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id))&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&plain(value.injury.protection)));
 export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
   const sc = actor.system.sidecar;
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) {
@@ -77,7 +77,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   });
   sidecarArmor[side] = {...face, value: armor.plastic, metal: armor.metal};
   let remaining = armor.remaining,injury = null;
-  const itemUpdates = [];
+  const itemUpdates = [], planned = [];
   const reports = [];
   if (remaining > 0) {
     // Classic p. 26: equal random selection among exposed sidecar interior targets (items and occupied passenger).
@@ -95,6 +95,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
         const itemUpdate = {_id: item.id, "system.durability.value": item.system.durability.value - loss};
         if (item.system.rocketPod) itemUpdate["system.rockets"] = Math.max(0, (item.system.rockets ?? 0) - 2 * loss);
         itemUpdates.push(itemUpdate);
+        planned.push({id: item.id, before: {durability: item.system.durability.value, rockets: item.system.rockets ?? 0}, after: {durability: itemUpdate["system.durability.value"], rockets: itemUpdate["system.rockets"] ?? item.system.rockets ?? 0}});
         remaining -= loss;
         reports.push(`${item.name} took ${loss} damage`);
       } else {
@@ -115,7 +116,9 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
-  const outcome = {absorbed: armor.absorbed, penetrated: armor.remaining, reports, injury};
+  // The plan names the face and each item it changes, with their values
+  // before and after, so a retry that finds any changed stops (first plan wins).
+  const outcome = {absorbed: armor.absorbed, penetrated: armor.remaining, reports, injury, armor: {side, before: {plastic: face.value ?? 0, metal: face.metal ?? 0}, after: {plastic: armor.plastic, metal: armor.metal}}, items: planned};
   if (progress) {
     if (itemUpdates.length) update.items = itemUpdates.map(({_id, ...paths}) => itemChange(_id, paths));
     await dice.save();
