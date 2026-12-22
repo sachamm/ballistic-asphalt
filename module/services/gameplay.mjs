@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -248,6 +248,13 @@ async function roll(formula) {
   validateRollFormula(formula);
   const result = await new Roll(formula).evaluate();
   return { total: Math.max(0,result.total), dice: result.dice.flatMap(term => term.results.filter(result => result.active).map(result => result.result)) };
+}
+// A pick among n (1dn), as randomIndex rolls it, in roll's shape.
+async function pickRoll(formula) {
+  if(!/^1d\d+$/.test(formula))return roll(formula);
+  finite(Number(formula.slice(2)),"Location count",{min:2,max:100,integer:true});
+  const result=await new Roll(formula).evaluate();
+  return {total:result.total,dice:result.dice.flatMap(term=>term.results.filter(result=>result.active).map(result=>result.result))};
 }
 async function randomIndex(length) {
   if (length <= 1) return 0;
@@ -824,6 +831,8 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 // `token` names the counter the control check is made for; without it the
 // actor's first active counter is used.
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard"}={}) {
+  // The step's dice: kept before the write and replayed on any retry.
+  const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=counter??actor.getActiveTokens(false,true)[0];
@@ -835,7 +844,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
   const requirement=controlRequirement({speed:actor.system.speed,handling:actor.system.handling,difficulty});
-  const controlRoll=requirement.target>0&&requirement.target<7?(await roll("1d6")).total:undefined;
+  const controlRoll=requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
   const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
   if(braking) {
@@ -850,21 +859,22 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
     const driver=vehicleDriver(actor,state);
     const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
-    let crash = crashResult({table,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
+    let crash = crashResult({table,dice: (await dice("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
     if (crash.followup === true) {
-      const followup = crashResult({table: 1,dice: (await roll("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
+      const followup = crashResult({table: 1,dice: (await dice("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
       // Table two's no-aimed-fire restriction survives a mild table-one roll.
       crash = {...followup,fishtail: crash.angle,firePenalty:crash.firePenalty};
     }
     const old = actor.system.turnState.crash;
     if (!old || crash.total >= old.total) {
-      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>travelHeading ?? headingOfTravel(actor,undefined,token),inherit),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await roll("1d6")).total : 0});
+      update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>travelHeading ?? headingOfTravel(actor,undefined,token),inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await dice("1d6")).total : 0});
       update["system.turnState.special"]=null;
       update["system.turnState.firePenalty"] = crash.firePenalty;
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
   // A queued hit's check (progress) writes its step's marker with it.
+  await dice.save();
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`);
   return summary;
 }
@@ -880,22 +890,28 @@ const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableK
 // sidecar passenger): its protection and interception dice are kept in the
 // GM-only record before it applies, so a retry uses the same dice and stops
 // for the GM if the protection changed meanwhile.
-async function protectedInjury(person,amount,state,options,progress) {
+// The protection worn (the tripod shield by item and DP) and its interception
+// dice, rolled in injurePerson's order.
+const protectionGear=(person,pose)=>{const shield=activeTripodShield(person,pose??null);return {...personGear(person),shield:shield?{id:shield.id,value:shield.system.tripodShield.value}:null};};
+async function injuryProtection(person,amount,options,dice=roll) {
+  const gear=protectionGear(person,options.pose),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
+  if(rolls&&gear.shield!==null)kept.shield=(await dice("1d6")).total;
+  if(rolls&&gear.kit!==null)kept.kit=(await dice("1d6")).total;
+  if(rolls&&gear.vest!==null)kept.vest=(await dice("1d6")).total;
+  return {gear,dice:kept};
+}
+// protection: one already kept with an earlier step (the sidecar's damage).
+async function protectedInjury(person,amount,state,{protection,...options},progress) {
   const step=`injury-${person.id}`;
   if(!progress||stepDone(person,progress,step)!==undefined)return injurePerson(person,amount,state,{...options,progress});
-  const gear={...personGear(person),shield:activeTripodShield(person,options.pose??null)?.system.tripodShield.value??null};
-  let kept=stepResult(progress,step);
+  const gear=protectionGear(person,options.pose);
+  let kept=protection??stepResult(progress,step);
   if(kept!==undefined) {
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
     if(!plain(kept)||!plain(kept.dice)||!["shield","kit","vest"].every(name=>die(kept.dice[name])))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
     if(JSON.stringify(gear)!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
   } else {
-    // Rolled in injurePerson's order, for the protection worn.
-    const rolls=options.weaponHit&&amount>0,dice={shield:null,kit:null,vest:null};
-    if(rolls&&gear.shield!==null)dice.shield=(await roll("1d6")).total;
-    if(rolls&&gear.kit!==null)dice.kit=(await roll("1d6")).total;
-    if(rolls&&gear.vest!==null)dice.vest=(await roll("1d6")).total;
-    kept={gear,dice};await keepResult(progress,step,kept);
+    kept=await injuryProtection(person,amount,options);await keepResult(progress,step,kept);
   }
   return injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});
 }
@@ -987,7 +1003,9 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},roll);
+    const dice=stepDice(progress,"tire",roll);
+    intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
+    await dice.save();
     const before=tires[tireIndex].value;
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
@@ -1019,7 +1037,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const control = hazard && driver?.system.health.value >= 2 ? await controlOnce(actor, progress, "hazard", "the damage hazard", () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : "";
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
@@ -1941,8 +1959,9 @@ async function updateTires(actor,tires,state,heading,options) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
     onLoss?.();
     const person=vehicleDriver(actor,state);
-    const crashRoll=await roll("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
+    const dice=stepDice(progress,"tireCrash",roll),crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
     const update=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),options?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})}:{};
+    await dice.save();
     await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`);
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
     return summaries;

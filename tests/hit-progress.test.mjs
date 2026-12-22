@@ -7,7 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
 import {clearHitRecords} from "../module/services/hit-store.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const FLAG="ballistic-asphalt";
@@ -754,4 +754,87 @@ test("a cycle hit interrupted after it began stops for the GM instead of repeati
   await assert.rejects(command("next"),/this cycle hit may be partly applied/);
   assert.equal(JSON.stringify([b.system,p.system]),before,"nothing is applied again");
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
+});
+
+// Every die shows `face` (or the die's top face, if lower) for a run.
+function fixedDice(face) {
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(face,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};
+}
+// A step's dice are kept before its write and replayed on any retry, marker
+// or not: a run whose write is cancelled (or saved and then failed), retried
+// with other dice, ends where a clean run with the first dice does.
+async function sameDiceOnRetry(build,target,match,mode="cancel") {
+  const snapshot=()=>JSON.stringify(game.actors.map(actor=>({system:actor.system,items:actor.items.map(item=>item.system)})));
+  resetGameplay();fixedDice(1);await build();await command("next");assert.equal(saved.pending.length,0);
+  const expected=snapshot();
+  resetGameplay();fixedDice(6);await build();
+  resetGameplay();fixedDice(1);const run=await build();
+  const restore=fault(target(run),match,mode);
+  await assert.rejects(command("next"),mode==="cancel"?/cancelled before it saved/:/socket lost/);restore();
+  fixedDice(6);await command("next");assert.equal(saved.pending.length,0);
+  assert.equal(snapshot(),expected,"the kept dice, applied once");
+}
+const moving=build=>async()=>{const run=await build();run.b.system.speed=60;await command("skipMovement",run.b);return run;};
+test("a cancelled control check is retried with its kept dice",async()=>{
+  await sameDiceOnRetry(moving(async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}),run=>run.b,control);
+  await sameDiceOnRetry(moving(hazardFixture),run=>run.b,control);
+});
+test("a cancelled wheel-loss crash is retried with its kept dice",async()=>{
+  await sameDiceOnRetry(crashFixture,run=>run.b,update=>"system.turnState.crash" in update);
+});
+test("a cancelled tire step is retried with its kept shroud die",async()=>{
+  await sameDiceOnRetry(async()=>{
+    const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+    await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+    await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+    await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
+    return {p,b};
+  },run=>run.b,update=>"system.tires" in update);
+});
+// A sidecar with an item and a vested passenger: the pick and the vest die
+// are kept with the sidecar's outcome, before its write.
+async function sidecarFixture() {
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:0,max:0,metal:0,metalMax:0}}});
+  await gun(b);b.items.at(-1).system.onSidecar=true;
+  await command("setupPersonal",q,{preset:"armoredVest",initialMode:"worn"});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+  return {p,q,b};
+}
+test("a sidecar step cancelled, or saved before its passenger's injury, is retried with its kept picks and dice",async()=>{
+  await sameDiceOnRetry(sidecarFixture,run=>run.b,update=>"system.sidecarArmor" in update);
+  await sameDiceOnRetry(sidecarFixture,run=>run.b,update=>"system.sidecarArmor" in update,"saved");
+});
+test("a sidecar passenger's protection is kept with the sidecar's damage, so a gear change after it saved stops the injury",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const kept=Object.values(records())[0].results.sidecar.injury.protection;
+  assert.ok(kept.gear.vest!==null&&kept.dice.vest!==null,"the vest and its die are in the record");
+  q.items.at(-1).system.durability.value=1;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
+  assert.equal(q.system.health.value,3);
+});
+test("a pedestrian's kept tripod shield is matched by item, not DP alone",async()=>{
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));p.system.pedestrian={pace:"stationary"};game.actors.push(p,b);token(b,0,0,0);token(p,0,400,0);canvas.scene=scene;
+  for(let i=0;i<2;i++){await command("setupTripod",p,{preset:"gun",gunshieldArmor:3});await command("changeTripod",p,{itemId:p.items.at(-1).id,mode:"laidDown"});}
+  const [first]=p.items.filter(item=>item.system.tripodShield);
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
+  const restore=fault(p,update=>"system.health.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.equal(Object.values(records())[0].results[`injury-${p.id}`].gear.shield.id,first.id);
+  first.system.durability.value=0;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(4 damage\) changed since it struck/);
+});
+test("a light hit on a light already destroyed, queued before light steps, waits for the GM",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));delete saved.stepHits;
+  lamp.system.durability.value=0;const handling=b.system.handling;
+  await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);
+  assert.equal(b.system.handling,handling,"no hazard before the GM reconciles");
+  await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${saved.id}:0`}},gm);
+  await command("next");assert.equal(saved.pending.length,0);
+  // An encounter started with light steps holds nothing.
+  resetGameplay();const run=await setup({light:true});queue(lightHit(run.b,run.lamp));run.lamp.system.durability.value=0;
+  await command("next");assert.equal(saved.pending.length,0);
 });

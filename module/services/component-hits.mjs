@@ -16,7 +16,7 @@
 // means failed, and either way the hit stays pending. The rules are in
 // docs/rules-sources.md (retry safety).
 import {saveEncounter} from "./encounter-store.mjs";
-import {addStepToken} from "./hit-store.mjs";
+import {addStepToken,keepRecordResult} from "./hit-store.mjs";
 const ID="ballistic-asphalt";
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
@@ -43,7 +43,30 @@ export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,st
 // What a step worked out, kept in the GM-only record (addStepToken).
 export const stepResult=(progress,step)=>{const results=progress?.record?.results;return plain(results)?results[step]:undefined;};
 // Keeps a result in the record without a document write (a location roll).
-export const keepResult=(progress,step,result)=>addStepToken(progress,step,result);
+export const keepResult=(progress,step,result)=>keepRecordResult(progress,step,result);
+// A step's dice, rolled once. A keyed step's first attempt keeps them in the
+// GM-only record before it writes (save()); every later attempt replays them
+// in order, whether or not its marker saved, so a cancelled or failed write is
+// retried with the same dice. The marker only says the step landed. A retry
+// that asks for other dice than were kept (the target changed since) stops
+// for GM review. An unkeyed step rolls as before. roll: formula => {total, dice}.
+const isRoll=value=>plain(value)&&isText(value.formula)&&isCount(value.total)&&Array.isArray(value.dice)&&value.dice.every(isCount);
+export function stepDice(progress,step,roll) {
+  if(!progress)return Object.assign(formula=>roll(formula),{save:async()=>{}});
+  const key=`dice:${step}`,kept=stepResult(progress,key);
+  if(kept!==undefined&&!(Array.isArray(kept)&&kept.every(isRoll)))throw new Error("The pending hit's progress record is malformed; nothing was applied. The hit stays pending for GM review.");
+  const dice=kept?structuredClone(kept):[];let next=0;
+  const changed=()=>new Error("The target of the pending hit changed since its dice were rolled; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.");
+  const recorded=async formula=>{
+    if(next<dice.length){const saved=dice[next++];if(saved.formula!==formula)throw changed();return {total:saved.total,dice:[...saved.dice]};}
+    const result=await roll(formula);dice.push({formula,total:result.total,dice:[...result.dice]});next++;return result;
+  };
+  recorded.save=async()=>{
+    if(next<dice.length)throw changed();
+    if(dice.length!==(kept?.length??0))await keepRecordResult(progress,key,dice);
+  };
+  return recorded;
+}
 // The update entry for a step's marker. It replaces the document's markers
 // with this hit's alone, so markers of settled hits drop off as it writes.
 export function markStep(document,progress,step,value=true) {
@@ -100,12 +123,15 @@ function legacyHit(state,key) {
 // hit whose old flag marker (componentHit, kept by every earlier version,
 // with or without hitRecords) names it, in an encounter started before light
 // and tire steps (no stepHits mark), so a marker an owner adds later holds
-// nothing; or, from before hit records, an armor or turret hit (which kept no
+// nothing; a light hit on a light already destroyed in such an encounter
+// (an earlier version wrote neither DP nor marker when it absorbed nothing,
+// so whether its hazard applied cannot be told); or, from before hit records, an armor or turret hit (which kept no
 // record). A gone target is held either way.
 export function legacyHeld(state,key,hit,actor) {
   if(state.legacyHold===key)return true;
   const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
   if(component&&actor&&state.stepHits!==true&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
+  if(hit?.searchlight&&actor&&state.stepHits!==true&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0)return true;
   if(!legacyHit(state,key))return false;
   return !component||!actor;
 }

@@ -91,6 +91,12 @@ export async function addStepToken(progress,step,result) {
   progress.record={...record,steps:record.steps[step]?record.steps:{...record.steps,[step]:token()},...(result!==undefined?{results:{...results,[step]:structuredClone(result)}}:{})};
   await saveHitRecord(progress.key,progress.record);
 }
+// Keeps a result in the record with no step token (dice, a location roll).
+export async function keepRecordResult(progress,name,result) {
+  const record=progress.record,results=plain(record.results)?record.results:{};
+  progress.record={...record,results:{...results,[name]:structuredClone(result)}};
+  await saveHitRecord(progress.key,progress.record);
+}
 // Saves the queue head's record whole (an armor hit's inputs and rolls).
 export const saveHitRecord=(key,record)=>serial(async()=>{
   assertHead(key);

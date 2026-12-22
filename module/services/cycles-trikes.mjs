@@ -9,17 +9,18 @@ import {
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {stepDone,stepResult,stepUpdate,itemChange,plain,isCount,isText} from "./component-hits.mjs";
+import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText} from "./component-hits.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
 // progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
 // A queued sidecar hit runs as steps: the sidecar's armor, fire and items in
-// one update (sidecar), with the report and the passenger's share kept in the
-// GM-only record; the passenger's injury (injury-<id>); and the damage hazard. A retry
-// skips each step whose marker saved.
-const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)));
-export async function damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
+// one update (sidecar), with the report and the passenger's share, protection
+// and interception dice kept in the GM-only record before it writes; the
+// passenger's injury (injury-<id>); and the damage hazard. A retry skips each
+// step whose marker saved, and replays the kept dice of any that did not.
+const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&(value.injury.protection===undefined||plain(value.injury.protection))));
+export async function damageSidecar(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
   const sc = actor.system.sidecar;
   if (!actor.system.design.sidecar || (!sc?.attached && !sc?.frame)) return `${actor.name}: no sidecar to damage.`;
   const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
@@ -27,7 +28,7 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
   const side = hit.side ?? "front";
   const done = stepDone(actor, progress, "sidecar") !== undefined ? stepResult(progress, "sidecar") ?? null : undefined;
   if (done !== undefined && !isSidecarDone(done)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  const outcome = done ?? await sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amount, side, suppressFire, progress});
+  const outcome = done ?? await sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, amount, side, suppressFire, progress});
   const reports = [...outcome.reports];
   if (outcome.injury) {
     const person = occupants ? occupants(actor, state).find(p => p.id === outcome.injury.id) ?? null : null;
@@ -37,7 +38,8 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
       physicalImpact: Boolean(hit.collision),
       flamethrower: hit.flamethrower === true,
       cause: hit.cause ?? "sidecar penetration",
-      progress
+      progress,
+      ...(outcome.injury.protection ? {protection: outcome.injury.protection} : {})
     }));
   }
   if (settleDependents) await settleDependents(actor, armorLossFlags(actor.system.armor));
@@ -49,8 +51,11 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
 }
 // The sidecar's own damage: armor, fire and items, with the passenger's share
 // worked out (applied after, as its own step).
-async function sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amount, side, suppressFire, progress}) {
+async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryProtection, occupants, amount, side, suppressFire, progress}) {
   const sc = actor.system.sidecar;
+  // A queued hit's picks and dice are kept before the write and replayed on retry.
+  const dice = progress ? stepDice(progress, "sidecar", roll) : null;
+  const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
   const armorType = actor.system.design.sidecarArmorType ?? "plastic";
@@ -76,7 +81,7 @@ async function sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amo
     const passenger = sc.passengerId && occupants ? occupants(actor, state).find(p => p.id === sc.passengerId) ?? null : null;
     if (passenger) pool.push({kind: "passenger", passenger});
     while (remaining > 0 && pool.length > 0) {
-      const idx = pool.length > 1 && randomIndex ? await randomIndex(pool.length) : 0;
+      const idx = await pick(pool.length);
       const [picked] = pool.splice(idx, 1);
       if (picked.kind === "item") {
         const item = picked.item;
@@ -88,6 +93,8 @@ async function sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amo
         reports.push(`${item.name} took ${loss} damage`);
       } else {
         injury = {id: picked.passenger.id, amount: remaining};
+        // The passenger's protection and dice, kept with this step's outcome.
+        if (progress) injury.protection = await injuryProtection(picked.passenger, remaining, {weaponHit: !hit.collision}, dice);
         remaining = 0;
       }
     }
@@ -99,6 +106,7 @@ async function sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amo
   const outcome = {absorbed: armor.absorbed, penetrated: armor.remaining, reports, injury};
   if (progress) {
     if (itemUpdates.length) update.items = itemUpdates.map(({_id, ...paths}) => itemChange(_id, paths));
+    await dice.save();
     await stepUpdate(actor, progress, "sidecar", update, `${actor.name}: the sidecar damage`, outcome);
   } else {
     await actor.update(update);

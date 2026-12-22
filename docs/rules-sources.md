@@ -1982,7 +1982,14 @@ step's token. A marker is only a completion token: an owner can edit it, so
 it carries no data. What a step works out that a retry needs (a tire step's
 interception and tire-loss events, a sidecar's passenger share, a trike's
 location roll, a light's DP, an injury's protection and dice) is kept in the
-GM-only record before the step writes. A vehicle hit's armor faces,
+GM-only record before the step writes. So are every step's dice (a control
+check's control, crash, direction and vault dice, a wheel-loss crash roll, a
+wheelguard's interception die, a sidecar's picks): kept once before the first
+write and replayed on every later attempt, whether or not the step's marker
+saved, so a cancelled or failed write is retried with the dice it rolled, and
+the step's values are worked out again from those dice and what is saved. The
+marker only says whether the step landed. A retry that calls for other dice
+than were kept (the target changed meanwhile) stops for the GM. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and
@@ -1990,7 +1997,8 @@ each tire-loss hazard are one update each. A light hit saves the light's DP
 through its vehicle's update. A tire hit saves the wheelguard's interception,
 the tire, HC and handling in one update; its interception and tire-loss
 events drive the steps after it (a replay refreshes handling equipment too).
-A sidecar hit saves the sidecar's armor, fire and items in one update; the
+A sidecar hit saves the sidecar's armor, fire and items in one update, with
+the passenger's share, protection and interception dice recorded before it; the
 passenger's injury and the damage hazard are steps of their own. A trike hit
 on its exposed-wheel side keeps its location roll, so a retry goes the same
 way. A cycle hit is not
@@ -2005,7 +2013,7 @@ health, body armor) changed since the hit struck, stops the hit for the GM to ap
 injury by hand and discard it, so an injury is never worked out against other
 protection or with dice the hit did not roll. A pedestrian target and a
 sidecar passenger get the same safeguard: their protection (with an active
-tripod gunshield) and interception dice are recorded before the injury, a
+tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
 retry uses those dice, and a protection change stops the hit. Likewise an armor step not yet
 applied first compares the struck and opposite faces, and each item it
 damages (DP and rockets), with the values the hit found; if any changed or
@@ -2044,7 +2052,7 @@ malformed). That version kept no record for armor or turret hits, so such a
 head may be partly applied: it waits on a stored GM note until the GM has undone
 any part already applied and acknowledged it, then applies in full. A light or
 tire head waits the same way when an old flag marker (`componentHit`, which
-every earlier version wrote for those hits) names it. An encounter saved by the earlier record version kept its records in
+every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. An encounter saved by the earlier record version kept its records in
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a
 queue head they name waits on the same note; an acknowledgment of that note
