@@ -3217,7 +3217,10 @@ from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
 The crew firing action is recorded first; the mechanisms then start in one
-vehicle update, all or none. If that update fails, the action stays used.
+vehicle update. "All or none" is the preflight: every mechanism is checked
+before that update, and one that can't move starts none. The update itself is
+read back, and a partial save is reported for the GM to complete. If that
+update fails, the action stays used.
 This is an application choice.
 
 ## Design-time link validation
@@ -3262,8 +3265,9 @@ chosen direction for its mechanisms, using the crew member's firing action:
   Foundry adds don't count. All present: saved, even if the update rejected.
   A rejection with none present saved nothing. Anything else is reported as
   saved only in part: nothing is queued; a weapon whose ammunition, rockets or
-  power saved counts as fired, and the GM gets its damage and any bookkeeping
-  field to set. A field creation that rejects is looked up in the scene by its
+  power saved counts as fired, and the GM gets its damage, its field and any
+  other field to set. A rejected damage-queue save is confirmed by each hit's
+  id in the queue. A field creation that rejects is looked up in the scene by its
   placement id before it is reported unplaced.
 - Scheduled automatic fire is planned again after its dice. If the encounter,
   turn, phase or active GM changed meanwhile, the phase's automatic fire stops
