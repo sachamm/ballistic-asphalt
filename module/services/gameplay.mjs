@@ -2088,8 +2088,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?0:personalImpairment(gunner.system).penalty)+lit.night+lit.blinded+vision.paint-Math.ceil(obscured/0.5),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
-  const key={target:target.uuid,actor:targetActor?.uuid??null,shots:shotCount,range,arc,side,tire:tire??null,impact,searchlight:lightTarget?.id??null,modifiers};
-  return {type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,pedestrian,targetingSidecar,targetIsCycle,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,key};
+  // Everything the dice and damage routing read is taken here, so the key holds it.
+  const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
+  const targetShape=ground||pedestrian?null:(({length,width})=>({length,width}))(tokenPose(target));
+  return keyed({type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed),targetShape});
 }
 
 // Every die a shot needs, rolled before anything is written.
@@ -2102,7 +2104,7 @@ async function rollShot(shot,state) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const {weapon:{system:data},payload,energy,shotCount,source,ground,target,pedestrian,targetingSidecar,targetIsCycle,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,modifiers}=shot;
+  const {weapon:{system:data},payload,energy,shotCount,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,modifiers,travelHeading,targetShape}=shot;
   const attacks=[];let damage=0;const hits=[],burstReports=[];
   for(let i=0;i<shotCount;i++)attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
   for(const attack of attacks)if(attack.hit&&!ground) {
@@ -2110,17 +2112,17 @@ async function rollShot(shot,state) {
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?Math.max(1,rolledAmount):rolledAmount;
     damage+=amount;
     let hitSidecar=targetingSidecar;
-    if(!hitSidecar&&targetIsCycle&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+    if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:target.actor.uuid,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading:travelHeadingOf(second,target.actor.system.speed)});
+    hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading});
     if(radius) {
       let point=impact;
       if(!pedestrian) {
-        const shape=tokenPose(target),heading=Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI,ray={...first,rotation:heading};
-        const distance=rayIntersection(ray,counterCorners(second,shape.length,shape.width));if(Number.isFinite(distance))point=movementPreview(ray,{distance});
+        const heading=Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI,ray={...first,rotation:heading};
+        const distance=rayIntersection(ray,counterCorners(second,targetShape.length,targetShape.width));if(Number.isFinite(distance))point=movementPreview(ray,{distance});
       }
-      const burst=await burstHits(source.parent,point,radius,state,pedestrian?{primary:target.actor.uuid,pose:second}:{});hits.push(...burst.hits);burstReports.push(...burst.reports);
+      const burst=await burstHits(source.parent,point,radius,state,pedestrian?{primary:targetActor,pose:second}:{});hits.push(...burst.hits);burstReports.push(...burst.reports);
     }
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -2136,11 +2138,17 @@ function resolveShot(actor,shot,rolled,state) {
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
   const {attacks,hits,damage,burstReports}=rolled,{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
-  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,shot.sustained+1)},cost,hits,fields,report:()=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?"spike counter placed":"no counter placed"):`${damage} damage queued for phase end`}.${burstReports.length?` ${burstReports.join("; ")}; queued for phase end.`:""}`};
+  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,shot.sustained+1)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):`${damage} damage ${queued?"queued for phase end":"not queued"}`}.${burstReports.length?` ${burstReports.join("; ")}; ${queued?"queued for phase end":"not queued"}.`:""}`};
 }
 
 // An unaimed shot with nothing on its fixed line still spends its shot.
-const fixedShot=(weapon,payload,reason)=>({type:"fixed",weapon,reason,key:{payload,reason}});
+const fixedShot=(weapon,payload,reason)=>keyed({type:"fixed",weapon,payload,reason});
+// A shot's key is the shot itself as plain data: documents by uuid, the weapon
+// by its whole record. Every input its dice, routing and writes read is in it.
+function keyed(shot) {
+  const {weapon,...rest}=shot;
+  return {...shot,key:{weapon:itemRecord(weapon),...JSON.parse(JSON.stringify(rest,(name,value)=>name&&value?.documentName?value.uuid:value))}};
+}
 
 // Admission of an unaimed shot along its fixed line, from its resolved Token.
 async function prepareAutomaticShot(actor,weapon,state,user,tokenUuid) {
@@ -2200,16 +2208,17 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
   let saved;try{saved=await actor.update(update);}catch(error){if(error instanceof Error)error.message=`${actor.name}: the vehicle update failed (${error.message.replace(/\.$/,"")})`;throw error;}
   if(saved===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);
-  const hits=results.flatMap(result=>result.hits),missed=[];
+  const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set();let queued=true;
   if(hits.length) {
     state.pending.push(...hits);
-    try{await saveEncounter(state);}catch(error){state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage above was not queued (${error.message.replace(/\.$/,"")}); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
+    try{await saveEncounter(state);}catch(error){queued=false;state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage was not queued (${error.message.replace(/\.$/,"")}); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){placed=error;}
+    if(!placed?.length)unplaced.add(field);
     if(!placed?.length)missed.push(`place the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))}) by hand (${placed instanceof Error?placed.message.replace(/\.$/,""):"its creation was cancelled"})`);
   }
-  const reports=[...results.map(result=>result.report()),...(note?[note]:[])];
+  const reports=[...results.map(result=>result.report({queued,placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }
@@ -2217,6 +2226,7 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
 function damageNote(hit) {
   const part=hit.personalBurst?"burst":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.sidecar?"sidecar":hit.side;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
+  if(hit.controlAmount!==undefined)kind.push(hit.controlAmount?`control hazard from ${hit.controlAmount} damage`:"no control hazard of its own");
   return `${hit.amount} to ${foundry.utils.fromUuidSync(hit.actorUuid)?.name??hit.actorUuid}${part?` (${part}${kind.length?`, ${kind.join(", ")}`:""})`:""}`;
 }
 function setPatch(object,path,value) {
@@ -2225,6 +2235,15 @@ function setPatch(object,path,value) {
   target[keys.at(-1)]=value;
 }
 
+// A scheduled shot is committed as a volley is: after its dice it is planned
+// again, with no await before its commit, and must match the reading its dice
+// were rolled for. Otherwise nothing is spent.
+async function fireScheduled(actor,weapon,shot,plan,state) {
+  const rolled=await rollShot(shot,state);
+  let again;try{again=plan();}catch(error){again=error;}
+  if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent.`];
+  return commitShots(actor,[{shot,rolled}],state);
+}
 async function automaticFire(state) {
   const reports=[];
   for(const uuid of state.participants) {
@@ -2236,7 +2255,7 @@ async function automaticFire(state) {
       const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!movementSchedule(actor.system.speed)[state.phase-1]&&!(actor.system.speed===0&&state.phase===5))continue;
-        if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state)){const shot=aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});reports.push(...await commitShots(actor,[{shot,rolled:await rollShot(shot,state)}],state));}
+        if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:token});reports.push(...await fireScheduled(actor,weapon,plan(),plan,state));}
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
@@ -2244,8 +2263,7 @@ async function automaticFire(state) {
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
       if(weapon.system.kind==="laser"?(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<weapon.system.energyCost):!ammunitionSupply(weapon.system).ammunition.value)continue;
       if(weapon.system.rocketPod&&!rocketPodSize(weapon.system.durability.value,weapon.system.rockets))continue;
-      const shot=await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid);
-      reports.push(...await commitShots(actor,[{shot,rolled:await rollShot(shot,state)}],state));
+      reports.push(...await fireScheduled(actor,weapon,await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,token),state));
     }
   }
   if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
@@ -2710,11 +2728,11 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   // hidden; every use risks water backing up through the open port.
   const water=vehicleWater(token,{tokenPose}),inWater=water.length>0,waterNames=water.map(region=>region.name).join(", ");
   const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,Math.max(...water.map(region=>region.depthFeet))):null;
-  return {type:"drop",weapon,token,scale,pose,center,zoneLength,kind,effect,inWater,waterNames,key:{center,mount,zoneLength,inWater,effect}};
+  return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect,inWater,waterNames});
 }
 function resolveDrop(actor,shot,{port,portDamage},state) {
   const {weapon,token,scale,pose,center,zoneLength,kind,effect,inWater,waterNames}=shot;
   const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[kind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[kind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}}],report:()=>`${actor.name}: placed ${roadNames[kind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:inWater?` from water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[kind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[]},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[kind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:inWater?` from water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
 }

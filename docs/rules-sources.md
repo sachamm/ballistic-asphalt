@@ -3282,8 +3282,12 @@ mechanisms"), using the crew member's one firing action for the turn:
   write: admission still holds, the vehicle and crew record read as the final
   pass read them (allowing for this action's crew stamp), and the same
   preparation, run again on the current local state, reaches the same plan.
-  That plan covers every shot's target, range, arc, facing and modifiers, or a
-  dropped weapon's placement. If anything differs, the volley is refused with
+  That plan holds each shot as plain data, everything its dice, damage
+  routing and writes read (the weapon's record, target, range, arc, facing,
+  modifiers, parts such as a trike's exposed turret or a sidecar split), or a
+  dropped weapon's placement. Scheduled automatic fire is planned again the
+  same way after its dice, with no wait before its commit; a shot whose plan
+  changed spends nothing and is reported. If anything differs, the volley is refused with
   nothing written. JavaScript runs on one thread: another client's change is
   only applied across a wait, so this check and the write see one state.
 - The crew member's firing action is its own record and is written first,
@@ -3298,8 +3302,9 @@ mechanisms"), using the crew member's one firing action for the turn:
   changed, and rejects on a server error). A cancelled or failed commit writes
   nothing more and queues no damage.
 - After the commit, damage is queued and dropped fields and spike counters are
-  placed. These can't share the vehicle's write. If one fails, the message
-  says what to apply or place by hand.
+  placed. These can't share the vehicle's write. The report says what was
+  actually queued or placed; if one fails, it says what to apply (amount,
+  target, part, kind of damage and its control hazard) or place by hand.
 - Limits: the follow-ups aren't atomic with the vehicle update, and there is no
   compare-and-swap with the server. A change another client saves on the
   server after the local check, but before the write arrives, is not detected.
