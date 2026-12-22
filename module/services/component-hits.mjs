@@ -90,12 +90,14 @@ function legacyHit(state,key) {
 // Whether the queue head may be partly applied by an earlier version: one
 // whose records were moved out of the encounter (legacyHold); a light or tire
 // hit whose old flag marker (componentHit, kept by every earlier version,
-// with or without hitRecords) names it; or, from before hit records, an armor
-// or turret hit (which kept no record). A gone target is held either way.
+// with or without hitRecords) names it, in an encounter started before light
+// and tire steps (no stepHits mark), so a marker an owner adds later holds
+// nothing; or, from before hit records, an armor or turret hit (which kept no
+// record). A gone target is held either way.
 export function legacyHeld(state,key,hit,actor) {
   if(state.legacyHold===key)return true;
   const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
-  if(component&&actor&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
+  if(component&&actor&&state.stepHits!==true&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
   if(!legacyHit(state,key))return false;
   return !component||!actor;
 }

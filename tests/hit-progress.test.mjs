@@ -329,7 +329,7 @@ test("a hit queued before the upgrade waits for the GM, ignores flags, and appli
 
 test("a light or tire hit queued before the upgrade is held only when its old marker names it",async()=>{
   for(const marked of [false,true]) {
-    resetGameplay();const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;
+    resetGameplay();const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;delete saved.stepHits;
     if(marked)b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`}}};
     await migrateLegacyHitCutoff();
     if(marked){await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.tires[0].value,9);}
@@ -393,6 +393,8 @@ test("an ended encounter that still holds the earlier version's records loses th
 
 test("a light or tire hit whose earlier flag marker names it is held, even in an encounter with hit records",async()=>{
   const {b}=await setup();queue(tireHit(b));assert.equal(saved.hitRecords,true);
+  // An encounter started before light and tire steps (no stepHits mark).
+  delete saved.stepHits;
   b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0}}};
   await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);assert.equal(b.system.tires[0].value,9);
   await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${saved.id}:0`}},gm);
@@ -426,6 +428,12 @@ test("old records stay while the queue head cannot be named, and are moved once 
   setSaved({...saved,resolvedHits:0});
   await assert.rejects(command("next"),/queued before an upgrade/);
   assert.equal(saved.hitProgress,undefined);assert.equal(b.system.armor.top.value,20);
+});
+
+test("an old flag marker an owner adds in an encounter started with light and tire steps holds nothing",async()=>{
+  const {b}=await setup();queue(tireHit(b));assert.equal(saved.stepHits,true);
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0}}};
+  await command("next");assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,0);
 });
 
 test("a visible step marker reveals no other step's token: markers forged from it or from the hit id skip nothing",async()=>{
