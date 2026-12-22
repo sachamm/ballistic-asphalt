@@ -2003,7 +2003,9 @@ driver's eligibility and skill; the damage step every fact its plan read
 (items, mounts, crew and their protection, cage, doors); an injury the
 protection worn, a pedestrian's pose and a sidecar passenger's seat; a tire
 step the tires, HC and shrouds; the airfoil step its changes; a sidecar step
-the sidecar, its attachment, its passenger aboard and their protection. The
+the sidecar, its armor type, attachment and items, its passenger aboard and
+their protection (a recorded passenger share above the recorded penetration is
+malformed). The
 inputs save with the plan in the same store write and are read again right
 before the step writes, so a change to any of them stops the hit with nothing
 more applied. A
@@ -2096,7 +2098,7 @@ given before the upgrade is dropped, so it releases nothing. If a grenade bursts
 the upgrade finds (whatever is queued, then or later), the earlier version may have applied its
 hits before its first queue save, so the phase end waits on a note
 (`legacyGrenadeHold`, with the same warning and Release button) until the GM
-releases it. The cutoff that takes it runs before any advance or discard. A hold is released only by the
+releases it, even when the hit counter is malformed (the hit cutoff then waits for it to be repaired). The cutoff that takes it runs before any advance or discard. A hold is released only by the
 GM's recorded acknowledgment of its own note (acknowledging every note at once
 releases none; a note lost without one is saved again). Any error that stops a
 queued hit leaves one note for it, replaced on each stop; a participant that

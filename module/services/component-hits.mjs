@@ -129,14 +129,17 @@ export function itemChange(id,paths) {
 // hits up to the queue head (legacyHitsBefore). True when newly set, for the
 // caller to save in one write before any hit.
 export function legacyHitCutoff(state) {
+  if(state.hitRecords===true||state.legacyHitsBefore!==undefined)return false;
+  // A grenade bursting at this phase end may be one whose hits the earlier
+  // version applied before its first queue save: held whatever is queued, and
+  // whatever the hit counter holds.
+  const hold=state.legacyGrenadeHold===undefined&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}});
+  if(hold)state.legacyGrenadeHold=`${state.id}:grenades`;
   // A malformed counter saves no cutoff; it is taken once the counter is repaired.
-  if(state.hitRecords===true||state.legacyHitsBefore!==undefined||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
+  if(state.resolvedHits!==undefined&&!isCount(state.resolvedHits))return hold;
   // The earlier version stopped at the first failing hit, so only the queue
   // head can have been interrupted.
   state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
-  // A grenade bursting at this phase end may be one whose hits the earlier
-  // version applied before its first queue save: held whatever is queued.
-  if((state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}}))state.legacyGrenadeHold=`${state.id}:grenades`;
   return true;
 }
 // For an encounter from before light and tire steps (no stepHits mark), records its queue head (null for none), the only hit an earlier version could have part-applied; true when newly set.

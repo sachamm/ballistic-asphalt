@@ -1333,13 +1333,19 @@ test("a sidecar passenger who left after their injury applied: the retry goes on
   await next();
   assert.equal(q.system.health.value,1,"no second injury");assert.equal(saved.pending.length,0);
 });
-test("a cancelled sidecar step retried after its armor became fireproof stops instead of dropping the planned fire",async()=>{
-  const {b}=await sidecarFixture();saved.pending[0].fireModifier=1;b.system.sidecarArmor.front={value:6,max:6,metal:0,metalMax:0};
-  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
-  await stops(/cancelled before it saved/);restore();
-  b.system.design.sidecarArmorType="fireproof";
-  await stops(/the target changed since this hit's plan was saved/);
-  assert.equal(saved.pending.length,1);
+// The sidecar's armor type and items are its step's inputs: changed after a cancelled write, or while its plan saves, the planned damage is never applied.
+const fireproof=b=>{b.system.design.sidecarArmorType="fireproof";},offSidecar=b=>{b.items.find(item=>item.system.onSidecar).system.onSidecar=false;};
+for(const [label,change,during] of [["retried after its armor became fireproof",fireproof,false],["whose armor becomes fireproof while its plan saves",fireproof,true],["whose item leaves the sidecar while its plan saves",offSidecar,true]])test(`a sidecar step ${label} stops instead of applying the planned damage`,async()=>{
+  const {b}=await sidecarFixture();saved.pending[0].fireModifier=1;b.system.sidecarArmor.front={value:6,max:6,metal:0,metalMax:0};const fire=JSON.stringify(b.system.turnState.fireEffects??[]);
+  if(during){const restore=duringStoreWrite('"plan:sidecar"',()=>change(b));await stops(/the sidecar damage: the target changed since this hit's plan was saved/);restore();}
+  else{const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");await stops(/cancelled before it saved/);restore();change(b);await stops(/the target changed since this hit's plan was saved/);}
+  assert.equal(JSON.stringify(b.system.turnState.fireEffects??[]),fire);assert.equal(b.system.sidecarArmor.front.value,6);assert.equal(saved.pending.length,1);
+});
+test("a recorded sidecar injury larger than the recorded penetration is malformed",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await stops(/socket lost/);restore();
+  const done=Object.values(records())[0].results.sidecar;assert.ok(done.injury,"the passenger is struck");done.injury.amount=done.penetrated+5;
+  await stops(/progress record for Target car is malformed/);assert.equal(q.system.health.value,3);
 });
 test("a handoff during a failing write publishes no detail in chat",async()=>{
   const {b}=await setup({turret:true});queue({...turretHit(b),amount:4});b.system.armor.top.value=2;
@@ -1468,6 +1474,14 @@ test("a pedestrian's protection, dice and injury plan are saved in one store wri
   await next();restore();
   const both=writes.filter(text=>text.includes('"plan:injury-')),alone=writes.filter(text=>/"injury-[^"]*":\{"gear"/.test(text)&&!text.includes('"plan:injury-'));
   assert.equal(both.length,1);assert.ok(/"injury-[^"]*":\{"gear"/.test(both[0]),"the protection saves with the plan");assert.equal(alone.length,0);
+});
+test("a grenade bursting at the upgrade's first phase end is held even when the hit counter is malformed",async()=>{
+  const p=driver("Grenadier"),a=vehicle("Car A",driver("A driver"));p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);token(p,0,0,0);token(a,0,320,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});const item=p.items.at(-1);await command("start");
+  await command("throwGrenade",p,{itemId:item.id,x:0,y:4});Object.assign(saved.grenades[0],{landsAt:0,detonatesAt:0});
+  delete saved.hitRecords;saved.resolvedHits=null;const armor=JSON.stringify(a.system.armor);
+  await stops(/grenade bursting at this phase end was saved before an upgrade/);
+  assert.equal(saved.grenades.length,1,"the grenade never resolves");assert.equal(JSON.stringify(a.system.armor),armor);assert.equal(saved.pending.length,0);
 });
 test("a discard before the first advance of an upgraded encounter takes the grenade hold first",async()=>{
   const p=driver("Grenadier"),a=vehicle("Car A",driver("A driver"));p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p,a);token(p,0,0,0);token(a,0,320,0);canvas.scene=scene;
