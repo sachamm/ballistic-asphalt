@@ -1310,7 +1310,7 @@ test("a queued flamethrower hit through a sidecar onto a vested passenger applie
 test("a recorded trike wheel route whose roll gives no wheel hit is malformed",async()=>{
   fixedDice(6);const {b}=await trike();
   const restore=fault(b,control);await stops(/socket lost/);restore();
-  Object.values(records())[0].results.trikeWheel={roll:5,wheel:true,corner:null};
+  Object.values(records())[0].results.trikeWheel={roll:5,wheel:true,corner:null,present:true};
   await stops(/progress record for Trike is malformed/);
 });
 test("a recorded sidecar injury larger than the recorded penetration is malformed",async()=>{
@@ -1374,10 +1374,11 @@ test("a sidecar passenger moved to another crew position after the sidecar step 
   await stops(/the sidecar passenger this hit injures \(\d+ damage\) is no longer aboard/);
   assert.equal(q.system.health.value,3);
 });
-test("a recorded trike wheel hit that its roll does not give is malformed",async()=>{
-  fixedDice(6);const {b}=await trike();
+// Each record has every field, agrees with the steps saved after it (face 6 a wheel route, face 1 a body route), and contradicts its roll or recorded presence in one field.
+for(const [label,face,route] of [["a wheel hit that its roll does not give",6,{roll:5,wheel:true,corner:"front",present:true}],["a body route that its roll and present wheel do not give",1,{roll:12,wheel:false,corner:null,present:true}],["a wheel hit on a wheel recorded absent",6,{roll:12,wheel:true,corner:"front",present:false}]])test(`a recorded trike route with ${label} is malformed`,async()=>{
+  fixedDice(face);const {b}=await trike();
   const restore=fault(b,control);await stops(/socket lost/);restore();
-  Object.values(records())[0].results.trikeWheel={roll:5,wheel:true,corner:"front"};
+  Object.values(records())[0].results.trikeWheel=route;
   await stops(/progress record for Trike is malformed/);
 });
 test("an empty queue with a grenade bursting at the upgrade's first phase end waits on a release note",async()=>{
@@ -1412,7 +1413,7 @@ test("a sidecar passenger moved to another seat while the injury's plan saves is
   await stops(/Passenger: the injury: the target changed since this hit's plan was saved; nothing more was applied/);JournalEntry.create=make;
   assert.equal(q.system.health.value,3);assert.equal(saved.pending.length,1);
 });
-for(const [label,face,edit] of [["missing after its wheel step",6,results=>{delete results.trikeWheel;}],["a body route after its wheel step",6,results=>{results.trikeWheel={roll:2,wheel:false,corner:null};}]])test(`a trike route ${label} is malformed, never rolled again`,async()=>{
+for(const [label,face,edit] of [["missing after its wheel step",6,results=>{delete results.trikeWheel;}],["a body route after its wheel step",6,results=>{results.trikeWheel={roll:2,wheel:false,corner:null,present:true};}]])test(`a trike route ${label} is malformed, never rolled again`,async()=>{
   fixedDice(face);const {b}=await trike();
   const restore=fault(b,control);await stops(/socket lost/);restore();
   const tires=JSON.stringify(b.system.tires),armor=JSON.stringify(b.system.armor);edit(Object.values(records())[0].results);
@@ -1683,4 +1684,9 @@ test("a trike's exposed wheel removed during the location roll stops instead of 
 test("a sidecar removed while its passenger's injury plan saves stops the injury",async()=>{
   const {q,b}=await sidecarFixture(),health=q.system.health.value,restore=duringStoreWrite('"plan:injury-',()=>{b.system.design.sidecar=false;});
   await stops(/the target changed since this hit's plan was saved/);restore();assert.equal(q.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+// #183 review of 2e05b54: the hazard's sidecar input uses the shared attachment predicate (design and attachment).
+test("a sidecar removed from the design while its hazard plan saves stops the hazard",async()=>{
+  const {b}=await sidecarFixture(),restore=duringStoreWrite('"plan:hazard"',()=>{b.system.design.sidecar=false;});
+  await stops(/the target changed since this hit's plan was saved/);restore();assert.equal(b.system.turnState.crash,undefined);assert.equal(saved.pending.length,1);
 });

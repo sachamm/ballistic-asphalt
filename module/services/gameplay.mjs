@@ -54,7 +54,7 @@ import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {MINE_BURST_RADIUS} from "../rules/area-sweeps.mjs";
 import {areaSweep,selectSweepCasualties} from "./area-sweeps.mjs";
 import {CYCLE_PUSH_SPEED,cyclePushTarget,SIDECAR_FRAMES,isCycleBody,isTrikeBody,cycleTrikeSizeModifier,trikeTopTargetable,trikeExposedWheelHit,sidecarVisible,onSidecarSideStrictly,wholeCycleSidecarSplit,detachedSidecarStep} from "../rules/cycles-trikes.mjs";
-import {damageSidecar,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
+import {damageSidecar,sidecarAttached,damageCycleWeaponHit,jettisonSidecarAction,cycleBladePassAction} from "./cycles-trikes.mjs";
 import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
@@ -167,7 +167,7 @@ function liveActionAdmission(actor,payload,state,user) {
   return {check,tokenUuid:source?.uuid};
 }
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
-const sidecarRiderId=actor=>(actor.system.design?.sidecar&&actor.system.sidecar?.attached&&actor.system.sidecar?.passengerId)||"";
+const sidecarRiderId=actor=>(sidecarAttached(actor)&&actor.system.sidecar?.passengerId)||"";
 const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>member.actorId),sidecarRiderId(actor)].filter(Boolean))].map(id=>game.actors.get(id)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
@@ -834,7 +834,7 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 // actor's first active counter is used.
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,sidecar:Boolean(actor.system.sidecar?.attached),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
@@ -1091,7 +1091,9 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         const bodySeen = progress && (progress.record.inputs !== undefined || progress.record.rolls !== undefined || stepDone(actor, progress, "damage") !== undefined);
         const wheelSeen = progress && (stepDone(actor, progress, "tire") !== undefined || ["tire", "plan:tire", "dice:tire"].some(name => stepResult(progress, name) !== undefined));
         if (progress && (kept === undefined ? bodySeen || wheelSeen || stepDone(actor, progress, "hazard") !== undefined || stepResult(progress, "dice:hazard") !== undefined : kept?.wheel ? bodySeen : wheelSeen)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && typeof kept.present === "boolean" && (!kept.wheel || kept.present) && (kept.wheel ? (({wheelHit, tireCorner}) => wheelHit === true && tireCorner === kept.corner)(trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll})) : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        // A recorded route must be exactly the one its roll and recorded wheel presence give (wheel, corner and body alike).
+        const expected = kept => {const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll}), wheel = check.wheelHit && kept.present; return {roll: kept.roll, wheel, corner: wheel ? check.tireCorner : null, present: kept.present};};
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.present === "boolean" && Object.keys(kept).length === 4 && sameFacts(kept, expected(kept)))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         let route = kept;
         if (!route) {
           // The route's inputs (the design and whether the exposed wheel is present) are read before the roll, so a change during it never alters the saved route.

@@ -2000,7 +2000,7 @@ and light steps work out their write with no wait before it). Each step also
 reads its inputs, every other fact its outcome depends on, with that snapshot:
 a control check or wheel-loss crash the speed, handling, conditions, the
 crash it may replace, the driver's eligibility and skill, whether a sidecar
-is attached, the effective travel heading (the hit's, else the counter's), working brake
+is attached (the design has one and it is attached), the effective travel heading (the hit's, else the counter's), working brake
 control and the oil under the vehicle; the damage step every fact its plan read (items, mounts, crew and
 their protection, cage, doors); an injury the protection worn, a pedestrian's
 pose, on-foot state and encounter and a sidecar passenger's seat; a tire step the tires, HC, design, active suspension and
@@ -2059,7 +2059,7 @@ marker saves, before any damage. A sidecar's attachment is compared with the one
 recorded after the dependents and handling refresh, right before its hazard. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
 to the hazard, and a passenger's protection change stops with the injury and
-hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike wheel hit must match its roll, and a route missing or
+hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike route must be exactly the one its roll and recorded wheel presence give (wheel, corner and body alike), and a route missing or
 contradicted by later steps' records is malformed (never rolled again). The
 sidecar seat, and that the sidecar is still there, are checked again right before the passenger's injury writes and before the hazard. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
