@@ -46,6 +46,8 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
     const applied = left && progress && stepDone(left, progress, `injury-${left.id}`) !== undefined;
     if (applied) reports.push(`${left.name}: the injury from this hit already applied`);
     else if (!person && progress) throw new Error(`${actor.name}: the sidecar passenger this hit injures (${outcome.injury.amount} damage) is no longer aboard; nothing more was applied. Check whether their injury applied, apply it only if not. ${RECONCILE}`);
+    // A direct (unkeyed) hit whose passenger left during the sidecar writes reports the unresolved injury and stops before the hazard.
+    else if (!person) throw new Error(`${actor.name}: the sidecar damage applied, but the passenger it injures (${outcome.injury.amount} damage) is gone; that injury and this hit's damage hazard were not applied. Apply what still applies by hand.`);
     if (person) reports.push(await injurePerson(person, outcome.injury.amount, state, {
       weaponHit: !hit.collision,
       physicalImpact: Boolean(hit.collision),

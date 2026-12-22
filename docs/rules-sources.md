@@ -2026,7 +2026,7 @@ roll, body) first, so a design changed meanwhile (body, reversal) stops for
 the GM. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
 to the hazard, and a passenger's protection change stops with the injury and
-hazard for the GM. A recorded trike wheel hit must match its roll, and a route missing or
+hazard for the GM. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike wheel hit must match its roll, and a route missing or
 contradicted by later steps' records is malformed (never rolled again). The
 sidecar seat is checked again right before the passenger's injury writes. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
@@ -2075,11 +2075,7 @@ head may be partly applied: it waits on a stored GM note (with its own warning a
 any part already applied and acknowledged it, then applies in full. A light or
 tire head waits the same way, but only the queue head present at the upgrade
 (recorded as `legacyStepHead` on the GM's load, or before the first advance or
-discard; hits queued after it are never held this way), when an old flag marker (`componentHit`, which
-every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. That decision is made once, from
-the head's documents before this version applies any of it, and saved
-(`legacyStepDecision`), so a light this version destroys is never taken for
-one the earlier version did. A light or tire record from part one under such a
+discard; hits queued after it are never held this way), in an encounter started before light steps (no `stepHits` mark), whatever its documents show: an earlier version could save the damage with its marker (`componentHit`) stripped by a hook and then fail the hazard, and one that absorbed nothing wrote neither DP nor marker, so no document tells whether it applied. A light or tire record from part one under such a
 marker stops as malformed (discard it) before any hold note. An encounter saved by the earlier record version kept its records in
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a

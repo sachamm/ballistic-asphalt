@@ -144,8 +144,8 @@ test("a worn vest's interception and the injury are one update of the person",as
 });
 
 // Refuses, cancels or interrupts each save of a resolution in turn: every
-// update of the vehicle and its driver, of the hit store, and the encounter
-// save that settles each hit. However it is interrupted, the hits end applied
+// update of the vehicle and its driver, of the hit store, and every encounter
+// save (the started mark, each settled hit, notes). However it is interrupted, the hits end applied
 // exactly as in an uninterrupted run once the GM advances again.
 // amount: each hit's damage (default: each hit's own) for damage-only hits,
 // with no damage hazard (a driver under 2 DP, no wheel damage).
@@ -163,7 +163,7 @@ function instrument({p,b},onSave) {
   const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data);wrap(entry);return entry;};
   if(store())wrap(store());
   const set=game.settings.set;
-  game.settings.set=async(scope,key,value)=>value?.pending&&value.pending.length<saved.pending.length?onSave(count++,()=>set(scope,key,value)):set(scope,key,value);
+  game.settings.set=async(scope,key,value)=>Array.isArray(value?.pending)?onSave(count++,()=>set(scope,key,value)):set(scope,key,value);
   return ()=>count;
 }
 async function boundary(amount,least) {
@@ -187,10 +187,10 @@ async function boundary(amount,least) {
 }
 // 2 damage each: no injury, hazard or tire loss, so each hit is its damage step alone.
 test("boundary: each save of four damage-only hits refused, cancelled or interrupted in turn leaves each applied exactly once",async()=>{
-  await boundary(2,6);
+  await boundary(2,24);
 });
 test("boundary: each save refused, cancelled or interrupted in turn leaves every hit applied exactly once",async()=>{
-  await boundary(undefined,8);
+  await boundary(undefined,28);
 });
 
 test("an unlinked token's hit is written to the token's actor copy and retried there",async()=>{
@@ -434,14 +434,13 @@ test("a hit queued before the upgrade waits for the GM, ignores flags, and appli
   assert.equal(b.system.armor.top.value,17);assert.equal(b.system.armor.front.value,front-3,"the next hit is not held");assert.equal(saved.pending.length,0);
 });
 
-test("a light or tire hit queued before the upgrade is held only when its old marker names it",async()=>{
-  for(const marked of [false,true]) {
-    resetGameplay();const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;delete saved.stepHits;
-    if(marked)b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`}}};
-    await migrateLegacyHitCutoff();
-    if(marked){await stops(/queued before an upgrade/);assert.equal(b.system.tires[0].value,9);}
-    else{await next();assert.equal(b.system.tires[0].value,6);assert.deepEqual(saved.reconcile??[],[]);}
-  }
+// The earlier version could save a tire write whose marker a hook stripped, then fail its hazard: no document tells, so the head is held either way.
+for(const marked of [false,true])test(`a tire hit queued before the upgrade is held ${marked?"when its old marker names it":"with no marker, even after its damage landed"}`,async()=>{
+  const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;delete saved.stepHits;
+  if(marked)b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`}}};else b.system.tires[0].value=6;
+  const tire=b.system.tires[0].value;
+  await migrateLegacyHitCutoff();
+  await stops(/queued before an upgrade/);assert.equal(b.system.tires[0].value,tire,"not damaged again");assert.equal(saved.pending.length,1);
 });
 
 test("records the earlier version kept in the encounter are dropped, and the head they name is held for the GM",async()=>{
@@ -1192,15 +1191,18 @@ test("a started hit whose record and target are both gone stops for the GM inste
   assert.equal(saved.pending.length,1);assert.equal(saved.hitStarted,`${saved.id}:0`);
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
-test("in an upgraded encounter, a light this version destroys before a cancelled hazard is not taken for an earlier version's hit",async()=>{
+test("in an upgraded encounter, a surviving light's head is held before this version applies any of it, and applies once released",async()=>{
   const {b,lamp}=await setup({light:true});queue({...lightHit(b,lamp),amount:9});delete saved.stepHits;
-  const restore=fault(b,control,"cancel");
-  await stops(/cancelled before it saved/);restore();
-  assert.equal(lamp.system.durability.value,0,"the light was destroyed by this version");
-  assert.equal(saved.legacyStepDecision.held,false,"the hold was decided before any effect");
-  await next();
-  assert.equal(saved.pending.length,0,"the retry applies the hazard instead of holding the hit");
-  assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")));
+  await stops(/queued before an upgrade and may be partly applied/);
+  assert.equal(lamp.system.durability.value,5,"nothing applied while held");
+  await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${saved.id}:0`}},gm);
+  await next();assert.equal(lamp.system.durability.value,0);assert.equal(saved.pending.length,0);
+});
+test("a direct sidecar hit whose passenger leaves during the sidecar write reports the unresolved injury instead of dropping it",async()=>{
+  const {q,b}=await sidecarFixture();saved.pending=[];
+  const update=b.update.bind(b);b.update=async data=>{const result=await update(data);if("system.sidecarArmor" in data)game.actors.splice(game.actors.indexOf(q),1);return result;};
+  await assert.rejects(command("damage",b,{sidecar:true,side:"front",amount:4}),/the sidecar damage applied, but the passenger it injures \(\d+ damage\) is gone; that injury and this hit's damage hazard were not applied/);
+  assert.equal(q.system.health.value,3);
 });
 test("a sidecar removed after its step saved stops the hit instead of dropping the passenger's injury",async()=>{
   const {q,b}=await sidecarFixture();

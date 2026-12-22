@@ -152,35 +152,24 @@ function legacyHit(state,key) {
   const count=Number(key.slice(state.id.length+1));
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
 }
-// Whether the queue head may be partly applied by an earlier version: one
-// whose records were moved out of the encounter (legacyHold); a light or tire
-// hit whose old flag marker (componentHit, kept by every earlier version,
-// with or without hitRecords) names it, in an encounter started before light
-// and tire steps (no stepHits mark), so a marker an owner adds later holds
-// nothing; a light hit on a light already destroyed in such an encounter
-// (an earlier version wrote neither DP nor marker when it absorbed nothing,
-// so whether its hazard applied cannot be told); or, from before hit records, an armor or turret hit (which kept no
-// record). A gone target is held either way.
-// Whether a light or tire hit is that head (legacyStepHead).
+// Whether a light or tire hit is the head an encounter from before light and tire steps (no stepHits mark) had at the upgrade (legacyStepHead).
 function legacyStepHit(state,key,hit) {
   if(hit?.tire===undefined&&!hit?.searchlight)return false;
   const head=state.legacyStepHead;
   if(head!==undefined&&head!==null&&!isText(head))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
   return state.stepHits!==true&&(head===undefined||head===key);
 }
-// The hold decision for that head, made once from its documents before any effect (legacyStepDecision), so a light this version destroys is never taken for one the earlier did.
-const stepDecision=(state,key)=>plain(state.legacyStepDecision)&&state.legacyStepDecision.key===key&&typeof state.legacyStepDecision.held==="boolean"?state.legacyStepDecision.held:undefined;
-const earlierStepApplied=(key,hit,actor)=>[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key)||(Boolean(hit?.searchlight)&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0);
+// Whether the queue head may be partly applied by an earlier version: one whose records left the encounter (legacyHold), that legacy light or tire head, or, from before hit records, an armor or turret hit (no record kept). A gone target is held either way.
 export function legacyHeld(state,key,hit,actor) {
   if(state.legacyHold===key)return true;
   const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
-  if(legacyStepHit(state,key,hit)&&(stepDecision(state,key)??(actor?earlierStepApplied(key,hit,actor):false)))return true;
+  // An earlier version could save a light or tire write without its marker (a hook stripped it), so no document tells whether that head applied: it is always held.
+  if(legacyStepHit(state,key,hit))return true;
   if(!legacyHit(state,key))return false;
   return !component||!actor;
 }
 // Such a hit waits on a stored GM note and applies in full once the GM undoes any applied part and acknowledges it (or discards it); released only by the recorded acknowledgment, never a missing note.
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(legacyStepHit(state,key,hit)&&stepDecision(state,key)===undefined){state.legacyStepDecision={key,held:earlierStepApplied(key,hit,actor)};await saveEncounter(state);}
   if(!legacyHeld(state,key,hit,actor))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
