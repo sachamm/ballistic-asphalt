@@ -498,133 +498,124 @@ const weapons=actor=>actor.items.filter(item=>item.type==="weapon").length;
 const noRoll=()=>{const BaseRoll=globalThis.Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("rolled again");}};return ()=>{globalThis.Roll=BaseRoll;};};
 const installAgain=(a,p)=>command("service",a,{operation:"installPart",target:`stock:${a.system.service.salvaged[0].inventoryId}`,person:p.id,tools:"basic"});
 
-test("a creation that is cancelled, throws first or throws after saving is resolved by the item's id, once",async()=>{
-  for(const behaviour of ["cancel","throw-before","throw-after","drop-flags"]) {
-    resetGameplay();
-    const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
-    a.createEmbeddedDocuments=async(type,items,options)=>{
-      a.createEmbeddedDocuments=create;
-      if(behaviour==="cancel")return [];
-      if(behaviour==="throw-before")throw new Error("Creation failed.");
-      if(behaviour==="drop-flags")return create.call(a,type,items.map(item=>({...item,flags:{}})),options);
-      await create.call(a,type,items,options);throw new Error("Creation reported an error.");
-    };
-    const report=await command("purchaseWeapon",a,order(p));
-    if(behaviour==="cancel"||behaviour==="throw-before") {
-      assert.match(report,/installed item was not created.*install it again to finish without another roll/,behaviour);
-      assert.equal(weapons(a),0);assert.equal(a.system.service.salvaged[0].installing.log.success,true);
-      const restore=noRoll();
-      try{assert.match(await installAgain(a,p),/succeeded \(resumed from its saved attempt\)/);}finally{restore();}
-    } else assert.match(report,/Installed|succeeded/,behaviour);
-    assert.equal(weapons(a),1,behaviour);assert.equal(a.system.service.salvaged.length,0,behaviour);assert.equal(fundsBalance(a.system.service),3400,`${behaviour}: charged once`);
-    assert.equal(a.system.service.log.filter(entry=>entry.operation==="installPart").length,1,behaviour);
-  }
-});
-
-test("an installed part whose service record was not saved resumes on retry without a second item, and can't be moved meanwhile",async()=>{
-  for(const failure of ["throw",{mutate:update=>Object.fromEntries(Object.entries(update).filter(([key])=>!key.startsWith("system.service.")||key.startsWith("system.service.ledger")))}]) {
-    resetGameplay();
-    const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);
-    interceptUpdates(a,"apply","apply",failure);
-    assert.match(await command("purchaseWeapon",a,order(p)),/The part was installed, but a later step failed/);
-    assert.equal(weapons(a),1);
-    await assert.rejects(command("service",a,{operation:"transferStock",target:`stock:${a.system.service.salvaged[0].inventoryId}`,destinationUuid:b.uuid}),/installation is saved on this vehicle/);
-    const restore=noRoll();
-    try{await installAgain(a,p);}catch(error){if(failure!=="throw")throw error;}finally{restore();}
-    if(failure!=="throw")assert.equal(a.system.service.salvaged.length,0);
-    assert.equal(weapons(a),1,"never a second item");
-  }
-});
-
-test("a legacy parts entry gets a lasting id when its installation begins, so a retry after a cancelled record can't install a copy",async()=>{
-  const {p,a}=await builtCar({funds:5000}),part=structuredClone(PRESETS.gun);part.system.mount="front";part.system.location="equipment";
-  a.system.service.salvaged=[part];
-  interceptUpdates(a,"apply","cancel");
-  await assert.rejects(command("service",a,{operation:"installPart",target:"stock:legacy-0",person:p.id,tools:"basic"}),/service record was only partly saved/);
-  assert.equal(weapons(a),1);const [entry]=a.system.service.salvaged;assert.match(entry.inventoryId,/-part$/);assert.ok(entry.installing);
-  const restore=noRoll();
-  try{await installAgain(a,p);}finally{restore();}
-  assert.equal(weapons(a),1);assert.equal(a.system.service.salvaged.length,0);
-});
-
-test("service work saved during the installation roll is kept, not overwritten by the record read before it",async()=>{
-  const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;
-  await command("purchaseArmor",a,{facing:"front",layer:"plastic",points:5,person:p.id,tools:"basic"});
-  const stockBefore=structuredClone(a.system.service.armorStock);
-  const part=structuredClone(PRESETS.gun);part.system.mount="front";part.system.location="equipment";part.inventoryId="spare";
-  a.system.service.salvaged=[part];
-  // Another armor installation lands while this roll is made.
-  let once=true;
-  globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;a.system.service.armorStock=[];a.system.service.log=[...a.system.service.log,{operation:"installArmor",target:"other"}];}return super.evaluate();}};
-  try{await command("service",a,{operation:"installPart",target:"stock:spare",person:p.id,tools:"basic"});}finally{globalThis.Roll=BaseRoll;}
-  assert.deepEqual(a.system.service.armorStock,[],"the consumed stock is not restored");assert.notDeepEqual(stockBefore,[]);
-  assert.ok(a.system.service.log.some(entry=>entry.target==="other"));
-});
-
-test("a wrapper that removes this attempt from the submitted service log in place is not reported as done",async()=>{
-  const {p,a}=await builtCar({funds:5000});
-  interceptUpdates(a,"apply","apply",{mutate:update=>{update["system.service.log"].pop();return update;}});
-  assert.match(await command("purchaseWeapon",a,order(p)),/service record was only partly saved/);
-});
-
-test("a legacy part moved to another vehicle gets a lasting id and installs there, and the source keeps no synthetic ids",async()=>{
-  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
-  const part=()=>{const data=structuredClone(PRESETS.gun);data.system.mount="front";data.system.location="equipment";return data;};
-  a.system.service.salvaged=[part(),part()];
-  await command("service",a,{operation:"transferStock",target:"stock:legacy-0",destinationUuid:b.uuid});
-  assert.equal(a.system.service.salvaged.length,1);assert.equal(a.system.service.salvaged[0].inventoryId,undefined);
-  const [moved]=b.system.service.salvaged;assert.match(moved.inventoryId,/-part$/);
-  await command("service",b,{operation:"installPart",target:`stock:${moved.inventoryId}`,person:p.id,tools:"basic"});
-  assert.equal(weapons(b),1);assert.equal(b.system.service.salvaged.length,0);
-});
-
-test("a release write that saved the log but kept the entry finishes on retry without a second log entry or minutes",async()=>{
-  const {p,a}=await builtCar({funds:5000});
-  interceptUpdates(a,"apply","apply",{strip:["system.service.salvaged"]});
-  assert.match(await command("purchaseWeapon",a,order(p)),/later step failed.*parts inventory entry was not released/);
-  const minutes=a.system.service.minutes,logs=a.system.service.log.filter(entry=>entry.operation==="installPart").length;
-  assert.equal(logs,1);
-  const restore=noRoll();
-  try{await installAgain(a,p);}finally{restore();}
-  assert.equal(a.system.service.salvaged.length,0);assert.equal(weapons(a),1);
-  assert.equal(a.system.service.minutes,minutes,"minutes not added twice");
-  assert.equal(a.system.service.log.filter(entry=>entry.operation==="installPart").length,1,"one log entry");
-  resetGameplay();
-  // Minutes dropped alone: named for the GM, nothing repeated.
-  const second=await builtCar({funds:5000});
-  interceptUpdates(second.a,"apply","apply",{strip:["system.service.minutes"]});
-  assert.match(await command("purchaseWeapon",second.a,order(second.p)),/service minutes were not added; add them by hand/);
-});
-
-test("a parts entry changed during the installation roll is not installed from its earlier check",async()=>{
-  const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;
-  const part=structuredClone(PRESETS.gun);part.system.mount="front";part.system.location="equipment";part.inventoryId="spare";
-  a.system.service.salvaged=[part];
-  let once=true;
-  globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;a.system.service.salvaged=[{...a.system.service.salvaged[0],system:{...a.system.service.salvaged[0].system,durability:{value:0,max:3}}}];}return super.evaluate();}};
-  try{await assert.rejects(command("service",a,{operation:"installPart",target:"stock:spare",person:p.id,tools:"basic"}),/changed during the installation; nothing was installed/);}finally{globalThis.Roll=BaseRoll;}
-  assert.equal(weapons(a),0);
-});
-
-test("a saved installation whose item exists finishes its record instead of being refused as a duplicate",async()=>{
-  for(const kind of ["wheelguard","weapon"]) {
-    resetGameplay();
-    const {p,a}=await builtCar({funds:5000});
-    let part=structuredClone(PRESETS.gun);
-    if(kind==="wheelguard"){await command("preset",a,{preset:"wheelguard"});const guard=a.items.at(-1);await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:5,metal:0});part=guard.toObject();delete part._id;a.items.splice(a.items.indexOf(guard),1);}
-    if(kind==="weapon"){part.system.mount="front";part.system.location="equipment";}
-    part.inventoryId="spare";a.system.service.salvaged=[part];
-    interceptUpdates(a,"apply","cancel");
-    await assert.rejects(command("service",a,{operation:"installPart",target:"stock:spare",person:p.id,tools:"basic"}),/only partly saved/,kind);
-    const items=a.items.length,restore=noRoll();
-    try{assert.match(await installAgain(a,p),/resumed from its saved attempt/,kind);}finally{restore();}
-    assert.equal(a.items.length,items,kind);assert.equal(a.system.service.salvaged.length,0,kind);
-  }
-});
-
 test("a stored part with a persisted legacy-prefixed id installs by that id",async()=>{
   const {p,a}=await builtCar({funds:5000}),part=structuredClone(PRESETS.gun);
   part.system.mount="front";part.system.location="equipment";part.inventoryId="legacy-0";a.system.service.salvaged=[part];
   await command("service",a,{operation:"installPart",target:"stock:legacy-0",person:p.id,tools:"basic"});
   assert.equal(weapons(a),1);assert.equal(a.system.service.salvaged.length,0);
+});
+
+// Installation follows the hit-progress pattern: dice and inputs saved in a step record keyed by a token, the Item
+// created with the token as its id, then one commit with the token's marker.
+const gunPart=id=>{const data=structuredClone(PRESETS.gun);data.system.mount="front";data.system.location="equipment";if(id)data.inventoryId=id;return data;};
+const install=(a,p,target)=>command("service",a,{operation:"installPart",target,person:p.id,tools:"basic"});
+
+test("a creation that is cancelled or throws first keeps the saved roll, and installing again creates the token's item once",async()=>{
+  for(const behaviour of ["cancel","throw"]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+    a.createEmbeddedDocuments=async()=>{a.createEmbeddedDocuments=create;if(behaviour==="cancel")return [];throw new Error("Creation failed.");};
+    assert.match(await command("purchaseWeapon",a,order(p)),/installed item was not created.*install it again to finish without another roll/,behaviour);
+    const {token}=a.system.service.salvaged[0].installation;assert.equal(weapons(a),0);
+    const restore=noRoll();
+    try{assert.match(await installAgain(a,p),/succeeded \(resumed from its saved roll\)/);}finally{restore();}
+    assert.equal(weapons(a),1);assert.ok(a.items.get(token),"the item has the token as its id");
+    assert.equal(a.system.service.salvaged.length,0);assert.equal(fundsBalance(a.system.service),3400);
+    assert.equal(a.system.service.log.filter(entry=>entry.operation==="installPart").length,1);
+  }
+});
+
+test("a creation that saves and then throws, or drops the item's flags, is found by the token's id",async()=>{
+  for(const behaviour of ["throw-after","drop-flags"]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+    a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;if(behaviour==="drop-flags")return create.call(a,type,items.map(item=>({...item,flags:{}})),options);await create.call(a,type,items,options);throw new Error("Creation reported an error.");};
+    assert.match(await command("purchaseWeapon",a,order(p)),/succeeded/,behaviour);
+    assert.equal(weapons(a),1,behaviour);assert.equal(a.system.service.salvaged.length,0,behaviour);
+  }
+});
+
+test("an item created under another id than the token is refused as ambiguous, now and on retry",async()=>{
+  const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+  a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,_id:"elsewhere"})),options);};
+  assert.match(await command("purchaseWeapon",a,order(p)),/created under another id.*GM checks/);
+  await assert.rejects(installAgain(a,p),/exists under another id.*GM checks/);
+  assert.equal(weapons(a),1);
+});
+
+test("a cancelled commit applies nothing, and installing again finishes once without another roll",async()=>{
+  for(const kind of ["weapon","wheelguard"]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000});
+    let part=gunPart("spare");
+    if(kind==="wheelguard"){await command("preset",a,{preset:"wheelguard"});const guard=a.items.at(-1);await command("configureWheelguard",a,{itemId:guard.id,corner:"front-left",plastic:5,metal:0});part={...guard.toObject(),inventoryId:"spare"};delete part._id;a.items.splice(a.items.indexOf(guard),1);}
+    a.system.service.salvaged=[part];
+    interceptUpdates(a,"apply","cancel");
+    await assert.rejects(install(a,p,"stock:spare"),/service record was not saved.*Install it again to finish without another roll or a second item/,kind);
+    const items=a.items.length,minutes=a.system.service.minutes,restore=noRoll();
+    try{assert.match(await install(a,p,"stock:spare"),/resumed from its saved roll/,kind);}finally{restore();}
+    assert.equal(a.items.length,items,kind);assert.equal(a.system.service.salvaged.length,0,kind);
+    assert.ok(a.system.service.minutes>minutes,kind);assert.equal(a.system.service.log.filter(entry=>entry.operation==="installPart").length,1,kind);
+  }
+});
+
+test("a commit a hook saved only in part stops for the GM, and a retry never counts time or the log twice",async()=>{
+  for(const strip of [["system.service.log"],["system.service.log","system.service.salvaged","flags.ballistic-asphalt.lastInstallation"]]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[gunPart("spare")];
+    interceptUpdates(a,"apply",{strip});
+    await assert.rejects(install(a,p,"stock:spare"),/only partly saved.*GM checks/,strip.join());
+    const minutes=a.system.service.minutes,restore=noRoll();
+    try{await assert.rejects(install(a,p,"stock:spare"),/GM checks|changed; select it again/,strip.join());}finally{restore();}
+    assert.equal(a.system.service.minutes,minutes,"time is not counted twice");assert.equal(weapons(a),1);
+  }
+});
+
+test("a part changed while its roll was saved, or during the roll, installs nothing",async()=>{
+  const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[gunPart("spare")];
+  interceptUpdates(a,{mutate:update=>{update["system.service.salvaged"][0].system.durability={value:1,max:3};return update;}});
+  await assert.rejects(install(a,p,"stock:spare"),/could not begin/);
+  assert.equal(weapons(a),0);
+  resetGameplay();
+  // A legacy tire removed during the roll: the entry that moves into its place is untouched.
+  const second=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;
+  second.a.system.tires[0]={...second.a.system.tires[0],value:0,missing:true};
+  const tire={name:"Spare tire",type:"component",tireSpec:{tire:"resistant",steelbelt:false,radial:false,offroad:false,tireFireproof:false,cycle:false},system:{kind:"tire",repairClass:"tire",weight:0,cost:0,spaces:0,durability:{value:5,max:9}}};
+  second.a.system.service.salvaged=[tire,gunPart()];
+  let once=true;
+  globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;second.a.system.service.salvaged=second.a.system.service.salvaged.slice(1);}return super.evaluate();}};
+  try{await assert.rejects(command("service",second.a,{operation:"installPart",target:"stock:legacy-0",tire:0,person:second.p.id,tools:"basic"}),/changed during the roll; nothing was applied/);}finally{globalThis.Roll=BaseRoll;}
+  assert.equal(second.a.system.service.salvaged.length,1);assert.equal(second.a.system.service.salvaged[0].name,gunPart().name);assert.equal(second.a.system.tires[0].missing,true);
+});
+
+test("a legacy entry gets a lasting id with its saved roll, and transfers leave every selector unique",async()=>{
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
+  a.system.service.salvaged=[gunPart(),gunPart("legacy-0")];
+  // Two entries answer to legacy-0: neither is guessed.
+  await assert.rejects(install(a,p,"stock:legacy-0"),/answer to this selection/);
+  a.system.service.salvaged=[gunPart("legacy-0")];b.system.service={minutes:0,log:[],salvaged:[gunPart()],replacements:[]};
+  await command("service",a,{operation:"transferStock",target:"stock:legacy-0",destinationUuid:b.uuid});
+  const ids=b.system.service.salvaged.map(entry=>entry.inventoryId);
+  assert.ok(ids.every(Boolean));assert.equal(new Set(ids).size,2);
+  await install(b,p,`stock:${ids[1]}`);
+  assert.equal(weapons(b),1);
+  // A legacy entry installed directly gets its lasting id in the step record write.
+  resetGameplay();
+  const c=await builtCar({funds:5000});c.a.system.service.salvaged=[gunPart()];
+  interceptUpdates(c.a,"apply","cancel");
+  await assert.rejects(install(c.a,c.p,"stock:legacy-0"),/not saved/);
+  assert.match(c.a.system.service.salvaged[0].inventoryId,/-part$/);
+  const restore=noRoll();
+  try{await installAgain(c.a,c.p);}finally{restore();}
+  assert.equal(weapons(c.a),1);
+});
+
+test("service work saved during the installation roll stops the installation and is kept",async()=>{
+  const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;
+  await command("purchaseArmor",a,{facing:"front",layer:"plastic",points:5,person:p.id,tools:"basic"});
+  a.system.service.salvaged=[gunPart("spare")];
+  let once=true;
+  globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;a.system.service.armorStock=[];a.system.service.log=[...a.system.service.log,{operation:"installArmor",target:"other"}];}return super.evaluate();}};
+  try{await assert.rejects(install(a,p,"stock:spare"),/changed during the roll; nothing was applied/);}finally{globalThis.Roll=BaseRoll;}
+  assert.deepEqual(a.system.service.armorStock,[]);assert.ok(a.system.service.log.some(entry=>entry.target==="other"));assert.equal(weapons(a),0);
 });

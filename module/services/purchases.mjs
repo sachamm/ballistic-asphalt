@@ -81,9 +81,9 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
   catch(error) {
     // Read back: an item made from this entry (installedFrom) and the entry itself.
-    // The item is found by the id saved on the entry before creation, or by its installedFrom mark.
+    // The item is found by the installation token saved on the entry (its id), or by its installedFrom mark.
     const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
-    const installed=Boolean(entry?.installing&&actor.items.get(entry.installing.itemId))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
+    const installed=Boolean(entry?.installation&&actor.items.get(entry.installation.token))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
     if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry keeps the saved attempt: install it again to finish recording it, without another roll or a second item.":"Refresh the vehicle before play."}`;
     return `${head} Installation was not completed: ${reason}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
   }
