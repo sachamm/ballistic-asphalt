@@ -36,6 +36,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     // A purchased part needs its payment in the ledger; an entry an installed item came from is not installed again.
     if(stock.txId!==undefined&&actor.system.service?.ledger?.[stock.txId]?.delta!==-stock.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before installing it.");
     if(!stock.inventoryId.startsWith("legacy-")&&installedFrom(actor,stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
+    if(stock.installing)throw new Error(INSTALLING);
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
@@ -85,18 +86,35 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     }
   }
   // The item must exist before the stock is released: a creation a hook cancels (no error) installs nothing.
-  // A purchased or salvaged part is found by its installedFrom mark, so another item added meanwhile doesn't count.
-  const legacy=Boolean(stock?.inventoryId?.startsWith("legacy-")),count=actor.items.contents.length,results=[];
+  // The entry is marked installing first, and only the service write that releases it clears the mark: an item
+  // created in a way that can't be confirmed (another item added meanwhile, its installedFrom mark dropped) leaves
+  // the entry refused, never installable twice. Its item is the one with the installedFrom mark.
+  const legacy=Boolean(stock?.inventoryId?.startsWith("legacy-"));
+  if(itemEffects.length&&!legacy)await markInstalling(actor,stock.inventoryId,true);
+  const before=new Set(actor.items.contents.map(item=>item.id)),results=[];
   for(const effect of itemEffects)results.push(await effect());
-  if(itemEffects.length&&!(legacy?results.every(result=>Array.isArray(result)&&result.length)&&actor.items.contents.length>count:installedFrom(actor,stock.inventoryId)))throw new Error(`${stock.name}: the installed item was not created (its creation was cancelled); nothing was installed, and the part stays in the parts inventory.`);
+  const found=!itemEffects.length||(legacy?results.every(result=>Array.isArray(result)&&result.length)&&actor.items.contents.length>before.size:installedFrom(actor,stock.inventoryId));
+  if(itemEffects.length&&!found&&!legacy&&actor.items.contents.some(item=>!before.has(item.id)))throw new Error(`${stock.name}: an item was created that can't be confirmed as this part (its installation mark is missing). The entry stays in the parts inventory, marked installing, and is refused until the GM checks the vehicle's equipment and clears or removes it.`);
+  if(itemEffects.length&&!found&&!legacy){await markInstalling(actor,stock.inventoryId,false);}
+  if(itemEffects.length&&!found)throw new Error(`${stock.name}: the installed item was not created (its creation was cancelled); nothing was installed, and the part stays in the parts inventory.`);
+  // Expected values are taken before the write, so a wrapper editing the submitted record in place changes only that.
+  const logLength=service.log.length;
   await applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label:stock?.name??tire.label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects});
   // Read back even when the update resolved: an installed part whose entry is still held, or a record without this attempt, is not reported as done.
   const saved=actor.system.service??{},held=stock&&!legacy&&attempt.success&&operation==="installPart"&&(saved.salvaged??[]).some(entry=>entry?.inventoryId===stock.inventoryId);
-  if(held||(saved.log??[]).length!==service.log.length)throw new Error(`${stock?.name??tire.label}: the service record was not saved${held?"; the part was installed, but its entry is still in the parts inventory and cannot be installed again, so remove it there":""}. Check the vehicle's service record before doing anything else.`);
+  if(held||(saved.log??[]).length!==logLength)throw new Error(`${stock?.name??tire.label}: the service record was not saved${held?"; the part was installed, but its entry is still in the parts inventory and cannot be installed again, so remove it there":""}. Check the vehicle's service record before doing anything else.`);
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
   return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
 }
 
+const INSTALLING="An installation of this part may be partly saved; check the vehicle's equipment, then clear the entry's installing mark or remove the entry.";
+// Writes or clears an entry's installing mark, confirmed by reading it back; marking failure stops before any item is created.
+async function markInstalling(actor,inventoryId,installing) {
+  const salvaged=foundry.utils.deepClone(actor.system.service?.salvaged??[]).map(entry=>entry?.inventoryId===inventoryId?(installing?{...entry,installing:true}:(({installing:_,...rest})=>rest)(entry)):entry);
+  try{await actor.update({"system.service.salvaged":salvaged});}catch{}
+  const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===inventoryId);
+  if(Boolean(entry?.installing)!==installing)throw new Error(installing?"The installation could not begin (its mark was not saved), so nothing was installed.":`Nothing was installed, but the entry's installing mark could not be cleared. ${INSTALLING}`);
+}
 // Whether an item was installed from this parts inventory entry (the mark installPart gives it).
 const installedFrom=(actor,inventoryId)=>actor.items.some(item=>item.flags?.[ID]?.installedFrom===inventoryId);
 
@@ -115,7 +133,8 @@ export async function transferInventory(actor,payload,user) {
   const [part]=source.salvaged.splice(index,1);
   // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
   if(part.txId!==undefined&&actor.system.service?.ledger?.[part.txId]?.delta!==-part.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
-  // An entry already installed here (installedFrom) can't move on to be installed again.
+  // An entry already installed here (installedFrom), or perhaps being installed, can't move on to be installed again.
+  if(part.installing)throw new Error(INSTALLING);
   if(!part.inventoryId.startsWith("legacy-")&&installedFrom(actor,part.inventoryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
   delete part.txId;
   let key=part.inventoryId;

@@ -228,20 +228,21 @@ function stockStatus(actor,stockId,expected) {
     :"The paid armor stock entry is no longer on the vehicle; check the vehicle's paid armor stock and armor before doing anything else.";
 }
 
-export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor)) {
+// With designForArmor, the order must fit the design together with any armor still in stock (the sheet's quote checks it too).
+export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor),designForArmor=null) {
   const facing=choice(payload.facing,FACINGS,"armor facing"),layer=choice(payload.layer??"plastic",Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
   const points=finite(Number(payload.points),"Armor modification points",{min:1,max:100,integer:true});
   const original=originalArmorPlan(actor),[,max]=ARMOR_LAYER_FIELDS[layer];
   const quote=armorPurchaseQuote({design:actor.system.design,facing,layer,points,currentArmor:(actor.system.armor[facing]?.[max]??0)+pendingArmorPoints(stock,facing,layer),originalArmor:original});
+  if(designForArmor)assertArmorDesign(designForArmor,armorWithAdded(actor,[...stock.map(entry=>({facing:entry.facing,layer:entry.layer,points:entry.remainingPoints})),{facing,layer,points}]));
   return {facing,layer,points,original,quote};
 }
 
 export async function purchaseArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
   const stock=validatedStock(actor),log=serviceLog(actor),funds=fundsBalance(actor.system.service);
-  const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock);
   // The whole purchase must fit the design together with any armor still in stock.
-  assertArmorDesign(designForArmor,armorWithAdded(actor,[...stock.map(entry=>({facing:entry.facing,layer:entry.layer,points:entry.remainingPoints})),{facing,layer,points}]));
+  const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock,designForArmor);
   maintenanceRequirements({skill:characterSkill(context.person.system,"mechanic"),difficulty:quote.difficulty,tools:context.tools,wounded:context.person.system.health.value===2});
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(funds<quote.total)throw new Error(insufficient);
@@ -323,10 +324,12 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     update[`system.armor.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
   }
   let warning;
+  // A zero-change ledger entry under this command's transaction id is written with the attempt, so the same
+  // command resolved again is refused (assertCommandFresh) instead of rolling another installation.
   try{warning=await confirmedUpdate(actor,update,{
     unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",
     partial:"The armor installation was only partly saved."
-  });warning=marking+warning;}
+  },{delta:0,kind:"service-installArmor",label:armorLabel(entry)});warning=marking+warning;}
   catch(error){
     // Nothing saved: the mark is cleared again for a retry.
     if(result.success&&!(error instanceof PartialArmorWrite))throw await clearMark(error);

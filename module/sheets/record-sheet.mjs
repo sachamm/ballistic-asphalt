@@ -1264,7 +1264,7 @@ function recordSheet(Base) {
       if(!output)return;
       const quote=()=>{
         try {
-          const {quote:price}=armorPurchaseRequest(this.document,{facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)});
+          const {quote:price}=armorPurchaseRequest(this.document,{facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)},undefined,armor=>designFor(this.document,undefined,{armor}));
           output.textContent=`$${price.total}: armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
         } catch(error) {output.textContent=error.message;}
       };
