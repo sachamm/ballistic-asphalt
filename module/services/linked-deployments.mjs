@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {planLinkedDeployment} from "../rules/linked-deployments.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 
 // `withWeapons`: a mixed link's mechanisms, started by the link's firing
 // action; its volley checks the crew member's firing action.
@@ -24,9 +25,13 @@ export async function startLinkedMechanisms(actor,plan) {
   if(!item||JSON.stringify(item.system[field])!==JSON.stringify(update[path]))throw new Error("Linked deployment was not confirmed saved. Review pending mechanisms before trying again.");
  }
 }
+// Records the crew member's firing action for this turn; throws unless it reads back.
+export async function recordCrewAction(person,state) {
+ const stamp=fireTurnKey(state);await person.update({"system.lastFired":stamp});
+ if(person.system.lastFired!==stamp)throw new Error("The crew firing action was not confirmed saved");
+}
 export async function startLinkedDeployment(actor,plan,person,state) {
  await startLinkedMechanisms(actor,plan);
- const stamp=`${state.id}:${state.turn}`;await person.update({"system.lastFired":stamp});
- if(person.system.lastFired!==stamp)throw new Error("The crew firing action was not confirmed saved. Review pending mechanisms before trying again.");
+ try{await recordCrewAction(person,state);}catch(error){throw new Error(`${error.message.replace(/\.$/,"")}. Review pending mechanisms before trying again.`);}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }

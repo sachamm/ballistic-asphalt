@@ -30,7 +30,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
-import {prepareLinkedDeployment,startLinkedDeployment,startLinkedMechanisms} from "./linked-deployments.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment,startLinkedMechanisms,recordCrewAction} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
@@ -1692,14 +1692,24 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     let started=false;
     const beforeEffect=target=>{if(!started){readmit();if(target)assertSupportedRecord(target);started=true;}};
     const results=[];
+    if(!deployment) {
+      for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect}));
+      await gunner.update({"system.lastFired":turnKey(state)});
+      return results.join(" ");
+    }
     // A mixed link's mechanisms start first, in one confirmed batch: if they
     // don't save, nothing has been fired. They keep their position until the
-    // operation completes, so they don't change the volley.
-    if(deployment){beforeEffect(null);await startLinkedMechanisms(actor,deployment);}
+    // operation completes, so they don't change the volley. The first weapon
+    // effect still runs its own admission and target checks.
+    readmit();await startLinkedMechanisms(actor,deployment);
+    const moving=`${deployment.updates.length} linked mechanism${deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"}`;
+    // Once they move, the crew member's firing action is used, even if the volley then fails.
+    const crew=async()=>{try{await recordCrewAction(gunner,state);return "";}catch(error){return `; the crew member's firing action was not recorded (${error.message.replace(/\.$/,"")}), so the GM must check that it isn't used again this turn`;}};
     try{for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect}));}
-    catch(error){if(deployment&&error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}. The linked mechanisms were started before this and keep moving.`;throw error;}
-    await gunner.update({"system.lastFired":turnKey(state)});
-    if(deployment)results.push(`${actor.name}: ${deployment.updates.length} linked mechanism${deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"} with this firing action; completes in five phases.`);
+    catch(error){const note=await crew();if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}. The ${moving} before this and keep moving; this firing action is used${note}.`;throw error;}
+    const note=await crew();
+    results.push(`${actor.name}: ${moving} with this firing action; completes in five phases${note}.`);
+    if(note)throw new Error(results.join(" "));
     return results.join(" ");
   }
   throw new Error(`Unknown action: ${action}`);
@@ -1720,8 +1730,6 @@ async function prepareAttackVolley(actor,payload,state,user) {
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined),withMechanisms:mixed}):null;
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
   const gunner=crewActor(actor,payload.person,"driver");
-  // Planned with the volley, so a mechanism that can't move refuses the whole action.
-  const deployment=mixed?prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,gunner,{withWeapons:true}):null;
   let frontLinked=false;
   if(group?.trikeFront) {
     const source=await tokenFor(actor,payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
@@ -1743,6 +1751,9 @@ async function prepareAttackVolley(actor,payload,state,user) {
     if(unaimedIds.has(weapon.id))automaticPlans.set(weapon.id,await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid));
     else await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,validateOnly:true,computerOverride:computer});
   }
+  // Planned with the volley, after its weapons as the sheet explains them, so
+  // a mechanism that can't move refuses the whole action.
+  const deployment=mixed?prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,gunner,{withWeapons:true}):null;
   return {linked,unaimedIds,gunner,computer,automaticPlans,deployment};
 }
 

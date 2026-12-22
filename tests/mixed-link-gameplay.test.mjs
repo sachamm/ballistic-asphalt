@@ -49,6 +49,9 @@ test("a mixed link needs a direction and admits every member before any write",a
  // An empty weapon refuses it before the mechanisms start.
  f.actuator.system.guardOperation={};f.weapon.system.ammunition.value=0;before=state(f);
  await assert.rejects(fire(f),/empty/);assert.equal(state(f),before);
+ // With both blocked, the weapon is named first, as the sheet explains it.
+ f.actuator.system.guardOperation={encounter:saved.id,at:3,raised:false};before=state(f);
+ await assert.rejects(fire(f),/empty/);assert.equal(state(f),before);
 });
 
 test("a mixed link's mechanisms move only when the link is fired",async()=>{
@@ -64,9 +67,51 @@ test("mechanisms that don't save stop the action before any shot",async()=>{
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.notEqual(f.p.system.lastFired,`${saved.id}:1`);
 });
 
-test("a volley that fails after the mechanisms started says they keep moving",async()=>{
+test("a volley that fails after the mechanisms started says they keep moving and uses the firing action",async()=>{
  const f=await setup(),original=f.weapon.update.bind(f.weapon);
  f.weapon.update=async()=>{throw new Error("disconnected");};
- try{await assert.rejects(fire(f),/linked mechanisms .*started/);}finally{f.weapon.update=original;}
+ try{await assert.rejects(fire(f),/^Error: disconnected\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{f.weapon.update=original;}
  assert.deepEqual(f.actuator.system.guardOperation,{encounter:saved.id,at:5,raised:false});
+ assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+ await assert.rejects(command("attack",f.a,{...f.payload,itemId:f.weapon.id,single:true}),/already/i);
+});
+
+test("a crew firing action that doesn't save is reported, with the shots and mechanisms kept",async()=>{
+ const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.p.update.bind(f.p);
+ f.p.update=async patch=>"system.lastFired" in patch?f.p:original(patch);
+ try{await assert.rejects(fire(f),/started lowering with this firing action; completes in five phases; the crew member's firing action was not recorded \(The crew firing action was not confirmed saved\), so the GM must check that it isn't used again this turn\.$/);}finally{f.p.update=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.at,5);
+});
+
+test("a target made unsupported while the mechanisms save stops the volley before its first shot",async()=>{
+ const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(...args)=>{const result=await original(...args);f.b.system.rules={profile:"unknown"};return result;};
+ try{await assert.rejects(fire(f),/keep moving; this firing action is used/);}finally{f.a.updateEmbeddedDocuments=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo,"no shot");assert.equal(f.actuator.system.guardOperation.at,5);
+});
+
+// A concealed turret on the link, with its own weapon mounted in it.
+async function turretSetup(raised){
+ const p=driver("Turret gunner"),a=vehicle("Turret car",p),q=driver("Turret target pilot"),b=vehicle("Turret target",q);
+ p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
+ await command("preset",a,{preset:"popup1"});const turret=a.items.at(-1);await command("configureTurret",a,{itemId:turret.id,raised});
+ await gun(a);const weapon=a.items.at(-1);weapon.system.mount="turret";
+ await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[weapon.id,turret.id]});
+ await command("build",a);
+ const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
+ return {a,p,b,link,weapon,turret,payload:{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:10}};
+}
+
+test("a raised turret fires its own weapon while the same action starts lowering it",async()=>{
+ const f=await turretSetup(true),ammo=f.weapon.system.ammunition.value;
+ await fire(f,{raised:false});
+ assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(f.turret.system.turretRaised,true);
+ assert.deepEqual(f.turret.system.turretOperation,{encounter:saved.id,at:5,raised:false});assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+ await phases(5);assert.equal(f.turret.system.turretRaised,false);assert.deepEqual(f.turret.system.turretOperation,{});
+});
+
+test("a concealed turret's weapon can't fire in the action that starts raising it",async()=>{
+ const f=await turretSetup(false),before=state(f);
+ await assert.rejects(fire(f,{raised:true}),/Raise the concealed turret before firing its weapons/);
+ assert.equal(state(f),before);assert.notEqual(f.p.system.lastFired,`${saved.id}:1`);
 });

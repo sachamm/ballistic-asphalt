@@ -3254,10 +3254,12 @@ mechanisms"), using the crew member's one firing action for the turn:
   (p. 58), with one direction for all of them. Each keeps its position until it
   completes, so the volley fires with the turret and guards as they stand: a
   weapon in a concealed turret still needs the turret raised before it fires.
-- Every member is checked before anything is written. The mechanisms are then
-  started in one batch, confirmed by reading it back; if that batch doesn't save,
-  nothing is fired. A volley that fails after they started says that they keep
-  moving.
+- Every member is checked before anything is written, the weapons first as the
+  sheet explains them. The mechanisms are then started in one batch, confirmed
+  by reading it back; if that batch doesn't save, nothing is fired. Once they
+  move, the crew member's firing action is used and confirmed by reading it
+  back, even if the volley then fails; the result says what moved and whether
+  that firing action was recorded.
 - Its mechanisms never move on their own: Raise/Lower all linked mechanisms
   refuses a mixed link, as the p. 57 activation is the whole link.
 These ordering and refusal choices are application policy, not source rules.
