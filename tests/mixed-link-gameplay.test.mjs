@@ -4,7 +4,7 @@
 // weapons and starts its deployment mechanisms (p. 58) in that action.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {startLinkedMechanisms,recordCrewAction} from "../module/services/linked-deployments.mjs";
 beforeEach(resetGameplay);
 
@@ -319,30 +319,36 @@ test("a successful volley writes every weapon, the power and the mechanisms in o
 
 test("a field that can't be placed after the commit is reported for the GM to place",async()=>{
  const f=await setup({oil:true}),original=scene.createEmbeddedDocuments,ammo=f.dropper.system.ammunition.value;
- scene.createEmbeddedDocuments=async type=>{if(type==="Drawing")throw new Error("disconnected");return original(type);};
+ // A rejection that isn't an Error is reported as text; the commit stands.
+ scene.createEmbeddedDocuments=async type=>{if(type==="Drawing")throw "disconnected";return original(type);};
  try{await assert.rejects(fire(f),/could not place .+ field.+Saved, but not completed: place the oil field at \([\d.-]+, [\d.-]+\) by hand \(disconnected\)\.$/);}finally{scene.createEmbeddedDocuments=original;}
  // The vehicle-side effects landed together.
  assert.equal(f.dropper.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
-test("damage that can't be queued after the commit is reported for the GM to apply, part included",async()=>{
- const f=await setup();f.payload={...f.payload,targetType:"tire",tire:0};const original=game.settings.set,ammo=f.weapon.system.ammunition.value;
+test("damage that can't be queued after the commit is reported for the GM to apply, part, dice and fire included",async()=>{
+ const f=await setup();Object.assign(f.weapon.system,{damage:"2d6",fireModifier:2,burnDuration:3});f.payload={...f.payload,targetType:"tire",tire:0};const original=game.settings.set,ammo=f.weapon.system.ammunition.value;
  game.settings.set=async()=>{throw new Error("disconnected");};
- try{await assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage was not queued \(disconnected\); apply it by hand: \d+ to Mixed link target \(tire 1\)\.$/);}finally{game.settings.set=original;}
+ try{await assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage was not queued \(disconnected\); apply it by hand: \d+ to Mixed link target \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\)\.$/);}finally{game.settings.set=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,0);
 });
 
 // Scheduled automatic fire commits as a volley does: planned again after its
 // dice, with no await before the commit.
-for(const change of ["destroyed","moved"])test(`an automatic shot whose ${change==="destroyed"?"weapon is destroyed":"target moves away"} during its dice spends nothing`,async()=>{
+const AUTOMATIC_REFUSALS={destroyed:/The weapon is destroyed/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,speed:/the vehicle's speed no longer drops this phase/};
+for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
- const weapon=await gun(a);weapon.system.automatic=true;token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;await command("start");
+ let weapon=await gun(a);
+ if(change==="speed"){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
+  // A port roll is made for a drop in water: the change lands during it.
+  const creek=new RegionDocument();Object.assign(creek,{name:"Creek",documentName:"Region"});Object.assign(creek.source,{name:"Creek",shapes:[{type:"rectangle",x:0,y:300,width:100,height:300,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});scene.regions.push(creek);}
+ weapon.system.automatic=true;const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
  const ammo=weapon.system.ammunition.value,evaluate=Roll.prototype.evaluate;let changed=false;
- Roll.prototype.evaluate=async function(){if(!changed&&this.formula==="2d6"){changed=true;if(change==="destroyed")weapon.system.durability.value=0;else target.x=800;}return evaluate.call(this);};
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
  let report;try{saved.phase=5;report=await command("next");}finally{Roll.prototype.evaluate=evaluate;}
  assert.ok(changed,"the dice were rolled");
- assert.match(report,change==="destroyed"?/Automatic car, Test gun: automatic fire not resolved; The weapon is destroyed; nothing was spent\./:/Automatic car, Test gun: automatic fire not resolved; its weapon or target changed while its dice were rolled; nothing was spent\./);
- assert.equal(weapon.system.ammunition.value,ammo);assert.equal(weapon.system.lastFired,"");
+ assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire not resolved; ${AUTOMATIC_REFUSALS[change].source}; nothing was spent\\.`));
+ assert.equal(weapon.system.ammunition.value,ammo);assert.ok(!weapon.system.lastFired);
  assert.ok(!saved.pending.some(hit=>hit.actorUuid===b.uuid),"no damage queued");
 });
 
@@ -358,5 +364,5 @@ test("a trike target that gains an exposed turret during the crew stamp's save i
 test("a rocket pod's damage that can't be queued keeps its control grouping in the GM's instructions",async()=>{
  const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});const original=game.settings.set;
  game.settings.set=async()=>{throw new Error("disconnected");};
- try{await assert.rejects(fire(f),/apply it by hand: \d+ to Mixed link target \(front, no control hazard of its own\), \d+ to Mixed link target \(front, control hazard from \d+ damage\)\.$/);}finally{game.settings.set=original;}
+ try{await assert.rejects(fire(f),/apply it by hand: \d+ to Mixed link target \(front, dice \d, no control hazard of its own\), \d+ to Mixed link target \(front, dice \d, control hazard from \d+ damage\)\.$/);}finally{game.settings.set=original;}
 });
