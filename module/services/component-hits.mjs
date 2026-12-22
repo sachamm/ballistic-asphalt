@@ -336,9 +336,10 @@ export function legacyHitCutoff(state) {
 }
 function legacyHit(state,key,tire) {
   const before=state.hitRecords===2?undefined:tire?state.legacyTiresBefore:state.hitRecords===true?undefined:state.legacyHitsBefore;
-  if(before===undefined||!isText(key)||!key.startsWith(`${state.id}:`))return false;
-  // A malformed saved cutoff cannot clear a hit: it is held for the GM.
-  if(!isCount(before))return true;
+  if(before===undefined)return false;
+  // A saved cutoff that cannot be read fails closed: the head stops as malformed.
+  if(!isCount(before))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
+  if(!isText(key)||!key.startsWith(`${state.id}:`))return false;
   const count=Number(key.slice(state.id.length+1));
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<before;
 }
@@ -351,7 +352,13 @@ function legacyHit(state,key,tire) {
 // is gone waits for the GM to discard it, never settling unapplied.
 export const legacyHeld=(state,key,hit)=>!hit?.searchlight&&legacyHit(state,key,hit?.tire!==undefined);
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.searchlight||!legacyHit(state,key,hit?.tire!==undefined)||hitRecordIds(state,actor,key,hit?.tire!==undefined?"tire":"armor").length)return;
+  // Only this version's own first record for the hit (a record object for an
+  // armor hit's armor part, or a tire hit's target, saved before any other)
+  // releases the hold; its contents are checked when the hit resumes.
+  const tire=hit?.tire!==undefined,part=tire?"target":"armor";
+  if(hit?.searchlight||!legacyHit(state,key,tire))return;
+  const ids=hitRecordIds(state,actor,key,tire?"tire":"armor"),first=records(state,actor)[recordId(actor,key,part)];
+  if(ids.length&&plain(first)&&first.part===part)return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
   // (one dropped by a partial write is saved again).
