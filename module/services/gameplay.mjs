@@ -447,7 +447,8 @@ export function registerGameplay() {
         await message.update({content: `<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(result)}</p></article>`,[`flags.${ID}.status`]: "complete"});
       } catch (error) {
         const decision=error.code==="collision-exterior-excess";
-        await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.message)}</p></div>`,[`flags.${ID}.status`]: decision?"blocked":"failed",...(decision?{[`flags.${ID}.decision`]:{version:1,code:error.code,...clone(error.details)}}:{})});
+        // A stopped queued hit's detail stays with the GM (this client's notice).
+        await message.update({content: `<div class="ballistic-asphalt"><p class="ba-error">${escape(error.publicMessage??error.message)}</p></div>`,[`flags.${ID}.status`]: decision?"blocked":"failed",...(decision?{[`flags.${ID}.decision`]:{version:1,code:error.code,...clone(error.details)}}:{})});
         ui.notifications.error(error.message);
       }
     })).catch(error => {ui.notifications.error(error.message);console.error("Ballistic Asphalt command processing",error);});
@@ -1369,7 +1370,11 @@ async function acknowledgeReconciliation(user,payload={}) {
 // The note every client reads says only that the hit stopped; its reason,
 // which may name crew, damage or concealed equipment, goes to the GM-only
 // hit store (saveStopDetail) and to the GM in the command's error.
+// The public command message gets only this; the detail (which may name
+// concealed equipment or crew) goes to the GM-only store and the GM's notice.
+const stopPublicMessage=key=>`Hit ${key} stopped; the GM has the reason (the GM-only hit store, shown on the record sheet). Fix the cause and advance again, or discard the hit.`;
 const stopNote=async(key,name,error)=>{
+  error.publicMessage=stopPublicMessage(key);
   await saveStopDetail(key,`${name}: ${error.message}`);
   await mutateEncounter(draft=>{
     if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
@@ -1398,8 +1403,13 @@ async function advancePhase(user,payload) {
   try{made=await ensureHitStore();}
   catch(error){let key=null;try{if(state.pending?.length)key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
   if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
+  const generated=JSON.stringify(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
+  // What those resolved (a grenade's landing and detonation, the hits they
+  // queue) is saved before any hit's record or write, so a stopped hit is in
+  // the saved queue (discardable) and a retry never rolls the landing again.
+  if(JSON.stringify(state)!==generated)await saveEncounter(state);
   let settled=false;
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;

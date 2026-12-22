@@ -1945,6 +1945,10 @@ write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
 
 Queued (phase-end) hits are made retry-safe; this is bookkeeping, not a rule.
+What the phase end resolves before its queue (automatic fire, a grenade's
+landing and detonation, and the hits they queue) is saved before any hit's
+record or write, so a stopped hit is in the saved queue and a retry never
+rolls a landing again.
 Each pending hit gets a key from the encounter id and the count of hits
 resolved so far, which is saved with the queue shift.
 
@@ -2072,7 +2076,8 @@ and a delayed stop reason of a hit no longer at the queue head is not saved. The
 encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
 store (until the hit settles), shown on the GM's record sheet and in the
-command's error; an upgrade hold's note names no target either; a hold waits on its
+GM's own error notice; the public command message says only that the hit
+stopped; an upgrade hold's note names no target either; a hold waits on its
 own note. A gone target whose hit has a record or a hold stops for the GM. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.
