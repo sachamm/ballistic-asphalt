@@ -1959,13 +1959,17 @@ rolled for it (door, layer selections, location, interception dice). The
 damage is a pure function of those inputs and dice (Classic pp. 41, 48–49), so
 every attempt works out the same armor, far face, item damage, injuries and
 fire effect. A record that cannot give a plan (a missing hit id, an input
-naming another facing, a negative face value) stops the hit before any effect.
+naming another facing, a negative face value, or rolls missing a die the
+inputs call for: the door die, a pick for each layer, the location, or the
+interception dice of each struck crew member wearing a kit or vest) stops the
+hit before any effect.
 The store holds only the queue head's record and is cleared once the hit
 settles, keeping the record of whichever hit is then at the queue head. Only
 the active GM writes it, and only for the hit at the queue head (a record for
 one discarded meanwhile is neither made nor saved). A store whose creation is
 cancelled names nothing, and an advance whose phase changed while the store
-was made stops before any effect. A store that is gone or that a player can read stops
+was made stops before any effect. A store made while another GM session
+named a valid one is deleted, and the earlier binding stands. A store that is gone or that a player can read stops
 the queue head with its note; the GM discards it, and the next hit makes a new
 store.
 
@@ -2033,7 +2037,10 @@ queue head they name waits on the same note; an acknowledgment of that note
 given before the upgrade is dropped, so it releases nothing. A hold is released only by the
 GM's recorded acknowledgment of its own note (acknowledging every note at once
 releases none; a note lost without one is saved again). Any error that stops a
-queued hit leaves one note for it, replaced on each stop; a hold waits on its
+queued hit leaves one note for it, replaced on each stop. The note, in the
+encounter every client reads, says only that the hit stopped; its reason
+(which may name crew, damage or concealed equipment) is kept in the GM-only
+store, shown on the GM's record sheet and in the command's error; a hold waits on its
 own note. A gone target whose hit has a record or a hold stops for the GM. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.

@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,plain,stepDone,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
-import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord} from "./hit-store.mjs";
+import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -1027,9 +1027,23 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // A stored armor record's plan; a record it cannot give one for is malformed.
+// Whether stored rolls hold every die the inputs call for, as prepareVehicleDamage
+// rolls them: the door die, one pick per layer, the location, and personal
+// interception dice for exactly the struck crew wearing a kit or vest.
+function rollsComplete(inputs,hit,rolls) {
+  const die=value=>Number.isSafeInteger(value)&&value>=1&&value<=6,pick=(value,length)=>Number.isSafeInteger(value)&&value>=0&&value<Math.max(1,length);
+  if(inputs.open&&!hit.burst?!die(rolls.door):rolls.door!==null)return false;
+  if(!Array.isArray(rolls.selections)||!plain(rolls.personal)||!Array.isArray(inputs.center))return false;
+  const layers=hit.collision?[]:[inputs.near,...inputs.center,inputs.far];
+  if(rolls.selections.length!==layers.length||!layers.every((layer,index)=>Array.isArray(layer)&&pick(rolls.selections[index],layer.length)))return false;
+  if(hit.collision?rolls.location!==0:!pick(rolls.location,inputs.center.length))return false;
+  const struck=hit.collision?[]:vehicleHitPlan(inputs,hit,{...rolls,personal:{}}).result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0).map(event=>event.id.slice(5)).filter(id=>plain(inputs.gear?.[id])&&(inputs.gear[id].kit!==null||inputs.gear[id].vest!==null));
+  const ids=Object.keys(rolls.personal);
+  return ids.length===struck.length&&struck.every(id=>plain(rolls.personal[id])&&die(rolls.personal[id].kit)&&die(rolls.personal[id].vest));
+}
 function storedPlan(actor,hit,record) {
   const face=value=>plain(value)&&isCount(value.plastic)&&isCount(value.metal);
-  try{if(plain(record.inputs)&&plain(record.rolls)&&record.inputs.barrier===false&&plain(record.inputs.faces)&&Object.values(record.inputs.faces).every(face)&&plain(record.inputs.items))return vehicleHitPlan(record.inputs,hit,record.rolls);}catch{}
+  try{if(plain(record.inputs)&&plain(record.rolls)&&record.inputs.barrier===false&&plain(record.inputs.faces)&&Object.values(record.inputs.faces).every(face)&&plain(record.inputs.items)&&rollsComplete(record.inputs,hit,record.rolls))return vehicleHitPlan(record.inputs,hit,record.rolls);}catch{}
   throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 }
 
@@ -1283,10 +1297,16 @@ async function acknowledgeReconciliation(user,payload={}) {
 // Every stop of a queued hit (a malformed record, a cancelled write, a part gone, a
 // failed queue save) leaves one note, with its latest reason, if the hit is
 // still the queue head.
-const stopNote=(key,name,error)=>mutateEncounter(draft=>{
-  if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
-  draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`${name}: hit ${key} stopped: ${error.message} Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
-}).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
+// The note every client reads says only that the hit stopped; its reason,
+// which may name crew, damage or concealed equipment, goes to the GM-only
+// hit store (saveStopDetail) and to the GM in the command's error.
+const stopNote=async(key,name,error)=>{
+  await saveStopDetail(key,`${name}: ${error.message}`);
+  await mutateEncounter(draft=>{
+    if(!draft.pending?.length||pendingHitKey(draft)!==key)return;
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);noteForGM(draft,`stop:${key}`,`Hit ${key} stopped; the reason is in the command report and the GM-only hit store. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+  }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
+};
 // The steps a queued hit on this target can take, each given its token when
 // the record is made (a step not foreseen here gets one before it writes).
 const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
