@@ -982,7 +982,10 @@ async function damageTireDetailed(actor, index, hit, state, key) {
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,key?{key,guard:effectGuard(state,actor,key),tire:tireIndex,amount:intercepted.amount,summary:intercepted.summary}:undefined);
   }
   const replay=recorded;
-  const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading):"";
+  // A keyed hit's hazard write is a verified write, checked by its guard first.
+  const verify=key?{guard:effectGuard(state,actor,key),verify:true}:null;
+  if(verify)verify.failure=()=>`${actor.name}: the tire damage hazard was not saved (handling ${actor.system.handling}, expected ${verify.handling}); the hit stays pending for GM review.`;
+  const control=hit.wheelDamage&&damageHazard(hit.controlAmount??amount)?await applyControl(actor,damageHazard(hit.controlAmount??amount),2,state,hit.travelHeading,{result:verify}):"";
   return {report:`${actor.name}: tire ${tireIndex+1} ${replay?`damage was already recorded (${replay.amount} damage, DP ${replay.to.durability})`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
 // The fields a tire damage write sets (component-hits.mjs): the struck tire's
@@ -1092,10 +1095,6 @@ async function controlStep(state,key,actor,check,step="hazard",label="the damage
   control.failure=()=>`${actor.name}: ${label} was not saved (handling ${actor.system.handling}, expected ${control.handling}); the hit stays pending for GM review.`;
   return await runStep(state,actor,key,step,label,async()=>await check(control),[actor]);
 }
-// Whether every value of an update reads back as written (a replaced object
-// as a whole: each of its fields; extra fields the data model adds are fine).
-// The same comparison as every verified write (verified-write.mjs).
-const updateSaved=payloadSaved;
 
 // Crew injuries with their recorded interception dice. A keyed hit runs them
 // as one step (heldStep).
@@ -1215,8 +1214,10 @@ async function aeroStep(state,key,actor,hit,side,amount,opposite,remaining) {
   if(hit.turret)return;
   const guard=effectGuard(state,actor,key);
   await runStep(state,actor,key,"aero","the airfoil damage",async()=>{
-    // Each airfoil write is a verified write, so the step is done only once they read back.
-    await settleAerodynamics(actor,side,amount,guard);if(remaining)await settleAerodynamics(actor,opposite,remaining,guard);
+    // Each airfoil write is a verified write, and both sides read back again
+    // once both are written, so a second write undoing the first is caught.
+    const written=[...await settleAerodynamics(actor,side,amount,guard),...(remaining?await settleAerodynamics(actor,opposite,remaining,guard):[])];
+    if(!written.every(({_id,...expected})=>payloadSaved(actor.items.get(_id),expected)))throw new Error(`${actor.name}: the airfoil damage was not saved; the hit stays pending for GM review.`);
   },[actor]);
 }
 // A pending keyed armor hit: completes missing fields from its marker, never

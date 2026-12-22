@@ -2072,10 +2072,17 @@ dependents, the handling refresh, tires, wheelguards, the wheel-loss crash,
 the control result, and each injury write including a tripod gunshield, kit
 or vest interception) goes through one verified write: the check, a deep copy
 of the payload sent, and every field of it read back against a copy taken
-before the write. A cancelled write, or one a hook drops a field from, is never
-taken as saved, so an interception that did not save reduces no injury and
-the injury is not applied; only a keyed hit's write that throws but reads back
-as saved is confirmed. A legacy flag marker sent with a tire or wheelguard
+before the write (an array whole, by length too; a replaced object such as
+medical state exactly, with no field left over; an item through its actor's
+collection, so one removed or replaced meanwhile is not confirmed). A
+cancelled write, or one a hook drops a field from, is never taken as saved,
+so an interception that did not save reduces no injury and the injury is not
+applied. A write that throws but reads back as saved is confirmed only where a
+retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard,
+crash and control writes, and every injury's person and worn-armor writes;
+elsewhere (a collision's writes, which its own guard may refuse after they
+land) the throw stands. Two-sided airfoil damage is read back again once both
+sides are written. A legacy flag marker sent with a tire or wheelguard
 write is checked by its own read-back, not the payload's, since values saved
 without it count as applied. Each store write gets its own copy of its records, read back
 against a separate copy, so a hook editing the payload in place cannot pass

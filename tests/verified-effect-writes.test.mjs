@@ -41,3 +41,19 @@ test("a tripod gunshield write a hook cancels is not credited and no injury is a
   await assert.rejects(injurePerson(operator,3,STATE,{weaponHit:true,vehicleEffect:"full",tripodShieldInterceptionDie:1,pose}),/Shielded gunner: .*'s interception was not saved, so it reduced nothing; no injury was applied/);
   assert.equal(tripod.system.tripodShield.value,3);assert.equal(operator.system.health.value,3);
 });
+
+// #178 pre-review on c75ebd5.
+test("an injury whose medical log a hook appends a duplicate entry to is not saved",async()=>{
+  const person=driver("Patient");person.system.health={value:3,max:3};person.system.bodyArmor={value:0,max:0};game.actors.push(person);
+  const original=person.update.bind(person);
+  person.update=async update=>{const result=await original(update);const log=person.system.medical?.log;if(log?.length)log.push(structuredClone(log.at(-1)));return result;};
+  await assert.rejects(injurePerson(person,1,STATE),/Patient: the injury was not saved/);
+});
+
+for(const [label,change] of [["removed",(person,armor)=>{person.items.splice(person.items.indexOf(armor),1);}],["replaced",(person,armor)=>{const copy=Object.assign(Object.create(Object.getPrototypeOf(armor)),structuredClone({...armor,update:undefined}));copy.update=armor.update;copy.system.durability.value=9;person.items.splice(person.items.indexOf(armor),1,copy);}]])test(`worn armor ${label} while its injury write saves is not confirmed from the detached item`,async()=>{
+  const person=driver("Armored");person.system.health={value:3,max:3};game.actors.push(person);
+  await person.createEmbeddedDocuments("Item",[{name:"Plate",type:"equipment",system:{kind:"personalArmor",durability:{value:4,max:4}}}]);
+  const armor=person.items.at(-1);person.system.wornArmor=armor.id;person.system.bodyArmor={value:4,max:4};
+  const original=armor.update.bind(armor);armor.update=async update=>{const result=await original(update);change(person,armor);return result;};
+  await assert.rejects(injurePerson(person,2,STATE),/Armored: the injury was not saved \(Plate\)/);
+});

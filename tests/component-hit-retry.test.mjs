@@ -1773,3 +1773,18 @@ test("a store repair still owed when the encounter ends is made before the next 
   queue(turretHit(b));await command("next");
   assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);assert.equal(saved.hitStoreRepair,undefined);
 });
+
+// #178 pre-review on c75ebd5.
+test("a keyed tire hit's hazard write a hook cancels keeps the hit pending",async()=>{
+  const {b}=await setup();queue(tireHit(b));
+  const original=b.update.bind(b);b.update=async update=>"system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update)?b:original(update);
+  await assert.rejects(command("next"),/Target car: the tire damage hazard was not saved/);assert.equal(saved.pending.length,1);
+});
+
+test("a second airfoil write that undoes the first stops the airfoil step",async()=>{
+  const {b}=await setup();const dam=await airdam(b),rear=await spoiler(b);
+  b.system.armor.front.value=0;b.system.armor.rear.value=0;b.system.crew=[];queue(frontHit(b,12));
+  const original=b.updateEmbeddedDocuments.bind(b);
+  b.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);if(updates.some(update=>update._id===rear.id))dam.system.durability.value=4;return result;};
+  await assert.rejects(command("next"),/Target car: the airfoil damage was not saved/);assert.equal(saved.pending.length,1);
+});
