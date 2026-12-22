@@ -93,6 +93,17 @@ const unwrapped=value=>{if(!replacement(value))return value;const Replacement=fo
 const savedAt=(source,path)=>path.split(".").reduce((target,key)=>target?.[key],source);
 const savedSame=(value,saved)=>JSON.stringify(unwrapped(value))===JSON.stringify(saved);
 const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=>!prefix&&key==="_id"?[]:plain(value)&&!replacement(value)?changeLeaves(value,`${prefix}${key}.`):[[`${prefix}${key}`,value]]);
+// Every value a step writes, with the value it found there (items by id):
+// saved with the step before it writes, so a retry that would write other
+// values, or over other values, stops (first plan wins).
+function writtenPlan(document,update) {
+  const plan={};
+  for(const [path,value] of Object.entries(update)) {
+    if(path!=="items"){plan[path]=[savedAt(document,path)??null,unwrapped(value)??null];continue;}
+    for(const change of Array.isArray(value)?value:[]){const item=document.items?.get?.(change?._id);for(const [field,entry] of changeLeaves(change))plan[`items.${change._id}.${field}`]=[item?savedAt(item,field)??null:null,unwrapped(entry)??null];}
+  }
+  return JSON.parse(JSON.stringify(plan));
+}
 function changedOnly(document,update) {
   const kept={};
   for(const [path,value] of Object.entries(update)) {
@@ -116,6 +127,11 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   // first plan saved wins: a retry that works out another result (the target
   // changed since) stops for the GM instead of rewriting it.
   if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
+  if(progress) {
+    const plan=writtenPlan(document,update),saved=stepResult(progress,`plan:${step}`);
+    if(saved!==undefined&&canonical(saved)!==canonical(plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
+    if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
+  }
   if(progress&&(!tokenOf(progress,step)||result!==undefined||progress.staged)){await addStepToken(progress,step,result);progress.staged=false;}
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);

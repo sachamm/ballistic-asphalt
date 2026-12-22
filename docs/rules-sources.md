@@ -1994,8 +1994,8 @@ an empty list. A retry that calls for other dice than were kept, more or
 fewer (the target changed meanwhile), stops for the GM, and kept dice their
 formula cannot give make the record malformed. The first plan saved wins: a
 retry that works out another outcome for a step (a light or tire changed
-meanwhile; a step's saved outcome names every component it changes, with its
-values before and after, so any change to them is caught) stops for the GM instead of
+meanwhile; every step saves, before it writes, each value it writes with the
+value it found there, items by id, so any change to them is caught) stops for the GM instead of
 rewriting it. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
@@ -2060,7 +2060,9 @@ destroyed: an earlier version that absorbed nothing wrote neither DP nor
 marker, so whether its hazard applied cannot be told. That decision is made
 once, from the head's documents before this version applies any of it, and
 saved (`legacyStepDecision`), so a light this version destroys is never taken
-for one the earlier version did. That hold is released only by the GM's
+for one the earlier version did. A light or tire record from
+part one under such a marker stops as malformed (discard it) before any
+hold note. That hold is released only by the GM's
 recorded acknowledgment of its own note (acknowledging every note at once
 releases none; a note lost without one is saved again). Any error that stops a
 queued hit leaves one note for it, replaced on each stop; a participant that
