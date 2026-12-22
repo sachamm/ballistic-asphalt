@@ -96,10 +96,11 @@ const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=
 // Every value a step writes, with the value it found there (items by id):
 // saved with the step before it writes, so a retry that would write other
 // values, or over other values, stops (first plan wins).
-function writtenPlan(document,update) {
+// found: the values a patch was worked out from, by path (the live ones otherwise).
+function writtenPlan(document,update,found=null) {
   const plan={};
   for(const [path,value] of Object.entries(update)) {
-    if(path!=="items"){plan[path]=[savedAt(document,path)??null,unwrapped(value)??null];continue;}
+    if(path!=="items"){plan[path]=[(found&&path in found?found[path]:savedAt(document,path))??null,unwrapped(value)??null];continue;}
     for(const change of Array.isArray(value)?value:[]){const item=document.items?.get?.(change?._id);for(const [field,entry] of changeLeaves(change))plan[`items.${change._id}.${field}`]=[item?savedAt(item,field)??null:null,unwrapped(entry)??null];}
   }
   return JSON.parse(JSON.stringify(plan));
@@ -117,7 +118,7 @@ function changedOnly(document,update) {
 // returns the document. An unkeyed update (none when empty) gets the same
 // check, without a marker or retry.
 // result: what the step worked out, kept in the GM-only record before it writes.
-export async function stepUpdate(document,progress,step,update,what,result=undefined) {
+export async function stepUpdate(document,progress,step,update,what,result=undefined,found=null) {
   // An unkeyed update leaves out values already saved, so a write that would
   // change nothing is skipped rather than read as cancelled.
   if(!progress)update=changedOnly(document,update);
@@ -128,7 +129,7 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   // changed since) stops for the GM instead of rewriting it.
   if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
   if(progress) {
-    const plan=writtenPlan(document,update),saved=stepResult(progress,`plan:${step}`);
+    const plan=writtenPlan(document,update,found),saved=stepResult(progress,`plan:${step}`);
     if(saved!==undefined&&canonical(saved)!==canonical(plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }
@@ -136,7 +137,7 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
   // With no wait before the write, the values the plan found are read again,
   // with the hit's own check (an injury's protection), after the store writes.
-  if(progress){if(canonical(writtenPlan(document,update))!==canonical(stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);progress.recheck?.();}
+  if(progress){progress.recheck?.();if(canonical(writtenPlan(document,update))!==canonical(stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.`);}
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);

@@ -904,7 +904,8 @@ async function protectedInjury(person,amount,state,options,progress) {
     const rolls=options.weaponHit&&amount>0;
     if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   } else {
-    kept=await injuryProtection(person,amount,options);await keepResult(progress,step,kept);
+    // Staged: saved with the injury's token and plan in one store write.
+    kept=await injuryProtection(person,amount,options);const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[step]:kept}};progress.staged=true;
   }
   // The injury applies the recorded protection and dice: the live gear is read
   // only here, after the record saved and with no wait before injurePerson
@@ -1000,6 +1001,9 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
+    // The tires the write is worked out from: the plan's found values, so a
+    // tire changed during the interception roll stops the step.
+    const found={"system.tires":structuredClone(tires)};
     const dice=stepDice(progress,"tire",roll);
     intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
     await dice.save();
@@ -1011,7 +1015,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     // and after, so a retry that finds either changed stops (first plan wins).
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
     const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null};
-    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{hit:{progress,items:intercepted.guard?[intercepted.guard]:[],value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
+    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{hit:{progress,found,items:intercepted.guard?[intercepted.guard]:[],value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   const hazard=hit.wheelDamage&&damageHazard(hit.controlAmount??amount);
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";
@@ -1148,8 +1152,11 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     }
     // An injury still to apply uses the protection and dice the hit was worked
     // out with, so the person's protection must be unchanged.
-    if(progress&&stepDone(person,progress,`injury-${person.id}`)===undefined&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
-    injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress}));
+    // stepUpdate checks it again right before the injury writes.
+    const check=()=>{if(JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);};
+    const due=progress&&stepDone(person,progress,`injury-${person.id}`)===undefined;
+    if(due){check();progress.recheck=check;}
+    try{injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress}));}finally{if(due)delete progress.recheck;}
   }
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
@@ -2010,7 +2017,7 @@ async function updateTires(actor,tires,state,heading,options) {
   const {control,onLoss,hit}=options??{},progress=hit?.progress??null;
   const result=options?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[];
-  if(!options?.events)await stepUpdate(actor,progress,"tire",{"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result});
+  if(!options?.events)await stepUpdate(actor,progress,"tire",{"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result},hit?.found);
   // A replay refreshes too: the saved step may have destroyed the shroud.
   if(hit?.items?.length||options?.events)await refreshHandlingEquipment(actor);
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);

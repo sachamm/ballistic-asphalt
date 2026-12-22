@@ -1082,7 +1082,7 @@ test("a pedestrian's health changed while the injury's plan saves stops instead 
   const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
   await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});
   const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const saved=await original(update);if(JSON.stringify(Object.values(update)[0]?.value??update).includes('"plan:injury-'))p.system.health.value=1;return saved;};return entry;};
-  await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);JournalEntry.create=make;
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved|protection of the person this hit injures \(2 damage\) changed/);JournalEntry.create=make;
   assert.equal(p.system.health.value,1,"the change is kept");assert.equal(saved.pending.length,1);
 });
 for(const [kind,build] of [["light",async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}],["body",async()=>{const run=await setup();queue(frontHit(run.b,3));return run;}]])test(`a ${kind} hit's saved hazard whose driver is no longer able stops instead of being dropped`,async()=>{
@@ -1141,4 +1141,31 @@ test("a stop whose detail is already stored, word for word, still counts as stor
   const {b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`;
   for(let i=0;i<2;i++){const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();if(!i){const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{const before=JSON.stringify(entry.flags);const result=await update(data);return JSON.stringify(entry.flags)===before?undefined:result;};}}
   assert.equal(saved.reconcile.find(note=>note.id===`stop:${key}`).stored,true);
+});
+// A store write wrapper that runs change when the write carries text.
+const duringStoreWrite=(text,change)=>{const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const result=await original(update);if(JSON.stringify(Object.values(update)[0]?.value??update).includes(text))change();return result;};return entry;};return ()=>{JournalEntry.create=make;};};
+test("a crew member's gear changed while their injury's plan saves stops instead of injuring against it",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value;
+  const restore=duringStoreWrite('"plan:injury-',()=>{p.system.bodyArmor={value:2,max:2};});
+  await assert.rejects(command("next"),/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck/);restore();
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+test("a tire changed during a tire step's interception roll stops instead of being overwritten",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});
+  await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
+  const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){b.system.tires[1].value=1;return super.evaluate();}};
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);globalThis.Roll=Base;
+  assert.equal(b.system.tires[1].value,1,"the other tire's change is kept");assert.equal(saved.pending.length,1);
+});
+test("a pedestrian's protection, dice and injury plan are saved in one store write",async()=>{
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
+  const writes=[];const restore=duringStoreWrite('"injury-',()=>{});const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{writes.push(JSON.stringify(Object.values(update)[0]?.value??update));return original(update);};return entry;};
+  await command("next");JournalEntry.create=make;restore();
+  const both=writes.filter(text=>text.includes('"plan:injury-')),alone=writes.filter(text=>/"injury-[^"]*":\{"gear"/.test(text)&&!text.includes('"plan:injury-'));
+  assert.equal(both.length,1);assert.ok(/"injury-[^"]*":\{"gear"/.test(both[0]),"the protection saves with the plan");assert.equal(alone.length,0);
 });
