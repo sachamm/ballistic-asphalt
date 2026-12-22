@@ -2058,12 +2058,18 @@ ending reports them, and they carry into the next encounter.
 
 The records hold crew health, gear and item values, so players never receive
 them; the primary GM, who resolves every queued hit, alone reads and writes
-them. The queue stays in the encounter setting: a settled hit's records are
-removed after the save that takes it out of the queue, and any left by a failed
-removal go before the next hit runs (only the queue head has records). Records
-an earlier version kept in the encounter setting move to GM-only storage on the
-primary GM's load, or before the next advance or discard, and are then removed
-from the setting.
+them. The queue stays in the encounter setting, which names the store's journal
+entry (made once an advance is allowed); a named store that is gone or no longer
+GM-only stops the hit until the GM restores it or discards the hit, which
+replaces the store (retried before the next hit if that fails). A record is
+saved only while its hit is the saved encounter's queue head. A settled hit's
+records are removed after the save that takes it out of the queue, and any left
+by a failed removal go before the next hit runs (only the queue head has
+records). Records an earlier version kept in the encounter setting move to the
+store on the primary GM's load, or before the next advance or discard, and leave
+the setting only once the store reads back exactly the merged records. That
+version wrote items without an issue mark, so a moved written record's item
+write counts as issued, or as done once a later step started.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one

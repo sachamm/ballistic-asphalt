@@ -21,10 +21,10 @@ JournalDocument.prototype.update=function(update){
 };
 beforeEach(()=>{saveHooks=[];const set=game.settings.set;game.settings.set=(scope,key,value)=>["carriedObstacles","phaseDebris"].includes(key)?set(scope,key,value):through(value,next=>set(scope,key,next));});
 // The GM-only store's records, live; setting them creates the store.
-const storeEntry=()=>game.journal.find(entry=>entry.flags?.["ballistic-asphalt"]?.hitStore);
+const storeEntry=()=>game.journal.get(saved.hitStore);
 const hp={
   get v(){return storeEntry()?.flags["ballistic-asphalt"].hitProgress;},
-  set v(value){let entry=storeEntry();if(!entry){entry=new JournalDocument({name:"Hit progress",ownership:{default:0},flags:{"ballistic-asphalt":{hitStore:true}}});game.journal.push(entry);}if(value===undefined)delete entry.flags["ballistic-asphalt"].hitProgress;else entry.flags["ballistic-asphalt"].hitProgress=value;}
+  set v(value){let entry=storeEntry();if(!entry){entry=new JournalDocument({name:"Hit progress",ownership:{default:0},flags:{"ballistic-asphalt":{hitStore:true}}});game.journal.push(entry);saved.hitStore=entry.id;}if(value===undefined)delete entry.flags["ballistic-asphalt"].hitProgress;else entry.flags["ballistic-asphalt"].hitProgress=value;}
 };
 
 const FLAG="ballistic-asphalt";
@@ -1634,6 +1634,69 @@ test("records an earlier version kept in the encounter setting move to GM-only s
   const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b);
   hp.v=undefined;saved.hitProgress={[id]:entry};
   await migrateLegacyHitCutoff();
-  assert.equal(saved.hitProgress,undefined);assert.deepEqual(hp.v,{[id]:entry});
+  assert.equal(saved.hitProgress,undefined);assert.deepEqual(hp.v,{[id]:{...entry,migrated:true}});
   await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
+});
+
+// Pre-review of the GM-only store.
+test("a migration whose store write is cancelled keeps the records in the encounter",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b);
+  hp.v={};saved.hitProgress={[id]:entry};
+  hookSaves((value,write)=>value.hitProgress&&value.hitProgress[id]?undefined:write(value));
+  await assert.rejects(migrateLegacyHitCutoff(),/could not be moved to GM-only storage/);
+  assert.deepEqual(saved.hitProgress,{[id]:entry});assert.equal(b.system.armor.top.value,20);
+});
+
+test("a flagged journal a player owns is never used as the store",async()=>{
+  const fake=new JournalDocument({name:"Fake",ownership:{default:0,owner:3},flags:{"ballistic-asphalt":{hitStore:true}}});game.journal.push(fake);
+  const {b}=await setup({turret:true});queue(turretHit(b));await realArmor(b);
+  assert.equal(fake.flags["ballistic-asphalt"].hitProgress,undefined);assert.notEqual(saved.hitStore,fake.id);
+  storeEntry().ownership.owner=1;
+  await assert.rejects(command("next"),/hit-progress store is missing or no longer GM-only/);assert.equal(b.system.armor.top.value,20);
+});
+
+test("a store deleted while a hit is recorded stops the hit, and the GM's discard replaces it",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));queue(turretHit(b));const key=`${saved.id}:0`;await realArmor(b);
+  game.journal.splice(game.journal.indexOf(storeEntry()),1);
+  await assert.rejects(command("next"),/hit-progress store is missing/);assert.equal(b.system.armor.top.value,20);
+  await execute({action:"discardPendingHit",payload:{key}},gm);
+  await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
+});
+
+test("a record save for a hit that is no longer the queue head is refused",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`,state=structuredClone(saved);
+  saved.pending=[];
+  await assert.rejects(planHit(state,b,key,"armor",{key}),/is no longer this encounter's queue head; nothing was saved/);
+});
+
+for(const interrupted of [false,true])test(`a migrated written turret hit ${interrupted?"interrupted in its hazard keeps its item damage as done":"interrupted before its item write writes it once"}`,async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b),key=`${saved.id}:0`;
+  b.system.armor.top.value=0;if(interrupted)weapon.system.durability.value=1;
+  const moved={[id]:{...entry,status:"written"},...(interrupted?{[recordId(b,key,"steps")]:{actor:b.uuid,key,part:"steps",steps:["start:hazard"]}}:{})};
+  hp.v=undefined;saved.hitProgress=moved;
+  await command("next").catch(()=>{});
+  assert.equal(weapon.system.durability.value,1);assert.equal(saved.hitProgress,undefined);
+});
+
+test("an item changed while the item write's mark saves is held on every retry",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  afterSave(value=>entries(value).some(entry=>entry.steps?.includes("start:items")),()=>{weapon.system.durability.value=1;});
+  for(let attempt=0;attempt<2;attempt++)await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/);
+  assert.ok(!stepsSaved(b).includes("start:items")||stepsSaved(b).length===0);assert.equal(saved.pending.length,1);
+});
+
+test("airfoil damage a hook edits in place is not read back as saved",async()=>{
+  const {b}=await setup();const dam=await airdam(b);queue(frontHit(b,6));
+  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
+  b.updateEmbeddedDocuments=async(type,updates)=>{if(armed&&updates.some(update=>"system.impactDamage" in update)){armed=false;for(const update of updates)update["system.impactDamage"]=1;}return original(type,updates);};
+  await assert.rejects(command("next"),/Airdam durability\/impactDamage is 4\/1, neither its value before this hit/);assert.equal(saved.pending.length,1);
+});
+
+test("a store repair that fails after a discard is retried before the next hit",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));queue(turretHit(b));const key=`${saved.id}:0`;
+  hp.v=null;await assert.rejects(command("next"),MALFORMED("Target car"));
+  const create=JournalEntry.create;JournalEntry.create=async()=>{throw new Error("journal unavailable");};
+  try{await execute({action:"discardPendingHit",payload:{key}},gm);}finally{JournalEntry.create=create;}
+  assert.equal(saved.hitStoreRepair,true);
+  await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);assert.equal(saved.hitStoreRepair,undefined);
 });

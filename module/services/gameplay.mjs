@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,clearSettledRecords,migrateHitStore,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,itemMatches,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {planHit,clearSettledRecords,migrateHitStore,prepareHitStore,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,itemMatches,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1106,12 +1106,16 @@ async function resumeArmorHit(actor,hit,state,key) {
   if(!recorded)return null;
   // Steps follow the record's status, in the runner's order (stepsFit): none
   // while planned, only the item write while applied, any once written.
-  const names=recorded.written?[recorded.items.length&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&recorded.items.length?["items"]:[];
+  // A migrated written record (migrateHitStore) wrote its items without a
+  // mark: done once a later step started, else issued (only missing fields).
+  const legacy=recorded.migrated&&recorded.written&&!stepsOf(state,actor,key).some(step=>step.endsWith(":items"));
+  const legacyIssued=legacy&&!stepsOf(state,actor,key).length&&recorded.items.length>0;
+  const names=recorded.written?[recorded.items.length&&!legacy&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&recorded.items.length?["items"]:[];
   if(!stepsFit(stepsOf(state,actor,key),names.filter(Boolean)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Only outstanding item writes are checked against the live vehicle (a done
   // item step stands even if the armor record's own mark was lost).
-  const steps=new Set(stepIssued(state,actor,key,"items")?["items"]:[]);
-  const items=recorded.written||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=steps.has("items");
+  const steps=new Set(stepIssued(state,actor,key,"items")||legacyIssued?["items"]:[]);
+  const items=(recorded.written&&!legacyIssued)||stepIssued(state,actor,key,"items","done")?[]:recorded.items,issued=steps.has("items");
   // The armor and fire writes were confirmed once the record was marked
   // applied (or written). Before that, a change already saved holds for the GM.
   const confirmed={written:recorded.applied};
@@ -1135,7 +1139,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   if(!isHitItems(actor,{turret,live:false})(items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Items are checked before any write and again after the armor write.
   markedItemWrites(actor,items,turret,issued);
-  const {control,injuryReports}=await runHitSteps(state,actor,hit,key,recorded,vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key),recorded.inputs);
+  const {control,injuryReports}=await runHitSteps(state,actor,hit,key,legacyIssued?{...recorded,written:false,applied:true,legacyIssued}:recorded,vehicleHitPlan(recorded.inputs,hit,recorded.rolls,key),recorded.inputs);
   return `${actor.name}: ${recorded.amount} damage to ${recorded.side} was already recorded; armor absorbed ${recorded.absorbed}; ${recorded.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // A written hit's steps run in order, each done before the next starts: a
@@ -1163,7 +1167,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   }
   // Only outstanding item writes run (a done item step stands even if the
   // armor record's own mark was lost); the armor is confirmed before any.
-  const items=!key?plan.items:record.written||stepIssued(state,actor,key,"items","done")?[]:record.items,issued=Boolean(key)&&stepIssued(state,actor,key,"items");
+  const items=!key?plan.items:record.written||stepIssued(state,actor,key,"items","done")?[]:record.items,issued=Boolean(key)&&(record.legacyIssued===true||stepIssued(state,actor,key,"items"));
   if(key&&items.length&&!record.applied)await markWritten(state,actor,key,"armor","applied");
   // Checked again after the issue save, which other writes may overtake; a
   // write refused then was never sent, so its issue mark is withdrawn.
@@ -1250,7 +1254,7 @@ async function startEncounter(user) {
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   // hitRecords: hit progress lives in this state; old flag markers are not read.
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
+  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,hitStore:previous.hitStore,reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
@@ -1345,10 +1349,12 @@ async function discardPendingHit(user,payload={}) {
   const hit=state.pending.shift(),target=await Promise.resolve().then(()=>fromUuid(hit.actorUuid)).catch(()=>null);
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},payload.key);
+  // A malformed or missing progress store holds no readable record: the
+  // discard marks it for replacement in the same save as the queue shift, so
+  // the hits after this one are not all blocked even if the repair fails now.
+  try{const all=readProgress();if(all!==undefined&&!plain(all))state.hitStoreRepair=true;}catch{state.hitStoreRepair=true;}
   await saveEncounter(state);
-  // A malformed progress store holds no readable record; the GM's discard
-  // replaces it, so the hits after this one are not all blocked.
-  await clearSettledRecords(state,{malformed:true});
+  await prepareHitStore().then(clearSettledRecords).catch(()=>{});
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
 async function acknowledgeReconciliation(user,payload={}) {
@@ -1373,9 +1379,7 @@ const stopNote=(key,name,error)=>mutateEncounter(draft=>{
 }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 async function advancePhase(user,payload) {
   requireGM(user);
-  // Records an earlier version kept in the encounter move to GM-only storage first.
-  await migrateHitStore();
-  const state = encounter();
+  let state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
   if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
   // A damaged debris record stops the advance before any phase-end effect
@@ -1384,13 +1388,17 @@ async function advancePhase(user,payload) {
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
+  // Once the advance is allowed, the GM-only hit-progress store is made (and
+  // records an earlier version kept in the encounter moved there), then the
+  // encounter read again, so no later save is rebased over that write.
+  if(await prepareHitStore())state=encounter();
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
     try {
       // Records of hits already settled (a failed removal) go first.
-      await clearSettledRecords(state);
+      await clearSettledRecords();
       target=await fromUuid(hit.actorUuid);
       // A gone target with records or a hold waits for the GM.
       const progress=readProgress();
@@ -1420,7 +1428,7 @@ async function advancePhase(user,payload) {
     settleHitProgress(state,target??{uuid:hit.actorUuid,name:"A removed actor"},key);
     try{await saveEncounter(state);}
     catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}
-    await clearSettledRecords(state).catch(()=>{});
+    await clearSettledRecords().catch(()=>{});
   }
   // End-of-turn fire is applied once per phase end: a retry after the fire
   // step was saved repeats its reports instead of rolling it again.
