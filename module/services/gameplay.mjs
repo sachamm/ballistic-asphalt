@@ -2256,7 +2256,7 @@ function resolveShot(actor,shot,rolled,state) {
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
   const {attacks,hits,damage,burstReports}=rolled,{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
-  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,shot.sustained+1)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):`${damage} damage ${queued?"queued for phase end":"not queued"}`}.${burstReports.length?` ${burstReports.join("; ")}; ${queued?"queued for phase end":"not queued"}.`:""}`};
+  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:Math.min(2,shot.sustained+1)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ")}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}`}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`};
 }
 
 // An unaimed shot with nothing on its fixed line still spends its shot.
@@ -2328,7 +2328,7 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
   // A weapon fired once its expenditure landed: only then is its damage or field given to the GM.
-  const units=[...results.map(result=>({name:result.weapon.name,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
+  const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
   try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.committed=true;throw failure;}
@@ -2350,13 +2350,15 @@ async function followUps(actor,results,state,note) {
       failure=rejectionText(error);let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{}if(found)placed=[found];else unsure=true;}}
     if(!placed?.length){unplaced.add(field);missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
   }
-  const reports=[...results.map(result=>result.report({queued:!result.hits.some(hit=>unqueued.has(hit)),placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
+  const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }
 const fieldAt=field=>`the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))})${field.data.rotation?`, rotated ${Number(field.data.rotation.toFixed(3))}°`:""}${field.data.hidden?", hidden":""}`,placeNote=field=>`place ${fieldAt(field)} by hand`;
 // The encounter this action read is still the live one, resolved by this GM.
 const encounterHolds=state=>{const live=encounter(),members=live.participants??[];return primaryGM()&&live.active&&live.id===state.id&&live.turn===state.turn&&live.phase===state.phase&&members.length===state.participants.length&&members.every(uuid=>state.participants.includes(uuid));};
+// Hits by queue confirmation (`queued`, per hit): all, none, or the amounts of each.
+const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total+hit.amount,0),done=hits.filter(queued);return done.length===hits.length?"queued for phase end":done.length?`(${sum(done)} queued for phase end, ${sum(hits)-sum(done)} not queued)`:"not queued";};
 // Any rejected value, as text.
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target, part and kind of damage.
@@ -2377,11 +2379,11 @@ function setPatch(object,path,value) {
 
 // After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
 async function fireScheduled(actor,weapon,first,plan,state) {
-  let shot,again;try{shot=supportedTarget(await first());}catch(error){again=error;}
+  const fail=error=>error instanceof Error?error:new Error(rejectionText(error));let shot,again;try{shot=supportedTarget(await first());}catch(error){again=fail(error);}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
   if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
-  if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=error;}
+  if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
 }

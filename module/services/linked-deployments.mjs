@@ -30,13 +30,14 @@ export async function saveVehicle(actor,update,units) {
  if(rows.every(landed))return;
  const text=rejected?`failed (${String(failure?.message??failure??"no reason given").replace(/\.$/,"")})`:"",json=value=>JSON.stringify(value)??"unset";
  if(rejected&&!rows.some(moved))throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
- const fixed=new Set(),line=(row,to)=>`${row.entry[0]?actor.items.get(row.entry[0])?.name??row.entry[0]:actor.name} ${row.entry[1]}: was ${json(row.before)}, planned ${json(row.entry[2])}, now ${json(row.live)}; set it to ${json(to)}`;
+ // An item as "Name (id)": identically named weapons stay distinct.
+ const label=id=>id?`${actor.items.get(id)?.name??"item"} (${id})`:actor.name,fixed=new Set(),line=(row,to)=>`${label(row.entry[0])} ${row.entry[1]}: was ${json(row.before)}, planned ${json(row.entry[2])}, now ${json(row.live)}; set it to ${json(to)}`;
  const report=parts.map(({unit,rows})=>{const keys=rows.filter(row=>unit.key(row.entry)),done=(keys.length?keys:rows).every(landed),fix=rows.filter(row=>!fixed.has(row)&&(done?!landed(row):moved(row)));fix.forEach(row=>fixed.add(row));
-  return [`${unit.name} ${done?unit.done:unit.undone}`,...(done?unit.notes??[]:[]),...fix.map(row=>`${done?"repair":"revert"} ${line(row,done?row.entry[2]:row.before)}`)].join("; ");});
+  return [`${label(unit.id)} ${done?unit.done:unit.undone}`,...(done?unit.notes??[]:[]),...fix.map(row=>`${done?"repair":"revert"} ${line(row,done?row.entry[2]:row.before)}`)].join("; ");});
  throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. ${report.join(". ")}.`),{committed:true});
 }
 // Linked mechanisms as saveVehicle units: started once the operation's encounter and phase landed.
-export const mechanismUnits=(actor,updates)=>updates.map(({_id,...patch})=>({name:actor.items.get(_id)?.name??_id,rows:Object.entries(patch).map(([path,value])=>[_id,path,value]),key:([,path])=>/\.(encounter|at)$/.test(path),done:"started",undone:"was not started"}));
+export const mechanismUnits=(actor,updates)=>updates.map(({_id,...patch})=>({id:_id,rows:Object.entries(patch).map(([path,value])=>[_id,path,value]),key:([,path])=>/\.(encounter|at)$/.test(path),done:"started",undone:"was not started"}));
 export async function startLinkedMechanisms(actor,plan) {
  const items=plan.updates.map(({_id,...update})=>{const item={_id};for(const [path,value] of Object.entries(update)){const keys=path.split(".");let target=item;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=new foundry.data.operators.ForcedReplacement(value);}return item;});
  await saveVehicle(actor,{items},mechanismUnits(actor,plan.updates));
