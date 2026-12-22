@@ -79,11 +79,9 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   const sc = actor.system.sidecar;
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
-  // The vehicle as the step is worked out from, before its picks (stepBase).
-  const base = progress ? stepBase(actor) : null;
-  // The sidecar facts its outcome depends on, read again right before its write (progress.recheck).
-  const facts = () => {const live = actor.system.sidecar; return JSON.stringify([Boolean(actor.system.design.sidecar && (live?.attached || live?.frame)), Boolean(live?.attached), live?.passengerId ?? null, occupants ? occupants(actor, state).some(p => p.id === live?.passengerId) : null]);};
-  const found = facts();
+  // The vehicle as the step is worked out from, before its picks (stepBase), and its inputs: the sidecar, its attachment, its passenger aboard and their protection.
+  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {present: Boolean(vehicle.system.design.sidecar && (live?.attached || live?.frame)), attached: Boolean(live?.attached), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
+  const base = progress ? stepBase(actor, inputs) : null;
   const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
   const face = sidecarArmor[side] ?? {value: 0, max: 0, metal: 0, metalMax: 0};
@@ -146,9 +144,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   if (progress) {
     if (itemUpdates.length) update.items = itemUpdates.map(({_id, ...paths}) => itemChange(_id, paths));
     await dice.save();
-    const struck = injury ? occupants(actor, state).find(p => p.id === injury.id) ?? game.actors?.get?.(injury.id) : null;
-    progress.recheck = () => {if (facts() !== found || (struck && JSON.stringify(protectionGear(struck)) !== JSON.stringify(injury.protection.gear))) throw new Error(`${actor.name}: the sidecar, its attachment or passenger, or the passenger's protection changed before this hit's sidecar damage was written; nothing of the sidecar hit was applied. ${RECONCILE}`);};
-    try { await stepUpdate(actor, progress, "sidecar", update, `${actor.name}: the sidecar damage`, outcome, base); } finally { delete progress.recheck; }
+    await stepUpdate(actor, progress, "sidecar", update, `${actor.name}: the sidecar damage`, outcome, base);
   } else {
     await actor.update(update);
     if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);

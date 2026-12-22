@@ -17,10 +17,10 @@ const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,progress=null}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,progress=null,inputs=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
   // The person as the injury is worked out from, before any wait (stepBase).
-  const base=progress?stepBase(person):null;
+  const base=progress?stepBase(person,inputs):null;
   // A queued hit's injury is one update of the person, worn gear included, with its step's marker; a retry finding the marker skips it.
   const step=`injury-${person.id}`;
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;

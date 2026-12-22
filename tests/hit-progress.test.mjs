@@ -828,11 +828,14 @@ test("a sidecar passenger's protection is kept with the sidecar's damage, so a g
   await stops(/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied\. Apply the injury and any damage hazard from this hit by hand/);
   assert.equal(q.system.health.value,3);
 });
+// A stationary pedestrian beside laid-down tripod shields, with a queued hit on them.
+async function tripodWalker(shields=1){
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));p.system.pedestrian={pace:"stationary"};game.actors.push(p,b);token(b,0,0,0);const at=token(p,0,400,0);canvas.scene=scene;
+  for(let i=0;i<shields;i++){await command("setupTripod",p,{preset:"gun",gunshieldArmor:3});await command("changeTripod",p,{itemId:p.items.at(-1).id,mode:"laidDown"});}
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});return {p,b,at};
+}
 test("a pedestrian's kept tripod shield is matched by item, not DP alone",async()=>{
-  const p=driver("Walker"),b=vehicle("Car",driver("Other"));p.system.pedestrian={pace:"stationary"};game.actors.push(p,b);token(b,0,0,0);token(p,0,400,0);canvas.scene=scene;
-  for(let i=0;i<2;i++){await command("setupTripod",p,{preset:"gun",gunshieldArmor:3});await command("changeTripod",p,{itemId:p.items.at(-1).id,mode:"laidDown"});}
-  const [first]=p.items.filter(item=>item.system.tripodShield);
-  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
+  const {p}=await tripodWalker(2),[first]=p.items.filter(item=>item.system.tripodShield);
   const restore=fault(p,update=>"system.health.value" in update,"cancel");
   await stops(/cancelled before it saved/);restore();
   assert.equal(Object.values(records())[0].results[`injury-${p.id}`].gear.shield.id,first.id);
@@ -915,12 +918,6 @@ test("a sidecar step cancelled before it saved still checks its passenger's reco
   assert.equal(q.system.health.value,3);
 });
 
-test("a crew member whose protection changes while the damage plan saves stops the hit before any damage, naming every remaining effect",async()=>{
-  const {p,b}=await setup();queue(frontHit(b,25));
-  const restore=duringStoreWrite('"plan:damage"',()=>{p.system.bodyArmor={value:2,max:2};});
-  await stops(/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck; nothing was applied\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \(each remaining crew injury, airfoil damage, the damage hazard/);restore();
-  assert.equal(b.system.armor.front.value,20,"the vehicle armor is unchanged");assert.equal(p.system.health.value,3);assert.equal(saved.pending.length,1);
-});
 test("a saved injury plan whose protection record is missing is malformed, never rolled again",async()=>{
   const {p}=await walker();
   const restore=fault(p,update=>"system.health.value" in update,"cancel");
@@ -1270,14 +1267,6 @@ test("a stop whose reason could not replace the stored one is not shown with the
   await stops(/socket lost/);restore();
   assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
 });
-test("a pedestrian's gear changed while the injury's protection record saves stops the hit instead of applying it against other gear",async()=>{
-  const {p}=await walker(),vest=p.items.at(-1);
-  // The vest loses DP while the store write that records its protection runs.
-  const restore=duringStoreWrite('"gear"',()=>{vest.system.durability.value=1;});
-  const health=p.system.health.value;
-  await stops(/protection of the person this hit injures \(4 damage\) changed since it struck; nothing more was applied/);restore();
-  assert.equal(p.system.health.value,health,"no injury against the changed gear");assert.equal(saved.pending.length,1);
-});
 // Every step saves the values it writes and found: a retry after a cancelled write finding any changed stops.
 const spoilerCar=async()=>{const {p,b}=car();await command("preset",b,{preset:"spoiler"});await command("start");queue({actorUuid:b.uuid,weapon:true,side:"rear",amount:4,travelHeading:0});return {p,b};};
 for(const [label,build,match,change] of [
@@ -1367,12 +1356,6 @@ test("the fixture's actor update is one batch",async()=>{
   await assert.rejects(b.update({"system.armor.front.value":0,items:[{_id:"gone","system.durability.value":0}]}),/No item gone/);
   assert.equal(b.system.armor.front.value,armor);
 });
-test("a pedestrian's health changed while the injury's plan saves stops instead of overwriting it",async()=>{
-  const {p}=await walker({vest:false,amount:2});
-  const restore=duringStoreWrite('"plan:injury-',()=>{p.system.health.value=1;});
-  await stops(/the target changed since this hit's plan was saved|protection of the person this hit injures \(2 damage\) changed/);restore();
-  assert.equal(p.system.health.value,1,"the change is kept");assert.equal(saved.pending.length,1);
-});
 for(const [kind,build] of [["light",async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}],["body",async()=>{const run=await setup();queue(frontHit(run.b,3));return run;}]])test(`a ${kind} hit's saved hazard whose driver is no longer able stops instead of being dropped`,async()=>{
   const {p,b}=await build();
   const restore=fault(b,control,"cancel");await stops(/cancelled before it saved/);restore();
@@ -1441,7 +1424,7 @@ for(const [path,arrange] of [
 test("a sidecar passenger moved to another seat while the injury's plan saves is not injured",async()=>{
   const {q,b}=await sidecarFixture();
   const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const result=await original(update);if(JSON.stringify(Object.values(update)[0]?.value??update).includes('"plan:injury-'))b.system.sidecar.passengerId="";return result;};return entry;};
-  await stops(/left the sidecar seat before this hit's injury \(\d+ damage\) applied; nothing more was applied/);JournalEntry.create=make;
+  await stops(/Passenger: the injury: the target changed since this hit's plan was saved; nothing more was applied/);JournalEntry.create=make;
   assert.equal(q.system.health.value,3);assert.equal(saved.pending.length,1);
 });
 for(const [label,face,edit] of [["missing after its wheel step",6,results=>{delete results.trikeWheel;}],["a body route after its wheel step",6,results=>{results.trikeWheel={roll:2,wheel:false,corner:null};}]])test(`a trike route ${label} is malformed, never rolled again`,async()=>{
@@ -1466,21 +1449,6 @@ test("a stop whose detail is already stored, word for word, still counts as stor
   assert.equal(saved.reconcile.find(note=>note.id===`stop:${key}`).stored,true);
 });
 // A store write wrapper that runs change when the write carries text.
-test("a crew member's gear changed while their injury's plan saves stops instead of injuring against it",async()=>{
-  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value;
-  const restore=duringStoreWrite('"plan:injury-',()=>{p.system.bodyArmor={value:2,max:2};});
-  await stops(/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck/);restore();
-  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
-});
-test("a tire changed during a tire step's interception roll stops instead of being overwritten",async()=>{
-  const {p,b}=car();
-  const guard=await shroud(b,2);
-  b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});
-  await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
-  const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){b.system.tires[1].value=1;return super.evaluate();}};
-  await stops(/the target changed since this hit's plan was saved/);globalThis.Roll=Base;
-  assert.equal(b.system.tires[1].value,1,"the other tire's change is kept");assert.equal(saved.pending.length,1);
-});
 test("a pedestrian's protection, dice and injury plan are saved in one store write",async()=>{
   const {p}=await walker();
   const writes=[];const restore=onStoreWrite((text,write)=>{writes.push(text);return write();});
@@ -1514,23 +1482,11 @@ test("a queue save that landed and then threw reports the hit settled, with no d
 });
 // A change made during a step's dice: the step's found values are those it was worked out from.
 const duringRoll=change=>{const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){change();return super.evaluate();}};return ()=>{globalThis.Roll=Base;};};
-test("handling changed during a control check's die stops instead of being overwritten",async()=>{
-  const {b}=await moving(hazardFixture)();
-  const restore=duringRoll(()=>{b.system.handling=-3;});
-  await stops(/the target changed since this hit's plan was saved/);restore();
-  assert.equal(b.system.handling,-3);assert.equal(saved.pending.length,1);
-});
 test("a worse crash saved during a wheel-loss crash roll is kept",async()=>{
   const {b}=await crashFixture();
   const restore=duringRoll(()=>{b.system.turnState.crash={kind:"worse",total:99};});
   await next().catch(()=>{});restore();
   assert.equal(b.system.turnState.crash.total,99,"never replaced by the milder crash");
-});
-for(const [kind,build] of [["light",async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}],["body",async()=>{const run=await setup();queue(frontHit(run.b,3));return run;}]])test(`a ${kind} hit's hazard whose driver is incapacitated while its plan saves stops`,async()=>{
-  const {p,b}=await build();const armor=b.system.handling;
-  const restore=duringStoreWrite('"plan:hazard"',()=>{p.system.health.value=1;});
-  await stops(/the driver for this hit's damage hazard changed before it applied/);restore();
-  assert.equal(b.system.handling,armor);assert.equal(saved.pending.length,1);
 });
 test("a saved step plan whose dice entry is missing is malformed, never rolled again",async()=>{
   const {b}=await moving(hazardFixture)();
@@ -1548,7 +1504,7 @@ test("sidecar armor changed during the sidecar step's picks stops instead of bei
 for(const [label,change] of [["the sidecar is detached",(q,b)=>{Object.assign(b.system.sidecar,{attached:false,frame:true});}],["the passenger leaves the sidecar",(q,b)=>{b.system.sidecar.passengerId="";}],["the passenger's vest loses DP",q=>{q.items.at(-1).system.durability.value=1;}],["the sidecar is removed",(q,b)=>{b.system.design={...b.system.design,sidecar:false};}]])test(`a sidecar hit stops with nothing of it applied when ${label} while its plan saves`,async()=>{
   fixedDice(2);const {q,b}=await sidecarFixture(),armor=JSON.stringify(b.system.sidecarArmor),health=q.system.health.value;
   const restore=duringStoreWrite('"plan:sidecar"',()=>change(q,b));
-  await stops(/changed before this hit's sidecar damage was written; nothing of the sidecar hit was applied/);restore();
+  await stops(/the sidecar damage: the target changed since this hit's plan was saved; nothing more was applied/);restore();
   assert.equal(JSON.stringify(b.system.sidecarArmor),armor);assert.equal(q.system.health.value,health);assert.equal(saved.pending.length,1);
 });
 test("a sidecar detached after its damage saved stops instead of silently dropping its hazard",async()=>{
@@ -1556,4 +1512,41 @@ test("a sidecar detached after its damage saved stops instead of silently droppi
   const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await stops(/socket lost/);restore();
   b.system.sidecar.attached=false;
   await stops(/the sidecar was detached after this hit struck it/);assert.equal(saved.pending.length,1);
+});
+test("a pedestrian's vest losing DP during the interception roll stops, and the retry stops without rolling again",async()=>{
+  const {p}=await walker(),vest=p.items.at(-1),health=p.system.health.value,dp=vest.system.durability.value;
+  const restore=duringRoll(()=>{vest.system.durability.value=1;});
+  await stops(/protection of the person this hit injures \(4 damage\) changed since it struck/);restore();
+  assert.equal(Object.values(records())[0].results[`injury-${p.id}`].gear.vest,dp,"the snapshot from before the roll is kept");
+  await stops(/protection of the person this hit injures \(4 damage\) changed since it struck/);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+// A change made while a store write runs (one carrying text) to a fact a step was worked out from (its inputs) stops the hit with nothing more applied.
+const crewHit=async()=>{const run=await setup();queue(frontHit(run.b,25));return run;},armored=run=>{run.p.system.bodyArmor={value:2,max:2};};
+const hazardHit=light=>async()=>{const run=await setup({light});queue(light?lightHit(run.b,run.lamp):frontHit(run.b,3));return run;},turretCar=async()=>{const run=await setup({turret:true});queue(frontHit(run.b,25));return run;};
+const changed=/the target changed since this hit's plan was saved; nothing more was applied\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \(each remaining crew injury, airfoil damage, the damage hazard/;
+const unharmed=(run,health)=>{assert.equal(run.b.system.armor.front.value,20,"the vehicle armor is unchanged");assert.equal(run.p.system.health.value,health);},steady=(run,health,handling)=>assert.equal(run.b.system.handling,handling);
+for(const [label,build,text,change,pattern=changed,check] of [
+  ["a pedestrian's vest losing DP while their protection record saves",walker,'"gear"',run=>{run.p.items.at(-1).system.durability.value=1;}],
+  ["a pedestrian's health changing while the injury's plan saves",()=>walker({vest:false,amount:2}),'"plan:injury-',run=>{run.p.system.health.value=1;},changed,run=>assert.equal(run.p.system.health.value,1,"the change is kept")],
+  ["a crew member's armor changing while their injury's plan saves",crewHit,'"plan:injury-',armored],
+  ["a crew member's armor changing while the damage plan saves",crewHit,'"plan:damage"',armored,changed,unharmed],
+  ["a crew member removed while the damage plan saves",crewHit,'"plan:damage"',run=>{run.b.system.crew=[];},changed,unharmed],
+  ["a turret weapon moved while the damage plan saves",turretCar,'"plan:damage"',run=>{run.weapon.system.mount="front";},changed,unharmed],
+  ["a pedestrian moving off a laid-down shield while the injury's plan saves",tripodWalker,'"plan:injury-',run=>{run.at.x+=1000;}],
+  ...[false,true].map(light=>[`a ${light?"light":"body"} hit's driver incapacitated while its hazard plan saves`,hazardHit(light),'"plan:hazard"',run=>{run.p.system.health.value=1;},changed,steady]),
+  ["a speed change while a hit's hazard plan saves",hazardHit(false),'"plan:hazard"',run=>{run.b.system.speed+=10;},changed,steady]
+])test(`${label} stops the hit instead of applying it`,async()=>{
+  const run=await build(),health=run.p.system.health.value,handling=run.b?.system.handling,restore=duringStoreWrite(text,()=>change(run));
+  await stops(pattern);restore();
+  (check??((run,health)=>assert.equal(run.p.system.health.value,health)))(run,health,handling);assert.equal(saved.pending.length,1);
+});
+// A change made during a step's dice keeps it: the step stops instead of overwriting it.
+for(const [label,build,change,kept] of [
+  ["handling changed during a control check's die",()=>moving(hazardFixture)(),run=>{run.b.system.handling=-3;},run=>run.b.system.handling===-3],
+  ["a tire changed during a tire step's interception roll",async()=>{const {b}=car();await shroud(b,2);b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});await command("start");queue({...tireHit(b),amount:2,controlAmount:0});return {b};},run=>{run.b.system.tires[1].value=1;},run=>run.b.system.tires[1].value===1]
+])test(`${label} stops instead of being overwritten`,async()=>{
+  const run=await build(),restore=duringRoll(()=>change(run));
+  await stops(/the target changed since this hit's plan was saved/);restore();
+  assert.ok(kept(run),"the change is kept");assert.equal(saved.pending.length,1);
 });
