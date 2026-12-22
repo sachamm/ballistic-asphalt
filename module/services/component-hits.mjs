@@ -366,13 +366,18 @@ async function issueStep(state,actor,key,step) {
 }
 // Withdraws an issue mark when the write was refused before it was sent; if
 // that save fails, the error says so and the GM reconciles the step.
-export async function issuedWrite(state,actor,key,step,check) {
+// send(writes) dispatches the write: it is called in the same synchronous
+// turn as the final check, with no await between them, so no other write can
+// land after the check and be overwritten by this one.
+export async function issuedWrite(state,actor,key,step,check,send) {
   await issueStep(state,actor,key,step);
-  try{return check();}
+  let writes;
+  try{writes=check();}
   catch(error) {
     await withdrawOrHold(state,actor,key,()=>writeSteps(state,actor,key,stepsOf(state,actor,key).filter(entry=>entry!==`start:${step}`),`${step} not sent`),`issue mark for ${stepLabel(step)}`,error);
     throw error;
   }
+  return send(writes);
 }
 export async function finishStep(state,actor,key,step) {
   const steps=stepsOf(state,actor,key);

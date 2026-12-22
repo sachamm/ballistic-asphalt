@@ -1951,3 +1951,15 @@ test("a dependent equipment destruction a hook cancels keeps the hit pending",as
   const original=b.updateEmbeddedDocuments.bind(b);b.updateEmbeddedDocuments=async(type,updates)=>updates.some(update=>update._id===spikes.id)?[]:original(type,updates);
   await assert.rejects(command("next"),/the dependent equipment's destruction was not saved/);assert.equal(saved.pending.length,1);
 });
+
+// #175 agent-review 7933106107: no await between the final item check and the write.
+test("an edit queued just after the final item check lands after the item write, never under it",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  let issued=false,armed=true,value=weapon.system.durability.value;
+  hookSaves(async(saving,write)=>{const result=await write(saving);if(entries(saving).some(entry=>entry.steps?.includes("start:items")))issued=true;return result;});
+  // The first read once the write is issued is the final check: it queues another write's edit.
+  Object.defineProperty(weapon.system.durability,"value",{configurable:true,enumerable:true,get(){if(issued&&armed){armed=false;Promise.resolve().then(()=>{value=0;});}return value;},set(next){value=next;}});
+  await assert.rejects(command("next"),/Test gun/);
+  assert.equal(weapon.system.durability.value,0,"the other write's edit is kept, not overwritten");
+  assert.equal(saved.pending.length,1);
+});

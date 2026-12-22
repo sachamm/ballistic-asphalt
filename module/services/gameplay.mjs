@@ -1207,10 +1207,12 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   if(key&&items.length&&!record.applied)await markWritten(state,actor,key,"armor","applied");
   // Checked again after the issue save, which other writes may overtake; a
   // write refused then was never sent, so its issue mark is withdrawn.
-  let writes=key?markedItemWrites(actor,items,turret,issued):items.map(entry=>itemWrite(entry));
-  if(key&&itemsStep(items)&&writes.length)writes=await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued));
-  if(writes.length)guard();
-  if(writes.length)await readBackWrite(key,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,items,turret));
+  // The final check, the guard and the dispatch run in one synchronous turn
+  // (send), so an edit queued meanwhile lands after this write, never under it.
+  const send=writes=>{if(!writes.length)return;guard();return readBackWrite(key,()=>actor.updateEmbeddedDocuments("Item",writes),()=>confirmItemDamage(actor,items,turret));};
+  const writes=key?markedItemWrites(actor,items,turret,issued):items.map(entry=>itemWrite(entry));
+  if(key&&itemsStep(items)&&writes.length)await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued),send);
+  else await send(writes);
   // An issued write confirmed in full (even one that lost its acknowledgment) is done.
   if(key&&items.length){confirmItemDamage(actor,items,turret);if(stepIssued(state,actor,key,"items"))await finishStep(state,actor,key,"items");}
   if(key&&!record.written)await markWritten(state,actor,key,"armor");
