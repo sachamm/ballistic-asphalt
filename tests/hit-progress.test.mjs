@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {clearHitRecords,saveStopDetail,stopDetails} from "../module/services/hit-store.mjs";
 import {stepUpdate,itemChange} from "../module/services/component-hits.mjs";
+import {injurePerson} from "../module/services/medical.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene,hooks,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -959,4 +960,47 @@ test("an unkeyed write that would change nothing is skipped, not read as cancell
   b.update=async update=>{sent.push(update);return b;};
   await stepUpdate(b,null,"damage",{...unchanged,items:[...unchanged.items,itemChange("gone",{"system.durability.value":1})]},"Target car: one change");
   assert.deepEqual(Object.keys(sent[0]),["items"]);assert.equal(sent[0].items.length,1);assert.equal(sent[0].items[0]._id,"gone");
+});
+
+// As Foundry does: an update that changes nothing resolves to undefined.
+function emptyDiffUndefined(document) {
+  const original=document.update.bind(document),state=()=>JSON.stringify({system:document.system,items:document.items.map(item=>item.system)});
+  document.update=async update=>{const before=state(),saved=await original(update);return state()===before?undefined:saved;};
+}
+test("an unkeyed tire hit whose shroud intercepts it without loss changes nothing and is not read as cancelled",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.armor.front={...b.system.armor.front,metal:2,metalMax:2};
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:0,metal:2});
+  const before=JSON.stringify([b.system.tires,guard.system]);emptyDiffUndefined(b);
+  const report=await command("damage",b,{side:"front",tire:0,wheelDamage:true,amount:1,dice:[1]});
+  assert.match(report,/shroud intercepted/,"the fixture intercepts");
+  assert.equal(JSON.stringify([b.system.tires,guard.system]),before,"nothing changed");
+});
+test("an unkeyed 0-damage injury to a person in worn armor changes nothing and is not read as cancelled",async()=>{
+  const p=driver("Walker");game.actors.push(p);
+  await p.createEmbeddedDocuments("Item",[{name:"Body armor",type:"component",system:{kind:"personalArmor",durability:{value:2,max:2}}}]);
+  Object.assign(p.system,{wornArmor:p.items.at(-1).id,bodyArmor:{value:2,max:2},medical:{}});
+  const before=JSON.stringify([p.system,p.items.map(item=>item.system)]);emptyDiffUndefined(p);
+  await injurePerson(p,0,{active:false},{weaponHit:true});
+  assert.equal(JSON.stringify([p.system,p.items.map(item=>item.system)]),before);
+});
+
+test("a kept injury die missing for worn protection, or a trike roll off 2d6, makes the record malformed",async()=>{
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
+  let restore=fault(p,update=>"system.health.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  Object.values(records())[0].results[`injury-${p.id}`].dice.vest=null;
+  await assert.rejects(command("next"),/progress record for Walker is malformed/);
+  assert.equal(p.system.health.value,3);
+  resetGameplay();
+  const r=driver("Driver"),t=vehicle("Trike",r);game.actors.push(r,t);token(t,0,0,0);
+  t.system.design={...t.system.design,body:"trikeMedium",wheels:3};
+  t.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
+  await command("start");queue({actorUuid:t.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  restore=fault(t,()=>true,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  Object.values(records())[0].results.trikeWheel.roll=13;
+  await assert.rejects(command("next"),/progress record for Trike is malformed/);
 });

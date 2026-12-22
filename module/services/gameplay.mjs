@@ -909,7 +909,9 @@ async function protectedInjury(person,amount,state,{protection,...options},progr
   let kept=protection??stepResult(progress,step);
   if(kept!==undefined) {
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
-    if(!plain(kept)||!plain(kept.dice)||!["shield","kit","vest"].every(name=>die(kept.dice[name])))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    // A die is kept exactly for the protection worn that rolls one.
+    const rolls=options.weaponHit&&amount>0;
+    if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
     if(JSON.stringify(gear)!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
   } else {
     kept=await injuryProtection(person,amount,options);await keepResult(progress,step,kept);
@@ -1056,7 +1058,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         // A queued hit keeps its location roll in the GM-only record, so a retry
         // goes the same way (the wheel or the body).
         const kept = stepResult(progress, "trikeWheel");
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         const total = kept?.roll ?? (await roll("2d6")).total;
         if (progress && kept === undefined) await keepResult(progress, "trikeWheel", {roll: total});
         const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
