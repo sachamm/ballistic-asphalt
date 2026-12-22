@@ -1245,3 +1245,13 @@ test("a stop whose reason could not replace the stored one is not shown with the
   await assert.rejects(command("next"),/cancelled before it saved/);restore();
   assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
 });
+test("a pedestrian's gear changed while the injury's protection record saves stops the hit instead of applying it against other gear",async()=>{
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});const vest=p.items.at(-1);
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
+  // The vest loses DP while the store write that records its protection runs.
+  const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const saved=await original(update);if(JSON.stringify(Object.values(update)[0]?.value??update).includes('"gear"'))vest.system.durability.value=1;return saved;};return entry;};
+  const health=p.system.health.value;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(4 damage\) changed since it struck; nothing more was applied/);JournalEntry.create=make;
+  assert.equal(p.system.health.value,health,"no injury against the changed gear");assert.equal(saved.pending.length,1);
+});
