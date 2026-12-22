@@ -113,7 +113,7 @@ test("a drop whose ammunition saves but whose port damage a hook strips is repor
   const original=a.update.bind(a);a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.map(({system:{durability,...system},...item})=>({...item,system}))}:patch,...rest);
   let message;try{await drop().catch(error=>{message=error.message;});}finally{a.update=original;}
   const port=weapon.system.durability.value,left=Math.max(0,port-3);
-  assert.match(message,new RegExp(`saved in part; nothing was queued\\. ${weapon.name} fired; place the mines field at \\([\\d.-]+, [\\d.-]+\\) by hand; repair ${weapon.name} system\\.durability\\.value: was ${port}, planned ${left}, now ${port}; set it to ${left}\\.$`));
+  assert.match(message,new RegExp(`saved in part; nothing was queued\\. ${weapon.name} fired; place the mines field at \\([\\d.-]+, [\\d.-]+\\), hidden by hand; repair ${weapon.name} system\\.durability\\.value: was ${port}, planned ${left}, now ${port}; set it to ${left}\\.$`));
 });
 
 test("a flooded port's 1d-3 never repairs the weapon, and smoke from water is placed visibly",async()=>{
