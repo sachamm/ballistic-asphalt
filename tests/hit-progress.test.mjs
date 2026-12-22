@@ -903,3 +903,14 @@ test("a sidecar step cancelled before it saved still checks its passenger's reco
   await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
   assert.equal(q.system.health.value,3);
 });
+
+test("a crew member whose protection changed after a cancelled damage write stops the hit before any damage",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(b,update=>Array.isArray(update.items)||"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  p.system.bodyArmor={value:2,max:2};
+  await assert.rejects(command("next"),/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck; nothing was applied/);
+  assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,3);
+  p.system.bodyArmor={value:0,max:0};
+  await command("next");assert.equal(saved.pending.length,0);
+});

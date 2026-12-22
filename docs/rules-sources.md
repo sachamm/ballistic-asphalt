@@ -2015,7 +2015,7 @@ when a later step writes. A crew member who no
 longer exists, or whose protection (worn kit, vest, armor and fire suit,
 health, body armor) changed since the hit struck, stops the hit for the GM to apply the
 injury by hand and discard it, so an injury is never worked out against other
-protection or with dice the hit did not roll. A pedestrian target and a
+protection or with dice the hit did not roll; the same change found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. A pedestrian target and a
 sidecar passenger get the same safeguard: their protection (with an active
 tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
 retry uses those dice, and a protection change stops the hit. Likewise an armor step not yet
