@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,assertResolver,clearSettledRecords,migrateHitStore,prepareHitStore,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,itemMatches,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {weaponMount,planHit,assertResolver,clearSettledRecords,migrateHitStore,prepareHitStore,markWritten,runHitStep,stepNote,stepIssued,issuedWrite,finishStep,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,isHitItems,itemMatches,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,placeOf,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -778,7 +778,7 @@ const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"un
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
-  const component=item=>{items[item.id]={type:item.type,mount:item.system.mount??null,pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,at:placeOf(item)};return {id:`item:${item.id}`,value:item.system.durability.value};};
+  const component=item=>{items[item.id]={type:item.type,mount:weaponMount(item.type,item.system.mount)??null,pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,at:placeOf(item)};return {id:`item:${item.id}`,value:item.system.durability.value};};
   const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount).map(component);
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]={kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null};return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))};});
@@ -816,7 +816,7 @@ function vehicleHitPlan(inputs,hit,rolls,key=null) {
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
   const items=[],crew=[];
-  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,...(info?.type==="weapon"&&isText(info.mount)&&info.mount?{mount:info.mount}:{}),...(info?{at:info.at}:{}),from,to:{durability:value,...rockets}};};
+  const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{};const from={durability:value,...rockets};return {id,...(weaponMount(info?.type,info?.mount)?{mount:info.mount}:{}),...(info?{at:info.at}:{}),from,to:{durability:value,...rockets}};};
   for(const change of result.changes) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
     if(kind==="item"){const entry=record(id,[...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);entry.to.durability=change.value;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-change.value));items.push(entry);}

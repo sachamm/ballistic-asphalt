@@ -1860,3 +1860,11 @@ test("a turret hit on a destroyed weapon whose hazard is interrupted settles on 
   assert.equal(saved.pending.length,0);assert.equal(weapon.system.durability.value,0);assert.equal(b.system.armor.top.value,0);
   assert.ok(saved.reconcile.some(note=>/the damage hazard from hit \S+ was interrupted/.test(note.text)));
 });
+
+// #175 gemini 7932092306: one mount rule for inputs, plans, records and checks.
+test("a weapon with an empty mount is damaged by a keyed hit as one with none",async()=>{
+  const {b}=await setup();await gun(b);const weapon=b.items.at(-1);
+  weapon.system.mount="";weapon.system.location="cargo";b.system.armor.front.value=0;b.system.crew=[];
+  queue(frontHit(b,6));await command("next");
+  assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3);
+});

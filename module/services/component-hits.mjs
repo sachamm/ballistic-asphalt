@@ -452,14 +452,17 @@ export const placeOf=item=>[item.type,item.system.kind??null,item.system.locatio
 // cumulative impact damage.
 // live=false checks the records' shape only (a completed record's items may
 // since have been removed or remounted).
+// A weapon's mount as hit records keep it: unset or empty (a weapon carried
+// as cargo) is no mount. One rule for hit inputs, plans, records and checks.
+export const weaponMount=(type,mount)=>type==="weapon"&&isText(mount)&&mount?mount:undefined;
 // Whether an installed item is still the one a recorded entry struck: for a
 // turret hit still a turret weapon, on the same mount, with the same rocket-pod
 // setting and placement. One rule before, after and on retry of every write.
-export const itemMatches=(item,entry,turret)=>(turret?item.type==="weapon"&&item.system.mount==="turret":true)&&(item.type==="weapon"&&isText(item.system.mount)&&item.system.mount?item.system.mount:undefined)===entry.mount&&Boolean(item.system.rocketPod)===(plain(entry.from)&&Object.hasOwn(entry.from,"rockets"))&&placeOf(item)===entry.at;
+export const itemMatches=(item,entry,turret)=>(turret?item.type==="weapon"&&item.system.mount==="turret":true)&&weaponMount(item.type,item.system.mount)===entry.mount&&Boolean(item.system.rocketPod)===(plain(entry.from)&&Object.hasOwn(entry.from,"rockets"))&&placeOf(item)===entry.at;
 export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
   // Every damaged item is captured with its placement, so one without it fails closed.
-  if(!plain(entry)||!isText(entry.id)||!isText(entry.at)||(entry.mount!==undefined&&!isText(entry.mount)))return false;
+  if(!plain(entry)||!isText(entry.id)||!isText(entry.at)||(entry.mount!==undefined&&weaponMount("weapon",entry.mount)!==entry.mount))return false;
   const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
   if(present&&!item)return false;
