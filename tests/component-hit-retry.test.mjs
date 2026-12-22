@@ -9,9 +9,8 @@ import {ensureHitStore} from "../module/services/hit-store.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner,JournalDocument,ForcedReplacement,hooks} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
-// Every encounter save and GM-only store save (hit-store.mjs) runs through
-// these hooks, newest first; a store save shows as the encounter with its
-// records (hitProgress), so a test can watch or refuse either.
+// Encounter and store saves run through these hooks, newest first (a store
+// save shows as the encounter with its hitProgress).
 let saveHooks=[];
 const hookSaves=hook=>{saveHooks.push(hook);return ()=>{saveHooks=saveHooks.filter(entry=>entry!==hook);};};
 const through=(value,write,index=saveHooks.length-1)=>index<0?write(value):saveHooks[index](value,next=>through(next,write,index-1));
@@ -928,6 +927,12 @@ for(const [label,change] of [["remounted",weapon=>{weapon.system.mount="front";}
   assert.deepEqual(b.system.armor.top,top);assert.equal(weapon.system.durability.value,3);
 });
 
+test("a plan withdrawal whose store cannot be read back holds the hit",async()=>{
+  const {b,weapon}=await setup({turret:true});queue(turretHit(b));
+  afterSave(PLANNED,()=>{weapon.system.mount="front";hookSaves(async(value,write)=>{if(value.hitProgress&&!PLANNED(value)){storeEntry().ownership={default:3};throw new Error("refused");}return write(value);});});
+  await assert.rejects(command("next"),/could not be withdrawn .*held for the GM/);
+});
+
 test("a record another client saved equal to ours after our write failed is not taken as ours",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   let armed=true;
@@ -1305,7 +1310,7 @@ test("a participant lookup that fails leaves the stop note, and the GM can still
 test("a failed withdrawal does not hold a hit that another resolution already took out of the queue",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   const restore=refuseAfter(PLANNED,()=>{b.system.armor.top.value=17;saved.pending.length=0;saved.resolvedHits=1;},1);
-  // The plan save itself finds the hit gone from the queue, so nothing follows.
+  // The plan save finds the hit gone, so nothing follows.
   await assert.rejects(command("next"),/hit \S+ is no longer this encounter's queue head; nothing more was saved or applied/);restore();
   assert.equal(conflictNote(),undefined);assert.ok(!ids({hitProgress:hp.v}).some(id=>id.endsWith("|conflict")));
 });
@@ -1495,7 +1500,7 @@ test("a turret weapon remounted during the armor write is not damaged as a turre
 test("a weapon another write damages to this hit's result while the written mark saves is not taken as this hit's",async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="applied"),()=>{weapon.system.durability.value=1;});
-  // Twice: the item write was never issued, so the retry is held the same way.
+  // Twice: the item write was never issued.
   for(let attempt=0;attempt<2;attempt++)await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/);
   assert.equal(saved.pending.length,1);
 });
@@ -1640,7 +1645,7 @@ test("records an earlier version kept in the encounter setting move to GM-only s
   const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b);
   hp.v=undefined;saved.hitProgress={[id]:entry};
   await migrateLegacyHitCutoff();
-  // A planned record moves unchanged: only a written one keeps the earlier item semantics.
+  // A planned record moves unchanged.
   assert.equal(saved.hitProgress,undefined);assert.deepEqual(hp.v,{[id]:entry});
   await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);
 });
@@ -1758,7 +1763,7 @@ for(const [label,legacy] of [["malformed",()=>[]],["null",()=>null],["conflictin
 test("a planned record moved from the encounter does not take an item already at its result as this hit's",async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b);
   hp.v=undefined;saved.hitProgress={[id]:entry};
-  // Another write sets the weapon to this hit's result while its armor is written.
+  // Another write sets the weapon to this hit's result.
   const original=b.update.bind(b);b.update=async update=>{const result=await original(update);if("system.armor.top.value" in update)weapon.system.durability.value=1;return result;};
   await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written/);
   assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,1);
@@ -1825,13 +1830,13 @@ test("a phase-end grenade's hits are saved to the queue before they are resolved
 test("a refused item mark whose withdrawal and hold record fail is still held by its note, so another write's result is never taken as this hit's",async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
   // Another write sets the weapon to this hit's result as its item mark saves;
-  // the mark's withdrawal and the hold record then fail, only the note saves.
+  // only the hold note saves.
   const restore=refuseAfter(value=>entries(value).some(entry=>entry.steps?.includes("start:items")),()=>{weapon.system.durability.value=1;},2);
   await assert.rejects(command("next"),/so the hit is held for the GM/);restore();
   assert.ok(stepsSaved(b).includes("start:items"),"the mark could not be withdrawn");assert.ok(conflictNote());
   await assert.rejects(command("next"),/undo any part of the hit already applied/);
   assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,1);
-  // The GM undoes what was applied and acknowledges: the hit applies in full.
+  // The GM undoes it and acknowledges: the hit applies in full.
   b.system.armor.top.value=1;weapon.system.durability.value=3;
   await execute({action:"acknowledgeReconciliation",payload:{id:conflictNote().id}},gm);
   await command("next");assert.equal(weapon.system.durability.value,1);assert.equal(b.system.armor.top.value,0);assert.equal(saved.pending.length,0);
@@ -1878,7 +1883,7 @@ const spoiler=async b=>{await b.createEmbeddedDocuments("Item",[{name:"Spoiler",
 test("records moved from the encounter are kept there when a hook edits the store payload in place",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));const {id,entry}=await realArmor(b);
   b.system.armor.top.value=17;hp.v=undefined;saved.hitProgress={[id]:{...entry,status:"written"}};
-  // The hook removes the moved record (marked migrated: the store write) from the payload it was handed.
+  // The hook removes the moved record from the store write's payload.
   const restore=hookSaves(async(value,write)=>{if(value?.hitProgress?.[id]?.migrated===true)delete value.hitProgress[id];return write(value);});
   await assert.rejects(command("next"),/could not be moved to GM-only storage/);restore();
   assert.ok(saved.hitProgress?.[id],"the encounter still holds the record");assert.equal(b.system.armor.top.value,17);
@@ -2070,9 +2075,8 @@ test("a second airfoil write that undoes the first stops the airfoil step",async
   await assert.rejects(command("next"),/Target car: (the airfoil damage was not saved|component damage not recorded \(Airdam durability still 4, expected 0\))/);assert.equal(saved.pending.length,1);
 });
 
-// #175 agent-review 7935003161: another client's edit saved between a hit
-// write's dispatch and its save is written over and reads back as ours. Foundry
-// gives every update hook the options its write was sent with; these stubs do too.
+// #175 agent-review 7935003161: another client's edit landing during a hit's
+// write. The stubs pass their write options to update hooks, as Foundry does.
 const deferred=()=>new Promise(resolve=>setTimeout(resolve,0));
 test("an item edit another client saves while a hit's item write is in flight holds the hit",async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));registerGameplay();
@@ -2123,19 +2127,19 @@ test("a control write that throws without changing anything is not taken as save
   await assert.rejects(command("next"),/control hook failed/);
 });
 
-// #178 review 7935493304 on 10e7bff: releasing a write-conflict hold clears
-// the hit's markers (read back before the acknowledgment is consumed).
-for(const cancel of [false,true])test(`an acknowledged write-conflict hold on a tire hit ${cancel?"whose marker clearance is cancelled stays acknowledged":"clears its marker, so the hit applies in full"}`,async()=>{
+// #178 review 7935493304 on 10e7bff and its pre-review.
+for(const cancel of [false,"cancelled","handed over"])test(`an acknowledged write-conflict hold on a tire hit ${cancel?`whose marker clearance is ${cancel} stays acknowledged`:"clears its marker, so the hit applies in full"}`,async()=>{
   const {b}=await setup();queue(tireHit(b));registerGameplay();const before=b.system.tires[0].value,original=b.update.bind(b);let armed=true,cancelling=cancel;
   b.update=async(update,options)=>{
     if(armed&&Object.keys(update).some(path=>path.startsWith("system.tires"))){armed=false;await deferred();hooks.updateActor(b,{name:"Renamed"},{},"other-user");}
-    if(cancelling&&Object.values(update).some(value=>value instanceof foundry.data.operators.ForcedDeletion))return b;
+    if(cancelling&&cancel==="cancelled"&&Object.values(update).some(value=>value instanceof foundry.data.operators.ForcedDeletion))return b;
     const result=await original(update,options);hooks.updateActor(b,update,options,game.user.id);return result;
   };
   await assert.rejects(command("next"),/another edit landed while this hit's write was being saved.*The hit is held for the GM/);
   const lost=before-b.system.tires[0].value,note=conflictNote().id;b.system.tires[0].value=before-1;
   await execute({action:"acknowledgeReconciliation",payload:{id:note}},gm);
-  if(cancel){await assert.rejects(command("next"),/the acknowledged hold on hit .* could not be cleared/);assert.ok(saved.holdAcks.includes(note));cancelling=false;}
+  if(cancel==="handed over")afterSave(value=>!ids(value).length,()=>{game.users.activeGM=owner;});
+  if(cancel){await assert.rejects(command("next"),/the acknowledged hold on hit .* could not be cleared/);game.users.activeGM=gm;assert.ok(marker(b));assert.ok(saved.holdAcks.includes(note));cancelling=false;}
   await command("next");
   assert.equal(saved.pending.length,0);assert.equal(b.system.tires[0].value,before-1-lost);assert.equal(marker(b).from.durability,before-1);
 });
@@ -2156,7 +2160,7 @@ for(const fail of ["not active GM","save"])test(`no hit-progress store is left w
   assert.equal(stores(),before);assert.equal(saved.hitStore,undefined);
 });
 
-for(const acknowledged of [false,true])test(`a note-only conflict hold${acknowledged?" the GM acknowledged":""} whose target is gone stays held until the GM discards it`,async()=>{
+for(const acknowledged of [false,true])test(`a note-only conflict hold${acknowledged?" the GM acknowledged":""} whose target is gone waits for the GM`,async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`,note=`conflict:${key}:lost`;
   if(acknowledged)saved.holdAcks=[note];else saved.reconcile=[...(saved.reconcile??[]),{id:note,text:"held",hit:key}];
   const back=lookupOf(b,()=>null);
