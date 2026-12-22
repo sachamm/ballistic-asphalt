@@ -510,13 +510,22 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
   }
   return CONFIG.Canvas.polygonBackends.sight.testCollision({x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{type:"sight",mode:"any"});
 }
-async function burstHits(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false}={}) {
-  const hits=[],reports=[],seen=new Set();
+// The exposed pedestrians a burst reaches, uncovered, from the scene as it is.
+function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false}={}) {
+  const victims=[],seen=new Set();
   for(const token of exposedPedestrians(scene,state)) {
     if(seen.has(token.actor.uuid))continue;
     const shape=tokenPose(token);if(token.actor.uuid===primary&&pose)shape.pose=pose;
     if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8||burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle))continue;
-    seen.add(token.actor.uuid);const damage=await roll("1d6");
+    seen.add(token.actor.uuid);victims.push(token);
+  }
+  return victims;
+}
+// `victims`: those a shot's plan picked, so its key compares them.
+async function burstHits(scene,point,radius,state,options={}) {
+  const hits=[],reports=[];
+  for(const token of options.victims??burstVictims(scene,point,radius,state,options)) {
+    const damage=await roll("1d6");
     hits.push({actorUuid:token.actor.uuid,amount:damage.total,dice:damage.dice,personalBurst:true});reports.push(`${token.actor.name}: burst ${rollReport("1d6",damage)}`);
   }
   return {hits,reports};
@@ -2090,8 +2099,13 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(waterTire)modifiers.water=waterTire;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
-  const targetShape=ground||pedestrian?null:(({length,width})=>({length,width}))(tokenPose(target));
-  return keyed({type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed),targetShape});
+  // A burst's point and the bystanders it reaches, as planned: the key compares them.
+  let burstPoint=impact,bystanders=[];
+  if(radius&&!ground) {
+    if(!pedestrian){const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI},distance=rayIntersection(ray,counterCorners(second,tokenPose(target).length,tokenPose(target).width));if(Number.isFinite(distance))burstPoint=movementPreview(ray,{distance});}
+    bystanders=burstVictims(source.parent,burstPoint,radius,state,pedestrian?{primary:targetActor?.uuid,pose:second}:{});
+  }
+  return keyed({burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Every die a shot needs, rolled before anything is written.
@@ -2105,7 +2119,7 @@ async function rollShot(shot,state) {
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,shotCount,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,modifiers,travelHeading,targetShape}=shot;
+  const {key:{weapon:{system:data}},payload,energy,shotCount,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,lightTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders}=shot;
   const attacks=[];let damage=0;const hits=[],burstReports=[];
   for(let i=0;i<shotCount;i++)attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
   for(const attack of attacks)if(attack.hit&&!ground) {
@@ -2117,14 +2131,7 @@ async function rollShot(shot,state) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
     hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,travelHeading});
-    if(radius) {
-      let point=impact;
-      if(!pedestrian) {
-        const heading=Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI,ray={...first,rotation:heading};
-        const distance=rayIntersection(ray,counterCorners(second,targetShape.length,targetShape.width));if(Number.isFinite(distance))point=movementPreview(ray,{distance});
-      }
-      const burst=await burstHits(source.parent,point,radius,state,pedestrian?{primary:targetActor,pose:second}:{});hits.push(...burst.hits);burstReports.push(...burst.reports);
-    }
+    if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
   return {attacks,hits,damage,burstReports};

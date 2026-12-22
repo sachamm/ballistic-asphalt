@@ -270,6 +270,7 @@ const preparedInputs=[
  ["the later rocket pod loses rockets",{before:f=>Object.assign(f.weapons[1].system,{rocketPod:true,rockets:4}),change:f=>{f.weapons[1].system.rockets=2;}}],
  ["the later weapon is destroyed",{change:f=>{f.weapons[1].system.durability.value=0;}}],
  ["the later laser loses its power",{before:f=>Object.assign(f.weapons[1].system,{kind:"laser",energyCost:2}),change:f=>{f.a.system.power.value=1;}}],
+ ["a burst bystander moves out of the radius",{moments:["crew"],before:f=>{Object.assign(f.weapons[1].system,{burst:true,burstRadius:5});const q=driver("Burst bystander");q.system.pedestrian={pace:"stationary"};game.actors.push(q);saved.participants.push(q.uuid);f.bystander=token(q,50,150,0);},change:f=>{f.bystander.y=4000;}}],
  ["a mechanism's operation changes",{change:f=>{f.actuator.system.guardOperation={encounter:saved.id,at:9,raised:true};}}]
 ];
 for(const [name,{moments=["crew","dice"],before,change}] of preparedInputs)for(const moment of moments)test(`${name} during ${moment==="crew"?"the crew stamp's save":"the dice"} is refused`,async()=>{
