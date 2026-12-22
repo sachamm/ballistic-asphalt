@@ -34,7 +34,7 @@ test("firing a mixed link fires its weapons and starts its mechanisms in one fir
  // The guards keep their position until the operation completes.
  assert(f.guards.every(g=>g.system.guardRaised===true));
  // The gunner has used this turn's firing action, even for the link's weapon alone.
- await assert.rejects(command("attack",f.a,{...f.payload,itemId:f.weapon.id,single:true}),/already/i);
+ await assert.rejects(command("attack",f.a,{...f.payload,raised:undefined,itemId:f.weapon.id,single:true}),/already/i);
  await phases(5);assert(f.guards.every(g=>g.system.guardRaised===false));
  assert.deepEqual(f.actuator.system.guardOperation,{});
 });
@@ -75,7 +75,7 @@ test("a volley that fails after the mechanisms started says they keep moving and
  try{await assert.rejects(fire(f),/^Error: disconnected\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{f.weapon.update=original;}
  assert.deepEqual(f.actuator.system.guardOperation,{encounter:saved.id,at:5,raised:false});
  assert.equal(f.p.system.lastFired,`${saved.id}:1`);
- await assert.rejects(command("attack",f.a,{...f.payload,itemId:f.weapon.id,single:true}),/already/i);
+ await assert.rejects(command("attack",f.a,{...f.payload,raised:undefined,itemId:f.weapon.id,single:true}),/already/i);
 });
 
 test("a crew firing action that doesn't save is reported, with the shots and mechanisms kept",async()=>{
@@ -159,14 +159,15 @@ function atLookup(uuid,n,change){let count=0;const hook=async()=>{if(++count===n
 test("a link that loses its mechanism while the action is prepared writes nothing, even as a weapons-only link",async()=>{
  const f=await setup({guns:2}),start=state(f);
  atLookup(f.payload.tokenUuid,1,()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];});
- await assert.rejects(fire(f),/changed while the action was prepared/);
+ await assert.rejects(fire(f),/no longer joins weapons with mechanisms/);
  f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];assert.equal(state(f),start);
 });
 
 test("a weapon link that gains a mechanism while the action is prepared writes nothing",async()=>{
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const start=state(f);
  atLookup(f.payload.tokenUuid,1,()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];});
- await assert.rejects(fire(f),/changed while the action was prepared/);
+  // A plain volley request has no direction for the mechanism it now starts.
+ await assert.rejects(fire(f,{raised:undefined}),/Choose raise or lower/);
  f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];assert.equal(state(f),start);
 });
 
@@ -182,7 +183,7 @@ test("an ordinary weapon link changed while the action is prepared writes nothin
  const f=await setup({guns:2}),start=state(f);
  f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const unlinked=state(f);
  atLookup(f.payload.tokenUuid,4,()=>{f.weapons[1].system.ammunition.value=0;});
- await assert.rejects(fire(f),/changed while the action was prepared/);
+ await assert.rejects(fire(f,{raised:undefined}),/changed while the action was prepared/);
  f.weapons[1].system.ammunition.value=f.weapon.system.ammunition.value;assert.equal(state(f),unlinked);
 });
 
@@ -190,7 +191,7 @@ test("a weapon link that gains a mechanism at the first shot's lookup spends not
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const start=state(f);
  // Lookups 1-4 are the two preparation passes; the 5th is the first shot's own.
  atLookup(f.payload.tokenUuid,5,()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];});
- await assert.rejects(fire(f),/changed while the action was prepared/);
+ await assert.rejects(fire(f,{raised:undefined}),/changed while the action was prepared/);
  f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];assert.equal(state(f),start);
 });
 
@@ -199,7 +200,7 @@ test("a weapon emptied while the first shot's dice are rolled spends nothing",as
  // Dice are only rolled once the action has been admitted.
  const evaluate=Roll.prototype.evaluate;let changed=false;
  Roll.prototype.evaluate=async function(){if(!changed){changed=true;f.weapons[1].system.ammunition.value=0;}return evaluate.call(this);};
- try{await assert.rejects(fire(f),/changed while the action was prepared/);}finally{Roll.prototype.evaluate=evaluate;}
+ try{await assert.rejects(fire(f,{raised:undefined}),/changed while the action was prepared/);}finally{Roll.prototype.evaluate=evaluate;}
  f.weapons[1].system.ammunition.value=ammo;assert.equal(state(f),start);
 });
 
@@ -221,7 +222,7 @@ test("a mixed link's weapon disabled while the first shot's dice are rolled spen
  // Dice are only rolled after the mechanisms have saved.
  const evaluate=Roll.prototype.evaluate;let changed=false;
  Roll.prototype.evaluate=async function(){if(!changed){changed=true;f.weapon.system.durability.value=0;}return evaluate.call(this);};
- try{await assert.rejects(fire(f),/changed while the action was prepared.*The 1 linked mechanism started lowering before this and keep moving; this firing action is used\./s);}finally{Roll.prototype.evaluate=evaluate;}
+ try{await assert.rejects(fire(f),/^Error: This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{Roll.prototype.evaluate=evaluate;}
  assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);
  assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
@@ -240,6 +241,12 @@ test("when only some of a deployment link's mechanisms save, they keep moving an
  try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. .+ started raising and keep moving, so this firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
  assert.equal(f.p.system.lastFired,`${saved.id}:1`);
  assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
+});
+
+test("a fire-and-move request for a link that is no longer mixed writes nothing",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];const start=state(f);
+ await assert.rejects(fire(f),/no longer joins weapons with mechanisms/);
+ assert.equal(state(f),start);
 });
 
 test("a saved operation read back with its keys in another order counts as started",async()=>{

@@ -1706,10 +1706,11 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // first effect only, including awaits inside aimed/dropped firing paths:
     // before its dice are rolled, and again after its last await, right before
     // its first write.
-    let written=false;
+    let written=false,shot=null;
     const checks=target=>{readmit();if(target)assertSupportedRecord(target);unchanged();};
     const beforeEffect=target=>{if(!written)checks(target);};
-    const beforeWrite=target=>{if(!written){checks(target);written=true;}};
+    // A mixed volley's current shot is marked once it starts writing.
+    const beforeWrite=target=>{if(!written){checks(target);written=true;}if(shot)shot.writing=true;};
     const results=[];
     if(!deployment) {
       for(const weapon of linked)results.push(unaimedIds.has(weapon.id)?await fireAutomaticShot(actor,weapon,automaticPlans.get(weapon.id),state,user,{beforeEffect,beforeWrite}):await fireWeapon(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,beforeEffect,beforeWrite}));
@@ -1727,9 +1728,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     await startMechanismsAsAction(actor,deployment,gunner,state,{raised:payload.raised,tail:"; nothing was fired"});
     expected=afterDeployment(snapshot,deployment);
     // A shot that fails between its writes is reported by what changed.
-    let shot=null;
     const partial=()=>{
-      if(!shot)return "";
+      if(!shot?.writing)return "";
       const weaponChanged=!sameValue(itemRecord(shot.weapon).system,shot.before.weapon),powerChanged=actor.system.power.value!==shot.before.power;
       if(!weaponChanged&&!powerChanged)return "";
       return ` Partly saved for ${shot.weapon.name}: ${weaponChanged?"its weapon record changed":"its weapon record did not change"}; the vehicle's power ${powerChanged?"changed":"did not"}.`;
@@ -1756,6 +1756,8 @@ async function prepareAttackVolley(actor,payload,state,user) {
   // mechanisms (p. 58) with one firing action, in one direction chosen here.
   const mixed=explicitLink&&isMixedLink(actor.items.contents,selected.id);
   if(mixed&&typeof payload.raised!=="boolean")throw new Error(MIXED_DIRECTION_MESSAGE);
+  // A request to move mechanisms is never fired as a plain volley.
+  if(!mixed&&payload.raised!==undefined)throw new Error("This link no longer joins weapons with mechanisms; refresh and try again.");
   const legacyMembers=!explicitLink&&selected.system.link&&!payload.single?actor.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link):null;
   const legacyRoot=legacyMembers?{id:"legacy-trigger",type:"component",system:{kind:"weaponLink",durability:{value:1},linkMembers:legacyMembers.map(item=>item.id)}}:null;
   const group=explicitLink||legacyRoot?linkedWeapons(legacyRoot?[...actor.items.contents,legacyRoot]:actor.items.contents,legacyRoot?.id??selected.id,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||(legacyRoot?selected.id:undefined),withMechanisms:mixed}):null;

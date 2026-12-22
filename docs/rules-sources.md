@@ -3277,12 +3277,14 @@ mechanisms"), using the crew member's one firing action for the turn:
   did start.
 - After the mechanisms save, the first shot is checked against the same record
   with their new operations, after its dice and right before its first write.
-  If a shot fails between its weapon and power writes, the message says which
-  of the two changed.
+  If a shot that has started writing fails between its weapon and power
+  writes, the message says which of the two changed.
 - Once any mechanism moves, the crew member's firing action is used and
   confirmed by reading it back, even if the volley then fails. The message says
   what moved, which shots were fired before a failure, and whether that firing
   action was recorded.
+- A request to fire and move mechanisms is refused, not fired as a plain
+  volley, once its link no longer holds mechanisms.
 - A link refused because of its mechanisms (a smart link, or a grouped
   quantity) is refused with that reason, not a weapon error.
 - Its mechanisms never move on their own: Raise/Lower all linked mechanisms
