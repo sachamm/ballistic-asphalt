@@ -1882,7 +1882,8 @@ test("a failed adoption says it was undone only when every field its rollback re
   // Each row spoils one restore: [the store key or record field, how, the outcome it must report].
   const rows=[
     ["none",null,/; the adoption was undone\.$/],
-    ["stored copy","x.b",/; the stored copy (could not be put back|is gone)[^;]*\.$/],
+    // Its source Region is back, so the copy is not lost: never "recreate".
+    ["stored copy","x.b",/; the stored copy is gone[^;]*, but its source Region is back, so the GM must check it\.$/],
     ["former pending action","operation:Actor.gone",/; the former carrier's pending action could not be put back[^;]*, so the GM must check it\.$/],
     ["record dropped","system.carriedObstacle",/; the character's record still names the obstacle \(.+\)/],
     ["record replaced","other id",/; the character's record was not put back \(.+\)/],
@@ -1903,6 +1904,40 @@ test("a failed adoption says it was undone only when every field its rollback re
     finally{p.update=update;game.settings.set=set;}
     resetGameplay();
   }
+});
+
+test("a failed adoption never erases a record another GM saved during its store rollback",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),theirs={id:"x.b",name:"Crate (GM)"};
+  await saveStore({"x.b":orphan});
+  // The record write is refused unsaved (later writes pass); while the store
+  // is rolled back, another GM saves a record naming the copy.
+  const update=p.update.bind(p),set=game.settings.set;let writes=0,first=true;
+  p.update=async changes=>{if(first){first=false;throw new Error("refused");}return update(changes);};
+  afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2){game.settings.set=set;p.system.carriedObstacle={...theirs};}});
+  // The adoption leaves it alone and says so; settling then clears it, as the
+  // stored copy still names the departed carrier, and says that too.
+  try{await adoptRefused(p,"x.b",/^Error: refused; the character's record changed during the adoption and was not put back, so the GM must check it\. The GM's record of x\.b names another character; this character no longer carries it, so its record was cleared\.$/);}finally{p.update=update;game.settings.set=set;}
+});
+
+test("a failed adoption of a copy the record already named verifies that record too",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),named={id:"x.b",name:"Old crate"};
+  await saveStore({"x.b":orphan});p.system.carriedObstacle={...named};
+  // The adoption renames the record; the source Region returns during that
+  // write, failing it late, and the record's restore is refused.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{if(++calls===1){const result=await update(changes);scene.regions.push(obstacle);return result;}throw new Error("refused");};
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; (?!.*undone).*the character's record still names the obstacle \(refused\)/);}finally{p.update=update;}
+  assert.equal(p.system.carriedObstacle?.name,"x.b");
+});
+
+test("a failed adoption restores a record a hook stripped of its id, and says undone only once it reads back",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id);
+  await saveStore({"x.b":orphan});
+  // A hook strips the id from the record the adoption writes; the source Region returns, failing it late.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{if(++calls===1){changes["system.carriedObstacle"]={name:"x.b"};const result=await update(changes);scene.regions.push(obstacle);return result;}return update(changes);};
+  try{await adoptRefused(p,"x.b",/^Error: [^;]*; the adoption was undone\.$/);}finally{p.update=update;}
+  assert.deepEqual(p.system.carriedObstacle??{},{});
 });
 
 test("a failed adoption reports a pending action its rollback could not put back, never calling itself undone",async()=>{
