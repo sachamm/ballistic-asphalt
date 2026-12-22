@@ -1712,7 +1712,9 @@ test("a written turret hit whose item write is only started is malformed",async(
 test("a malformed item record is refused even once its item step is done",async()=>{
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b),key=`${saved.id}:0`;
   b.system.armor.top.value=0;weapon.system.durability.value=1;
-  const copy=structuredClone(entry);copy.status="written";copy.marker.items[0].at=7;hp.v[id]=copy;
+  // Placement invalid in the item record and its inputs alike, so the record
+  // still matches its recomputed plan and only the structure check refuses it.
+  const copy=structuredClone(entry);copy.status="written";copy.marker.items[0].at=7;copy.marker.inputs.items[weapon.id].at=7;hp.v[id]=copy;
   hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:items","done:items"]};
   await malformedNext();assert.equal(saved.pending.length,1);
 });
@@ -1745,4 +1747,11 @@ test("a rocket pod saved without a rocket count is read as empty, not as a confl
   const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;Object.assign(weapon.system,{rocketPod:true,rockets:0});queue(turretHit(b));
   await realArmor(b);delete weapon.system.rockets;
   await command("next");assert.equal(weapon.system.durability.value,1);assert.equal(saved.pending.length,0);
+});
+
+for(const steps of [undefined,[]])test(`a written turret hit with item damage and ${steps?"an empty":"no"} steps record is malformed`,async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));const {id,entry}=await realArmor(b),key=`${saved.id}:0`;
+  b.system.armor.top.value=0;hp.v[id]={...entry,status:"written"};
+  if(steps)hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps};
+  await malformedNext();assert.equal(weapon.system.durability.value,3);assert.equal(saved.pending.length,1);
 });

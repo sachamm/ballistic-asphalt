@@ -1111,7 +1111,7 @@ async function resumeArmorHit(actor,hit,state,key) {
   // Steps follow the record's status, in the runner's order (stepsFit): none
   // while planned, only the item write while applied (a status only a hit
   // with items saves), any once written. A written record's item write was
-  // done before it was marked written, so one only started is malformed.
+  // done before it was marked written, so one only started, or missing, is malformed.
   // A migrated written record (migrateHitStore) wrote its items without a
   // mark: done once a later step started; until then its item write is
   // outstanding and taken as issued, so a field already at its result holds
@@ -1120,7 +1120,10 @@ async function resumeArmorHit(actor,hit,state,key) {
   const legacyIssued=recorded.migrated&&recorded.written&&recorded.items.length>0&&!itemsDone&&recordedSteps.every(step=>step==="start:items");
   const legacyDone=recorded.migrated&&recorded.written&&!legacyIssued&&!recordedSteps.some(step=>step.endsWith(":items"));
   const names=recorded.written?[recorded.items.length&&!legacyDone&&"items",recorded.crew?.length&&"injuries","hazard"]:recorded.applied&&recorded.items.length?["items"]:[];
-  if((recorded.applied&&!recorded.written&&!recorded.items.length)||(recorded.written&&!legacyIssued&&recordedSteps.includes("start:items")&&!itemsDone)||!stepsFit(recordedSteps,names.filter(Boolean)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // An item write that changes something is marked (issued, then done), so a
+  // written record with such a change and no done item step is malformed.
+  const itemChange=recorded.items.some(item=>Object.keys(item.to).some(field=>item.to[field]!==item.from[field]));
+  if((recorded.applied&&!recorded.written&&!recorded.items.length)||(recorded.written&&!recorded.migrated&&itemChange&&!itemsDone)||(recorded.written&&!legacyIssued&&recordedSteps.includes("start:items")&&!itemsDone)||!stepsFit(recordedSteps,names.filter(Boolean)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   // Only outstanding item writes are checked against the live vehicle (a done
   // item step stands even if the armor record's own mark was lost).
   const steps=new Set(stepIssued(state,actor,key,"items")||legacyIssued?["items"]:[]);

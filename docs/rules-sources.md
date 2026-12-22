@@ -1999,7 +1999,7 @@ A written record's damage is never applied or checked again, so later damage
 to the same component is kept. A record is marked applied once its armor and
 fire writes read back (when item writes follow), and written once every write
 does. So an applied record without item damage, or a written one whose item
-write is only started, is malformed, and every recorded item is checked for
+write (one that changes something) is only started or not marked at all, is malformed, and every recorded item is checked for
 structure before any done step is taken as standing. Each recorded item is checked by one rule before its write, on its read-back
 and on retry: still the item struck (for a turret hit a turret weapon, on the
 same mount (none for a weapon without one), with the same rocket-pod setting
