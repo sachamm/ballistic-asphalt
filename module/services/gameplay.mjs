@@ -2271,7 +2271,9 @@ export function keyData(value) {
 }
 function keyed(shot) {
   const {weapon,...rest}=shot;
-  return {...shot,key:{weapon:itemRecord(weapon),...JSON.parse(JSON.stringify(keyData(rest)))}};
+  // The weapon's prepared values (toObject(false)), as admission read them: its dice roll from this record.
+  const {_stats,...record}=weapon.toObject(false);
+  return {...shot,key:{weapon:record,...JSON.parse(JSON.stringify(keyData(rest)))}};
 }
 
 // Admission of an unaimed shot along its fixed line, from its resolved Token.
@@ -2332,13 +2334,15 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.committed=true;throw failure;}
 }
 async function followUps(actor,results,state,note) {
-  const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set();let queued=true;
-  if(hits.length) {
+  const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set(),unqueued=new Set();
+  // Queued only while the encounter holds. A rejected save may have landed: each hit's id found in the queue confirms it.
+  if(hits.length&&!encounterHolds(state)){hits.forEach(hit=>unqueued.add(hit));missed.push(`the damage was not queued (the encounter moved on); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
+  else if(hits.length) {
     state.pending.push(...hits);
     const tag=`${state.id}:${Math.random().toString(36).slice(2)}`;hits.forEach((hit,index)=>{hit.queueId=`${tag}:${index}`;});
-    // A rejected save may have landed: each hit's id found in the queue confirms it; one not found is unconfirmed.
-    try{await saveEncounter(state);}catch(error){let found=-1;try{const ids=new Set(encounter().pending.map(hit=>hit.queueId));found=hits.filter(hit=>ids.has(hit.queueId)).length;}catch{}
-      if(found!==hits.length){queued=false;state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage could not be confirmed queued (${rejectionText(error)}); check the queue for ${hits.map(damageNote).join(", ")} before applying it by hand`);}}
+    try{await saveEncounter(state);}catch(error){let ids=new Set();try{ids=new Set(encounter().pending.map(hit=>hit.queueId));}catch{}
+      const lost=hits.filter(hit=>!ids.has(hit.queueId));lost.forEach(hit=>unqueued.add(hit));state.pending.splice(0,Infinity,...state.pending.filter(hit=>!unqueued.has(hit)));
+      if(lost.length)missed.push(`the damage could not be confirmed queued (${rejectionText(error)}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);}
   }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed,failure="its creation was cancelled",unsure=false;if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
@@ -2346,7 +2350,7 @@ async function followUps(actor,results,state,note) {
       failure=rejectionText(error);let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{}if(found)placed=[found];else unsure=true;}}
     if(!placed?.length){unplaced.add(field);missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
   }
-  const reports=[...results.map(result=>result.report({queued,placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
+  const reports=[...results.map(result=>result.report({queued:!result.hits.some(hit=>unqueued.has(hit)),placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }

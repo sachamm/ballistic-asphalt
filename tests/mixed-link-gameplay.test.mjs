@@ -398,10 +398,10 @@ test("a shot key holds a document's uuid, never the record its toJSON serialises
 });
 
 // The queue save keeps a hit queued meanwhile and refuses a phase advance.
-for(const moved of [false,true])test(`damage queued while the vehicle update is saved ${moved?"after a phase advance is left for the GM":"keeps the other hit"}`,async()=>{
- const f=await setup(),other={actorUuid:f.b.uuid,amount:1,side:"back",weapon:true};
- await afterSave(f.a,()=>mutateEncounter(latest=>{if(moved)latest.phase+=1;else latest.pending.push(other);}),async()=>{
-  if(moved)await assert.rejects(fire(f),/the damage could not be confirmed queued \(The encounter changed.*\); check the queue for \d+ to Mixed link target .+ before applying it by hand/);
+for(const kind of ["kept","phase","left"])test(`damage queued while the vehicle update is saved ${{kept:"keeps the other hit",phase:"after a phase advance is left for the GM",left:"after the target leaves the encounter is left for the GM"}[kind]}`,async()=>{
+ const f=await setup(),other={actorUuid:f.b.uuid,amount:1,side:"back",weapon:true},moved=kind!=="kept";
+ await afterSave(f.a,()=>mutateEncounter(latest=>{if(kind==="phase")latest.phase+=1;else if(moved)latest.participants=latest.participants.filter(uuid=>uuid!==f.b.uuid);else latest.pending.push(other);}),async()=>{
+  if(moved){await assert.rejects(fire(f),/the damage was not queued \(the encounter moved on\); apply it by hand: \d+ to Mixed link target/);assert.equal(saved.pending.length,0);}
   else{await fire(f);assert.deepEqual(saved.pending.map(hit=>hit.side),["back","front"]);}
  });
 });
@@ -437,4 +437,17 @@ test("a mixed volley whose target Token changes vehicle between its preparations
  atLookup(f.payload.tokenUuid,2,async()=>{target.actor=other;});
  await assert.rejects(fire(f),/changed while the action was prepared/);
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.notEqual(f.actuator.system.guardOperation?.encounter,saved.id);
+});
+
+test("a shot's key and its dice use the weapon's prepared values, not its stored source",async()=>{
+ const f=await setup(),formulas=[],toObject=f.weapon.toObject.bind(f.weapon);f.weapon.system.damage="2d6";
+ f.weapon.toObject=(source=true)=>{const record=toObject();if(source)record.system.damage="1d6";return record;};
+ await swapped(Roll.prototype,"evaluate",evaluate=>async function(){formulas.push(this.formula);return evaluate.call(this);},()=>fire(f));
+ assert.deepEqual(formulas,["2d6","2d6"]);
+});
+
+test("a queue save that rejects with one of two hits stored leaves only the other for the GM to check",async()=>{
+ const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});
+ const message=await swapped(game.settings,"set",set=>async(scope,key,value)=>{if(value?.pending?.length!==2)return set(scope,key,value);await set(scope,key,{...value,pending:value.pending.slice(0,1)});throw new Error("disconnected");},()=>fire(f).catch(String));
+ assert.match(message,/check the queue for \d+ to Mixed link target \(front, dice \d, control hazard from \d+ damage\) before applying it by hand\.$/);assert.equal(saved.pending.length,1);
 });
