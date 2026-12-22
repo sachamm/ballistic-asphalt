@@ -335,8 +335,8 @@ test("damage that can't be queued after the commit is reported for the GM to app
 
 // Scheduled automatic fire commits as a volley does: planned again after its
 // dice, with no await before the commit.
-const AUTOMATIC_REFUSALS={destroyed:/The weapon is destroyed/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,speed:/the vehicle's speed no longer drops this phase/};
-for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted"}[change]} during its dice`} spends nothing`,async()=>{
+const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/};
+for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
  let weapon=await gun(a);
  if(change==="speed"){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
@@ -344,10 +344,10 @@ for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change=
   const creek=new RegionDocument();Object.assign(creek,{name:"Creek",documentName:"Region"});Object.assign(creek.source,{name:"Creek",shapes:[{type:"rectangle",x:0,y:300,width:100,height:300,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});scene.regions.push(creek);}
  weapon.system.automatic=true;const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
  const ammo=weapon.system.ammunition.value,evaluate=Roll.prototype.evaluate;let changed=false;
- Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
  let report;try{saved.phase=5;report=await command("next");}finally{Roll.prototype.evaluate=evaluate;}
  assert.ok(changed,"the dice were rolled");
- assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire not resolved; ${AUTOMATIC_REFUSALS[change].source}; nothing was spent\\.`));
+ assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire not resolved; ${AUTOMATIC_REFUSALS[change].source}; nothing was spent[.;]`));
  assert.equal(weapon.system.ammunition.value,ammo);assert.ok(!weapon.system.lastFired);
  assert.ok(!saved.pending.some(hit=>hit.actorUuid===b.uuid),"no damage queued");
 });
