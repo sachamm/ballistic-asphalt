@@ -2223,7 +2223,12 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   for(const {_id,...patch} of deployment?.updates??[])merge(_id,Object.fromEntries(Object.entries(patch).map(([path,value])=>[path,new foundry.data.operators.ForcedReplacement(value)])));
   const cost=results.reduce((sum,result)=>sum+result.cost,0),update={...(cost?{"system.power.value":actor.system.power.value-cost}:{}),items:[...items.values()]};
   const planned=[...(cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...results.flatMap(result=>Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])),...(deployment?.updates??[]).flatMap(({_id,...patch})=>Object.entries(patch).map(([path,value])=>[_id,path,value]))];
-  try{await saveVehicle(actor,update,planned);}catch(error){const hits=results.flatMap(result=>result.hits);if(error.committed&&hits.length)error.message+=`; damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`;throw error;}
+  // A partial save: recovery for what landed, and what did not.
+  try{await saveVehicle(actor,update,planned);}catch(error){
+    if(error.committed){const lost=ids=>ids.filter(id=>error.missing.has(id)).map(id=>actor.items.get(id)?.name??id).join(", "),landed=results.filter(result=>!error.missing.has(result.weapon.id)),hits=landed.flatMap(result=>result.hits),unfired=lost(results.map(result=>result.weapon.id)),unstarted=lost((deployment?.updates??[]).map(item=>item._id));
+      error.message+=[unfired&&`did not fire: ${unfired}`,unstarted&&`not started: ${unstarted}`,hits.length&&`damage not queued, apply it by hand: ${hits.map(damageNote).join(", ")}`,...landed.flatMap(result=>result.fields).map(placeNote)].filter(Boolean).map(text=>"; "+text).join("");}
+    throw error;
+  }
   // From here the vehicle update has landed: every failure keeps that status.
   try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.committed=true;throw failure;}
 }
@@ -2234,13 +2239,16 @@ async function followUps(actor,results,state,note) {
     try{await saveEncounter(state);}catch(error){queued=false;state.pending.splice(state.pending.length-hits.length,hits.length);missed.push(`the damage was not queued (${rejectionText(error)}); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
   }
   for(const field of results.flatMap(result=>result.fields)) {
-    let placed,failure="its creation was cancelled";try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){failure=rejectionText(error);}
-    if(!placed?.length){unplaced.add(field);missed.push(`place the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))}) by hand (${failure})`);}
+    let placed,failure="its creation was cancelled";if(!encounterHolds(state))failure="the encounter moved on";else try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){failure=rejectionText(error);}
+    if(!placed?.length){unplaced.add(field);missed.push(`${placeNote(field)} (${failure})`);}
   }
   const reports=[...results.map(result=>result.report({queued,placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }
+const placeNote=field=>`place the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${Number(field.at.y.toFixed(3))}) by hand`;
+// The encounter this action read is still the live one, resolved by this GM.
+const encounterHolds=state=>{const live=encounter();return primaryGM()&&live.active&&live.id===state.id&&live.turn===state.turn&&live.phase===state.phase;};
 // Any rejected value, as text.
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target, part and kind of damage.
@@ -2266,7 +2274,7 @@ async function fireScheduled(actor,weapon,shot,plan,state) {
   let again;try{supportedTarget(shot);}catch(error){again=error;}
   const rolled=again?null:await rollShot(shot,state);
   // Losing the encounter stops the whole phase's automatic fire.
-  const live=encounter();if(!again&&(!primaryGM()||!live.active||live.id!==state.id||live.turn!==state.turn||live.phase!==state.phase))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
+  if(!again&&!encounterHolds(state))throw new Error(`${actor.name}, ${weapon.name}: automatic fire stopped; the encounter moved on; nothing was spent`);
   if(!again)try{again=supportedTarget(plan());}catch(error){again=error;}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
@@ -2297,6 +2305,7 @@ async function automaticFire(state) {
       reports.push(...await fireScheduled(actor,weapon,await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
     }
   }
+  if(state.phase===5&&!encounterHolds(state))throw new Error("Automatic fire: the encounter moved on; the movement traces were left as they are.");
   if(state.phase===5)for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")await actor.update({"system.turnState.trace":[]});else if(actor?.type==="driver")await actor.update({"system.pedestrian.trace":[]});}
   return reports;
 }

@@ -326,10 +326,12 @@ test("a vehicle commit whose save adds a default field to an operation reads as 
  assert.equal(saved.pending.length,1);
 });
 
-test("a vehicle commit a hook saves only in part queues nothing and lists the damage",async()=>{
- const f=await setup({guns:2}),original=f.a.update.bind(f.a);
- f.a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.slice(1)}:patch,...rest);
- try{await assert.rejects(fire(f),/^Error: Mixed link car: the vehicle update saved only in part; check its weapons and mechanisms; damage not queued, apply it by hand: \d+ to Mixed link target/);}finally{f.a.update=original;}
+// Recovery lists only what landed: the damage of the weapons that fired.
+for(const stripped of ["weapon","mechanism"])test(`a vehicle commit a hook saves without its ${stripped} queues nothing and lists what landed`,async()=>{
+ const f=await setup({guns:2}),original=f.a.update.bind(f.a),gone=stripped==="weapon"?f.weapon.id:f.actuator.id;
+ f.a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.filter(item=>item._id!==gone)}:patch,...rest);
+ let message;try{await fire(f).catch(error=>{message=error.message;});}finally{f.a.update=original;}
+ assert.match(message,stripped==="weapon"?/saved only in part; check its weapons and mechanisms; did not fire: Test gun; damage not queued, apply it by hand: \d+ to Mixed link target \(front, dice \d\)\.?$/:new RegExp(`; not started: ${f.actuator.name}; damage not queued, apply it by hand: \\d+ to Mixed link target \\(front, dice \\d\\), \\d+ to`));
  assert.equal(saved.pending.length,0);
 });
 
@@ -426,4 +428,17 @@ test("a weapon formula changed during the attack roll and restored before the da
  f.weapon.system.damage="1d6";
  try{await fire(f);}finally{Roll.prototype.evaluate=evaluate;}
  assert.deepEqual(formulas,["2d6","1d6"]);
+});
+
+// An encounter that moves on during an automatic shot's vehicle update: no
+// field is placed and the movement traces are left as they are.
+for(const kind of ["drop","miss"])test(`an encounter that advances during an automatic ${kind==="drop"?"drop":"unaimed shot"}'s update places nothing and keeps the traces`,async()=>{
+ const p=driver("Automatic gunner"),a=vehicle("Automatic car",p);game.actors.push(p,a);
+ let weapon=await gun(a);if(kind==="drop"){await command("preset",a,{preset:"oil"});weapon.system.automatic=false;weapon=a.items.at(-1);}
+ weapon.system.automatic=true;a.system.speed=0;token(a,0,400,0);canvas.scene=scene;await command("start");a.system.turnState.trace=[{x:1,y:2}];
+ const original=a.update.bind(a),drawings=scene.drawings?.contents?.length??0;
+ a.update=async(patch,...rest)=>{const result=await original(patch,...rest);if(patch.items)saved.turn+=1;return result;};
+ let message;try{saved.phase=5;await command("next").catch(error=>{message=error.message;});}finally{a.update=original;}
+ assert.match(message,kind==="drop"?/place the .+ by hand \(the encounter moved on\)/:/the encounter moved on; the movement traces were left as they are/);
+ assert.equal(scene.drawings?.contents?.length??0,drawings);assert.deepEqual(a.system.turnState.trace,[{x:1,y:2}]);
 });
