@@ -6,7 +6,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from "../module/services/gameplay.mjs";
-import {clearHitRecords,saveStopDetail,stopDetails} from "../module/services/hit-store.mjs";
+import {clearHitRecords,saveStopDetail,stopDetails,saveHitRecord} from "../module/services/hit-store.mjs";
 import {stepUpdate,itemChange} from "../module/services/component-hits.mjs";
 import {injurePerson} from "../module/services/medical.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene,hooks,mergePath} from "./support/gameplay-fixture.mjs";
@@ -1003,4 +1003,34 @@ test("a kept injury die missing for worn protection, or a trike roll off 2d6, ma
   await assert.rejects(command("next"),/cancelled before it saved/);restore();
   Object.values(records())[0].results.trikeWheel.roll=13;
   await assert.rejects(command("next"),/progress record for Trike is malformed/);
+});
+
+test("two overlapping advances resolve the queue head once: phase ends run one at a time",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,6));
+  const results=await Promise.allSettled([command("next"),command("next")]);
+  assert.equal(results.filter(result=>result.status==="fulfilled").length,1);
+  assert.match(results.find(result=>result.status==="rejected").reason.message,/phase has changed/);
+  assert.equal(b.system.armor.front.value,14,"the damage applies once");assert.equal(saved.pending.length,0);
+});
+test("a damage plan already saved for the hit is never replaced",async()=>{
+  const {b}=await setup();queue(frontHit(b,6));
+  const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const key=`${saved.id}:0`,kept=structuredClone(records()[key]);
+  await assert.rejects(saveHitRecord(key,{...kept,rolls:{...kept.rolls,location:kept.rolls.location+1}}),/already saved this hit's damage plan/);
+  await assert.rejects(saveHitRecord(key,{hitId:kept.hitId,actor:kept.actor,steps:kept.steps}),/already saved this hit's damage plan/);
+  assert.deepEqual(records()[key],kept);
+  await command("next");assert.equal(b.system.armor.front.value,14);
+});
+test("a person the hit injures who is deleted after a cancelled damage write stops it before any damage",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  game.actors.splice(game.actors.indexOf(p),1);
+  await assert.rejects(command("next"),new RegExp(`crew member ${p.id} this hit injures \\(\\d+ damage\\) no longer exists; nothing was applied`));
+  assert.equal(b.system.armor.front.value,20);assert.equal(saved.pending.length,1);
+});
+test("a phase with no queued hits needs no hit store, so a refused journal creation does not block it",async()=>{
+  await setup();JournalEntry.create=async()=>undefined;
+  assert.match(await command("next"),/phase 2/);assert.equal(store(),undefined);
 });

@@ -1130,6 +1130,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     // to it (after a cancelled damage write) stops the hit before any write.
     if(progress)for(const {id,received} of record.crew??[]){const person=game.actors.get(id);if(person&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing was applied. Apply the hit by hand, then discard it.`);}
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
+    // Every person it injures must still exist, or none of it applies.
+    if(progress)for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. Apply the hit by hand, then discard it.`);
     if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it, or apply the damage by hand and discard the hit.`);}
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
@@ -1386,6 +1388,11 @@ const stopNote=async(key,name,error)=>{
 // The steps a queued hit on this target can take, each given its token when
 // the record is made (a step not foreseen here gets one before it writes).
 const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash","sidecar","trikeWheel","cycle",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
+// Phase ends (and the hit resolution in them) run one at a time on the GM's
+// client (Foundry's FIFO semaphore), so two advances never resolve the same
+// queue head at once; the later one finds the phase changed.
+let phaseEndLock;
+const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(fn);
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
@@ -1397,14 +1404,6 @@ async function advancePhase(user,payload) {
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
-  // Queued hits keep their records in the GM-only store, made once before any
-  // phase-end effect; the encounter is then read again with its name.
-  // A store that is lost with hits queued stops the head with its note, so
-  // the GM can discard it.
-  let made;
-  try{made=await ensureHitStore();}
-  catch(error){let key=null;try{if(state.pending?.length)key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
-  if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
   const generated=JSON.stringify(state);
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
@@ -1412,6 +1411,16 @@ async function advancePhase(user,payload) {
   // queue) is saved before any hit's record or write, so a stopped hit is in
   // the saved queue (discardable) and a retry never rolls the landing again.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
+  // Queued hits (with those just generated) keep their records in the GM-only
+  // store, made before any hit; a phase with no hits needs none. The
+  // encounter is then read again with its name. A store that is lost with
+  // hits queued stops the head with its note, so the GM can discard it.
+  if(state.pending.length) {
+    let made;
+    try{made=await ensureHitStore();}
+    catch(error){let key=null;try{key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
+    if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
+  }
   let settled=false;
   while(state.pending.length) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
@@ -1618,7 +1627,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
-  if(action==="next") return advancePhase(user,payload);
+  if(action==="next") return phaseEnds(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
   if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[]});clearPreview();return ["Encounter ended.",...recovery.map(entry=>entry.reason)].join(" ");}
