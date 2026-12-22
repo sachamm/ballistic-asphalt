@@ -1035,3 +1035,11 @@ test("a part-one light record under an old marker stops as malformed, without a 
   await assert.rejects(command("next"),/hit store's record for this hit is malformed/);
   assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")),"one recovery path: discard");
 });
+test("a GM handoff during a phase end writes no stop note and leaves an upgrade note as it was",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));queue(frontHit(b,3));
+  const note={id:`upgrade:${saved.id}:1`,text:"held",hit:`${saved.id}:1`};saved.reconcile=[structuredClone(note)];
+  const update=b.update.bind(b);b.update=async data=>{const result=await update(data);game.users.activeGM=owner;return result;};
+  const error=await command("next").then(()=>null,caught=>caught);
+  assert.match(String(error?.message),/encounter changed|active GM/);assert.doesNotMatch(String(error?.publicMessage??""),/hit store/);
+  assert.deepEqual(saved.reconcile,[note],"no stop note; the upgrade note is untouched");
+});

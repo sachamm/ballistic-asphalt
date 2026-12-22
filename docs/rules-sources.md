@@ -2035,7 +2035,8 @@ cancelled update resolves to undefined (common/abstract/document.mjs); every
 step writes a new marker, so undefined means cancelled and the hit stays
 pending with a GM note, as after a throw. An unkeyed write (a collision, a GM
 command) leaves out unchanged fields first, then reports a cancellation as not
-applied. Phase ends and store writes each run one at a time on the GM's client
+applied. Phase ends (with discards and acknowledgments) and store writes each run one
+at a time on the active GM's client; a GM no longer active writes no note
 (common/utils/semaphore.mjs). A saved plan is never replaced. The store is made
 only when the phase end has queued hits. Limits: steps on different documents
 are not atomic together (the retry applies the rest); there is no
