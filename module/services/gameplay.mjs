@@ -1222,9 +1222,8 @@ async function startEncounter(user) {
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
-  // hitRecords: hit progress uses the GM-only hit store (hitStore, kept from
-  // the last encounter, unless it is gone or no longer GM-only); stepHits: light and tire hits are steps too, so old
-  // flag markers are not read.
+  // hitRecords: hits use the GM-only store (a valid one is kept); stepHits:
+  // light and tire hits are steps too (old flag markers are not read).
   const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
@@ -1352,14 +1351,10 @@ async function acknowledgeReconciliation(user,payload={}) {
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
 
-// Every stop of a queued hit (a malformed record, a cancelled write, a part gone, a
-// failed queue save) leaves one note, with its latest reason, if the hit is
-// still the queue head.
-// The note every client reads says only that the hit stopped; its reason,
-// which may name crew, damage or concealed equipment, goes to the GM-only
-// hit store (saveStopDetail) and to the GM in the command's error.
-// The public command message gets only this; the detail (which may name
-// concealed equipment or crew) goes to the GM-only store and the GM's notice.
+// Every stop of a queued hit leaves one note, with its latest reason, if the
+// hit is still the queue head. The shared note and the public command message
+// say only that it stopped; its reason (which may name crew or concealed
+// equipment) goes to the GM-only store and the GM's notice.
 // stored: whether the reason reached the GM-only store; without one (missing
 // or never made) it is only in the GM's error notice.
 const stopPublicMessage=(key,stored=true)=>`Hit ${key} stopped; the GM has the reason (${stored?"the GM-only hit store, shown on the record sheet":"in the GM's error notice; the hit store could not hold it"}). Fix the cause and advance again, or discard the hit.`;
@@ -1370,8 +1365,10 @@ const stopNote=async(key,name,error)=>{
   await mutateEncounter(draft=>{
     if(!primaryGM()||!draft.pending?.length||pendingHitKey(draft)!==key)return;
     // The upgrade hold has its own note, released only by acknowledging it.
+    // Its warning and release label are in the note itself, not the GM-only detail.
     const id=`${error.upgradeHold?"upgrade":"stop"}:${key}`;
-    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`&&note?.id!==`upgrade:${key}`);noteForGM(draft,id,`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`&&note?.id!==`upgrade:${key}`);noteForGM(draft,id,error.upgradeHold?`Hit ${key} was queued before an upgrade and may be partly applied: undo any part already applied, then release it to apply in full, or discard it.`:`Hit ${key} stopped; the reason is ${stored?"in the GM-only hit store, shown on the record sheet":"only in the GM's error notification (the GM-only hit store is missing or could not keep it)"}. Fix the cause and advance again, or discard the hit (any part already applied stays).`,key);
+    if(error.upgradeHold)draft.reconcile.at(-1).upgrade=true;
     // Whether the reason shown with it on the GM's sheet is this stop's.
     draft.reconcile.at(-1).stored=stored;
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
@@ -1408,9 +1405,7 @@ async function advancePhase(user,payload) {
   // queue) is saved before any hit's record or write, so a stopped hit is in
   // the saved queue (discardable) and a retry never rolls the landing again.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
-  // Queued hits (with those just generated) keep their records in the GM-only
-  // store, made before any hit; a phase with no hits needs none. The
-  // encounter is then read again with its name. A store that is lost with
+  // Queued hits need the GM-only store, made before any hit; one lost with
   // hits queued stops the head with its note, so the GM can discard it.
   if(state.pending.length) {
     let made;
@@ -1447,13 +1442,9 @@ async function advancePhase(user,payload) {
       }
       summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"},progress):await damageVehicle(target,hit,state,undefined,progress));}
     } catch(error) {
-      // Every stop of a queued hit (a malformed record, a cancelled or failed
-      // write, a part gone) leaves one note, with its latest reason, that the
-      // GM can answer by fixing the cause or discarding the hit; it leaves when
-      // the hit settles. A hold already waits on its own note.
-      // An entry-guard failure, or a GM no longer the active one, leaves the
-      // queue to the active GM: no note, and its own message.
-      if(error.guard||!primaryGM())throw error;
+      // A stop leaves its note (stopNote). An entry-guard failure, or a GM no
+      // longer the active one, leaves the queue to the active GM: no note.
+      if(error.guard||!primaryGM()){error.publicMessage??=`Hit ${key} stopped: the encounter or its active GM changed. The active GM refreshes and advances again.`;throw error;}
       if(!error.held)await stopNote(key,target?.name??"A removed actor",error);
       // Public chat never gets a queued hit's own error text.
       error.publicMessage??=stopPublicMessage(key);
