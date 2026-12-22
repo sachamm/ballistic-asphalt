@@ -214,7 +214,8 @@ export async function holdLegacyHit(state,actor,key,hit) {
   if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
   // Generic: the encounter every client reads names no target.
   const text=`Pending hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
-  if(!open){state.legacyHold=key;noteForGM(state,id,text,key);await saveEncounter(state);}
+  // upgrade: the sheet labels its button as the release it is.
+  if(!open){state.legacyHold=key;noteForGM(state,id,text,key);state.reconcile.at(-1).upgrade=true;await saveEncounter(state);}
   throw Object.assign(new Error(`${actor.name}: ${text.replace(/^Pending hit/,"hit")}. Nothing was applied.`),{held:true,publicMessage:`${text}.`});
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).

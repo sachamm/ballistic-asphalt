@@ -5,6 +5,7 @@
 // pending; a retry skips the steps whose markers saved and applies the rest.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {clearHitRecords,saveStopDetail,stopDetails,saveHitRecord} from "../module/services/hit-store.mjs";
 import {stepUpdate,itemChange} from "../module/services/component-hits.mjs";
@@ -917,15 +918,20 @@ test("a crew member whose protection changed after a cancelled damage write stop
   await command("next");assert.equal(saved.pending.length,0);
 });
 
+// Runs an advance through the chat handler, as a player's request does.
+async function chatAdvance(notice=()=>{}) {
+  registerGameplay();ui.notifications.error=notice;
+  const message={id:"advance",flags:{[FLAG]:{status:"pending",command:{version:1,action:"next",payload:{phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){this.flags[scope][key]=value;},async update(changes){for(const [path,value] of Object.entries(changes))mergePath(this,path,value);return this;}};
+  hooks.createChatMessage(message,{},gm.id);
+  for(let i=0;i<100&&["pending","running"].includes(message.getFlag(FLAG,"status"));i++)await new Promise(resolve=>setImmediate(resolve));
+  return message;
+}
 test("a stopped hit's detail stays with the GM: the public command message says only that it stopped",async()=>{
   const {b,weapon}=await setup({turret:true});Object.assign(weapon.system,{rocketPod:true,rockets:10});b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
   const restore=fault(b,update=>Array.isArray(update.items));
   await assert.rejects(command("next"),/socket lost/);restore();
   weapon.system.rockets=8;
-  registerGameplay();const notices=[];ui.notifications.error=text=>notices.push(text);
-  const message={id:"advance",flags:{[FLAG]:{status:"pending",command:{version:1,action:"next",payload:{phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){this.flags[scope][key]=value;},async update(changes){for(const [path,value] of Object.entries(changes))mergePath(this,path,value);return this;}};
-  hooks.createChatMessage(message,{},gm.id);
-  for(let i=0;i<100&&["pending","running"].includes(message.getFlag(FLAG,"status"));i++)await new Promise(resolve=>setImmediate(resolve));
+  const notices=[],message=await chatAdvance(text=>notices.push(text));
   assert.equal(message.getFlag(FLAG,"status"),"failed");
   assert.match(message.content,/Hit .*:0 stopped; the GM has the reason/);
   assert.doesNotMatch(message.content,/Test gun/,"no equipment named in public");
@@ -1315,4 +1321,32 @@ test("a cancelled sidecar step retried after its armor became fireproof stops in
   b.system.design.sidecarArmorType="fireproof";
   await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);
   assert.equal(saved.pending.length,1);
+});
+test("a handoff during a failing write publishes no detail in chat",async()=>{
+  const {b}=await setup({turret:true});queue({...turretHit(b),amount:4});b.system.armor.top.value=2;
+  const update=b.update.bind(b);b.update=async data=>{if(data.items){game.users.activeGM=owner;throw new Error("Test gun lost");}return update(data);};
+  const message=await chatAdvance();
+  assert.match(message.content,/stopped: the encounter or its active GM changed/);assert.doesNotMatch(message.content,/Test gun/);
+});
+test("an outstanding injury whose protection changed stops",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const health=p.system.health.value;p.system.bodyArmor.value+=3;
+  await assert.rejects(command("next"),/protection of .*, whom this hit injures \(5 damage\), changed since it struck; nothing more was applied/);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+test("an upgrade hold whose detail was not stored still warns and releases",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
+  const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),update=entry.update.bind(entry);entry.update=async data=>Object.keys(data).some(path=>path.endsWith(".stops"))?undefined:update(data);return entry;};
+  await assert.rejects(command("next"),/queued before an upgrade/);JournalEntry.create=make;
+  const note=saved.reconcile.find(item=>item.id===`legacy:${key}`);
+  assert.equal(note.upgrade,true);assert.match(note.text,/queued before an upgrade and may be partly applied; undo any part already applied/);
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if this\.upgrade\}\}Release to apply in full\{\{else\}\}Acknowledge/);
+  await execute({action:"acknowledgeReconciliation",payload:{id:note.id}},gm);assert.ok(saved.holdAcks.includes(note.id));
+});
+test("the fixture's actor update is one batch",async()=>{
+  const {b}=await setup();const armor=b.system.armor.front.value;
+  await assert.rejects(b.update({"system.armor.front.value":0,items:[{_id:"gone","system.durability.value":0}]}),/No item gone/);
+  assert.equal(b.system.armor.front.value,armor);
 });
