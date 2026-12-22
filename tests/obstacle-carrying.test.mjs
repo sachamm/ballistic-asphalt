@@ -2267,12 +2267,18 @@ test("every consuming command settles who holds the obstacle from the final stor
   const placedChanged=[missed("put-down","no stored copy, \\d placed Regions?, no source Region"),false,null];
   // The final actor update's change to the Region a command relies on.
   const onUpdate={"Region removed":target=>remove.call(scene,"Region",[target.id]),"placed Region changed into other terrain":target=>{target.source.flags["ballistic-asphalt"].terrain={kind:"debris"};},
-    "placed Region's marker removed":target=>{delete target.source.flags["ballistic-asphalt"].placedFrom;},"placed Region copied once more":target=>{const twin=region("Copy",{kind:"obstacle"});twin.source.flags["ballistic-asphalt"].placedFrom=target.source.flags["ballistic-asphalt"].placedFrom;scene.regions.push(twin);}};
+    "placed Region's marker removed":target=>{delete target.source.flags["ballistic-asphalt"].placedFrom;},"placed Region copied once more":target=>{const twin=region("Copy",{kind:"obstacle"});twin.source.flags["ballistic-asphalt"].placedFrom=target.source.flags["ballistic-asphalt"].placedFrom;},
+    // Another character picks the placed Region up: one copy, held elsewhere.
+    "placed Region picked up by another character":async target=>{await saveStore({...carriedStore(),"x.twin":{id:"x.twin",name:"Crate",carrier:"Actor.other",from:{scene:scene.id,region:target.id}}});await remove.call(scene,"Region",[target.id]);}};
   // [message, whether the record names the copy, its carrier].
   const cases={
     "nothing changes":{"pick-up":[/^Carrier copy: picked up Crate\./,true,"actor"],"put-down":[/^Carrier: put down Crate/,false,null],"cancel":[/^Carrier copy: interrupted pick-up of Crate cancelled/,false,null],"reconcile":[/^Crate: the interrupted put-down was finished/,false,null]},
     "Region removed":{"put-down":[missed("put-down","no stored copy, no placed Region, no source Region"," and recreate it if it should still exist"),false,null],"cancel":putBack("cancellation","the obstacle Region is no longer on its scene"),"reconcile":putBack("correction","the placed Region changed or was removed")},
-    "placed Region changed into other terrain":{"put-down":placedChanged},"placed Region's marker removed":{"put-down":placedChanged},"placed Region copied once more":{"put-down":placedChanged},
+    "placed Region changed into other terrain":{"put-down":placedChanged},"placed Region's marker removed":{"put-down":placedChanged},
+    "placed Region copied once more":{"put-down":[missed("put-down","no stored copy, 2 placed Regions, no source Region"," and keep only one of its 2 copies, as none was removed"),false,null]},
+    // Named where it went, never called lost.
+    "placed Region picked up by another character":{"put-down":[/^Error: The put-down did not finish as intended: no stored copy, a copy picked up meanwhile \(x\.twin\) names another character, no placed Region, no source Region, and this character's record doesn't name it; the GM must check Crate\.$/,false,null]},
+    "a placement of it appearing during the source's deletion":{"pick-up":[/^Error: The pick-up did not finish as intended: its stored copy names this character, 1 placed Region, no source Region, and this character's record names it; the GM must check Crate and keep only one of its 2 copies, as none was removed\.$/,true,"actor"]},
     "source restored and its copy removed during the takeover's cleanup":{"pick-up":[missed("pick-up","no stored copy, no placed Region, its source Region","\\. The GM's record of Crate was removed meanwhile, and its Region is still on its scene; this character no longer carries it, so its record was cleared"),false,null]},
     "reservation restored during the takeover's deletion":{"pick-up":[missed("pick-up","its stored copy names another character, no placed Region, no source Region","\\. The GM's record of Crate names another character; this character no longer carries it, so its record was cleared"),false,"departed"]},
   };
@@ -2282,6 +2288,7 @@ test("every consuming command settles who holds the obstacle from the final stor
     const context=await runs[command](),initial=structuredClone(carriedStore()[context.id]),label=`${command} / ${change}`,update=context.actor.update.bind(context.actor);let made=change==="nothing changes";
     if(onUpdate[change])context.actor.update=async changes=>{const result=await update(changes);const target=context.region();if(!made&&target&&!carriedStore()[context.id]){made=true;await onUpdate[change](target);}return result;};
     else if(change.startsWith("source restored"))afterStore(set,async(scope,key,value)=>{if(!made&&key==="carriedObstacles"&&context.cleanup(value)){made=true;game.settings.set=set;scene.regions.push(context.source);const store=carriedStore();delete store[context.id];await saveStore(store);}});
+    else if(change.startsWith("a placement"))scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);if(!made){made=true;const copy=region("Placed",{kind:"obstacle"});copy.source.flags["ballistic-asphalt"].placedFrom=context.id;}return result;};
     else if(change.startsWith("reservation"))scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);if(!made){made=true;await saveStore({...carriedStore(),[context.id]:initial});}return result;};
     let message;try{message=await outcome(context.run());}finally{context.actor.update=update;scene.deleteEmbeddedDocuments=remove;game.settings.set=set;}
     assert.ok(made,`${label}: the change was made`);
@@ -2289,6 +2296,20 @@ test("every consuming command settles who holds the obstacle from the final stor
     assert.equal(context.actor.system.carriedObstacle?.id===context.id,named,label);
     assert.equal(carriedStore()[context.id]?.carrier??null,{actor:context.actor.uuid,departed:initial.carrier}[carrier]??carrier,label);
   }
+});
+
+test("a pick-up saves a copy lost in its cleanup again as the GM last corrected it",async()=>{
+  resetGameplay();
+  const {p,obstacle,copy}=await orphanedReservation(),id=Object.keys(carriedStore())[0],key=`operation:${p.uuid}`;
+  await saveStore({...carriedStore(),[key]:pickUpOp(p,obstacle)});
+  const remove=scene.deleteEmbeddedDocuments,get=game.settings.get;let corrected,reads=0,lost=false;
+  // During the Region's removal the GM corrects the stored copy, keeping its
+  // carrier; after the pick-up has read it, the copy is lost.
+  scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;corrected={...carriedStore()[id],name:"Crate (checked)"};await saveStore({...carriedStore(),[id]:corrected});
+    game.settings.get=(scope,name)=>{if(name==="carriedObstacles"&&++reads===2){game.settings.get=get;lost=true;const store=carriedStore();delete store[id];saveStore(store);}return get(scope,name);};return result;};
+  let message;try{message=await outcome(pickingUp(copy,obstacle));}finally{scene.deleteEmbeddedDocuments=remove;game.settings.get=get;}
+  assert.ok(lost);assert.match(message,/changed while its Region was removed.*was saved again from this pick-up/);
+  assert.deepEqual(carriedStore()[id],corrected);
 });
 
 test("a rollback never puts back an obstacle another character picked up meanwhile",async()=>{

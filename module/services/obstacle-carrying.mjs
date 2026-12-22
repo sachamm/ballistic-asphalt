@@ -66,7 +66,8 @@ const holdsOther=(carrier,key)=>Object.values(carriedStore()).some(other=>other?
 // already came from there (by scene and Region id, whatever else of its
 // source changed) is not a new pick-up.
 const sourceOf=from=>from?.scene&&from.region?`${from.scene}/${from.region}`:null;
-const twinned=(key,prior,...refs)=>{refs=refs.filter(ref=>ref?.region??ref?.id);return refs.length>0&&Object.values(carriedStore()).some(other=>other?.id!==key&&sourceOf(prior?.[other.id]?.from)!==sourceOf(other.from)&&refs.some(ref=>other?.from?.scene===ref.scene&&other.from.region===(ref.region??ref.id)));};
+const twinsOf=(key,prior,...refs)=>{refs=refs.filter(ref=>ref?.region??ref?.id);return refs.length?Object.values(carriedStore()).filter(other=>other?.id!==key&&sourceOf(prior?.[other.id]?.from)!==sourceOf(other.from)&&refs.some(ref=>other?.from?.scene===ref.scene&&other.from.region===(ref.region??ref.id))):[];};
+const twinned=(key,prior,...refs)=>twinsOf(key,prior,...refs).length>0;
 function tracked(what,key,initial,carrier,holds=()=>null) {
   let expected=JSON.stringify(initial??null);
   return {what,expect:()=>JSON.stringify(rawStore()[key]??null)!==expected?`the GM's record of this obstacle changed during the ${what}`:holdsOther(carrier,key)?`another obstacle was given to this character during the ${what}`:holds(),moved:changes=>{if(key in changes)expected=JSON.stringify(changes[key]??null);}};
@@ -673,6 +674,8 @@ async function pickUp(actor,token,region,tokenPose,resumeEntry,{original=null,en
     catch(error){return ` Saving ${record.name} (${record.id}) again failed (${error.message.replace(/\.$/,"")}).`;}
   };
   const stored=rawStore()[record.id]??null,lostRecord=JSON.stringify(stored)!==JSON.stringify(entry);
+  // The latest stored value is kept on every path, so a later resave keeps a GM correction.
+  if(stored)last=stored;
   note+=stored?.carrier===actor.uuid&&lostRecord?` The GM's record of ${record.name} changed while its Region was removed, so the GM must check which character carries it.`:await resave("its Region was removed");
   // The departed carrier's pending operation ends only while the takeover
   // still holds; a carrier back meanwhile keeps it, and the GM is told.
@@ -842,6 +845,14 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null},own) {
   return `${actor.name}: put down ${entry.name||"the obstacle"} on the carrier's square.${await clearCarrier(actor,guard,entry.id,held.id)}`;
 }
 
+// Every copy of the obstacle `entry` is, read now: its stored copy, another
+// stored copy picked up since `before` from its source or placement, each
+// placed Region and its source Region. A command ends as intended only when
+// exactly one copy is left, where the command meant it to be.
+function copiesOf(entry,scene,before) {
+  const stored=rawStore()[entry.id]??null,twins=twinsOf(entry.id,before,entry.from,entry.placing),placed=entryPlacements(entry,scenesOf(scene)).length,source=sourceBack(entry,scene);
+  return {stored,twins,placed,source,count:(stored?1:0)+twins.length+placed+(source?1:0)};
+}
 // Each consuming command's intended end state, read after its last write.
 // Placed: consumed, with exactly one placed Region matching it and no source.
 const placedOnce=(entry,actor,scene)=>{const placed=entryPlacements(entry,scenesOf(scene));return !rawStore()[entry.id]&&placed.length===1&&placementMatches(placed[0],entry)&&!sourceBack(entry,scene);};
@@ -854,11 +865,13 @@ const INTENDED={
 // An adoption, or a record repair, ends as a pick-up does.
 INTENDED.adoption=INTENDED["pick-up"];
 // What is left of `entry`, as read now, for the GM to check.
-function observed(entry,actor,scene) {
-  const now=rawStore()[entry.id],placed=entryPlacements(entry,scenesOf(scene)).length,source=sourceBack(entry,scene);
-  const copies=[now?`its stored copy names ${now.carrier===actor.uuid?"this character":now.carrier?"another character":"no character"}`:"no stored copy",placed?`${placed} placed Region${placed>1?"s":""}`:"no placed Region",source?"its source Region":"no source Region"];
-  const none=!now&&!placed&&!source;
-  return `${copies.join(", ")}, and this character's record ${actor.system.carriedObstacle?.id===entry.id?"names it":"doesn't name it"}; the GM must check ${entry.name||"the obstacle"}${none?" and recreate it if it should still exist":""}`;
+// A single copy elsewhere is named, never called lost; two or more are a
+// conflict for the GM, and none of them is removed.
+function observed(entry,actor,scene,before) {
+  const {stored,twins,placed,source,count}=copiesOf(entry,scene,before),whose=carrier=>carrier===actor.uuid?"this character":carrier?"another character":"no character";
+  const copies=[stored?`its stored copy names ${whose(stored.carrier)}`:"no stored copy",...twins.map(twin=>`a copy picked up meanwhile (${twin.id}) names ${whose(twin.carrier)}`),placed?`${placed} placed Region${placed>1?"s":""}`:"no placed Region",source?"its source Region":"no source Region"];
+  const name=entry.name||"the obstacle",check=!count?`check ${name} and recreate it if it should still exist`:count>1?`check ${name} and keep only one of its ${count} copies, as none was removed`:`check ${name}`;
+  return `${copies.join(", ")}, and this character's record ${actor.system.carriedObstacle?.id===entry.id?"names it":"doesn't name it"}; the GM must ${check}`;
 }
 // Settles every consuming command (pick-up, put-down, cancel, reconcile, adoption),
 // failed or not, on the primary GM. `entry()` is its stored copy (null before
@@ -877,9 +890,9 @@ async function settled(actor,entry,what,scene,run,consumed=false) {
   const before=rawStore(),recorded=actor.system.carriedObstacle?.id;let result,failure;
   try{result=await run();}catch(error){failure=error;}
   const copy=entry();
-  const missed=!failure&&copy&&primaryGM()&&!INTENDED[what](copy,actor,scene);
+  const missed=!failure&&copy&&primaryGM()&&!(copiesOf(copy,scene,before).count===1&&INTENDED[what](copy,actor,scene));
   let {note="",refuse=false}=primaryGM()?await settleOwnership(actor,before,recorded,copy,what,scene,consumed&&!failure&&!missed):{};
-  if(missed)failure=new Error(`The ${what} did not finish as intended: ${observed(copy,actor,scene)}.`);
+  if(missed)failure=new Error(`The ${what} did not finish as intended: ${observed(copy,actor,scene,before)}.`);
   const held=primaryGM()&&!refuse&&Object.values(rawStore()).find(copy=>copy?.carrier===actor.uuid);
   const advice=held&&actor.system.carriedObstacle?.id!==held.id&&repairAdvice(actor,held);
   // Said once, even when the command already advised it.
