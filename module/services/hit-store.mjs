@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The GM-only hit store: a flag on a hidden journal entry whose default
+// ownership is none, so players' clients never receive it (Foundry sends a
+// document only to users who may at least see it). The encounter setting,
+// which every client reads, keeps only the entry's id (hitStore). The store
+// holds the queue head's record alone, {hitId, actor, steps, inputs?, rolls?}
+// (component-hits.mjs), so writing a record drops any record left by a hit
+// that settled. Writes go one at a time through Foundry's FIFO semaphore
+// (common/utils/semaphore.mjs), local to the resolving GM's client.
+import {readEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {isText,plain,pendingHitKey} from "./component-hits.mjs";
+const ID="ballistic-asphalt",NONE=0;
+let lock;
+// Only the active GM, who resolves the queue, writes the store.
+const serial=fn=>(lock??=new foundry.utils.Semaphore(1)).add(async()=>{
+  if(!game.user?.id||game.users?.activeGM?.id!==game.user.id)throw new Error("Only the active GM resolves queued hits; nothing was applied.");
+  return fn();
+});
+
+const missing=()=>new Error("The GM-only hit store is missing or no longer GM-only; nothing was applied. The hit stays pending: restore the journal entry, or discard the hit.");
+// No ownership above none but a GM's, so no player can read or edit it.
+const gmOnly=entry=>Object.entries(entry.ownership??{}).every(([id,level])=>level<=NONE||(id!=="default"&&game.users?.get(id)?.isGM===true));
+// The store the encounter names; null before one is made. A named store that
+// is gone, readable by a player or without its records stops every hit that
+// needs it, so a lost record is never taken as a hit not yet started.
+function store() {
+  const id=readEncounter().hitStore;
+  if(id===undefined||id===null)return null;
+  const entry=game.journal?.get(id);
+  if(!entry||!gmOnly(entry)||entry.getFlag(ID,"hitStore")!==true||!plain(entry.getFlag(ID,"hits")))throw missing();
+  return entry;
+}
+async function write(entry,hits) {
+  const result=await entry.update({[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(hits)});
+  if(result===undefined)throw new Error("The hit store's update was cancelled (a hook or the server refused it); nothing was applied. The hit stays pending: advance again to retry, or discard the hit.");
+}
+const malformed=()=>new Error("The hit store's record for this hit is malformed; nothing was applied. The hit stays pending for GM review (discard the hit).");
+
+// Makes the store and names it in the encounter when none is named (or the
+// named one is lost while no hit is queued); true when it did. A phase
+// advance runs it before any effect and reads the encounter again, so its
+// saves never rebase over this one.
+export const ensureHitStore=()=>serial(async()=>{
+  try{if(store())return false;}catch(error){if(readEncounter().pending?.length)throw error;}
+  const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[ID]:{hitStore:true,hits:{}}}});
+  if(!entry)throw new Error("The GM-only hit store could not be made (its creation was cancelled); nothing was applied.");
+  try{await mutateEncounter(draft=>{draft.hitStore=entry.id;});}
+  // Removed only if the encounter does not name it (a save may land and still throw).
+  catch(error){let named=false;try{named=readEncounter().hitStore===entry.id;}catch{}if(!named)await Promise.resolve(entry.delete?.()).catch(()=>{});throw error;}
+  return true;
+});
+// The queue head's record, made with a new hitId and a random token for each
+// of its foreseeable steps, and saved when it has none.
+const token=()=>foundry.utils.randomID(16);
+// A write for a hit no longer at the queue head (one discarded meanwhile)
+// changes nothing.
+function assertHead(key) {
+  if(pendingHitKey(readEncounter())!==key)throw new Error("This hit is no longer the queue head; nothing was applied. Refresh and advance again.");
+}
+export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
+  assertHead(key);
+  const entry=store();
+  if(!entry)throw missing();
+  const found=entry.getFlag(ID,"hits")[key];
+  if(found!==undefined) {
+    if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value))throw malformed();
+    return structuredClone(found);
+  }
+  const record={hitId:token(),actor:actorUuid,steps:Object.fromEntries(steps.map(step=>[step,token()]))};
+  await write(entry,{[key]:record});
+  return record;
+});
+// Gives a step the record did not foresee its token, saved before the step writes.
+export async function addStepToken(progress,step) {
+  progress.record={...progress.record,steps:{...progress.record.steps,[step]:token()}};
+  await saveHitRecord(progress.key,progress.record);
+}
+// Saves the queue head's record whole (an armor hit's inputs and rolls).
+export const saveHitRecord=(key,record)=>serial(async()=>{
+  assertHead(key);
+  const entry=store();
+  if(!entry)throw missing();
+  await write(entry,{[key]:structuredClone(record)});
+});
+// Clears the store once its hits have left the queue, keeping the record of
+// the hit now at its head (one a newer resolution may have begun). A record
+// that stays (if this write fails) names a key never used again and goes with
+// the next write.
+export const clearHitRecords=()=>serial(async()=>{
+  let entry;
+  try{entry=store();}catch{return;}
+  if(!entry)return;
+  const now=readEncounter(),hits=entry.getFlag(ID,"hits");let head=null;
+  try{if(now.pending?.length)head=pendingHitKey(now);}catch{}
+  const kept=head&&hits[head]!==undefined?{[head]:hits[head]}:{};
+  if(Object.keys(hits).length!==Object.keys(kept).length)await write(entry,kept);
+});
+// After a discard over a missing store: the next hit makes a new one.
+export function forgetMissingStore(state) {
+  try{store();}catch{state.hitStore=null;}
+}
+// Whether the store holds a record for this key (a gone target's hit may then
+// be partly applied). A missing store stops the hit for the GM.
+export function hasHitRecord(key) {
+  const entry=store();
+  return Boolean(entry)&&entry.getFlag(ID,"hits")[key]!==undefined;
+}

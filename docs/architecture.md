@@ -211,3 +211,33 @@ aliased `set` function would pass it.
   while the active GM changes) can still race between the check and the
   write, or arrive after the read-back, and one of the two writes can then be
   lost without being detected. As for funds, keep one responding GM client.
+
+## Queued hit progress
+
+Phase-end hits are resolved by the active GM from the encounter's queue
+(`module/services/component-hits.mjs`, `module/services/hit-store.mjs`). Rules
+outcomes and their retry behaviour are in docs/rules-sources.md.
+
+- The queue head's record (a random hit id, a random token per step and, for an armor hit, the inputs
+  and dice its damage is computed from) is saved before its first effect in a
+  flag on a hidden journal entry with default ownership none, so players'
+  clients never receive it. The encounter keeps only the entry's id. Store
+  writes go one at a time through `foundry.utils.Semaphore`
+  (common/utils/semaphore.mjs), and the active GM, encounter and queue head
+  are checked once as each hit starts.
+- A hit's damage is one step, a single `document.update`, writing absolute values and the
+  marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the store,
+  so one visible marker reveals no other). Foundry v14 saves an
+  actor and its embedded items from one update in one database batch
+  (common/data/fields.mjs, EmbeddedCollectionField), so the marker saves
+  exactly with the step. Only `updateActor` fires for such an update, not
+  `updateItem`.
+- The update's result is trusted: a throw or `undefined` (cancelled by a hook
+  or the server, common/abstract/document.mjs; a new marker means the diff is
+  never empty) leaves the hit pending; a returned document means the step
+  landed. Nothing is read back.
+- Limits: no atomicity across documents (the retry applies the steps still
+  missing), no compare-and-swap (an absolute write replaces a change made to
+  the same fields between attempts), a hook that strips a step's values but
+  keeps its marker, and an owner deleting a marker on their own document
+  (which replays that step there).

@@ -67,9 +67,15 @@ test("P0 legacy failure: an unacknowledged Token write leaves spent movement and
   assert.equal(f.a.system.turnState.spent,1);assert.equal(f.ta.y,400);f.ta.update=update;
   await assert.rejects(command("move",f.a,{tokenUuid:f.ta.uuid,kind:"straight",distance:1}),/insufficient movement/);
 });
-test("P0 legacy failure: losing a damage acknowledgment repeats queued damage on phase retry",async()=>{
+// The spike observed this retry applying the damage again (20 -> 17 -> 14).
+// Every keyed hit now records its planned armor damage in the encounter first
+// and reads a write that throws back, so one that saved completes the hit
+// without a second reduction.
+test("P0 legacy failure fixed: losing a damage acknowledgment no longer repeats queued damage on phase retry",async()=>{
   const f=await duel();await declareBoth(f);const update=f.b.update;let interrupted=false;
   f.b.update=async function(data){const result=await update.call(this,data);if(!interrupted&&Object.hasOwn(data,"system.armor.front.value")){interrupted=true;throw new Error("lost damage acknowledgment");}return result;};
-  await assert.rejects(command("next"),/lost damage acknowledgment/);assert.equal(f.b.system.armor.front.value,17);assert.equal(saved.pending.length,2);
-  f.b.update=update;await command("next");assert.equal(f.b.system.armor.front.value,14);assert.equal(f.a.system.armor.front.value,17);
+  // The throw keeps the hit pending; the retry finds its saved marker.
+  await assert.rejects(command("next"),/lost damage acknowledgment/);assert.equal(interrupted,true);assert.equal(saved.pending.length,2);
+  await command("next");
+  assert.equal(f.b.system.armor.front.value,17);assert.equal(f.a.system.armor.front.value,17);assert.equal(saved.pending.length,0);
 });
