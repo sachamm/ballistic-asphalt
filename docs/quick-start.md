@@ -214,8 +214,18 @@ clear pavement. Ordinary car wear is checked at turn beginnings.
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region with one shape: an unrotated rectangle or a
-polygon, with no holes and no behaviors. Then tag it from a GM macro or the
-console:
+polygon, with no holes and no behaviors. Then open the Region's configuration
+sheet and choose **Ballistic Asphalt terrain** from its header menu (GMs only).
+Pick the kind, fill in the values it asks for and select **Save terrain**;
+**Remove terrain tag** clears it. The form explains, as you type, why a tag
+would be refused, using the same checks movement applies, and it warns when a
+saved tag is one movement ignores (for example after the shape was changed to
+an ellipse). If the Region changes while the form is open, the save is refused
+so that you can review it first. Foundry cannot make a save conditional on the
+Region being unchanged, so if another GM's change lands while your save is
+being written, the form says so and asks you to check the result.
+
+A GM macro or the console can do the same:
 
 ```js
 const region = canvas.scene.regions.getName("Creek");
@@ -226,6 +236,15 @@ Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
 `rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
 `fixedObstacle` (`dp`). Pass `null` instead of the data to remove the tag.
 Mark a pothole or anything else that can't be lifted with `immovable: true`.
+
+A pedestrian standing in or beside an `obstacle` Region can pick it up from the
+**Movable obstacles** controls on the character sheet. During an encounter,
+picking it up and putting it down each take one turn. The Region leaves the
+scene while it is carried and comes back on the carrier's square, at the same
+tabletop size. A carrier moves one square per turn and can't sprint, crawl,
+fire (vehicle weapons included), throw grenades or strike in melee. If a carrier
+can no longer act or lies prone, the GM can set the obstacle down from the same
+controls.
 
 After each vehicle move, the system checks the swept counter against tagged
 Regions in the order they are touched:
@@ -244,10 +263,37 @@ Regions in the order they are touched:
   water loses 5 mph per half foot of the deepest water it is in (with off-road
   suspension, only water over 1.5 ft counts). The GM sets the loss for other
   depths and records a vehicle that drowns out.
+- Aiming at a tire of a vehicle whose counter is in water deeper than 6 inches
+  takes -2, and tires in over a foot of water cannot be targeted.
+- A dropped weapon used while the dropping vehicle's counter is in water: oil
+  (and burning oil) has no effect, mines and spikes are placed hidden from
+  players, and each use rolls a die; on 1 or 2 the weapon takes 1d-3 damage.
+- A vehicle rolling while its road surface is off-road takes 1d-2, not 1d, on
+  each side that hits the ground and on its tires.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
 - Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle
   collision** for fixed-obstacle impacts.
+- A pedestrian standing in a rubble Region (or given rubble cover) is at -4 to
+  be fired on, -5 if prone, and is braced (+1) when firing from it. Peeking or
+  complete cover set by the GM keeps its own effect.
+
+At the end of each phase, a vehicle that took 10 or more points of damage in
+that phase (armor, components and tires) gets a debris Region touching the side
+that lost the most; top and underbody damage puts it behind. Twenty or more
+points, a lost wheel or any lost metal armor give an obstacle Region instead.
+When the side is unclear the counter goes behind and the report says so; move
+it if it belongs elsewhere. An exploding vehicle's report reminds you to drop
+five debris counters over the site and mark them as debris Regions.
+
+If the debris record saved for a phase end is damaged or unreadable, the
+phase will not advance. Check the vehicles and their debris Regions, press
+**Discard and re-run** in the GM encounter controls, and advance again; the
+phase end's debris is then worked out again from the phase start. If an
+attempt at the end of phase 5 stopped after the end-of-turn effects began,
+check the vehicles and press **Confirm phase end applied** (if they were
+applied) or **Discard and re-run** (undoing by hand any that were applied).
+Until the phase advances, other commands are refused.
 
 Terrain Regions and system road fields (mines, spikes, oil, smoke, paint)
 resolve in the order the vehicle reaches them along its move. At the same

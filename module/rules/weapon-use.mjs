@@ -3,6 +3,7 @@
 // before any command runs, so a condition that forbids all weapon use (such
 // as carrying an obstacle) is enforced in one place for every weapon
 // command, on foot and aboard a vehicle. Pure helpers only; no Foundry globals.
+import {carryingWeaponRefusal} from "./obstacle-carrying.mjs";
 
 // Every command that fires, throws, strikes with or aims a weapon.
 // tests/weapon-use.test.mjs requires every dispatcher action to be
@@ -12,7 +13,8 @@ export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","ass
 // Conditions that stop a person using any weapon: each takes the person's
 // system data and returns a refusal or null. Rules that add such a condition
 // add its check here.
-const CHECKS=Object.freeze([]);
+// Classic p. 23: a carrier's hands hold the obstacle.
+const CHECKS=Object.freeze([carryingWeaponRefusal]);
 
 // The first refusal for this person's weapon use, or null.
 export function weaponUseRefusal(system,checks=CHECKS) {

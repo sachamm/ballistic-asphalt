@@ -11,7 +11,8 @@ export async function capture(id,task) {
   const initial=worldSnapshot(),effects=[],random=[],restore=[];
   for(const document of new Set(documents.values())) {
     const update=document.update;
-    document.update=async function(...args){const before=worldSnapshot()[document.uuid],result=await update.apply(this,args);effects.push({target:document.uuid,before,after:worldSnapshot()[document.uuid]});return result;};
+    // A parent update also changes its embedded documents: each changed record is an effect.
+    document.update=async function(...args){const before=worldSnapshot(),result=await update.apply(this,args),after=worldSnapshot();for(const target of Object.keys(after))if(target===document.uuid||JSON.stringify(after[target])!==JSON.stringify(before[target]))effects.push({target,before:before[target],after:after[target]});return result;};
     restore.push(()=>{document.update=update;});
   }
   const set=game.settings.set;

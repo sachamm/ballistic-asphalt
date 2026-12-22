@@ -3,7 +3,7 @@ import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mj
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
-import {pedestrianSpeed,pedestrianTarget,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
@@ -14,6 +14,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
+import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
@@ -53,7 +54,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   await assertMovementComplete(state);
   const source=await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
-  const person=target.actor.type==="driver",posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  const person=target.actor.type==="driver",posture=person?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
   if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   const part=choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight"],"target part");
@@ -72,6 +73,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const side=person?"front":choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
   if(!person&&!component&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90)throw new Error("The requested armor facing is hidden.");
   const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
+  const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose}).modifier;
   if(part==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   // Classic p. 59 lets a light be targeted at -3 with no weapon restriction. It is
   // chosen before the roll and any write. p. 34 makes it a non-tire component, so
@@ -88,6 +90,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
   const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
+  if(waterTire)modifiers.water=waterTire;
+  // Classic p. 37: a pedestrian firing from rubble is braced.
+  const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):0;
+  if(braced)modifiers.braced=braced;
   const automaticHit=!person&&range<1&&targetSpeed===0;
   const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range,maxRange:20});
   let amount=0,damage;

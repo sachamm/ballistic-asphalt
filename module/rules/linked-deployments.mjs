@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {LINK_KINDS,linkedWeapons} from "./equipment.mjs";
+import {LINK_KINDS,linkedWeapons,deploymentMechanism as mechanismItem} from "./equipment.mjs";
 import {wheelguardPair} from "./wheelguards.mjs";
 import {finite} from "./validation.mjs";
 
 const identity=item=>item.id??item._id;
-// Classic p. 57 lets one link activate any equipment. This system has no combined
-// fire-and-deploy activation, so it refuses such graphs explicitly.
-export const MIXED_LINK_MESSAGE="This link mixes weapons with deployment mechanisms. Classic allows that, but this system cannot yet activate a mixed link; use separate links.";
-export const deploymentMechanism=item=>item.type==="component"&&(item.system.kind==="guardActuator"||(item.system.kind==="turret"&&item.system.popUp===true));
+// Deep equality of plain data by value, whatever the order of object keys.
+export function sameValue(a,b) {
+ if(a===b||(Number.isNaN(a)&&Number.isNaN(b)))return true;
+ if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+ const keys=Object.keys(a);
+ return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&sameValue(a[key],b[key]));
+}
+export const deploymentMechanism=mechanismItem;
+// Classic p. 57 lets one link activate any equipment with one firing action:
+// a mixed link fires its weapons and starts its mechanisms together, so its
+// mechanisms are never moved on their own.
+export const MIXED_DEPLOY_MESSAGE="This link also fires weapons, so its mechanisms move only when the link is fired: use Fire link and raise or Fire link and lower.";
+export const MIXED_DIRECTION_MESSAGE="Choose raise or lower for the mechanisms this link starts when it is fired.";
 
 // Classify a selected graph without relaxing existing weapon aiming rules.
 // Nonweapon nesting, deduplication and supported leaves are bounded app policy.
+// A refusal that depends on the link holding mechanisms: no weapon check can
+// report it, so callers that classify a link pass it on (isMixedLink).
+export function classificationError(message){return Object.assign(new Error(message),{linkClassification:true});}
+
 export function inspectEquipmentLink(items,rootId,options={}) {
  const byId=new Map(items.map(item=>[identity(item),item])),links=[],weapons=[],mechanisms=[],seen=new Set();
  const root=byId.get(rootId);
@@ -32,9 +45,14 @@ export function inspectEquipmentLink(items,rootId,options={}) {
  };
  visit(rootId);
  if(!mechanisms.length)return options.validateWeapons===false?{mode:"weapons",weapons}:{mode:"weapons",...linkedWeapons(items,rootId,options)};
- if(weapons.length){if(options.allowMixed)return {mode:"mixed",links,weapons,mechanisms};throw new Error(MIXED_LINK_MESSAGE);}
- if(links.some(item=>item.system.kind!=="weaponLink"))throw new Error("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
- if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw new Error("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
+ // Only a smart link that itself starts a mechanism is refused; a weapon-only
+ // smart sublink beside a mechanism fires as an ordinary smart link.
+ // Memoised per item: links that share sublinks are each read once.
+ const starts=new Map(),startsMechanism=item=>{const id=identity(item);if(!starts.has(id))starts.set(id,deploymentMechanism(item)||(item.type==="component"&&LINK_KINDS.includes(item.system.kind)&&item.system.linkMembers.some(member=>startsMechanism(byId.get(member)))));return starts.get(id);};
+ if(links.some(item=>item.system.kind!=="weaponLink"&&startsMechanism(item)))throw classificationError("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
+ if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw classificationError("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
+ // A mixed link's weapons keep every ordinary aiming rule; its mechanisms only add a deployment.
+ if(weapons.length)return options.validateWeapons===false?{mode:"mixed",links,weapons,mechanisms}:{mode:"mixed",links,mechanisms,...linkedWeapons(items,rootId,{...options,withMechanisms:true})};
  return {mode:"deployment",links,mechanisms};
 }
 
@@ -45,12 +63,16 @@ function dependency(item,fields=[]) {
 }
 
 // Returns plain pending updates and only the inputs used by this plan. No writes.
-export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,raised}={}) {
- if(typeof raised!=="boolean")throw new Error("Choose raise or lower for the linked mechanisms.");
+// `withWeapons`: the mechanisms of a mixed link, started by its firing action.
+export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,raised,withWeapons=false}={}) {
+ if(typeof raised!=="boolean")throw new Error(withWeapons?MIXED_DIRECTION_MESSAGE:"Choose raise or lower for the linked mechanisms.");
  if(typeof encounterId!=="string"||!encounterId)throw new Error("Choose the current encounter before deploying linked mechanisms.");
  finite(stamp,"Deployment phase stamp",{min:0,max:Number.MAX_SAFE_INTEGER-5,integer:true});
- const group=inspectEquipmentLink(items,rootId,{operational:true});
- if(group.mode!=="deployment")throw new Error("Choose an ordinary link containing deployment mechanisms only.");
+ // The weapons of a mixed link are checked by its volley, with its aimed choice.
+ const group=inspectEquipmentLink(items,rootId,{operational:true,validateWeapons:false});
+ if(group.mode==="mixed"&&!withWeapons)throw new Error(MIXED_DEPLOY_MESSAGE);
+ if(withWeapons&&group.mode!=="mixed")throw new Error("This link no longer joins weapons with mechanisms; refresh and try again.");
+ if(group.mode!=="deployment"&&group.mode!=="mixed")throw new Error("Choose an ordinary link containing deployment mechanisms only.");
  const dependencies=group.links.map(item=>dependency(item,["linkMembers"])),guardsById=new Map(),updates=[],at=stamp+5;
  for(const item of group.mechanisms){
   const data=item.system,id=identity(item),guard=data.kind==="guardActuator",field=guard?"guardOperation":"turretOperation",operation=data[field];

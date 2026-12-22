@@ -135,8 +135,11 @@ unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle
 for the GM, not applied. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
 the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
-Region configuration UI, pedestrian terrain effects and live Foundry v14
-verification remain open under issue #13.
+Pedestrian terrain effects and live Foundry v14 verification remain open under
+issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
+whose admission (`terrainTagAdmission`) is the same conversion the movement
+engine applies, so the form cannot store a tag movement would ignore.
 
 ### Surface Regions, December 21, 2026
 
@@ -224,11 +227,48 @@ Interpretations for confirmation:
 
 Limits: a pedestrian standing in rubble in phases 2-5 still shows its ordinary
 unspent movement, which may make slower movers wait. "Finish movement here"
-declines it. This change does not touch rubble's attack modifiers (p. 37) or
-the GM's personal cover choice, and standing in a rubble Region does not set
-that cover. Building collapse does not create rubble Regions; the GM draws them.
+declines it. Building collapse does not create rubble Regions; the GM draws
+them. Rubble's attack modifiers are applied separately (below).
 
 Tests: `tests/pedestrian-rubble.test.mjs`.
+
+### Pedestrians fighting in rubble, December 21, 2026 (Issue #13, slice i)
+
+Classic p. 37 says fire at a pedestrian in rubble is at -4 (also listed in the
+to-hit table as a target in a rubble area), and that a pedestrian in rubble
+fires as though the rubble were not there and counts as braced, taking the
+to-hit table's +1 for a pedestrian braced against a solid object. P. 38 gives
+-5 for a pedestrian prone in rubble, which was already applied.
+
+- **In rubble** (`pedestrianInRubble`, `module/services/terrain-regions.mjs`):
+  the pedestrian's quarter-inch square overlaps a rubble Region's interior,
+  on its level and elevation, as rubble movement reads it. The GM's existing
+  rubble cover choice also counts, with or without a Region.
+- **Target** (`pedestrianTarget`, `module/rules/pedestrians.mjs`): -4
+  standing, -5 prone. Applied to vehicle weapons, hand weapons, tripod
+  weapons, area-effect sweeps and searchlight aiming, through
+  `pedestrianPosture`; it is part of the attack's `other` modifier, like
+  the other cover penalties. Standing rubble cover used to add nothing, which
+  contradicted p. 37.
+- **Firer**: a pedestrian on foot in rubble firing a hand or tripod weapon
+  gets `braced: +1`.
+
+Interpretations, flagged for Sacha on #13:
+- **The GM's other cover wins.** A pedestrian the GM marked peeking from, or
+  completely behind, solid cover keeps that effect (-2, or untargetable) even
+  when its square is in a rubble Region; rubble applies only with open or
+  rubble cover.
+- **Melee is not fire.** The -4 is for being fired on, so a standing target
+  in rubble takes no melee penalty. Prone in rubble is -5 in melee too, now
+  also when the rubble is a Region rather than the GM's cover choice.
+- **Searchlight aiming** uses the to-hit table, so its rubble entry applies.
+- **Braced elsewhere.** Bracing against other solid objects (the to-hit
+  table's general +1) is not detected; the GM adds it as a modifier.
+- **Line of sight.** Rubble still blocks sight as the building did (p. 37);
+  that, and seeing over it from an elevated position, are left to the scene's
+  walls and the GM.
+
+Tests: `tests/pedestrian-rubble-combat.test.mjs`.
 
 ### Water travel, December 21, 2026
 
@@ -291,6 +331,196 @@ Interpretations, flagged for Sacha on #13:
   stays a GM step until the next slice.
 
 Tests: `tests/water-travel.test.mjs`.
+
+### Water and off-road combat effects, December 21, 2026
+
+Classic p. 24 also covers fighting in water and rolling off-road. The pure
+functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
+(`module/rules/terrain.mjs`, December 14) are now applied, together with
+`submergedTireRefusal`, `waterPortFlooded`/`WATER_PORT_DAMAGE` and
+`offroadRollDamage`:
+
+- **Tire targets.** `tireWaterTargeting` (`module/services/terrain-regions.mjs`)
+  is checked by vehicle weapon attacks, hand-weapon attacks and tripod fire
+  when a tire is the target. Over 6 in of water gives -2 (shown as `water` in
+  the attack's modifiers); over a foot refuses the shot before anything is spent.
+- **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
+  disperses, so no field is placed, but the shot is used. Mines and spikes are
+  placed as hidden drawings, and the report says only that they were dropped
+  in water, not where they lie. Smoke and paint, which p. 24 doesn't mention, are
+  placed as usual. Every use in water rolls 1d; on 1 or 2 the weapon takes
+  1d-3 durability damage (never less than 0), in the same update as the shot.
+- **Off-road rolls** (`resolveCrash`): a rolling vehicle whose road surface is
+  off-road takes 1d-2 on each side that hits the ground, and 1d-2 to each
+  tire when the underbody lands. Tire damage from any formula is now floored
+  at 0, so a negative roll never repairs a tire.
+
+Interpretations, flagged for Sacha on #13:
+- **Which water.** A tire is in the deepest water Region its vehicle's counter
+  overlaps; all tires count as equally deep. A dropped weapon is "used in
+  water" when the dropping vehicle's counter overlaps any water Region, at any
+  depth, wherever the field itself lands.
+- **Hidden mines and spikes** are Foundry-hidden drawings (seen by the GM, not
+  by players); they trigger as usual.
+- **Off-road** means the vehicle's road-conditions surface is off-road (set by
+  hand or by a surface Region) when each roll step resolves.
+
+Tests: `tests/water-offroad-combat.test.mjs`.
+
+### Debris and obstacle production, December 21, 2026
+
+Classic pp. 22–23: a car that takes 10 or more points of damage in one phase
+leaves a debris counter next to it at the point hit, and debris from top or
+underbody damage goes behind it. Losing a wheel (not only a tire), taking 20 or
+more points in a phase or losing any metal armor leaves an obstacle instead.
+An exploding car scatters five debris counters. The pure rule
+`debrisOrObstacleGenerated` (December 14) is now applied, with
+`phaseDamageTaken` and `producedCounterCorners` (`module/rules/terrain.mjs`)
+and the service `module/services/debris-production.mjs`:
+
+- **Phase damage.** The encounter keeps each vehicle's damage points as the
+  phase began (`damageBaseline`, set when the encounter starts and at each
+  phase end). At the phase end, after pending hits and end-of-turn fire, the
+  vehicle is compared with that record.
+- **Placement.** A debris or obstacle terrain Region (a polygon) is created
+  touching the middle of the side hit, its long edge along that side. Its name
+  gives the vehicle, turn and phase. It goes on the scene of the vehicle's
+  counter, whichever scene the GM is viewing, and covers only that counter's
+  level and exactly its elevation, so a road above or below is unaffected. A
+  vehicle whose counter cannot be found is reported for the GM to place by
+  hand, and so is a Region that could not be created or read back (its kind,
+  source, placement, polygon (not a subtractive hole) and floor are all
+  checked). The phase still ends.
+- **Saved once per phase end.** Steps after the debris (the next phase's
+  grenades, for example) can damage vehicles before the phase advance is
+  saved. So straight after the debris step, the new phase-start records and
+  the reports are saved in their own GM setting (`phaseDebris`), marked with
+  the encounter, turn and phase and confirmed by read-back. A retry after a
+  failed advance repeats those reports and takes those records, so damage
+  dealt after the debris step counts toward the next phase. If that save
+  fails, the phase end stops before the grenades without giving the
+  reports (a counter placed by hand then would have no source record, and the
+  retry would place another); the GM advances again, and the retry runs the
+  debris step again as below. At the end of phase 5, the end-of-turn
+  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  are marked begun in the same record before any is applied, and saved as
+  done (with their reports) before the debris step, so a retry repeats their
+  reports instead of applying them again. An attempt that stopped after
+  they began is not run again on its own: the advance stops, and the GM
+  checks the vehicles and either confirms them applied or discards and
+  re-runs them (undoing by hand any already applied). The debris step is
+  marked begun too; running it again is safe. Only these steps are
+  checkpointed: general resumable phase ends remain #149/#164's scope. While
+  a step is marked begun or saved and waits on the advance, or the record is
+  damaged, every actor command is refused ("Finish advancing
+  the phase first"), so play in the old phase cannot change what was
+  recorded; the GM encounter controls still work. Starting an encounter
+  clears the record. When several Regions record the same counter, the
+  report says so and asks the GM to keep one. Limit: a record reset to empty by hand is
+  taken as no record, so the next advance works the debris out again and
+  may count damage dealt after the debris step toward this phase; wiping the
+  GM-only setting is a deliberate GM action. The record's digest covers its phase mark,
+  records, reports and placements, and is checked before the mark is trusted.
+  A record that fails its check, or one that cannot be read, stops the
+  advance before any phase-end effect (and again at the debris step), with a
+  note: working the
+  debris out again could count later damage toward this phase. The GM checks
+  the table and discards it (GM-only command `discardPhaseDebris`, a sheet
+  button shown only then), and the next advance works the debris out again.
+  A repeated report checks that each Region it says is in place (by the id
+  it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
+  other steps before the debris (and the end-of-turn effects when the GM
+  discards and re-runs them) are not resumable, so a
+  retry runs them again, and damage they deal on the retry counts toward the
+  next phase (resumable phase ends are #149/#164's scope). A damaged record
+  also refuses actor commands until it is discarded. The records
+  hold the same values as the vehicles' own data, which every client
+  already receives. (The encounter itself can't take a separate save
+  before the advance, because the store refuses a phase change made over a
+  save it did not read.)
+- **Retries of the debris step.** Each Region records the encounter, turn, phase and vehicle it
+  came from, and its id is derived from that source, so a phase end that is
+  retried after a failed save finds it (by id only when its record was lost:
+  a Region recording another source is never taken for it; Foundry also
+  refuses a second Region with the same id) instead of creating it again. The Region found is checked like a fresh read-back (record,
+  polygon, elevation including its inclusive top, and level); one that does
+  not match is reported for the GM to fix. Each phase end goes through every
+  scene's Regions once (the scene recorded for each counter at the phase
+  start and the counters' current scenes included), but reads in full only
+  candidates: a Region with one of this phase end's derived ids, or whose
+  flags name one of its sources (flags that cannot be read make the check
+  inconclusive). It indexes them by source. The scan runs at every phase
+  end, even when no vehicle reached 10 damage, because a retry whose damage
+  was lowered or restored must still find the Region an earlier attempt
+  placed. If the retry calls for another kind or
+  side (more damage since), the report asks the GM to change it. A retry whose
+  damage no longer produces anything (lowered or restored after the failed
+  save) reports the Region to remove. When a Region may exist but could not be
+  confirmed, the report asks the GM to check before placing one by hand; an
+  unreadable Region gives one note that the check was inconclusive, and no
+  counter is placed while it might duplicate one. Tires are assumed to have
+  distinct corners, as the vehicle's wheel positions give them. Tires are matched by position, or by a corner only one tire has, so
+  a reordered tire list neither adds nor hides damage. Limit: a produced
+  obstacle picked up before its phase end is retried loses its source record,
+  so the retry places another; the GM removes it.
+- **Explosions.** The phase-end report tells the GM to drop the five debris
+  counters (the one-foot drop is done at the table, not simulated), once per
+  vehicle per encounter. When a vehicle's first explosion is rolled, a
+  pending note (`explosionPending`) is saved before its effects. The vehicle
+  update that destroys it also marks the vehicle with this encounter, turn
+  and phase (`turnState.explosion`). Once that update is confirmed, one save
+  turns the note into the five-counter reminder (`explosionReminders`) and
+  records the vehicle in `exploded`, so the reminder and the record cannot
+  diverge, and a wreck that rolls another explosion adds no more. A retry
+  that finds a pending note and the vehicle's mark for this phase end
+  completes that save, even if it rolls no explosion; a vehicle marked in
+  this encounter never gives a second instruction. Every attempt at that phase
+  end repeats both kinds of note, and they are cleared in the save that
+  advances the phase. If the effects were interrupted and the retry rolls no
+  explosion, the report says a possible incomplete explosion needs checking
+  instead of asking for counters. A retry after the end-of-turn effects were
+  saved does not roll fire again; one after they began but were not saved
+  waits for the GM (see Saved once per phase end). Discarding and re-running
+  them also removes this phase end's explosion records and vehicle marks, so
+  the re-run decides afresh; explosions of earlier phases stay recorded.
+  After a discard, play stays refused until the phase is advanced. The discard
+  saves its list of vehicles first, so an interrupted discard is finished
+  from that list; the list holds every vehicle with explosion provenance from
+  this phase end (a pending note, a five-counter reminder or its mark), and a mark that cannot be cleared
+  leaves the discard to be finished. A pedestrian whose record of this encounter a failed advance already moved
+  on to the next phase counts as having finished this phase's
+  movement and cannot move again in it. With a damaged or discarded record,
+  movement and casualty selection (what the advance needs first) stay
+  possible; other play waits for the advance.
+
+Interpretations, flagged for Sacha on #13:
+- **What counts as damage.** Plastic and metal armor (sidecar armor and
+  wheelguard armor included; a wheelguard's metal counts as lost metal armor,
+  and its loss is placed at its wheel's side), every other item's DP except
+  personal gear stowed in the vehicle (any item marked personal, tripod gear included), and tire DP. A wheelguard's own DP is a
+  marker that stays 1 while its armor lasts, so it is not counted. Only
+  losses count, value by value: a part added or a value raised in the phase
+  does not offset damage elsewhere. Occupant injuries are not vehicle damage.
+- **Known limit.** The phase end compares values with the phase start, not
+  each write, value by value: no gain offsets a loss elsewhere. A single
+  value that is raised and then damaged in the same phase counts only its
+  net loss. No command raises a vehicle value during an encounter (magazine
+  hardware, repairs and parts are fitted between encounters), so only a GM
+  edit can do this; Classic has no repairs within a phase.
+- **The point hit** is the side whose armor (a sidecar's sides count as the
+  vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
+  at the front or back for a centre wheel). Component damage has no side. A
+  wheel lost with no armor or tire loss on any side (its tire was already at
+  0 DP) puts the counter at that wheel's side. Otherwise, with
+  no armor or tire loss, or a tie, the counter goes behind the vehicle and the
+  report says the point is unclear so the GM can move it.
+- **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules
+  pick a random counter whose drawing may fill one or two squares; one size is
+  used. The obstacle counter's size is not given, so the same size is used.
+- **Explosion damage** also counts as phase damage, so an exploding car gets
+  its own counter at the point hit as well as the five scattered ones.
+
+Tests: `tests/debris-production.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 
@@ -1690,7 +1920,7 @@ A light on a detached sidecar can't be operated or targeted and has no effect.
 At phase end the hit reduces the
 light's DP. Page 59 does not route excess
 damage, so it is reported and not applied (an interpretation to confirm). The
-saved DP is read back. If the write was cancelled, adjusted or refused, the
+write is a step of the queued hit (below): if it was cancelled or refused, the
 command raises an error, the hit stays pending and the phase does not
 advance, so the GM can review it. Once the damage is recorded, the target
 vehicle takes the usual enemy-fire hazard for the full incoming damage (p. 15
@@ -1709,44 +1939,205 @@ light, except the p. 45 point-blank hit on a stationary vehicle, which does 1
 point. Half-effect weapons do half, rounded down, and full-effect weapons do
 full damage. That is the profile that turret and body hits already use. A hit
 that does damage is queued like a vehicle weapon's hit on the light. At phase
-end it goes through the same confirmed DP write and the same control check,
+end it goes through the same DP write and the same control check,
 with no second write path. The light is chosen before the roll and before any
 write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
 
-Phase-end component hits (a light, a tire or a turret) are made retry-safe;
-this is bookkeeping, not a rule. Each pending hit gets a key from the
-encounter id and the count of hits resolved so far, which is saved with the
-queue shift. The damage write carries a progress marker
-(`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
-the component and records every field the write sets, before the hit and after
-it: the light's DP; the tire's DP and loss flags, HC and any handling change
-(with its tire-loss events); the wheelguard's armor and DP; or the turret's
-armor, fire effect and each turret weapon's DP and rockets. The fire effect
-carries the hit's key, so a retry finds it by that id and never mistakes an
-identical effect from an earlier hit for it; it is read back after each write, and an
-effect with that key whose modifier or expiry differs from the marker stops the hit
-for GM review. One rule
-compares saved values with the marker, after the write and again on retry. A
-value equal to the after value is applied. A value still equal to the before
-value is missing, and the retry writes the marker's recorded value for it, even
-when another field of the same write already saved; with a marker the damage
-is never computed again. Any other value, such as a hook's
-adjustment or later damage, stops the hit for GM review without overwriting
-it. Once the GM sets the before or the after value, the hit can go on. A write
-that changes a value is confirmed by the saved value. A hit that changes
-nothing, such as a turret hit on bare armor, is confirmed only when its whole
-marker saved. On retry, applied damage is skipped, missing turret weapon
-fields are written alone, and the later steps run. Turret weapon values are
-checked again after each armor write, first or retry, so a change made meanwhile
-(or a weapon removed) is kept and stops the hit. A null or malformed marker, a marker naming another component, or one
-whose after values would raise a value or clear a loss flag, stops the hit before
-any effect.
-Limitations: later steps that had partly run, such as a tire-loss hazard
-check before the one that failed, run again on retry. If a hook drops the
-marker from a write that changes the value, the hit goes on without retry
-protection, so a later failure in the same hit would apply it again. A direct
-GM damage command writes no marker.
+Queued (phase-end) hits are made retry-safe; this is bookkeeping, not a rule.
+What the phase end resolves before its queue (automatic fire, a grenade's
+landing and detonation, and the hits they queue) is saved before any hit's
+record or write, so a stopped hit is in the saved queue and a retry never
+rolls a landing again.
+Each pending hit gets a key from the encounter id and the count of hits
+resolved so far, which is saved with the queue shift.
+
+Records: before its first effect, the queue head gets a record in a GM-only
+store: a flag on a hidden journal entry with default ownership none. This
+hides it from view, as Foundry hides concealed equipment; it is not a security
+boundary (Foundry v14 sends every world document, flags included, to every
+user). The encounter setting keeps only the entry's id. The record holds a random hit id, a random token per step, the queued hit
+itself (a retry of a hit whose amount, target or another field changed since
+stops for the GM) and,
+for an armor or turret hit, the inputs its damage reads (struck and opposite
+faces, door, items, crew gear, turn) and every die rolled (door, layer picks,
+location, interception). Damage is a pure function of these (Classic pp. 41,
+48–49). A record that cannot give a plan stops the hit before any effect. Once the record exists the
+encounter marks the head started (`hitStarted`, the key alone, cleared when it
+settles or is discarded); a started head whose record is missing stops for
+the GM. The store holds only the queue head's record, written only by the
+active GM. A store that is gone or player-readable stops a started head for
+the GM to discard; with no head started (between two hits of an encounter) a
+new store replaces it. A duplicate made by another GM session is deleted.
+
+Steps: each effect is one update of one document, writing absolute values from
+the record and, in the same update, the step's marker
+(`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
+store, so a marker shown on an owner's sheet reveals neither the hit id nor
+any other step's token (this guards what the UI shows, not the client's data). A marker is only a completion token: an owner can edit it, so
+it carries no data. What a step works out that a retry needs (a tire step's
+interception and tire-loss events, a sidecar's passenger share, a trike's
+location roll, a light's DP, an injury's protection and dice) is kept in the
+GM-only record before the step writes. So are every step's dice (a control
+check's control, crash, direction and vault dice, a wheel-loss crash's roll,
+direction and vault dice, a
+wheelguard's interception die, a sidecar's picks): kept once before the first
+write, in the same record write as the step's outcome (a sidecar's passenger
+protection included), and replayed on every later attempt, whether or not the step's marker
+saved, so a cancelled or failed write is retried with the dice it rolled, and
+the step's values are worked out again from those dice and what is saved. The
+marker only says whether the step landed. A step that rolled no dice keeps
+an empty list. A retry that calls for other dice than were kept, more or
+fewer (the target changed meanwhile), stops for the GM, and kept dice their
+formula cannot give make the record malformed. The first plan saved wins: a
+retry that works out another outcome for a step (a sidecar whose passenger
+has left, a light or tire changed meanwhile; every step saves, before it writes, each value it writes with the
+value it found there, items by id, so any change to them is caught) stops for the GM instead of
+rewriting it. The values found are those the write was worked out from: a snapshot of the
+document taken before the step's first wait (dice or a store write), for the
+control check, tire, wheel-loss crash, injury and sidecar steps (damage, airfoil
+and light steps work out their write with no wait before it). Each step also
+reads its inputs, every other fact its outcome depends on, with that snapshot:
+a control check or wheel-loss crash the speed, handling, conditions, the
+crash it may replace, the driver's eligibility and skill, whether a sidecar
+is attached (the design has one and it is attached), the effective travel heading (the hit's, else the counter's), working brake
+control and the oil under the vehicle; the damage step every fact its plan read (items, mounts, crew and
+their protection, cage, doors); an injury the protection worn, a pedestrian's
+pose, on-foot state and encounter and a sidecar passenger's seat; a tire step the tires, HC, design, active suspension and
+working shrouds (armor and armor type); a light step the light's kind and DP;
+the airfoil step its changes; a sidecar step the sidecar, its armor type,
+attachment and items (DP, rocket pod and rockets), its passenger aboard and
+their protection (a recorded passenger share other than the penetration left after the items, a
+missing injury when the saved inputs show a passenger aboard and penetration left,
+or an injury otherwise, is malformed; a retry compares the step's mechanical outcome, never its report text). A control check or crash works out its outcome from these facts as
+read before its dice. The inputs save with the plan in the same store write and
+are read again right before the step writes, so a change to any of them stops
+the hit with nothing more applied. A first plan the document no longer matches
+when it would be saved (changed during the step's dice) is never saved: only
+the dice (or a protection snapshot) are, with the values and inputs the step
+was worked out from (raw values by path, never derived fields), so every retry
+stops until the GM restores them, and then applies with the same dice. A
+saved step plan whose dice are missing is malformed, as is a saved injury plan whose protection record is missing; they, and an injury's protection (crew
+or pedestrian), are read again after the last store write, with no wait before
+the step writes; a pedestrian's protection and dice save with the injury's plan
+in one store write; a plan already saved is not
+written again. A damage hazard whose dice saved but never applied, and that is
+no longer due (its driver changed), stops for the GM; a hazard skipped because
+the driver was unable is recorded skipped (only while it has no dice, plan or
+base; with any, it stops for the GM), so a retry after the driver
+recovers or is replaced skips it too; the driver is checked again after the
+handling refresh, right before the hazard's write. Tire corners added after a
+hit began never make its record malformed. A cancelled handling refresh stops the
+hit instead of settling it on stale HC; a step's base saved without its dice is
+malformed. A vehicle hit's armor faces,
+fire effect and damaged items are one update of the vehicle; each crew injury,
+with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
+update of that person; the airfoils, the damage hazard, a wheel-loss crash and
+each tire-loss hazard are one update each. A light hit saves the light's DP
+through its vehicle's update. A tire hit saves the wheelguard's interception (a recorded shroud change exactly when its saved inputs and die give one),
+the tire, HC and handling in one update; its interception and tire-loss
+events drive the steps after it (a replay refreshes handling equipment too).
+A sidecar hit saves the sidecar's armor, fire and items in one update (its
+plan names the face and each item struck, with their values before and after),
+with the passenger's share, protection and interception dice recorded before it
+(a retry of a sidecar step that never saved still checks that protection, and a
+saved one without that protection is malformed); a hit that had begun on a
+sidecar since removed stops for the GM instead of dropping what is left; the
+passenger's injury and the damage hazard are steps of their own. A trike hit
+on its exposed-wheel side keeps its location roll and the route it chose (the
+wheel at its corner, or the body), so a retry goes the same way; a recorded
+wheel that is gone stops for the GM. A passenger whose protection changed
+after a cancelled sidecar write stops the hit with none of the sidecar hit
+applied, and the GM applies every effect of it by hand. A cycle hit is not
+yet split into steps: a queued one marks its start, and a retry after that
+stops for the GM. A retry checks the route the hit began on (cycle, trike
+roll, body) first, so a design changed meanwhile (body, reversal) stops for
+the GM; a trike's route is worked out from its design and whether its exposed
+wheel is present, as read before the location roll, and both are read again
+after the roll and route save, before any damage (a wheel added or removed
+meanwhile stops for the GM); the route's inputs (for any trike hit routed by facing, its design and reversal) stay inputs of every later step of the hit, read again right before each writes. A cycle's design is read again after its start
+marker saves, before any damage. A sidecar's attachment is compared with the one its damage
+recorded after the dependents and handling refresh, right before its hazard. A queued sidecar injury applies only to the passenger still in the
+sidecar; one who left or moved seats after it applied (by its marker) goes on
+to the hazard, and a passenger's protection change stops with the injury and
+hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike route must be exactly the one its roll and recorded wheel presence give (wheel, corner and body alike), and a route missing or
+contradicted by later steps' records is malformed (never rolled again). The
+sidecar seat, and that the sidecar is still there, are checked again right before the passenger's injury writes and before the hazard. Destroyed dependents and handling
+equipment are worked out again from what is saved. On retry a step whose
+marker is present is skipped; one whose marker is absent is applied. Markers
+under any other key are ignored, and the markers of settled hits drop off
+when a later step writes. A crew member who no
+longer exists, or whose protection (worn kit, vest, armor and fire suit,
+health, body armor) changed since the hit struck, stops the hit for the GM, so an injury is never worked out against other
+protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection; the damage step checks the crew again right before its write, after its plan saves. Every such stop gives the GM one recovery instruction: apply by hand every effect of the hit not yet applied (remaining crew injuries, airfoil damage, the damage hazard, tire or light effects), then discard it. A sidecar stop lists the sidecar hit's own effects instead. Right before the damage write, the hit's inputs are read again from the vehicle and compared with the recorded ones (all but the turn). If an item was moved, remounted, added or removed, a rocket pod's status changed, or the cage, doors or crew differ, the hit stops with nothing applied. A pedestrian target and a
+sidecar passenger get the same safeguard: their protection (with an active
+tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
+retry uses those dice, and a protection change stops the hit (checked again
+after the record saves, just before the injury applies the recorded protection). Likewise an armor step not yet
+applied first compares the struck and opposite faces, and each item it
+damages (DP and rockets), with the values the hit found; if any changed or
+the item is gone, it stops with nothing applied rather than writing its
+absolute values over the change, so a weapon destroyed meanwhile is never
+restored. A stored record missing a token it was made with is malformed,
+since a new token would hide the saved marker; so is one whose inputs lack
+the item facts (rocket pod or not, rockets) of any item they name, so a pod
+never loses DP without its rockets; a record made by the earlier
+damage-only version lacks the later steps' tokens, so its hit stops for the
+GM to discard.
+
+Foundry facts this relies on (v14): a document and its embedded items in one
+update are one database batch (common/data/fields.mjs,
+EmbeddedCollectionField), so a marker saves exactly with its values. A
+cancelled update resolves to undefined (common/abstract/document.mjs); every
+step writes a new marker, so undefined means cancelled and the hit stays
+pending with a GM note. Phase ends (with discards and acknowledgments) and store writes each run one
+at a time on the active GM's client (common/utils/semaphore.mjs), each checking
+the active GM again when its turn comes; an identical stop reason already stored
+counts as stored; a queue save that landed but could not be confirmed is read
+again, and a hit no longer at the head is reported settled (nothing to discard) and the store is cleared of its record; a GM handoff
+or changed encounter writes no note and publishes only that the hit stopped. A saved plan is never replaced. The store is made
+only when the phase end has queued hits. Limits: steps on different documents
+are not atomic together; a hook that strips values but keeps a marker is taken
+as applied; an owner can forge markers only on documents they can edit anyway.
+
+Upgrade: an encounter started before hit records (no `hitRecords` mark) saves
+(on GM load or its next command) which hit is at the queue's head, the only one
+the earlier version could have left interrupted (taken only once the hit count
+is well formed; a saved cutoff that cannot be read stops the head as
+malformed). That version kept no record for armor or turret hits, so such a
+head may be partly applied: it waits on a stored GM note (with its own warning and Release button) until the GM has undone
+any part already applied and acknowledged it, then applies in full. A light or
+tire head waits the same way, but only the queue head present at the upgrade
+(recorded as `legacyStepHead` on the GM's load, or before the first advance or
+discard; hits queued after it are never held this way), in an encounter started before light steps (no `stepHits` mark), whatever its documents show: an earlier version could save the damage with its marker (`componentHit`) stripped by a hook and then fail the hazard, and one that absorbed nothing wrote neither DP nor marker, so no document tells whether it applied. A light or tire record from part one under such a
+marker stops as malformed (discard it) before any hold note. An encounter saved by the earlier record version kept its records in
+the encounter (`hitProgress`), which every client reads; they are deleted (from
+an ended encounter too; kept while the queue head cannot be named), and a
+queue head they name waits on the same note; an acknowledgment of that note
+given before the upgrade is dropped, so it releases nothing. If a grenade bursts at the phase end
+the upgrade finds (whatever is queued, then or later), the earlier version may have applied its
+hits before its first queue save, so the phase end waits on a note
+(`legacyGrenadeHold`, with the same warning and Release button) until the GM
+releases it, even when the hit counter is malformed (the hit cutoff then waits for it to be repaired). The cutoff that takes it runs before any advance or discard. A hold is released only by the
+GM's recorded acknowledgment of its own note (acknowledging every note at once
+releases none; a note lost without one is saved again). Any error that stops a
+queued hit leaves one note for it, replaced on each stop; a participant that
+cannot be read leaves one only when it is the hit's own target (any other
+fails the advance without a note, since discarding the hit would not fix it),
+and a delayed stop reason of a hit no longer at the queue head is not saved. The note, in the
+encounter every client reads, says only that the hit stopped; its reason
+(which may name crew, damage or concealed equipment) is kept in the GM-only
+store (until the hit settles), shown on the GM's record sheet and in the
+GM's own error notice; the public command message says only that the hit
+stopped, or for an upgrade hold the hold's generic note; an upgrade hold's note names no target either; a hold waits on its
+own note. A gone target whose hit has a record or a hold, or was started, stops for the GM; the
+sheet leaves out an earlier reason when a stop's own could not be stored. A
+held or stopped head is never stuck: the GM may discard it (a Discard button on
+the note, GM-only), which drops it unapplied; any part already applied stays.
+Every phase-advance report repeats the open notes until the GM acknowledges
+them; they carry into the next encounter. Not covered: direct GM damage
+commands, which keep no record (a cycle body hit stops for the GM once started,
+as above).
 
 Relative target speed (p. 27) treats two vehicles as moving toward each other
 when their headings differ by more than 90°, measured the short way round.
@@ -3008,11 +3399,19 @@ The application retains its exact phase-stamp-plus-five endpoint convention.
 Ordinary links now support installed guard actuators and concealed turrets under
 one requested direction, preserving their separate timers and individual controls.
 Nesting, deduplication, grouped-quantity refusal, shared-guard refusal and whole
-preflight policy are explicit application integrity choices. Smart/mixed weapon
-and mechanism groups remain unsupported here, not source-forbidden. The
+preflight policy are explicit application integrity choices. Smart links with
+mechanisms remain unsupported here, not source-forbidden; mixed ordinary links
+are covered under "Design-time link validation". The
 [verification record](nonweapon-link-verification.md) separates real timed starts
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
+
+The crew firing action is recorded first; the mechanisms then start in one
+vehicle update. "All or none" is the preflight: every mechanism is checked
+before that update, and one that can't move starts none. The update itself is
+read back, and a partial save is reported for the GM to complete. If that
+update fails, the action stays used.
+This is an application choice.
 
 ## Design-time link validation
 
@@ -3039,13 +3438,40 @@ reconfiguration. When a save names no aimed weapon, the saved choice is kept
 while it still passes; otherwise the first passing type is stored. This is
 application integrity policy, not a source rule.
 
-Page 57 lets one link activate any equipment, including weapons together with
-other equipment. This system cannot yet activate a link that mixes weapons with
-raise/lower mechanisms in one firing action. Such graphs are classified and
-refused with one explicit reason at configuration, on the record sheet, at fire
-time and in the deployment service. This is an application limit, not a source
-prohibition. The p. 58 smart-link treatment of mechanisms is still awaiting a
-decision and is unchanged.
+Page 57 lets one link join any two or more pieces of equipment so that a single
+firing action activates them, including weapons together with other equipment.
+An ordinary link mixing weapons with raise/lower mechanisms is fired with one
+chosen direction for its mechanisms, using the crew member's firing action:
+- Its weapons follow every ordinary link rule; mechanisms take no part in the
+  volley. The mechanisms start the five-phase operation of p. 58 and never
+  move on their own.
+- An attack is prepared, rolls every die, then commits once in one vehicle
+  update. A synchronous check just before the write must reach the same plan
+  (shots, targets, burst bystanders), or no vehicle value is written. The crew stamp
+  is written first; once it saves, any later refusal or failure leaves the
+  firing action used. Damage and fields follow the commit; a failure reports
+  what to apply by hand.
+- Every vehicle update is read back by its planned leaf values, so fields
+  Foundry adds don't count. All present: saved, even if the update rejected.
+  A rejection with none present saved nothing. Anything else is reported as
+  saved only in part: nothing is queued; a weapon whose ammunition, rockets or
+  power saved counts as fired, and the GM gets its damage, its field and any
+  other field to set. A rejected damage-queue save is confirmed by each hit's
+  id in the queue. A field creation that rejects is looked up in the scene by its
+  placement id before it is reported unplaced.
+- Scheduled automatic fire is planned again after its dice. If the encounter,
+  turn, phase or active GM changed meanwhile, the phase's automatic fire stops
+  and nothing more is spent.
+- A request to fire and move mechanisms is refused once its link no longer
+  holds mechanisms, and a link refused because of its mechanisms (a smart link
+  holding one, or a grouped quantity) gives that reason, not a weapon error.
+- Limits: follow-ups aren't atomic with the commit, and a change saved on the
+  server after the local check is not detected.
+
+These ordering and refusal choices are application policy, not source rules.
+The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
+smart link that itself holds a mechanism stays refused; a weapon-only smart
+sublink beside a mechanism fires as an ordinary smart link.
 
 Classic does not define a link that moves some members up and others down at the
 same time. A link activates its equipment with one firing action, and p. 58 gives
@@ -3269,8 +3695,10 @@ Classic (2014), p. 23, lets a pedestrian move any movable obstacle. Picking it
 up takes one turn, the carrier moves one square per turn and cannot use a
 weapon, and putting it down takes one turn. Fixed hazards such as potholes
 cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
-tested in `tests/obstacle-carrying-rules.test.mjs`; the pick-up and put-down
-commands follow separately.
+tested in `tests/obstacle-carrying-rules.test.mjs`.
+`module/services/obstacle-carrying.mjs` runs the pick-up and put-down
+commands, tested through the real command path in
+`tests/obstacle-carrying.test.mjs`.
 
 - Movable obstacles are `obstacle` terrain Regions (PR #106). The GM marks a
   pothole with `immovable: true`. Debris, rubble and fixed obstacles are not
@@ -3302,6 +3730,80 @@ commands follow separately.
   elevation span and open bounds and is on at most one level. A placement that
   may have moved is accepted only if the translation of its first point
   brings every other point within that pixel.
+
+Commands and records:
+- In an encounter, pick-up and put-down are five-phase personal operations
+  (like backpack access); between encounters they complete at once. A new
+  encounter cancels an unfinished one.
+- GM-only records: a world setting (`carriedObstacles`, GM-writable,
+  player-readable) holds each carried copy, keyed by a record id and naming
+  the carrier's UUID, and each authorised operation under
+  `operation:<carrier UUID>`. The carrier's `carriedObstacle` and
+  `personalOperation` only mirror them for display: editing, forging or
+  clearing a mirror can't create, speed up, complete or cancel anything, and a
+  mirror with no GM record is cleared. Other personal operations keep the
+  owner-trusted model pending a project decision. The store is written only
+  by the primary GM's serialised command queue.
+- Each write is read back; a write that throws after saving counts as saved,
+  and a failed later write undoes earlier ones as far as they persisted. An
+  operation is saved uncommitted and committed once the mirror saves, and its
+  record is removed before it runs, so it runs at most once a phase; if that
+  removal fails, it is tried again next phase. Cleanup failures are reported,
+  never thrown. A put-down operation names its carried record and is
+  cancelled if the carrier then holds a different one.
+- A put-down first saves its destination (a new Region id, the scene and the
+  exact Region data) with the copy, creates the Region under that id, checks
+  it against the copy (see above; anything else is removed and the copy
+  kept), then consumes the copy and clears the mirror. A put-down interrupted
+  after placing is finished, not repeated, only if the Region at the saved
+  destination matches it exactly; it is found by id even without its transfer
+  marker, and can't be picked up meanwhile. Completion reads what is carried
+  from the GM's store, not the mirror. A pick-up interrupted before the Region was
+  removed is finished by picking it up again; nobody else can take that Region
+  meanwhile. A Region edited during the pick-up's final writes is left in
+  place.
+- GM corrections, by stored entry: set down for a carrier who can't act or
+  lies prone; take over a reservation, or give a copy whose carrier no longer
+  exists to another character (a recreated unlinked counter included); cancel
+  an interrupted pick-up (the Region stays); finish an orphaned put-down whose
+  placement matches; clear a record no copy backs; repair a character's record
+  that misses the stored copy it holds. A failed adoption puts the stored copy
+  back first; the record it wrote once the copy no longer names the character,
+  and its cleared pending action only once every stored key reads back as
+  before; its message comes from reading every restored field back, and says
+  it was undone only when all are.
+  While the stored copy still names the character, nothing on it is restored;
+  the adoption is said to stand only when nothing blocks it (a returned source
+  or placed Region, a copy picked up meanwhile, the former carrier's pending
+  action back in the store or the carrier back, or a recipient no longer able
+  to carry it).
+  A record the adoption didn't write is reported, never overwritten, by the
+  rollback or by settling.
+  A message that leaves a character's record naming a copy whose carrier is
+  gone names the correction the sheet offers for that copy, or asks the GM to
+  check it when none is offered. It never advises a GM put-down, which would
+  act on that copy rather than clear the record.
+- During an encounter, three kinds of put-down complete at once instead of
+  being scheduled: a GM release, a put-down through a recreated carrier, and
+  one whose copy already has a placement to recover. Any other put-down,
+  including a GM's, is scheduled like a player's. A release
+  (`putDownObstacle` with `{release:true}`, GM only) sets the obstacle down
+  for a carrier on foot who can't act or lies prone; it ends
+  the pending operation it checked and stops if the carrier can act again,
+  stands up or leaves foot before the copy is consumed. A put-down through a
+  recreated carrier (its stored copy's carrier no longer exists) is the GM's
+  only; it ends the departed carrier's pending operation and its matching
+  mirror, and stops if that carrier returns or its operation changes. Every
+  put-down decides on the stored copy and the character's record as read
+  before its counter is found, is refused if either changed meanwhile, and
+  stops before consuming the copy if the record changes or the carrier leaves
+  foot.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
+- The carrying weapon condition is registered with the shared weapon-use
+  guard (#151), so every command in `WEAPON_ACTIONS` is refused while
+  carrying. Switching automatic fire off, turrets and wheelguards stay
+  allowed. Boarding isn't refused: the obstacle stays on the person's record
+  (p. 23 implies it can be carried aboard); its weight isn't added.
 
 Interpretations for confirmation:
 - "In or beside": the Region must overlap the carrier's square or one of the
@@ -3342,6 +3844,32 @@ duration, height per check or the result of a failed climb, so the check
 reports only success or failure. Moving the counter, timing and any fall
 injury stay with the GM (see "Explicit GM personal-fall amount").
 `tests/climbing-check.test.mjs` drives the command path.
+
+## Contests of skill
+
+Classic (2014), p. 39, lets the referee set two characters against each other
+in a contest of skills. In an ordinary contest each side makes the usual skill
+check with whatever modifiers the referee sets. One success against one
+failure wins. Two failures are inconclusive, and so are two successes unless
+one side succeeds by 5 or more than the other. A quick contest is a single
+roll each with modifiers, and the higher score wins; a tie is inconclusive.
+`CONTEST_KINDS` and `skillContest` in `module/rules/characters.mjs` decide
+the result from both sides' rolls on the existing `skillCheck` rule. The
+GM-only `skillContest` command rolls 2d6 for this character and for another
+conscious world character. Each side has its own skill and whole-number modifier, plus
+its own wounded −2, untrained −4 and Paramedic equipment bonus, and passes the
+same readiness checks as a single skill check. Nothing is saved: the report
+names the winner, or says the contest was inconclusive and may go on. The GM
+section of the sheet's skill controls picks the opponent, their skill and
+modifier, and the kind of contest.
+
+Interpretations for confirmation: both sides need 7, so "succeeds by 5 or
+more" compares modified totals. A quick contest compares scores only, so a
+natural 2 is just a low score there rather than an automatic loss. The
+opponent is a world character, as for first-aid helpers; an unlinked counter's
+own copy isn't offered. Whether an inconclusive contest continues is left to
+the GM, who rolls it again.
+`tests/skill-contests.test.mjs` drives the command path.
 
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 

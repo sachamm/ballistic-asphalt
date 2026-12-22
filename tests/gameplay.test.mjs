@@ -2261,7 +2261,7 @@ test("practice pairs pilots by identity when Foundry reorders bulk creation resu
 });
 
 test("encounter changes refresh vehicle and equipment sheets so resource locks stay current",()=>{
-  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{registration=options;};
+  let registration;game.items=new Collection();game.settings.register=(scope,key,options)=>{if(key==="encounter")registration=options;};
   const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(car);
   const item=new Document("weapon","Gun",{});car.items.push(item);
   const refreshed=[];

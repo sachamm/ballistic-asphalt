@@ -56,6 +56,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   mixed dropped effects and complete-volley preflight before ammunition is spent.
 - [x] Add linked unlike direct-fire weapons with an explicitly chosen aimed type
   and immediate unaimed shots from the others, including no-target expenditure.
+- [x] Fire ordinary links that mix weapons with concealed turrets or guard
+  actuators (p. 57), starting the mechanisms in the same firing action; smart
+  links with mechanisms await the p. 58 decision.
 - [x] Add night searchlights (plain and armored): per-turn tracking that removes
   the darkness penalty, blinding at −10 to fire, and −3 shots at the light
   (vehicle and hand weapons; hand weapons damage the light only through their
@@ -124,8 +127,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
-  cap, ditch falls and pedestrian rubble movement are done. Drowning out and
-  a Region configuration UI remain under #13.)
+  cap, ditch falls, pedestrian rubble movement and fire, the GM Region terrain form, tire
+  targeting and dropped weapons in water, off-road roll damage, and debris and
+  obstacles produced by damage are done.
+  Drowning out remains under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,
@@ -205,10 +210,16 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add immediate jumps from moving on-road vehicles with ram injury at 10 mph
   less, impact-armor-only protection, adjacent landing and next-turn action. Off-road
   jump injury stays GM-adjudicated; live Foundry verification remains separate.
+- [x] Add obstacle pick-up, carrying and put-down on terrain Regions: one-turn handling,
+  one square per turn, no weapon use and immovable potholes. The GM release for
+  incapacitated carriers and orphan recovery follow separately. Live Foundry
+  verification remains separate.
 - [x] Let a cycle's rider push it backward at 2.5 mph without the engine (Classic p. 14);
   other cycle reverse speeds stay refused. Pedestrians walking a cycle have no source.
 - [x] Add graded Climbing checks for trees, fences and GM-graded buildings to the
   ordinary skill check. Climbing time, distance and falls stay GM-adjudicated.
+- [x] Add GM-called ordinary and quick contests of skills between two characters,
+  each side rolling its own skill, wounds and modifiers.
 - [x] Target pedestrians with vehicle weapons, using posture/GM-recorded cover,
   minimum injury, phase-end personal damage and automatic crossed-position checks.
 - [x] Reconcile matching Compendium projectile burst radii with explicit field

@@ -114,11 +114,11 @@ test("the fire service and the explanations share one turn key",()=>{
 
 test("every service-owned refusal the sheet explains is still raised by the fire and auto commands",()=>{
   const service=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8");
-  const start=service.indexOf("async function fireWeapon("),end=service.indexOf("async function fireAutomaticShot(");
-  assert.ok(start>=0&&end>start,"fireWeapon is located");
+  const start=service.indexOf("function aimShot("),end=service.indexOf("async function rollShot(");
+  assert.ok(start>=0&&end>start,"aimShot is located");
   const fire=service.slice(start,end);
   for(const reason of ["Fire hand weapons from their character's personal loadout.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","Use the grenade launcher firing action to launch mixed grenade rounds.","Vehicular weapons on a detached sidecar cannot be fired.","This weapon fires automatically at its scheduled time.","This pod has no live rockets; replace it.","This maneuver prevents aimed fire until the vehicle stops.","The crash prevents aimed fire this turn."])
-    assert.ok(fire.includes(reason),`fireWeapon no longer raises: ${reason}`);
+    assert.ok(fire.includes(reason),`aimShot no longer raises: ${reason}`);
   for(const call of ["requireWeaponPower(actor,data)","requireWeaponMount(actor.items.contents,data)","spendShot("])assert.ok(fire.includes(call),call);
   assert.ok(service.includes('throw new Error("Beam fire requires an operational installed power unit.")'));
   assert.ok(service.includes('throw new Error("A rotating mount cannot use automatic fire.")'));
