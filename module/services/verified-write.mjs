@@ -8,6 +8,24 @@
 // recover: a write that throws but reads back as saved is confirmed (a keyed
 // hit's write, whose retry would otherwise hold a change it made); otherwise
 // the throw stands, since some callers throw on purpose after a write lands.
+// Foundry has no conditional write, so another client's edit can land on the
+// server between this write's dispatch and its save and be written over, then
+// read back as ours. Every client gets each saved update with the options it
+// was sent with (update<Type> hooks, registerGameplay calls noteWrite): this
+// write is tagged, and an untagged update to a document it writes, seen while
+// it is in flight, is a conflict the caller holds for the GM. An edit saved
+// after ours is not written over, and the read-back sees any field it changed.
+const ID="ballistic-asphalt",watches=new Set();
+let issued=0;
+export function noteWrite(document,options) {
+  for(const watch of watches)if(options?.[ID]?.write!==watch.token&&document?.uuid&&watch.uuids.has(document.uuid))watch.seen.add(document.name??document.uuid);
+}
+function watching(documents) {
+  const watch={token:++issued,uuids:new Set(documents.map(document=>document?.uuid).filter(Boolean)),seen:new Set()};
+  watches.add(watch);
+  return watch;
+}
+const tagged=(watch,options={})=>({...options,[ID]:{...options[ID],write:watch.token}});
 const Replacement=()=>globalThis.foundry?.data?.operators?.ForcedReplacement;
 const isReplacement=value=>{const type=Replacement();return Boolean(type)&&value instanceof type;};
 // A replaced object's own value (ForcedReplacement), else the value itself.
@@ -38,9 +56,11 @@ function prepare(data) {
 // Settles one write: a throw stands unless recovering and the payload reads
 // back as saved; confirm (the caller's own read-back, with its own message)
 // runs next, then the payload check, whose failure is the caller's failure text.
-async function settle(write,saved,{confirm,failure,recover}) {
+async function settle(write,saved,{confirm,failure,recover},watch) {
   let error=null;
   try{await write();}catch(caught){error=caught;}
+  finally{watches.delete(watch);}
+  if(watch.seen.size)throw Object.assign(new Error(`${[...watch.seen].join(", ")}: another edit landed while this hit's write was being saved, so it may have been written over${error?` (${error.message})`:""}`),{conflict:true});
   if(error) {
     if(!recover||!saved())throw error;
     try{confirm?.();}catch{throw error;}
@@ -58,13 +78,15 @@ export async function verifiedUpdate(document,data,{guard=()=>{},failure,confirm
   const {sent,expected,exact}=prepare(data);
   const live=()=>owner?owner.items.get(document.id):document;
   guard();
-  await settle(()=>document.update({...sent,...prepare(also).sent}),()=>payloadSaved(live(),expected,exact),{confirm,failure,recover});
+  const watch=watching([document]);
+  await settle(()=>document.update({...sent,...prepare(also).sent},tagged(watch)),()=>payloadSaved(live(),expected,exact),{confirm,failure,recover},watch);
   return expected;
 }
 // Embedded item rows ({_id, ...paths}) on an actor, each read back on its item.
 export async function verifiedItemUpdates(actor,rows,{guard=()=>{},failure,confirm=null,recover=false}) {
   const prepared=rows.map(({_id,...data})=>({_id,...prepare(data)}));
   guard();
-  await settle(()=>actor.updateEmbeddedDocuments("Item",prepared.map(({_id,sent})=>({_id,...sent}))),()=>prepared.every(({_id,expected,exact})=>payloadSaved(actor.items.get(_id),expected,exact)),{confirm,failure,recover});
+  const watch=watching(prepared.map(({_id})=>actor.items.get(_id)));
+  await settle(()=>actor.updateEmbeddedDocuments("Item",prepared.map(({_id,sent})=>({_id,...sent})),tagged(watch)),()=>prepared.every(({_id,expected,exact})=>payloadSaved(actor.items.get(_id),expected,exact)),{confirm,failure,recover},watch);
   return prepared.map(({_id,expected})=>({_id,...expected}));
 }

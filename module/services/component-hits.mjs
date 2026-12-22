@@ -241,6 +241,14 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     } else error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}) nor the hit held (${holdError.message}); the retry stops for the GM if that change is found saved.`;
   }
 }
+// A hit write another edit landed during (verified-write.mjs) is held: that
+// edit may have been written over, so neither the write nor a retry is relied on.
+export async function holdWriteConflict(state,actor,key,error) {
+  try {
+    const {held}=await holdHit(state,actor,key,`${error.message}; check that edit and undo any part of hit ${key} already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
+    if(held){error.message+=". The hit is held for the GM.";error.held=true;}
+  } catch {}
+}
 // A hit held by a conflict record waits on its GM note; once the GM has
 // undone any part applied and acknowledged it, the hit's records are cleared
 // and it applies in full.

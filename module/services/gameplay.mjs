@@ -40,9 +40,9 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {markerUpdate,pendingHitKey,hitMarker,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,assertResolver,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
+import {planHit,assertResolver,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,legacyHitCutoff,holdLegacyHit,noteForGM,holdConflictedHit,holdWriteConflict,holdAcknowledged,legacyHeld,same,hasRecord,withdrawPlan,unconfirmedChange} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
-import {verifiedUpdate,verifiedItemUpdates,payloadSaved,unwrap} from "./verified-write.mjs";
+import {verifiedUpdate,verifiedItemUpdates,payloadSaved,unwrap,noteWrite} from "./verified-write.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -418,7 +418,7 @@ export function registerGameplay() {
   // The last phase end's debris records and reports, so a retried advance
   // does not count later damage against the phase that ended.
   game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{},onChange:refreshSheets});
-  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);noteWrite(document,options);clearPreview();});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
@@ -1548,6 +1548,8 @@ async function advancePhase(user,payload) {
       // gone) leaves one note, with its latest reason, that the GM can answer
       // by fixing the cause or discarding the hit; it leaves when the hit settles.
       // A hold already waits on its own note.
+      // A write another edit may have written over holds the hit for the GM.
+      if(error.conflict&&target&&!error.held)await holdWriteConflict(state,target,key,error);
       if(!error.held)await stopNote(key,target?.name??"A removed actor",error);
       throw error;
     }

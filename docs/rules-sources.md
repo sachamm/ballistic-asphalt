@@ -2082,7 +2082,15 @@ retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard,
 crash and control writes, and every injury's person and worn-armor writes;
 elsewhere (a collision's writes, which its own guard may refuse after they
 land) the throw stands. Two-sided airfoil damage is read back again once both
-sides are written. A legacy flag marker sent with a tire or wheelguard
+sides are written. Foundry has no conditional write, so another client's edit
+can be saved between a write's dispatch and its save and then be written over
+while ours still reads back. Each verified write is tagged in its options,
+which Foundry v14 hands to every client's update hook with the saved change
+(client-backend.mjs, #handleUpdateDocuments); an untagged update to a document
+being written, seen while the write is in flight, holds the hit for the GM.
+Limit: an edit is seen only if its update reaches the GM's client before the
+write returns; one saved after ours is not written over, and the read-back
+sees any field of ours it changed. A legacy flag marker sent with a tire or wheelguard
 write is checked by its own read-back, not the payload's, since values saved
 without it count as applied. Each store write gets its own copy of its records, read back
 against a separate copy, so a hook editing the payload in place cannot pass
