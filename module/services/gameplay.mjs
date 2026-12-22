@@ -874,11 +874,26 @@ function oilAt(token,state,at=null) {
   const geometry=tokenPose(token);
   return roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));
 }
+// The counter a flight belongs to (its bound counter, else the vehicle's first active one); a bound counter no longer present stops the GM.
+function flightCounter(actor) {
+  const bound=actor.system.turnState?.airborne?.counter,tokens=actor.getActiveTokens(false,true);
+  if(!bound)return tokens[0];
+  const token=tokens.find(entry=>entry.uuid===bound);
+  if(!token)throw new Error(`${actor.name}'s flight belongs to a counter that is no longer on the scene; the GM reviews the flight.`);
+  return token;
+}
+// The counter taking off: the one named, else the vehicle's only active counter.
+function takeoffCounter(actor,payload) {
+  const tokens=actor.getActiveTokens(false,true);
+  if(payload.tokenUuid){const token=tokens.find(entry=>entry.uuid===payload.tokenUuid);if(!token)throw new Error("Choose one of this vehicle's counters for the takeoff.");return token.uuid;}
+  if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
+  return tokens[0]?.uuid??null;
+}
 // What a jump landing reads and works out before its one write (jumping.mjs): the control facts with oil under the counter and working brake control,
 // the tires and handling class, whether tire losses bring hazards (an encounter participant) and the tire options their consequences depend on.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=actor.getActiveTokens(false,true)[0];return {...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))};},
+  facts:actor=>{const token=flightCounter(actor);return {...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))};},
   tireEvents:(actor,tires)=>tireLossEvents(actor.system.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
@@ -1952,7 +1967,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
-  if(action==="jumpTakeoff")return recordJumpTakeoff(actor,payload,local,state);
+  if(action==="jumpTakeoff")return recordJumpTakeoff(actor,payload,local,state,takeoffCounter(actor,payload));
   if(action==="jumpLanding")return resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
   if(action==="automatic") {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon")throw new Error("Choose a weapon.");
@@ -1973,6 +1988,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyOwnMovement(actor,ownInputReadSet);
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
+    // A flight is flown by the counter it took off with.
+    if(airborne?.counter&&token.uuid!==airborne.counter)throw new Error("This flight belongs to another of this vehicle's counters; move that counter.");
     const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,

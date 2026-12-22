@@ -71,9 +71,17 @@ export async function writeFlight(actor,update,saved,message) {
 }
 
 // One write: the flight record, confirmed. Nothing else changes at takeoff.
-export async function recordJumpTakeoff(actor,payload,local,state) {
-  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID()},expected=JSON.parse(JSON.stringify(record));
-  await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameFacts(saved??null,expected),"The takeoff was not saved; the vehicle is not in flight. Try again.");
+// counter: the uuid of the counter taking off; its moves alone fly this flight.
+export async function recordJumpTakeoff(actor,payload,local,state,counter=null) {
+  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID(),...(counter?{counter}:{})},expected=JSON.parse(JSON.stringify(record));
+  try{await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameFacts(saved??null,expected),"The takeoff was not saved; the vehicle is not in flight. Try again.");}
+  catch(error) {
+    // The vehicle was grounded before; a record saved other than requested is removed again, or reported.
+    if(actor.system.turnState?.airborne==null)throw error;
+    try{await actor.update({"system.turnState.airborne":null});}catch{}
+    if(actor.system.turnState?.airborne==null)throw new Error("The takeoff was saved other than requested and has been removed again; the vehicle is not in flight. Try again.");
+    throw new Error("A takeoff record other than the one requested is saved and could not be removed; the GM reviews this vehicle's flight before anything moves.");
+  }
   const landing=expected.expectedLanding;
   return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
 }
@@ -146,7 +154,8 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   const rolled=[];
   for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
   const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
-  const update={},lines=[],now={...facts};
+  // Every step of the landing uses the recorded takeoff speed; the saved facts keep the current one for change detection.
+  const update={},lines=[],now={...facts,speed:plan.speed};
   const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
   const checks=result.tireChecks.map((check,index)=>{
     const label=facts.tires[index]?.label??`Tire ${index+1}`;
@@ -188,6 +197,8 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   if(saved&&!sameFacts(saved.facts,facts))throw new Error(CHANGED);
   const dice=landingDice(saved?.dice,rules.roll),outcome=await landingOutcome(actor,plan,facts,dice,rules),kept=dice.kept();
   sameFlight();
+  // Another request may have saved rolls for this flight meanwhile: they are never overwritten.
+  if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??null))throw new Error("Another request saved this flight's landing meanwhile; nothing was applied. Resolve the landing again.");
   if(recorded&&!saved) {
     // Compared with a copy taken before the write, so a wrapper editing the submitted record in place can't change what is expected.
     const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));

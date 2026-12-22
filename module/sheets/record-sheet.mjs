@@ -290,7 +290,7 @@ function recordSheet(Base) {
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
-        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true)});},
+        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
         jumpLanding: function() {
           // Name the recorded flight, if any, so a repeated request after it lands is refused.

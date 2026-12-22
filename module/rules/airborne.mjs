@@ -67,6 +67,8 @@ export function readAirborne(value) {
     phaseStamp(value.takeoff??{});
     // A flight's unique id (optional for records saved before ids existed).
     if(value.id!==undefined&&(typeof value.id!=="string"||!value.id))throw new TypeError("Flight id");
+    // The counter the flight belongs to (optional for records saved before counters were bound).
+    if(value.counter!==undefined&&(typeof value.counter!=="string"||!value.counter))throw new TypeError("Flight counter");
     if(value.expectedLanding!==undefined)phaseStamp(value.expectedLanding??{});
     // The distance must be the one this speed and ramp launch.
     const launch=jumpLaunch({speed:value.speed,angle:value.angle});

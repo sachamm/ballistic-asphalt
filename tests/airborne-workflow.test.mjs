@@ -25,7 +25,7 @@ test("a recorded 40 mph jump flies two phases, blocks in-flight actions and land
   const {vehicleRecord,counter}=await car();
   const report=await command("jumpTakeoff",vehicleRecord,{angle:30});
   assert.match(report,/30 ft \(2"\) of flight, ending in turn 1, phase 2/);
-  assert.deepEqual(vehicleRecord.system.turnState.airborne,{kind:"jump",angle:30,speed:40,feet:30,inches:2,flownInches:0,takeoff:{turn:1,phase:1},expectedLanding:{turn:1,phase:2},id:"duel"});
+  assert.deepEqual(vehicleRecord.system.turnState.airborne,{kind:"jump",angle:30,speed:40,feet:30,inches:2,flownInches:0,takeoff:{turn:1,phase:1},expectedLanding:{turn:1,phase:2},id:"duel",counter:counter.uuid});
 
   await assert.rejects(command("speed",vehicleRecord,{speed:30}),/cannot accelerate or decelerate/);
   await assert.rejects(command("move",vehicleRecord,{tokenUuid:counter.uuid,kind:"bend",distance:1,angle:15}),/cannot maneuver/);
@@ -510,7 +510,9 @@ test("crash movement in flight passes over a grounded counter",async()=>{
   const t=token(a,0,400,0);token(b,0,250,0);canvas.scene=scene;await command("start");Object.assign(a.system,{speed:40,handling:3});
   await command("jumpTakeoff",a,{angle:30});
   a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
-  await command("crash",a,{tokenUuid:t.uuid}).catch(error=>assert.doesNotMatch(error.message,/contacts/));
+  // The skid is resolved: the counter moves on past the grounded one.
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.notEqual(t.y,400);
 });
 
 test("a flight replaced or removed while the landing is rolled is not landed",async()=>{
@@ -527,8 +529,9 @@ test("a flight replaced or removed while the landing is rolled is not landed",as
 test("a takeoff or flight move a hook altered in place is not taken as saved",async()=>{
   const {vehicleRecord,counter}=await car(),original=vehicleRecord.update.bind(vehicleRecord);
   vehicleRecord.update=async update=>{const record=update["system.turnState.airborne"];if(record){record.angle=15;vehicleRecord.update=original;}return original(update);};
-  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/takeoff was not saved/);
-  vehicleRecord.system.turnState.airborne=null;
+  // The altered record was saved: it is removed again, and the vehicle is reported grounded only once it is.
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/saved other than requested and has been removed again; the vehicle is not in flight/);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);
   await command("jumpTakeoff",vehicleRecord,{angle:30});
   // The progress write keeps the distance but drops the flight's id: the counter does not move.
   const x=counter.x,y=counter.y;
@@ -571,4 +574,30 @@ test("a cancelled crash-producing landing replays its saved crash dice once",asy
   assert.equal(replay.formulas.length,0);assert.match(report,/lost/);
   assert.equal(vehicleRecord.system.turnState.airborne,null);assert.ok(vehicleRecord.system.turnState.crash);
   assert.ok(first.formulas.length>=6);
+});
+
+test("a flight is flown and landed by the counter it took off with",async()=>{
+  const {vehicleRecord,counter}=await car({speed:60}),other=token(vehicleRecord,0,700,90);
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:42}),/several counters; choose the one taking off/);
+  await command("jumpTakeoff",vehicleRecord,{angle:42,tokenUuid:counter.uuid});
+  await assert.rejects(command("move",vehicleRecord,straight(other)),/belongs to another of this vehicle's counters/);
+  await command("move",vehicleRecord,straight(counter,2));
+  scriptDice([4,4,4,4]);
+  assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard/);
+});
+
+test("tire-loss consequences of a landing use the takeoff speed, as the landing hazard does",async()=>{
+  const vehicleRecord=await landedFlight();
+  vehicleRecord.system.tires[0].value=1;vehicleRecord.system.speed=0;
+  scriptDice([1,4,4,4,6,6,6,6,6,6,6,6]);
+  const report=await command("jumpLanding",vehicleRecord,sheetPayload);
+  // At the 60 mph takeoff speed a lost tire's hazard needs a control roll; at the current 0 mph it would not.
+  assert.match(report,/front-left: handling -?\d+; 1d6 \d/);
+});
+
+test("rolls another request saved for the flight meanwhile are never overwritten",async()=>{
+  const vehicleRecord=await landedFlight(),other={slope:"level",dice:[],facts:{tires:[]}};let first=true;const dice=[1,4,4,4];
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(first){first=false;vehicleRecord.system.turnState.airborne={...vehicleRecord.system.turnState.airborne,landing:other};}this.total=dice.shift();this.dice=[{results:[{result:this.total,active:true}]}];return this;}};
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/Another request saved this flight's landing/);
+  assert.deepEqual(vehicleRecord.system.turnState.airborne.landing,other);
 });
