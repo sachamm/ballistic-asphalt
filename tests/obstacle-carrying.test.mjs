@@ -1981,6 +1981,40 @@ test("an adoption reports a stored copy given back to the recipient during its c
   assert.equal(carriedStore()["x.b"].carrier,p.uuid);assert.deepEqual(carriedStore()["operation:Actor.gone"],pending);
 });
 
+test("a record repair never claims a record another GM renamed while it reassigned the copy",async()=>{
+  const {p,obstacle}=await removedCrate(),held={...goneCopy("x.b","x.b",obstacle.id),carrier:p.uuid},theirs={id:"x.b",name:"Crate (GM)"};
+  await saveStore({"x.b":held});
+  // During the repair's record write, another GM renames the record and gives the copy to someone else.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{const result=await update(changes);if(++calls===1){p.system.carriedObstacle={...theirs};await saveStore({"x.b":{...held,carrier:"Actor.other"}});}return result;};
+  try{await adoptRefused(p,"x.b",/^Error: The record repair stopped: the GM's record of this obstacle changed\. The GM's record of x\.b was given to another character meanwhile; this character's record names it but wasn't written by this adoption, so it was kept; the GM must check it\.$/);}finally{p.update=update;}
+  assert.deepEqual(p.system.carriedObstacle,theirs);
+});
+
+test("a failed adoption reports a copy picked up during its store rollback, never advising a retry",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),twin={...goneCopy("x.t","Crate",obstacle.id),carrier:"Actor.other"};
+  await saveStore({"x.b":orphan});p.system.carriedObstacle={id:"x.b",name:"Old"};
+  // The record write is refused; while the store is rolled back, another character picks the obstacle up again.
+  const update=p.update.bind(p),set=game.settings.set;let writes=0;
+  p.update=async()=>{throw new Error("refused");};
+  afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2){game.settings.set=set;await set(scope,key,{...carriedStore(),"x.t":twin});}});
+  try{await adoptRefused(p,"x.b",/^Error: refused; another copy of it was picked up meanwhile \(x\.t\), so the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
+  assert.deepEqual(carriedStore()["x.b"],orphan);
+});
+
+test("a standing adoption is never declared for a recipient who left foot or whose former carrier is back",async()=>{
+  for(const change of ["boards","sprints","carrier back"]){
+    const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id);
+    await saveStore({"x.b":orphan});
+    const update=p.update.bind(p),set=game.settings.set;let calls=0,writes=0;
+    p.update=async changes=>{const result=await update(changes);if(++calls===1){if(change==="boards")p.system.onFoot=false;else if(change==="sprints")p.system.pedestrian.pace="sprint";else documents.set("Actor.gone",{uuid:"Actor.gone"});}return result;};
+    game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===2)throw new Error("disconnected");return set(...args);};
+    const why={boards:"the character is not on foot",sprints:"the character is sprinting or crawling","carrier back":"its former carrier exists again"}[change];
+    try{await adoptRefused(p,"x.b",new RegExp(`; the stored copy could not be put back \\(disconnected\\); this character still holds x\\.b in the GM's records, but ${why}, so the GM must check it\\.$`),change);}finally{p.update=update;game.settings.set=set;documents.delete("Actor.gone");}
+    resetGameplay();
+  }
+});
+
 test("a standing adoption is never declared while its source Region is back",async()=>{
   const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id);
   await saveStore({"x.b":orphan});
