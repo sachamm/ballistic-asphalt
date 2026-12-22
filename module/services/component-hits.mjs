@@ -297,7 +297,10 @@ export function legacyHitCutoff(state) {
   return true;
 }
 function legacyHit(state,key) {
-  if(state.hitRecords===true||!isCount(state.legacyHitsBefore)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
+  if(state.hitRecords===true||state.legacyHitsBefore===undefined)return false;
+  // A saved cutoff that cannot be read fails closed: the head stops as malformed.
+  if(!isCount(state.legacyHitsBefore))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
+  if(!isText(key)||!key.startsWith(`${state.id}:`))return false;
   const count=Number(key.slice(state.id.length+1));
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
 }
@@ -310,7 +313,11 @@ function legacyHit(state,key) {
 // waits for the GM to discard it, never settling unapplied.
 export const legacyHeld=(state,key,hit)=>hit?.tire===undefined&&!hit?.searchlight&&legacyHit(state,key);
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key)||hitRecordIds(state,actor,key).length)return;
+  // Only this version's own damage record (a record object for the hit's
+  // armor part) releases the hold; its contents are checked when the hit resumes.
+  if(hit?.tire!==undefined||hit?.searchlight||!legacyHit(state,key))return;
+  const ids=hitRecordIds(state,actor,key),damage=records(state,actor)[recordId(actor,key,"armor")];
+  if(ids.length&&plain(damage)&&damage.part==="armor")return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
   // (one dropped by a partial write is saved again).

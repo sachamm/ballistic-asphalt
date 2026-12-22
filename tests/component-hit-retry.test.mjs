@@ -1988,3 +1988,35 @@ for(const [label,turretHit_,flag] of [["turret hit with main's flag marker",true
   await command("next");
   assert.equal(b.system.armor[side].value,full-3);assert.equal(saved.pending.length,0);
 });
+
+// #164 re-review on 0fed546 (issuecomment-7934290036).
+for(const cutoff of [null,-1,0.5,"1"])test(`a malformed legacy cutoff (${JSON.stringify(cutoff)}) stops the queue head before any damage`,async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;saved.legacyHitsBefore=cutoff;
+  // The earlier version wrote the armor, then failed later in the hit.
+  b.system.armor.top.value=17;
+  await migrateLegacyHitCutoff();
+  await assert.rejects(command("next"),/pending-hit progress record is malformed; no damage was applied/);
+  assert.equal(b.system.armor.top.value,17,"the hit is not applied again");assert.equal(saved.pending.length,1);
+  // The GM discards it; the next hit is not held by the cutoff.
+  queue(turretHit(b));
+  assert.match(await execute({action:"discardPendingHit",payload:{key:`${saved.id}:0`}},gm),/Discarded hit/);
+  assert.equal(saved.legacyHitsBefore,1);
+  await command("next");assert.equal(b.system.armor.top.value,14);assert.equal(saved.pending.length,0);
+});
+for(const [label,records] of [
+  ["a steps record alone",(b,key)=>({[recordId(b,key,"steps")]:{actor:b.uuid,key,part:"steps",steps:["start:hazard"]}})],
+  ["an armor record that is not a record",(b,key)=>({[recordId(b,key,"armor")]:null})]
+])test(`${label} never releases a legacy hold`,async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await migrateLegacyHitCutoff();const key=`${saved.id}:0`;
+  b.system.armor.top.value=17;hp.v=records(b,key);
+  await assert.rejects(command("next"),/was queued before an upgrade and may be partly applied|is malformed/);
+  assert.equal(b.system.armor.top.value,17,"no fresh damage is computed");assert.equal(saved.pending.length,1);
+});
+test("a weapon another write damages to this hit's result before the first item write is never taken as this hit's, on any retry",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));await realArmor(b);
+  // The armor confirmed (status "applied" here), before the item write.
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="applied"),()=>{weapon.system.durability.value=1;});
+  for(let retry=0;retry<3;retry++)await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written|is held for the GM|already shows this hit's damage/);
+  assert.equal(saved.pending.length,1);assert.ok(!stepsSaved(b).includes("done:items"));
+});
