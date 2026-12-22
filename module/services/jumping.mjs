@@ -183,12 +183,13 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   if(saved&&!sameFacts(saved.facts,facts))throw new Error(CHANGED);
   const dice=landingDice(saved?.dice,rules.roll),outcome=await landingOutcome(actor,plan,facts,dice,rules),kept=dice.kept();
   if(recorded&&!saved) {
-    const landing={slope:plan.slope,dice:kept,facts};
-    await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameJSON(record?.landing,landing),"The landing rolls were not saved; no landing effect was applied. Try again.");
+    // Compared with a copy taken before the write, so a wrapper editing the submitted record in place can't change what is expected.
+    const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));
+    await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameFacts(record?.landing??null,expected),"The landing rolls were not saved; no landing effect was applied. Try again.");
   }
   // Read again after any wait: the landing applies only to the vehicle it was worked out for.
   if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
-  const written=()=>Object.entries(outcome.expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null));
+  const expected=JSON.parse(JSON.stringify(outcome.expected)),written=()=>Object.entries(expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null));
   const update={...outcome.update,...(recorded?{"system.turnState.airborne":null}:{})};
   let error=null;
   // An unrecorded landing that changes nothing (all values already saved) is not written: Foundry reads a no-op update as cancelled.

@@ -496,3 +496,10 @@ test("a die that fails before the landing is saved leaves nothing saved, and a r
   assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard D3: handling -6; 1d6 4, control target 5, lost/);
   assert.equal(vehicleRecord.system.turnState.airborne,null);
 });
+
+test("a wrapper editing the submitted landing in place can't make a partial landing read as done",async()=>{
+  const vehicleRecord=await landedFlight(),original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>{if(update["system.turnState.airborne"]===null){update["system.tires"]=update["system.tires"].map(tire=>({...tire,value:9}));vehicleRecord.update=original;}return original(update);};
+  scriptDice([1,4,4,4]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/flight record was removed, but the landing effects were not all saved/);
+});
