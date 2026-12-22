@@ -2359,14 +2359,16 @@ test("recovering an orphan clears a recreated carrier's copied pending action, a
     }finally{copy.update=update;}
     resetGameplay();
   }
-  // Adoption.
-  for(const fail of [false,true]){
+  // Adoption: the cleared action comes back only once the stored copy and its
+  // operation read back as before; never while the copy was reassigned or lost.
+  for(const fail of [null,"reassigned","lost"]){
     const {p,obstacle}=await removedCrate();
     const pending=goneOp(),orphan=goneCopy("x.b","x.b",obstacle.id);
     await saveStore({"x.b":orphan,"operation:Actor.gone":pending});p.system.personalOperation={...pending};
-    const update=p.update.bind(p);if(fail)afterUpdate(p,update,async changes=>{await saveStore({...carriedStore(),"x.b":{...orphan,carrier:"Actor.elsewhere"}});});
+    const update=p.update.bind(p);
+    if(fail)afterUpdate(p,update,async changes=>{const store=carriedStore();if(fail==="lost")delete store["x.b"];else store["x.b"]={...orphan,carrier:"Actor.elsewhere"};await saveStore(store);});
     try{
-      if(fail){await adoptRefused(p,"x.b",/adoption stopped/);assert.deepEqual(p.system.personalOperation,pending);}
+      if(fail){await adoptRefused(p,"x.b",/adoption stopped.*the character's pending action wasn't restored because the stored copy wasn't put back/);assert.deepEqual(p.system.personalOperation,{},fail);}
       else{assert.match(await adopting(p,"x.b"),/now carries x\.b/);assert.deepEqual(p.system.personalOperation,{});}
     }finally{p.update=update;}
     resetGameplay();
@@ -2476,8 +2478,9 @@ test("a failed adoption says it was undone only when every field its rollback re
   // Each row spoils one restore: [the store key or record field, how, the outcome it must report].
   const rows=[
     ["none",null,/; the adoption was undone\.$/],
-    ["stored copy","x.b",/; the stored copy (could not be put back|is gone)[^;]*\.$/],
-    ["former pending action","operation:Actor.gone",/; the former carrier's pending action could not be put back[^;]*, so the GM must check it\.$/],
+    // Its source Region is back, so the copy is not lost: never "recreate".
+    ["stored copy","x.b",/; the stored copy is gone[^;]*, but its source Region is back, so the GM must check it; the character's pending action wasn't restored because the stored copy wasn't put back, so the GM must check them\.$/],
+    ["former pending action","operation:Actor.gone",/; the former carrier's pending action could not be put back[^;]*; the character's pending action wasn't restored because the stored copy wasn't put back, so the GM must check them\.$/],
     ["record dropped","system.carriedObstacle",/; the character's record still names the obstacle \(.+\)/],
     ["record replaced","other id",/; the character's record was not put back \(.+\)/],
     ["mirror dropped","system.personalOperation",/; the character's pending action could not be put back \(.+\)/],
@@ -2497,6 +2500,51 @@ test("a failed adoption says it was undone only when every field its rollback re
     finally{p.update=update;game.settings.set=set;}
     resetGameplay();
   }
+});
+
+test("a failed adoption never erases a record another GM saved during its store rollback",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),theirs={id:"x.b",name:"Crate (GM)"};
+  await saveStore({"x.b":orphan});
+  // The record write is refused unsaved (later writes pass); while the store
+  // is rolled back, another GM saves a record naming the copy.
+  const update=p.update.bind(p),set=game.settings.set;let writes=0,first=true;
+  p.update=async changes=>{if(first){first=false;throw new Error("refused");}return update(changes);};
+  afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2){game.settings.set=set;p.system.carriedObstacle={...theirs};}});
+  // The adoption leaves it alone and says so; settling then clears it, as the
+  // stored copy still names the departed carrier, and says that too.
+  try{await adoptRefused(p,"x.b",/^Error: refused; the character's record changed during the adoption and was not put back, so the GM must check it\. The GM's record of x\.b names another character; this character no longer carries it, so its record was cleared\.$/);}finally{p.update=update;game.settings.set=set;}
+});
+
+test("a failed adoption never overwrites a record another GM saved for a different obstacle during its write",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),theirs={id:"x.c",name:"Barrel"};
+  await saveStore({"x.b":orphan});
+  // Right after the adoption's record write, another GM gives the character
+  // another obstacle, record and stored copy; the adoption then stops.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{const result=await update(changes);if(++calls===1){await saveStore({...carriedStore(),"x.c":{...goneCopy("x.c","Barrel",obstacle.id),carrier:p.uuid}});p.system.carriedObstacle={...theirs};}return result;};
+  try{await adoptRefused(p,"x.b",/^Error: (?!.*undone).*the character's record changed during the adoption and was not put back/);}finally{p.update=update;}
+  assert.deepEqual(p.system.carriedObstacle,theirs);
+});
+
+test("a failed adoption of a copy the record already named verifies that record too",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id),named={id:"x.b",name:"Old crate"};
+  await saveStore({"x.b":orphan});p.system.carriedObstacle={...named};
+  // The adoption renames the record; the source Region returns during that
+  // write, failing it late, and the record's restore is refused.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{if(++calls===1){const result=await update(changes);scene.regions.push(obstacle);return result;}throw new Error("refused");};
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; (?!.*undone).*the character's record still names the obstacle \(refused\)/);}finally{p.update=update;}
+  assert.equal(p.system.carriedObstacle?.name,"x.b");
+});
+
+test("a failed adoption restores a record a hook stripped of its id, and says undone only once it reads back",async()=>{
+  const {p,obstacle}=await removedCrate(),orphan=goneCopy("x.b","x.b",obstacle.id);
+  await saveStore({"x.b":orphan});
+  // A hook strips the id from the record the adoption writes; the source Region returns, failing it late.
+  const update=p.update.bind(p);let calls=0;
+  p.update=async changes=>{if(++calls===1){changes["system.carriedObstacle"]={name:"x.b"};const result=await update(changes);scene.regions.push(obstacle);return result;}return update(changes);};
+  try{await adoptRefused(p,"x.b",/^Error: [^;]*; the adoption was undone\.$/);}finally{p.update=update;}
+  assert.deepEqual(p.system.carriedObstacle??{},{});
 });
 
 test("a failed adoption reports a pending action its rollback could not put back, never calling itself undone",async()=>{
@@ -2868,12 +2916,18 @@ test("every consuming command settles who holds the obstacle from the final stor
   const placedChanged=[missed("put-down","no stored copy, \\d placed Regions?, no source Region"),false,null];
   // The final actor update's change to the Region a command relies on.
   const onUpdate={"Region removed":target=>remove.call(scene,"Region",[target.id]),"placed Region changed into other terrain":target=>{target.source.flags["ballistic-asphalt"].terrain={kind:"debris"};},
-    "placed Region's marker removed":target=>{delete target.source.flags["ballistic-asphalt"].placedFrom;},"placed Region copied once more":target=>{const twin=region("Copy",{kind:"obstacle"});twin.source.flags["ballistic-asphalt"].placedFrom=target.source.flags["ballistic-asphalt"].placedFrom;scene.regions.push(twin);}};
+    "placed Region's marker removed":target=>{delete target.source.flags["ballistic-asphalt"].placedFrom;},"placed Region copied once more":target=>{const twin=region("Copy",{kind:"obstacle"});twin.source.flags["ballistic-asphalt"].placedFrom=target.source.flags["ballistic-asphalt"].placedFrom;},
+    // Another character picks the placed Region up: one copy, held elsewhere.
+    "placed Region picked up by another character":async target=>{await saveStore({...carriedStore(),"x.twin":{id:"x.twin",name:"Crate",carrier:"Actor.other",from:{scene:scene.id,region:target.id}}});await remove.call(scene,"Region",[target.id]);}};
   // [message, whether the record names the copy, its carrier].
   const cases={
     "nothing changes":{"pick-up":[/^Carrier copy: picked up Crate\./,true,"actor"],"put-down":[/^Carrier: put down Crate/,false,null],"cancel":[/^Carrier copy: interrupted pick-up of Crate cancelled/,false,null],"reconcile":[/^Crate: the interrupted put-down was finished/,false,null]},
     "Region removed":{"put-down":[missed("put-down","no stored copy, no placed Region, no source Region"," and recreate it if it should still exist"),false,null],"cancel":putBack("cancellation","the obstacle Region is no longer on its scene"),"reconcile":putBack("correction","the placed Region changed or was removed")},
-    "placed Region changed into other terrain":{"put-down":placedChanged},"placed Region's marker removed":{"put-down":placedChanged},"placed Region copied once more":{"put-down":placedChanged},
+    "placed Region changed into other terrain":{"put-down":placedChanged},"placed Region's marker removed":{"put-down":placedChanged},
+    "placed Region copied once more":{"put-down":[missed("put-down","no stored copy, 2 placed Regions, no source Region"," and keep only one of its 2 copies, as none was removed"),false,null]},
+    // Named where it went, never called lost.
+    "placed Region picked up by another character":{"put-down":[/^Error: The put-down did not finish as intended: no stored copy, a copy picked up meanwhile \(x\.twin\) names another character, no placed Region, no source Region, and this character's record doesn't name it; the GM must check Crate\.$/,false,null]},
+    "a placement of it appearing during the source's deletion":{"pick-up":[/^Error: The pick-up did not finish as intended: its stored copy names this character, 1 placed Region, no source Region, and this character's record names it; the GM must check Crate and keep only one of its 2 copies, as none was removed\.$/,true,"actor"]},
     "source restored and its copy removed during the takeover's cleanup":{"pick-up":[missed("pick-up","no stored copy, no placed Region, its source Region","\\. The GM's record of Crate was removed meanwhile, and its Region is still on its scene; this character no longer carries it, so its record was cleared"),false,null]},
     "reservation restored during the takeover's deletion":{"pick-up":[missed("pick-up","its stored copy names another character, no placed Region, no source Region","\\. The GM's record of Crate names another character; this character no longer carries it, so its record was cleared"),false,"departed"]},
   };
@@ -2883,6 +2937,7 @@ test("every consuming command settles who holds the obstacle from the final stor
     const context=await runs[command](),initial=structuredClone(carriedStore()[context.id]),label=`${command} / ${change}`,update=context.actor.update.bind(context.actor);let made=change==="nothing changes";
     if(onUpdate[change])context.actor.update=async changes=>{const result=await update(changes);const target=context.region();if(!made&&target&&!carriedStore()[context.id]){made=true;await onUpdate[change](target);}return result;};
     else if(change.startsWith("source restored"))afterStore(set,async(scope,key,value)=>{if(!made&&key==="carriedObstacles"&&context.cleanup(value)){made=true;game.settings.set=set;scene.regions.push(context.source);const store=carriedStore();delete store[context.id];await saveStore(store);}});
+    else if(change.startsWith("a placement"))scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);if(!made){made=true;const copy=region("Placed",{kind:"obstacle"});copy.source.flags["ballistic-asphalt"].placedFrom=context.id;}return result;};
     else if(change.startsWith("reservation"))scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);if(!made){made=true;await saveStore({...carriedStore(),[context.id]:initial});}return result;};
     let message;try{message=await outcome(context.run());}finally{context.actor.update=update;scene.deleteEmbeddedDocuments=remove;game.settings.set=set;}
     assert.ok(made,`${label}: the change was made`);
@@ -2890,6 +2945,20 @@ test("every consuming command settles who holds the obstacle from the final stor
     assert.equal(context.actor.system.carriedObstacle?.id===context.id,named,label);
     assert.equal(carriedStore()[context.id]?.carrier??null,{actor:context.actor.uuid,departed:initial.carrier}[carrier]??carrier,label);
   }
+});
+
+test("a pick-up saves a copy lost in its cleanup again as the GM last corrected it",async()=>{
+  resetGameplay();
+  const {p,obstacle,copy}=await orphanedReservation(),id=Object.keys(carriedStore())[0],key=`operation:${p.uuid}`;
+  await saveStore({...carriedStore(),[key]:pickUpOp(p,obstacle)});
+  const remove=scene.deleteEmbeddedDocuments,get=game.settings.get;let corrected,reads=0,lost=false;
+  // During the Region's removal the GM corrects the stored copy, keeping its
+  // carrier; after the pick-up has read it, the copy is lost.
+  scene.deleteEmbeddedDocuments=async(...args)=>{const result=await remove.apply(scene,args);scene.deleteEmbeddedDocuments=remove;corrected={...carriedStore()[id],name:"Crate (checked)"};await saveStore({...carriedStore(),[id]:corrected});
+    game.settings.get=(scope,name)=>{if(name==="carriedObstacles"&&++reads===2){game.settings.get=get;lost=true;const store=carriedStore();delete store[id];saveStore(store);}return get(scope,name);};return result;};
+  let message;try{message=await outcome(pickingUp(copy,obstacle));}finally{scene.deleteEmbeddedDocuments=remove;game.settings.get=get;}
+  assert.ok(lost);assert.match(message,/changed while its Region was removed.*was saved again from this pick-up/);
+  assert.deepEqual(carriedStore()[id],corrected);
 });
 
 test("a rollback never puts back an obstacle another character picked up meanwhile",async()=>{
