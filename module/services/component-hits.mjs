@@ -120,9 +120,15 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
 // finish each by hand ({id, name, entry}: entry is its damage and dice): a
 // crew member's from the written armor record, a queued pedestrian's from
 // the hit's own amount.
+// requires: what the record set must hold given which records are there
+// (has(part), or has("guard:") for any guard record), its saved target and
+// whether the hit can meet a wheelguard (eligible). A tire hit's steps come
+// only after its tire record, a tire or guard record only after its target,
+// and a tire record whose target names a guard on a guard-eligible hit only
+// beside that guard's record (an interception or a bypass is recorded before it).
 const HIT_KINDS={
   armor:{parts:part=>part==="armor",damage:"armor",first:"armor",cutoff:"armor",injured:({all,prefix})=>{const record=all?.[`${prefix}armor`];return record?.status==="written"&&Array.isArray(record.marker?.crew)?record.marker.crew.filter(plain).map(member=>({id:member.id,name:game.actors?.get?.(member.id)?.name??member.id,entry:member})):[];}},
-  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire",first:"target",cutoff:"tire",injured:()=>[]},
+  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire",first:"target",cutoff:"tire",injured:()=>[],requires:({has,target,eligible})=>(!has("steps")||has("tire"))&&(!(has("tire")||has("guard:"))||Boolean(target))&&!(has("tire")&&eligible&&target?.guard&&!has("guard:"))},
   light:{parts:part=>part==="light",damage:"light",first:"light",cutoff:"light",injured:()=>[]},
   pedestrian:{parts:()=>false,damage:null,first:null,cutoff:"armor",injured:({hit,actor,actorId})=>hit&&isCount(hit.amount)?[{id:actorId,name:actor.name,entry:{received:hit.amount}}]:[]}
 };
@@ -160,6 +166,15 @@ export async function acknowledgeDeparture(state,noteId) {
   if(left&&left.acknowledged!==true)await recordDeparture(state,actor,key,id,left.text,left.noted,true);
 }
 const partKind=part=>part==="armor"||part==="light"?part:"tire";
+// The hit's whole record set, checked before any write a hit path makes
+// (its target included): its steps, parts and HIT_KINDS requirements.
+export function checkHitRecords(state,actor,key,kind,context={}) {
+  stepsOf(state,actor,key);
+  const prefix=recordId(actor,key,""),parts=hitRecordIds(state,actor,key,kind).map(id=>id.slice(prefix.length));
+  const has=name=>name.endsWith(":")?parts.some(part=>part.startsWith(name)):parts.includes(name);
+  const target=parts.includes("target")?savedTarget(state,actor,key):null;
+  if(!(HIT_KINDS[kind].requires?.({has,target,...context})??true))throw malformedRecord(actor);
+}
 function hitRecordIds(state,actor,key,kind) {
   const prefix=recordId(actor,key,""),all=records(state,actor),ids=Object.keys(all).filter(id=>id.startsWith(prefix));
   if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!DEPARTURE.test(part)&&!HIT_KINDS[kind].parts(part);}))throw malformedRecord(actor);
@@ -184,12 +199,14 @@ async function saveRecord(state,actor,id,value,what,{hold=true}={}) {
   check();
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;},check);}catch(caught){error=caught;}
-  let found;try{found=readProgress()?.[id];}catch{found=undefined;}
-  if(!sameValue(found,expected)) {
+  let found,readable=true;try{found=readProgress()?.[id];}catch{readable=false;}
+  if(!readable||!sameValue(found,expected)) {
     const failed=new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
-    // A record saved changed (by another write) could change what a retry
-    // does with this hit, so the hit is held for the GM, never resumed from it.
-    if(hold&&found!==undefined&&!sameValue(found,before)) {
+    // A record saved changed (by another write), or one that was there before
+    // this save and is gone after it, could change what a retry does with this
+    // hit (a lost record would let it apply again), so the hit is held for the
+    // GM, never resumed from it (an unreadable store shows neither).
+    if(hold&&readable&&!sameValue(found,before)) {
       const {held}=await holdHit(state,actor,key,`${actor.name}: the progress of hit ${key} was saved changed by another write, so a retry cannot rely on it; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
       if(held){failed.message+=" The hit is held for the GM.";failed.held=true;}
     }
@@ -272,6 +289,14 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     } else error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}) nor the hit held (${holdError.message}); the retry stops for the GM if that change is found saved.`;
   }
 }
+// A hit write another edit landed during (verified-write.mjs) is held: that
+// edit may have been written over, so neither the write nor a retry is relied on.
+export async function holdWriteConflict(state,actor,key,error) {
+  try {
+    const {held}=await holdHit(state,actor,key,`${error.message}; check that edit and undo any part of hit ${key} already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
+    if(held){error.message+=". The hit is held for the GM.";error.held=true;}
+  } catch {}
+}
 // A hit held by a conflict record waits on its GM note; once the GM has
 // undone any part applied and acknowledged it, the hit's records are cleared
 // and it applies in full.
@@ -298,14 +323,16 @@ export async function holdConflictedHit(state,actor,key) {
     throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
   }
   const prefix=`${actor.uuid}|${key}|`;
-  // The records go first, and the acknowledgment is consumed only once they
-  // read back gone (a clearance cancelled without an error keeps it); one left
-  // by a failed save names this hold's own note, so it never releases a later one.
+  // The records go first (every hit keeps its progress there, never in a flag
+  // marker), and the acknowledgment is consumed only once they read back gone
+  // (a clearance cancelled without an error keeps it); one left by a failed
+  // save names this hold's own note, so it never releases a later one.
   let error=null;
-  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;});}catch(caught){error=caught;}
+  const check=()=>assertResolver(state,actor,key);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;},check);}catch(caught){error=caught;}
   const cleared=()=>{try{return !Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix));}catch{return false;}};
   if(!error&&cleared()){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
-  if(Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  if(!cleared()||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
 export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);
