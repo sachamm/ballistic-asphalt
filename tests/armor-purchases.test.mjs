@@ -98,7 +98,7 @@ test("a cancelled or failed purchase write charges nothing and a retry charges o
 
 test("a cancelled installation write keeps the paid stock unchanged for a retry",async()=>{
   const {p,a,payload}=await builtCar();
-  interceptUpdates(a,"apply","cancel");
+  interceptUpdates(a,"apply","apply","cancel");
   const report=await command("purchaseArmor",a,payload);
   assert.match(report,/Installation was not completed: The armor installation was not saved/);
   assert.equal(fundsBalance(a.system.service),412);assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
@@ -146,7 +146,7 @@ test("stock that no longer fits is refused before the roll and keeps its points"
 
 test("a failed performance refresh after a saved installation is not reported as an uncompleted installation",async()=>{
   const {a,payload}=await builtCar();
-  interceptUpdates(a,"apply","apply","throw");
+  interceptUpdates(a,"apply","apply","apply","throw");
   const report=await command("purchaseArmor",a,payload);
   assert.match(report,/Installed 3 plastic armor points/);assert.match(report,/Refreshing speed and handling failed/);assert.doesNotMatch(report,/not completed/);
   assert.equal(a.system.armor.front.max,23);assert.equal(a.system.service.armorStock[0].remainingPoints,2);
@@ -163,7 +163,7 @@ test("a hook that strips installation fields reports uncertain state instead of 
   for(const strip of [["system.armor.front.max","system.armor.front.value"],["system.service.minutes"],["system.service.armorStock"]]) {
     resetGameplay();
     const {a,payload}=await builtCar();
-    interceptUpdates(a,"apply",{strip});
+    interceptUpdates(a,"apply","apply",{strip});
     const report=await command("purchaseArmor",a,payload);
     assert.match(report,/Installation state is uncertain: The armor installation was only partly saved/);assert.doesNotMatch(report,/stays in stock/);
   }
@@ -215,7 +215,7 @@ test("a wrapper that edits the submitted update in place cannot hide an uncharge
 
 test("a wrapper that edits the submitted installation update in place is reported as uncertain",async()=>{
   const {a,payload}=await builtCar();
-  interceptUpdates(a,"apply",{mutate:update=>{delete update["system.armor.front.max"];delete update["system.armor.front.value"];return update;}});
+  interceptUpdates(a,"apply","apply",{mutate:update=>{delete update["system.armor.front.max"];delete update["system.armor.front.value"];return update;}});
   const report=await command("purchaseArmor",a,payload);
   assert.match(report,/Installation state is uncertain/);assert.doesNotMatch(report,/stays in stock/);
 });
@@ -394,7 +394,7 @@ test("stock whose payment or installation a hook stripped can't be installed aga
   assert.equal(unpaid.a.system.armor.front.max,20);
   resetGameplay();
   const {p,a,payload}=await builtCar();
-  interceptUpdates(a,"apply",{strip:["system.service.armorStock"]});
+  interceptUpdates(a,"apply","apply",{strip:["system.service.armorStock"]});
   assert.match(await command("purchaseArmor",a,payload),/Installation state is uncertain/);
   await assert.rejects(command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"}),/does not match its installation log/);
   assert.equal(a.system.armor.front.max,23,"no armor beyond the installed batch");
@@ -412,4 +412,50 @@ test("a purchased part installed before a later step failed is reported installe
   interceptUpdates(second.a,{mutate:update=>Object.fromEntries(Object.entries(update).filter(([key])=>!key.startsWith("system.service.ledger.")))});
   await assert.rejects(command("purchaseWeapon",second.a,{...weapon,person:second.p.id}),/only partly saved/);
   await assert.rejects(command("service",second.a,{operation:"installPart",target:`stock:${second.a.system.service.salvaged[0].inventoryId}`,person:second.p.id,tools:"basic"}),/no matching payment in the funds ledger/);
+});
+
+test("a purchased part moved to another vehicle keeps its payment proof and installs there",async()=>{
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p),BaseRoll=globalThis.Roll;game.actors.push(b);await command("build",b);
+  globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+  await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"}).catch(error=>error.message);
+  globalThis.Roll=BaseRoll;
+  const id=a.system.service.salvaged[0].inventoryId;
+  await command("service",a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:b.uuid});
+  await command("service",b,{operation:"installPart",target:`stock:${id}`,person:p.id,tools:"basic"});
+  assert.equal(b.items.filter(item=>item.type==="weapon").length,1);assert.equal(b.system.service.salvaged.length,0);
+});
+
+test("a cancelled item creation installs nothing and keeps the paid part for one later installation",async()=>{
+  const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+  a.createEmbeddedDocuments=async()=>{a.createEmbeddedDocuments=create;return [];};
+  assert.match(await command("purchaseWeapon",a,{preset:"gun",mount:"front",person:p.id,tools:"basic"}),/installed item was not created/);
+  assert.equal(a.system.service.salvaged.length,1);assert.equal(a.items.filter(item=>item.type==="weapon").length,0);
+  await command("service",a,{operation:"installPart",target:`stock:${a.system.service.salvaged[0].inventoryId}`,person:p.id,tools:"basic"});
+  assert.equal(a.items.filter(item=>item.type==="weapon").length,1);assert.equal(fundsBalance(a.system.service),3400,"charged once");
+});
+
+test("paid stock that repeats a payment or changes its size is refused",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,payload);
+  const [entry]=a.system.service.armorStock;
+  a.system.service.armorStock=[entry,{...entry,stockId:"copy"}];
+  await assert.rejects(command("installArmor",a,{stock:entry.stockId,person:p.id,tools:"basic"}),/name the same payment/);
+  a.system.service.armorStock=[{...entry,totalPoints:8,remainingPoints:8}];
+  await assert.rejects(command("installArmor",a,{stock:entry.stockId,person:p.id,tools:"basic"}),/payment/);
+  assert.equal(a.system.armor.front.max,20);
+});
+
+test("an installation whose stock and log a hook both stripped can't be repeated",async()=>{
+  const {p,a,payload}=await builtCar();
+  interceptUpdates(a,"apply","apply",{strip:["system.service.armorStock","system.service.log"]});
+  await command("purchaseArmor",a,payload).catch(error=>error.message);
+  await assert.rejects(command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"}),/installing mark/);
+  assert.ok(a.system.armor.front.max<=23,"no armor beyond the installed batch");
+});
+
+test("a first build whose existing power unit update is cancelled leaves the vehicle uninitialized",async()=>{
+  const {a}=await builtCar(),plant=a.items.find(item=>item.system.kind==="plant");
+  a.system.initialized=false;plant.system.durability.max=1;plant.update=async()=>undefined;
+  await assert.rejects(command("build",a),/power unit's durability was not saved.*left uninitialized/);
+  assert.equal(a.system.initialized,false);
 });

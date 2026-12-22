@@ -1312,7 +1312,7 @@ async function buildVehicle(actor,state) {
   if (plant) {
     const durability={max:stats.plantDP,value:Math.min(plant.system.durability.value,stats.plantDP)};
     try{await plant.update({"system.durability.max":durability.max,"system.durability.value":durability.value});}catch(error){failure=error;}
-    if(plant.system.durability.max!==durability.max||plant.system.durability.value!==durability.value)throw failure??new Error("The power unit's durability was not saved (its update was cancelled); build again.");
+    if(plant.system.durability.max!==durability.max||plant.system.durability.value!==durability.value)throw await leaveUninitialized(failure??new Error("The power unit's durability was not saved (its update was cancelled)"));
   } else {
     if(!fresh)plantData.system.durability.value=0;
     // A power unit saved despite an error completes the build.

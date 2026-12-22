@@ -84,7 +84,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
+  // The item must exist before the stock is released: a creation a hook cancels (no error) installs nothing.
+  const count=actor.items.contents.length;
   for(const effect of itemEffects)await effect();
+  if(itemEffects.length&&actor.items.contents.length<=count)throw new Error(`${stock.name}: the installed item was not created (its creation was cancelled); nothing was installed, and the part stays in the parts inventory.`);
   await applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label:stock?.name??tire.label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects});
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
   return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
@@ -103,6 +106,9 @@ export async function transferInventory(actor,payload,user) {
   const target=withoutFunds(foundry.utils.deepClone(destination.system.service??{minutes:0,log:[],salvaged:[]}));
   target.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
   const [part]=source.salvaged.splice(index,1);
+  // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
+  if(part.txId!==undefined&&actor.system.service?.ledger?.[part.txId]?.delta!==-part.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
+  delete part.txId;
   let key=part.inventoryId;
   for(let suffix=0;target.salvaged.some(entry=>entry.inventoryId===key);suffix++)key=`${foundry.utils.randomID()}-${target.log.length}-${suffix}`;
   part.inventoryId=key;

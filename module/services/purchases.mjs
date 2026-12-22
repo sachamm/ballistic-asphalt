@@ -116,7 +116,7 @@ export function originalArmorPlan(actor) {
   return actor.system.originalArmor?.recorded?foundry.utils.deepClone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:true});
 }
 
-const armorStock=actor=>foundry.utils.deepClone(actor.system.service?.armorStock??[]);
+const armorStock=actor=>foundry.utils.deepClone(actor.system.service?.armorStock??[]),validatedStockRaw=armorStock;
 const serviceLog=actor=>foundry.utils.deepClone(actor.system.service?.log??[]);
 
 // Stock bought before the body or armor material changed cannot be fitted.
@@ -131,22 +131,28 @@ function assertStockFits(design,stock) {
   if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
 }
 
+// A batch's ledger label names its facing, layer and points.
+const armorLabel=({facing,layer,totalPoints})=>`${facing} ${layer} armor (${totalPoints} points)`;
 // Every pending entry must still fit, because it counts toward the design's
 // weight and toward the original armor still vacant.
 function validatedStock(actor) {
-  const stock=armorStock(actor),ids=new Set();
+  const stock=armorStock(actor),ids=new Set(),receipts=new Set();
   for(const entry of stock) {
     // Each entry is selected by its id, which must be present and unique.
     if(typeof entry?.stockId!=="string"||!entry.stockId||ids.has(entry.stockId))throw new Error("Paid armor stock has a missing or repeated stock id; resolve it before buying or installing armor.");
     ids.add(entry.stockId);
+    // One payment pays for one batch.
+    if(receipts.has(entry.txId))throw new Error("Two paid armor stock entries name the same payment; resolve them before buying or installing armor.");
+    receipts.add(entry.txId);
   }
   for(const entry of stock) {
     assertStockFits(actor.system.design,entry);
     // Usable only as its records show: paid in the funds ledger, with the points its logged installations left.
     const paid=actor.system.service?.ledger?.[entry.txId];
-    if(typeof entry.txId!=="string"||paid?.kind!=="purchase"||paid.delta!==-entry.purchaseCost)throw new Error("Paid armor stock has no matching payment in the funds ledger; resolve it before buying or installing armor.");
+    if(typeof entry.txId!=="string"||paid?.kind!=="purchase"||paid.delta!==-entry.purchaseCost||paid.label!==armorLabel(entry))throw new Error("Paid armor stock has no matching payment in the funds ledger; resolve it before buying or installing armor.");
     const installed=(actor.system.service?.log??[]).filter(item=>item?.operation==="installArmor"&&item.stockId===entry.stockId&&item.success).reduce((sum,item)=>sum+item.appliedPoints,0);
     if(entry.remainingPoints!==entry.totalPoints-installed)throw new Error("Paid armor stock does not match its installation log; resolve it before buying or installing armor.");
+    if(entry.installing)throw new Error("An installation of this paid armor may be partly saved; check the armor and service log, then clear the stock entry's installing mark before buying or installing armor.");
   }
   return stock;
 }
@@ -250,7 +256,7 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   try{warning=await confirmedUpdate(actor,{"system.service.armorStock":stock,"system.service.log":log,...(recorded?{}:{"system.originalArmor":original})},{
     unsaved:"The armor purchase was not saved, so nothing was charged.",
     partial:"The armor purchase was only partly saved."
-  },{txId,delta:-quote.total,kind:"purchase",label:`${facing} ${layer} armor`,insufficient});}
+  },{txId,delta:-quote.total,kind:"purchase",label:armorLabel(purchased),insufficient});}
   catch(error){
     const note=await distrustOriginalArmor(actor,original);
     if(note)error.message+=note;
@@ -295,6 +301,10 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const log=serviceLog(actor);
   log.push({operation:"installArmor",stockId:entry.stockId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
   const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
+  // A successful attempt marks the entry installing first; only the write that lands the stock clears the mark,
+  // so armor saved without its stock and log leaves the entry refused until reconciled.
+  const marked=result.success?stock.map((item,at)=>at===index?{...item,installing:true}:item):null;
+  if(marked)await confirmedUpdate(actor,{"system.service.armorStock":marked},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});
   if(result.success) {
     const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
     if(result.remainingStock)stock[index]=result.remainingStock;else stock.splice(index,1);
@@ -302,10 +312,16 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     update[`system.armor.${entry.facing}.${maxField}`]=facing[maxField]+result.appliedPoints;
     update[`system.armor.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
   }
-  const warning=await confirmedUpdate(actor,update,{
+  let warning;
+  try{warning=await confirmedUpdate(actor,update,{
     unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",
     partial:"The armor installation was only partly saved."
-  });
+  });}
+  catch(error){
+    // Nothing saved: the mark is cleared again for a retry.
+    if(marked&&!(error instanceof PartialArmorWrite))await confirmedUpdate(actor,{"system.service.armorStock":validatedStockRaw(actor).map(({installing,...item})=>item)},{unsaved:"",partial:""}).catch(()=>{error.message+=" Its installing mark could not be cleared; clear it before installing again.";});
+    throw error;
+  }
   const shop=portableShopReport(portableShop);
   if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); ${result.minutes} service minutes${shop}.${warning} ${stockStatus(actor,entry.stockId,entry)}`;
   const left=result.remainingStock?`; ${result.remainingStock.remainingPoints} paid points remain in stock`:"";
