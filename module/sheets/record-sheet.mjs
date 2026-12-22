@@ -64,6 +64,8 @@ import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weapo
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
+// Whether an obstacle choice offers any obstacle (beyond its empty option).
+const offersObstacle=select=>[...(select?.options??[])].some(option=>option.value);
 
 const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram face is built.";
 // Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
@@ -393,16 +395,21 @@ function recordSheet(Base) {
       if(this._actionControlsWritable()){
         const values=new Map(this._controlValues??[]);
         for(const input of this.element.querySelectorAll("[data-input]"))if(!input.matches(":disabled"))values.set(input.dataset.input,input.type==="checkbox"?input.checked:input.value);
-        // An obstacle choice is kept only while the player chose one (the empty
-        // option included, `_obstacleCleared`), or while a choice no longer
-        // offered stays cleared: an empty or hidden choice otherwise (none in
-        // reach, or carrying) must not override the next default.
+        // An obstacle choice records the player's intent, not the rendered
+        // default: it is remembered only once chosen by hand (`_obstacleChosen`,
+        // the empty option included, or cleared because that choice is no
+        // longer offered), and forgotten when no obstacle is offered.
         const choice=this.element.querySelector?.('[data-input="obstacleRegion"]');
-        if(choice?choice.dataset?.clearMissing!==undefined&&!choice.value&&!this._obstacleLost&&!this._obstacleCleared:this.document?.type==="driver"){values.delete("obstacleRegion");if(!choice)this._obstacleLost=this._obstacleCleared=false;}
-        this._controlValues=values;if(values.get("obstacleRegion"))this._obstacleLost=false;
+        if(choice?choice.dataset?.clearMissing!==undefined:this.document?.type==="driver"){
+          if(!offersObstacle(choice))this._forgetObstacleChoice(values);
+          else if(this._obstacleChosen)values.set("obstacleRegion",choice.value);
+          else values.delete("obstacleRegion");
+        }
+        this._controlValues=values;
       }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
     }
+    _forgetObstacleChoice(values=this._controlValues) {values?.delete("obstacleRegion");this._obstacleChosen=this._obstacleLost=false;}
     _actionControlsWritable() {
       if(!this.isEditable||this._rulesSupported===false||this.document?.testUserPermission?.(game.user,"OWNER")===false)return false;
       try{validateRulesContext(this.document?.system?.rules);return true;}catch{return false;}
@@ -414,12 +421,16 @@ function recordSheet(Base) {
         // This choice is an action draft, not saved Actor state. Its seeded
         // cached option must never become the unavailable view's true default.
         if(!rendered.has(input))rendered.set(input,input.dataset.input==="personalInjuryKind"?PERSONAL_INJURY_DEFAULT:input.type==="checkbox"?input.checked:input.value);
-        const available=writable&&!input.matches(":disabled"),value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
+        const available=writable&&!input.matches(":disabled");
+        // With no obstacle offered there is nothing to keep or call lost.
+        if(available&&input.dataset.input==="obstacleRegion"&&input.dataset.clearMissing!==undefined&&!offersObstacle(input)){this._forgetObstacleChoice();continue;}
+        const value=available?this._controlValues?.get(input.dataset.input):rendered.get(input);
         // A chosen spare or obstacle that is no longer offered clears the
         // choice rather than silently becoming another one.
         if(available&&(input.dataset.reloadSpare||input.dataset.clearMissing!==undefined)&&value!==undefined&&![...input.options].some(option=>option.value===value)){
           input.value="";this._controlValues.set(input.dataset.input,"");
-          // A pick-up then says its obstacle is gone, until the player chooses again.
+          // A pick-up then says the obstacle the player chose is gone, until
+          // they choose again; only a hand-made choice is ever remembered.
           if(input.dataset.input==="obstacleRegion")this._obstacleLost=true;
           continue;
         }
@@ -437,9 +448,9 @@ function recordSheet(Base) {
     }
     _bindActionControlDrafts(options) {
       for(const input of this.element.querySelectorAll("[data-input]")){
-        // Choosing an obstacle by hand ends the "no longer offered" notice;
-        // choosing the empty option by hand is kept as the player's choice.
-        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleCleared=!input.value;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
+        // Choosing an obstacle by hand, the empty option included, is the
+        // player's choice and ends the "no longer offered" notice.
+        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleChosen=true;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
         input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
       }
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}

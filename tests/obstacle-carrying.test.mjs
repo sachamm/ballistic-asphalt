@@ -8,7 +8,7 @@ import {weaponUseRefusal,WEAPON_ACTIONS} from "../module/rules/weapon-use.mjs";
 import {pedestrianSpeed} from "../module/rules/pedestrians.mjs";
 import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
-import {obstacleCarryContext,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
+import {obstacleCarryContext,withPendingObstacle,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices,execute,registerGameplay,encounter,phaseKey} from "../module/services/gameplay.mjs";
 import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
@@ -1844,6 +1844,18 @@ test("a Region change refreshes the sheets of characters on its scene and of its
   // And when an edit removes its marker, whose earlier value the hook no longer has.
   delete marked.source.flags["ballistic-asphalt"].placedFrom;
   assert.deepEqual(fire("updateRegion",marked,{flags:{"ballistic-asphalt":{"-=placedFrom":null}}},{}),["Elsewhere"]);
+  // With the copy still stored (an interrupted put-down not yet recording this
+  // Region), removing or replacing the marker refreshes its carrier's sheet on
+  // another scene, though the earlier marker is no longer known.
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{x:{id:"x",carrier:q.uuid}});
+  assert.deepEqual(fire("updateRegion",marked,{flags:{"ballistic-asphalt":{"-=placedFrom":null}}},{}),["Elsewhere"]);
+  assert.deepEqual(fire("updateRegion",marked,{flags:{"-=ballistic-asphalt":null}},{}),["Elsewhere"]);
+  marked.source.flags["ballistic-asphalt"].placedFrom="y";
+  assert.deepEqual(fire("updateRegion",marked,{flags:{"ballistic-asphalt":{placedFrom:"y"}}},{}),["Elsewhere"]);
+  // An unrelated flag edit doesn't touch the marker, so it refreshes no carrier elsewhere.
+  marked.source.flags["ballistic-asphalt"].placedFrom="x";q.system.carriedObstacle={};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{z:{id:"z",carrier:q.uuid}});
+  assert.deepEqual(fire("updateRegion",marked,{flags:{"ballistic-asphalt":{terrain:{dm:2}}}},{}),[]);
 });
 
 test("a counter's movement or selection refreshes only its character's sheet, so another sheet keeps its selection and drafts",()=>{
@@ -3197,4 +3209,15 @@ test("a counter off the encounter's scene shows obstacle handling unavailable, a
   // Pick-up too, for a character carrying nothing.
   resetGameplay();const {p:q}=walker();
   assert.equal(obstacleCarryContext({sheetId:"s",person:q,state:{...state,participants:[q.uuid]},choices:[],offScene:true}).obstacleCarry.pickUpUnavailable,OFF_ENCOUNTER_SCENE);
+});
+
+test("the sheet projects the GM's pending obstacle operation over a mirror missing it, from another encounter, or without its kind",()=>{
+  const state={active:true,id:"e"},person=personalOperation=>({uuid:"Actor.p",system:{onFoot:true,personalOperation}});
+  for(const mirror of [{},{encounter:"old",kind:"obstacleCarry"},{encounter:"e"},{encounter:"e",kind:""},{encounter:"e",kind:"equipment"}])
+    assert.deepEqual(withPendingObstacle(person(mirror),{pending:"e",state}).system.personalOperation,{kind:"obstacleCarry",encounter:"e"},JSON.stringify(mirror));
+  // A matching mirror, no GM record, or no running encounter leaves the character as it is.
+  const kept=person({kind:"obstacleCarry",encounter:"e",at:4});
+  assert.equal(withPendingObstacle(kept,{pending:"e",state}),kept);
+  assert.equal(withPendingObstacle(person({}),{pending:"",state}).system.personalOperation.kind,undefined);
+  assert.equal(withPendingObstacle(person({}),{pending:"e",state:{active:false,id:"e"}}).system.personalOperation.kind,undefined);
 });

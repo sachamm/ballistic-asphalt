@@ -349,6 +349,10 @@ export function registerGameplay() {
     const records=store.filter(entry=>entry?.id&&(entry.from?.region===region?.id&&entry.from.scene===region.parent?.id||entry.id===marker||entry.placing?.id===region?.id&&entry.placing.scene===region.parent?.id));
     // A flag edit includes removing the whole namespace ("-=" key).
     const flagged=Object.keys(changes?.flags??{}).some(key=>key===ID||key===`-=${ID}`);
+    // Such an edit may remove or replace the marker: the copy it named, still
+    // stored, is then no longer known, so every stored copy is refreshed.
+    const ours=changes?.flags?.[ID],unmarked=flagged&&(ours===undefined||ours===null||typeof ours!=="object"||"placedFrom" in ours||"-=placedFrom" in ours);
+    if(unmarked)for(const entry of store)if(entry?.id&&!records.includes(entry))records.push(entry);
     // A character whose record still names a consumed copy finds its recovery
     // through this placed Region, on whichever scene it is. A flag edit may
     // have removed or replaced an earlier marker, which is no longer known:

@@ -33,10 +33,15 @@ export function labelled(items) {
 // enabled:
 // the service checks everything again when one is sent.
 // `offScene`: the counter is off the encounter's scene (offEncounterScene).
+// The GM's record of a pending obstacle operation for the running encounter
+// counts, whatever the character's own mirror says (missing, another
+// encounter's, or without its kind), as the service decides on it.
+export function withPendingObstacle(document,{pending="",state}={}) {
+  const mirror=document.system.personalOperation;
+  return pending&&state?.active&&pending===state.id&&!(mirror?.kind==="obstacleCarry"&&mirror.encounter===pending)?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
+}
 export function obstacleCarryContext({sheetId,person:document,state,choices,entry=null,placed=false,resume=null,corrections=[],pending="",gm=false,sceneId,offScene=false}) {
-  // The GM's record of a pending obstacle operation counts, whatever the
-  // character's own mirror says.
-  const person=pending&&state?.active&&pending===state.id&&document.system.personalOperation?.encounter!==pending?{...document,uuid:document.uuid,system:{...document.system,personalOperation:{kind:"obstacleCarry",encounter:pending}}}:document;
+  const person=withPendingObstacle(document,{pending,state});
   // GM corrections by stored entry id: cancel an interrupted pick-up (the
   // obstacle stays in place) or take over an orphaned carried obstacle.
   const fixes=labelled(gm?corrections:[]);

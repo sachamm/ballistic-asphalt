@@ -1356,8 +1356,32 @@ test("an obstacle choice follows the sheet from none in reach to one, and throug
   sheet._rememberControls();mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"","an explicit empty choice is kept");
   sheet._rememberControls();mount(select(["s/r1","s/r2"]));await sheet._onRender({},{});assert.equal(input.value,"","and kept again");
   // Choosing an obstacle by hand ends it: that obstacle is kept instead.
-  input.value="s/r2";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleCleared,false);
+  input.value="s/r2";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleChosen,true);
   sheet._rememberControls();mount(select(["s/r1","s/r2"]));await sheet._onRender({},{});assert.equal(input.value,"s/r2");
+});
+
+test("an obstacle choice is remembered only when the player chose it, so walking past one into open ground keeps the next default",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0]??"",matches:()=>false});return input;};
+  const fresh=()=>{const sheet=new BallisticActorSheet();sheet.document={type:"driver"};let input=null;
+    const step=async options=>{sheet._rememberControls();input=select(options);sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:selector=>selector==='[data-input="obstacleRegion"]'?input:null};await sheet._onRender({},{});return input;};
+    return {sheet,step};};
+  // Untouched default: next to r1, open ground, then next to r2 picks r2, nothing lost.
+  {const {sheet,step}=fresh();await step(["s/r1"]);await step([]);await step([]);const input=await step(["s/r2"]);
+    assert.equal(input.value,"s/r2");assert.notEqual(sheet._obstacleLost,true);
+    const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+    assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"s"}]]);}
+  // Untouched default r1 replaced directly by r2: the new default, not "lost".
+  {const {sheet,step}=fresh();await step(["s/r1"]);const input=await step(["s/r2"]);assert.equal(input.value,"s/r2");assert.notEqual(sheet._obstacleLost,true);}
+  // A hand-chosen r1 that disappears is lost and cleared.
+  {const {sheet,step}=fresh();let input=await step(["s/r1","s/r3"]);input.value="s/r1";input.dispatchEvent(new Event("input"));
+    input=await step(["s/r2"]);assert.equal(input.value,"");assert.equal(sheet._obstacleLost,true);
+    // Nothing in reach then forgets it: the next obstacle is the default again.
+    await step([]);assert.equal(sheet._obstacleLost,false);assert.equal(sheet._controlValues.has("obstacleRegion"),false);
+    input=await step(["s/r4"]);assert.equal(input.value,"s/r4");assert.equal(sheet._obstacleLost,false);}
+  // A hand-chosen empty option stays empty while obstacles stay in reach.
+  {const {sheet,step}=fresh();let input=await step(["s/r1"]);input.value="";input.dispatchEvent(new Event("input"));
+    input=await step(["s/r1","s/r2"]);assert.equal(input.value,"");assert.notEqual(sheet._obstacleLost,true);
+    input=await step(["s/r2"]);assert.equal(input.value,"");}
 });
 
 test("a chosen obstacle isn't carried over to another scene's Region with the same id",async()=>{
