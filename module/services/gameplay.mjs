@@ -1233,7 +1233,9 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
       if(!(now&&occupants(actor,state).some(person=>person.id===id))) {
         const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them ${injuryDetail({received,kit,vest})}; the GM applies or waives it`;
         // Saved at once: the step marks go to the GM-only store, not the encounter.
-        if(key){await recordDeparture(state,actor,key,id);await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);}
+        // The record first, then its note, then the record marked noted: a
+        // note that never saved is recreated when the hit settles.
+        if(key){await recordDeparture(state,actor,key,id,text,false);await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);await recordDeparture(state,actor,key,id,text,true);}
         return text;
       }
       // An injury applies only against the protection the hit was computed with.

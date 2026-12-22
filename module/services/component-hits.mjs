@@ -108,26 +108,34 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   return {...marker,written,migrated:raw.migrated===true};
 }
 
-// The record parts each kind of keyed hit (armor or turret; tire; light)
-// may carry, beside its steps and any conflict hold, and the damage record
-// whose write every follow-up step comes after: steps beside that record
-// unwritten, or without it, are malformed. One table for every record read
-// (recordMarker) and the legacy-hold check (holdLegacyHit).
+// The record parts each kind of keyed hit (armor or turret; tire; light; a
+// queued pedestrian's injury) may carry, beside its steps and any conflict
+// hold; the damage record whose write every follow-up step comes after
+// (steps beside that record unwritten, or without it, are malformed); the
+// first record it saves, which alone releases a legacy hold; and the upgrade
+// cutoff it is held by. A pedestrian hit keeps no damage record: its one step
+// is its injury. One table for every record read (recordMarker) and the
+// legacy-hold check (holdLegacyHit).
 const HIT_KINDS={
-  armor:{parts:part=>part==="armor",damage:"armor"},
-  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire"},
-  light:{parts:part=>part==="light",damage:"light"}
+  armor:{parts:part=>part==="armor",damage:"armor",first:"armor",cutoff:"armor"},
+  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire",first:"target",cutoff:"tire"},
+  light:{parts:part=>part==="light",damage:"light",first:"light",cutoff:"light"},
+  pedestrian:{parts:()=>false,damage:null,first:null,cutoff:"armor"}
 };
+// A queued hit's kind (HIT_KINDS); target is its actor, when known.
+export const hitKind=(hit,target=null)=>target?.type==="driver"?"pedestrian":hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor";
 // A crew member found no longer aboard when their injury step ran
 // (injureCrew): recorded with the hit, apart from the GM's note, so settling
 // never reads it as an interrupted injury, even once the note is acknowledged.
 const DEPARTURE=/^aboard:[A-Za-z0-9]+$/;
-export const recordDeparture=(state,actor,key,id)=>saveRecord(state,actor,recordId(actor,key,`aboard:${id}`),{actor:actor.uuid,key,part:`aboard:${id}`,status:"written",marker:{key,person:id}},"crew departure");
+// It keeps the GM's note text and whether that note was saved (noted), so
+// settling recreates a note whose save failed instead of losing the injury.
+export const recordDeparture=(state,actor,key,id,text,noted)=>saveRecord(state,actor,recordId(actor,key,`aboard:${id}`),{actor:actor.uuid,key,part:`aboard:${id}`,status:"written",marker:{key,person:id,text,noted}},"crew departure");
 const partKind=part=>part==="armor"||part==="light"?part:"tire";
 function hitRecordIds(state,actor,key,kind) {
   const prefix=recordId(actor,key,""),all=records(state,actor),ids=Object.keys(all).filter(id=>id.startsWith(prefix));
   if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!DEPARTURE.test(part)&&!HIT_KINDS[kind].parts(part);}))throw malformedRecord(actor);
-  if(ids.includes(prefix+"steps")&&all[prefix+HIT_KINDS[kind].damage]?.status!=="written")throw malformedRecord(actor);
+  if(HIT_KINDS[kind].damage&&ids.includes(prefix+"steps")&&all[prefix+HIT_KINDS[kind].damage]?.status!=="written")throw malformedRecord(actor);
   return ids;
 }
 // The one check before every progress write and every effect that follows
@@ -315,15 +323,15 @@ function legacyHit(state,key,part) {
 // (or the GM discards it).
 // A legacy head of any kind, acknowledged or not: one whose target is gone
 // waits for the GM to discard it, never settling unapplied.
-export const legacyHeld=(state,key,hit)=>legacyHit(state,key,hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor");
+export const legacyHeld=(state,key,hit)=>legacyHit(state,key,HIT_KINDS[hitKind(hit)].cutoff);
 export async function holdLegacyHit(state,actor,key,hit) {
   // Only this version's own first record for the hit (a record object for an
   // armor hit's armor part, a tire hit's target or a light hit's light,
   // saved before any other) releases the hold; its contents are checked when
   // the hit resumes.
-  const kind=hit?.tire!==undefined?"tire":hit?.searchlight?"light":"armor",part=kind==="tire"?"target":kind;
-  if(!legacyHit(state,key,kind))return;
-  const ids=hitRecordIds(state,actor,key,kind),first=records(state,actor)[recordId(actor,key,part)];
+  const kind=hitKind(hit,actor),part=HIT_KINDS[kind].first;
+  if(!legacyHit(state,key,HIT_KINDS[kind].cutoff))return;
+  const ids=hitRecordIds(state,actor,key,kind),first=part&&records(state,actor)[recordId(actor,key,part)];
   if(ids.length&&plain(first)&&first.part===part)return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
@@ -406,6 +414,8 @@ export function settleHitProgress(state,actor,key,hit=null) {
   // injury was never applied, so no interrupted note contradicts it, even
   // after the GM acknowledged the departure note.
   const departed=step=>step.startsWith("injury:")&&(all?.[`${prefix}aboard:${step.slice(7)}`]?.status==="written"||(Array.isArray(state.reconcile)?state.reconcile:[]).some(note=>note?.id===`${prefix}aboard:${step.slice(7)}`));
+  // A departure whose note was never saved gets it now, from its record.
+  for(const [id,raw] of Object.entries(all??{}))if(id.startsWith(`${prefix}aboard:`)&&raw?.status==="written"&&raw.marker?.noted!==true&&isText(raw.marker?.text))noteForGM(state,id,raw.marker.text);
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)).filter(step=>!departed(step)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
   // A written hit discarded with recorded injuries never started (its run
   // stopped first) notes each, with its damage and dice, so none is lost.

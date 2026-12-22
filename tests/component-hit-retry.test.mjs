@@ -2819,8 +2819,17 @@ const BOUNDARY_HITS={
   },
   "pedestrian hit":async()=>{const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});}
 };
-for(const [label,start] of Object.entries(BOUNDARY_HITS))for(let refused=1;refused<=24;refused++)test(`a ${label} with save ${refused} refused is never read as malformed on retry`,async()=>{
+// Each uninterrupted hit runs again from an encounter saved before hit
+// records: held as a legacy hit, acknowledged by the GM, then resolved.
+const asLegacy=async()=>{
+  for(const field of ["hitRecords","legacyHitsBefore","legacyTiresBefore","legacyLightsBefore"])delete saved[field];
+  await migrateLegacyHitCutoff();
+  await assert.rejects(command("next"),/was queued before an upgrade and may be partly applied/);
+  await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile.find(note=>note.id.startsWith("legacy:")).id}},gm);
+};
+for(const [label,start] of Object.entries(BOUNDARY_HITS))for(const legacy of label.includes("interrupted")?[false]:[false,true])for(let refused=1;refused<=24;refused++)test(`a ${label}${legacy?" after an acknowledged legacy hold":""} with save ${refused} refused is never read as malformed on retry`,async()=>{
   await start();
+  if(legacy)await asLegacy();
   let count=0;const restore=hookSaves(async(value,write)=>{if(++count===refused)throw new Error("save refused");return write(value);});
   const errors=[];
   try{await command("next");}catch(error){errors.push(error.message);}
@@ -3121,4 +3130,30 @@ test("a weapon another write damages to this hit's result before the first item 
   afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="written"),()=>{weapon.system.durability.value=1;});
   for(let retry=0;retry<3;retry++)await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written|is held for the GM|already shows this hit's damage/);
   assert.equal(saved.pending.length,1);assert.ok(!stepsSaved(b).includes("done:items"));
+});
+
+// #173 Codex r5010930849 / r5010930855 on 1869405.
+test("a departure whose note save is refused still leaves the departure note when the hit settles",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,crew=structuredClone(b.system.crew);
+  let armed=true,refuse=true;
+  hookSaves(async(value,write)=>{
+    if(refuse&&(value?.reconcile??[]).some(note=>/\|aboard:/.test(note?.id??""))){refuse=false;throw new Error("note save refused");}
+    const steps=entries(value).flatMap(entry=>entry.steps??[]),result=await write(value);
+    if(armed&&steps.includes(`start:injury:${p.id}`)){armed=false;b.system.crew=[];}
+    return result;
+  });
+  await assert.rejects(command("next"),/note save refused|was not saved/);
+  b.system.crew=crew;await command("next");
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,0);
+  const notes=(saved.reconcile??[]).filter(note=>/Driver/.test(note.text)&&/injur/.test(note.text));
+  assert.equal(notes.length,1,JSON.stringify(saved.reconcile));assert.match(notes[0].text,/was no longer aboard when hit \S+ would have injured them \(\d+ damage/);
+});
+test("a pedestrian hit whose legacy hold is acknowledged and whose injury update then fails retries the injury",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});
+  await asLegacy();
+  const health=p.system.health.value,update=p.update.bind(p);let armed=true;
+  p.update=async changes=>{if(armed&&"system.health.value" in changes){armed=false;throw new Error("socket lost");}return update(changes);};
+  await assert.rejects(command("next"),/socket lost/);assert.equal(p.system.health.value,health);
+  await command("next");
+  assert.ok(p.system.health.value<health,"the injury applies once on retry");assert.equal(saved.pending.length,0);
 });

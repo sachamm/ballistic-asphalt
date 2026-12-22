@@ -2117,7 +2117,11 @@ interception dice (a queued pedestrian's, the hit's damage, even once the
 pedestrian is removed) in its GM note; a person found gone has only the
 departure note, never a second, interrupted-injury note. The departure is also
 recorded with the hit, apart from the note, so this holds after the GM
-acknowledges the note. A protection change
+acknowledges the note. The record keeps the note's text and is marked once the
+note saves; if the note's save failed, settling the hit saves it then, so the
+injury is never lost. A queued pedestrian's hit keeps no damage record (its one
+step is the injury), so its steps need none, also after an acknowledged
+upgrade hold. A protection change
 that stops the hit names every injury not yet done, with its damage and dice,
 and a written hit discarded before some recorded injuries started notes each
 of them, so none is lost. If the hit's step history cannot be read, each
