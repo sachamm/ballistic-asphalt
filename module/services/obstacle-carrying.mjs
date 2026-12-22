@@ -3,7 +3,7 @@
 // sanitised copy in a GM-only setting, records it on the carrier and removes
 // the Region; a put-down recreates it on the carrier's square. Every write is
 // read back, and a failure undoes only what persisted.
-import {carryingObstacle,obstacleHandlingRefusal,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleHandlingRefusal,obstacleSquare,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -15,7 +15,17 @@ export const CARRIED_OBSTACLES="carriedObstacles";
 // Pending #158, during an encounter obstacles are handled only on the scene
 // its phase processing reads, the primary GM's viewed scene.
 export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on (the scene the GM is viewing). Use the character's counter on that scene to handle an obstacle.";
-const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===globalThis.canvas?.scene?.id;
+// That scene, read the same way on every client: the command runs on the
+// primary GM's client, from its canvas; another client reads the scene that
+// GM reports viewing, so a sheet agrees with the command whatever its own
+// user is viewing.
+export const encounterSceneId=()=>{const gm=globalThis.game?.users?.activeGM;return (gm&&gm.id!==globalThis.game?.user?.id?gm.viewedScene:globalThis.canvas?.scene?.id)??null;};
+const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===encounterSceneId();
+// During an encounter, obstacles are handled only through a counter on its
+// scene; the command and the sheet's availability both use this.
+export const offEncounterScene=(token,state)=>Boolean(state?.active)&&!onEncounterScene(token);
+// Shared with the sheet, so it explains the refusal the command gives.
+export const RESUME_ON_OTHER_SCENE="This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.";
 export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
 // Every replacement carries its own copy, so an update hook that edits the
 // request in place can't change what the write is checked against.
@@ -196,7 +206,7 @@ export function carriedStatus(actor,{gm=false}={}) {
 function carriedState(actor,entry,gm) {
   // A pick-up interrupted before its Region was removed: offer to finish it.
   const source=entry?sceneById(entry.from?.scene)?.regions?.get(entry.from?.region):null;
-  if(source)return {entry,resume:{id:source.id,name:source.name||entry.name}};
+  if(source)return {entry,resume:{id:source.id,name:source.name||entry.name,scene:entry.from.scene}};
   if(entry){const placements=entryPlacements(entry,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean));return {entry,placed:placements.length===1&&placementMatches(placements[0],entry)};}
   // The GM can always clear a record with no stored copy behind it.
   return {entry,placed:Boolean(actor.system.carriedObstacle?.id)&&(gm||placedRegions(actor.system.carriedObstacle.id,globalThis.game?.scenes?.contents??[globalThis.canvas?.scene].filter(Boolean)).length>0)};
@@ -244,6 +254,10 @@ const ORPHANED_PICK_UP="Another character's pick-up of this obstacle isn't finis
 
 // Transfer and data-loss refusals shared by the pick-up and the sheet's list.
 const carrierGone=entry=>!globalThis.foundry?.utils?.fromUuidSync?.(entry.carrier);
+// A stored obstacle copy (not an operation record) whose carrier is gone or
+// was cleared (""): the orphan the GM's corrections are offered for, so the
+// sheet refresh uses this same test.
+export const orphanedEntry=entry=>Boolean(entry?.id)&&!("owner" in entry)&&carrierGone(entry);
 // A departed carrier's pending operation on this copy ({key: record} or {}),
 // ended with any recovery of the copy by another character; others stay.
 const formerOperation=(entry,actor)=>{const key=OPERATION+entry?.carrier,live=rawStore()[key];return entry&&entry.carrier!==actor.uuid&&carrierGone(entry)&&live?.kind==="obstacleCarry"&&(live.entry===entry.id||live.region===entry.from?.region&&live.scene===entry.from?.scene)?{[key]:live}:{};};
@@ -309,6 +323,22 @@ export function obstacleCorrections(actor,scene) {
     else if(mirrored!==entry.id&&!orphanHolds(entry,"repair",actor,scene))offer("adopt");
   }
   return list;
+}
+// Where each offered obstacle is, for the sheet to tell same-named ones apart:
+// a pick-up choice's scene and grid square, and a correction's source scene,
+// the square it was picked up from and a short record id. A player sees the
+// scene's navigation name, which a GM may set to hide its real one.
+export function locatedChoices(choices,scene) {
+  return choices.map(choice=>({...choice,sceneId:scene?.id??"",scene:(globalThis.game?.user?.isGM?scene?.name:scene?.navName||scene?.name)??"",square:obstacleSquare(scene?.regions?.get(choice.id)?.toObject?.(true)?.shapes,scene?.grid?.size)}));
+}
+export function locatedCorrections(corrections) {
+  const store=carriedStore();
+  return corrections.map(fix=>{
+    const entry=store[fix.entryId],source=sceneById(entry?.from?.scene);
+    // Measured in inches at the scale recorded at the pick-up, so resizing the
+    // scene's grid later doesn't move the label.
+    return {...fix,scene:source?.name??"",inches:obstacleSquare(entry?.region?.shapes,entry?.from?.scale),record:String(fix.entryId).split(".").pop().slice(0,6)};
+  });
 }
 // The one statement of what each GM correction of the stored copy `entry`
 // relies on, or why it no longer holds. Every correction checks it before
@@ -1082,9 +1112,13 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const token=await tokenFor(actor,payload.tokenUuid,user);
   if(inputs()!==decidedOn)throw new Error("This character's obstacle records changed while its counter was found; try again.");
   if(!userCanViewScene(token.parent,user))throw new Error(SCENE_NOT_VISIBLE);
-  if(state.active&&!onEncounterScene(token))throw new Error(OFF_ENCOUNTER_SCENE);
+  if(offEncounterScene(token,state))throw new Error(OFF_ENCOUNTER_SCENE);
   // A retry is of the reservation on this counter's own scene only.
-  if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error("This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.");
+  // A choice made from the sheet names its scene: a stale one, sent after the
+  // counter changed scene, is refused rather than meeting a same-id Region.
+  // An interrupted pick-up on another scene is named first: choosing again can't fix it.
+  if(kind==="pickUp"&&resumable&&resumable.from?.scene!==token.parent.id)throw new Error(RESUME_ON_OTHER_SCENE);
+  if(kind==="pickUp"&&typeof payload.sceneId==="string"&&payload.sceneId!==token.parent.id)throw new Error("This obstacle was chosen on another scene; choose it again from this character's sheet.");
   const region=kind==="pickUp"?reachableRegion(token,payload.regionId,tokenPose,actor,resumable?.id):null;
   if(kind==="putDown"&&!entry) {
     // A departed carrier's stored copy is resolved only by a GM correction.
