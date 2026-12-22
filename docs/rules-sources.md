@@ -3285,20 +3285,27 @@ mechanisms"), using the crew member's one firing action for the turn:
   action. The message then says what saved (mechanisms that started, shots
   already fired, and whether the interrupted shot's weapon record and the
   vehicle's power changed).
-- The mechanisms then start in one batch, confirmed by reading it back. If any
-  of them doesn't save, nothing is fired.
+- The mechanisms then start in one batch, confirmed by reading it back, once
+  the link, its records and every target have been checked again after the
+  crew stamp saved (so a mechanism that started meanwhile isn't overwritten).
+  If any of them doesn't save, nothing is fired.
 - Every target a shot was checked against must still be on its scene, for the
-  same actor, and supported just before the first write. Each shot must
-  resolve to the target Token and actor its preparation validated, and
-  rechecks them after its dice, right before its first write, after its
-  weapon and power writes, and right before its damage is queued.
+  same actor, and supported just before the first write, both before and after
+  the crew stamp. Each shot must resolve to the target Token and actor its
+  preparation validated, and rechecks them (actor, scene and support) after its
+  dice, right before its first write, after its weapon and power writes, and
+  right before its damage is queued. Each shot also rechecks after its dice
+  that its own weapon can still fire (not destroyed, loaded, not already fired
+  this turn).
 - After the first write, the first shot is checked against the same record
   with the writes made so far (the crew stamp and any mechanism operations).
   A weapon or power write that a Foundry hook cancels (the update resolves
   with no document), or that doesn't read back as written, means that shot
   was not fired: no damage is applied and the message says which write
   failed. A dropped weapon whose field creation is cancelled spends nothing;
-  if its weapon write fails after the field is placed, the message says so.
+  if the creation reports an error, the message says the field may have been
+  placed; if its weapon write fails after the field is placed, the message
+  says so.
 - A request to fire and move mechanisms is refused, not fired as a plain
   volley, once its link no longer holds mechanisms.
 - A link refused because of its mechanisms (a smart link, or a grouped

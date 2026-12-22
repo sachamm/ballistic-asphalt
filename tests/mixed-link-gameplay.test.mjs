@@ -225,7 +225,7 @@ test("a mixed link's weapon disabled while the first shot's dice are rolled spen
  // Dice are only rolled after the mechanisms have saved.
  const evaluate=Roll.prototype.evaluate;let changed=false;
  Roll.prototype.evaluate=async function(){if(!changed){changed=true;f.weapon.system.durability.value=0;}return evaluate.call(this);};
- try{await assert.rejects(fire(f),/^Error: This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{Roll.prototype.evaluate=evaluate;}
+ try{await assert.rejects(fire(f),/^Error: The weapon is destroyed\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{Roll.prototype.evaluate=evaluate;}
  assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);
  assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
@@ -395,7 +395,7 @@ test("a field that saves before its creation rejects leaves the firing action us
  const f=await setup({oil:true});f.link.system.linkMembers=[f.dropper.id,f.weapon.id];
  const ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length,original=scene.createEmbeddedDocuments;
  scene.createEmbeddedDocuments=async(type,...rest)=>{const result=await original(type,...rest);if(type==="Drawing")throw new Error("disconnected after saving");return result;};
- try{await assert.rejects(fire(f,{raised:undefined}),/^Error: disconnected after saving\. This firing action is used\.$/);}finally{scene.createEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Oil dispenser: the field's creation reported an error \(disconnected after saving\); it may have been placed, so check the scene\. Its ammunition was not spent\. This firing action is used\.$/);}finally{scene.createEmbeddedDocuments=original;}
  assert.equal(scene.drawings.length,drawings+1);assert.equal(f.dropper.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
@@ -420,6 +420,45 @@ test("a batch that saves only operations that aren't moving says none is moving"
  const f=await setup(),original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={encounter:saved.id,raised:false};return result;};
  try{await assert.rejects(fire(f),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. Paired shroud actuators \(d\d+\) saved an operation that isn't moving; check it\. Nothing was fired\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+});
+
+test("a mechanism started during the crew stamp's save is not overwritten",async()=>{
+ const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.p.update.bind(f.p),moving={encounter:saved.id,at:9,raised:true};
+ f.p.update=async patch=>{const result=await original(patch);f.actuator.system.guardOperation=structuredClone(moving);return result;};
+ try{await assert.rejects(fire(f),/^Error: This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again\. Nothing was fired\. This firing action is used\.$/);}finally{f.p.update=original;}
+ assert.deepEqual(f.actuator.system.guardOperation,moving);assert.equal(f.weapon.system.ammunition.value,ammo);
+});
+
+test("a deployment link's mechanism started during the crew stamp's save is not overwritten",async()=>{
+ const f=await setup({guns:0,turret:true,guardsRaised:false}),original=f.p.update.bind(f.p),moving={encounter:saved.id,at:9,raised:false};
+ f.p.update=async patch=>{const result=await original(patch);f.actuator.system.guardOperation=structuredClone(moving);return result;};
+ try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked mechanism inputs changed while preparing this action; refresh and try again\. This firing action is used\.$/);}finally{f.p.update=original;}
+ assert.deepEqual(f.actuator.system.guardOperation,moving);assert.deepEqual(f.popup.system.turretOperation??{},{});
+});
+
+test("a later target lost while a dropped weapon is about to fire first spends nothing",async()=>{
+ const f=await setup({oil:true});f.link.system.linkMembers=[f.dropper.id,f.weapon.id];
+ const start=state(f),drawings=scene.drawings.length,target=foundry.utils.fromUuidSync(f.payload.targetUuid);
+ // Lookups 1-4 are the two preparation passes; the 5th is the drop's own.
+ atLookup(f.payload.tokenUuid,5,()=>scene.deleteEmbeddedDocuments("Token",[target.id]));
+ await assert.rejects(fire(f,{raised:undefined}),/target changed while the action was prepared/);
+ assert.equal(scene.drawings.length,drawings);
+ const {target:_,...now}=JSON.parse(state(f)),{target:__,...before}=JSON.parse(start);assert.deepEqual(now,before);
+});
+
+test("a later weapon destroyed during its own dice doesn't fire",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const ammo=f.weapons[1].system.ammunition.value,evaluate=Roll.prototype.evaluate;
+ let rolls=0;Roll.prototype.evaluate=async function(){if(++rolls===3)f.weapons[1].system.durability.value=0;return evaluate.call(this);};
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: The weapon is destroyed\. Fired before this: .+ This firing action is used\.$/s);}finally{Roll.prototype.evaluate=evaluate;}
+ assert.equal(f.weapons[1].system.ammunition.value,ammo);
+});
+
+test("a target made unsupported during the weapon write gets no damage",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const original=f.weapon.update.bind(f.weapon);f.weapon.update=async patch=>{const result=await original(patch);f.b.system.rules={profile:"unknown"};return result;};
+ try{await assert.rejects(fire(f,{raised:undefined}),/This firing action is used\.$/);}finally{f.weapon.update=original;delete f.b.system.rules;}
+ assert.equal(saved.pending.length,0,"no damage queued");
 });
 
 test("a saved operation read back with its keys in another order counts as started",async()=>{

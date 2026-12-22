@@ -67,7 +67,10 @@ export function mechanismFailure(actor,plan,error,state,tail="") {
 }
 // The firing action is recorded first: if it doesn't save, nothing starts.
 export async function startLinkedDeployment(actor,plan,person,state) {
+ // The plan's mechanisms must read the same after the stamp's await, so one
+ // that started meanwhile is not overwritten.
+ const inputs=()=>plan.dependencies.map(({id})=>{const item=actor.items.get(id);if(!item)return null;const {_stats,...record}=item.toObject();return record;}),before=inputs();
  try{await recordCrewAction(person,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started.`;throw error;}
- try{await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error)error.message=mechanismFailure(actor,plan,error,state);throw error;}
+ try{if(!sameValue(inputs(),before))throw new Error("Linked mechanism inputs changed while preparing this action; refresh and try again.");await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error)error.message=mechanismFailure(actor,plan,error,state);throw error;}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }
