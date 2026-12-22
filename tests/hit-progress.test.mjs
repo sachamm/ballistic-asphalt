@@ -1077,3 +1077,22 @@ test("the fixture's actor update is one batch",async()=>{
   await assert.rejects(b.update({"system.armor.front.value":0,items:[{_id:"gone","system.durability.value":0}]}),/No item gone/);
   assert.equal(b.system.armor.front.value,armor);
 });
+test("a pedestrian's health changed while the injury's plan saves stops instead of overwriting it",async()=>{
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});
+  const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const saved=await original(update);if(JSON.stringify(Object.values(update)[0]?.value??update).includes('"plan:injury-'))p.system.health.value=1;return saved;};return entry;};
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);JournalEntry.create=make;
+  assert.equal(p.system.health.value,1,"the change is kept");assert.equal(saved.pending.length,1);
+});
+for(const [kind,build] of [["light",async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}],["body",async()=>{const run=await setup();queue(frontHit(run.b,3));return run;}]])test(`a ${kind} hit's saved hazard whose driver is no longer able stops instead of being dropped`,async()=>{
+  const {p,b}=await build();
+  const restore=fault(b,control,"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  p.system.health.value=1;
+  await assert.rejects(command("next"),/the damage hazard this hit began is no longer due/);assert.equal(saved.pending.length,1);
+});
+test("a light retry with its plan saved writes no redundant store update (an empty diff saves nothing)",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  const restore=fault(b,update=>Array.isArray(update.items),"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{const before=JSON.stringify(entry.flags);const result=await update(data);return JSON.stringify(entry.flags)===before?undefined:result;};
+  await command("next");assert.equal(saved.pending.length,0);
+});
