@@ -1832,3 +1832,43 @@ test("a control write that throws without changing anything is not taken as save
   b.update=async(update,options)=>{if(armed&&"system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update)&&b.system.handling===update["system.handling"]){armed=false;throw new Error("control hook failed");}return original(update,options);};
   await assert.rejects(command("next"),/control hook failed/);
 });
+
+// #178 review 7935493304 on 10e7bff: releasing a write-conflict hold clears
+// the hit's markers (read back before the acknowledgment is consumed).
+for(const cancel of [false,true])test(`an acknowledged write-conflict hold on a tire hit ${cancel?"whose marker clearance is cancelled stays acknowledged":"clears its marker, so the hit applies in full"}`,async()=>{
+  const {b}=await setup();queue(tireHit(b));registerGameplay();const before=b.system.tires[0].value,original=b.update.bind(b);let armed=true,cancelling=cancel;
+  b.update=async(update,options)=>{
+    if(armed&&Object.keys(update).some(path=>path.startsWith("system.tires"))){armed=false;await deferred();hooks.updateActor(b,{name:"Renamed"},{},"other-user");}
+    if(cancelling&&Object.values(update).some(value=>value instanceof foundry.data.operators.ForcedDeletion))return b;
+    const result=await original(update,options);hooks.updateActor(b,update,options,game.user.id);return result;
+  };
+  await assert.rejects(command("next"),/another edit landed while this hit's write was being saved.*The hit is held for the GM/);
+  const lost=before-b.system.tires[0].value,note=conflictNote().id;b.system.tires[0].value=before-1;
+  await execute({action:"acknowledgeReconciliation",payload:{id:note}},gm);
+  if(cancel){await assert.rejects(command("next"),/the acknowledged hold on hit .* could not be cleared/);assert.ok(saved.holdAcks.includes(note));cancelling=false;}
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.equal(b.system.tires[0].value,before-1-lost);assert.equal(marker(b).from.durability,before-1);
+});
+
+test("a progress save whose store cannot be read back leaves the hit pending, not held",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const top=b.system.armor.top.value;let ownership;
+  afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="written"),()=>{ownership=storeEntry().ownership;storeEntry().ownership={default:3};});
+  await assert.rejects(command("next"),error=>/the progress of this hit \(.*\) was not saved/.test(error.message)&&!/held for the GM/.test(error.message));
+  assert.equal(conflictNote(),undefined);storeEntry().ownership=ownership;const damaged=b.system.armor.top.value;assert.ok(damaged<top);
+  await command("next");assert.equal(saved.pending.length,0);assert.equal(b.system.armor.top.value,damaged);
+});
+
+const stores=()=>game.journal.filter(entry=>entry.flags?.["ballistic-asphalt"]?.hitStore).length;
+for(const fail of ["not active GM","save"])test(`no hit-progress store is left when ${fail==="save"?"the encounter save fails to name it":"the caller is not the active GM"}`,async()=>{
+  await setup({turret:true});delete saved.hitStore;const before=stores();
+  const restore=fail==="save"?hookSaves(async()=>{throw new Error("encounter save failed");}):(game.users.activeGM=owner,()=>{game.users.activeGM=gm;});
+  try{await assert.rejects(ensureHitStore(),fail==="save"?/encounter save failed/:/Only the active GM/);}finally{restore();}
+  assert.equal(stores(),before);assert.equal(saved.hitStore,undefined);
+});
+
+for(const acknowledged of [false,true])test(`a note-only conflict hold${acknowledged?" the GM acknowledged":""} whose target is gone stays held until the GM discards it`,async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`,note=`conflict:${key}:lost`;
+  if(acknowledged)saved.holdAcks=[note];else saved.reconcile=[...(saved.reconcile??[]),{id:note,text:"held",hit:key}];
+  const back=lookupOf(b,()=>null);
+  try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);}finally{back();}
+});

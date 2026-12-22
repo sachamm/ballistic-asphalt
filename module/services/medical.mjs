@@ -19,7 +19,7 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const uncredited=(person,item)=>`${person.name}: ${item.name}'s interception was not saved, so it reduced nothing; no injury was applied.`;
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,guard=()=>{}}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,guard=null}={}) {
   // guard: a keyed hit's resolver check, run just before each write below.
   finite(amount,"Injury",{min:0,integer:true});
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",vestReport="";

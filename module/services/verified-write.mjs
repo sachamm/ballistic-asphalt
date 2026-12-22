@@ -5,9 +5,11 @@
 // just before sending, sends a deep copy of the payload, and reads back every
 // field of it against a copy taken before the write. A write a hook cancels,
 // drops a field from, or edits in place is therefore never taken as saved.
-// recover: a write that throws but reads back as saved is confirmed (a keyed
-// hit's write, whose retry would otherwise hold a change it made); otherwise
-// the throw stands, since some callers throw on purpose after a write lands.
+// guard: a keyed hit's resolver check; null for an unkeyed write, whose
+// failure never says a hit stays pending. recover (keyed writes only): a write
+// that throws but reads back as saved is confirmed (its retry would otherwise
+// hold a change it made); otherwise the throw stands, since some callers
+// throw on purpose after a write lands.
 // Foundry has no conditional write, so another client's edit can land on the
 // server between this write's dispatch and its save and be written over, then
 // read back as ours. Every client gets each saved update with the options it
@@ -16,12 +18,14 @@
 // it is in flight, is a conflict the caller holds for the GM. An edit saved
 // after ours is not written over, and the read-back sees any field it changed.
 const ID="ballistic-asphalt",watches=new Set();
+// The write token: a random session id and a counter, unique across clients.
+const session=globalThis.crypto?.randomUUID?.()??`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 let issued=0;
 export function noteWrite(document,options) {
   for(const watch of watches)if(options?.[ID]?.write!==watch.token&&document?.uuid&&watch.uuids.has(document.uuid))watch.seen.add(document.name??document.uuid);
 }
 function watching(documents) {
-  const watch={token:++issued,uuids:new Set(documents.map(document=>document?.uuid).filter(Boolean)),seen:new Set()};
+  const watch={token:`${session}:${++issued}`,uuids:new Set(documents.map(document=>document?.uuid).filter(Boolean)),seen:new Set()};
   watches.add(watch);
   return watch;
 }
@@ -56,17 +60,19 @@ function prepare(data) {
 // Settles one write: a throw stands unless recovering and the payload reads
 // back as saved; confirm (the caller's own read-back, with its own message)
 // runs next, then the payload check, whose failure is the caller's failure text.
-async function settle(write,saved,{confirm,failure,recover},watch) {
+const PENDING=/; the hit stays pending for GM review\.?$/;
+const failureText=(failure,keyed)=>{const text=typeof failure==="function"?failure():failure;return keyed||typeof text!=="string"?text:text.replace(PENDING,".");};
+async function settle(write,saved,{confirm,failure,recover,keyed},watch) {
   let error=null;
   try{await write();}catch(caught){error=caught;}
   finally{watches.delete(watch);}
   if(watch.seen.size)throw Object.assign(new Error(`${[...watch.seen].join(", ")}: another edit landed while this hit's write was being saved, so it may have been written over${error?` (${error.message})`:""}`),{conflict:true});
   if(error) {
-    if(!recover||!saved())throw error;
+    if(!keyed||!recover||!saved())throw error;
     try{confirm?.();}catch{throw error;}
   }
   confirm?.();
-  if(!saved())throw new Error(typeof failure==="function"?failure():failure);
+  if(!saved())throw new Error(failureText(failure,keyed));
 }
 // also: fields sent with the write but not read back by it (a legacy flag
 // marker, which its caller's confirm checks: values saved without their
@@ -74,19 +80,19 @@ async function settle(write,saved,{confirm,failure,recover},watch) {
 // owner: the actor an embedded item belongs to; the item is then read back
 // through its collection, so one removed or replaced during the write is
 // never confirmed from the detached copy.
-export async function verifiedUpdate(document,data,{guard=()=>{},failure,confirm=null,recover=false,also={},owner=null}) {
+export async function verifiedUpdate(document,data,{guard=null,failure,confirm=null,recover=false,also={},owner=null}) {
   const {sent,expected,exact}=prepare(data);
   const live=()=>owner?owner.items.get(document.id):document;
-  guard();
+  guard?.();
   const watch=watching([document]);
-  await settle(()=>document.update({...sent,...prepare(also).sent},tagged(watch)),()=>payloadSaved(live(),expected,exact),{confirm,failure,recover},watch);
+  await settle(()=>document.update({...sent,...prepare(also).sent},tagged(watch)),()=>payloadSaved(live(),expected,exact),{confirm,failure,recover,keyed:typeof guard==="function"},watch);
   return expected;
 }
 // Embedded item rows ({_id, ...paths}) on an actor, each read back on its item.
-export async function verifiedItemUpdates(actor,rows,{guard=()=>{},failure,confirm=null,recover=false}) {
+export async function verifiedItemUpdates(actor,rows,{guard=null,failure,confirm=null,recover=false}) {
   const prepared=rows.map(({_id,...data})=>({_id,...prepare(data)}));
-  guard();
+  guard?.();
   const watch=watching(prepared.map(({_id})=>actor.items.get(_id)));
-  await settle(()=>actor.updateEmbeddedDocuments("Item",prepared.map(({_id,sent})=>({_id,...sent})),tagged(watch)),()=>prepared.every(({_id,expected,exact})=>payloadSaved(actor.items.get(_id),expected,exact)),{confirm,failure,recover},watch);
+  await settle(()=>actor.updateEmbeddedDocuments("Item",prepared.map(({_id,sent})=>({_id,...sent})),tagged(watch)),()=>prepared.every(({_id,expected,exact})=>payloadSaved(actor.items.get(_id),expected,exact)),{confirm,failure,recover,keyed:typeof guard==="function"},watch);
   return prepared.map(({_id,expected})=>({_id,...expected}));
 }

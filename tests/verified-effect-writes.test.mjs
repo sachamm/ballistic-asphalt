@@ -4,6 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {injurePerson} from "../module/services/medical.mjs";
+import {verifiedUpdate,noteWrite} from "../module/services/verified-write.mjs";
 import {scene,driver,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
 
 beforeEach(()=>resetGameplay());
@@ -56,4 +57,23 @@ for(const [label,change] of [["removed",(person,armor)=>{person.items.splice(per
   const armor=person.items.at(-1);person.system.wornArmor=armor.id;person.system.bodyArmor={value:4,max:4};
   const original=armor.update.bind(armor);armor.update=async update=>{const result=await original(update);change(person,armor);return result;};
   await assert.rejects(injurePerson(person,2,STATE),/Armored: the injury was not saved \(Plate\)/);
+});
+
+// #178 review 7935493304 on 10e7bff: only a keyed write recovers a throw or
+// says a hit stays pending. Codex r5011198324: the token is unique per client.
+const patient=name=>{const person=driver(name);person.system.health={value:3,max:3};person.system.bodyArmor={value:0,max:0};game.actors.push(person);return person;};
+for(const keyed of [false,true])test(`${keyed?"a keyed":"an unkeyed"} injury whose write throws after saving ${keyed?"is confirmed":"lets the throw stand"}`,async()=>{
+  const person=patient("Patient"),original=person.update.bind(person);person.update=async(update,options)=>{await original(update,options);throw new Error("hook failed");};
+  const run=injurePerson(person,1,STATE,keyed?{guard:()=>{}}:{});
+  if(keyed){await run;assert.equal(person.system.health.value,2);}else await assert.rejects(run,/hook failed/);
+});
+test("an unkeyed write's failure never says a hit stays pending",async()=>{
+  const person=patient("Plain"),failure="Plain: not saved; the hit stays pending for GM review.";person.update=async()=>person;
+  await assert.rejects(verifiedUpdate(person,{"system.health.value":1},{failure}),error=>error.message==="Plain: not saved.");
+  await assert.rejects(verifiedUpdate(person,{"system.health.value":1},{guard:()=>{},failure}),error=>error.message===failure);
+});
+test("another client's update tagged with this client's counter is a conflict",async()=>{
+  const person=patient("Tagged"),original=person.update.bind(person);
+  person.update=async(update,options)=>{const token=options["ballistic-asphalt"].write;noteWrite(person,{"ballistic-asphalt":{write:typeof token==="string"?`other:${token.split(":").at(-1)}`:token}});return original(update,options);};
+  await assert.rejects(verifiedUpdate(person,{"system.health.value":2},{guard:()=>{},failure:"not saved"}),error=>error.conflict===true);
 });
