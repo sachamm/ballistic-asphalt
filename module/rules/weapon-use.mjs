@@ -8,7 +8,7 @@ import {carryingWeaponRefusal} from "./obstacle-carrying.mjs";
 // Every command that fires, throws, strikes with or aims a weapon.
 // tests/weapon-use.test.mjs requires every dispatcher action to be
 // classified, so a new attack command can't skip the guard.
-export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","assignAiming","fireGrenadeLauncher","firePersonalGrenadeLauncher","fireTripod","meleeAttack","personalAttack","setGrenadeTimer","throwGrenade"]);
+export const WEAPON_ACTIONS=Object.freeze(["attack","automatic","areaSweep","assignAiming","detonateMines","fireGrenadeLauncher","firePersonalGrenadeLauncher","fireTripod","meleeAttack","personalAttack","setGrenadeTimer","throwGrenade"]);
 
 // Conditions that stop a person using any weapon: each takes the person's
 // system data and returns a refusal or null. Rules that add such a condition
