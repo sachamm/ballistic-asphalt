@@ -1005,8 +1005,9 @@ test("a stop whose reason could not replace the stored one is not shown with the
   const note=()=>saved.reconcile.find(entry=>entry.id===`stop:${saved.id}:0`);
   assert.equal(note().stored,true);
   const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{if(Object.keys(data).some(path=>path.endsWith(".stops")))throw new Error("store write lost");return update(data);};
-  restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
-  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  // Another reason this time (an identical one already stored counts as stored).
+  restore=fault(b,update=>"system.armor.front.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
   assert.equal(note().stored,false,"the sheet leaves out the earlier reason");
 });
 test("a pedestrian's gear changed while the injury's protection record saves stops the hit instead of applying it against other gear",async()=>{
@@ -1105,6 +1106,10 @@ test("an empty queue with a grenade bursting at the upgrade's first phase end wa
   await assert.rejects(command("next"),/grenade bursting at this phase end was saved before an upgrade/);
   const note=saved.reconcile.find(entry=>entry.id===`upgrade:${saved.id}:grenades`);
   assert.equal(note.upgrade,true);assert.equal(saved.hitRecords,undefined,"not marked until released");assert.equal(saved.grenades.length,1);assert.equal(JSON.stringify(a.system.armor),armor);
+  // A hit queued meanwhile, then discarded, neither bypasses the hold nor marks the encounter.
+  queue(frontHit(a,3));await assert.rejects(command("next"),/grenade bursting/);
+  await discard(`${saved.id}:${saved.resolvedHits??0}`);assert.equal(saved.hitRecords,undefined);assert.equal(saved.grenades.length,1);
+  await assert.rejects(command("next"),/grenade bursting/);
   await ack(note.id);await command("next").catch(()=>{});
   assert.equal(saved.grenades.length,0,"released, it resolves");assert.equal(saved.hitRecords,true);
 });
@@ -1122,4 +1127,18 @@ for(const [path,arrange] of [
   const {b}=await setup();queue(frontHit(b,3));arrange(b);
   const error=await command("next").then(()=>null,caught=>caught);
   assert.match(String(error?.publicMessage),/active GM changed/);assert.doesNotMatch(String(error?.publicMessage),/Test gun/);
+});
+test("a discard waiting behind an advance does not run after a GM handoff",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));
+  let release;const gate=new Promise(resolve=>release=resolve),update=b.update.bind(b);b.update=async data=>{await gate;return update(data);};
+  const advance=command("next").catch(()=>{});for(let i=0;i<20;i++)await new Promise(resolve=>setImmediate(resolve));
+  const discarding=execute({action:"discardPendingHit",payload:{key:`${saved.id}:0`}},gm).then(()=>null,caught=>caught);
+  game.users.activeGM=owner;release();await advance;
+  // Refused when its turn comes, before it reads or writes anything.
+  const failed=await discarding;assert.match(String(failed?.message),/Only the active GM resolves shared commands/);assert.equal(saved.pending.length,1);
+});
+test("a stop whose detail is already stored, word for word, still counts as stored",async()=>{
+  const {b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`;
+  for(let i=0;i<2;i++){const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");await assert.rejects(command("next"),/cancelled before it saved/);restore();if(!i){const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{const before=JSON.stringify(entry.flags);const result=await update(data);return JSON.stringify(entry.flags)===before?undefined:result;};}}
+  assert.equal(saved.reconcile.find(note=>note.id===`stop:${key}`).stored,true);
 });
