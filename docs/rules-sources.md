@@ -3261,7 +3261,10 @@ chosen direction for its mechanisms, using the crew member's firing action:
 - Every vehicle update is read back by its planned leaf values, so fields
   Foundry adds don't count. All present: saved, even if the update rejected.
   A rejection with none present saved nothing. Anything else is reported as
-  saved only in part: no damage is queued, and the GM gets each hit to apply.
+  saved only in part: nothing is queued; a weapon whose ammunition, rockets or
+  power saved counts as fired, and the GM gets its damage and any bookkeeping
+  field to set. A field creation that rejects is looked up in the scene by its
+  placement id before it is reported unplaced.
 - Scheduled automatic fire is planned again after its dice. If the encounter,
   turn, phase or active GM changed meanwhile, the phase's automatic fire stops
   and nothing more is spent.
@@ -3270,6 +3273,7 @@ chosen direction for its mechanisms, using the crew member's firing action:
   holding one, or a grouped quantity) gives that reason, not a weapon error.
 - Limits: follow-ups aren't atomic with the commit, and a change saved on the
   server after the local check is not detected.
+
 These ordering and refusal choices are application policy, not source rules.
 The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
 smart link that itself holds a mechanism stays refused; a weapon-only smart
