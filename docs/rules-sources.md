@@ -1998,8 +1998,13 @@ damage runs once, as a step. The vehicle is read before any roll, and a change m
 damage is prepared stops the hit before any plan.
 A keyed tire hit first saves the struck tire's identity: its corner, its
 place among that corner's tires, and their labels, maximums, DP and loss flags
-(but its own DP and flags, which its write changes), and its own loss flags,
-which must not change before its write; tire and wheelguard records name all of it. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
+(but its own DP and flags, which its write changes), its own loss flags and
+DP, which must not change before its write, and the wheelguard protecting its
+corner (armor and durability), which must be unchanged before a guard roll the
+hit has no record of; tire and wheelguard records name all of it. So a tire or
+guard write whose record was lost after it is found changed and stops the hit,
+never applied twice; a guard plan withdrawn unwritten saves the guard as it now
+is, so the retry recomputes the hit. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity, or naming another, is malformed. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
@@ -2008,11 +2013,14 @@ interception, or its bypass, is found by the hit and never rolled again, so a gu
 interception still reduces the tire damage without a new roll. A confirmed tire
 hit settles even if the tire was removed since, but a tire record without its
 saved identity is malformed even once written. Steps run only after the tire
-write, so steps without a tire record are malformed and the damage is never
-applied again. A record for a part another kind of hit writes (a tire target
+write, so steps without a tire record, or beside a planned one, are malformed
+and the damage is never applied again. A record for a part another kind of hit writes (a tire target
 beside a turret hit, say) is malformed and releases no legacy hold. The tire
 write's read-back, first or retried, also checks the tire options (body family,
-active suspension) its loss events were computed with. An unkeyed tire hit also
+active suspension) its loss events were computed with, and an unkeyed tire
+write checks them too. Each guard write, fresh or retried, is read back as the
+same guard still installed, raised at the corner with the armor type its damage
+was computed for. An unkeyed tire hit also
 follows its tire through the wheelguard roll (a swap of paired tires stops it
 before the guard is damaged), and its write is read back too, by each tire's
 identity, against copies taken before the write. After the wheelguard roll and

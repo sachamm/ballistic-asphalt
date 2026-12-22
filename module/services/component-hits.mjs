@@ -183,7 +183,9 @@ async function saveRecord(state,actor,id,value,what) {
 // Saves a marker as planned before its write; refused while another hit on the
 // actor is unconfirmed. If `unchanged` fails (or throws its own refusal) after
 // the save, the plan is withdrawn, or the hit held if that cannot be saved.
-export async function planHit(state,actor,key,part,marker,unchanged=null) {
+// withdrawn: run once a refused plan's record is withdrawn, still within the
+// withdrawal (its failure holds the hit like a failed withdrawal).
+export async function planHit(state,actor,key,part,marker,unchanged=null,withdrawn=null) {
   const waiting=Object.values(records(state,actor)).some(entry=>entry?.actor===actor.uuid&&entry.key!==key&&entry.status==="planned");
   if(waiting)throw new Error(`${actor.name}: an earlier interrupted hit on it is resolved first; this hit waits for it. Nothing was applied.`);
   const id=recordId(actor,key,part);
@@ -192,7 +194,7 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
   try{if(unchanged&&!unchanged())error=new Error(`${actor.name} changed while this hit's damage was being recorded; nothing was applied, and the retry recomputes the hit.`);}
   catch(refusal){error=refusal;}
   if(error) {
-    await withdrawOrHold(state,actor,key,()=>saveRecord(state,actor,id,undefined,"plan withdrawn"),"planned damage",error);
+    await withdrawOrHold(state,actor,key,async()=>{await saveRecord(state,actor,id,undefined,"plan withdrawn");if(withdrawn)await withdrawn();},"planned damage",error);
     throw error;
   }
 }
@@ -206,13 +208,20 @@ export const tireSpec=(tire,struck)=>JSON.stringify(struck?[tire.label??"",tire.
 export const lossFlags=tire=>[Boolean(tire?.wheelLost),Boolean(tire?.missing)];
 export function tireTarget(actor,index,key) {
   const corner=actor.system.tires[index]?.corner,same=actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]),nth=same.indexOf(index);
-  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),flags:lossFlags(actor.system.tires[index]),same};
+  return {key,corner,nth,tires:same.map((other,place)=>tireSpec(actor.system.tires[other],place===nth)),flags:lossFlags(actor.system.tires[index]),dp:actor.system.tires[index]?.value,same};
 }
 // A keyed tire hit's saved target, and its text as tire and guard records name it.
-export const savedTarget=(state,actor,key)=>recordMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText),flags:value=>Array.isArray(value)&&value.length===2&&value.every(flag=>typeof flag==="boolean")},raw=>raw.nth<raw.tires.length);
-export const targetText=target=>JSON.stringify([target.corner,target.nth,target.tires,target.flags]);
+export const savedTarget=(state,actor,key)=>recordMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText),flags:value=>Array.isArray(value)&&value.length===2&&value.every(flag=>typeof flag==="boolean"),dp:isCount,guard:value=>value===null||(plain(value)&&Object.keys(value).length===4&&isText(value.id)&&isCount(value.plastic)&&isCount(value.metal)&&isCount(value.durability))},raw=>raw.nth<raw.tires.length);
+export const targetText=target=>JSON.stringify([target.corner,target.nth,target.tires,target.flags,target.dp,target.guard]);
 // A hit's target identity (gameplay.mjs struckTire), saved before any plan.
 export const recordHitTarget=(state,actor,key,{same:_,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
+// After a guard plan is withdrawn (nothing written), the target's guard
+// snapshot takes the guard as it now is, so the retry recomputes the hit.
+export async function refreshTargetGuard(state,actor,key,guard) {
+  const id=recordId(actor,key,"target"),raw=records(state,actor)[id];
+  if(!plain(raw)||!plain(raw.marker))throw malformedRecord(actor);
+  await saveRecord(state,actor,id,{...raw,marker:{...raw.marker,guard}},"struck tire");
+}
 // The parts with a record for this hit whose name starts with prefix.
 export const recordedParts=(state,actor,key,prefix)=>Object.keys(records(state,actor)).filter(id=>id.startsWith(`${actor.uuid}|${key}|${prefix}`)).map(id=>id.slice(`${actor.uuid}|${key}|`.length));
 // Withdraws a plan or issue mark whose write was refused. If that save fails,
