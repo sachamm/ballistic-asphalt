@@ -211,34 +211,3 @@ aliased `set` function would pass it.
   while the active GM changes) can still race between the check and the
   write, or arrive after the read-back, and one of the two writes can then be
   lost without being detected. As for funds, keep one responding GM client.
-
-## Queued hit progress
-
-Phase-end hits are resolved by the active GM from the encounter's queue
-(`module/services/component-hits.mjs`, `module/services/hit-store.mjs`). Rules
-outcomes and their retry behaviour are in docs/rules-sources.md.
-
-- The queue head's record (a random hit id, a random token per step and, for an armor hit, the inputs
-  and dice its damage is computed from) is saved before its first effect in a
-  flag on a hidden journal entry with default ownership none, so it stays off
-  players' screens. This hides it from view, as Foundry hides concealed
-  equipment; it is not a security boundary (Foundry v14 sends every world
-  document, flags included, to every user, so a player who inspects their
-  client's data can read it). The encounter keeps only the entry's id. Store
-  writes go one at a time through `foundry.utils.Semaphore`
-  (common/utils/semaphore.mjs), and the active GM, encounter and queue head
-  are checked once as each hit starts.
-- A hit's damage is one step, a single `document.update`, writing absolute values and the
-  marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the
-  store). Foundry v14 saves an
-  actor and its embedded items from one update in one database batch
-  (common/data/fields.mjs, EmbeddedCollectionField), so the marker saves
-  exactly with the step. Only `updateActor` fires for such an update, not
-  `updateItem`.
-- The update's result is trusted: a throw or `undefined` (cancelled by a hook
-  or the server, common/abstract/document.mjs; a new marker means the diff is
-  never empty) leaves the hit pending; a returned document means the step
-  landed. Nothing is read back.
-- Limits: no atomicity across documents, no compare-and-swap, a hook that
-  strips a step's values but keeps its marker, and an owner deleting a marker
-  on their own document.
