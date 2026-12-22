@@ -2013,8 +2013,8 @@ are read again right before the step writes, so a change to any of them stops
 the hit with nothing more applied. A first plan the document no longer matches
 when it would be saved (changed during the step's dice) is never saved: only
 the dice (or a protection snapshot) are, with the values and inputs the step
-was worked out from, so every retry stops until the GM restores them, and then
-applies with the same dice. A
+was worked out from (raw values by path, never derived fields), so every retry
+stops until the GM restores them, and then applies with the same dice. A
 saved step plan whose dice are missing is malformed, as is a saved injury plan whose protection record is missing; they, and an injury's protection (crew
 or pedestrian), are read again after the last store write, with no wait before
 the step writes; a pedestrian's protection and dice save with the injury's plan
@@ -2022,7 +2022,9 @@ in one store write; a plan already saved is not
 written again. A damage hazard whose dice saved but never applied, and that is
 no longer due (its driver changed), stops for the GM; a hazard skipped because
 the driver was unable is recorded skipped, so a retry after the driver
-recovers or is replaced skips it too. A cancelled handling refresh stops the
+recovers or is replaced skips it too; the driver is checked again after the
+handling refresh, right before the hazard's write. Tire corners added after a
+hit began never make its record malformed. A cancelled handling refresh stops the
 hit instead of settling it on stale HC; a step's base saved without its dice is
 malformed. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,

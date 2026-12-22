@@ -1561,6 +1561,24 @@ test("a retry after an injury saved and its control check failed skips the marke
   assert.equal(p.system.health.value,2,"the injury applied");
   await next();assert.equal(p.system.health.value,2,"not applied again");assert.equal(saved.pending.length,0);
 });
+test("a last front shroud destroyed during its interception roll, then restored by the GM, lets the retry apply with the original die",async()=>{
+  const {b}=car(),guard=await shroud(b,2);await command("start");queue({...tireHit(b),amount:1,controlAmount:0});
+  const armor=JSON.stringify(guard.system);let restore=duringRoll(()=>{Object.assign(guard.system,{guardArmor:{...guard.system.guardArmor,value:0},durability:{...guard.system.durability,value:0}});});
+  await stops(/the target changed since this hit's plan was saved/);restore();
+  Object.assign(guard.system,JSON.parse(armor));let rolled=0;restore=duringRoll(()=>{rolled++;});
+  await next();restore();assert.equal(rolled,0,"the kept die is reused");assert.equal(saved.pending.length,0);
+});
+test("a driver incapacitated during the handling refresh before a hazard skips the hazard",async()=>{
+  const {p,b}=await setup({light:true});queue(lightHit(b,b.items.find(item=>item.system.kind==="searchlight")));b.system.equipmentHandling=5;let refreshed;
+  const update=b.update.bind(b);b.update=async data=>{const result=await update(data);if("system.equipmentHandling" in data){p.system.health.value=1;refreshed=b.system.handling;}return result;};
+  await next();assert.equal(b.system.handling,refreshed,"no hazard after the refresh");assert.equal(saved.pending.length,0);
+});
+test("a light hit's record stays valid after a tire corner is added to the vehicle",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+  const restore=fault(b,update=>Array.isArray(update.items),"cancel");await stops(/cancelled before it saved/);restore();
+  b.system.tires.push({label:"Extra",corner:"middle-left",value:9,max:9});
+  await next();assert.equal(saved.pending.length,0);
+});
 test("a saved step plan whose dice entry is missing is malformed, never rolled again",async()=>{
   const {b}=await moving(hazardFixture)();
   const restore=fault(b,control,"cancel");await stops(/cancelled before it saved/);restore();

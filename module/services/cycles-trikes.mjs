@@ -70,7 +70,7 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   // dice saved but never applied, now not due (driver, a detached sidecar),
   // stops for the GM, and its inputs (controlFacts) include the attachment.
   const due = Boolean(hazard && (!vehicleDriver || driver?.system.health.value >= 2));
-  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), Boolean(hazard)) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
+  const control = progress && hazardOnce ? await hazardOnce(actor, progress, due, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard)) : !due ? "" : await applyControl(actor, hazard, 2, state, hit.travelHeading);
   return `${actor.name} sidecar: ${done ? "damage was already recorded; " : ""}${amount} damage to ${side}; armor absorbed ${outcome.absorbed}; ${outcome.penetrated} penetrated${reports.length ? `; ${reports.join("; ")}` : ""}${control ? `; ${control}` : ""}`;
 }
 // The sidecar's own damage: armor, fire and items, with the passenger's share

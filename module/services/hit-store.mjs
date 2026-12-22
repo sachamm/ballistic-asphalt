@@ -63,8 +63,8 @@ export const hitRecord=(key,actorUuid,steps=[],hit=null)=>serial(async()=>{
   if(found===undefined&&readEncounter().hitStarted===key)throw new Error(`The record of hit ${key}, which had started, is missing from the GM-only hit store; nothing was applied. Check what the hit already applied. ${RECONCILE}`);
   if(found!==undefined) {
     if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value)||(found.results!==undefined&&!plain(found.results)))throw malformed();
-    // A missing original token would hide a saved marker, so the record is malformed (crew injuries may be added later).
-    if(steps.some(step=>!step.startsWith("injury-")&&!found.steps[step]))throw malformed();
+    // A missing original token would hide a saved marker, so the record is malformed (crew injuries and tire corners may be added later).
+    if(steps.some(step=>!/^(injury|tireHazard)-/.test(step)&&!found.steps[step]))throw malformed();
     if(!sameFacts(found.hit,hit))throw new Error(`Hit ${key} changed since its record was made (its amount, target or another damage field); nothing more was applied. ${RECONCILE}`);
     return structuredClone(found);
   }
