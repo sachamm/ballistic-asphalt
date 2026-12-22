@@ -3546,6 +3546,9 @@ Commands and records:
   back first, and the character's record and cleared pending action only once
   that is confirmed; its message comes from reading every restored field back,
   and says it was undone only when all are.
+  While the stored copy still names the character, nothing on it is restored;
+  the adoption is said to stand only when nothing blocks it (a returned source
+  or placed Region, or the former carrier's pending action back in the store).
 - A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
