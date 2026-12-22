@@ -1108,7 +1108,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     const person=game.actors.get(id);
     if(!person) {
       if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
-      continue;
+      injuryReports.push(`crew member ${id}, whom this hit injures (${received} damage), is gone: not applied; the GM applies it by hand if it still applies`);continue;
     }
     // An injury applies with the protection the hit was worked out with.
     if(progress&&JSON.stringify(personGear(person))!==JSON.stringify(inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck (or this injury already applied: its own health change reads as one); nothing more was applied. Check whether the injury already applied, apply it only if not, then the rest of the hit by hand, and discard the hit.`);
@@ -1283,8 +1283,15 @@ async function discardPendingHit(user,payload={}) {
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
 // The upgrade head has left the queue: every later hit is recorded.
-// The mark waits while a grenade hold remains (grenadeHold).
-function settleUpgrade(state){delete state.upgradeRelease;if(!state.grenadeHold)state.hitRecords=true;}
+// The mark waits while a grenade hold remains (grenadeHold), checked first
+// if it never was, whichever path settles (advance, discard).
+function settleUpgrade(state){delete state.upgradeRelease;checkGrenadeHold(state);if(!state.grenadeHold)state.hitRecords=true;}
+// In an encounter from before hit records, a grenade bursting at the first
+// such phase end may have had its hits applied before the first queue save:
+// checked once, the hold stays in the encounter until its note is released.
+function checkGrenadeHold(state) {
+  if(state.hitRecords!==true&&state.grenadeHold===undefined)state.grenadeHold=(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}})?`${state.id}:grenades`:null;
+}
 // The GM confirms a note was reconciled: removes it (by id), or every note
 // when no id is given. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
@@ -1351,10 +1358,8 @@ async function advancePhase(user,payload) {
   // for the GM (upgradeHead). With no head, nothing can be, and hits queued
   // from here on are recorded (the mark saves with the phase end).
   const upgradeHead=state.hitRecords===true||!state.pending.length?null:pendingHitKey(state);
-  // So may a grenade bursting at the first such phase end (its hits applied
-  // before the first queue save): checked once, the hold is kept in the
-  // encounter (grenadeHold), whatever is queued later, until released.
-  if(state.hitRecords!==true&&state.grenadeHold===undefined)state.grenadeHold=(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}})?`${state.id}:grenades`:null;
+  // So may a grenade's hits (checkGrenadeHold), whatever is queued later.
+  checkGrenadeHold(state);
   if(state.grenadeHold){
     const id=`upgrade:${state.grenadeHold}`;
     if(!(state.reconcile??[]).some(note=>note?.id===id)){noteForGM(state,id,"A grenade bursting at this phase end was saved before an upgrade and may be partly applied: undo any part already applied, then release it to resolve in full.");state.reconcile.at(-1).upgrade=true;await saveEncounter(state);}
@@ -1417,7 +1422,13 @@ async function advancePhase(user,payload) {
     if(key===upgradeHead)settleUpgrade(state);
     settleHitNotes(state,key);
     try{await saveEncounter(state);}
-    catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}
+    catch(error){
+      // A save that landed but could not be confirmed (the store's read-back
+      // failed) settled the hit: read again, nothing to discard.
+      let head,known=false;try{const now=encounter();head=now.pending?.length?pendingHitKey(now):null;known=true;}catch{}
+      if(known&&head!==key){error.message+=` Hit ${key} settled (its queue save landed); check the phase report, there is nothing to discard.`;error.publicMessage??=`Hit ${key} settled, but the phase end then failed; the GM has the reason. Advance again.`;throw error;}
+      await stopNote(key,target?.name??"A removed actor",error);throw error;
+    }
     settled=true;
   }
   if(settled)await clearHitRecords().catch(()=>{});
