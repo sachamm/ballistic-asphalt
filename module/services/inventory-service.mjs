@@ -13,6 +13,7 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
+const ID="ballistic-asphalt";
 
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
@@ -32,6 +33,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     validateRulesContext(stock.system.rules);
     if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+    // A purchased part needs its payment in the ledger; an entry an installed item came from is not installed again.
+    if(stock.txId!==undefined&&actor.system.service?.ledger?.[stock.txId]?.delta!==-stock.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before installing it.");
+    if(!stock.inventoryId.startsWith("legacy-")&&actor.items.some(item=>item.flags?.[ID]?.installedFrom===stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
@@ -71,7 +75,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     } else if(operation==="replaceTire") {tire.value=stats.tireDP;tire.max=stats.tireDP;tire.missing=false;}
     else {
       if(stock.system.kind==="tire") {tire.value=stock.system.durability.value;tire.max=stock.system.durability.max;tire.missing=false;}
-      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});itemEffects.push(()=>actor.createEmbeddedDocuments("Item",[data]));}
+      else {const data=foundry.utils.deepClone(stock);delete data._id;delete data.id;if(!stock.inventoryId.startsWith("legacy-"))data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:stock.inventoryId}};delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});itemEffects.push(()=>actor.createEmbeddedDocuments("Item",[data]));}
       service.salvaged.splice(index,1);
     }
     if(tire) {

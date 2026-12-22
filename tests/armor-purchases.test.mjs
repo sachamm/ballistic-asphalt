@@ -193,7 +193,7 @@ test("stock changed during the roll is re-checked and nothing is saved",async()=
   const {p,a,payload}=await builtCar({mechanic:0});
   await command("purchaseArmor",a,payload);p.system.mechanic=3;
   const stockId=a.system.service.armorStock[0].stockId,minutes=a.system.service.minutes;
-  globalThis.Roll=class extends globalThis.Roll{async evaluate(){a.system.service.armorStock[0].remainingPoints=4;return super.evaluate();}};
+  globalThis.Roll=class extends globalThis.Roll{async evaluate(){a.system.service.armorStock[0].note="edited";return super.evaluate();}};
   await assert.rejects(command("installArmor",a,{stock:stockId,person:p.id,tools:"basic"}),/changed during the installation roll, so this attempt saved nothing/);
   assert.equal(a.system.service.minutes,minutes);assert.equal(a.system.armor.front.max,20);
   globalThis.Roll=class extends globalThis.Roll{async evaluate(){a.system.design.armorType="fireproof";return super.evaluate();}};
@@ -348,10 +348,10 @@ test("a purchase never rewrites a recorded original armor profile, and distrusts
   assert.equal(a.system.originalArmor.recorded,false);
 });
 
-test("a first build whose power unit isn't created is left uninitialized, and a retry records the armor then built",async()=>{
+for(const [how,fail,message] of [["fails",async()=>{throw new Error("Item creation failed.");},/Item creation failed; the vehicle was left uninitialized, so build it again\./],["is cancelled",async()=>[],/power unit was not created \(its creation was cancelled\); the vehicle was left uninitialized/]])test(`a first build whose power unit creation ${how} is left uninitialized, and a retry records the armor then built`,async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);
-  const create=a.createEmbeddedDocuments;a.createEmbeddedDocuments=async()=>{throw new Error("Item creation failed.");};
-  try{await assert.rejects(command("build",a),/Item creation failed; the vehicle was left uninitialized, so build it again\./);}finally{a.createEmbeddedDocuments=create;}
+  const create=a.createEmbeddedDocuments;a.createEmbeddedDocuments=fail;
+  try{await assert.rejects(command("build",a),message);}finally{a.createEmbeddedDocuments=create;}
   assert.notEqual(a.system.initialized,true);
   a.system.armor.front.max=30;a.system.armor.front.value=30;
   await command("build",a);
@@ -360,7 +360,7 @@ test("a first build whose power unit isn't created is left uninitialized, and a 
 });
 
 test("a hook that alters the payment's ledger label or timestamp is reported as a partial save",async()=>{
-  for(const alter of [entry=>{entry.label="Edited";},entry=>{entry.at=0;}]) {
+  for(const alter of [entry=>{entry.label="Edited";},entry=>{entry.at=0;},entry=>{entry.at+=1;}]) {
     const {a,payload}=await builtCar({mechanic:0});
     interceptUpdates(a,{mutate:update=>{for(const [key,value] of Object.entries(update))if(key.startsWith("system.service.ledger."))alter(value);return update;}});
     await assert.rejects(command("purchaseArmor",a,payload),/only partly saved.*funds ledger entry/s);
@@ -377,4 +377,39 @@ test("armor installation with a partial portable shop searches for the part befo
     const entry=a.system.service.log.at(-1);
     assert.equal(entry.tools,tools);assert.deepEqual([entry.portableShop.die,entry.portableShop.available],[die,die===3]);
   }
+});
+
+test("a rebuild whose power unit update is cancelled is not reported as complete",async()=>{
+  const {a}=await builtCar(),plant=a.items.find(item=>item.system.kind==="plant");
+  plant.system.durability.max=1;plant.update=async()=>undefined;
+  await assert.rejects(command("build",a),/power unit's durability was not saved/);
+});
+
+// Paid stock is usable only as its records show: its payment in the ledger, and its installations in the log.
+test("stock whose payment or installation a hook stripped can't be installed again",async()=>{
+  const unpaid=await builtCar();
+  interceptUpdates(unpaid.a,{mutate:update=>Object.fromEntries(Object.entries(update).filter(([key])=>!key.startsWith("system.service.ledger.")))});
+  await assert.rejects(command("purchaseArmor",unpaid.a,unpaid.payload),/only partly saved/);
+  await assert.rejects(command("installArmor",unpaid.a,{stock:unpaid.a.system.service.armorStock[0].stockId,person:unpaid.p.id,tools:"basic"}),/no matching payment in the funds ledger/);
+  assert.equal(unpaid.a.system.armor.front.max,20);
+  resetGameplay();
+  const {p,a,payload}=await builtCar();
+  interceptUpdates(a,"apply",{strip:["system.service.armorStock"]});
+  assert.match(await command("purchaseArmor",a,payload),/Installation state is uncertain/);
+  await assert.rejects(command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"}),/does not match its installation log/);
+  assert.equal(a.system.armor.front.max,23,"no armor beyond the installed batch");
+});
+
+test("a purchased part installed before a later step failed is reported installed and can't be installed twice",async()=>{
+  const {p,a}=await builtCar({funds:5000}),weapon={preset:"gun",mount:"front",person:p.id,tools:"basic"};
+  interceptUpdates(a,"apply","throw");
+  assert.match(await command("purchaseWeapon",a,weapon),/The part was installed, but a later step failed \(Database write failed\)\. Its entry is still in the parts inventory and cannot be installed again/);
+  const [part]=a.system.service.salvaged,guns=a.items.filter(item=>item.type==="weapon").length;
+  await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${part.inventoryId}`,person:p.id,tools:"basic"}),/already installed/);
+  assert.equal(a.items.filter(item=>item.type==="weapon").length,guns);
+  resetGameplay();
+  const second=await builtCar({funds:5000});
+  interceptUpdates(second.a,{mutate:update=>Object.fromEntries(Object.entries(update).filter(([key])=>!key.startsWith("system.service.ledger.")))});
+  await assert.rejects(command("purchaseWeapon",second.a,{...weapon,person:second.p.id}),/only partly saved/);
+  await assert.rejects(command("service",second.a,{operation:"installPart",target:`stock:${second.a.system.service.salvaged[0].inventoryId}`,person:second.p.id,tools:"basic"}),/no matching payment in the funds ledger/);
 });

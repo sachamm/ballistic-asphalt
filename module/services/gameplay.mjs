@@ -1307,12 +1307,17 @@ async function buildVehicle(actor,state) {
   try{await confirmedSave(actor,{"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
   catch(error){throw await leaveUninitialized(error,await distrustOriginalArmor(actor,originalArmor));}
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
-  if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
-  else {
+  // Each power unit write is read back, resolved or rejected: a cancelled one (no error) is not a completed build.
+  let failure;
+  if (plant) {
+    const durability={max:stats.plantDP,value:Math.min(plant.system.durability.value,stats.plantDP)};
+    try{await plant.update({"system.durability.max":durability.max,"system.durability.value":durability.value});}catch(error){failure=error;}
+    if(plant.system.durability.max!==durability.max||plant.system.durability.value!==durability.value)throw failure??new Error("The power unit's durability was not saved (its update was cancelled); build again.");
+  } else {
     if(!fresh)plantData.system.durability.value=0;
     // A power unit saved despite an error completes the build.
-    try{await actor.createEmbeddedDocuments("Item",[plantData]);}
-    catch(error){if(!actor.items.some(item=>item.system.kind==="plant"))throw await leaveUninitialized(error);}
+    try{await actor.createEmbeddedDocuments("Item",[plantData]);}catch(error){failure=error;}
+    if(!actor.items.some(item=>item.system.kind==="plant"))throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
   }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;

@@ -69,7 +69,8 @@ const serialized=task=>{const run=writes.then(task);writes=run.catch(()=>{});ret
 // replay of unpaid work is detected too. Outside a scope it writes the effects
 // alone. A malformed ledger is never written: unpaid work then proceeds
 // without a marker, and paid work is refused.
-export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient},effects={}) {
+// at: the entry's time, fixed by a caller that reads the entry back (Date.now() otherwise).
+export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient,at},effects={}) {
   // inScope is fixed now: the scope may change while this write waits its turn.
   const root=fundsRoot(actor),path=`system.${root}`,auto=txId===undefined,inScope=auto&&Boolean(scope?.id);
   txId??=nextTransactionId();
@@ -94,7 +95,7 @@ export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insu
         return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
       }
     }
-    const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:Date.now()},insufficient);
+    const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:at??Date.now()},insufficient);
     if(plan.duplicate)return plan;
     update[`${path}.ledger.${plan.txId}`]=plan.entry;
     await actor.update(update);
