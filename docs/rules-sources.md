@@ -2064,25 +2064,25 @@ document they can already write (their own vehicle or character), whose
 values they could edit directly anyway; marking or damaging a document they
 do not own needs write access they lack.
 
-Upgrade: an encounter started before hit records (no `hitRecords` mark) saves
-(on GM load or its next command) which hit is at the queue's head, the only one
-the earlier version could have left interrupted (taken only once the hit count
-is well formed; a saved cutoff that cannot be read stops the head as
-malformed). That version kept no record for armor or turret hits, so such a
-head may be partly applied: it waits on a stored GM note until the GM has undone
-any part already applied and acknowledged it, then applies in full. A light or
-tire head waits the same way, but only the queue head present at the upgrade
-(recorded as `legacyStepHead` on the GM's load, or before the first advance or
-discard; hits queued after it are never held this way), when an old flag marker (`componentHit`, which
-every earlier version wrote for those hits) names it, or when it is a light hit on a light already destroyed in an encounter started before light steps (no `stepHits` mark): an earlier version that absorbed nothing wrote neither DP nor marker, so whether its hazard applied cannot be told. That decision is made once, from
-the head's documents before this version applies any of it, and saved
-(`legacyStepDecision`), so a light this version destroys is never taken for
-one the earlier version did. An encounter saved by the earlier record version kept its records in
-the encounter (`hitProgress`), which every client reads; they are deleted (from
-an ended encounter too; kept while the queue head cannot be named), and a
-queue head they name waits on the same note; an acknowledgment of that note
-given before the upgrade is dropped, so it releases nothing. A hold is released only by the
-GM's recorded acknowledgment of its own note (acknowledging every note at once
+Upgrade: in an encounter started before hit records (no `hitRecords` mark),
+the queue head at the first phase end may have been left part-applied with no
+record to tell, so it stops for the GM (conservatively, even if it was never
+started). The GM undoes any part already applied and acknowledges that hit's
+own stop note (acknowledging every note at once releases nothing), and the hit
+then applies in full; or discards it. Once it leaves the queue, or if the queue
+was empty, the encounter takes the mark and every later hit is recorded. In an
+encounter started with hit records but before light and tire steps (no
+`stepHits` mark), only the queue head present at the upgrade (recorded as
+`legacyStepHead` on the GM's load, or before the first advance or discard;
+hits queued after it are never held this way) waits on a stored GM note, when
+it is a light or tire hit that an old flag marker (`componentHit`, which every
+earlier version wrote for those hits) names, or a light hit on a light already
+destroyed: an earlier version that absorbed nothing wrote neither DP nor
+marker, so whether its hazard applied cannot be told. That decision is made
+once, from the head's documents before this version applies any of it, and
+saved (`legacyStepDecision`), so a light this version destroys is never taken
+for one the earlier version did. That hold is released only by the GM's
+recorded acknowledgment of its own note (acknowledging every note at once
 releases none; a note lost without one is saved again). Any error that stops a
 queued hit leaves one note for it, replaced on each stop; a participant that
 cannot be read leaves one only when it is the hit's own target (any other
