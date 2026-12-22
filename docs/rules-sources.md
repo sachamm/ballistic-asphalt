@@ -1997,8 +1997,9 @@ Any other value, or an item no longer installed, stops for the GM. A body hit's 
 damage runs once, as a step. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 A keyed tire hit first saves the struck tire's identity: its corner, its
-place among that corner's tires, and their labels, maximums and DP (but its
-own), and its loss flags, which must not change before its write. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
+place among that corner's tires, and their labels, maximums, DP and loss flags
+(but its own DP and flags, which its write changes), and its own loss flags,
+which must not change before its write; tire and wheelguard records name all of it. Every attempt, each read-back and each wheelguard write finds the tire by it, never by index:
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity, or naming another, is malformed. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
@@ -2006,7 +2007,12 @@ plan if the guard moves or its armor or armor type changes. The wheelguard
 interception, or its bypass, is found by the hit and never rolled again, so a guard removed after its confirmed
 interception still reduces the tire damage without a new roll. A confirmed tire
 hit settles even if the tire was removed since, but a tire record without its
-saved identity is malformed even once written. An unkeyed tire hit also
+saved identity is malformed even once written. Steps run only after the tire
+write, so steps without a tire record are malformed and the damage is never
+applied again. A record for a part another kind of hit writes (a tire target
+beside a turret hit, say) is malformed and releases no legacy hold. The tire
+write's read-back, first or retried, also checks the tire options (body family,
+active suspension) its loss events were computed with. An unkeyed tire hit also
 follows its tire through the wheelguard roll (a swap of paired tires stops it
 before the guard is damaged), and its write is read back too, by each tire's
 identity, against copies taken before the write. After the wheelguard roll and

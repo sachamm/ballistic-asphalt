@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff,tireOptions} from "../module/services/gameplay.mjs";
-import {planHit,tireTarget} from "../module/services/component-hits.mjs";
+import {planHit,tireTarget,targetText} from "../module/services/component-hits.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner,JournalDocument,ForcedReplacement} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -60,14 +60,13 @@ const seed=(actor,key,part,value,status="planned")=>seedRaw(actor,key,part,{acto
 // its target (tire 0), so only what a test changes is wrong.
 const tireFixture=(actor,key,value)=>{
   const tires=actor.system.tires.map((tire,index)=>index===0?{...tire,value:value.from.durability,wheelLost:value.from.wheelLost,missing:value.from.missing}:tire);
-  const {corner,nth,tires:names}=tireTarget(actor,0,key);
-  return {...value,options:tireOptions(actor),tires:tires.map(tire=>JSON.stringify([tire.corner,tire.label??"",tire.max??null,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing)])).sort().join(),target:JSON.stringify([corner,nth,names])};
+  return {...value,options:tireOptions(actor),tires:tires.map(tire=>JSON.stringify([tire.corner,tire.label??"",tire.max??null,tire.value,Boolean(tire.wheelLost),Boolean(tire.missing)])).sort().join(),target:targetText(tireTarget(actor,0,key))};
 };
 // Seeds the struck tire's identity record beside a seeded record, as a
 // keyed tire hit saves it before any tire or guard plan.
 const seedTarget=(actor,key)=>{const {same,...marker}=tireTarget(actor,0,key);hp.v[recordId(actor,key,"target")]={actor:actor.uuid,key,part:"target",status:"written",marker};};
 // The saved target as guard records name it.
-const targetOf=(actor,key)=>{const m=hp.v?.[recordId(actor,key,"target")]?.marker;return m&&JSON.stringify([m.corner,m.nth,m.tires]);};
+const targetOf=(actor,key)=>{const m=hp.v?.[recordId(actor,key,"target")]?.marker;return m&&targetText(m);};
 const MALFORMED=name=>new RegExp(`progress record for ${name} is malformed; nothing was applied`);
 // The next command refuses the target car's malformed record.
 const malformedNext=()=>assert.rejects(command("next"),MALFORMED("Target car"));
@@ -570,7 +569,7 @@ test("markers that would raise a value or clear a loss flag are malformed",async
   // Damage and DP match the hit, so clearing the flag is the only fault.
   seed(b,`${saved.id}:0`,"tire",{tire:0,tires:"",from:{...fields,wheelLost:true},to:{...fields,durability:6},amount:3,summary:"",events});seedTarget(b,`${saved.id}:0`);
   await malformedNext();assert.equal(b.system.tires[0].value,9);
-  saved.pending.length=0;queue(turretHit(b));
+  saved.pending.length=0;hp.v={};queue(turretHit(b));
   b.flags={};const real=await realArmor(b);
   tamper(real,m=>{m.to={plastic:25,metal:0};});
   await malformedNext();
@@ -582,7 +581,8 @@ test("a wheelguard marker that would raise its armor is malformed",async()=>{
   await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
   await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
   await command("start");queue({...tireHit(b),amount:5});
-  seed(b,`${saved.id}:0`,`guard:${guard.id}`,{guard:guard.id,armorType:"plastic",bypass:false,amount:0,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:5,metal:0,durability:1}});seedTarget(b,`${saved.id}:0`);
+  const record=validGuard(b,guard,`${saved.id}:0`,5);record.to.plastic=5;
+  seed(b,`${saved.id}:0`,`guard:${guard.id}`,record,"written");seedTarget(b,`${saved.id}:0`);
   await malformedNext();assert.equal(guard.system.guardArmor.value,2);
 });
 
@@ -1256,6 +1256,15 @@ test("an unkeyed hit stops, damaging neither tire, when paired tires are swapped
 });
 
 // A wheelguard at front-left with the given armor; the encounter is started.
+// A written wheelguard bypass record exactly as a hit of this amount saves it,
+// naming the saved target, so a test changes only the field under test.
+const validGuard=(b,guard,key,amount)=>({guard:guard.id,target:targetText(tireTarget(b,0,key)),armorType:"plastic",bypass:true,amount,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:2,metal:0,durability:1}});
+test("a valid written wheelguard bypass record resumes, so the malformed guard seeds fail only on the field they change",async()=>{
+  const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
+  seed(b,key,`guard:${guard.id}`,validGuard(b,guard,key,3),"written");seedTarget(b,key);
+  await command("next");assert.equal(b.system.tires[0].value,6);assert.equal(guard.system.guardArmor.value,2);assert.equal(saved.pending.length,0);
+});
+
 async function guarded(plastic=2) {
   const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
   await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
@@ -1286,11 +1295,11 @@ test("an unkeyed tire write a hook only reorders is read back as saved and repor
 });
 
 for(const [label,part,value] of [
-  ["a wheelguard record passing on more damage than the hit",guard=>`guard:${guard.id}`,guard=>({guard:guard.id,armorType:"plastic",bypass:false,amount:99,summary:"",from:{plastic:2,metal:0,durability:1},to:{plastic:2,metal:0,durability:1}})],
+  ["a wheelguard record passing on more damage than the hit",guard=>`guard:${guard.id}`,(guard,b,key)=>({...validGuard(b,guard,key,3),amount:99})],
   ["a tire record lowering DP by more than its damage",()=>"tire",()=>{const fields={durability:9,wheelLost:false,missing:false,handlingClass:3};return {tire:0,tires:"",from:fields,to:{...fields,durability:0},amount:3,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:false,hazards:[]}};}],
 ])test(`${label} is malformed`,async()=>{
   const {b,guard}=await guarded();queue(tireHit(b));const key=`${saved.id}:0`;
-  seed(b,key,part(guard),value(guard),"written");seedTarget(b,key);
+  seed(b,key,part(guard),value(guard,b,key),"written");seedTarget(b,key);
   await malformedNext();
   assert.equal(b.system.tires[0].value,9);assert.equal(guard.system.guardArmor.value,2);assert.equal(saved.pending.length,1);
 });
@@ -2204,4 +2213,44 @@ test("a store repair that fails after a discard is retried before the next hit",
   try{await execute({action:"discardPendingHit",payload:{key}},gm);}finally{JournalEntry.create=create;}
   assert.equal(saved.hitStoreRepair,true);
   await command("next");assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);assert.equal(saved.hitStoreRepair,undefined);
+});
+
+// #172 agent-review on 719fb4b and f3a1d58.
+for(const retry of [false,true])test(`active suspension failing during ${retry?"a retried":"the first"} tire write stops the hit before its loss effects run`,async()=>{
+  const {b}=await setup();const unit=await suspension(b);queue({...tireHit(b),amount:9});
+  const original=b.update.bind(b);let lose=retry;
+  b.update=async update=>{
+    if("system.tires" in update&&lose){lose=false;throw new Error("socket lost");}
+    const result=await original(update);if("system.tires" in update)unit.system.durability.value=0;return result;
+  };
+  if(retry)await assert.rejects(command("next"),/socket lost/);
+  await assert.rejects(command("next"),/tire handling options \(body family, active suspension\) changed during this hit's tire write/);
+  assert.equal(saved.pending.length,1);assert.equal(b.system.turnState.crash??null,null);
+});
+
+for(const [label,change] of [["wheel lost",tire=>{tire.wheelLost=true;}],["marked missing",tire=>{tire.missing=true;}]])test(`a paired tire ${label} after the target saves stops the hit before the guard is damaged`,async()=>{
+  const {b,guard}=await guarded();b.system.tires.push({label:"Tire 2",corner:"front-left",value:7,max:9});queue({...tireHit(b),amount:5});
+  afterSave(value=>entries(value).some(entry=>entry?.part==="target"),()=>{change(b.system.tires[1]);});
+  await assert.rejects(command("next"),/the tires at front-left changed since this hit struck/);
+  assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);
+});
+
+test("a guard record whose hit's saved target has other loss flags for the struck tire is malformed",async()=>{
+  const {b,guard}=await guardInterrupted();const key=`${saved.id}:0`;
+  hp.v[recordId(b,key,"target")].marker.flags=[true,true];
+  await malformedNext();assert.equal(b.system.tires[0].value,9);assert.equal(guard.system.guardArmor.value,0);
+});
+
+test("steps left without their tire record are malformed, and the tire is not damaged again",async()=>{
+  const {b}=await setup();queue(tireHit(b));const key=`${saved.id}:0`;
+  b.system.tires[0].value=6;hp.v={};seedTarget(b,key);
+  hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:hazard","done:hazard"]};
+  await malformedNext();assert.equal(b.system.tires[0].value,6);assert.equal(saved.pending.length,1);
+});
+
+test("a tire hit's target record never releases a turret hit's legacy hold",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await migrateLegacyHitCutoff();const key=`${saved.id}:0`;
+  hp.v={};seedTarget(b,key);
+  await assert.rejects(command("next"),MALFORMED("Target car"));assert.equal(b.system.armor.top.value,20);
 });

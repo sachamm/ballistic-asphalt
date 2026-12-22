@@ -39,8 +39,8 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing,unconfirmedWrite} from "./component-hits.mjs";
-import {planHit,stopText,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,recordHitTarget,recordedParts,tireTarget,tireSpec,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing} from "./component-hits.mjs";
+import {planHit,stopText,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,recordHitTarget,recordedParts,tireTarget,tireSpec,tireIdentity,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -866,6 +866,9 @@ async function damageTireDetailed(actor, index, hit, state, key) {
   let tireIndex=key&&!recorded?.written?await struckTire(state,actor,key,hitIndex):recorded?slotOf(actor,savedTarget(state,actor,key),null):hitIndex;
   if(!recorded?.written&&!actor.system.tires[tireIndex??-1])throw new Error(`${actor.name}: tire ${tireIndex+1} is not on the vehicle; nothing was applied. ${stopText(Boolean(key))}`);
   let intercepted,tireReports,excess=0,replay=null;
+  // Steps run only after the tire write, so steps without a tire record are
+  // malformed: the damage they followed is never applied again.
+  if(key&&!recorded&&stepsOf(state,actor,key).length)throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   if(recorded) {
     const missing=recordedMissing(tireState(actor,tireIndex,recorded),recorded,`${actor.name}: tire ${tireIndex+1} ${Object.keys(recorded.to).join("/")}`,{written:recorded.written});
     // The recorded loss events were computed from the tires as they were; any
@@ -959,6 +962,9 @@ async function confirmTireWrite(state,actor,key,record,expected,index) {
   const unconfirmed=unconfirmedRecord(tireState(actor,at,record),record);
   if(unconfirmed)throw new Error(`${actor.name}: tire ${at+1} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
   if(tireBag(actor.system.tires)!==expected)throw tiresMoved(actor);
+  // The loss events were computed with these options (body family, active
+  // suspension); one changed during the write makes them stale too.
+  if(!sameValue(tireOptions(actor),record.options))throw optionsMoved(actor);
   return at;
 }
 // A tire record's flags and handling follow its damage as fresh damage sets
@@ -979,8 +985,9 @@ function tireRecordFits(raw,hit,actor,target) {
   }catch{return false;}
 }
 const tiresMoved=actor=>new Error(`${actor.name}: the vehicle's tires changed during this hit's tire write, so its wheel-loss effects may no longer hold; nothing more was applied. The hit stays pending for GM review.`);
+const optionsMoved=actor=>new Error(`${actor.name}: the vehicle's tire handling options (body family, active suspension) changed during this hit's tire write, so its wheel-loss effects may no longer hold; nothing more was applied. The hit stays pending for GM review.`);
 // Every tire as a sorted bag, so a reorder alone is no change.
-const tireBag=tires=>tires.map(tire=>JSON.stringify([tire?.corner,tire?.label??"",tire?.max??null,tire?.value,Boolean(tire?.wheelLost),Boolean(tire?.missing)])).sort().join();
+const tireBag=tires=>tires.map(tire=>JSON.stringify([tire?.corner,...tireIdentity(tire)])).sort().join();
 function tireMarker(actor,tires,index,result,progress) {
   const fields=tire=>({durability:tire.value,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)});
   // The tires the loss events were computed from, checked before a retry writes.

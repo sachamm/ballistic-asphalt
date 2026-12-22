@@ -148,7 +148,7 @@ const STATUSES=["planned","written"];
 // confirmed. (Flag markers of light and tire hits: hitMarker, above.)
 export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   // The hit's steps record is checked too, before any effect.
-  stepsOf(state,actor,key);hitRecordIds(state,actor,key);
+  stepsOf(state,actor,key);hitRecordIds(state,actor,key,part==="armor"?"armor":"tire");
   const raw=records(state,actor)[recordId(actor,key,part)];
   if(raw===undefined)return null;
   if(!plain(raw)||raw.actor!==actor.uuid||raw.key!==key||raw.part!==part||!STATUSES.includes(raw.status)||!plain(raw.marker)||raw.marker.key!==key)throw malformedRecord(actor);
@@ -159,11 +159,12 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   return {...marker,written,migrated:raw.migrated===true};
 }
 
-// This hit's record ids; one naming a part this version never writes is malformed.
-const PARTS=["armor","steps","conflict","target","tire"];
-function hitRecordIds(state,actor,key) {
+// This hit's record ids; one naming a part this version never writes for
+// this kind of hit (armor or turret; tire) is malformed.
+const PARTS={armor:part=>part==="armor",tire:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part)};
+function hitRecordIds(state,actor,key,kind) {
   const prefix=recordId(actor,key,""),ids=Object.keys(records(state,actor)).filter(id=>id.startsWith(prefix));
-  if(ids.some(id=>{const part=id.slice(prefix.length);return !PARTS.includes(part)&&!/^guard:[A-Za-z0-9]+$/.test(part);}))throw malformedRecord(actor);
+  if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!PARTS[kind](part);}))throw malformedRecord(actor);
   return ids;
 }
 // Saves one record change and confirms it in the saved encounter.
@@ -195,9 +196,13 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
     throw error;
   }
 }
+// A tire as a hit identifies it: label, maximum, DP and loss flags.
+export const tireIdentity=tire=>[tire?.label??"",tire?.max??null,tire?.value,Boolean(tire?.wheelLost),Boolean(tire?.missing)];
 // A tire's identity for a hit (gameplay.mjs struckTire): its corner, place
-// among that corner's tires (same), and their labels, maximums and DP (but its own).
-export const tireSpec=(tire,struck)=>JSON.stringify([tire.label??"",tire.max??null,struck?null:tire.value]);
+// among that corner's tires (same), and their identities; the struck tire's
+// own DP and flags, which this hit changes, are left out (its flags are
+// saved apart, and checked before its write).
+export const tireSpec=(tire,struck)=>JSON.stringify(struck?[tire.label??"",tire.max??null,null]:tireIdentity(tire));
 export const lossFlags=tire=>[Boolean(tire?.wheelLost),Boolean(tire?.missing)];
 export function tireTarget(actor,index,key) {
   const corner=actor.system.tires[index]?.corner,same=actor.system.tires.flatMap((tire,other)=>tire.corner===corner?[other]:[]),nth=same.indexOf(index);
@@ -205,7 +210,7 @@ export function tireTarget(actor,index,key) {
 }
 // A keyed tire hit's saved target, and its text as tire and guard records name it.
 export const savedTarget=(state,actor,key)=>recordMarker(state,actor,key,"target",{corner:isText,nth:isCount,tires:value=>Array.isArray(value)&&value.every(isText),flags:value=>Array.isArray(value)&&value.length===2&&value.every(flag=>typeof flag==="boolean")},raw=>raw.nth<raw.tires.length);
-export const targetText=target=>JSON.stringify([target.corner,target.nth,target.tires]);
+export const targetText=target=>JSON.stringify([target.corner,target.nth,target.tires,target.flags]);
 // A hit's target identity (gameplay.mjs struckTire), saved before any plan.
 export const recordHitTarget=(state,actor,key,{same:_,...marker})=>saveRecord(state,actor,recordId(actor,key,"target"),{actor:actor.uuid,key,part:"target",status:"written",marker},"struck tire");
 // The parts with a record for this hit whose name starts with prefix.
@@ -304,7 +309,7 @@ function legacyHit(state,key,tire) {
 // is gone waits for the GM to discard it, never settling unapplied.
 export const legacyHeld=(state,key,hit)=>!hit?.searchlight&&legacyHit(state,key,hit?.tire!==undefined);
 export async function holdLegacyHit(state,actor,key,hit) {
-  if(hit?.searchlight||!legacyHit(state,key,hit?.tire!==undefined)||hitRecordIds(state,actor,key).length)return;
+  if(hit?.searchlight||!legacyHit(state,key,hit?.tire!==undefined)||hitRecordIds(state,actor,key,hit?.tire!==undefined?"tire":"armor").length)return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   // Released only by the GM's recorded acknowledgment, never by a missing note
   // (one dropped by a partial write is saved again).
