@@ -1690,3 +1690,21 @@ test("a sidecar removed from the design while its hazard plan saves stops the ha
   const {b}=await sidecarFixture(),restore=duringStoreWrite('"plan:hazard"',()=>{b.system.design.sidecar=false;});
   await stops(/the target changed since this hit's plan was saved/);restore();assert.equal(b.system.turnState.crash,undefined);assert.equal(saved.pending.length,1);
 });
+// #183 review of cea5f69: a route's inputs stay inputs of every later step; a sidecar share is checked against the penetration left; report text never blocks a retry.
+for(const [label,face,text,change] of [["its exposed wheel removed while its body damage plan saves",1,'"plan:damage"',b=>{b.system.tires=b.system.tires.slice(1);}],["reversed while its wheel's tire plan saves",6,'"plan:tire"',b=>{b.system.design.reversed=true;}]])test(`a trike hit with ${label} stops before that write`,async()=>{
+  fixedDice(face);const {b}=await trike(),before=JSON.stringify([b.system.armor,b.system.tires[0].value]),restore=duringStoreWrite(text,()=>change(b));
+  await stops(/the target changed since this hit's plan was saved/);restore();
+  assert.equal(JSON.stringify([b.system.armor,b.system.tires[0].value]),before,"nothing is applied");assert.equal(saved.pending.length,1);
+});
+test("a recorded sidecar passenger share larger than the penetration left after its items is malformed",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await stops(/socket lost/);restore();
+  const done=Object.values(records())[0].results.sidecar;assert.equal(done.penetrated,4);
+  Object.assign(done,{items:[{id:"x",before:{durability:3,rockets:0},after:{durability:0,rockets:0}}],injury:{...done.injury??{id:q.id,protection:{gear:{},dice:{shield:null,kit:null,vest:null}}},amount:4}});
+  await stops(/progress record for Target car is malformed/);assert.equal(q.system.health.value,3);
+});
+test("a sidecar item renamed after a cancelled sidecar write does not block the retry",async()=>{
+  const {b}=await sidecarFixture();b.system.sidecar.passengerId=null;const gun=b.items.find(item=>item.system.onSidecar);
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");await stops(/cancelled before it saved/);restore();
+  gun.name="Renamed gun";await next();assert.equal(saved.pending.length,0);assert.ok(gun.system.durability.value<3,"the item took its damage");
+});

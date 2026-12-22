@@ -98,13 +98,15 @@ function changedOnly(document,update) {
 }
 // A step's update, marked when keyed; landed only when update() returns the document.
 // result: what the step worked out, kept in the GM-only record before it writes.
+const mechanical=value=>plain(value)?Object.fromEntries(Object.entries(value).filter(([key])=>key!=="reports"&&key!=="summary")):value;
 export async function stepUpdate(document,progress,step,update,what,result=undefined,found=null) {
   // Values already saved are left out, so a no-op unkeyed write is skipped, not read as cancelled.
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
   const changed=()=>new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`),live=()=>({...writtenPlan(document,update),...(found?.inputs?{inputs:plainCopy(found.inputs(document))}:{})});
   // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
-  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&!sameFacts(stepResult(progress,step),result))throw changed();
+  // Compared by its mechanical facts only: report text (reports, summary) may change with a renamed item.
+  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&!sameFacts(mechanical(stepResult(progress,step)),mechanical(result)))throw changed();
   if(progress) {
     const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
     if(saved!==undefined&&!sameFacts(saved,plan))throw changed();
@@ -120,6 +122,8 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
   // With no wait before the write, the plan's found values and inputs are reread after the store writes.
   if(progress&&!sameFacts(live(),stepResult(progress,`plan:${step}`)))throw changed();
+  // So are the inputs an earlier step recorded that this one depends on (progress.route: a trike's route), for every later step of the hit.
+  if(progress?.route&&!sameFacts(progress.route.read(),progress.route.seen))throw changed();
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);

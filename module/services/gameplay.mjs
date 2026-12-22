@@ -1106,6 +1106,8 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         if (progress && !(isTrikeBody(actor.system.design.body) && hitSide === (actor.system.design.reversed ? "rear" : "front"))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
         // So is the exposed wheel: one added or removed since the route's inputs never sends the hit another way.
         if (progress && route.present !== actor.system.tires.some(t => t.corner === wheelSide)) throw new Error(`${actor.name}: the ${wheelSide} wheel this hit's route was worked out with was ${route.present ? "removed" : "added"}; nothing more was applied. ${RECONCILE}`);
+        // The route's inputs stay inputs of every later step (the wheel or body damage, the hazard), reread right before each writes.
+        if (progress) progress.route = {seen: {trike: true, reversed: wheelSide === "rear", present: route.present}, read: () => ({trike: isTrikeBody(actor.system.design.body), reversed: Boolean(actor.system.design.reversed), present: actor.system.tires.some(t => t.corner === wheelSide)})};
         if (route.wheel) {
           const idx = actor.system.tires.findIndex(t => t.corner === route.corner);
           if (idx < 0) throw new Error(`${actor.name}: the ${route.corner} wheel this hit struck is gone; nothing more was applied. ${RECONCILE}`);

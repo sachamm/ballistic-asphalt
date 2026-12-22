@@ -20,7 +20,9 @@ const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left"
 // passenger's injury (injury-<id>); and the damage hazard. A retry skips each
 // step whose marker saved, and replays the kept dice of any that did not.
 // A queued passenger injury always has its protection recorded.
-const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id))&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&value.injury.amount<=value.penetrated&&plain(value.injury.protection)))&&typeof value.attached==="boolean";
+// Each item's loss, and the passenger's share: exactly the penetration left after the items.
+const itemLoss=entry=>entry.before?.durability-entry.after?.durability;
+const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&plain(value.armor)&&Array.isArray(value.items)&&value.items.every(entry=>plain(entry)&&isText(entry.id)&&isCount(itemLoss(entry)))&&isCount(value.penetrated)&&value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)<=value.penetrated&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)&&value.injury.amount===value.penetrated-value.items.reduce((sum,entry)=>sum+itemLoss(entry),0)&&plain(value.injury.protection)))&&typeof value.attached==="boolean";
 // Whether the vehicle still has its sidecar (attached, or a detached frame), and whether it is attached: the shared predicates for every sidecar hit step's checks and inputs (the hazard's too).
 const sidecarPresent = vehicle => Boolean(vehicle.system.design.sidecar && (vehicle.system.sidecar?.attached || vehicle.system.sidecar?.frame));
 export const sidecarAttached = vehicle => Boolean(vehicle.system.design?.sidecar && vehicle.system.sidecar?.attached);
