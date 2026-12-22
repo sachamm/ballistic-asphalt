@@ -834,14 +834,11 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   await refreshHandlingEquipment(actor);
   // The values the check is worked out from, before its dice (stepBase).
   // Its outcome is worked out from these facts as read then (seen), never from values changed during its dice.
-  const base=progress?stepBase(actor,controlFacts(state)):null,seen=base?.seen??controlFacts(state)(actor);
-  let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
-  const token=counter??actor.getActiveTokens(false,true)[0];
-  if(road&&difficulty>0&&token) {
-    const geometry=tokenPose(token);
-    // `at` reads oil where the event happened; otherwise the saved token pose.
-    if(roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone)))environment+=2;
-  }
+  // `at` reads oil where the event happened; otherwise the saved token pose. Oil is one of its inputs.
+  const token=counter??actor.getActiveTokens(false,true)[0],oil=()=>{if(!road||difficulty<=0||!token)return false;const geometry=tokenPose(token);return roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));};
+  const facts=target=>({...controlFacts(state)(target),oil:oil()}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
+  let environment=road&&difficulty>0?conditionDifficulty(seen.conditions):0;
+  if(seen.oil)environment+=2;
   if(braking&&installedWorking(actor.items.contents,"brakeControl"))environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
   const requirement=controlRequirement({speed:actor.system.speed,handling:actor.system.handling,difficulty});

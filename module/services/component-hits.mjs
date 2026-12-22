@@ -107,8 +107,10 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   if(progress) {
     const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
     if(saved!==undefined&&canonical(saved)!==canonical(plan))throw changed();
-    // A first plan the document no longer matches (changed during the step's waits) is never saved: only what was staged before it (dice, a protection snapshot) is, so a retry after the GM restores the target reuses it.
-    if(saved===undefined&&!sameFacts(live(),plan)){if(progress.staged){progress.staged=false;await saveHitRecord(progress.key,progress.record);}throw changed();}
+    // A first plan the document no longer matches (changed during the step's waits) is never saved: what was staged (dice, a protection snapshot) is, with the values and inputs it was worked out from (base:<step>), and every retry stops until the GM restores them.
+    const base=value=>Object.fromEntries(Object.entries(value).map(([path,entry])=>[path,path==="inputs"?entry:entry[0]])),kept=stepResult(progress,`base:${step}`);
+    if(kept!==undefined&&!sameFacts(base(live()),kept))throw changed();
+    if(saved===undefined&&!sameFacts(live(),plan)){progress.staged=false;progress.record={...progress.record,results:{...progress.record.results,[`base:${step}`]:base(plan)}};await saveHitRecord(progress.key,progress.record);throw changed();}
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }
   // A token, result and plan already saved are not written again.

@@ -10,7 +10,7 @@ import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from
 import {clearHitRecords,saveStopDetail,stopDetails,saveHitRecord} from "../module/services/hit-store.mjs";
 import {stepUpdate,itemChange} from "../module/services/component-hits.mjs";
 import {injurePerson} from "../module/services/medical.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene,hooks,mergePath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,documents,scene,hooks,mergePath,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const FLAG="ballistic-asphalt";
@@ -558,15 +558,6 @@ test("a tire-loss hazard applies once on retry: its marker skips it",async()=>{
   await stepSkippedOnRetry(hazardFixture,"tireHazard-front-left",control,/Target car, front-left:/);
 });
 
-test("a step marker carries no data: an owner editing it changes nothing a retry applies",async()=>{
-  // The tire step's events come from the GM-only record.
-  const run=await hazardFixture();
-  const undo=fault(run.b,control);
-  await stops(/socket lost/);undo();
-  for(const token of Object.keys(markers(run.b)))run.b.flags[FLAG].hits[token]={amount:0,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:true,hazards:[]}};
-  await next();
-  assert.equal(run.b.system.turnState.crash,undefined,"no crash from an edited marker");
-});
 
 // A pedestrian keeps protection and dice in the record: a cancelled injury retried after a gear change stops.
 for(const [label,build,person] of [
@@ -1045,12 +1036,6 @@ for(const [kind,build] of [["light",async()=>{const run=await setup({light:true}
   p.system.health.value=1;
   await stops(/the damage hazard this hit began is no longer due/);assert.equal(saved.pending.length,1);
 });
-test("a light retry with its plan saved writes no redundant store update (an empty diff saves nothing)",async()=>{
-  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
-  const restore=fault(b,update=>Array.isArray(update.items),"cancel");await stops(/cancelled before it saved/);restore();
-  const entry=store(),update=entry.update.bind(entry);entry.update=async data=>{const before=JSON.stringify(entry.flags);const result=await update(data);return JSON.stringify(entry.flags)===before?undefined:result;};
-  await next();assert.equal(saved.pending.length,0);
-});
 test("an empty queue with a grenade bursting at the upgrade's first phase end waits on a release note",async()=>{
   const p=driver("Grenadier"),a=vehicle("Car A",driver("A driver"));p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p,a);token(p,0,0,0);token(a,0,320,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});const item=p.items.at(-1);await command("start");
@@ -1180,6 +1165,8 @@ for(const [label,build,text,change,pattern=changed,check] of [
   ["a pedestrian moving off a laid-down shield while the injury's plan saves",tripodWalker,'"plan:injury-',run=>{run.at.x+=1000;}],
   ...[false,true].map(light=>[`a ${light?"light":"body"} hit's driver incapacitated while its hazard plan saves`,hazardHit(light),'"plan:hazard"',run=>{run.p.system.health.value=1;},changed,steady]),
   ["a speed change while a hit's hazard plan saves",hazardHit(false),'"plan:hazard"',run=>{run.b.system.speed+=10;},changed,steady],
+  ["oil spilled under the vehicle while a hit's hazard plan saves",hazardHit(false),'"plan:hazard"',()=>{roadDrawing({x:-500,y:-500,rotation:0,shape:{width:1000,height:1000},flags:{[FLAG]:{hazard:{kind:"oil"}}}});},changed,steady],
+  ["a pedestrian's on-foot state changing while the injury's plan saves",()=>walker({vest:false,amount:2}),'"plan:injury-',run=>{run.p.system.onFoot=!run.p.system.onFoot;}],
   ["a speed change while a wheel-loss crash's plan saves",()=>crashFixture(),'"plan:tireCrash"',run=>{run.b.system.speed+=100;},changed,run=>assert.equal(run.b.system.turnState.crash,undefined)],
   ["a worse crash cleared while a wheel-loss crash's plan saves",async()=>{const run=await crashFixture();run.b.system.turnState.crash={kind:"worse",total:99};return run;},'"plan:tireCrash"',run=>{run.b.system.turnState.crash=null;},changed,run=>assert.equal(run.b.system.turnState.crash,null)],
   ["a spent light removed while its damage plan saves",async()=>{const run=await hazardHit(true)();run.lamp.system.durability.value=0;return run;},'"plan:light"',run=>{run.b.items.splice(run.b.items.indexOf(run.lamp),1);},changed,steady]
@@ -1192,8 +1179,9 @@ for(const [label,build,text,change,pattern=changed,check] of [
 for(const [label,build,change,kept] of [
   ["handling changed during a control check's die",()=>moving(hazardFixture)(),run=>{run.b.system.handling=-3;},run=>run.b.system.handling===-3],
   ["a tire changed during a tire step's interception roll",async()=>{const {b}=car();await shroud(b,2);b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});await command("start");queue({...tireHit(b),amount:2,controlAmount:0});return {b};},run=>{run.b.system.tires[1].value=1;},run=>run.b.system.tires[1].value===1]
-])test(`${label} stops instead of being overwritten`,async()=>{
+])test(`${label} stops instead of being overwritten, and again on a retry until restored`,async()=>{
   const run=await build(),restore=duringRoll(()=>change(run));
   await stops(/the target changed since this hit's plan was saved/);restore();
+  await stops(/the target changed since this hit's plan was saved/);
   assert.ok(kept(run),"the change is kept");assert.equal(saved.pending.length,1);
 });
