@@ -2046,7 +2046,8 @@ releases none; a note lost without one is saved again). Any error that stops a
 queued hit leaves one note for it, replaced on each stop. The note, in the
 encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
-store, shown on the GM's record sheet and in the command's error; a hold waits on its
+store (until the hit settles), shown on the GM's record sheet and in the
+command's error; an upgrade hold's note names no target either; a hold waits on its
 own note. A gone target whose hit has a record or a hold stops for the GM. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.

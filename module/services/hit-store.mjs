@@ -106,6 +106,9 @@ export const clearHitRecords=()=>serial(async()=>{
   try{if(now.pending?.length)head=pendingHitKey(now);}catch{}
   const kept=head&&hits[head]!==undefined?{[head]:hits[head]}:{};
   if(Object.keys(hits).length!==Object.keys(kept).length)await write(entry,kept);
+  // A settled hit's stop reason leaves with its record.
+  const stops=entry.getFlag(ID,"stops");
+  if(plain(stops)&&Object.keys(stops).some(key=>key!==head))await entry.update({[`flags.${ID}.stops`]:new foundry.data.operators.ForcedReplacement(head&&isText(stops[head])?{[head]:stops[head]}:{})});
 });
 // A stopped hit's details (its reason may name crew, damage or concealed
 // equipment) are kept here for the GM; the shared encounter note stays generic.
