@@ -114,6 +114,9 @@ export const clearHitRecords=()=>serial(async()=>{
 // equipment) are kept here for the GM; the shared encounter note stays generic.
 // Only the queue head's are kept. Best effort: the GM also gets the error itself.
 export const saveStopDetail=(key,text)=>serial(async()=>{
+  // A delayed failure of an earlier hit never replaces the current head's detail.
+  let head=null;try{head=pendingHitKey(readEncounter());}catch{}
+  if(head!==key)return;
   const entry=store();
   if(entry)await entry.update({[`flags.${ID}.stops`]:new foundry.data.operators.ForcedReplacement({[key]:text})});
 }).catch(()=>{});

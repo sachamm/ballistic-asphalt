@@ -6,7 +6,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
-import {clearHitRecords} from "../module/services/hit-store.mjs";
+import {clearHitRecords,saveStopDetail,stopDetails} from "../module/services/hit-store.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -474,4 +474,36 @@ test("a phase that changed while the store was made stops the advance; a cancell
   JournalEntry.create=async data=>{const entry=await create(data);setSaved({...saved,phase:saved.phase+1});return entry;};
   await assert.rejects(command("next"),/phase has changed/);assert.equal(b.system.armor.front.value,20);
   JournalEntry.create=create;
+});
+
+test("a stored record missing a rocket pod's item facts is malformed, so the pod never loses DP without its rockets",async()=>{
+  const {b,weapon}=await setup({turret:true});Object.assign(weapon.system,{rocketPod:true,rockets:10});b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
+  const restore=fault(b,update=>Array.isArray(update.items),"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  records()[`${saved.id}:0`].inputs.items={};
+  await assert.rejects(command("next"),/progress record for Target car is malformed; nothing was applied/);
+  assert.equal(weapon.system.durability.value,3);assert.equal(weapon.system.rockets,10);assert.equal(saved.pending.length,1);
+});
+
+test("only a failed lookup of the queue head's own target leaves its discardable stop note",async()=>{
+  const {b}=await setup();const other=vehicle("Bystander",driver("Bystander driver"));game.actors.push(other);token(other,0,2000,0);
+  saved.participants.push(other.uuid);queue(frontHit(b,3));
+  const lookup=globalThis.fromUuid;
+  for(const [failing,noted] of [[other.uuid,false],[b.uuid,true]]) {
+    saved.reconcile=[];
+    globalThis.fromUuid=async uuid=>{if(uuid===failing)throw new Error("unreadable");return lookup(uuid);};
+    await assert.rejects(command("next"),/cannot be read \(unreadable\)/);
+    globalThis.fromUuid=lookup;
+    assert.equal((saved.reconcile??[]).some(note=>note?.id===`stop:${saved.id}:0`),noted,failing);
+  }
+  assert.equal(saved.pending.length,1);assert.equal(b.system.armor.front.value,20);
+});
+
+test("a delayed stop detail of a hit no longer at the queue head never replaces the head's",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));
+  const restore=fault(b,update=>Array.isArray(update.items)||"system.armor.front.value" in update||"system.armor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const head=`${saved.id}:0`,before=stopDetails();assert.ok(before[head],"the head's detail is stored");
+  await saveStopDetail(`${saved.id}:7`,"stale");
+  assert.deepEqual(stopDetails(),before);
 });
