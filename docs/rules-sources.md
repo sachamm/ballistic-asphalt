@@ -2063,17 +2063,21 @@ fails); a store is never read as empty. Every record save, and each effect
 after it, needs this client to be the active GM and the hit to be the saved
 encounter's queue head, checked before, inside and after the save, and again before each effect
 that no save precedes (a resumed armor write, an issued item write); every
-effect write helper (dependents, each airfoil write, the handling refresh)
+effect write helper (dependents, each airfoil write, the handling refresh,
+and each write an injury makes: the person, then any armor, kit or vest)
 runs the same check just before it writes, so a handover between two writes
-stops the second. Each store write gets its own copy of its records, read back
+stops the second; a hit's dependent and handling writes are read back too. Each store write gets its own copy of its records, read back
 against a separate copy, so a hook editing the payload in place cannot pass
-its own edit off as saved. A refused mark whose withdrawal fails holds the hit by a hold record
+its own edit off as saved, and a record found saved changed by another write
+holds the hit for the GM rather than let a retry rely on it. A refused mark whose withdrawal fails holds the hit by a hold record
 in the store or its note in the encounter, either of which holds it; the
 store is made one call at a time, never replacing a store another call named,
 and moved records are merged with the store's latest records in its own turn.
 An acknowledged hold's acknowledgment is consumed only once its records read
 back cleared. Records an earlier version left that cannot move stop the queue
-head with its note, so the GM can discard the hit. Hits that
+head with its note, so the GM can discard the hit; they leave the encounter
+only while they are still the ones moved. An advance that made the store
+repeats its readiness checks on the encounter it then reads. Hits that
 phase-end fire or grenades queue are saved to the queue before any is resolved. A settled hit's
 records are removed after the save that takes it out of the queue, and any left
 by a failed removal go before the next hit runs (only the queue head has

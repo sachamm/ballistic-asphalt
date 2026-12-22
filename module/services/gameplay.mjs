@@ -1016,7 +1016,7 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
       // A keyed batch never skips a recorded person: a throw here leaves the
       // step for the GM unless nothing changed.
       if(!person&&key)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
-      if(person)reports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
+      if(person)reports.push(await injurePerson(person,received,state,{guard:effectGuard(state,actor,key),weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")}));
     }
     return reports;
   };
@@ -1402,21 +1402,29 @@ const stopNote=(key,name,error)=>mutateEncounter(draft=>{
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
-  if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
-  if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
-  // A damaged debris record stops the advance before any phase-end effect
-  // (checked again at the debris step).
-  assertPhaseDebrisUsable(state);
-  // Validate and resolve contact references before any phase-end effect.
-  const contactTokens=await resolveContactTokens(state.collisionContacts);
-  await assertMovementComplete(state);
+  // Every readiness check, run on the encounter the advance resolves: again
+  // after the store is made, which reads the encounter afresh.
+  const ready=async state=>{
+    if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
+    if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
+    // A damaged debris record stops the advance before any phase-end effect
+    // (checked again at the debris step).
+    assertPhaseDebrisUsable(state);
+    // Validate and resolve contact references before any phase-end effect.
+    const contactTokens=await resolveContactTokens(state.collisionContacts);
+    await assertMovementComplete(state);
+    return contactTokens;
+  };
+  let contactTokens=await ready(state);
   // Once the advance is allowed, the GM-only hit-progress store is made (and
   // records an earlier version kept in the encounter moved there), then the
   // encounter read again, so no later save is rebased over that write.
   // A failure (records an earlier version left that cannot move) stops the
   // queue head with its note, which the GM answers by discarding the hit.
-  try{if(await prepareHitStore())state=encounter();}
+  let made=false;
+  try{made=await prepareHitStore();}
   catch(error){const now=encounter();let key=null;try{key=now.pending?.length?pendingHitKey(now):null;}catch{}if(key)await stopNote(key,"Hit progress",error);throw error;}
+  if(made){state=encounter();contactTokens=await ready(state);}
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   // Hits that phase-end fire or grenades queued are saved (with the grenades
@@ -1440,7 +1448,7 @@ async function advancePhase(user,payload) {
         const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
         if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
       }
-      summaries.push(target.type==="driver"?await heldStep(state,target,key,"injuries","the injuries",()=>injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));}
+      summaries.push(target.type==="driver"?await heldStep(state,target,key,"injuries","the injuries",()=>injurePerson(target,hit.amount,state,{guard:effectGuard(state,target,key),weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"}),[target]):await damageVehicle(target,hit,state,undefined,key));}
     } catch(error) {
       // Every stop of a queued hit (a malformed record, a conflict, a part
       // gone) leaves one note, with its latest reason, that the GM can answer

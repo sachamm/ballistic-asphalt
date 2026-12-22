@@ -174,16 +174,25 @@ export function assertResolver(state,actor,key) {
 }
 // Saves one record change and confirms it in the GM-only store; the resolver
 // is checked before, inside the serialized write, and after the read-back.
-async function saveRecord(state,actor,id,value,what) {
+async function saveRecord(state,actor,id,value,what,{hold=true}={}) {
   // Stamped per save, so another client's equal record is never read back as ours.
   if(value!==undefined)value={...value,attempt:foundry.utils.randomID()};
-  const expected=structuredClone(value);
-  records(state,actor);
+  const expected=structuredClone(value),before=structuredClone(records(state,actor)[id]);
   const key=id.split("|")[1],check=()=>assertResolver(state,actor,key);
   check();
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;},check);}catch(caught){error=caught;}
-  if(!sameValue(readProgress()?.[id],expected))throw new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  let found;try{found=readProgress()?.[id];}catch{found=undefined;}
+  if(!sameValue(found,expected)) {
+    const failed=new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+    // A record saved changed (by another write) could change what a retry
+    // does with this hit, so the hit is held for the GM, never resumed from it.
+    if(hold&&found!==undefined&&!sameValue(found,before)) {
+      const {held}=await holdHit(state,actor,key,`${actor.name}: the progress of hit ${key} was saved changed by another write, so a retry cannot rely on it; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
+      if(held){failed.message+=" The hit is held for the GM.";failed.held=true;}
+    }
+    throw failed;
+  }
   check();
 }
 // Saves a marker as planned before its write; refused while another hit on the
@@ -204,24 +213,26 @@ export async function planHit(state,actor,key,part,marker,unchanged=null) {
 // the latest encounter (the failed save retires this action's copy); if that
 // fails too, the mark stays, and a retry finding its change saved
 // without confirmation holds the hit (recordedMissing, markedItemWrites).
+// Holds a hit for the GM by either of two independent saves, only while it is
+// still this encounter's queue head: a hold record in the store, and its note
+// in the encounter (holdConflictedHit holds on either; a note lost after the
+// record is saved is saved again on retry). Each hold has its own note id.
+async function holdHit(state,actor,key,text) {
+  const id=recordId(actor,key,"conflict"),hold=foundry.utils.randomID(),noteId=`conflict:${key}:${hold}`;
+  let holdError=null;
+  try{await saveRecord(state,actor,id,{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}},"hold",{hold:false});}catch(caught){holdError=caught;}
+  await mutateEncounter(draft=>{
+    if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
+    draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
+    noteForGM(draft,noteId,text,key);
+  }).catch(()=>{});
+  return {held:!holdError||(readEncounter().reconcile??[]).some(note=>note?.id===noteId),holdError};
+}
 async function withdrawOrHold(state,actor,key,withdraw,what,error) {
   try{await withdraw();return;}
   catch(withdrawError) {
-    const text=`${actor.name}: hit ${key} was refused after its ${what} was saved, and that mark could not be withdrawn; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
-    // Each hold has its own note id.
-    const id=recordId(actor,key,"conflict"),hold=foundry.utils.randomID(),noteId=`conflict:${key}:${hold}`;
-    // Held by either of two independent saves, only while this hit is still
-    // this encounter's queue head: the hold record in the store, and its note
-    // in the encounter (holdConflictedHit holds on either; a note lost after
-    // the record is saved is saved again on retry).
-    let holdError=null;
-    try{await saveRecord(state,actor,id,{actor:actor.uuid,key,part:"conflict",status:"written",marker:{key,hold}},"hold");}catch(caught){holdError=caught;}
-    await mutateEncounter(draft=>{
-      if(draft.id!==state.id||!draft.pending?.length||pendingHitKey(draft)!==key)return;
-      draft.reconcile=(draft.reconcile??[]).filter(note=>note?.id!==`stop:${key}`);
-      noteForGM(draft,noteId,text,key);
-    }).catch(()=>{});
-    if(!holdError||(readEncounter().reconcile??[]).some(note=>note?.id===noteId)) {
+    const {held,holdError}=await holdHit(state,actor,key,`${actor.name}: hit ${key} was refused after its ${what} was saved, and that mark could not be withdrawn; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
+    if(held) {
       error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}), so the hit is held for the GM.`;
       // The hold's own note is the hit's one note.
       error.held=true;
@@ -407,7 +418,11 @@ export async function migrateHitStore() {
     return {...latest,...Object.fromEntries(Object.entries(legacy).map(([id,entry])=>[id,moved(entry)]))};
   });}catch{}
   if(merged===undefined||!sameValue(readProgress(),merged))throw new Error("The hit-progress records in the encounter could not be moved to GM-only storage; they stay there, and nothing was applied. The hit stays pending for GM review.");
-  await mutateEncounter(draft=>{delete draft.hitProgress;});
+  // Only if the encounter's records are still the ones moved: newer ones
+  // stay (and the next attempt moves them too).
+  const id=readEncounter().id;let removed=false;
+  await mutateEncounter(draft=>{if(draft.id!==id||!sameValue(draft.hitProgress,legacy))return;delete draft.hitProgress;removed=true;});
+  if(!removed)throw new Error("The hit-progress records in the encounter changed while they were moved to GM-only storage; nothing was applied. The hit stays pending, and the next advance moves them again.");
   return true;
 }
 // Withdraws a step's start mark after the check that follows its save failed,
