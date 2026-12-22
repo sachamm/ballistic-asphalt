@@ -1518,7 +1518,9 @@ test("a crew member who leaves as the injury starts stays uninjured when the don
   await assert.rejects(command("next"),/done save failed|was not saved/);
   b.system.crew=crew;await command("next");
   assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,0);
-  assert.ok(saved.reconcile.some(note=>/injury from hit \S+ \(\d+ damage\) was interrupted and may or may not have applied/.test(note.text)));
+  // Exactly one note: the departure, never a contradictory interrupted-injury note.
+  const notes=saved.reconcile.filter(note=>/injur/.test(note.text));
+  assert.equal(notes.length,1,JSON.stringify(notes));assert.match(notes[0].text,/was no longer aboard when hit \S+ would have injured them \(\d+ damage/);
 });
 
 test("an injury write that resolves without saving is not marked done, and the retry applies it",async()=>{
@@ -2757,4 +2759,91 @@ test("a resumed wheelguard write stops before writing when the GM hands over fir
     await assert.rejects(command("next"),/Only the active GM/);
   } finally {globalThis.Roll=Base;globalThis.fromUuid=lookup;game.users.activeGM=gm;}
   assert.equal(guard.system.guardArmor.value,2);assert.equal(b.system.tires[0].value,9);
+});
+
+// #173 Codex r5010093048: the record check accepts whatever the runner
+// saved. Each hit type is resolved with one save refused, at every save in
+// turn; every retry after it settles the hit or holds it for the GM, never
+// reading the runner's own records as malformed.
+const BOUNDARY_HITS={
+  "three-crew collision":async()=>{
+    const [a,m,c]=["Driver","Gunner","Passenger"].map(driver),b=vehicle("Target car",a);
+    b.system.crew.push({actorId:m.id,role:"gunner"},{actorId:c.id,role:"passenger"});game.actors.push(a,m,c,b);token(b,0,0,0);
+    await command("start");queue({...frontHit(b,26),collision:true});
+  },
+  "body weapon hit with crew":async()=>{const {b}=await setup();queue(frontHit(b,25));},
+  "turret hit":async()=>{const {b}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));},
+  "wheel-losing tire hit":async()=>{const {b}=await setup();queue({...tireHit(b),amount:9});},
+  "searchlight hit":async()=>{const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));},
+  // One write interrupted first (its step left uncertain), then each save of
+  // the retry refused in turn.
+  "three-crew collision whose gunner's injury was interrupted":async()=>{
+    const [a,m,c]=["Driver","Gunner","Passenger"].map(driver),b=vehicle("Target car",a);
+    b.system.crew.push({actorId:m.id,role:"gunner"},{actorId:c.id,role:"passenger"});game.actors.push(a,m,c,b);token(b,0,0,0);
+    await command("start");queue({...frontHit(b,26),collision:true});
+    const update=m.update.bind(m);let armed=true;
+    m.update=async changes=>{if(armed&&"system.health.value" in changes){armed=false;const {"system.medical":_dropped,...rest}=changes;await update(rest);throw new Error("socket lost");}return update(changes);};
+    await assert.rejects(command("next"),/socket lost/);
+  },
+  "body hit whose hazard was interrupted":async()=>{
+    const {b}=await setup();queue(frontHit(b,6));
+    const car=b.update.bind(b);let fail=true;
+    b.update=async changes=>{if(fail&&"system.handling" in changes){fail=false;throw new Error("hazard lost");}return car(changes);};
+    await assert.rejects(command("next"),/hazard lost/);
+  },
+  "turret hit whose item write was interrupted":async()=>{
+    const {b}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+    const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
+    b.updateEmbeddedDocuments=async(type,updates)=>{if(armed){armed=false;throw new Error("socket lost");}return original(type,updates);};
+    await assert.rejects(command("next"),/socket lost/);
+  },
+  "tire hit through a wheelguard":async()=>{const {b}=await guarded();queue({...tireHit(b),amount:5});},
+  "searchlight hit whose write was interrupted":async()=>{
+    const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));
+    const update=lamp.update.bind(lamp);let armed=true;
+    lamp.update=async changes=>{if(armed){armed=false;throw new Error("socket lost");}return update(changes);};
+    await assert.rejects(command("next"),/socket lost/);
+  },
+  "pedestrian hit":async()=>{const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});}
+};
+for(const [label,start] of Object.entries(BOUNDARY_HITS))for(let refused=1;refused<=24;refused++)test(`a ${label} with save ${refused} refused is never read as malformed on retry`,async()=>{
+  await start();
+  let count=0;const restore=hookSaves(async(value,write)=>{if(++count===refused)throw new Error("save refused");return write(value);});
+  const errors=[];
+  try{await command("next");}catch(error){errors.push(error.message);}
+  restore();
+  for(let attempt=0;attempt<4&&saved.pending.length;attempt++){try{await command("next");}catch(error){errors.push(error.message);}}
+  assert.ok(!errors.some(message=>/is malformed/.test(message)),errors.join("\n"));
+});
+
+// #173 agent-review 7932185629: hazard progress needs a written light record.
+for(const steps of [["start:hazard"],["start:hazard","done:hazard"]])test(`a planned light record beside steps ${steps.join(", ")} is malformed`,async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));const key=`${saved.id}:0`;
+  const update=lamp.update.bind(lamp);let armed=true;
+  lamp.update=async changes=>{if(armed){armed=false;throw new Error("socket lost");}return update(changes);};
+  await assert.rejects(command("next"),/socket lost/);assert.equal(hp.v[recordId(b,key,"light")].status,"planned");
+  hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps};
+  await malformedNext();assert.equal(lamp.system.durability.value,5);assert.equal(saved.pending.length,1);
+});
+
+test("hazard steps without a light record are malformed",async()=>{
+  const {b,lamp}=await setup({light:true});queue(lightHit(b,lamp));const key=`${saved.id}:0`;
+  hp.v={};hp.v[recordId(b,key,"steps")]={actor:b.uuid,key,part:"steps",steps:["start:hazard","done:hazard"]};
+  await malformedNext();assert.equal(lamp.system.durability.value,5);assert.equal(saved.pending.length,1);
+});
+
+test("a crew member's protection changed partway through a three-person hit holds with every outstanding injury, kept through a discard",async()=>{
+  const [a,m,c]=["Driver","Gunner","Passenger"].map(driver),b=vehicle("Target car",a);
+  b.system.crew.push({actorId:m.id,role:"gunner"},{actorId:c.id,role:"passenger"});game.actors.push(a,m,c,b);token(b,0,0,0);
+  await command("start");queue({...frontHit(b,26),collision:true});const key=`${saved.id}:0`;
+  // Once the driver's injury is done, the gunner's protection changes.
+  afterSave(value=>entries(value).some(entry=>entry.steps?.includes(`done:injury:${a.id}`)),()=>{m.system.health.value-=1;});
+  const error=await command("next").then(()=>null,error=>error);
+  assert.match(error?.message??"",/protection of a crew member this hit injures changed/);
+  assert.match(error.message,/Gunner \(\d+ damage[^)]*\)/);assert.match(error.message,/Passenger \(\d+ damage[^)]*\)/);
+  assert.doesNotMatch(error.message,/Driver \(/,"the driver's injury is done");
+  await execute({action:"discardPendingHit",payload:{key}},gm);
+  const texts=saved.reconcile.map(note=>note.text).join("\n");
+  assert.match(texts,/Gunner's injury from hit \S+ \(\d+ damage[^)]*\) was not applied/);assert.match(texts,/Passenger's injury from hit \S+ \(\d+ damage[^)]*\) was not applied/);
+  assert.doesNotMatch(texts,/Driver's injury/,texts);
 });

@@ -1128,7 +1128,12 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
         return text;
       }
       // An injury applies only against the protection the hit was computed with.
-      if(key&&!same(crewInputs(hitInputs(actor,hit,state),[{id}]),crewInputs(inputs,[{id}])))throw new Error(`${actor.name}: the protection of a crew member this hit injures changed since it struck; nothing more was applied. Apply the injuries by hand, then discard the hit.`);
+      // The hold names every injury not yet done, with its recorded damage and
+      // dice, so a discard keeps what the GM must apply by hand.
+      if(key&&!same(crewInputs(hitInputs(actor,hit,state),[{id}]),crewInputs(inputs,[{id}]))) {
+        const outstanding=crew.filter(member=>!stepIssued(state,actor,key,`injury:${member.id}`,"done")).map(member=>`${game.actors.get(member.id)?.name??member.id} ${injuryDetail(member)}`).join(", ");
+        throw new Error(`${actor.name}: the protection of a crew member this hit injures changed since it struck; nothing more was applied. Apply the injuries not yet applied by hand (${outstanding}), then discard the hit.`);
+      }
       return injurePerson(now,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration")});
     },[person,actor]));
   }

@@ -2037,7 +2037,10 @@ report names the tire's current slot, or none if it is no longer found; an unkey
 swapped during its write names none. A direct GM tire command keeps no record,
 so its stop says nothing is pending.
 A light record whose DP drop is not its hit's damage from the recorded DP is
-malformed. A light plan (including a no-change plan) is withdrawn unless the light is still a
+malformed. One table names, for each kind of keyed hit (armor or turret, tire,
+light), the record parts it may carry and the damage record its steps follow:
+steps beside that record unwritten, or without it, are malformed, so a planned
+light record never stands beside hazard progress. A light plan (including a no-change plan) is withdrawn unless the light is still a
 searchlight at its DP once the plan saves; a light hit with nothing to absorb
 is recorded as done, and a light removed after its confirmed damage lets the
 hit finish. The vehicle is read before any roll (such
@@ -2099,7 +2102,11 @@ removed or with its durability changed since the injury first read it, or the pe
 write, leaves the injury uncertain. An injury left
 uncertain, or a crew member no longer aboard, keeps the recorded damage and
 interception dice (a queued pedestrian's, the hit's damage, even once the
-pedestrian is removed) in its GM note.
+pedestrian is removed) in its GM note; a person found gone has only the
+departure note, never a second, interrupted-injury note. A protection change
+that stops the hit names every injury not yet done, with its damage and dice,
+and a written hit discarded before some recorded injuries started notes each
+of them, so none is lost.
 Injuries that the earlier one-step version marked done are not repeated; ones
 it marked started hold the hit for the GM, with every recorded person's damage
 and dice (or the pedestrian's damage) in the hold and in the note a discard

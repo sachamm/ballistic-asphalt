@@ -108,13 +108,21 @@ export function recordMarker(state,actor,key,part,fields,consistent=()=>true) {
   return {...marker,written,migrated:raw.migrated===true};
 }
 
-// This hit's record ids; one naming a part this version never writes for
-// this kind of hit (armor or turret; tire; light) is malformed.
-const PARTS={armor:part=>part==="armor",tire:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),light:part=>part==="light"};
+// The record parts each kind of keyed hit (armor or turret; tire; light)
+// may carry, beside its steps and any conflict hold, and the damage record
+// whose write every follow-up step comes after: steps beside that record
+// unwritten, or without it, are malformed. One table for every record read
+// (recordMarker) and the legacy-hold check (holdLegacyHit).
+const HIT_KINDS={
+  armor:{parts:part=>part==="armor",damage:"armor"},
+  tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire"},
+  light:{parts:part=>part==="light",damage:"light"}
+};
 const partKind=part=>part==="armor"||part==="light"?part:"tire";
 function hitRecordIds(state,actor,key,kind) {
-  const prefix=recordId(actor,key,""),ids=Object.keys(records(state,actor)).filter(id=>id.startsWith(prefix));
-  if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!PARTS[kind](part);}))throw malformedRecord(actor);
+  const prefix=recordId(actor,key,""),all=records(state,actor),ids=Object.keys(all).filter(id=>id.startsWith(prefix));
+  if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!HIT_KINDS[kind].parts(part);}))throw malformedRecord(actor);
+  if(ids.includes(prefix+"steps")&&all[prefix+HIT_KINDS[kind].damage]?.status!=="written")throw malformedRecord(actor);
   return ids;
 }
 // The one check before every progress write and every effect that follows
@@ -368,7 +376,13 @@ export function settleHitProgress(state,actor,key,hit=null) {
     const id=step.slice(7),entry=(Array.isArray(crew)?crew.find(member=>member?.id===id):null)??(hit&&id===actorId&&isCount(hit.amount)?{received:hit.amount}:null);
     return entry?` ${injuryDetail(entry)}`:"";
   };
-  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
+  // A person found gone already has the departure note (injureCrew): the
+  // injury was never applied, so no interrupted note contradicts it.
+  const departed=step=>step.startsWith("injury:")&&(Array.isArray(state.reconcile)?state.reconcile:[]).some(note=>note?.id===`${prefix}aboard:${step.slice(7)}`);
+  for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)).filter(step=>!departed(step)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
+  // A written hit discarded with recorded injuries never started (its run
+  // stopped first) notes each, with its damage and dice, so none is lost.
+  if(all?.[`${prefix}armor`]?.status==="written"&&Array.isArray(crew)&&!steps.includes("start:injuries"))for(const member of crew.filter(plain))if(!steps.includes(`start:injury:${member.id}`))noteForGM(state,`${prefix}injury:${member.id}`,`${actor.name}: ${game.actors?.get?.(member.id)?.name??member.id}'s injury from hit ${key} ${injuryDetail(member)} was not applied; the GM applies or waives it`);
 }
 // After the save that settles a hit, removes every record but the saved
 // encounter's queue head's (a removal that fails is retried before the next hit).
