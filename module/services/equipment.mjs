@@ -16,13 +16,19 @@ export function operationalItems(actor) {
 
 // guard: the caller's check run just before each write (a keyed hit's
 // resolver check), so a write after a handover never lands.
-export async function refreshHandlingEquipment(actor,guard=()=>{}) {
+export async function refreshHandlingEquipment(actor,guard) {
+  const verify=Boolean(guard);guard??=()=>{};
   const items=operationalItems(actor);
   const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   const change=bonus-(actor.system.equipmentHandling??0)+tireCondition(tires,{family,activeSuspension:actor.system.activeSuspension??false}).penalty-tireCondition(tires,{family,activeSuspension:active}).penalty;
-  if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))guard();
-  if(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0))await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});
+  if(!(change||active!==Boolean(actor.system.activeSuspension)||bonus!==(actor.system.equipmentHandling??0)))return;
+  guard();
+  const expected={equipmentHandling:bonus,activeSuspension:active,handlingClass:actor.system.handlingClass+change};
+  await actor.update({"system.equipmentHandling":bonus,"system.activeSuspension":active,"system.handlingClass":actor.system.handlingClass+change,"system.handling":Math.max(-6,actor.system.handling+change)});
+  // A hit's refresh (one with a guard) is read back, so a write a hook
+  // cancelled or changed never lets the hazard use stale handling.
+  if(verify&&(actor.system.equipmentHandling!==expected.equipmentHandling||Boolean(actor.system.activeSuspension)!==expected.activeSuspension||actor.system.handlingClass!==expected.handlingClass))throw new Error(`${actor.name}: the handling refresh was not saved; the hit stays pending for GM review.`);
 }
 
 export async function configureWheelguard(actor,payload,state) {
@@ -55,10 +61,13 @@ export async function assignAiming(actor,payload,state) {
   return `${aid.name}: assigned to ${position==="driver"?"the driver position":"the selected gunner position"}${weapon?`, ${weapon.name}`:""}.`;
 }
 
-export async function settleDependents(actor,options,guard=()=>{}) {
+export async function settleDependents(actor,options,guard) {
   const ids=dependentDestructions(actor.items.contents,options);
-  if(ids.length)guard();
-  if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0})));
+  if(!ids.length)return;
+  guard?.();
+  await actor.updateEmbeddedDocuments("Item",ids.map(_id=>({_id,"system.durability.value":0})));
+  // A hit's write (one with a guard) is read back, so a cancelled one keeps the hit pending.
+  if(guard&&ids.some(id=>actor.items.get(id)&&actor.items.get(id).system.durability.value!==0))throw new Error(`${actor.name}: the dependent equipment's destruction was not saved; the hit stays pending for GM review.`);
 }
 
 export async function configureSeat(actor,payload,state) {
