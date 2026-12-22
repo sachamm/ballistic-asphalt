@@ -225,7 +225,7 @@ outcomes and their retry behaviour are in docs/rules-sources.md.
   writes go one at a time through `foundry.utils.Semaphore`
   (common/utils/semaphore.mjs), and the active GM, encounter and queue head
   are checked once as each hit starts.
-- A hit's damage is one step, a single `document.update`, writing absolute values and the
+- Each effect step is one `document.update`, writing absolute values and the
   marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the store,
   so one visible marker reveals no other). Foundry v14 saves an
   actor and its embedded items from one update in one database batch

@@ -12,19 +12,26 @@ import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
+import {stepDone,stepUpdate,itemChange} from "./component-hits.mjs";
 const copy=value=>foundry.utils.deepClone(value??{});
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const statusText=(health,medical)=>medicalStatus(health,medical).replace(/^./,letter=>letter.toLowerCase());
 
-export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null}={}) {
+export async function injurePerson(person,amount,state,{bypassArmor=false,cause="injury",fatal=false,physicalImpact=false,vehicleFire=false,environmentalFire=false,flamethrower=false,weaponHit=false,vehicleEffect="full",kitInterceptionDie,vestInterceptionDie,tripodShieldInterceptionDie,pose=null,progress=null}={}) {
   finite(amount,"Injury",{min:0,integer:true});
+  // A queued hit's injury (progress) is one update of the person, worn gear
+  // included, with its step's marker (component-hits.mjs); a retry finding the
+  // marker skips it.
+  const step=`injury-${person.id}`;
+  if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
+  const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",suitReport="",kitReport="",vestReport="";
   const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose):null;
   if(shield) {
     const die=finite(tripodShieldInterceptionDie??(await new Roll("1d6").evaluate()).total,"Tripod gunshield interception die",{min:1,max:6,integer:true});
     const intercepted=tripodShieldInterception({amount,shieldDP:shield.system.tripodShield.value,die,vehicleEffect});
     if(intercepted.intercepted) {
-      if(intercepted.shieldDamage)await shield.update({"system.tripodShield.value":intercepted.remainingShieldDP});
+      if(intercepted.shieldDamage)change(shield,{"system.tripodShield.value":intercepted.remainingShieldDP});
       amount=intercepted.overflow;
       shieldReport=`tripod gunshield 1d6 ${die}, ${intercepted.shieldDamage} shield damage (${intercepted.remainingShieldDP} DP left), ${amount} overflow`;
     } else {
@@ -34,13 +41,13 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const kit=!bypassArmor&&weaponHit&&amount>0?wornPortableKit(person):null;
   if(kit) {
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die===1?Math.min(kit.system.durability.value,amount):0;
-    if(absorbed)await kit.update({"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
+    if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed});amount-=absorbed;
     kitReport=`portable kit 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;
   if(vest) {
     const die=finite(vestInterceptionDie??(await new Roll("1d6").evaluate()).total,"Vest interception die",{min:1,max:6,integer:true}),absorbed=personalInterception({amount,vestDP:vest.system.durability.value,vestDie:die}).vest;
-    if(absorbed)await vest.update({"system.durability.value":vest.system.durability.value-absorbed});amount-=absorbed;
+    if(absorbed)change(vest,{"system.durability.value":vest.system.durability.value-absorbed});amount-=absorbed;
     vestReport=`armored vest 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   if(suit&&amount>0&&(environmentalFire||vehicleFire)) {
@@ -48,7 +55,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(stamp&&previous.last===stamp){amount=0;suitReport="fire suit exposure already counted this turn";}
     else {
       const exposure=fireSuitExposure(previous.turns??0);amount=exposure.damage;
-      await suit.update({"system.thermalExposure":replace({turns:exposure.turns,last:stamp})});suitReport=`fire suit exposure ${exposure.turns} turns, ${amount} injury`;
+      change(suit,{"system.thermalExposure.turns":exposure.turns,"system.thermalExposure.last":stamp});suitReport=`fire suit exposure ${exposure.turns} turns, ${amount} injury`;
     }
   } else if(suit&&flamethrower){amount=Math.floor(amount/2);suitReport=`fire suit halves flame injury to ${amount}`;}
   const protectionRoll=!bypassArmor&&vehicleFire&&person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0?(await new Roll("1d6").evaluate()).total:null;
@@ -62,8 +69,10 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     if(result.health<0||fatal)medical.dead=true;
   }
   if(result.loss>0||result.absorbed>0||fatal||protectionRoll!==null||shieldReport||suitReport||kitReport||vestReport)medical.log=[...(medical.log??[]),{action:"injury",cause,amount:incoming,applied:protectedHit.amount,protectionRoll,shieldReport,suitReport,kitReport,vestReport,absorbed:result.absorbed,health:result.health,encounter:state.id,at:phaseStamp(state)}];
-  await person.update({"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{})});
-  const worn=person.items.get(person.system.wornArmor);if(worn?.system.kind==="personalArmor")await worn.update({"system.durability.value":result.armor});
+  const down=result.health<2&&person.system.onFoot!==false&&person.system.pedestrian?.encounter;
+  const worn=person.items.get(person.system.wornArmor);
+  if(worn?.system.kind==="personalArmor")change(worn,{"system.durability.value":result.armor});
+  await stepUpdate(person,progress,step,{"system.health.value":result.health,"system.bodyArmor.value":result.armor,"system.medical":replace(medical),...(down?{"system.pedestrian.standingUntil":null,"system.pedestrian.pace":"rest","system.pedestrian.prone":true}:{}),...(gear.size?{items:[...gear].map(([id,paths])=>itemChange(id,paths))}:{})},`${person.name}: the injury`);
   return `${person.name}: ${shieldReport?`${shieldReport}; `:""}${kitReport?`${kitReport}; `:""}${vestReport?`${vestReport}; `:""}${suitReport?`${suitReport}; `:""}${physicalImpact&&person.system.bodyArmorType==="impact"&&!bypassArmor?`impact-adjusted injury ${protectedHit.amount}; `:""}${protectionRoll!==null?`armor fire protection 1d6 ${protectionRoll}, ${protectedHit.amount?"exposed":"protected"}; `:""}${result.absorbed} body armor absorbed; ${result.health} DP, ${statusText(result.health,medical)}.`;
 }
 

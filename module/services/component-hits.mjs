@@ -68,84 +68,6 @@ export function itemChange(id,paths) {
   return change;
 }
 
-// Light and tire hits keep the earlier per-component marker
-// (flags.ballistic-asphalt.componentHit), written with their damage. It
-// records the written values before the hit (from) and after it (to); a retry
-// writes the recorded "to" for each field still at "from", and anything else
-// is a conflict that stops for GM review. A malformed marker stops before any
-// effect.
-const FLAG="componentHit",HIT_MARKER_PATH=`flags.${ID}.${FLAG}`;
-
-// The stored marker when it belongs to this hit, else null. Fields maps each
-// required field to its check; consistent checks the record as a whole.
-export function hitMarker(document,key,fields,consistent=()=>true) {
-  const raw=document?.flags?.[ID]?.[FLAG];
-  if(raw===undefined)return null;
-  const malformed=()=>new Error(`The progress marker on ${document.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-  if(!plain(raw)||!isText(raw.key))throw malformed();
-  if(raw.key!==key)return null;
-  for(const [field,check] of Object.entries(fields))if(!check(raw[field]))throw malformed();
-  if(!consistent(raw))throw malformed();
-  return raw;
-}
-
-// The from/to records of one written document: the same counted fields.
-// Every field a damage write sets is recorded, so a retry can complete exactly
-// the ones that did not save. check defaults to a count.
-export const isValues=(fields,check=isCount)=>value=>plain(value)&&Object.keys(value).length===fields.length&&fields.every(field=>check(value[field]));
-
-// The one comparison rule. Returns the fields still missing, or null for a
-// conflict: a saved value that is neither the value before nor after the hit.
-export function missingFields(saved,from,to) {
-  const missing=[];
-  for(const field of Object.keys(to)) {
-    if(saved[field]===to[field])continue;
-    if(saved[field]!==from[field])return null;
-    missing.push(field);
-  }
-  return missing;
-}
-const changes=marker=>Object.keys(marker.to).some(field=>marker.from[field]!==marker.to[field]);
-const values=(record,fields)=>fields.map(field=>record?.[field]).join("/");
-export const conflictError=(label,saved,marker)=>{const fields=Object.keys(marker.to);return new Error(`${label} is ${values(saved,fields)}, neither its value before this hit (${values(marker.from,fields)}) nor after it (${values(marker.to,fields)}); nothing more was applied and the saved value is kept. The hit stays pending for GM review.`);};
-
-// On retry, a marker for this hit: the fields still to write with the
-// recorded "to" (none when applied; some when partly or not saved), or a
-// thrown conflict.
-export function recordedMissing(saved,marker,label) {
-  const missing=missingFields(saved,marker.from,marker.to);
-  if(!missing)throw conflictError(label,saved,marker);
-  return missing;
-}
-// After a write: null when confirmed, else why it was not. A changed value
-// confirms itself; a hit that changes nothing is confirmed only by its whole
-// saved marker, so a cancelled write is never taken as applied.
-// changed: another value the same write set and that was read back (a turret
-// hit's fire effect), which confirms the write like a changed field.
-export function unconfirmedWrite(document,saved,marker,changed=false) {
-  const missing=missingFields(saved,marker.from,marker.to);
-  if(!missing||missing.length)return `saved ${values(saved,Object.keys(marker.to))}, expected ${values(marker.to,Object.keys(marker.to))}`;
-  return changed||changes(marker)||markerSaved(document,marker)?null:"progress marker not saved";
-}
-
-// The update entry for a marker. It replaces the whole flag, so no field of an
-// earlier hit's marker lingers in it.
-export const markerUpdate=marker=>({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedReplacement(marker)});
-// Whether exactly this marker saved. A write that leaves the values unchanged,
-// such as a turret hit on bare armor, is confirmed only by its marker. The
-// whole marker is compared, so a same-key marker left by an earlier failed
-// attempt does not confirm a cancelled write.
-const same=(a,b)=>a===b||(Boolean(a)&&Boolean(b)&&typeof a==="object"&&typeof b==="object"&&Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(key=>Object.hasOwn(a,key)&&same(a[key],b[key])));
-export const markerSaved=(document,marker)=>same(document?.flags?.[ID]?.[FLAG],marker);
-
-// Tire-loss events recorded with a tire hit, so the retry can still run them.
-export const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
-// Damage only lowers recorded values and only sets loss flags. A record that
-// raises a value, or clears a flag, is malformed.
-// Fields in `set` are assigned a fixed value rather than lowered, and are only
-// required to be present on both sides.
-export const lowers=(record,set=[])=>plain(record?.from)&&plain(record?.to)&&Object.keys(record.from).length===Object.keys(record.to).length&&Object.keys(record.to).every(field=>Object.hasOwn(record.from,field)&&(set.includes(field)||(typeof record.to[field]==="boolean"?!(record.from[field]&&!record.to[field]):record.to[field]<=record.from[field])));
-
 // For an encounter from before hit records (no hitRecords mark), counts the
 // hits up to the queue head (legacyHitsBefore). True when newly set, for the
 // caller to save in one write before any hit.
@@ -166,12 +88,14 @@ function legacyHit(state,key) {
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
 }
 // Whether the queue head may be partly applied by an earlier version: one
-// whose records were moved out of the encounter (legacyHold), or, from before
-// hit records, an armor or turret hit (which kept no record; a light or tire
-// hit keeps its marker). A gone target is held either way.
+// whose records were moved out of the encounter (legacyHold); a light or tire
+// hit whose old flag marker (componentHit, kept by every earlier version,
+// with or without hitRecords) names it; or, from before hit records, an armor
+// or turret hit (which kept no record). A gone target is held either way.
 export function legacyHeld(state,key,hit,actor) {
   if(state.legacyHold===key)return true;
   const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
+  if(component&&actor&&[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key))return true;
   if(!legacyHit(state,key))return false;
   return !component||!actor;
 }

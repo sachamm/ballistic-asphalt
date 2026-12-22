@@ -12,7 +12,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {markerUpdate,hitMarker,isValues,lowers,recordedMissing} from "./component-hits.mjs";
+import {isCount,stepDone,stepUpdate,itemChange} from "./component-hits.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -81,28 +81,20 @@ export function targetSearchlight(actor,{id,index}={}) {
 }
 
 // Phase-end damage to a targeted light: its DP absorbs the hit, nothing passes on.
-// The persisted DP decides the report. An unconfirmed write throws, which
-// leaves the hit pending and stops the phase advance for GM review.
-// A key marks a pending phase-end hit: the write carries its progress marker
-// (component-hits.mjs), and a retry finding this hit's DP already saved skips it.
-export async function damageSearchlight(actor,hit,key) {
+// progress marks a queued hit (component-hits.mjs): the light's DP is saved
+// through the vehicle's update with the step's marker, and a retry finding the
+// marker skips it.
+export async function damageSearchlight(actor,hit,progress=null) {
   const light=actor.items.get(hit.searchlight);
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
-  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),dp=isValues(["durability"]);
-  const recorded=key?hitMarker(light,key,{light:id=>id===light.id,from:dp,to:dp},lowers):null;
-  if(recorded&&!recordedMissing({durability:light.system.durability.value},recorded,`${actor.name}: ${light.name} DP`).length)return `${actor.name}: ${light.name} damage was already recorded (DP ${recorded.to.durability}).`;
-  // With a marker whose DP is still missing, write its recorded DP, not a new result.
-  const result=recorded?searchlightDamage({durability:recorded.from.durability,amount:recorded.from.durability-recorded.to.durability}):searchlightDamage({durability:light.system.durability.value,amount});
-  let failure;
-  if(result.absorbed) {
-    const marker=key&&{key,light:light.id,from:{durability:light.system.durability.value},to:{durability:result.value}};
-    try {await light.update({"system.durability.value":result.value,...(marker?markerUpdate(marker):{})});}
-    catch(error) {failure=error;}
-    // The write changes the DP, so the saved DP alone confirms it (the shared rule).
-    const persisted=actor.items.get(light.id)?.system.durability.value;
-    if(persisted!==result.value)throw new Error(`${actor.name}: ${light.name} damage not recorded (${failure?`update failed: ${errorText(failure)}`:`saved DP is ${persisted}, expected ${result.value}`}); the hit stays pending for GM review.`);
+  const amount=finite(hit.amount,"Damage",{min:0,integer:true}),done=stepDone(actor,progress,"light");
+  if(done!==undefined) {
+    if(!isCount(done?.durability))throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    return `${actor.name}: ${light.name} damage was already recorded (DP ${done.durability}).`;
   }
-  return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved DP matches.`:""}`;
+  const result=searchlightDamage({durability:light.system.durability.value,amount});
+  await stepUpdate(actor,progress,"light",result.absorbed?{items:[itemChange(light.id,{"system.durability.value":result.value})]}:{},`${actor.name}: ${light.name} damage`,{durability:result.value});
+  return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;
 }
 
 // Recorded means valid under the same rule the effects use, and carrying the

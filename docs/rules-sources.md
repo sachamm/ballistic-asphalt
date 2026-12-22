@@ -1920,7 +1920,7 @@ A light on a detached sidecar can't be operated or targeted and has no effect.
 At phase end the hit reduces the
 light's DP. Page 59 does not route excess
 damage, so it is reported and not applied (an interpretation to confirm). The
-saved DP is read back. If the write was cancelled, adjusted or refused, the
+write is a step of the queued hit (below): if it was cancelled or refused, the
 command raises an error, the hit stays pending and the phase does not
 advance, so the GM can review it. Once the damage is recorded, the target
 vehicle takes the usual enemy-fire hazard for the full incoming damage (p. 15
@@ -1939,7 +1939,7 @@ light, except the p. 45 point-blank hit on a stationary vehicle, which does 1
 point. Half-effect weapons do half, rounded down, and full-effect weapons do
 full damage. That is the profile that turret and body hits already use. A hit
 that does damage is queued like a vehicle weapon's hit on the light. At phase
-end it goes through the same confirmed DP write and the same control check,
+end it goes through the same DP write and the same control check,
 with no second write path. The light is chosen before the roll and before any
 write, and the hit is queued against the target token's own actor, so an
 unlinked token's light is the one damaged. A pedestrian has no light to target.
@@ -1947,29 +1947,6 @@ unlinked token's light is the one damaged. A pedestrian has no light to target.
 Queued (phase-end) hits are made retry-safe; this is bookkeeping, not a rule.
 Each pending hit gets a key from the encounter id and the count of hits
 resolved so far, which is saved with the queue shift.
-
-Light and tire hits: the damage write carries a progress marker
-(`flags.ballistic-asphalt.componentHit`) in the same update. The marker names
-the component and records every field the write sets, before the hit and after
-it: the light's DP; the tire's DP and loss flags, HC and any handling change
-(with its tire-loss events); or the wheelguard's armor and DP. One rule
-compares saved values with the marker, after the write and again on retry. A
-value equal to the after value is applied. A value still equal to the before
-value is missing, and the retry writes the marker's recorded value for it, even
-when another field of the same write already saved; with a marker the damage
-is never computed again. Any other value, such as a hook's
-adjustment or later damage, stops the hit for GM review without overwriting
-it. Once the GM sets the before or the after value, the hit can go on. A write
-that changes a value is confirmed by the saved value. On retry, applied damage
-is skipped and the later steps run. A null or malformed marker, a marker
-naming another component, or one whose after values would raise a value or
-clear a loss flag, stops the hit before any effect. Limitations: later steps
-that had partly run, such as a tire-loss hazard check before the one that
-failed, run again on retry. If a hook drops the marker from a write that
-changes the value, the hit goes on without retry protection. A direct GM
-damage command writes no marker.
-
-Armor and turret hits use hit records and steps.
 
 Records: before its first effect, the queue head gets a record in a GM-only
 store, a flag on a hidden journal entry whose default ownership is none, so no
@@ -1996,22 +1973,30 @@ Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
 (`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
 store, so a marker an owner can see reveals neither the hit id nor any other
-step's token. A hit's damage is one step: a vehicle hit's armor faces,
-fire effect and damaged items are one update of the vehicle.
-The crew injuries, airfoils and damage hazard follow the
-damage as plain writes, and a retry after one of them saved applies it again
-(as before this change); making each its own step is the follow-up change.
-Destroyed dependents and handling equipment are worked out again from what is
-saved. On retry a step whose marker is present is skipped; one whose marker
-is absent is applied. Markers under any other key are ignored, and the
-markers of settled hits drop off when a later step writes. An armor step not yet
+step's token. A vehicle hit's armor faces,
+fire effect and damaged items are one update of the vehicle; each crew injury,
+with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
+update of that person; the airfoils, the damage hazard, a wheel-loss crash and
+each tire-loss hazard are one update each. A light hit saves the light's DP
+through its vehicle's update. A tire hit saves the wheelguard's interception,
+the tire, HC and handling in one update whose marker keeps the interception
+and tire-loss events for the steps after it. Destroyed dependents and handling
+equipment are worked out again from what is saved. On retry a step whose
+marker is present is skipped; one whose marker is absent is applied. Markers
+under any other key are ignored, and the markers of settled hits drop off
+when a later step writes. A crew member who no
+longer exists, or whose protection (worn kit, vest, armor and fire suit,
+health, body armor) changed since the hit struck, stops the hit for the GM to apply the
+injury by hand and discard it, so an injury is never worked out against other
+protection or with dice the hit did not roll. Likewise an armor step not yet
 applied first compares the struck and opposite faces, and each item it
 damages (DP and rockets), with the values the hit found; if any changed or
 the item is gone, it stops with nothing applied rather than writing its
 absolute values over the change, so a weapon destroyed meanwhile is never
-restored. A crew member this hit injures who no longer exists stops it for
-the GM. A stored record missing a token it was made with is malformed, since
-a new token would hide the saved marker.
+restored. A stored record missing a token it was made with is malformed,
+since a new token would hide the saved marker; a record made by the earlier
+damage-only version lacks the later steps' tokens, so its hit stops for the
+GM to discard.
 
 Foundry facts this relies on (v14): one update of a document and its embedded
 items is saved as a single database batch, so a step's marker saves exactly
@@ -2040,7 +2025,8 @@ is well formed; a saved cutoff that cannot be read stops the head as
 malformed). That version kept no record for armor or turret hits, so such a
 head may be partly applied: it waits on a stored GM note until the GM has undone
 any part already applied and acknowledged it, then applies in full. A light or
-tire head keeps its per-component marker (above) and is not held. An encounter saved by the earlier record version kept its records in
+tire head waits the same way when an old flag marker (`componentHit`, which
+every earlier version wrote for those hits) names it. An encounter saved by the earlier record version kept its records in
 the encounter (`hitProgress`), which every client reads; they are deleted (from
 an ended encounter too; kept while the queue head cannot be named), and a
 queue head they name waits on the same note; an acknowledgment of that note

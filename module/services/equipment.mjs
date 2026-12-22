@@ -37,9 +37,12 @@ export async function configureWheelguard(actor,payload,state) {
 }
 
 export async function settleAerodynamics(actor,side,amount) {
-  const armor=actor.system.armor[side];
-  const updates=aerodynamicDamage(actor.items.contents,{side,amount,armorLost:armor.value+armor.metal===0,metalArmor:armor.metalMax>0});
+  const updates=aerodynamicUpdates(actor,side,amount);
   if(updates.length)await actor.updateEmbeddedDocuments("Item",updates);
+}
+export function aerodynamicUpdates(actor,side,amount) {
+  const armor=actor.system.armor[side];
+  return aerodynamicDamage(actor.items.contents,{side,amount,armorLost:armor.value+armor.metal===0,metalArmor:armor.metalMax>0});
 }
 
 export async function assignAiming(actor,payload,state) {
