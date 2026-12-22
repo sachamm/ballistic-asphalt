@@ -111,59 +111,29 @@ test("the shortest launchable flights round-trip through the saved record",()=>{
   assert.equal(flightComplete(airborneMove(readAirborne(record),{kind:"straight",distance:0.25})),true);
 });
 
-test("a saved landing in progress must match its rolls and the 1-3 damage rule",()=>{
+test("a saved landing keeps its slope, well-formed dice and the facts it was worked out from",()=>{
   const record={...jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}}),flownInches:2};
-  const landing={slope:"level",difficulty:2,totalTireDamage:1,tireChecks:[{id:0,eligible:true,exemptReason:null,roll:2,damage:1},{id:1,eligible:false,exemptReason:"solid",roll:null,damage:0}],from:[9,9],targets:[8,9],applied:["tires"]};
+  const landing={slope:"level",dice:[{formula:"1d6",total:2,dice:[2]},{formula:"2d6",total:7,dice:[3,4]}],facts:{tires:[{value:9}],handling:3}};
   assert.equal(readAirborne({...record,landing}).landing,landing);
   for(const bad of [
-    // Steps run in order, and the hazard cannot skip a damaging tire step.
-    {...landing,applied:["hazard","tires"]},
-    {...landing,applied:["hazard"]},
-    // Each saved target is exactly the rolled damage below the saved DP.
-    {...landing,targets:[7,9]},
-    {...landing,targets:[8,8]},
-    {...landing,from:[0,9],targets:[0,9]},
-    {...landing,from:undefined},
-    {...landing,targets:undefined},
+    null,[],
     {...landing,slope:"sideways"},
-    {...landing,applied:["sideways"]},
-    {...landing,applied:["hazard","hazard"]},
-    {...landing,targets:[-1,0]},
-    {...landing,targets:[8]},
-    {...landing,applied:["tires","tires"]},
-    {...landing,totalTireDamage:2},
-    {...landing,tireChecks:[{id:0,eligible:true,roll:5,damage:1}]},
-    {...landing,tireChecks:[{id:0,eligible:false,roll:3,damage:0}]},
-    {...landing,tireChecks:[{id:-1,eligible:true,roll:2,damage:1}]},
-    null
+    {...landing,dice:undefined},
+    {...landing,dice:[{formula:"1d6",total:7,dice:[7]}]},
+    {...landing,dice:[{formula:"2d6",total:5,dice:[2,2]}]},
+    {...landing,dice:[{formula:"1d8",total:2,dice:[2]}]},
+    {...landing,dice:[{formula:"1d6",total:2}]},
+    {...landing,facts:undefined},
+    {...landing,facts:{tires:"none"}}
   ])assert.throws(()=>readAirborne({...record,landing:bad}),/flight record is unsupported/);
-  assert.match(airborneSummary({...record,landing}),/Landing in progress \(tire damage applied\)/);
-  assert.match(airborneSummary({...record,landing:{...landing,applied:[]}}),/Landing in progress \(rolls saved\)/);
-});
-
-test("saved landings need one check per tire in order and the recorded hazard",()=>{
-  const record={...jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}}),flownInches:2};
-  const check=id=>({id,eligible:true,exemptReason:null,roll:5,damage:0});
-  const landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[check(0),check(1)],from:[9,9],targets:[9,9],applied:[]};
-  assert.equal(readAirborne({...record,landing}).landing,landing);
-  // With no tire damage the tire step is skipped, so the hazard may come first.
-  assert.deepEqual(readAirborne({...record,landing:{...landing,applied:["hazard"]}}).landing.applied,["hazard"]);
-  for(const bad of [
-    {...landing,tireChecks:[check(0),check(0)]},
-    {...landing,tireChecks:[check(1)]},
-    {...landing,difficulty:5},
-    {...landing,slope:"downward"},
-    {...landing,difficulty:0,slope:"level"}
-  ])assert.throws(()=>readAirborne({...record,landing:bad}),/flight record is unsupported/);
-  // A downward slope lowers the recorded D2 to D1.
-  assert.equal(readAirborne({...record,landing:{...landing,slope:"downward",difficulty:1}}).landing.difficulty,1);
+  assert.match(airborneSummary({...record,landing}),/Landing rolled and saved, not yet applied/);
   // The jump distance must match the recorded speed and ramp.
   assert.throws(()=>readAirborne({...record,feet:45,inches:3}),/flight record is unsupported/);
 });
 
 test("landing progress is refused while flight distance remains, and airborne obstacles are ignored",()=>{
   const record=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}});
-  const landing={slope:"level",difficulty:2,totalTireDamage:0,tireChecks:[],from:[],targets:[],applied:[]};
+  const landing={slope:"level",dice:[],facts:{tires:[]}};
   assert.throws(()=>readAirborne({...record,flownInches:1,landing}),/flight record is unsupported/);
   assert.equal(readAirborne({...record,flownInches:2,landing}).landing,landing);
   const flyer={name:"Flyer",pose:{x:5,y:4.25,rotation:0},length:1,width:0.5};

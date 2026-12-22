@@ -4,7 +4,8 @@ import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughC
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
-import {pedestrianSpeed,pedestrianTarget} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed} from "../rules/pedestrians.mjs";
+import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
@@ -92,7 +93,7 @@ export async function areaSweep(actor, payload, state, user, {
       throw new Error("List each pedestrian actor once in an area-effect sweep.");
     }
     seenActors.add(target.actor.uuid);
-    const posture = pedestrianTarget(target.actor.system);
+    const posture = pedestrianPosture(target, {tokenPose});
     if (posture.blocked) throw new Error(`${target.name ?? target.actor.name} is fully protected by cover.`);
     const second = tokenPose(target).pose;
     const range = Math.hypot(second.x - first.x, second.y - first.y);

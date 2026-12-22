@@ -4,7 +4,7 @@ import {pedestrianSpeed,pedestrianAllowance,pedestrianStep,choosePace,tickPedest
 const state={id:"test",active:true,turn:1,phase:1};
 const person={health:{value:3},onFoot:true,pedestrian:{pace:"run"},campaign:{skills:[]}};
 test("pedestrian targeting distinguishes prone, rubble, peeking and complete protection",()=>{
-  assert.deepEqual(pedestrianTarget({pedestrian:{prone:true}}),{blocked:false,modifier:-1});
+  assert.deepEqual(pedestrianTarget({pedestrian:{prone:true}}),{blocked:false,rubble:false,modifier:-1});
   assert.equal(pedestrianTarget({pedestrian:{prone:true,cover:"rubble"}}).modifier,-5);
   assert.equal(pedestrianTarget({pedestrian:{cover:"peeking"}}).modifier,-2);
   assert.equal(pedestrianTarget({pedestrian:{cover:"safe"}}).blocked,true);

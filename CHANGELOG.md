@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A link can now join weapons with concealed turrets or wheelguard actuators
+  (Classic p. 57): Fire link and raise/lower mechanisms fires the weapons and
+  starts the mechanisms with one crew firing action.
 - Record jump takeoffs. A vehicle in flight moves only straight, at most the
   jump distance. It cannot change speed or jump again, and its weapon fire takes
   -2. Recorded landings use the saved ramp angle and takeoff speed.

@@ -11,10 +11,20 @@ import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
 export const representedOnFoot=(system,participating=false)=>system.onFoot!==false&&(participating||Boolean(system.pedestrian?.encounter));
-export function pedestrianTarget(system) {
-  const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover");
-  return {blocked:cover==="safe",modifier:cover==="peeking"?-2:data.prone?(cover==="rubble"?-5:-1):0};
+// A pedestrian is in rubble when the GM set rubble cover, or when its square
+// is in a rubble Region (`inRubble`) and the GM set no other cover; peeking
+// and complete cover keep their own effect.
+const inRubbleCover=(data,inRubble)=>{const cover=data.cover??"open";return cover==="rubble"||(cover==="open"&&inRubble);};
+// Classic p. 37 and the to-hit table: fire at a pedestrian in rubble is at -4;
+// prone in rubble, -5 (p. 38); prone in the open, -1. Melee is not fire
+// (`fire: false`), so the standing -4 is left out there.
+export function pedestrianTarget(system,{inRubble=false,fire=true}={}) {
+  const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover"),rubble=inRubbleCover(data,inRubble);
+  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?-2:data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
 }
+// Classic p. 37: a pedestrian firing from rubble is braced (+1, the to-hit
+// table's bonus for a pedestrian braced against a solid object).
+export const rubbleBraced=(system,{inRubble=false}={})=>inRubbleCover(system.pedestrian??{},inRubble)?1:0;
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
 export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);

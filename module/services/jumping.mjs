@@ -4,11 +4,15 @@
 // jump distance, and the GM resolves the landing: one 1d6 check per eligible
 // tire, then the landing hazard. Without a recorded takeoff, the GM can still
 // position the counter at the landing point and resolve the landing directly.
+// A landing is worked out whole from the facts it reads and its dice, saved
+// with them in the flight record, then applied in one update that also
+// removes the record (the record's removal marks the landing done).
 import {jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
 import {airborneRemaining,flightComplete,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 // The shared write-then-read-back helper (also used by evening-out).
 import {confirmedWrite,sameSnapshot} from "./evening-out.mjs";
+import {sameFacts} from "./component-hits.mjs";
 
 // Read-only admission, safe to run before any derived handling refresh.
 export function jumpLandingInputs(payload={}) {
@@ -26,10 +30,8 @@ export function planJumpTakeoff(actor,payload,local,state) {
   return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0});
 }
 
-const tireEntries=actor=>{
-  const solid=actor.system.design?.tire==="solid";
-  return actor.system.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
-};
+// The tires as the landing checks them, from the facts it read.
+const tireEntries=facts=>facts.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid:facts.tire==="solid",wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
 
 // With a recorded flight, the landing uses the saved takeoff angle and speed
 // and waits until the full jump distance has been moved. Without one, the
@@ -44,16 +46,15 @@ export function planJumpLanding(actor,payload) {
   if(payload.flight!==undefined&&payload.flight!==null&&(!airborne||flightKey(airborne)!==payload.flight))throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");
   if(airborne) {
     if(!flightComplete(airborne))throw new Error(`The vehicle is still in flight: ${airborneRemaining(airborne)}" of its ${airborne.inches}" jump remain.`);
-    const slope=choice(payload.slope??"level",LANDING_SLOPES,"landing slope");
+    // A landing already rolled keeps its slope.
+    const slope=airborne.landing?.slope??choice(payload.slope??"level",LANDING_SLOPES,"landing slope");
     const launch=requireLaunch({speed:airborne.speed,angle:airborne.angle});
-    const tires=tireEntries(actor);
-    if(airborne.landing&&!landingMatchesTires(airborne.landing,tires))throw new Error("The vehicle's tires changed since the landing was rolled, or the saved tire checks do not match them; review the saved landing record.");
-    return {angle:airborne.angle,slope,speed:airborne.speed,launch,tires,airborne};
+    return {angle:airborne.angle,slope,speed:airborne.speed,launch,airborne};
   }
   const {angle,slope}=jumpLandingInputs(payload);
   const speed=Math.abs(actor.system.speed);
   const launch=requireLaunch({speed,angle});
-  return {angle,slope,speed,launch,tires:tireEntries(actor),airborne:null};
+  return {angle,slope,speed,launch,airborne:null};
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
@@ -67,40 +68,6 @@ export async function writeFlight(actor,update,saved,message) {
   const result=await confirmedWrite(()=>actor.update(update),()=>saved(actor.system.turnState?.airborne));
   if(!result.saved)throw new Error(result.error?`${message} (${result.error?.message??result.error})`:message);
   if(result.error)console.warn("ballistic-asphalt | flight record saved with an error",result.error);
-}
-
-// Whether a saved landing still matches the vehicle's tires, allowing for the
-// damage already applied: a check may not cover a solid tire or exempt a
-// healthy pneumatic one, and a "destroyed" exemption needs a tire that is
-// still destroyed (nothing repairs a tire in flight).
-function landingMatchesTires(landing,tires) {
-  if(landing.tireChecks.length!==tires.length)return false;
-  const applied=landing.applied.includes("tires");
-  return landing.tireChecks.every((check,index)=>{
-    const tire=tires[index],destroyed=tire.wheelLost||tire.missing||tire.value===0,from=landing.from[index],target=landing.targets[index];
-    if(tire.solid)return !check.eligible&&check.exemptReason==="solid";
-    // Nothing repairs a tire in flight: it is at or below its saved DP.
-    if(tire.value>from)return false;
-    if(!check.eligible)return check.exemptReason==="destroyed"&&destroyed;
-    // An eligible check: once the damage step is marked applied, the tire
-    // must show it; before that it is either untouched or already at its
-    // target (applied, but the mark was not saved). Its own damage may have
-    // destroyed it.
-    if(applied)return tire.value<=target;
-    return tire.value<=target||(tire.value===from&&!destroyed);
-  });
-}
-
-// Runs one landing effect and confirms it by reading the vehicle back. A throw
-// may leave the effect partly applied, so the GM is told to review before a
-// retry. An effect that resolves without saving (a cancelled update) applied
-// nothing, so the step stays not applied and a retry applies it once.
-async function landingEffect(run,{saved,failed,unsaved}) {
-  let result;
-  try {result=await run();}
-  catch(error) {throw new Error(`${failed} (${error?.message??error})`);}
-  if(!saved())throw new Error(unsaved);
-  return result;
 }
 
 // One write: the flight record, confirmed. Nothing else changes at takeoff.
@@ -154,81 +121,87 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   throw new Error(`The counter did not move (${reason}); the flight progress was restored. Try the move again.`);
 }
 
-// A recorded landing runs in steps: roll and save every tire check, apply the
-// tire damage and mark it applied, then apply the hazard and remove the flight
-// record. The record (with its saved rolls and applied steps) stays until the
-// last step succeeds, so a retry after a failure resumes the remaining steps
-// with the same rolls and never falls back to the unrecorded shortcut.
-export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading}) {
-  const plan=planJumpLanding(actor,payload);
-  let landing=plan.airborne?.landing??null;
-  const resumed=Boolean(landing);
-  if(!landing) {
-    const rolled=[];
-    for(const tire of plan.tires)rolled.push(eligible(tire)?{...tire,roll:(await roll("1d6")).total}:tire);
-    const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
-    // Each tire's target DP is saved with the rolls, so the damage step can be
-    // repeated safely after an interruption.
-    landing={slope:plan.slope,difficulty:result.difficulty,totalTireDamage:result.totalTireDamage,tireChecks:result.tireChecks.map(({id,eligible,exemptReason,roll,damage})=>({id,eligible,exemptReason,roll,damage})),from:plan.tires.map(tire=>tire.value),targets:plan.tires.map((tire,index)=>Math.max(0,tire.value-result.tireChecks[index].damage)),applied:[]};
-    if(plan.airborne) {
-      const saved=landing;
-      await writeFlight(actor,{"system.turnState.airborne.landing":saved},record=>sameJSON(record?.landing,saved),"The landing rolls were not saved; no landing effect was applied. Try again.");
-    }
-  }
-  const recorded=Boolean(plan.airborne);
-  let applied=[...landing.applied];
-  const lines=[`${actor.name}: ${resumed?"resuming the ":""}jump landing from a ${plan.angle} degree ramp at ${plan.speed} mph, ${plan.launch.feet} ft (${plan.launch.inches}") of flight, ${landing.slope} landing`];
-  const checks=landing.tireChecks.map(check=>{
-    const label=actor.system.tires[check.id]?.label??`Tire ${check.id+1}`;
+const CHANGED="The vehicle changed since this landing was rolled; nothing was applied. The GM reviews the vehicle (tires, handling, crash, speed, driver and conditions) against the saved landing before resolving it again.";
+
+// The landing's dice in rolling order: replayed from the saved landing on a
+// retry (other dice stop it), otherwise rolled and kept for saving.
+function landingDice(saved,roll) {
+  const dice=saved?structuredClone(saved):[];let next=0;
+  const recorded=async formula=>{
+    if(next<dice.length){const kept=dice[next++];if(kept.formula!==formula)throw new Error(CHANGED);return {total:kept.total,dice:[...kept.dice]};}
+    if(saved)throw new Error(CHANGED);
+    const result=await roll(formula);dice.push({formula,total:result.total,dice:[...result.dice]});next++;return result;
+  };
+  recorded.kept=()=>{if(next!==dice.length)throw new Error(CHANGED);return dice;};
+  return recorded;
+}
+
+// The whole landing from the facts and dice, without writing: each tire's
+// 1d6, the tire damage and what losing a tire causes (Classic tire rules),
+// then the landing hazard on Crash Table 2 (Classic p. 10) at the recorded
+// takeoff speed. Each step reads the handling and crash the previous one left.
+async function landingOutcome(actor,plan,facts,dice,rules) {
+  const rolled=[];
+  for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
+  const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
+  const update={},lines=[],now={...facts};
+  const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
+  const checks=result.tireChecks.map((check,index)=>{
+    const label=facts.tires[index]?.label??`Tire ${index+1}`;
     return check.eligible?`${label} 1d6 ${check.roll}${check.damage?", 1 damage":", no damage"}`:`${label} exempt (${check.exemptReason??"not eligible"})`;
   });
   if(checks.length)lines.push(`tire checks: ${checks.join(", ")}`);
-  if(applied.includes("tires"))lines.push("tire damage already applied");
-  else if(landing.totalTireDamage) {
-    // Each damaged tire is set to its saved target DP (never raised), so
-    // applying the step again after an interruption cannot damage it twice.
-    const goals=landing.tireChecks.map((check,index)=>check.damage?landing.targets[index]:null);
-    const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    goals.forEach((goal,index)=>{if(goal!==null)tires[index].value=Math.min(tires[index].value,goal);});
-    // Tire-loss consequences can lower a tire further, never raise it.
-    const tiresSaved=()=>goals.every((goal,index)=>goal===null||actor.system.tires[index]?.value<=goal);
-    if(tiresSaved())lines.push("tire damage already applied");
-    else lines.push(...await landingEffect(()=>updateTires(actor,tires,state,heading),{saved:tiresSaved,
-      failed:"Landing tire damage failed and may be partly applied; review the tires. Resolving the landing again sets them to their saved targets without damaging them twice.",
-      unsaved:recorded?"Landing tire damage was not saved; nothing was applied. Resolve the landing again to apply it with the saved rolls.":"Landing tire damage was not saved; review the tires."}));
-    if(recorded) {
-      applied=[...applied,"tires"];
-      await writeFlight(actor,{"system.turnState.airborne.landing.applied":applied},record=>record?.landing?.applied?.includes("tires"),"Landing tire damage was applied, but its progress was not saved. Resolving the landing again will not damage the tires twice.");
-    }
+  if(result.totalTireDamage) {
+    const tires=facts.tires.map((tire,index)=>({...tire,value:Math.max(0,tire.value-result.tireChecks[index].damage)}));
+    const events=rules.tireEvents(actor,tires);
+    apply({"system.tires":tires,"system.handlingClass":facts.handlingClass+events.classChange,...(events.handlingLost?{"system.handling":-6}:{})});
+    if(events.classChange||events.handlingLost)lines.push(`HC ${facts.handlingClass+events.classChange}; handling ${now.handling}`);
+    // As for any tire loss, a crash or tire hazards apply to an encounter participant.
+    if(facts.participant&&events.forcedCrash) {
+      const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved);
+      lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${(crash.saved??now.crash).kind}`);
+    } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}`);}
   }
-  // Hazards use Crash Table 2 (Classic p. 10), checked at the recorded takeoff
-  // speed. A slope-reduced D0 landing is still checked like the existing GM
-  // hazard command, without adding difficulty. A recorded landing marks the
-  // hazard attempted before rolling it, so it is never rolled twice: if it
-  // fails without changing anything the mark is removed for a clean retry;
-  // if it may be partly applied, a retry only removes the flight record.
-  if(applied.includes("hazard"))lines.push("landing hazard already attempted, not rolled again (the GM reviews handling and any crash if it was interrupted)");
-  else {
-    const before={handling:actor.system.handling,crash:JSON.stringify(actor.system.turnState?.crash??null)};
-    const unchanged=()=>actor.system.handling===before.handling&&JSON.stringify(actor.system.turnState?.crash??null)===before.crash;
-    if(recorded)await writeFlight(actor,{"system.turnState.airborne.landing.applied":[...applied,"hazard"]},record=>record?.landing?.applied?.includes("hazard"),"The landing hazard could not be marked as attempted; it was not rolled. Try again.");
-    const control={};
-    // Accepted only once the control check reached its write (it marks
-    // `writing`): a crash roll that throws earlier is never taken as done.
-    const hazardSaved=()=>control.writing===true&&control.handling!==undefined&&actor.system.handling===control.handling&&(!control.crash||(actor.system.turnState?.crash?.kind===control.crash.kind&&actor.system.turnState.crash.total===control.crash.total));
-    let hazard,error=null;
-    try{hazard=await applyControl(actor,landing.difficulty,2,state,heading,{result:control,speed:plan.speed});}catch(caught){error=caught;}
-    if(!hazardSaved()) {
-      const reason=error?` (${error?.message??error})`:"";
-      if(unchanged()) {
-        if(recorded)await writeFlight(actor,{"system.turnState.airborne.landing.applied":applied},record=>!record?.landing?.applied?.includes("hazard"),`The landing hazard did not apply${reason}, but its attempt mark could not be removed; the GM reviews the flight.`);
-        throw new Error(error?`The landing hazard failed before changing anything${reason}. ${recorded?"Resolve the landing again to finish it.":"Review handling."}`:(recorded?"The landing hazard was not saved; nothing from it was applied. Resolve the landing again to finish it.":"The landing hazard was not saved; review handling."));
-      }
-      throw new Error(`The landing hazard ${error?`failed${reason}`:"was not saved as checked"} and may be partly applied; review handling and any crash.${recorded?" It will not be rolled again: resolving the landing again only ends the flight.":""}`);
-    }
-    if(error)console.warn("ballistic-asphalt | landing hazard saved with an error",error);
-    lines.push(`landing hazard D${landing.difficulty}: ${hazard??"applied"}`);
+  const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);apply(hazard.update,hazard.crash);
+  lines.push(`landing hazard D${result.difficulty}: ${hazard.summary}`);
+  // What each written path should read afterwards (the crash as saved, not its replacement wrapper).
+  const expected={...update,...(update["system.turnState.crash"]?{"system.turnState.crash":now.crash}:{})};
+  return {update,expected,lines};
+}
+
+const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
+
+// A recorded landing: the facts it reads and every die are saved in the
+// flight record first, then the whole landing is one update that also
+// removes the record. A retry replays the saved dice and stops for the GM if
+// the facts changed; a removed record means the landing is done. A landing
+// without a recorded takeoff is the same update without the record.
+export async function resolveJumpLanding(actor,payload,state,rules) {
+  const plan=planJumpLanding(actor,payload),saved=plan.airborne?.landing??null,recorded=Boolean(plan.airborne);
+  await rules.refresh(actor);
+  const facts=rules.facts(actor);
+  if(saved&&!sameFacts(saved.facts,facts))throw new Error(CHANGED);
+  const dice=landingDice(saved?.dice,rules.roll),outcome=await landingOutcome(actor,plan,facts,dice,rules),kept=dice.kept();
+  if(recorded&&!saved) {
+    const landing={slope:plan.slope,dice:kept,facts};
+    await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameJSON(record?.landing,landing),"The landing rolls were not saved; no landing effect was applied. Try again.");
   }
-  if(recorded)await writeFlight(actor,{"system.turnState.airborne":null},record=>record==null,"The landing was applied, but the flight record was not removed. Resolving the landing again only removes it; nothing is applied twice.");
+  // Read again after any wait: the landing applies only to the vehicle it was worked out for.
+  if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
+  const written=()=>Object.entries(outcome.expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null));
+  const update={...outcome.update,...(recorded?{"system.turnState.airborne":null}:{})};
+  let error=null;
+  // An unrecorded landing that changes nothing (all values already saved) is not written: Foundry reads a no-op update as cancelled.
+  if(recorded||!written()){try{await actor.update(update);}catch(caught){error=caught;}}
+  const reason=error?` (${error?.message??error})`:"";
+  const landed=written()&&(!recorded||actor.system.turnState?.airborne==null);
+  if(!landed) {
+    if(recorded&&actor.system.turnState?.airborne==null)throw new Error(`The flight record was removed, but the landing effects were not all saved${reason}; review the tires, handling and any crash.`);
+    if(sameFacts(rules.facts(actor),facts))throw new Error(`The landing was not saved${reason}; nothing was applied. ${recorded?"Resolve the landing again; it uses the saved rolls.":"Resolve the landing again."}`);
+    throw new Error(`The landing was only partly saved${reason}; review the tires, handling and any crash.${recorded?" The flight record keeps its saved rolls; resolving again stops until the vehicle matches them.":""}`);
+  }
+  if(error)console.warn("ballistic-asphalt | landing saved with an error",error);
+  const lines=[`${actor.name}: ${saved?"resuming the ":""}jump landing from a ${plan.angle} degree ramp at ${plan.speed} mph, ${plan.launch.feet} ft (${plan.launch.inches}") of flight, ${plan.slope} landing`,...outcome.lines];
+  try{await rules.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${caught?.message??caught}); refresh the vehicle before play`);}
   return lines.join("; ");
 }

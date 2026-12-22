@@ -2,7 +2,7 @@
 // Persisted flight record for a jump in progress (Classic pp. 15-16).
 // A vehicle in flight keeps its takeoff speed and heading: it cannot change
 // speed, maneuver or start another jump, and its weapon fire takes -2.
-import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLandingDifficulty,jumpLaunch} from "./jumping.mjs";
+import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLaunch} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {movementSchedule,PHASES} from "./movement.mjs";
 import {choice,die,finite} from "./validation.mjs";
@@ -73,7 +73,7 @@ export function readAirborne(value) {
     if(!launch.launches||launch.feet!==value.feet||launch.inches!==value.inches)throw new RangeError("Jump distance");
     // Landing progress exists only once the whole jump distance is flown.
     if(value.landing!==undefined&&value.inches-value.flownInches>EPSILON)throw new RangeError("Landing before the flight ends");
-    if(value.landing!==undefined)readLanding(value.landing,value.feet);
+    if(value.landing!==undefined)readLanding(value.landing);
   } catch {
     throw invalid();
   }
@@ -102,41 +102,18 @@ export function airborneMove(record,{kind,distance}) {
 // still treated as airborne, so a malformed record never removes the penalty.
 export const airborneFireModifier=local=>local?.airborne!=null?AIRBORNE_RESTRICTIONS.fireModifier:0;
 
-// Landing effects already applied, in the order they are applied. The hazard
-// is last; its completion removes the whole flight record.
-export const LANDING_STEPS=Object.freeze(["tires","hazard"]);
-
-// A landing in progress keeps its rolled tire checks and the steps already
-// applied, so a retry resumes without rolling or applying anything twice.
-function readLanding(value,distanceFeet) {
-  if(!value||typeof value!=="object"||Array.isArray(value))throw new TypeError("Landing record");
+// A landing in progress keeps its slope, every die it rolled (in order) and
+// the facts its outcome was worked out from. The service applies the whole
+// landing in one write that also removes the flight record; a retry replays
+// the dice and stops for the GM if the facts changed.
+const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+const keptRoll=value=>{
+  const match=plainObject(value)&&typeof value.formula==="string"?/^([12])d6$/.exec(value.formula):null;
+  return Boolean(match)&&Array.isArray(value.dice)&&value.dice.length===Number(match[1])&&value.dice.every(entry=>Number.isInteger(entry)&&entry>=1&&entry<=6)&&value.total===value.dice.reduce((sum,entry)=>sum+entry,0);
+};
+function readLanding(value) {
+  if(!plainObject(value))throw new TypeError("Landing record");
   choice(value.slope,LANDING_SLOPES,"landing slope");
-  // The saved hazard must be the one the recorded flight and slope give.
-  if(value.difficulty!==jumpLandingDifficulty({distanceFeet,slope:value.slope}).difficulty)throw new RangeError("Landing hazard");
-  finite(value.totalTireDamage,"Landing tire damage",{min:0,integer:true});
-  if(!Array.isArray(value.tireChecks)||!Array.isArray(value.applied))throw new TypeError("Landing record");
-  // Steps run in order: tire damage, then the hazard. The tire step is
-  // skipped (never marked) when the landing deals no tire damage.
-  const steps=JSON.stringify(value.applied);
-  if(!["[]",'["tires"]','["tires","hazard"]',...(value.totalTireDamage===0?['["hazard"]']:[])].includes(steps))throw new TypeError("Landing record");
-  let damage=0;
-  for(const check of value.tireChecks) {
-    if(!check||typeof check!=="object")throw new TypeError("Landing record");
-    finite(check.id,"Tire index",{min:0,integer:true});
-    if(typeof check.eligible!=="boolean")throw new TypeError("Landing record");
-    if(check.eligible)die(check.roll);else if(check.roll!==null)throw new TypeError("Landing record");
-    // Classic p. 16: 1-3 on the tire die deals 1 point.
-    if(check.damage!==(check.eligible&&check.roll<=3?1:0))throw new TypeError("Landing record");
-    damage+=check.damage;
-  }
-  if(damage!==value.totalTireDamage)throw new TypeError("Landing record");
-  // One check per tire, numbered 0 to n-1 in order; the service matches n to
-  // the vehicle before applying anything.
-  if(value.tireChecks.some((check,index)=>check.id!==index))throw new TypeError("Landing record");
-  // Each tire's DP when the landing was rolled (`from`) and the DP its damage
-  // leaves (`targets`): one non-negative whole number per tire, with each
-  // target exactly the rolled damage below its starting DP.
-  for(const list of [value.from,value.targets])if(!Array.isArray(list)||list.length!==value.tireChecks.length||list.some(entry=>!Number.isInteger(entry)||entry<0))throw new TypeError("Landing record");
-  if(value.tireChecks.some((check,index)=>value.targets[index]!==Math.max(0,value.from[index]-check.damage)||(check.eligible&&value.from[index]===0)))throw new TypeError("Landing record");
+  if(!Array.isArray(value.dice)||!value.dice.every(keptRoll)||!plainObject(value.facts)||!Array.isArray(value.facts.tires))throw new TypeError("Landing record");
   return value;
 }

@@ -76,6 +76,23 @@ export function waterTurnDeceleration({speed,depths,suspension="standard"}) {
   return {depthFeet,stalled:false,loss:effect.speedLossPerTurn,speed:Math.sign(speed)*Math.max(0,Math.abs(speed)-effect.speedLossPerTurn)};
 }
 
+// Admission for a GM's terrain tag on one Region: the same validation and
+// shape conversion the movement engine applies (sceneTerrainRegions), so a
+// tag admitted here is one the engine reads. Returns {terrain, problem}: the
+// stored flag, or the reason it is refused. The configuration form and the
+// service both word a refusal with terrainTagRefusal.
+export function terrainTagAdmission(source,raw) {
+  try {
+    const terrain=terrainRegionData(raw);
+    const [bad]=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,terrain}],1).unsupported;
+    return bad?{terrain:null,problem:bad.reason}:{terrain,problem:null};
+  } catch(error) {
+    if(error instanceof RangeError)return {terrain:null,problem:error.message};
+    throw error;
+  }
+}
+export const terrainTagRefusal=problem=>`Terrain was not set: ${problem}`;
+
 // Foundry v14 Region elevation containment (RegionDocument._testElevation in
 // the installed 14.371 core); saved null bounds are unbounded.
 export function regionElevationIncludes(range,elevation) {

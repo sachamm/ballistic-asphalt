@@ -434,3 +434,27 @@ test("data-model schemas declare all tripod fields and permit the tripodGunner c
     globalThis.foundry = prevFoundry;
   }
 });
+
+test("a seated tripod gunner needs its carrier counter named when the vehicle has two", async () => {
+  const drv = driver("Driver"), pax = driver("Gunner"), foe = driver("Foe");
+  foe.system.pedestrian = {pace: "stationary"};
+  const van = vehicle("Van", drv);
+  van.system.design.body = "van";
+  van.system.crew.push({actorId: pax.id, role: "tripodGunner"});
+  pax.system.onFoot = false;
+  pax.system.seatedVehicle = van.uuid;
+  game.actors.push(drv, pax, foe, van);
+  const first = token(van, 0, 400, 0);
+  token(van, 800, 800, 0); // a second counter of the same vehicle
+  const target = token(foe, 400, 400, 0);
+  canvas.scene = scene;
+  await command("setupTripod", pax, {preset: "gun"});
+  const tripod = pax.items.at(-1);
+  await command("start");
+  const order = {itemId: tripod.id, targetUuid: target.uuid, firingSide: "right", modifier: 10};
+  await assert.rejects(command("fireTripod", pax, order), /This record has 2 counters on one scene/);
+  await assert.rejects(command("fireTripod", pax, {...order, carrierTokenUuid: target.uuid}), /Select this vehicle's owned scene token first/);
+  assert.equal(tripod.system.ammunition.value, 20, "nothing fired");
+  assert.match(await command("fireTripod", pax, {...order, carrierTokenUuid: first.uuid}), /hit/);
+  assert.equal(tripod.system.ammunition.value, 19);
+});

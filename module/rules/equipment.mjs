@@ -110,20 +110,30 @@ export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=
   return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
 
-export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true}={}) {
-  const byId=new Map(items.map(item=>[item.id??item._id,item]));
+// A raise/lower mechanism a link can start (Classic p. 58): a retractable
+// wheelguard actuator or a concealed turret.
+export const deploymentMechanism=item=>item.type==="component"&&(item.system.kind==="guardActuator"||(item.system.kind==="turret"&&item.system.popUp===true));
+// `withMechanisms`: a mixed link (Classic p. 57) also starts deployment
+// mechanisms; they take no part in its volley, so they are skipped here.
+export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true,withMechanisms=false}={}) {
+  // Each link is collected once (`done`): links that share sublinks stay linear.
+  const byId=new Map(items.map(item=>[item.id??item._id,item])),done=new Map();
   const collect=(id,stack=[])=>{
+    if(done.has(id))return done.get(id);
     const item=byId.get(id);if(!item)throw new Error("A linked item is missing; configure the link again.");
     if(item.system.location==="cargo")throw new Error("Install linked equipment before firing it.");
     if(item.type==="weapon")return {item,weapons:[item],children:[]};
+    if(withMechanisms&&deploymentMechanism(item))return {item,weapons:[],children:[]};
     if(!LINK_KINDS.includes(item.system.kind))throw new Error("Links can contain weapons or other weapon links only.");
     if(operational&&item.system.durability.value<=0)throw new Error("A nested weapon link is disabled.");
     if(stack.includes(id))throw new Error("Weapon links cannot contain a cycle.");
     const members=[...new Set(item.system.linkMembers??[])];
     if(members.length<2)throw new Error("Choose at least two distinct link members.");
-    const children=members.map(member=>collect(member,[...stack,id]));
+    // A member that holds no weapon (a mechanism, or a link of mechanisms)
+    // sets no aimed location.
+    const children=members.map(member=>collect(member,[...stack,id])).filter(child=>child.weapons.length);
     const weapons=[...new Map(children.flatMap(child=>child.weapons).map(weapon=>[weapon.id??weapon._id,weapon])).values()];
-    return {item,weapons,children};
+    done.set(id,{item,weapons,children});return done.get(id);
   };
   const tree=collect(rootId),direct=tree.weapons.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind));
   if(!cycleSidecarLinkAllowed(tree.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");

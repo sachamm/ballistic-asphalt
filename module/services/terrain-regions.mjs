@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
-import {detectTerrainRegions,debrisTireDamage} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration} from "../rules/terrain-scene.mjs";
+import {detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
+import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
+import {pedestrianTarget} from "../rules/pedestrians.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
+
+// Classic p. 37: whether a pedestrian token's quarter-inch square overlaps a
+// rubble Region's interior (on its level and elevation), as rubble movement
+// reads it. Anything other than a pedestrian token is not in rubble.
+export function pedestrianInRubble(token,{tokenPose}) {
+  if(token?.documentName!=="Token"||!token.parent||token.actor?.type!=="driver")return false;
+  const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  return rubbleUnder(regions,[shape.pose]).length>0;
+}
+// A targeted pedestrian's cover and rubble modifier (see pedestrianTarget;
+// `fire: false` for melee).
+export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire});
 
 // Saved Region source data only: shapes and flags as persisted, not the
 // prepared client geometry. With a token, Regions whose elevation range or
@@ -177,6 +191,19 @@ export function vehicleWater(token,{tokenPose}) {
   return waterUnder(regions,[geometry.pose],geometry);
 }
 
+// Classic p. 24: the to-hit modifier for targeting a tire of the vehicle on
+// `token`: -2 in over 6 in of water, and a refusal in over a foot.
+// Interpretation: the deepest water Region its saved counter overlaps applies
+// to every tire. Returns {modifier, names, depthFeet}.
+export function tireWaterTargeting(token,{tokenPose}) {
+  const water=vehicleWater(token,{tokenPose});
+  if(!water.length)return {modifier:0,names:[],depthFeet:0};
+  const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
+  const result=submergedTireTargeting(depthFeet);
+  if(!result.targetable)throw new Error(submergedTireRefusal(names,depthFeet));
+  return {modifier:result.toHitModifier,names,depthFeet};
+}
+
 // Water Regions a path of counter poses crosses (interior overlap).
 export function waterAlong(token,poses,{tokenPose}) {
   const geometry=tokenPose(token);
@@ -239,15 +266,46 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
   }
 }
 
-// GM helper for macros and the console: validate and store (or clear, with
-// null) the terrain flag on a scene Region.
-export async function configureTerrainRegion(region,data,user=game.user) {
-  if(!user?.isGM)throw new Error("Only a GM can configure terrain regions.");
-  if(!region||region.documentName!=="Region")throw new Error("Choose a scene Region.");
-  if(data===null)return region.unsetFlag(ID,"terrain");
-  const terrain=terrainRegionData(data),source=region.toObject(true);
-  const [problem]=sceneTerrainRegions([{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain}],1).unsupported;
-  if(problem)throw new Error(`Terrain was not set: ${problem.reason}`);
+export const TERRAIN_GM_ONLY="Only a GM can configure terrain regions.";
+export const TERRAIN_NOT_REGION="Choose a scene Region.";
+export const TERRAIN_CHANGED="The Region's shape or terrain changed while this was being saved; review it and save again.";
+export const TERRAIN_OVERLAPPED="Another user changed this Region while the terrain was being saved, so it may not hold what was saved here; review it and save again if needed.";
+export const TERRAIN_UNCONFIRMED="The terrain tag was not confirmed saved. Review the Region's terrain before trying again.";
+// The saved shapes and terrain flag a tag decision depends on.
+// Key order is not meaningful in saved data, so records sort their keys.
+const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
+export const terrainTagRecord=region=>{const source=region.toObject(true);return canonical({shapes:source.shapes??null,terrain:source.flags?.[ID]?.terrain??null});};
+
+// Validate and store (or clear, with null) the terrain flag on a scene Region.
+// Used by the GM configuration form and by macros or the console. Admission is
+// terrainTagAdmission, the engine's own conversion. One snapshot of the
+// Region's shapes and flag, taken when the tag is decided (`snapshot`, or
+// now), is compared immediately before the write. A rejected write throws its
+// own error; one that resolves is read back unless the caller confirms the
+// saved flag itself (`confirm: false`, as the fixed-obstacle collision does,
+// to word its own recovery). Refusals throw the same texts the form shows.
+// `operation` is passed to the Region update, so a caller can recognise its
+// own write in the updateRegion hook (removal then uses a ForcedDeletion
+// update rather than unsetFlag, which takes no options).
+export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null}={}) {
+  if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);
+  if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
+  const before=snapshot??terrainTagRecord(region);
+  let terrain=null;
+  if(data!==null) {
+    const admission=terrainTagAdmission(region.toObject(true),data);
+    // A RangeError, as terrainRegionData has always thrown for invalid data.
+    if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
+    terrain=admission.terrain;
+  }
+  if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.
-  return region.update({[`flags.${ID}.terrain`]:new foundry.data.operators.ForcedReplacement(terrain)});
+  const path=`flags.${ID}.terrain`;
+  const result=terrain!==null?await region.update({[path]:new foundry.data.operators.ForcedReplacement(terrain)},...(operation?[operation]:[]))
+    :operation?await region.update({[path]:new foundry.data.operators.ForcedDeletion()},operation):await region.unsetFlag(ID,"terrain");
+  // The flag is confirmed against the Region as saved: a shape changed during
+  // the write is a conflict, even if the flag itself saved.
+  if(confirm&&canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
+  if(confirm&&canonical(region.toObject(true).flags?.[ID]?.terrain??null)!==canonical(terrain))throw new Error(TERRAIN_UNCONFIRMED);
+  return result??region;
 }

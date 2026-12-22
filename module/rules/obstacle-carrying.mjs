@@ -82,6 +82,17 @@ const shapeOutline=shape=>shape.type==="rectangle"
   ?[{x:shape.x,y:shape.y},{x:shape.x+shape.width,y:shape.y},{x:shape.x+shape.width,y:shape.y+shape.height},{x:shape.x,y:shape.y+shape.height}]
   :Array.from({length:shape.points.length/2},(_,index)=>({x:shape.points[index*2],y:shape.points[index*2+1]}));
 
+// The grid square (column and row from 0) holding the top-left corner of a
+// Region's first shape, to tell apart obstacles that share a name. Null when
+// the shape or grid size can't give one.
+export function obstacleSquare(shapes,gridSize) {
+  try{
+    const corners=shapeOutline(shapes[0]).map(point=>[point.x,point.y]);
+    if(!(gridSize>0)||!corners.length||corners.flat().some(value=>!Number.isFinite(value)))return null;
+    return {x:Math.floor(Math.min(...corners.map(([x])=>x))/gridSize),y:Math.floor(Math.min(...corners.map(([,y])=>y))/gridSize)};
+  }catch{return null;}
+}
+
 // The Region shape (pixels, already sanitised by obstacleRegionData) scaled by
 // `factor` and moved so that an interior point lies at `center` (pixels).
 // Placing an interior point under the carrier keeps a concave obstacle in
@@ -333,8 +344,10 @@ export function carriedRegionLoss(source) {
     if(Object.hasOwn(INERT_KEYS,key)){if(!INERT_KEYS[key](value))return `it has ${LOSS[key]??`"${key}"`}, which would be lost`;continue;}
     if(!KEPT_KEYS.has(key))return `it has Region settings ("${key}") that carrying can't keep`;
   }
+  // producedBy only stops a retried phase end placing a produced obstacle
+  // twice, so a carried copy may drop it.
   const flags=source.flags??{},own=flags["ballistic-asphalt"]??{};
-  if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom"].includes(key)))return "it has other flags, which would be lost";
+  if(Object.keys(flags).some(scope=>scope!=="ballistic-asphalt")||Object.keys(own).some(key=>!["terrain","placedFrom","producedBy"].includes(key)))return "it has other flags, which would be lost";
   // Display settings must survive unchanged.
   let kept;
   try{kept=obstacleRegionData(source);}catch(error){return `its obstacle data can't be carried (${error.message.replace(/\.$/,"")})`;}

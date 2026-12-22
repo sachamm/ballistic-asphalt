@@ -164,3 +164,17 @@ test("every service-owned refusal the sheet explains is still raised by the link
   const deployments=readFileSync(new URL("../module/services/linked-deployments.mjs",import.meta.url),"utf8");
   assert.ok(deployments.includes("Equipment on a detached sidecar cannot be deployed."));
 });
+
+test("a mixed link explains fire-and-raise and fire-and-lower with the service's own refusal",async()=>{
+  const f=await fireFixture(),turret=await component(f.car,{kind:"turret",popUp:true,turretRaised:true,turretOperation:{},quantity:1});
+  f.link.system.linkMembers=[f.first.id,turret.id];
+  const help=()=>linkCommandHelp({sheetId:"sheet",items:f.car.items.contents,vehicle:f.car.system,vehicleUuid:f.car.uuid,state:saved,labels:new Map()})[f.link.id];
+  // Nothing blocks it: no explanation, and the plain fire and deployment keys stay empty.
+  assert.deepEqual(help(),{fireUnavailable:"",fireHelpId:"",raiseUnavailable:"",raiseHelpId:"",lowerUnavailable:"",lowerHelpId:""});
+  f.first.system.ammunition.value=0;
+  const shown=help();
+  assert.match(shown.fireLowerUnavailable,/^The weapon is empty\./);assert.equal(shown.fireLowerHelpId,`sheet-link-fireLower-unavailable-${f.link.id}`);
+  assert.equal(shown.fireRaiseUnavailable,shown.fireLowerUnavailable);
+  await assert.rejects(command("attack",f.car,{...f.payload,raised:false}),/The weapon is empty/);
+  f.car.system.destroyed=true;assert.equal(help().fireRaiseUnavailable,"This vehicle is destroyed.");
+});
