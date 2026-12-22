@@ -1098,9 +1098,16 @@ function rollsComplete(inputs,hit,rolls) {
   const ids=Object.keys(rolls.personal);
   return ids.length===struck.length&&struck.every(id=>plain(rolls.personal[id])&&die(rolls.personal[id].kit)&&die(rolls.personal[id].vest));
 }
+// Whether stored inputs carry the item facts (pod, rockets) for every item
+// their layers name, so a pod's rocket loss is never dropped.
+function itemsComplete(inputs) {
+  const layers=[inputs.near,inputs.far,inputs.turret,...(Array.isArray(inputs.center)?inputs.center:[])];
+  if(!layers.every(Array.isArray))return false;
+  return layers.flat().every(entry=>!plain(entry)||!isText(entry.id)||!entry.id.startsWith("item:")||(()=>{const info=inputs.items[entry.id.slice(5)];return plain(info)&&typeof info.pod==="boolean"&&isCount(info.rockets);})());
+}
 function storedPlan(actor,hit,record) {
   const face=value=>plain(value)&&isCount(value.plastic)&&isCount(value.metal);
-  try{if(plain(record.inputs)&&plain(record.rolls)&&record.inputs.barrier===false&&Number.isSafeInteger(record.inputs.turn)&&plain(record.inputs.faces)&&Object.values(record.inputs.faces).every(face)&&plain(record.inputs.items)&&rollsComplete(record.inputs,hit,record.rolls))return vehicleHitPlan(record.inputs,hit,record.rolls);}catch{}
+  try{if(plain(record.inputs)&&plain(record.rolls)&&record.inputs.barrier===false&&Number.isSafeInteger(record.inputs.turn)&&plain(record.inputs.faces)&&Object.values(record.inputs.faces).every(face)&&plain(record.inputs.items)&&itemsComplete(record.inputs)&&rollsComplete(record.inputs,hit,record.rolls))return vehicleHitPlan(record.inputs,hit,record.rolls);}catch{}
   throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
 }
 
@@ -1574,12 +1581,14 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // The GM's recovery commands resolve no participant.
   if(action==="acknowledgeReconciliation")return acknowledgeReconciliation(user,payload);
   if(action==="discardPendingHit")return discardPendingHit(user,payload);
-  // One guarded participant lookup; a failed one on an advance leaves the
-  // queue head's stop note, so the GM can discard the hit.
+  // One guarded participant lookup. A failed lookup of the queue head's own
+  // target (its crew aboard are not participants), on an advance, leaves the
+  // head's stop note, so the GM can discard the hit; any other failure only
+  // throws, and discarding the hit would not fix it.
   if(current.active)for(const uuid of current.participants) {
     let participant;
     try{participant=await fromUuid(uuid);}
-    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&user?.isGM&&current.pending?.length){let key=null;try{key=pendingHitKey(current);}catch{}if(key)await stopNote(key,"A participant",failed);}throw failed;}
+    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&user?.isGM&&current.pending?.length&&current.pending[0]?.actorUuid===uuid){let key=null;try{key=pendingHitKey(current);}catch{}if(key)await stopNote(key,"A participant",failed);}throw failed;}
     if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }

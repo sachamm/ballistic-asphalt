@@ -2020,7 +2020,9 @@ damages (DP and rockets), with the values the hit found; if any changed or
 the item is gone, it stops with nothing applied rather than writing its
 absolute values over the change, so a weapon destroyed meanwhile is never
 restored. A stored record missing a token it was made with is malformed,
-since a new token would hide the saved marker; a record made by the earlier
+since a new token would hide the saved marker; so is one whose inputs lack
+the item facts (rocket pod or not, rockets) of any item they name, so a pod
+never loses DP without its rockets; a record made by the earlier
 damage-only version lacks the later steps' tokens, so its hit stops for the
 GM to discard.
 
@@ -2059,7 +2061,10 @@ queue head they name waits on the same note; an acknowledgment of that note
 given before the upgrade is dropped, so it releases nothing. A hold is released only by the
 GM's recorded acknowledgment of its own note (acknowledging every note at once
 releases none; a note lost without one is saved again). Any error that stops a
-queued hit leaves one note for it, replaced on each stop. The note, in the
+queued hit leaves one note for it, replaced on each stop; a participant that
+cannot be read leaves one only when it is the hit's own target (any other
+fails the advance without a note, since discarding the hit would not fix it),
+and a delayed stop reason of a hit no longer at the queue head is not saved. The note, in the
 encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
 store (until the hit settles), shown on the GM's record sheet and in the
