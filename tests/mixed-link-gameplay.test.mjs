@@ -57,6 +57,9 @@ test("a mixed link needs a direction and admits every member before any write",a
  // With both blocked, the weapon is named first, as the sheet explains it.
  f.actuator.system.guardOperation={encounter:saved.id,at:3,raised:false};before=state(f);
  await assert.rejects(fire(f),/empty/);assert.equal(state(f),before);
+ // A mechanism with an unsupported record refuses it: the vehicle check covers its items.
+ f.weapon.system.ammunition.value=5;f.actuator.system.guardOperation={};f.actuator.system.rules={schemaVersion:99};before=state(f);
+ await assert.rejects(fire(f),/Unsupported saved schema version/);assert.equal(state(f),before);
 });
 
 test("a mixed link's mechanisms move only when the link is fired",async()=>{
@@ -125,7 +128,7 @@ test("a linked weapon changed while the action was prepared writes nothing",asyn
 });
 
 // Runs `change` at the nth lookup of `uuid` on the command path. An attack
-// looks its firing counter up once per weapon in each preparation pass.
+// looks its firing counter up as it prepares, then again for each shot before its dice.
 function atLookup(uuid,n,change){let count=0;const hook=async()=>{if(++count===n)await change();else beforeLookup(uuid,hook);};beforeLookup(uuid,hook);}
 
 test("a link that loses its mechanism while the action is prepared writes nothing, even as a weapons-only link",async()=>{
@@ -145,7 +148,7 @@ test("a weapon link that gains a mechanism while the action is prepared writes n
 
 test("a first weapon emptied while the second is validated writes nothing",async()=>{
  const f=await setup({guns:2}),ammo=f.weapon.system.ammunition.value,start=state(f);
- // The second weapon's check in the final preparation pass.
+ // The second weapon's own lookup, before its dice.
  atLookup(f.payload.tokenUuid,4,()=>{f.weapon.system.ammunition.value=0;});
  await assert.rejects(fire(f),/changed while the action was prepared/);
  f.weapon.system.ammunition.value=ammo;assert.equal(state(f),start);
@@ -191,7 +194,7 @@ test("a crew firing action that saves before its write rejects counts as recorde
 
 test("a mixed link's weapon disabled while the first shot's dice are rolled spends nothing",async()=>{
  const f=await setup({guns:2}),ammo=f.weapons.map(w=>w.system.ammunition.value);
- // Dice are only rolled after the mechanisms have saved.
+ // The first shot's dice are rolled before anything is written.
  const evaluate=Roll.prototype.evaluate;let changed=false;
  Roll.prototype.evaluate=async function(){if(!changed){changed=true;f.weapon.system.durability.value=0;}return evaluate.call(this);};
  try{await assert.rejects(fire(f),/^Error: This link, its weapons, mechanisms or targets changed while the action was prepared; refresh and try again\.$/);}finally{Roll.prototype.evaluate=evaluate;}
@@ -210,7 +213,7 @@ test("an aimed target outside the encounter made unsupported while a later dropp
  const f=await setup({oil:true});
  // A target outside the encounter is not rechecked with its participants.
  saved.participants=saved.participants.filter(uuid=>uuid!==f.b.uuid);const start=state(f);
- // Lookup 4 is the dropped weapon's check in the final preparation pass.
+ // Lookup 4 is the dropped weapon's own lookup, before its dice.
  atLookup(f.payload.tokenUuid,4,()=>{f.b.system.rules={profile:"unknown"};});
  await assert.rejects(fire(f));
  f.b.system.rules=undefined;delete f.b.system.rules;assert.equal(state(f),start);
@@ -219,7 +222,7 @@ test("an aimed target outside the encounter made unsupported while a later dropp
 
 test("an aimed target token deleted while a later dropped weapon is checked starts no mechanism",async()=>{
  const f=await setup({oil:true}),start=state(f),target=foundry.utils.fromUuidSync(f.payload.targetUuid);
- // Lookup 4 is the dropped weapon's check in the final preparation pass.
+ // Lookup 4 is the dropped weapon's own lookup, before its dice.
  atLookup(f.payload.tokenUuid,4,()=>scene.deleteEmbeddedDocuments("Token",[target.id]));
  await assert.rejects(fire(f),/targets changed while the action was prepared|Target another vehicle or participating pedestrian/);
  assert.equal(state(f),start);

@@ -2245,7 +2245,7 @@ async function followUps(actor,results,state,note) {
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target, part and kind of damage.
 function damageNote(hit) {
-  const part=hit.personalBurst?"burst":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.sidecar?"sidecar":hit.side;
+  const struck=hit.personalBurst?"burst":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);
@@ -2277,20 +2277,21 @@ async function automaticFire(state) {
     const dropDue=()=>movementSchedule(actor.system.speed)[state.phase-1]||(actor.system.speed===0&&state.phase===5);
     // Scheduling eligibility, also read again in each shot's commit check.
     const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&weapon.system.mount!=="turret"&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
-    const current=weapon=>{if(!eligible(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};
+    // Its ammunition, power or rockets, read again at the commit as well.
+    const ready=weapon=>weapon.system.kind==="laser"?installedWorking(actor.items.contents,"plant")&&actor.system.power.value>=weapon.system.energyCost:ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
+    const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};
     for(const weapon of actor.items.filter(item=>item.type==="weapon")) {
       if(!eligible(weapon))continue;
       const dropped=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
       if(dropped) {
         if(!dropDue())continue;
-        if(ammunitionSupply(weapon.system).ammunition.value>0&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan(),plan,state));}
+        if(ready(weapon)&&weapon.system.lastFired!==phaseKey(state)){const plan=()=>{if(!dropDue())throw new Error("the vehicle's speed no longer drops this phase");return aimDrop(actor,weapon,{tokenUuid:token.uuid},state,game.user,{source:current(weapon)});};reports.push(...await fireScheduled(actor,weapon,plan(),plan,state));}
         continue;
       }
       if(state.phase!==5||weapon.system.lastFired===turnKey(state))continue;
       if(weapon.system.kind==="projectedSpikes"&&(!Number.isFinite(weapon.system.automaticGroundRange)||weapon.system.automaticGroundRange<0.25||weapon.system.automaticGroundRange>(weapon.system.maxRange??1000))){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure its fixed ground distance by disabling and enabling automatic mode`);continue;}
       if(weapon.system.burst&&!burstSpecification(weapon.system).radius&&exposedPedestrians(token.parent,state).length){reports.push(`${actor.name}, ${weapon.name}: automatic fire skipped; configure a verified burst radius`);continue;}
-      if(weapon.system.kind==="laser"?(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<weapon.system.energyCost):!ammunitionSupply(weapon.system).ammunition.value)continue;
-      if(weapon.system.rocketPod&&!rocketPodSize(weapon.system.durability.value,weapon.system.rockets))continue;
+      if(!ready(weapon))continue;
       reports.push(...await fireScheduled(actor,weapon,await prepareAutomaticShot(actor,weapon,state,game.user,token.uuid),()=>planAutomaticShot(actor,weapon,state,game.user,current(weapon)),state));
     }
   }

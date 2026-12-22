@@ -6,7 +6,7 @@ import {finite} from "./validation.mjs";
 const identity=item=>item.id??item._id;
 // Deep equality of plain data by value, whatever the order of object keys.
 export function sameValue(a,b) {
- if(a===b)return true;
+ if(a===b||(Number.isNaN(a)&&Number.isNaN(b)))return true;
  if(!a||!b||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
  const keys=Object.keys(a);
  return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&sameValue(a[key],b[key]));

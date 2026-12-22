@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {inspectEquipmentLink,planLinkedDeployment} from "../module/rules/linked-deployments.mjs";
+import {inspectEquipmentLink,planLinkedDeployment,sameValue} from "../module/rules/linked-deployments.mjs";
 
 // Prepared expectations: docs/nonweapon-link-contract.md, before implementation.
 const component=(id,kind,extra={})=>({id,type:"component",system:{kind,location:"equipment",quantity:1,durability:{value:1},...extra}});
@@ -84,4 +84,8 @@ for(const [label,extra] of [["omitted direction",{raised:undefined}],["string di
 test("used dependency snapshots retain both guard flags but exclude presentation-only renames",()=>{
  const items=fixture(),first=plan(items).dependencies;item(items,"front").name="Renamed";assert.deepEqual(plan(items).dependencies,first);
  item(items,"fl").system.guardRaised=false;assert.notDeepEqual(plan(items).dependencies,first);
+});
+
+test("a NaN in saved data equals itself, so it alone never marks a volley changed",()=>{
+ assert.equal(sameValue({a:[NaN]},{a:[NaN]}),true);assert.equal(sameValue({a:NaN},{a:0}),false);
 });
