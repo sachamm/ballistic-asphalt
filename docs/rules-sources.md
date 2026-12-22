@@ -3254,8 +3254,9 @@ chosen direction for its mechanisms, using the crew member's firing action:
   move on their own.
 - An attack is prepared, rolls every die, then commits once in one vehicle
   update. A synchronous check just before the write must reach the same plan
-  (shots, targets, burst bystanders), or nothing is written. The crew stamp
-  is written first. Damage and fields follow the commit; a failure reports
+  (shots, targets, burst bystanders), or no vehicle value is written. The crew stamp
+  is written first; once it saves, any later refusal or failure leaves the
+  firing action used. Damage and fields follow the commit; a failure reports
   what to apply by hand.
 - Every vehicle update is read back by its planned leaf values, so fields
   Foundry adds don't count. All present: saved, even if the update rejected.
