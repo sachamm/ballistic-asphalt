@@ -1963,3 +1963,28 @@ test("an edit queued just after the final item check lands after the item write,
   assert.equal(weapon.system.durability.value,0,"the other write's edit is kept, not overwritten");
   assert.equal(saved.pending.length,1);
 });
+
+// #175 Codex r5010576129: the record format released on main before #164 is
+// the encounter with no hitRecords mark, whose turret progress sat in the
+// actor's flag marker (written in main's exact shape here, by hand) and whose
+// body armor hits kept none. No release separates #164, #177 and #175, so
+// that is the only earlier format a world can hold.
+for(const [label,turretHit_,flag] of [["turret hit with main's flag marker",true,true],["body armor hit main kept no record of",false,false]])test(`a ${label}, interrupted before the upgrade, waits for the GM and then applies once on this version`,async()=>{
+  const {b}=await setup({turret:turretHit_});
+  queue(turretHit_?turretHit(b):{actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  // The encounter as main saved it: no hitRecords mark or cutoffs, no GM-only store.
+  for(const field of ["hitRecords","legacyHitsBefore","legacyTiresBefore","legacyLightsBefore","hitStore","hitProgress"])delete saved[field];
+  saved.resolvedHits=0;
+  const side=turretHit_?"top":"front",full=b.system.armor[side].value;
+  // Main wrote the armor, then failed later in the hit.
+  b.system.armor[side].value=full-3;
+  if(flag)b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,side:"top",amount:3,absorbed:3,remaining:0,from:{plastic:full,metal:0},to:{plastic:full-3,metal:0},items:[],fire:null}}};
+  await migrateLegacyHitCutoff();assert.equal(saved.legacyHitsBefore,1);
+  await assert.rejects(command("next"),/was queued before an upgrade and may be partly applied/);
+  assert.equal(b.system.armor[side].value,full-3,"nothing more is applied while it waits");
+  // The GM undoes main's partial write and acknowledges; the hit applies in full, once.
+  b.system.armor[side].value=full;
+  await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile.find(note=>/before an upgrade/.test(note.text)).id}},gm);
+  await command("next");
+  assert.equal(b.system.armor[side].value,full-3);assert.equal(saved.pending.length,0);
+});
