@@ -176,9 +176,9 @@ test("a smart link with a mechanism is refused for that reason",async()=>{
  assert.equal(state(f),start);
 });
 
-test("a crew firing action that saves before its write rejects counts as recorded",async()=>{
+for(const reason of [new Error("socket closed after the save"),undefined,false])test(`a crew firing action that saves before its write rejects (${String(reason)}) counts as recorded`,async()=>{
  const f=await setup();
- await afterSave(f.p,()=>{throw new Error("socket closed after the save");},()=>recordCrewAction(f.p,saved));
+ await afterSave(f.p,()=>{throw reason;},()=>recordCrewAction(f.p,saved));
  assert.equal(f.p.system.lastFired,`${saved.id}:${saved.turn}`);
 });
 
@@ -347,20 +347,21 @@ test("damage that can't be queued after the commit is reported for the GM to app
 });
 
 // Scheduled fire is planned again after its dice, with no await before the commit.
-const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/,shooter:/the encounter moved on/,target:/the encounter moved on/,pedestrian:/the encounter moved on/,joined:/the encounter moved on/,stamped:/it has already fired/,schema:/Unsupported saved schema version; preserve\/export this record before conversion/};
-for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":change==="stamped"?"drop stamped as fired during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances",shooter:"vehicle leaves the encounter",target:"target leaves the encounter",pedestrian:"pedestrian target leaves the encounter",joined:"encounter gains a participant",schema:"vehicle's record becomes unsupported"}[change]} during its dice`} spends nothing`,async()=>{
+const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/,shooter:/the encounter moved on/,target:/the encounter moved on/,pedestrian:/the encounter moved on/,joined:/the encounter moved on/,stamped:/it has already fired/,bystander:/Unsupported saved schema version; preserve\/export this record before conversion/,schema:/Unsupported saved schema version; preserve\/export this record before conversion/};
+for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":change==="stamped"?"drop stamped as fired during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances",shooter:"vehicle leaves the encounter",target:"target leaves the encounter",pedestrian:"pedestrian target leaves the encounter",joined:"encounter gains a participant",bystander:"burst bystander's record becomes unsupported",schema:"vehicle's record becomes unsupported"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
  let weapon=await gun(a);
  if(["speed","stamped"].includes(change)){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
   // A port roll is made for a drop in water: the change lands during it.
   const creek=new RegionDocument();Object.assign(creek,{name:"Creek",documentName:"Region"});Object.assign(creek.source,{name:"Creek",shapes:[{type:"rectangle",x:0,y:300,width:100,height:300,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});scene.regions.push(creek);}
- const walker=driver("Automatic walker");walker.system.pedestrian={pace:"stationary"};if(["pedestrian","joined"].includes(change))game.actors.push(walker);
+ const walker=driver("Automatic walker");walker.system.pedestrian={pace:"stationary"};if(["pedestrian","joined","bystander"].includes(change))game.actors.push(walker);
  weapon.system.automatic=true;const source=token(a,0,400,0),target=change==="pedestrian"?token(walker,0,0,0):token(b,0,0,180);canvas.scene=scene;await command("start");
+ if(change==="bystander"){Object.assign(weapon.system,{burst:true,burstRadius:5});token(walker,50,150,0);saved.participants.push(walker.uuid);}
  if(change==="unsupported")saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);
  // Losing the encounter stops the phase, and an unsupported record is skipped: a later weapon and the traces are untouched.
  let later;if(["phase","schema"].includes(change)){await gun(a);later=a.items.at(-1);later.system.automatic=true;a.system.turnState.trace=[{x:1,y:2}];}
  const ammo=weapon.system.ammunition.value;let changed=false;saved.phase=5;
- const report=await onFirstRoll(()=>{changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},shooter:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);},target:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);},pedestrian:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==walker.uuid);},joined:()=>{saved.participants.push(walker.uuid);},schema:()=>{a.system.rules={schemaVersion:99};},speed:()=>{a.system.speed=10;},stamped:()=>{weapon.system.lastFired=`${saved.id}:${saved.turn}:${saved.phase}`;}})[change]();},()=>command("next").catch(error=>error.message));
+ const report=await onFirstRoll(()=>{changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},shooter:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);},target:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);},pedestrian:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==walker.uuid);},joined:()=>{saved.participants.push(walker.uuid);},bystander:()=>{walker.system.rules={schemaVersion:99};},schema:()=>{a.system.rules={schemaVersion:99};},speed:()=>{a.system.speed=10;},stamped:()=>{weapon.system.lastFired=`${saved.id}:${saved.turn}:${saved.phase}`;}})[change]();},()=>command("next").catch(error=>error.message));
  assert.ok(changed,"the dice were rolled");
  assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire (not resolved|stopped); ${AUTOMATIC_REFUSALS[change].source}; nothing was spent([.;]|$)`));
  assert.equal(weapon.system.ammunition.value,ammo);assert.ok(change==="stamped"||!weapon.system.lastFired);
@@ -429,4 +430,11 @@ test("an automatic weapon stamped while its firing Token is resolved spends noth
  beforeLookup(source.uuid,async()=>{weapon.system.lastFired=`${saved.id}:${saved.turn}`;});
  assert.match(await command("next"),/Automatic car, Test gun: automatic fire not resolved; This weapon has already fired this turn; nothing was spent/);
  assert.equal(weapon.system.ammunition.value,20);
+});
+
+test("a mixed volley whose target Token changes vehicle between its preparations spends nothing",async()=>{
+ const f=await setup(),other=vehicle("Other target",driver("Other pilot")),target=scene.tokens.find(entry=>entry.uuid===f.payload.targetUuid),ammo=f.weapon.system.ammunition.value;game.actors.push(other);saved.participants.push(other.uuid);
+ atLookup(f.payload.tokenUuid,2,async()=>{target.actor=other;});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ assert.equal(f.weapon.system.ammunition.value,ammo);assert.notEqual(f.actuator.system.guardOperation?.encounter,saved.id);
 });

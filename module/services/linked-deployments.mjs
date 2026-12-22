@@ -44,11 +44,11 @@ export async function startLinkedMechanisms(actor,plan) {
 
 // The crew stamp must read back, also when the update rejects after saving.
 export async function recordCrewAction(person,state) {
- const stamp=fireTurnKey(state);let failure,written;
- try{written=await person.update({"system.lastFired":stamp});}catch(error){failure=error;}
- if(!failure&&written===undefined)throw new Error("The crew firing action was cancelled");
+ const stamp=fireTurnKey(state);let failure,written,rejected=false;
+ try{written=await person.update({"system.lastFired":stamp});}catch(error){rejected=true;failure=error;}
+ if(!rejected&&written===undefined)throw new Error("The crew firing action was cancelled");
  if(person.system.lastFired===stamp)return;
- throw failure??new Error("The crew firing action was not confirmed saved");
+ throw failure||new Error(`The crew firing action ${rejected?"failed (no reason given)":"was not confirmed saved"}`);
 }
 // The firing action is recorded first; `revalidate` reruns the preparation after its await.
 export async function startLinkedDeployment(actor,plan,person,state,revalidate) {

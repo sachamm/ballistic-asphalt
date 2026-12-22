@@ -116,8 +116,10 @@ export const deploymentMechanism=item=>item.type==="component"&&(item.system.kin
 // `withMechanisms`: a mixed link (Classic p. 57) also starts deployment
 // mechanisms; they take no part in its volley, so they are skipped here.
 export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true,withMechanisms=false}={}) {
-  const byId=new Map(items.map(item=>[item.id??item._id,item]));
+  // Each link is collected once (`done`): links that share sublinks stay linear.
+  const byId=new Map(items.map(item=>[item.id??item._id,item])),done=new Map();
   const collect=(id,stack=[])=>{
+    if(done.has(id))return done.get(id);
     const item=byId.get(id);if(!item)throw new Error("A linked item is missing; configure the link again.");
     if(item.system.location==="cargo")throw new Error("Install linked equipment before firing it.");
     if(item.type==="weapon")return {item,weapons:[item],children:[]};
@@ -131,7 +133,7 @@ export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedW
     // sets no aimed location.
     const children=members.map(member=>collect(member,[...stack,id])).filter(child=>child.weapons.length);
     const weapons=[...new Map(children.flatMap(child=>child.weapons).map(weapon=>[weapon.id??weapon._id,weapon])).values()];
-    return {item,weapons,children};
+    done.set(id,{item,weapons,children});return done.get(id);
   };
   const tree=collect(rootId),direct=tree.weapons.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind));
   if(!cycleSidecarLinkAllowed(tree.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");

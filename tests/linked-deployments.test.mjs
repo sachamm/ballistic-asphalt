@@ -89,3 +89,15 @@ test("used dependency snapshots retain both guard flags but exclude presentation
 test("a NaN in saved data equals itself, so it alone never marks a volley changed",()=>{
  assert.equal(sameValue({a:[NaN]},{a:[NaN]}),true);assert.equal(sameValue({a:NaN},{a:0}),false);
 });
+
+test("links that share sublinks are each read a bounded number of times",()=>{
+ // Twenty levels of paired links, each pair holding both links of the level below: 2^20 paths, 40 links.
+ let reads=0;const counted=item=>{const members=item.system.linkMembers;Object.defineProperty(item.system,"linkMembers",{get:()=>{reads++;return members;}});return item;};
+ const items=[...fixture().slice(0,6),{id:"gun",type:"weapon",system:{kind:"projectile",location:"equipment",mount:"front",quantity:1,durability:{value:3}}}];
+ let below=["front","rear"];
+ for(let level=0;level<20;level++){const pair=[`a${level}`,`b${level}`];items.push(...pair.map(id=>counted(link(id,below))));below=pair;}
+ items.push(counted(link("root",["gun",...below])));
+ const result=inspectEquipmentLink(items,"root");
+ assert.equal(result.mode,"mixed");assert.deepEqual(result.mechanisms.map(i=>i.id),["front","rear"]);assert.deepEqual(result.weapons.map(i=>i.id),["gun"]);
+ assert.ok(reads<items.length*10,`${reads} link reads`);
+});

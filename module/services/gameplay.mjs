@@ -1710,7 +1710,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
     // A link mixed in either reading must read as first prepared.
-    if([plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&!sameValue(plan.snapshot,earlyVolley.snapshot))throw new Error(VOLLEY_CHANGED);
+    if([plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&(!sameValue(plan.snapshot,earlyVolley.snapshot)||!sameValue(planKey(plan),planKey(earlyVolley))))throw new Error(VOLLEY_CHANGED);
     // Synchronous, one local state: admission holds and the same preparation reaches the same plan.
     let expected=plan.snapshot,stamped=false;
     const check=()=>{
@@ -1794,7 +1794,8 @@ function itemRecord(item) {
   return record;
 }
 // A shot at a vehicle or pedestrian needs a supported target record.
-const supportedTarget=shot=>{if(shot.target?.actor&&!shot.ground)assertSupportedRecord(shot.target.actor);return shot;};
+// The target's record and every planned burst bystander's must be supported.
+const supportedTarget=shot=>{if(shot.target?.actor&&!shot.ground)assertSupportedRecord(shot.target.actor);for(const victim of shot.bystanders??[]){const record=foundry.utils.fromUuidSync(victim.actor);if(record)assertSupportedRecord(record);}return shot;};
 
 const VOLLEY_CHANGED="This link, its weapons, mechanisms or targets changed while the action was prepared; refresh and try again.";
 
