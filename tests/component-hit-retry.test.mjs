@@ -2162,3 +2162,23 @@ for(const acknowledged of [false,true])test(`a note-only conflict hold${acknowle
   const back=lookupOf(b,()=>null);
   try{await assert.rejects(command("next"),/its target is gone while the hit is recorded or held/);assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);}finally{back();}
 });
+
+// #175 review 7935513619 on 856bbb5: an unkeyed body hit's airfoil writes
+// are verified and both sides read back again once both are written.
+for(const cancel of [false,true])test(`an unkeyed hit whose ${cancel?"airfoil write is cancelled":"second airfoil write undoes the first"} reports the airfoil damage unsaved`,async()=>{
+  const {b}=await setup();const dam=await airdam(b),rear=await spoiler(b);
+  b.system.armor.front.value=0;b.system.armor.rear.value=0;b.system.crew=[];
+  const original=b.updateEmbeddedDocuments.bind(b);
+  b.updateEmbeddedDocuments=async(type,updates,options)=>{if(cancel&&updates.some(update=>update._id===dam.id))return [];const result=await original(type,updates,options);if(updates.some(update=>update._id===rear.id))dam.system.durability.value=4;return result;};
+  await assert.rejects(command("damage",b,{side:"front",amount:12}),error=>/Target car: the airfoil damage was not saved\.$/.test(error.message));
+});
+// A turret record names a turret mount whatever its inputs say, even once its item step is done.
+test("a turret record whose item and inputs both name another mount is malformed after its item step",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));
+  let armed=true;
+  hookSaves((value,write)=>{if(armed&&entries(value).some(entry=>entry.part==="armor"&&entry.status==="written")){armed=false;throw new Error("settings unavailable");}return write(value);});
+  await assert.rejects(command("next"),/settings unavailable/);
+  const id=Object.keys(hp.v).find(id=>id.endsWith("|armor")),entry=structuredClone(hp.v[id]);
+  entry.marker.items[0].mount="front";entry.marker.inputs.items[weapon.id].mount="front";hp.v[id]=entry;
+  await malformedNext();assert.equal(saved.pending.length,1);
+});

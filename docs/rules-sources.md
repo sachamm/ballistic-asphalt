@@ -2099,7 +2099,9 @@ and crash writes, and its injury writes (a control write's throw stands, its
 step left to the GM's note); an unkeyed write's throw stands, and its failure
 never says a hit stays pending; so does a collision's (its guard may refuse
 writes that landed). Two-sided airfoil damage is read back again once both
-sides are written. Foundry has no conditional write, so another client's edit
+sides are written, a keyed hit's with its item records and an unkeyed hit's
+by its own verified writes. A turret hit's item records must name a turret
+mount, checked on the record itself even once its item step is done. Foundry has no conditional write, so another client's edit
 can be saved between a write's dispatch and its save and then be written over
 while ours still reads back. Each verified write is tagged in its options,
 which Foundry v14 hands to every client's update hook with the saved change

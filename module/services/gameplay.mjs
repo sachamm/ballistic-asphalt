@@ -1310,10 +1310,12 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   if(key&&!record.written)await markWritten(state,actor,key,"armor");
   const injuryReports=await injureCrew(actor,hit,state,key,record.crew??[],inputs);
   await settleDependents(actor,armorLossFlags(actor.system.armor),guard);
-  // A keyed hit's airfoils are item records; turret hits strike none.
+  // A keyed hit's airfoils are item records; turret hits strike none. An
+  // unkeyed hit's are verified writes, both sides read back again once both
+  // are written, so a second write undoing the first is caught.
   if(!key&&!turret) {
-    await settleAerodynamics(actor,record.side,record.amount);
-    if(plan.result.remaining)await settleAerodynamics(actor,plan.opposite,plan.result.remaining);
+    const written=[...await settleAerodynamics(actor,record.side,record.amount,guard),...(plan.result.remaining?await settleAerodynamics(actor,plan.opposite,plan.result.remaining,guard):[])];
+    if(!written.every(({_id,...expected})=>payloadSaved(actor.items.get(_id),expected)))throw new Error(`${actor.name}: the airfoil damage was not saved.`);
   }
   await refreshHandlingEquipment(actor,guard);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);

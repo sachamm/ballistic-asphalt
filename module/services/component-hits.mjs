@@ -505,7 +505,8 @@ export const itemMatches=(item,entry,turret)=>(turret?item.type==="weapon"&&item
 export const isHitItems=(actor,{turret=false,live=true,present=false}={})=>value=>Array.isArray(value)&&new Set(value.map(entry=>entry?.id)).size===value.length&&value.every(entry=>{
   // A weapon record keeps its mount, so a remounted weapon is never damaged as struck.
   // Every damaged item is captured with its placement, so one without it fails closed.
-  if(!plain(entry)||!isText(entry.id)||!isText(entry.at)||(entry.mount!==undefined&&weaponMount("weapon",entry.mount)!==entry.mount))return false;
+  // A turret record names a turret weapon, whatever the live item (live:false).
+  if(!plain(entry)||!isText(entry.id)||!isText(entry.at)||(entry.mount!==undefined&&weaponMount("weapon",entry.mount)!==entry.mount)||(turret&&entry.mount!=="turret"))return false;
   const item=live?actor.items.get(entry.id):null,pod=plain(entry.from)&&Object.hasOwn(entry.from,"rockets"),impact=!turret&&plain(entry.from)&&Object.hasOwn(entry.from,"impactDamage");
   const fields=[...(pod?["durability","rockets"]:["durability"]),...(impact?["impactDamage"]:[])];
   if(present&&!item)return false;
