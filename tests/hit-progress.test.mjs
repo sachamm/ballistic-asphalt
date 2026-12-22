@@ -33,6 +33,8 @@ const records=()=>store()?.flags[FLAG].hits;
 const markers=document=>document.flags?.[FLAG]?.hits??{};
 // Runs hook(text, write) in place of each GM-only store write; text is the write as JSON. Returns the restore.
 // A pedestrian in a vehicle's path, with a worn vest unless vest is false, and a queued hit on them.
+// A configured front-left wheelguard on b.
+const shroud=async(b,plastic,metal=0)=>{await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic,metal});return guard;};
 async function walker({vest=true,amount=4}={}){const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);if(vest)await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:p.uuid,weapon:true,amount:amount});return {p,b};}
 const onStoreWrite=hook=>{const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=update=>hook(JSON.stringify(Object.values(update)[0]?.value??update),()=>original(update));return entry;};return ()=>{JournalEntry.create=make;};};
 const duringStoreWrite=(text,change)=>onStoreWrite(async(written,write)=>{const result=await write();if(written.includes(text))change();return result;});
@@ -355,8 +357,7 @@ test("a rocket pod's DP and rockets are one write, and rockets reloaded since th
   assert.deepEqual(combined.items[0].system,{durability:{value:1},rockets:6});
 });
 
-// An encounter from before hit records (no hitRecords mark): its queue head
-// may be partly applied, and flags are never trusted.
+// A pre-record encounter (no hitRecords mark): its head may be partly applied, and flags are never trusted.
 test("a settled hit's stop reason leaves the store",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   await next();queue(turretHit(b));
@@ -510,8 +511,7 @@ test("a phase that changed while the store was made stops the advance; a cancell
   JournalEntry.create=create;
 });
 
-// Runs a queued resolution cleanly, then again with one matching save failing
-// (after saving, by default); the retry must end where the clean run did.
+// Runs a queued resolution cleanly, then with one matching save failing (after saving by default): the retry must end where the clean run did.
 async function retryMatchesClean(build,target,match,mode="saved") {
   const snapshot=run=>JSON.stringify({actors:game.actors.map(actor=>({system:actor.system,items:actor.items.map(item=>item.system)}))});
   resetGameplay();const clean=await build();await next();assert.equal(saved.pending.length,0);
@@ -527,8 +527,7 @@ async function retryMatchesClean(build,target,match,mode="saved") {
 test("a tire step that saved a destroyed shroud and threw refreshes handling equipment on replay",async()=>{
   const build=async()=>{
     const {p,b}=car();
-    await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-    await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+    const guard=await shroud(b,2);
     await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
     return {p,b,guard};
   };
@@ -536,24 +535,17 @@ test("a tire step that saved a destroyed shroud and threw refreshes handling equ
 });
 
 test("a hit that destroys the last front shroud and loses a wheel leaves handling at -6",async()=>{
-  const {b}=car();
-  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
-  b.system.tires=["front-left","front-right","back-left","back-right"].map((corner,index)=>({label:corner,corner,value:index===0?3:index===1?0:9,max:9,...(index===1?{wheelLost:true,missing:true}:{})}));
-  const penalty=b.system.equipmentHandling;
-  await command("start");queue({...tireHit(b),amount:5,controlAmount:0});
+  let guard,penalty;const {b}=await crashFixture(async b=>{guard=await shroud(b,2);penalty=b.system.equipmentHandling;},{amount:5});
   await next();
   assert.equal(guard.system.durability.value,0,"the shroud is destroyed");assert.equal(b.system.tires[0].missing,true,"the wheel is lost");
   assert.notEqual(penalty,0,"the shroud had a handling effect");assert.equal(b.system.equipmentHandling,0);
   assert.equal(b.system.handling,-6);assert.equal(saved.pending.length,0);
 });
-// Four tires with the front right already lost: losing the front left
-// immobilizes the car (a forced crash, no hazards). One tire run flat without
-// wheel damage: a tire-loss hazard, no crash.
-async function crashFixture() {
-  const {p,b}=car();
+// Four tires, front right already lost: losing the front left is a forced crash (no hazards); a flat without wheel damage is a hazard, no crash.
+async function crashFixture(prepare,hit) {
+  const {p,b}=car();await prepare?.(b);
   b.system.tires=["front-left","front-right","back-left","back-right"].map((corner,index)=>({label:corner,corner,value:index===0?3:index===1?0:9,max:9,...(index===1?{wheelLost:true,missing:true}:{})}));
-  await command("start");queue({...tireHit(b),controlAmount:0});
+  await command("start");queue({...tireHit(b),controlAmount:0,...hit});
   return {p,b};
 }
 async function hazardFixture() {
@@ -591,8 +583,7 @@ test("a step marker carries no data: an owner editing it changes nothing a retry
   assert.equal(run.b.system.turnState.crash,undefined,"no crash from an edited marker");
 });
 
-// A pedestrian target keeps its protection and dice
-// in the record: a cancelled injury retried after a gear change stops.
+// A pedestrian keeps protection and dice in the record: a cancelled injury retried after a gear change stops.
 for(const [label,build,person] of [
   ["a pedestrian",async()=>(await walker()).p,null],
 ])test(`${label}'s cancelled injury keeps its dice, and a gear change before the retry stops it`,async()=>{
@@ -628,9 +619,7 @@ test("a queued hit on a pedestrian injures once on retry",async()=>{
 function fixedDice(face) {
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(face,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};
 }
-// A step's dice are kept before its write and replayed on any retry, marker
-// or not: a run whose write is cancelled (or saved and then failed), retried
-// with other dice, ends where a clean run with the first dice does.
+// A step's dice are kept before its write and replayed on any retry: a cancelled (or saved then failed) run retried with other dice ends where a clean run does.
 async function sameDiceOnRetry(build,target,match,mode="cancel",first=1,retry=6) {
   const snapshot=()=>JSON.stringify(game.actors.map(actor=>({system:actor.system,items:actor.items.map(item=>item.system)})));
   resetGameplay();fixedDice(first);await build();await next();assert.equal(saved.pending.length,0);
@@ -653,8 +642,7 @@ test("a cancelled wheel-loss crash is retried with its kept dice",async()=>{
 test("a cancelled tire step is retried with its kept shroud die",async()=>{
   await sameDiceOnRetry(async()=>{
     const {p,b}=car();
-    await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-    await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+    const guard=await shroud(b,2);
     await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
     return {p,b};
   },run=>run.b,update=>"system.tires" in update);
@@ -720,8 +708,7 @@ test("a cancelled wheel-loss crash keeps its direction and vault dice too",async
   assert.ok(crash.direction!==undefined||crash.remaining>0,"the fixture's crash rolls a direction or vault die");
 });
 test("a retry that needs dice the first attempt did not roll stops for the GM",async()=>{
-  // Handling 6 at speed 60: the D1 hazard needs no control roll, and an
-  // empty dice list is kept. Handling lost before the retry would need one.
+  // Handling 6 at speed 60: the D1 hazard needs no roll (an empty dice list is kept); handling lost before the retry would need one.
   const {b,lamp}=await setup({light:true});b.system.speed=60;b.system.handling=6;await command("skipMovement",b);queue(lightHit(b,lamp));
   const restore=fault(b,control,"cancel");
   await stops(/cancelled before it saved/);restore();
@@ -822,8 +809,7 @@ function emptyDiffUndefined(document) {
 test("an unkeyed tire hit whose shroud intercepts it without loss changes nothing and is not read as cancelled",async()=>{
   const {p,b}=car();
   b.system.armor.front={...b.system.armor.front,metal:2,metalMax:2};
-  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:0,metal:2});
+  const guard=await shroud(b,0,2);
   const before=JSON.stringify([b.system.tires,guard.system]);emptyDiffUndefined(b);
   const report=await command("damage",b,{side:"front",tire:0,wheelDamage:true,amount:1,dice:[1]});
   assert.match(report,/shroud intercepted/,"the fixture intercepts");
@@ -889,13 +875,10 @@ test("the first plan saved wins: a tire retry whose tire changed since the cance
   assert.equal(JSON.stringify(Object.values(records())[0].results.tire),plan,"the saved plan is kept");
   assert.equal(b.system.tires[0].value,1,"nothing is applied over the change");assert.equal(saved.pending.length,1);
 });
-// The saved plan names every component a step changes, with its values before
-// and after: a retry that finds any of them changed stops, even when the
-// outcome's amount and events would match.
+// The saved plan names every component a step changes, before and after: a retry finding any changed stops, even with matching amount and events.
 for(const [label,change] of [["its DP",run=>{run.b.system.tires[0].value=8;}],["its shroud's armor",run=>{run.guard.system.guardArmor.value=1;}]])test(`a cancelled tire step retried after ${label} changed stops for the GM`,async()=>{
   const {p,b}=car();
-  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:4,metal:0});
+  const guard=await shroud(b,4);
   await command("start");queue({...tireHit(b),amount:6,controlAmount:0});
   const restore=fault(b,update=>"system.tires" in update,"cancel");
   await stops(/cancelled before it saved/);restore();
@@ -916,8 +899,7 @@ test("a cancelled light step retried after its DP changed stops, even when it wo
 });
 test("a tire step's shroud die and outcome are saved in one record write",async()=>{
   const {p,b}=car();
-  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  const guard=await shroud(b,2);
   await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
   // Fails the store write that carries the tire outcome.
   let failed=false;const restore=onStoreWrite((text,write)=>{if(!failed&&text.includes('"summary"')){failed=true;throw new Error("store write lost");}return write();});
@@ -1053,8 +1035,7 @@ test("a pedestrian's gear changed while the injury's protection record saves sto
   await stops(/protection of the person this hit injures \(4 damage\) changed since it struck; nothing more was applied/);restore();
   assert.equal(p.system.health.value,health,"no injury against the changed gear");assert.equal(saved.pending.length,1);
 });
-// Every step saves the values it writes and the values it found: a retry after
-// a cancelled write that finds any of them changed stops, whatever the step.
+// Every step saves the values it writes and found: a retry after a cancelled write finding any changed stops.
 const spoilerCar=async()=>{const {p,b}=car();await command("preset",b,{preset:"spoiler"});await command("start");queue({actorUuid:b.uuid,weapon:true,side:"rear",amount:4,travelHeading:0});return {p,b};};
 for(const [label,build,match,change] of [
   ["airfoil step, its spoiler replaced",spoilerCar,update=>Array.isArray(update.items)&&!Object.keys(update).some(path=>path.startsWith("system.")),async({b})=>{const old=b.items.at(-1);await b.deleteEmbeddedDocuments("Item",[old.id]);await b.createEmbeddedDocuments("Item",[{type:old.type,name:old.name,system:structuredClone(old.system)}]);}],
@@ -1183,8 +1164,7 @@ test("a crew member's gear changed while their injury's plan saves stops instead
 });
 test("a tire changed during a tire step's interception roll stops instead of being overwritten",async()=>{
   const {p,b}=car();
-  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
-  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  const guard=await shroud(b,2);
   b.system.tires.push({label:"Tire 2",corner:"front-right",value:9,max:9});
   await command("start");queue({...tireHit(b),amount:2,controlAmount:0});
   const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){b.system.tires[1].value=1;return super.evaluate();}};
