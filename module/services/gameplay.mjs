@@ -689,6 +689,12 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
+  // A dual-trigger field is recorded as gone off, with its burst queued, in one save before any damage: a failed save applies nothing and leaves it live, and once saved it can never go off again (by contact or remote control).
+  let dualBurst=null;
+  if(detonation&&zone.data.trigger==="dual") {
+    dualBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
+    state.pending.push(...dualBurst.hits);state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];await saveEncounter(state);
+  }
   if(effect.tireDamage!=="0") {
     if(mine&&effect.consumed) {
       const damaged=new Set();
@@ -707,12 +713,14 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
-    if(mine) {
-      // The burst is worked out first; a dual-trigger field is then recorded as gone off in the same save that queues its burst, before its counter goes, so remote control can never set it off again.
-      const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true}),dual=zone.data.trigger==="dual";
-      if(mineBurst.hits.length||dual){state.pending.push(...mineBurst.hits);if(dual)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];await saveEncounter(state);summaries.push(...mineBurst.reports);}
+    if(dualBurst)summaries.push(...dualBurst.reports);
+    else if(mine) {
+      const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
+      if(mineBurst.hits.length){state.pending.push(...mineBurst.hits);await saveEncounter(state);summaries.push(...mineBurst.reports);}
     }
-    await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");field.consumed=true;return summaries;
+    // Judged by read-back: a removal cancelled or rejected is reported for the GM.
+    const removed=await confirmedWrite(()=>token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]),()=>!token.parent.drawings?.get?.(zone.drawing.id));
+    summaries.push(removed.saved?"mine field removed":`the mine counter could not be removed${removed.error?` (${rejectionText(removed.error)})`:""}; the GM removes it`);field.consumed=true;return summaries;
   }
   contacts[actor.uuid]={kind:zone.data.kind,stamp};
   return summaries;

@@ -370,15 +370,16 @@ test("a remote field whose deployment record is not saved is reported, and canno
   nextTurn();
   await assert.rejects(command("detonateMines",a,{fieldId:scene.drawings[0].id,person:p.id}),/no remote-control deployment recorded/);
 });
-test("a dual field set off by contact is recorded as gone off in the same save that queues its burst",async()=>{
+test("a dual field set off by contact is recorded as gone off, with its burst, before any damage",async()=>{
   const run=await laid("dualMine");run.t.y=0;
   const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);saved.participants.push(b.uuid);
   const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,60,500,0);saved.participants.push(walker.uuid);
-  nextTurn();forceTrigger();b.system.speed=10;
+  nextTurn();forceTrigger();b.system.speed=10;const tires=JSON.stringify(b.system.tires),underbody=b.system.armor.underbody.value;
   const set=game.settings.set;let failed=false;game.settings.set=async(scope,key,value)=>{if(!failed&&(value?.detonatedMines?.length||value?.pending?.some?.(hit=>hit.personalBurst))){failed=true;throw new Error("socket lost");}return set(scope,key,value);};
   await assert.rejects(command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1}),/socket lost/);game.settings.set=set;
   assert.deepEqual(saved.detonatedMines??[],[],"not recorded as gone off without its burst");assert.ok(!saved.pending.some(hit=>hit.personalBurst));
   assert.equal(scene.drawings.length,1,"the field stays live");
+  assert.equal(JSON.stringify(b.system.tires),tires,"no tire damage");assert.equal(b.system.armor.underbody.value,underbody,"no underbody damage");
 });
 test("a linked volley whose first registration resolves without saving never persists it with the second",async()=>{
   const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
@@ -390,4 +391,17 @@ test("a linked volley whose first registration resolves without saving never per
   await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:a.items.at(-1).id,person:p.id}),/the remote control of the mines field .* could not be recorded \(The encounter save could not be confirmed/);game.settings.set=set;
   // The store retires a state whose save was not confirmed, and the working state drops the entry, so the unconfirmed registration is never saved later.
   assert.equal(scene.drawings.length,2);assert.ok(!(saved.remoteMines??[]).some(entry=>entry.trigger==="remote"),"the unconfirmed registration is never saved");
+});
+test("a mine tire hit replayed after its tire step saved, on a vehicle with a wheelguard, needs no wheelguard die and applies once",async()=>{
+  const q=driver("Victim"),b=vehicle("Victim car",q);game.actors.push(q,b);token(b,0,450,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  const {p,a,drawing}=await laid();if(!saved.participants.includes(b.uuid))saved.participants.push(b.uuid);
+  b.system.tires[0].value=3;nextTurn();
+  await command("detonateMines",a,{fieldId:drawing.id,person:p.id});
+  // The 3 damage destroys the front-left tire; its tire-loss hazard write then fails once, after the tire step saved.
+  const update=b.update.bind(b);let armed=true;b.update=async data=>{if(armed&&"system.handling" in data&&!("system.tires" in data)){armed=false;throw new Error("socket lost");}return update(data);};
+  await assert.rejects(command("next"),/socket lost/);
+  assert.equal(b.system.tires[0].value,0);const armor=guard.system.guardArmor.value;
+  await command("next");
+  assert.equal(b.system.tires[0].value,0);assert.equal(guard.system.guardArmor.value,armor,"the shroud is untouched");assert.equal(saved.pending.length,0);
 });

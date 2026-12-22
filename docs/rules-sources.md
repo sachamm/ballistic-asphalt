@@ -4007,8 +4007,9 @@ the underbody damage, and the counter is removed.
   hazard flags on a hand-made drawing are not enough.
 - **Contact.** Crossing a remote-only field never sets it off. Dual fields keep
   the ordinary p. 32 crossing check. A dual field set off by contact is
-  recorded as gone off in the same save that queues its burst, before its
-  counter is removed. No field recorded as
+  recorded as gone off, with its burst queued, in one save before any of its
+  damage applies; if that save fails, nothing applies and the field stays live.
+  A contact counter whose removal does not read back is reported for the GM. No field recorded as
   gone off goes off again, by contact or by remote control, even if its
   counter is still on the scene.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets
