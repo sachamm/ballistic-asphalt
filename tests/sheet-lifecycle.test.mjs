@@ -1030,6 +1030,32 @@ test("the collision control maps sideswipe direction and the rammer confirmation
   } finally {game.user=previousUser;}
 });
 
+test("the collision preview shows the command's plan or refusal for the current selection and follows its changes",async()=>{
+  const {collisionPreview}=await import("../module/services/gameplay.mjs");
+  const previousUser=game.user;game.user={...previousUser,targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
+  try {
+    const values={collision:"t-bone",collisionSideA:"front",collisionSideB:"left",collisionDirection:"same"},box={checked:true},preview={textContent:""},listeners=[];
+    const group={addEventListener:(type,listener,options)=>listeners.push([type,listener,options])};
+    const sheet=new BallisticActorSheet();sheet.document={name:"Preview car",type:"vehicle",uuid:"Actor.preview",items:{contents:[]},system:{speed:0}};sheet._tokenUuid=()=>"Scene.s.Token.source";
+    sheet.element={querySelector:selector=>selector==="[data-collision-preview]"?preview:selector==="[data-collision-group]"?group:selector==='[data-input="collisionRammerConfirmed"]'?box:(key=>key in values?{value:values[key]}:null)(/data-input="([^"]+)"/.exec(selector)?.[1])};
+    assert.deepEqual(sheet._collisionSelection(),{targetUuid:"Scene.s.Token.target",type:"t-bone",sideA:"front",sideB:"left",opposite:false});
+    const signal=new AbortController().signal;sheet._bindCollisionPreview({signal});
+    const expected=()=>collisionPreview(sheet.document,{tokenUuid:"Scene.s.Token.source",...sheet._collisionSelection(),rammerConfirmed:box.checked}).text;
+    assert.ok(preview.textContent);assert.equal(preview.textContent,expected());
+    // A change anywhere in the collision group refreshes it; previewing never ticks the rammer box off.
+    assert.deepEqual(listeners.map(([type,,options])=>[type,options.signal]),[["change",signal]]);
+    preview.textContent="stale";values.collisionDirection="opposite";listeners[0][1]();
+    assert.equal(preview.textContent,expected());assert.equal(box.checked,true);
+    // Target, source and counter changes reach it through the scene refreshes; resolving clears the rammer box and refreshes it even if refused.
+    const refreshed=[];sheet._refreshCollisionPreview=()=>refreshed.push(box.checked);
+    sheet.element.querySelector=(base=>selector=>selector==="[data-scene-target]"||selector==="[data-scene-source]"?null:base(selector))(sheet.element.querySelector);
+    for(const method of ["_refreshSceneTargets","_refreshSceneSources"]){const body=BallisticActorSheet.prototype[method].toString();assert.match(body,/this\._refreshCollisionPreview\(\);\s*\}$/,`${method} refreshes the preview`);}
+    sheet._controlValues=new Map();sheet._command=async()=>{throw new Error("refused");};
+    await assert.rejects(sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet),/refused/);
+    assert.deepEqual(refreshed,[false],"refreshed once, after the rammer box was cleared");
+  } finally {game.user=previousUser;}
+});
+
 test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
   const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
   for(const [values,expected]of [
