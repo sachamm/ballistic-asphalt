@@ -1228,3 +1228,19 @@ test("a saved step plan whose dice entry is missing is malformed, never rolled a
   const results=Object.values(records())[0].results,key=Object.keys(results).find(name=>name.startsWith("dice:tireHazard"));assert.ok(key);delete results[key];
   await stops(/progress record is malformed/);
 });
+test("a pedestrian's vest losing DP during the interception roll stops, and the retry stops without rolling again",async()=>{
+  const {p}=await walker(),vest=p.items.at(-1),health=p.system.health.value,dp=vest.system.durability.value;
+  const restore=duringRoll(()=>{vest.system.durability.value=1;});
+  await stops(/protection of the person this hit injures \(4 damage\) changed since it struck/);restore();
+  assert.equal(Object.values(records())[0].results[`injury-${p.id}`].gear.vest,dp,"the snapshot from before the roll is kept");
+  await stops(/protection of the person this hit injures \(4 damage\) changed since it struck/);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+test("a pedestrian moved off a laid-down shield while the injury's plan saves stops instead of taking its protection",async()=>{
+  const p=driver("Walker"),b=vehicle("Car",driver("Other"));p.system.pedestrian={pace:"stationary"};game.actors.push(p,b);token(b,0,0,0);const at=token(p,0,400,0);canvas.scene=scene;
+  await command("setupTripod",p,{preset:"gun",gunshieldArmor:3});await command("changeTripod",p,{itemId:p.items.at(-1).id,mode:"laidDown"});
+  await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});
+  const health=p.system.health.value,restore=duringStoreWrite('"plan:injury-',()=>{at.x+=1000;});
+  await stops(/protection of the person this hit injures \(4 damage\) changed since it struck/);restore();
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
+});

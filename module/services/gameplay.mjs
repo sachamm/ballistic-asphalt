@@ -906,8 +906,11 @@ async function protectedInjury(person,amount,state,options,progress) {
     kept=await injuryProtection(person,amount,options);const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[step]:kept}};progress.staged=true;
   }
   // Live gear is read only here, after the record saved and with no wait before injurePerson, to stop if it no longer matches; stepUpdate checks again after its last store write.
-  const check=()=>{if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. ${RECONCILE}`);};
-  check();progress.recheck=check;
+  // The pose is read again too (livePose), so a pedestrian moved off a laid-down shield stops.
+  const check=()=>{if(JSON.stringify(protectionGear(person,options.livePose?options.livePose():options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. ${RECONCILE}`);};
+  // A change during the roll keeps the snapshot first (first plan wins), so a retry stops instead of rolling again.
+  try{check();}catch(error){if(progress.staged){delete progress.staged;await keepResult(progress,step,kept);}throw error;}
+  progress.recheck=check;
   try{return await injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});}finally{delete progress.recheck;}
 }
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
@@ -1425,13 +1428,9 @@ async function advancePhase(user,payload) {
       if(key!==upgradeHead)await holdLegacyHit(state,target,key,hit);
       // The non-secret started mark (the key), saved after the record and before any effect: a record lost after it stops the hit.
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
-      let targetPose=null;
-      if(target.type==="driver") {
-        const activeTokens=target.getActiveTokens(false,true);
-        const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
-        if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
-      }
-      summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"},progress):await damageVehicle(target,hit,state,undefined,progress));}
+      const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
+      const targetPose=target.type==="driver"?poseOf():null;
+      summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,hit,state,undefined,progress));}
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
