@@ -35,7 +35,7 @@ test("the plan states each vehicle's damage factors, speeds after, hazards and t
   const result={speed:60,dice:{count:7,modifier:0},dmA:2/3,dmB:1,speedA:0,speedB:15,hazardA:6,hazardB:3};
   assert.equal(collisionPlanText({nameA:"Kart",nameB:"Hotshot",selected,result,sideA:"front",sideB:"front",ramplateA:true,spikesB:true,finalSpeedA:0,finalSpeedB:-15}),
     "Planned head-on: Kart's front against Hotshot's front (from counter contact: own facing). Impact 60 mph: 7d6 ram damage, rolled once for both. "
-    +"Hotshot takes the roll × 2/3 (Kart's DM) × 2 (Kart's ramplate), rounded down; Kart takes the roll + 1d6 (Hotshot's bumper spikes) × 1 (Hotshot's DM) × 1/2 (Kart's ramplate), rounded down. "
+    +"Hotshot takes the roll × 2/3 (Kart's DM) × 2 (Kart's ramplate), rounded down; Kart takes (the roll + 1d6 for Hotshot's bumper spikes) × 1 (Hotshot's DM) × 1/2 (Kart's ramplate), rounded down. "
     +"Speeds after: Kart 0 mph, Hotshot -15 mph. Control hazards: Kart D6, Hotshot D3. "
     +"Differs from counter contact: type head-on (contact: t-bone); rammer this vehicle (contact: the other vehicle).");
   // A sideswipe names its direction; an impact with no dice gives no damage line.
@@ -84,11 +84,25 @@ test("the preview includes the bumper-spike die and ramplate at the contact faci
   const source=token(a,400,400,0),target=token(b,400,400,180);canvas.scene=scene;await command("start");
   a.system.speed=20;b.system.speed=0;
   const preview=collisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"front",sideB:"front"});
-  assert.match(preview.text,/Car B takes the roll \+ 1d6 \(Car A's bumper spikes\) × \S+ \(Car A's DM\), rounded down; Car A takes the roll × \S+ \(Car B's DM\), rounded down\./);
+  assert.match(preview.text,/Car B takes \(the roll \+ 1d6 for Car A's bumper spikes\) × \S+ \(Car A's DM\), rounded down; Car A takes the roll × \S+ \(Car B's DM\), rounded down\./);
   // The rear facing has no spikes.
   const rear=collisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"rear",sideB:"front"});
   assert.equal(rear.ready,true);assert.match(rear.text,/^Planned head-on: Car A's rear against Car B's front./);assert.doesNotMatch(rear.text,/bumper spikes/);
   // A ramplate on Car B's front doubles what Car B gives and halves what it takes.
   await b.createEmbeddedDocuments("Item",[{type:"component",name:"Ramplate",system:{kind:"ramplate",mount:"front",location:"body",durability:{value:1,max:1}}}]);
-  assert.match(collisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"front",sideB:"front"}).text,/Car B takes the roll \+ 1d6 \(Car A's bumper spikes\) × \S+ \(Car A's DM\) × 1\/2 \(Car B's ramplate\), rounded down; Car A takes the roll × \S+ \(Car B's DM\) × 2 \(Car B's ramplate\), rounded down\./);
+  assert.match(collisionPreview(a,{tokenUuid:source.uuid,targetUuid:target.uuid,type:"head-on",sideA:"front",sideB:"front"}).text,/Car B takes \(the roll \+ 1d6 for Car A's bumper spikes\) × \S+ \(Car A's DM\) × 1\/2 \(Car B's ramplate\), rounded down; Car A takes the roll × \S+ \(Car B's DM\) × 2 \(Car B's ramplate\), rounded down\./);
+});
+
+test("the preview follows the selection, the target and the counters",async()=>{
+  const {a,source,target,payload}=await tbone();
+  const swipe=opposite=>collisionPreview(a,{...payload,type:"sideswipe",sideA:"left",sideB:"right",opposite}).text;
+  // Same direction: (40 - 20) / 4, rounded up to 5 mph; opposite: (40 + 20) / 4 = 15 mph.
+  assert.match(swipe(false),/^Planned sideswipe \(same direction\): .* Impact 5 mph: 1d6-4 ram damage/);
+  assert.match(swipe(true),/^Planned sideswipe \(opposite direction\): .* Impact 15 mph: 1d6-1 ram damage/);
+  // Another touching vehicle targeted instead.
+  const r=driver("Pilot C"),c=vehicle("Third car",r);game.actors.push(r,c);const third=token(c,400,520,180);saved.participants.push(c.uuid);c.system.speed=10;
+  assert.match(collisionPreview(a,{tokenUuid:source.uuid,targetUuid:third.uuid,type:"auto",sideA:"auto",sideB:"auto"}).text,/against Third car's /);
+  // The counters moved apart.
+  target.y=100;
+  assert.match(collisionPreview(a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}).text,/^Position the counters at actual contact/);
 });

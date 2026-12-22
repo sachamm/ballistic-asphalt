@@ -330,6 +330,8 @@ function recordSheet(Base) {
           const rammerBox=this.element.querySelector('[data-input="collisionRammerConfirmed"]'),rammerConfirmed=Boolean(rammerBox?.checked);
           if(rammerBox)rammerBox.checked=false;
           this._controlValues?.set("collisionRammerConfirmed",false);
+          // The cleared box changes the plan even if the command is refused.
+          this._refreshCollisionPreview();
           return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
         ditchFall: function() {return this._command("ditchFall",{regionId:this._input("ditchRegion")});},
         obstacleCollision: function() {return this._command("obstacleCollision",{regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined});},

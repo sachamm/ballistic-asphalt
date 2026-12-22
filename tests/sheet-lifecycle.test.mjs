@@ -1046,6 +1046,13 @@ test("the collision preview shows the command's plan or refusal for the current 
     assert.deepEqual(listeners.map(([type,,options])=>[type,options.signal]),[["change",signal]]);
     preview.textContent="stale";values.collisionDirection="opposite";listeners[0][1]();
     assert.equal(preview.textContent,expected());assert.equal(box.checked,true);
+    // Target, source and counter changes reach it through the scene refreshes; resolving clears the rammer box and refreshes it even if refused.
+    const refreshed=[];sheet._refreshCollisionPreview=()=>refreshed.push(box.checked);
+    sheet.element.querySelector=(base=>selector=>selector==="[data-scene-target]"||selector==="[data-scene-source]"?null:base(selector))(sheet.element.querySelector);
+    for(const method of ["_refreshSceneTargets","_refreshSceneSources"]){const body=BallisticActorSheet.prototype[method].toString();assert.match(body,/this\._refreshCollisionPreview\(\);\s*\}$/,`${method} refreshes the preview`);}
+    sheet._controlValues=new Map();sheet._command=async()=>{throw new Error("refused");};
+    await assert.rejects(sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet),/refused/);
+    assert.deepEqual(refreshed,[false],"refreshed once, after the rammer box was cleared");
   } finally {game.user=previousUser;}
 });
 

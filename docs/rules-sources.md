@@ -616,7 +616,7 @@ Not implemented, and still open under Issue #22:
   define only two-party collisions, and p. 20 treats hitting something else
   during contact as a new pairwise collision. No source procedure was found for
   simultaneous multi-vehicle impacts, so this needs a design decision.
-- Sheet/canvas previews and live Foundry v14 verification.
+- Canvas previews and live Foundry v14 verification. The sheet preview is below.
 
 
 ### Sheet collision preview (issue #22)

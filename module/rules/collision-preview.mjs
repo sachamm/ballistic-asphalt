@@ -17,7 +17,8 @@ const fieldValue=(field,value)=>field==="opposite"?(value?"opposite":"same"):fie
 // times the striker's DM, doubled by the striker's ramplate and halved by its own.
 function takes({victim,striker,dm,spikes,strikerRamplate,victimRamplate}) {
   const factors=[`× ${fraction(dm)} (${striker}'s DM)`,...(strikerRamplate?[`× 2 (${striker}'s ramplate)`]:[]),...(victimRamplate?[`× 1/2 (${victim}'s ramplate)`]:[])];
-  return `${victim} takes the roll${spikes?` + 1d6 (${striker}'s bumper spikes)`:""} ${factors.join(" ")}, rounded down`;
+  // With a spike die, the factors multiply the sum of both dice.
+  return `${victim} takes ${spikes?`(the roll + 1d6 for ${striker}'s bumper spikes)`:"the roll"} ${factors.join(" ")}, rounded down`;
 }
 
 /**
