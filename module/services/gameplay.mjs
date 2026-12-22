@@ -1784,9 +1784,7 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   // from the resolved documents. Its target must be a supported record.
   const shots=new Map();
   for(const weapon of linked) {
-    const shot=unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer},docs);
-    if(shot.target?.actor&&!shot.ground)assertSupportedRecord(shot.target.actor);
-    shots.set(weapon.id,shot);
+    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer},docs)));
   }
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
@@ -1804,6 +1802,8 @@ function itemRecord(item) {
   const {_stats,...record}=item.toObject();
   return record;
 }
+// A shot at a vehicle or pedestrian needs a supported target record.
+const supportedTarget=shot=>{if(shot.target?.actor&&!shot.ground)assertSupportedRecord(shot.target.actor);return shot;};
 
 const VOLLEY_CHANGED="This link, its weapons, mechanisms or targets changed while the action was prepared; refresh and try again.";
 
@@ -2104,7 +2104,8 @@ async function rollShot(shot,state) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const {weapon:{system:data},payload,energy,shotCount,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,modifiers,travelHeading,targetShape}=shot;
+  // The weapon as planned: its key's record, not the live item.
+  const {key:{weapon:{system:data}},payload,energy,shotCount,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,modifiers,travelHeading,targetShape}=shot;
   const attacks=[];let damage=0;const hits=[],burstReports=[];
   for(let i=0;i<shotCount;i++)attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
   for(const attack of attacks)if(attack.hit&&!ground) {
@@ -2255,8 +2256,9 @@ function setPatch(object,path,value) {
 // again, with no await before its commit, and must match the reading its dice
 // were rolled for. Otherwise nothing is spent.
 async function fireScheduled(actor,weapon,shot,plan,state) {
-  const rolled=await rollShot(shot,state);
-  let again;try{again=plan();}catch(error){again=error;}
+  let again;try{supportedTarget(shot);}catch(error){again=error;}
+  const rolled=again?null:await rollShot(shot,state);
+  if(!again)try{again=supportedTarget(plan());}catch(error){again=error;}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
 }
