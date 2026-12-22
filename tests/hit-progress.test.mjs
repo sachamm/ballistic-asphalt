@@ -1418,3 +1418,16 @@ for(const [path,arrange] of [
   const error=await command("next").then(()=>null,caught=>caught);
   assert.match(String(error?.publicMessage),/active GM changed/);assert.doesNotMatch(String(error?.publicMessage),/Test gun/);
 });
+test("a sidecar passenger moved to another seat while the injury's plan saves is not injured",async()=>{
+  const {q,b}=await sidecarFixture();
+  const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data),original=entry.update.bind(entry);entry.update=async update=>{const result=await original(update);if(JSON.stringify(Object.values(update)[0]?.value??update).includes('"plan:injury-'))b.system.sidecar.passengerId="";return result;};return entry;};
+  await assert.rejects(command("next"),/left the sidecar seat before this hit's injury \(\d+ damage\) applied; nothing more was applied/);JournalEntry.create=make;
+  assert.equal(q.system.health.value,3);assert.equal(saved.pending.length,1);
+});
+for(const [label,face,edit] of [["missing after its wheel step",6,results=>{delete results.trikeWheel;}],["a body route after its wheel step",6,results=>{results.trikeWheel={roll:2,wheel:false,corner:null};}]])test(`a trike route ${label} is malformed, never rolled again`,async()=>{
+  fixedDice(face);const {b}=await trike();
+  const restore=fault(b,control);await assert.rejects(command("next"),/socket lost/);restore();
+  const tires=JSON.stringify(b.system.tires),armor=JSON.stringify(b.system.armor);edit(Object.values(records())[0].results);
+  await assert.rejects(command("next"),/progress record for Trike is malformed/);
+  assert.equal(JSON.stringify([b.system.tires,b.system.armor]),JSON.stringify([JSON.parse(tires),JSON.parse(armor)]));
+});

@@ -903,7 +903,8 @@ async function injuryProtection(person,amount,options,dice=roll) {
 }
 // protection: one already kept with an earlier step (the sidecar's damage).
 // recovery: what the GM applies by hand on a stop (a sidecar's names its hazard).
-async function protectedInjury(person,amount,state,{protection,recovery="Apply the injury by hand, then discard the hit.",...options},progress) {
+// aboard: whether a sidecar passenger is still in the seat (checked with the protection).
+async function protectedInjury(person,amount,state,{protection,recovery="Apply the injury by hand, then discard the hit.",aboard=null,...options},progress) {
   const step=`injury-${person.id}`;
   if(!progress||stepDone(person,progress,step)!==undefined)return injurePerson(person,amount,state,{...options,progress});
   let kept=protection??stepResult(progress,step);
@@ -919,7 +920,7 @@ async function protectedInjury(person,amount,state,{protection,recovery="Apply t
   // only here, after the record saved and with no wait before injurePerson
   // reads it, to stop for the GM if it no longer matches the record.
   // stepUpdate checks it again after its last store write.
-  const check=()=>{if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. ${recovery}`);};
+  const check=()=>{if(aboard&&!aboard())throw new Error(`${person.name} left the sidecar seat before this hit's injury (${amount} damage) applied; nothing more was applied. Apply what still applies, with any damage hazard from this hit, by hand, then discard the hit.`);if(JSON.stringify(protectionGear(person,options.pose))!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. ${recovery}`);};
   check();progress.recheck=check;
   try{return await injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});}finally{delete progress.recheck;}
 }
@@ -1084,6 +1085,12 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         // wheel at a corner, or the body) in the GM-only record, so a retry goes
         // the same way; a recorded wheel that is gone stops for the GM.
         const kept = stepResult(progress, "trikeWheel");
+        // Without a route, or with one the later steps contradict (a wheel route
+        // with body records, a body route with tire records), the record is
+        // malformed: a fresh location roll could strike twice.
+        const bodySeen = progress && (progress.record.inputs !== undefined || progress.record.rolls !== undefined || stepDone(actor, progress, "damage") !== undefined);
+        const wheelSeen = progress && (stepDone(actor, progress, "tire") !== undefined || ["tire", "plan:tire", "dice:tire"].some(name => stepResult(progress, name) !== undefined));
+        if (progress && (kept === undefined ? bodySeen || wheelSeen || stepDone(actor, progress, "hazard") !== undefined || stepResult(progress, "dice:hazard") !== undefined : kept?.wheel ? bodySeen : wheelSeen)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll) && kept.roll >= 2 && kept.roll <= 12 && typeof kept.wheel === "boolean" && (kept.wheel ? trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: kept.roll}).tireCorner === kept.corner : kept.corner === null))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         let route = kept;
         if (!route) {

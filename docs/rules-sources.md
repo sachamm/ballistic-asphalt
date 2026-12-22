@@ -2019,7 +2019,9 @@ roll, body) first, so a design changed meanwhile (body, reversal) stops for
 the GM. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
 to the hazard, and a passenger's protection change stops with the injury and
-hazard for the GM. A recorded trike wheel hit must match its roll. Destroyed dependents and handling
+hazard for the GM. A recorded trike wheel hit must match its roll, and a route missing or
+contradicted by later steps' records is malformed (never rolled again). The
+sidecar seat is checked again right before the passenger's injury writes. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
 marker is present is skipped; one whose marker is absent is applied. Markers
 under any other key are ignored, and the markers of settled hits drop off

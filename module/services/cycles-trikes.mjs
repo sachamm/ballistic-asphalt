@@ -53,6 +53,8 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
       cause: hit.cause ?? "sidecar penetration",
       progress,
       recovery: "Apply the injury and any damage hazard from this hit by hand, then discard the hit.",
+      // Checked again right before the injury writes: still in the sidecar seat.
+      ...(progress ? {aboard: () => actor.system.sidecar?.passengerId === person.id && occupants(actor, state).some(p => p.id === person.id)} : {}),
       ...(outcome.injury.protection ? {protection: outcome.injury.protection} : {})
     }));
   }
