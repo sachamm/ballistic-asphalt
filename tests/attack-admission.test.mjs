@@ -91,9 +91,9 @@ test("a member emptied during handling refresh is rechecked before any volley ex
   finally{observed.stop();}
 });
 
-test("automatic fixed-line preparation is rebuilt after a refresh hook moves the target",async()=>{
+test("an automatic fixed-line volley whose target a refresh hook moves is refused",async()=>{
   const f=await fixture("mixed");f.second.system.mount="front";const original=f.car.update;f.car.update=async function(patch){const value=await original.call(this,patch);if(Object.hasOwn(patch,"system.equipmentHandling"))await f.target.update({x:200});return value;};const observed=trace();
-  try{const report=await command("attack",f.car,f.payload);assert.match(report,/unaimed shot spent.*no vehicle/);assert.equal(saved.pending.length,1);assert.equal(f.target.x,200);assert.deepEqual(observed.rolls,["2d6","1d6"]);assert.equal(f.first.system.ammunition.value,19);assert.equal(f.second.system.ammunition.value,19);}
+  try{await assert.rejects(command("attack",f.car,f.payload),/changed while the action was prepared/);assert.equal(saved.pending.length,0);assert.equal(f.target.x,200);assert.deepEqual(observed.rolls,[]);assert.equal(f.first.system.ammunition.value,20);assert.equal(f.second.system.ammunition.value,20);}
   finally{observed.stop();}
 });
 
@@ -105,8 +105,9 @@ test("a blocked unaimed beam remains admitted expenditure rather than a new reje
   finally{observed.stop();}
 });
 
-test("shared aiming computation is rebuilt after a handling-refresh callback changes its input",async()=>{
-  const f=await fixture("same"),original=f.car.update;f.car.update=async function(patch){const value=await original.call(this,patch);if(Object.hasOwn(patch,"system.equipmentHandling"))await f.pilot.update({"system.computer":3});return value;};const observed=trace();
-  try{const report=await command("attack",f.car,f.payload);assert.equal([...report.matchAll(/"computer":3/g)].length,2);assert.equal(saved.pending.length,2);assert.deepEqual(observed.rolls,["2d6","1d6","2d6","1d6"]);}
+// The volley must read as first prepared: a refresh hook's change to its gunner or a weapon refuses it.
+for(const [name,change] of [["gunner's computer",f=>f.pilot.update({"system.computer":3})],["linked weapon",f=>f.second.update({"system.damage":"3d6"})]])test(`an ordinary link volley whose ${name} a handling-refresh callback changes is refused`,async()=>{
+  const f=await fixture("same"),original=f.car.update;f.car.update=async function(patch){const value=await original.call(this,patch);if(Object.hasOwn(patch,"system.equipmentHandling"))await change(f);return value;};const observed=trace();
+  try{await assert.rejects(command("attack",f.car,f.payload),/changed while the action was prepared/);assert.equal(saved.pending.length,0);assert.deepEqual(observed.rolls,[]);assert.equal(f.first.system.ammunition.value,20);assert.equal(f.second.system.ammunition.value,20);}
   finally{observed.stop();}
 });

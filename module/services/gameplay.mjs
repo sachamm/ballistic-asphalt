@@ -1840,8 +1840,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="attack") {
     const plan=await prepareAttackVolley(actor,payload,state,user);
     readmit();
-    // A link mixed in either reading must read as first prepared: its inputs and every shot's key. An ordinary volley is rebuilt after the refresh.
-    if([plan.snapshot.mode,earlyVolley.snapshot.mode].includes("mixed")&&(!sameValue(plan.snapshot,earlyVolley.snapshot)||!sameValue(planKey(plan),planKey(earlyVolley))))throw new Error(VOLLEY_CHANGED);
+    // Every volley must read as first prepared: its inputs (handling aside) and every shot's key.
+    if(!sameValue(plan.snapshot,earlyVolley.snapshot)||!sameValue(planKey(plan),planKey(earlyVolley)))throw new Error(VOLLEY_CHANGED);
     // Synchronous, one local state: admission holds and the same preparation reaches the same plan.
     let expected=plan.snapshot,stamped=false;
     const check=()=>{
@@ -1868,7 +1868,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
 }
 
 // Read-only admission of the complete existing alpha volley. Results prepared
-// before handling refresh are discarded; effects use a new post-refresh plan.
+// before handling refresh are rebuilt after it; any difference between the two refuses the volley.
 // Snapshot before the document await, then plan synchronously: a change during it is refused.
 async function prepareAttackVolley(actor,payload,state,user) {
   const snapshot=volleySnapshot(actor,payload);
