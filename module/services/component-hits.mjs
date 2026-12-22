@@ -130,6 +130,15 @@ export const hitKind=(hit,target=null)=>target?.type==="driver"?"pedestrian":hit
 const DEPARTURE=/^aboard:[A-Za-z0-9]+$/;
 // It keeps the GM's note text and whether that note was saved (noted), so
 // settling recreates a note whose save failed instead of losing the injury.
+// This hit's saved departure for one crew member: its marker, null if none.
+// Once saved, their injury is the GM's (the note), never applied, even if a
+// failed note save left their step unapplied and they have since rejoined.
+export function departureOf(state,actor,key,id) {
+  const raw=records(state,actor)[recordId(actor,key,`aboard:${id}`)];
+  if(raw===undefined)return null;
+  if(raw?.status!=="written"||raw.marker?.key!==key||raw.marker?.person!==id||!isText(raw.marker?.text)||typeof raw.marker?.noted!=="boolean")throw malformedRecord(actor);
+  return raw.marker;
+}
 export const recordDeparture=(state,actor,key,id,text,noted)=>saveRecord(state,actor,recordId(actor,key,`aboard:${id}`),{actor:actor.uuid,key,part:`aboard:${id}`,status:"written",marker:{key,person:id,text,noted}},"crew departure");
 const partKind=part=>part==="armor"||part==="light"?part:"tire";
 function hitRecordIds(state,actor,key,kind) {

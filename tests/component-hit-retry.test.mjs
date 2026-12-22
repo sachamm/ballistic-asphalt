@@ -2817,6 +2817,18 @@ const BOUNDARY_HITS={
     lamp.update=async changes=>{if(armed){armed=false;throw new Error("socket lost");}return update(changes);};
     await assert.rejects(command("next"),/socket lost/);
   },
+  // #173 Codex r5011034061: the driver leaves during the armor write, the
+  // departure note's save is refused, and they rejoin before the retry.
+  "body weapon hit whose departure note save was interrupted, crew member rejoined":async()=>{
+    const {p,b}=await setup();queue(frontHit(b,25));const crew=structuredClone(b.system.crew),health=p.system.health.value;
+    const update=b.update.bind(b);let leave=true;
+    b.update=async changes=>{const result=await update(changes);if(leave&&Object.keys(changes).some(path=>path.startsWith("system.armor"))){leave=false;b.system.crew=[];}return result;};
+    let refuse=true;const restore=hookSaves(async(value,write)=>{if(refuse&&(value?.reconcile??[]).some(note=>/\|aboard:/.test(note?.id??""))){refuse=false;throw new Error("note save refused");}return write(value);});
+    await assert.rejects(command("next"),/note save refused|was not saved/);
+    restore();b.system.crew=crew;
+    // Whatever save is then refused, the departure stands: never automatic damage.
+    return ()=>assert.equal(p.system.health.value,health,"the departed driver is never injured");
+  },
   "pedestrian hit":async()=>{const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,0,0);canvas.scene=scene;await command("start");queue({actorUuid:p.uuid,weapon:true,amount:2});}
 };
 // Each uninterrupted hit runs again from an encounter saved before hit
@@ -2828,7 +2840,8 @@ const asLegacy=async()=>{
   await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile.find(note=>note.id.startsWith("legacy:")).id}},gm);
 };
 for(const [label,start] of Object.entries(BOUNDARY_HITS))for(const legacy of label.includes("interrupted")?[false]:[false,true])for(let refused=1;refused<=24;refused++)test(`a ${label}${legacy?" after an acknowledged legacy hold":""} with save ${refused} refused is never read as malformed on retry`,async()=>{
-  await start();
+  // A case may return a check of its own, run once the retries are done.
+  const check=await start();
   if(legacy)await asLegacy();
   let count=0;const restore=hookSaves(async(value,write)=>{if(++count===refused)throw new Error("save refused");return write(value);});
   const errors=[];
@@ -2842,6 +2855,7 @@ for(const [label,start] of Object.entries(BOUNDARY_HITS))for(const legacy of lab
     assert.ok(BOUNDARY_HOLDS.some(hold=>hold.test(errors.at(-1))),`still queued without a recognized hold: ${errors.at(-1)}`);
     assert.ok((saved.reconcile??[]).some(note=>note?.hit===key),"the hold leaves its note for the GM");
   }
+  if(typeof check==="function")check();
 });
 
 // #173 agent-review 7932185629: hazard progress needs a written light record.
@@ -3156,4 +3170,18 @@ test("a pedestrian hit whose legacy hold is acknowledged and whose injury update
   await assert.rejects(command("next"),/socket lost/);assert.equal(p.system.health.value,health);
   await command("next");
   assert.ok(p.system.health.value<health,"the injury applies once on retry");assert.equal(saved.pending.length,0);
+});
+
+// #173 Codex r5011034061 on 0d48dfa: a saved departure is honoured before any injury.
+test("a crew member who leaves during the armor write, whose departure note is refused, is not injured when they rejoin",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const health=p.system.health.value,crew=structuredClone(b.system.crew);
+  const update=b.update.bind(b);let leave=true;
+  b.update=async changes=>{const result=await update(changes);if(leave&&Object.keys(changes).some(path=>path.startsWith("system.armor"))){leave=false;b.system.crew=[];}return result;};
+  let refuse=true;
+  hookSaves(async(value,write)=>{if(refuse&&(value?.reconcile??[]).some(note=>/\|aboard:/.test(note?.id??""))){refuse=false;throw new Error("note save refused");}return write(value);});
+  await assert.rejects(command("next"),/note save refused|was not saved/);
+  b.system.crew=crew;await command("next");
+  assert.equal(p.system.health.value,health,"the departure stands: the GM's note, never automatic damage");assert.equal(saved.pending.length,0);
+  const notes=(saved.reconcile??[]).filter(note=>/Driver/.test(note.text)&&/injur/.test(note.text));
+  assert.equal(notes.length,1,JSON.stringify(saved.reconcile));assert.match(notes[0].text,/was no longer aboard when hit \S+ would have injured them \(25 damage|was no longer aboard when hit \S+ would have injured them \(\d+ damage/);
 });

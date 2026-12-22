@@ -2119,7 +2119,10 @@ departure note, never a second, interrupted-injury note. The departure is also
 recorded with the hit, apart from the note, so this holds after the GM
 acknowledges the note. The record keeps the note's text and is marked once the
 note saves; if the note's save failed, settling the hit saves it then, so the
-injury is never lost. A queued pedestrian's hit keeps no damage record (its one
+injury is never lost. A saved departure is checked before any injury is
+applied: a crew member who rejoins after their departure was recorded (even
+one whose step was left unapplied when the note's save failed) is never
+injured automatically, the note standing for the GM instead. A queued pedestrian's hit keeps no damage record (its one
 step is the injury), so its steps need none, also after an acknowledged
 upgrade hold. A protection change
 that stops the hit names every injury not yet done, with its damage and dice,
