@@ -336,7 +336,9 @@ export function legacyHitCutoff(state) {
 }
 function legacyHit(state,key,tire) {
   const before=state.hitRecords===2?undefined:tire?state.legacyTiresBefore:state.hitRecords===true?undefined:state.legacyHitsBefore;
-  if(!isCount(before)||!isText(key)||!key.startsWith(`${state.id}:`))return false;
+  if(before===undefined||!isText(key)||!key.startsWith(`${state.id}:`))return false;
+  // A malformed saved cutoff cannot clear a hit: it is held for the GM.
+  if(!isCount(before))return true;
   const count=Number(key.slice(state.id.length+1));
   return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<before;
 }

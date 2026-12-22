@@ -2009,7 +2009,9 @@ is, so the retry recomputes the hit. Every attempt, each read-back and each whee
 a reorder is followed, and any other change at the corner stops the hit for GM
 review. A tire or wheelguard record without that identity, or naming another, is malformed. A
 wheelguard record must also name the guard saved with that target, and a target
-saved with no guard allows no guard record. A tire record starts from the struck
+saved with no guard allows no guard record. A guard record starts from the
+armor saved with that guard, and a keyed hit whose guard changes during the
+interception roll stops for the GM with neither damaged. A tire record starts from the struck
 tire as the target saved it (its DP and loss flags), and its copy of the tires
 at that corner must be exactly the target's, with the struck tire at its place. A
 tire plan is withdrawn if any tire changes while it saves, and a wheelguard
@@ -2163,7 +2165,8 @@ waits on a stored GM note until the GM has undone any part already applied and
 acknowledged it, then applies in full. (An automatic upgrade from those flags
 is a separate follow-up change.) An encounter started after the turret change but before this tire change
 (`hitRecords` true, not 2) gets a cutoff for tire hits only, since its tire
-hits still kept flag markers. A light head keeps its flag marker
+hits still kept flag markers. A saved cutoff that is not a whole count of hits
+holds the head for the GM the same way, rather than clear it. A light head keeps its flag marker
 and is not held. Any error that stops a queued hit (including malformed progress, a malformed
 hold record, or a failed save taking it out of the queue while it is still the
 head) leaves one note for it, replaced on each stop; a hold waits on its own note. A held or stopped head is never stuck: the GM may

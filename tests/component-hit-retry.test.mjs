@@ -2611,3 +2611,39 @@ test("a GM handover during the wheel-loss crash roll stops the former resolver b
   assert.equal(b.system.tires[0].wheelLost,true);assert.ok(!b.system.turnState.crash,"the crash is not written");
   assert.equal(saved.pending.length,1);
 });
+
+// #172 pre-review on eec674b.
+test("a wheelguard record whose starting armor is not the armor saved with the target is malformed",async()=>{
+  const {b,guard}=await guardInterrupted(),key=`${saved.id}:0`,target=hp.v[recordId(b,key,"target")];
+  target.marker.guard={...target.marker.guard,plastic:5};hp.v[recordId(b,key,`guard:${guard.id}`)].marker.target=targetText(target.marker);
+  await malformedNext();
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+test("a wheelguard whose armor changes during a keyed hit's interception roll is not damaged; the hit stops for the GM",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:2,metal:0});
+  await command("start");queue({...tireHit(b),amount:5});
+  const Base=Roll;let armed=true;
+  globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(armed&&this.formula==="1d6"){armed=false;guard.system.guardArmor.value=3;}return result;}};
+  try{await assert.rejects(command("next"),/wheelguard at the front-left tire changed during this hit's interception roll/);}finally{globalThis.Roll=Base;}
+  assert.equal(guard.system.guardArmor.value,3);assert.equal(b.system.tires[0].value,9);
+  assert.ok(!ids({hitProgress:hp.v}).some(id=>id.includes("|guard:")),"no guard record is planned");
+});
+for(const cutoff of [null,-1,0.5])test(`a malformed tire cutoff (${cutoff}) holds a tire hit with a flag marker for the GM`,async()=>{
+  const {b}=await setup();queue(tireHit(b));saved.hitRecords=true;saved.legacyTiresBefore=cutoff;
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0,from:{durability:9},to:{durability:9}}}};
+  await migrateLegacyHitCutoff();
+  await assert.rejects(command("next"),/was queued before an upgrade and may be partly applied/);
+  assert.equal(b.system.tires[0].value,9);assert.equal(saved.pending.length,1);
+});
+test("a done tire-loss hazard is not repeated when the hit's settlement save fails",async()=>{
+  const {b}=await setup();b.system.tires[0].value=3;b.system.tires.push({label:"Tire 2",corner:"front-left",value:9,max:9});queue({...tireHit(b),wheelDamage:false});
+  let armed=true;
+  hookSaves((value,write)=>{if(armed&&Array.isArray(value?.pending)&&value.pending.length===0){armed=false;throw new Error("settlement failed");}return write(value);});
+  await assert.rejects(command("next"),/settlement failed/);
+  assert.deepEqual(stepsSaved(b),["start:tireHazard:0","done:tireHazard:0"]);
+  const handling=b.system.handling;assert.equal(handling,1);
+  assert.match(await command("next"),/tire-loss hazard already applied/);
+  assert.equal(b.system.handling,handling,"the hazard is not applied twice");assert.equal(saved.pending.length,0);
+});
