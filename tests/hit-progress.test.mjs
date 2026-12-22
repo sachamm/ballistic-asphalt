@@ -5,9 +5,9 @@
 // pending; a retry skips the steps whose markers saved and applies the rest.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
+import {execute,migrateLegacyHitCutoff,registerGameplay,phaseKey,encounter} from "../module/services/gameplay.mjs";
 import {clearHitRecords,saveStopDetail,stopDetails} from "../module/services/hit-store.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,setSaved,gm,owner,scene,hooks,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const FLAG="ballistic-asphalt";
@@ -506,4 +506,36 @@ test("a delayed stop detail of a hit no longer at the queue head never replaces 
   const head=`${saved.id}:0`,before=stopDetails();assert.ok(before[head],"the head's detail is stored");
   await saveStopDetail(`${saved.id}:7`,"stale");
   assert.deepEqual(stopDetails(),before);
+});
+
+test("a stopped hit's detail stays with the GM: the public command message says only that it stopped",async()=>{
+  const {b,weapon}=await setup({turret:true});Object.assign(weapon.system,{rocketPod:true,rockets:10});b.system.armor.top.value=2;queue({...turretHit(b),amount:4});
+  const restore=fault(b,update=>Array.isArray(update.items));
+  await assert.rejects(command("next"),/socket lost/);restore();
+  weapon.system.rockets=8;
+  registerGameplay();const notices=[];ui.notifications.error=text=>notices.push(text);
+  const message={id:"advance",flags:{[FLAG]:{status:"pending",command:{version:1,action:"next",payload:{phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){this.flags[scope][key]=value;},async update(changes){for(const [path,value] of Object.entries(changes))mergePath(this,path,value);return this;}};
+  hooks.createChatMessage(message,{},gm.id);
+  for(let i=0;i<100&&["pending","running"].includes(message.getFlag(FLAG,"status"));i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(message.getFlag(FLAG,"status"),"failed");
+  assert.match(message.content,/Hit .*:0 stopped; the GM has the reason/);
+  assert.doesNotMatch(message.content,/Test gun/,"no equipment named in public");
+  assert.match(notices.join(" "),/Test gun this hit damages changed/,"the GM's notice has the detail");
+});
+
+test("a grenade's landing and the hits it queues are saved before their records, so a stopped hit stays discardable",async()=>{
+  const p=driver("Grenadier"),a=vehicle("Car A",driver("A driver"));p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p,a);token(p,0,0,0);token(a,0,320,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});const item=p.items.at(-1);await command("start");
+  await command("throwGrenade",p,{itemId:item.id,x:0,y:4});
+  // Its landing phase is now: it lands and bursts at this phase end.
+  Object.assign(saved.grenades[0],{landsAt:0,detonatesAt:0});
+  // The first hit's write fails: nothing has settled to save the queue.
+  const restore=fault(a,update=>Object.keys(update).some(path=>path.startsWith("system.armor")||path.startsWith("system.tires")));
+  await assert.rejects(command("next"),/socket lost/);restore();
+  assert.equal(saved.grenades.length,0,"the landing is saved, not rolled again");
+  assert.ok(saved.pending.length>0,"the queued hits are saved");
+  const head=`${saved.id}:${saved.resolvedHits??0}`;
+  assert.ok(saved.reconcile.some(note=>note?.id===`stop:${head}`),"the stopped head has its note");
+  await discard(head);
+  assert.equal(saved.grenadeHistory.length,1);
 });
