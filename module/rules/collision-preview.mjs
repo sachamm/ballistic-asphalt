@@ -52,29 +52,32 @@ export function facePoints(shape,side) {
   return pair?pair.map(index=>corners[index]):corners;
 }
 // Face strokes, in scene pixels. Touching faces share a line, so each stroke is
-// drawn inside its own counter: inset by half its width plus a gap, the two
-// strokes never overlap.
+// drawn inside its own counter, far enough that the two strokes never overlap.
 export const FACE_STROKE=6;
 const FACE_GAP=2;
 export const FACE_INSET=FACE_STROKE/2+FACE_GAP/2;
-// Each point moved FACE_INSET pixels toward the counter's centre: an edge
-// along its inward normal, an outline's corners along their diagonals.
-function inset(points,center,closed) {
-  const unit=vector=>{const length=Math.hypot(vector.x,vector.y);return length?{x:vector.x/length,y:vector.y/length}:{x:0,y:0};};
-  if(closed)return points.map(point=>{const toward=unit({x:center.x-point.x,y:center.y-point.y});return {x:point.x+toward.x*FACE_INSET,y:point.y+toward.y*FACE_INSET};});
-  const [a,b]=points,edge=unit({x:b.x-a.x,y:b.y-a.y});let normal={x:-edge.y,y:edge.x};
-  if(normal.x*(center.x-a.x)+normal.y*(center.y-a.y)<0)normal={x:-normal.x,y:-normal.y};
-  return points.map(point=>({x:point.x+normal.x*FACE_INSET,y:point.y+normal.y*FACE_INSET}));
+/**
+ * A face drawn `depth` inches inside its counter: the same edge of the counter
+ * shrunk by `depth` on each side the face uses (along its normal). A front or
+ * rear face moves along the length, a side face across the width, and an outline
+ * shrinks both. The depth stops at the counter's centre line.
+ */
+export function insetFacePoints(shape,side,depth) {
+  const along=side==="front"||side==="rear",across=side==="left"||side==="right",whole=!along&&!across;
+  const length=along||whole?Math.max(0,shape.length-2*depth):shape.length,width=across||whole?Math.max(0,shape.width-2*depth):shape.width;
+  return facePoints({...shape,length,width},side);
 }
 /**
  * What the canvas draws for a planned collision, in scene pixels: each impact
  * face (closed when it is a whole outline), drawn just inside its counter, the
  * contact point and a short outcome label. `scale` is pixels per tabletop inch.
+ * Counters may overlap at contact: each face then goes in by half the overlap
+ * as well, so the two strokes are FACE_GAP apart where their counters meet.
  */
 export function collisionOverlay({sourceShape,targetShape,scale,sideA,sideB,selected,result,finalSpeedA,finalSpeedB}) {
   const pixels=point=>({x:point.x*scale,y:point.y*scale});
-  const contact=obbContact(sourceShape,targetShape).contactPoint;
-  const face=(vehicle,shape,side)=>{const closed=!FACE_CORNERS[side];return {vehicle,side,closed,points:inset(facePoints(shape,side).map(pixels),pixels(shape.pose),closed)};};
+  const {contactPoint:contact,penetration}=obbContact(sourceShape,targetShape),depth=(FACE_INSET+penetration*scale/2)/scale;
+  const face=(vehicle,shape,side)=>({vehicle,side,closed:!FACE_CORNERS[side],points:insetFacePoints(shape,side,depth).map(pixels)});
   const direction=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"})`:"";
   return {
     faces:[face("A",sourceShape,sideA),face("B",targetShape,sideB)],

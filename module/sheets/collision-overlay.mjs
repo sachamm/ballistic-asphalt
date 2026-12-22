@@ -1,38 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The canvas side of the collision preview (issue #22): one client-side PIXI
 // graphic on the controls layer, drawn from collisionPreview's overlay (scene
-// pixels). It writes no document and is never seen by other clients. One
-// overlay exists at a time; it belongs to the sheet (`origin`) that drew it.
+// pixels). It writes no document and is never seen by other clients. At most
+// one graphic exists; each sheet (`origin`) keeps one request (see below).
 
 import {FACE_STROKE} from "../rules/collision-preview.mjs";
 
 const FACE_COLORS={A:0xf0ac52,B:0x52b4f0};
+// The latest overlay each sheet asked for, oldest first; the newest one the
+// canvas can draw is shown. Closing one sheet's preview brings back another's.
+const requests=new Map();
 let shown=null;
 
 const usable=graphic=>graphic&&!graphic.destroyed;
 // The canvas can show `overlay`: ready, on its scene, with a controls layer.
 const drawable=overlay=>Boolean(overlay&&canvas?.ready&&canvas.scene?.id===overlay.sceneId&&canvas.controls);
-
-/** Remove the overlay, or only `origin`'s overlay when one is named. */
-export function clearCollisionOverlay({origin}={}) {
-  if(!shown||(origin!==undefined&&shown.origin!==origin))return false;
+function remove() {
   // A canvas teardown may already have destroyed it with its layer.
-  if(usable(shown.graphic))shown.graphic.destroy({children:true});
+  if(usable(shown?.graphic))shown.graphic.destroy({children:true});
   shown=null;
-  return true;
+}
+
+/** Withdraw `origin`'s overlay, or every overlay when none is named. Returns whether one was withdrawn. */
+export function clearCollisionOverlay({origin}={}) {
+  const had=origin===undefined?requests.size>0||Boolean(shown):requests.delete(origin);
+  if(origin===undefined)requests.clear();
+  render();
+  return had;
 }
 
 /**
- * Draw `overlay` for `origin`, replacing any overlay. Nothing is drawn, and the
- * old overlay is removed, when there is none or the canvas shows another scene.
- * The same overlay from the same sheet is kept as drawn. Returns whether one is shown.
+ * Ask to show `overlay` for `origin` (none withdraws its request). The newest
+ * request the canvas can draw is shown: ready, on its scene, with a controls
+ * layer. Returns whether `origin`'s overlay is the one shown.
  */
 export function showCollisionOverlay(overlay,{origin}={}) {
-  const key=overlay?JSON.stringify(overlay):null;
-  // An unchanged overlay is kept only while the canvas could still draw it, on the current layer.
-  if(drawable(overlay)&&shown&&shown.key===key&&shown.origin===origin&&usable(shown.graphic)&&shown.graphic.parent===canvas.controls)return true;
-  clearCollisionOverlay();
-  if(!drawable(overlay))return false;
+  requests.delete(origin);
+  if(overlay)requests.set(origin,overlay);
+  return Boolean(overlay)&&render()===origin;
+}
+
+// Shows the newest drawable request, keeping an unchanged graphic still on the current layer.
+function render() {
+  const pick=[...requests].reverse().find(([,overlay])=>drawable(overlay));
+  if(!pick){remove();return undefined;}
+  const [origin,overlay]=pick,key=JSON.stringify(overlay);
+  if(shown&&shown.key===key&&shown.origin===origin&&usable(shown.graphic)&&shown.graphic.parent===canvas.controls)return origin;
+  remove();
   const graphic=new PIXI.Graphics();
   for(const face of overlay.faces) {
     const [first,...rest]=face.points;
@@ -50,5 +64,5 @@ export function showCollisionOverlay(overlay,{origin}={}) {
   }
   canvas.controls.addChild(graphic);
   shown={key,origin,graphic};
-  return true;
+  return origin;
 }

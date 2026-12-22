@@ -5,7 +5,7 @@ import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
 import {collisionPreview} from "../module/services/gameplay.mjs";
-import {facePoints,collisionOverlay,FACE_STROKE,FACE_INSET} from "../module/rules/collision-preview.mjs";
+import {facePoints,insetFacePoints,collisionOverlay,FACE_STROKE,FACE_INSET} from "../module/rules/collision-preview.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "../module/sheets/collision-overlay.mjs";
 
 // A stand-in PIXI that records what is drawn, and a controls layer.
@@ -57,17 +57,33 @@ test("the overlay places both faces and the contact point in scene pixels, with 
 
 // Touching faces share a line; their strokes (FACE_STROKE wide, centred on each
 // drawn line) must not overlap, or one vehicle's highlight hides the other's.
-for(const [name,source,target,sideA,sideB,type] of [
-  ["T-bone",shape(4.25,5,0),shape(4.25,4.25,90),"front","right","t-bone"],
-  ["head-on",shape(4,5,0),shape(4,4,180),"front","front","head-on"],
-  ["sideswipe",shape(4,4,0),shape(4.5,4,0),"right","left","sideswipe"],
-  ["rotated head-on",shape(4,4,30),{pose:{x:4+Math.sin(Math.PI/6),y:4-Math.cos(Math.PI/6),rotation:210},length:1,width:0.5},"front","front","head-on"]
-])test(`both impact faces stay visible at exact ${name} contact`,()=>{
+// Counters may also overlap at contact (penetration, in inches): each case at exact contact and overlapping.
+for(const overlap of [0,0.08,0.2])for(const [name,source,target,sideA,sideB,type] of [
+  ["T-bone",shape(4.25,5,0),shape(4.25,4.25+overlap,90),"front","right","t-bone"],
+  ["head-on",shape(4,5,0),shape(4,4+overlap,180),"front","front","head-on"],
+  ["sideswipe",shape(4,4,0),shape(4.5-overlap,4,0),"right","left","sideswipe"],
+  ["rotated head-on",shape(4,4,30),{pose:{x:4+(1-overlap)*Math.sin(Math.PI/6),y:4-(1-overlap)*Math.cos(Math.PI/6),rotation:210},length:1,width:0.5},"front","front","head-on"]
+])test(`both impact faces stay visible at ${overlap?`${overlap} in of overlap at `:"exact "}${name} contact`,()=>{
   const overlay=collisionOverlay({sourceShape:source,targetShape:target,scale:100,sideA,sideB,selected:{type,opposite:false},result:{speed:20,dice:{count:1,modifier:0},hazardA:1,hazardB:1},finalSpeedA:0,finalSpeedB:0});
   const [a,b]=overlay.faces.map(face=>face.points);
-  // Distance from a point to the infinite line through A's drawn face.
-  const along={x:a[1].x-a[0].x,y:a[1].y-a[0].y},length=Math.hypot(along.x,along.y),distance=point=>Math.abs((point.x-a[0].x)*along.y-(point.y-a[0].y)*along.x)/length;
-  for(const point of b)assert.ok(distance(point)>=FACE_STROKE-1e-9,`B's stroke is ${distance(point)} px from A's, less than one stroke width`);
+  // Signed distance from the line through A's drawn face, positive on A's own side
+  // (towards its centre): B's stroke must lie at least a stroke width on the other side.
+  const along={x:a[1].x-a[0].x,y:a[1].y-a[0].y},length=Math.hypot(along.x,along.y),side=point=>((point.x-a[0].x)*along.y-(point.y-a[0].y)*along.x)/length;
+  const own=Math.sign(side({x:source.pose.x*100,y:source.pose.y*100}));
+  for(const point of b)assert.ok(-own*side(point)>=FACE_STROKE-1e-9,`B's stroke is ${-own*side(point)} px beyond A's, less than one stroke width (or on A's side)`);
+});
+
+test("an outline is inset along each edge's normal, so a top impact's stroke stays inside its counter",()=>{
+  // 100 x 50 px counter facing north, centred at (400, 400).
+  const counter=shape(4,4,0),points=insetFacePoints(counter,"top",FACE_INSET/100).map(point=>({x:point.x*100,y:point.y*100}));
+  const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
+  // Every edge is FACE_INSET in from the counter edge: the stroke's outer half fits inside.
+  assert.ok(Math.abs(Math.min(...xs)-(375+FACE_INSET))<1e-9&&Math.abs(Math.max(...xs)-(425-FACE_INSET))<1e-9);
+  assert.ok(Math.abs(Math.min(...ys)-(350+FACE_INSET))<1e-9&&Math.abs(Math.max(...ys)-(450-FACE_INSET))<1e-9);
+  assert.ok(FACE_INSET>=FACE_STROKE/2);
+  // An edge face moves only along its normal; an inset past the centre line stops there.
+  const front=insetFacePoints(counter,"front",0.1);near(front[0],4.25,3.6);near(front[1],3.75,3.6);
+  const deep=insetFacePoints(counter,"left",1);near(deep[0],4,3.5);near(deep[1],4,4.5);
 });
 
 async function tbone() {
@@ -131,4 +147,19 @@ test("an unchanged overlay is kept only while the canvas can still draw it on th
   assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),true);assert.equal(drawn.length,4);assert.deepEqual(fresh.children,[drawn[3]]);
   // Another sheet showing the same overlay draws its own.
   showCollisionOverlay(overlay,{origin:"sheet-b"});assert.equal(drawn.length,5);
+});
+
+test("closing one sheet's preview brings back the other open sheet's preview",async()=>{
+  const {a,b,source,target,selection}=await tbone(),ours=collisionPreview(a,selection).overlay;
+  const theirs=collisionPreview(b,{tokenUuid:target.uuid,targetUuid:source.uuid,type:"t-bone",sideA:"right",sideB:"front",rammerConfirmed:true}).overlay;
+  assert.ok(theirs);
+  assert.equal(showCollisionOverlay(ours,{origin:"sheet-a"}),true);
+  assert.equal(showCollisionOverlay(theirs,{origin:"sheet-b"}),true,"the newest request is shown");assert.equal(controls.children.length,1);
+  assert.equal(clearCollisionOverlay({origin:"sheet-b"}),true);
+  assert.equal(controls.children.length,1);assert.equal(controls.children[0].children[0].text,ours.label,"sheet A's preview is shown again");
+  // A sheet whose overlay cannot be drawn here does not hide another's.
+  assert.equal(showCollisionOverlay({...theirs,sceneId:"elsewhere"},{origin:"sheet-b"}),false);
+  assert.equal(controls.children[0].children[0].text,ours.label);
+  assert.equal(clearCollisionOverlay({origin:"sheet-a"}),true);assert.equal(controls.children.length,0);
+  assert.equal(clearCollisionOverlay(),true,"sheet B's request is withdrawn too");assert.equal(clearCollisionOverlay(),false);
 });
