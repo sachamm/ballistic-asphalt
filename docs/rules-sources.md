@@ -3545,6 +3545,9 @@ Commands and records:
   adoption puts the stored copy back first, and the character's record and
   cleared pending action only once that is confirmed; its message comes from
   reading every restored field back, and says it was undone only when all are.
+  While the stored copy still names the character, nothing on it is restored;
+  the adoption is said to stand only when nothing blocks it (a returned source
+  or placed Region, or the former carrier's pending action back in the store).
   The GM release for a carrier who can't act, and a put-down through a
   recreated carrier, follow in a stacked change; until then they are refused
   and the obstacle stays carried.
