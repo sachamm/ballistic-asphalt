@@ -10,7 +10,7 @@ import {personalFireBlocker} from "../module/rules/personal-readiness.mjs";
 import {meleeBlocker} from "../module/rules/melee-aid-readiness.mjs";
 import {obstacleCarryContext,withPendingObstacle,NO_OBSTACLE_TOKEN,RESUME_UNAVAILABLE} from "../module/sheets/obstacle-availability.mjs";
 import {obstacleChoices,execute,registerGameplay,encounter,phaseKey} from "../module/services/gameplay.mjs";
-import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections} from "../module/services/obstacle-carrying.mjs";
+import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections,recordRemedy} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 // Distinct ids, as Foundry gives: record ids and saved put-down destinations.
@@ -3225,4 +3225,25 @@ test("the sheet projects the GM's pending obstacle operation over a mirror missi
   assert.equal(withPendingObstacle(kept,{pending:"e",state}),kept);
   assert.equal(withPendingObstacle(person({}),{pending:"",state}).system.personalOperation.kind,undefined);
   assert.equal(withPendingObstacle(person({}),{pending:"e",state:{active:false,id:"e"}}).system.personalOperation.kind,undefined);
+});
+
+test("a record left naming a stored copy is cleared by the correction offered for that copy, a check when none is, or Put down as GM when no orphan is reached",async()=>{
+  const named=(p,id)=>{p.system.carriedObstacle={id,name:"Crate"};return p;};
+  // Its source Region still there: the interrupted pick-up is cancelled.
+  {const {p}=walker(),obstacle=crate();await saveStore({"x.orphan":xOrphan(obstacle)});
+    assert.equal(recordRemedy(named(p,"x.orphan"),"x.orphan",scene),"cancel the interrupted pick-up of it with cancelObstaclePickUp for x.orphan");resetGameplay();}
+  // Its source gone and nothing placed: it is given to this character.
+  {const {p,obstacle}=await removedCrate();await saveStore({"x.orphan":xOrphan(obstacle)});named(p,"x.orphan");
+    assert.equal(recordRemedy(p,"x.orphan",scene),"give it to this character with adoptCarriedObstacle for x.orphan");
+    // A character who can't carry it is offered nothing, so the GM checks it.
+    p.system.onFoot=false;
+    assert.equal(recordRemedy(p,"x.orphan",scene),"check it, as no correction of x.orphan is offered");resetGameplay();}
+  // Placed once, as stored: the orphaned put-down is finished.
+  {const {copy,id}=await orphanedPlacement();
+    assert.equal(recordRemedy(copy,id,scene),`finish the orphaned put-down of it with reconcileObstaclePutDown for ${id}`);resetGameplay();}
+  // A copy with a live carrier, the character's own, or none: Put down as GM clears the record.
+  {const {p}=walker(),q=driver("Other");game.actors.push(q);const obstacle=crate();
+    assert.equal(recordRemedy(named(p,"x.orphan"),"x.orphan",scene),null);
+    await saveStore({"x.orphan":{...xOrphan(obstacle),carrier:q.uuid}});assert.equal(recordRemedy(p,"x.orphan",scene),null);
+    await saveStore({"x.orphan":{...xOrphan(obstacle),carrier:p.uuid}});assert.equal(recordRemedy(p,"x.orphan",scene),null);}
 });

@@ -132,7 +132,7 @@ const RECORD_REMEDIES={
   reconcile:id=>`finish the orphaned put-down of it with reconcileObstaclePutDown for ${id}`,
   adopt:id=>`give it to this character with adoptCarriedObstacle for ${id}`
 };
-function recordRemedy(actor,id,scene=correctionScene(actor)) {
+export function recordRemedy(actor,id,scene=correctionScene(actor)) {
   const stored=carriedStore()[id];
   if(!stored||stored.carrier===actor.uuid||!carrierGone(stored))return null;
   const offered=obstacleCorrections(actor,scene).find(fix=>fix.entryId===id);
