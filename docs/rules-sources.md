@@ -3216,11 +3216,11 @@ are covered under "Design-time link validation". The
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
-When only some of a link's mechanisms save, or one is saved differently
-(for example changed by a hook), the error names the ones that started, each
-with its item id and the direction its saved operation shows, or says that a
-saved operation isn't moving. Because they keep moving, the crew member's firing action is then
-recorded (and read back), so it can't be used again this turn. This is an
+The crew member's firing action is recorded (and confirmed) before any
+mechanism starts. If it doesn't save, nothing starts. Once it has, a batch
+that doesn't fully save leaves it used, and the error names each mechanism
+whose operation changed, with its item id: either the direction its saved
+operation shows, or that a saved operation isn't moving. This is an
 application choice; the failure is still reported, with no rollback.
 
 ## Design-time link validation
@@ -3277,35 +3277,28 @@ mechanisms"), using the crew member's one firing action for the turn:
   first pass's record, so a link can't become weapons-only and skip that check.
   Otherwise nothing is written. An ordinary volley still rebuilds its plan
   from changes made before its final pass.
+- The crew member's firing action is recorded first, before any mechanism,
+  field, weapon or power write: before a mixed link's mechanism batch, or
+  otherwise once the first shot has passed its checks, right before its first
+  write. If it doesn't save, nothing fires. Once it has, it stays used: this
+  implementation counts a shot interrupted by a failed save as using that
+  action. The message then says what saved (mechanisms that started, shots
+  already fired, and whether the interrupted shot's weapon record and the
+  vehicle's power changed).
 - The mechanisms then start in one batch, confirmed by reading it back. If any
-  of them doesn't save, nothing is fired, and the message names the ones that
-  did start.
-- After the mechanisms save, the first shot is checked against the same record
-  with their new operations, after its dice and right before its first write.
-  If a shot that has started writing fails between its weapon and power
-  writes, the message says which of the two changed.
+  of them doesn't save, nothing is fired.
 - Every target a shot was checked against must still be on its scene, for the
-  same actor, and supported just before the mechanisms start. A weapon or power write that a Foundry hook cancels
-  (the update resolves with no document) means that shot was not fired: no
-  damage is applied and the message says which write was cancelled.
-  A dropped weapon whose field creation is cancelled spends nothing; if its
-  weapon write fails after the field is placed, the message says so. In any
-  volley, a failure after any effect has saved (a placed field, or a weapon or
-  power write) uses the crew member's firing action, and the message keeps the
-  results of shots already fired. A completed volley's firing action is also
-  read back; if it didn't save, the shots stand and the message says so.
-- Each shot must resolve to the target Token and actor its preparation
-  validated. The first shot also rechecks its target Token (still on its scene, still
-  carrying the actor the shot was resolved against) after its dice, right
-  before its first write; every later shot rechecks its own target the same
-  way. A weapon write that saves and then rejects counts as saved; one that
-  resolves but doesn't read back as written (a hook removed the shot's
-  expenditure) means the shot was not fired. A dropped field that saves and
-  then rejects is found by its operation tag and counts as placed.
-- Once any mechanism moves, the crew member's firing action is used and
-  confirmed by reading it back, even if the volley then fails. The message says
-  what moved, which shots were fired before a failure, and whether that firing
-  action was recorded.
+  same actor, and supported just before the first write. Each shot must
+  resolve to the target Token and actor its preparation validated, and
+  rechecks them after its dice, right before its first write, after its
+  weapon and power writes, and right before its damage is queued.
+- After the first write, the first shot is checked against the same record
+  with the writes made so far (the crew stamp and any mechanism operations).
+  A weapon or power write that a Foundry hook cancels (the update resolves
+  with no document), or that doesn't read back as written, means that shot
+  was not fired: no damage is applied and the message says which write
+  failed. A dropped weapon whose field creation is cancelled spends nothing;
+  if its weapon write fails after the field is placed, the message says so.
 - A request to fire and move mechanisms is refused, not fired as a plain
   volley, once its link no longer holds mechanisms.
 - A link refused because of its mechanisms (a smart link, or a grouped

@@ -63,11 +63,13 @@ test("a mixed link's mechanisms move only when the link is fired",async()=>{
  assert.equal(state(f),before);
 });
 
-test("mechanisms that don't save stop the action before any shot",async()=>{
+// The crew member's firing action is recorded before any mechanism or shot,
+// so a later failure leaves it used and the report says what saved.
+test("mechanisms that don't save stop the action before any shot, with the firing action used",async()=>{
  const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async()=>{throw new Error("disconnected");};
- try{await assert.rejects(fire(f),/disconnected|not confirmed saved/);}finally{f.a.updateEmbeddedDocuments=original;}
- assert.equal(f.weapon.system.ammunition.value,ammo);assert.notEqual(f.p.system.lastFired,`${saved.id}:1`);
+ try{await assert.rejects(fire(f),/^Error: disconnected. Nothing was fired. This firing action is used.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
 test("a volley that fails after the mechanisms started says they keep moving and uses the firing action",async()=>{
@@ -79,11 +81,11 @@ test("a volley that fails after the mechanisms started says they keep moving and
  await assert.rejects(command("attack",f.a,{...f.payload,raised:undefined,itemId:f.weapon.id,single:true}),/already/i);
 });
 
-test("a crew firing action that doesn't save is reported, with the shots and mechanisms kept",async()=>{
+test("a crew firing action that doesn't save starts no mechanism and fires nothing",async()=>{
  const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.p.update.bind(f.p);
  f.p.update=async patch=>"system.lastFired" in patch?f.p:original(patch);
- try{await assert.rejects(fire(f),/started lowering with this firing action; completes in five phases; the crew member's firing action was not recorded \(The crew firing action was not confirmed saved\), so the GM must check that it isn't used again this turn\.$/);}finally{f.p.update=original;}
- assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.at,5);
+ try{await assert.rejects(fire(f),/^Error: The crew firing action was not confirmed saved; nothing was fired.$/);}finally{f.p.update=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo);assert.deepEqual(f.actuator.system.guardOperation,{});
 });
 
 test("a target made unsupported while the mechanisms save stops the volley before its first shot",async()=>{
@@ -132,7 +134,7 @@ test("raising several mechanisms with a two-gun volley uses one crew action and 
 test("when only some mechanisms save, they keep moving, the action is used and nothing is fired",async()=>{
  const f=await setup({turret:true,guardsRaised:false}),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>original(type,updates.slice(0,1));
- try{await assert.rejects(fire(f,{raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. [^,]+ \(d\d+\) started raising and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f,{raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. [^,]+ \(d\d+\) started raising and keeps moving\. Nothing was fired\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
  assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
 });
@@ -239,7 +241,7 @@ test("a mixed volley that fails between a shot's weapon and power writes reports
 test("when only some of a deployment link's mechanisms save, they keep moving and the action is used",async()=>{
  const f=await setup({guns:0,turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>original(type,updates.slice(0,1));
- try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. [^,]+ \(d\d+\) started raising and keep moving, so this firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(command("deployEquipmentLink",f.a,{itemId:f.link.id,person:f.p.id,raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. [^,]+ \(d\d+\) started raising and keeps moving\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
  assert.equal(f.p.system.lastFired,`${saved.id}:1`);
  assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
 });
@@ -265,8 +267,8 @@ test("a weapon write cancelled by a hook fires nothing and says so",async()=>{
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
  const ammo=f.weapons.map(w=>w.system.ammunition.value),original=f.weapon.update.bind(f.weapon);
  f.weapon.update=async()=>undefined;
- try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update was cancelled, so this shot was not fired\.$/);}finally{f.weapon.update=original;}
- assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);assert.equal(saved.pending.length,0,"no damage queued");
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update was cancelled, so this shot was not fired\. This firing action is used\.$/);}finally{f.weapon.update=original;}
+ assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);assert.equal(saved.pending.length,0,"no damage queued");assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
 test("a laser's power write cancelled by a hook queues no damage and says what saved",async()=>{
@@ -319,11 +321,11 @@ test("an ordinary volley whose first dropped weapon places its field but isn't s
  assert.equal(scene.drawings.length,drawings+1,"the field stays");assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
-test("a volley whose crew firing action doesn't save keeps its shots and says so",async()=>{
+test("a volley whose crew firing action is cancelled fires nothing",async()=>{
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
  const ammo=f.weapons.map(w=>w.system.ammunition.value),original=f.p.update.bind(f.p);f.p.update=async()=>undefined;
- try{await assert.rejects(fire(f,{raised:undefined}),/^Error: .+hit.+hit.+ Mixed link car: volley fired; the crew member's firing action was not recorded \(The crew firing action was not confirmed saved\), so the GM must check that it isn't used again this turn\.$/s);}finally{f.p.update=original;}
- assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo.map(n=>n-1));
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: The crew firing action was cancelled; nothing was fired\.$/);}finally{f.p.update=original;}
+ assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo);assert.equal(saved.pending.length,0);
 });
 
 test("a target Token deleted while the first shot's dice are rolled spends nothing",async()=>{
@@ -346,14 +348,14 @@ test("a target Token given another actor while the first shot's dice are rolled 
 test("a weapon write that saves and then rejects still uses the firing action",async()=>{
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
  const original=f.weapon.update.bind(f.weapon);f.weapon.update=async patch=>{await original(patch);throw new Error("disconnected after saving");};
- try{await assert.rejects(fire(f,{raised:undefined}),/^Error: disconnected after saving\. This firing action is used\.$/);}finally{f.weapon.update=original;}
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: disconnected after saving\. Partly saved for Test gun: its weapon record changed; the vehicle's power did not\. This firing action is used\.$/);}finally{f.weapon.update=original;}
  assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
 test("a mechanism operation a hook changes while saving it counts as started",async()=>{
  const f=await setup(),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={...f.actuator.system.guardOperation,at:6};return result;};
- try{await assert.rejects(fire(f),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. Paired shroud actuators \(d\d+\) started lowering and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. Paired shroud actuators \(d\d+\) started lowering and keeps moving\. Nothing was fired\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
@@ -370,13 +372,13 @@ test("a partly saved batch reports each started mechanism's saved direction",asy
  const f=await setup({turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
  // The first operation saves reversed by a hook; the second doesn't save.
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates.slice(0,1));const item=f.a.items.get(updates[0]._id),field=Object.keys(updates[0]).find(key=>key!=="_id").slice("system.".length);item.system[field]={...item.system[field],raised:false};return result;};
- try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) started lowering and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) started lowering and keeps moving\. Nothing was fired\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
 });
 
 test("a partly saved batch with a cleared operation doesn't report it as moving",async()=>{
  const f=await setup({turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);const item=f.a.items.get(updates[0]._id),field=Object.keys(updates[0]).find(key=>key!=="_id").slice("system.".length);item.system[field]={stale:true};return result;};
- try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) has a changed operation that isn't moving; check it, .+ \(d\d+\) started raising and keep moving/);}finally{f.a.updateEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) saved an operation that isn't moving; check it; .+ \(d\d+\) started raising and keeps moving\. Nothing was fired\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
 });
 
 test("a later shot whose target Token gets another actor during its dice fires nothing at it",async()=>{
@@ -389,11 +391,11 @@ test("a later shot whose target Token gets another actor during its dice fires n
  assert.equal(f.weapons[1].system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
-test("a field that saves before its creation rejects still uses the firing action",async()=>{
+test("a field that saves before its creation rejects leaves the firing action used",async()=>{
  const f=await setup({oil:true});f.link.system.linkMembers=[f.dropper.id,f.weapon.id];
  const ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length,original=scene.createEmbeddedDocuments;
  scene.createEmbeddedDocuments=async(type,...rest)=>{const result=await original(type,...rest);if(type==="Drawing")throw new Error("disconnected after saving");return result;};
- try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Oil dispenser: the field was placed, but its creation reported an error \(disconnected after saving\), so its ammunition was not spent; check the field and the weapon\. This firing action is used\.$/);}finally{scene.createEmbeddedDocuments=original;}
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: disconnected after saving\. This firing action is used\.$/);}finally{scene.createEmbeddedDocuments=original;}
  assert.equal(scene.drawings.length,drawings+1);assert.equal(f.dropper.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
@@ -401,8 +403,23 @@ test("a weapon write a hook strips of its expenditure fires nothing",async()=>{
  const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
  const ammo=f.weapon.system.ammunition.value,original=f.weapon.update.bind(f.weapon);
  f.weapon.update=async patch=>original({"system.lastTarget":patch["system.lastTarget"]});
- try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update didn't save as written, so this shot was not fired; check the weapon\.$/);}finally{f.weapon.update=original;}
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: Mixed link car, Test gun: the weapon update didn't save as written, so this shot was not fired; check the weapon\. Partly saved for Test gun: its weapon record changed; the vehicle's power did not\. This firing action is used\.$/);}finally{f.weapon.update=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(saved.pending.length,0,"no damage queued");
+});
+
+test("a target Token given another actor during the weapon write queues no damage at it",async()=>{
+ const f=await setup({guns:2});f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id];
+ const other=vehicle("Mixed link stand-in",driver("Stand-in pilot"));game.actors.push(other);
+ const target=foundry.utils.fromUuidSync(f.payload.targetUuid),original=f.weapon.update.bind(f.weapon);
+ f.weapon.update=async patch=>{const result=await original(patch);target.actor=other;return result;};
+ try{await assert.rejects(fire(f,{raised:undefined}),/^Error: A target changed while the action was prepared; refresh and try again\. Partly saved for Test gun: its weapon record changed; the vehicle's power did not\. This firing action is used\.$/);}finally{f.weapon.update=original;target.actor=f.b;}
+ assert.equal(saved.pending.length,0,"no damage queued");assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("a batch that saves only operations that aren't moving says none is moving",async()=>{
+ const f=await setup(),original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={encounter:saved.id,raised:false};return result;};
+ try{await assert.rejects(fire(f),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. Paired shroud actuators \(d\d+\) saved an operation that isn't moving; check it\. Nothing was fired\. This firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
 });
 
 test("a saved operation read back with its keys in another order counts as started",async()=>{

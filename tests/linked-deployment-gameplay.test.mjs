@@ -106,8 +106,9 @@ for(const mode of ["batch throws","partial batch throws","batch resolves unsaved
  if(mode==="batch resolves unsaved")f.a.updateEmbeddedDocuments=async()=>[];
  if(mode==="crew throws")f.p.update=async()=>{throw Error("Injected crew failure");};
  if(mode==="crew resolves unsaved")f.p.update=async()=>f.p;
- await assert.rejects(action(f));const expected=mode==="partial batch throws"?1:mode.startsWith("crew")?2:0;
+ await assert.rejects(action(f));const expected=mode==="partial batch throws"?1:0;
  assert.equal(f.mechanisms.filter(i=>pending(i).encounter===saved.id).length,expected);
- // Mechanisms that did start keep moving, so the firing action is used.
- assert.equal(f.p.system.lastFired,mode==="partial batch throws"?`${saved.id}:1`:"");
+ // The firing action is recorded first: a crew failure starts nothing, and a
+ // batch failure after it leaves the action used.
+ assert.equal(f.p.system.lastFired,mode.startsWith("crew")?"":`${saved.id}:1`);
 });

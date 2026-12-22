@@ -35,41 +35,39 @@ export async function startLinkedMechanisms(actor,plan) {
  }
 }
 
-// Records the crew member's firing action for this turn; throws unless it reads back.
-// Confirmed by reading the stamp back, also when the update rejects after saving.
+// Records the crew member's firing action for this turn. Foundry's update
+// resolves undefined when a hook cancels it; otherwise the stamp must read
+// back, also when the update rejects after saving.
 export async function recordCrewAction(person,state) {
- const stamp=fireTurnKey(state);let failure;
- try{await person.update({"system.lastFired":stamp});}catch(error){failure=error;}
+ const stamp=fireTurnKey(state);let failure,written;
+ try{written=await person.update({"system.lastFired":stamp});}catch(error){failure=error;}
+ if(!failure&&written===undefined)throw new Error("The crew firing action was cancelled");
  if(person.system.lastFired===stamp)return;
  throw failure??new Error("The crew firing action was not confirmed saved");
 }
-// Records the firing action and returns "", or a note saying it wasn't recorded.
-export async function crewActionNote(person,state) {
- try{await recordCrewAction(person,state);return "";}
- catch(error){return `; the crew member's firing action was not recorded (${error.message.replace(/\.$/,"")}), so the GM must check that it isn't used again this turn`;}
-}
-// What each started mechanism's saved operation says it is doing, named with
-// its item id: a hook may have saved it reversed, or saved something that
-// isn't a pending operation for this encounter at all.
+// What the mechanisms whose operation changed are doing now, named with their
+// item ids. Only a pending operation for this encounter, with a direction and
+// a completion stamp, is movement; a hook may have saved something else.
 function startedReport(actor,plan,started,state) {
- return started.map(id=>{
+ const report=[];
+ for(const id of started) {
   const item=actor.items.get(id),update=plan.updates.find(entry=>entry._id===id);
   const field=Object.keys(update).find(key=>key!=="_id").slice("system.".length),operation=item?.system[field];
   const label=item?.name?`${item.name} (${id})`:id;
-  return operation?.encounter===state.id&&typeof operation.raised==="boolean"?`${label} started ${operation.raised?"raising":"lowering"}`:`${label} has a changed operation that isn't moving; check it`;
- }).join(", ");
-}
-// Starts the mechanisms as part of a crew firing action. If only some save,
-// those keep moving, so the action is used, and the error names them.
-export async function startMechanismsAsAction(actor,plan,person,state,{tail=""}={}) {
- try{await startLinkedMechanisms(actor,plan);}
- catch(error){
-  if(error?.started?.length){error.message=`${error.message.replace(/\.$/,"")}. ${startedReport(actor,plan,error.started,state)} and keep moving, so this firing action is used${await crewActionNote(person,state)}${tail}.`;}
-  throw error;
+  if(operation?.encounter===state.id&&typeof operation.raised==="boolean"&&Number.isFinite(operation.at))report.push(`${label} started ${operation.raised?"raising":"lowering"} and keeps moving`);
+  else report.push(`${label} saved an operation that isn't moving; check it`);
  }
+ return report.join("; ");
 }
+// The report for a mechanism batch that didn't fully save. The crew member's
+// firing action was recorded before the batch, so it stays used.
+export function mechanismFailure(actor,plan,error,state,tail="") {
+ const started=error?.started?.length?` ${startedReport(actor,plan,error.started,state)}.`:"";
+ return `${String(error.message).replace(/\.$/,"")}.${started}${tail} This firing action is used.`;
+}
+// The firing action is recorded first: if it doesn't save, nothing starts.
 export async function startLinkedDeployment(actor,plan,person,state) {
- await startMechanismsAsAction(actor,plan,person,state);
- try{await recordCrewAction(person,state);}catch(error){throw new Error(`${error.message.replace(/\.$/,"")}. Review pending mechanisms before trying again.`);}
+ try{await recordCrewAction(person,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started.`;throw error;}
+ try{await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error)error.message=mechanismFailure(actor,plan,error,state);throw error;}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }
