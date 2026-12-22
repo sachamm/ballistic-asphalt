@@ -2001,8 +2001,8 @@ damage is prepared stops the hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
 to the same component is kept. A record is marked applied once its armor and
-fire writes read back (when item writes follow), and written once every write
-does. So an applied record without item damage, or a written one whose item
+fire writes read back (when an item write that changes something follows), and written once every write
+does. So an applied record whose items change nothing, or a written one whose item
 write (one that changes something) is only started or not marked at all, is malformed, and every recorded item is checked for
 structure before any done step is taken as standing. Each recorded item is checked by one rule before its write, on its read-back
 and on retry: still the item struck (for a turret hit a turret weapon, on the
@@ -2073,7 +2073,8 @@ them. The queue stays in the encounter setting, which names the store's journal
 entry (made once an advance is allowed); a named store that is gone or no longer
 GM-only, or that lost its records, stops the hit until the GM restores it or
 discards the hit, which replaces the store (retried before the next hit if that
-fails); a store is never read as empty. Every record save, and each effect
+fails, including a new encounter's first hit when the replacement was still
+owed at the end of the last); a store is never read as empty. Every record save, and each effect
 after it, needs this client to be the active GM and the hit to be the saved
 encounter's queue head, checked before, inside and after the save, and again before each effect
 that no save precedes (a resumed armor write, an issued item write); every
@@ -2081,10 +2082,37 @@ effect write (the item write, whose records include a keyed hit's airfoils,
 dependents, the handling refresh, and each write an injury makes: the person,
 then any armor, kit or vest)
 runs the same check just before it writes, so a handover between two writes
-stops the second; a hit's dependent and handling writes are read back too. Each store write gets its own copy of its records, read back
+stops the second. Every write a hit makes (armor, items, airfoils,
+dependents, the handling refresh, tires, wheelguards, the wheel-loss crash,
+the control result, and each injury write including a tripod gunshield, kit
+or vest interception) goes through one verified write: the check, a deep copy
+of the payload sent, and every field of it read back against a copy taken
+before the write (an array whole, by length too; a replaced object such as
+medical state exactly, with no field left over; an item through its actor's
+collection, so one removed or replaced meanwhile is not confirmed). A
+cancelled write, or one a hook drops a field from, is never taken as saved,
+so an interception that did not save reduces no injury and the injury is not
+applied. A write that throws but reads back as saved is confirmed only where a
+retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard,
+crash and control writes, and every injury's person and worn-armor writes;
+elsewhere (a collision's writes, which its own guard may refuse after they
+land) the throw stands. Two-sided airfoil damage is read back again once both
+sides are written. Foundry has no conditional write, so another client's edit
+can be saved between a write's dispatch and its save and then be written over
+while ours still reads back. Each verified write is tagged in its options,
+which Foundry v14 hands to every client's update hook with the saved change
+(client-backend.mjs, #handleUpdateDocuments); an untagged update to a document
+being written, seen while the write is in flight, holds the hit for the GM.
+Limit: an edit is seen only if its update reaches the GM's client before the
+write returns; one saved after ours is not written over, and the read-back
+sees any field of ours it changed. A legacy flag marker sent with a tire or wheelguard
+write is checked by its own read-back, not the payload's, since values saved
+without it count as applied. Each store write gets its own copy of its records, read back
 against a separate copy, so a hook editing the payload in place cannot pass
-its own edit off as saved, and a record found saved changed by another write
-holds the hit for the GM rather than let a retry rely on it. A refused mark whose withdrawal fails holds the hit by a hold record
+its own edit off as saved, and a record found saved changed by another write,
+or one that was there before a save and is gone after it, holds the hit for
+the GM rather than let a retry rely on it (a lost record would let the hit
+apply again). A refused mark whose withdrawal fails holds the hit by a hold record
 in the store or its note in the encounter, either of which holds it; the
 store is made one call at a time, never replacing a store another call named,
 and moved records are merged with the store's latest records in its own turn.

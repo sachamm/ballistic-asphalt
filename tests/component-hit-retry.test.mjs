@@ -3,10 +3,10 @@
 // the damage hazard. A failure after the damage saved must not apply it twice.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {execute,migrateLegacyHitCutoff} from "../module/services/gameplay.mjs";
+import {execute,migrateLegacyHitCutoff,registerGameplay} from "../module/services/gameplay.mjs";
 import {planHit} from "../module/services/component-hits.mjs";
 import {ensureHitStore} from "../module/services/hit-store.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner,JournalDocument,ForcedReplacement} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,documents,scene,gm,owner,JournalDocument,ForcedReplacement,hooks} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 // Every encounter save and GM-only store save (hit-store.mjs) runs through
@@ -2019,4 +2019,99 @@ test("a weapon another write damages to this hit's result before the first item 
   afterSave(value=>entries(value).some(entry=>entry?.part==="armor"&&entry.status==="applied"),()=>{weapon.system.durability.value=1;});
   for(let retry=0;retry<3;retry++)await assert.rejects(command("next"),/Test gun was changed by another write before this hit's damage was written|is held for the GM|already shows this hit's damage/);
   assert.equal(saved.pending.length,1);assert.ok(!stepsSaved(b).includes("done:items"));
+});
+
+// #178 agent-review 7934940661.
+test("a handling refresh a hook drops the handling field from keeps the hit pending",async()=>{
+  const {b}=await setup();b.system.equipmentHandling=1;queue(frontHit(b,6));
+  const original=b.update.bind(b);b.update=async changes=>{if("system.equipmentHandling" in changes)delete changes["system.handling"];return original(changes);};
+  await assert.rejects(command("next"),/the handling refresh was not saved/);assert.equal(saved.pending.length,1);
+});
+
+test("an armor record a hook drops as it is marked written holds the hit, never applying it twice",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));
+  let armed=true;
+  hookSaves(async(value,write)=>{
+    const [id,entry]=Object.entries(value?.hitProgress??{}).find(([,entry])=>entry.part==="armor"&&entry.status==="written")??[];
+    if(!armed||!entry)return write(value);
+    armed=false;const kept={...value.hitProgress};delete kept[id];return write({...value,hitProgress:kept});
+  });
+  await assert.rejects(command("next"),/the progress of this hit \(damage written\) was not saved.*The hit is held for the GM/);
+  assert.equal(b.system.armor.top.value,17);
+  for(let retry=0;retry<2;retry++)await assert.rejects(command("next"),/held|saved changed by another write/);
+  assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,1);
+});
+
+test("a store repair still owed when the encounter ends is made before the next encounter's first hit",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  hp.v=null;await assert.rejects(command("next"),MALFORMED("Target car"));
+  const create=JournalEntry.create;JournalEntry.create=async()=>{throw new Error("journal unavailable");};
+  try{await execute({action:"discardPendingHit",payload:{key}},gm);}finally{JournalEntry.create=create;}
+  assert.equal(saved.hitStoreRepair,true);
+  await command("end");await command("start");
+  assert.equal(saved.hitStoreRepair,true);
+  queue(turretHit(b));await command("next");
+  assert.equal(b.system.armor.top.value,17);assert.equal(saved.pending.length,0);assert.equal(saved.hitStoreRepair,undefined);
+});
+
+// #178 pre-review on c75ebd5.
+test("a keyed tire hit's hazard write a hook cancels keeps the hit pending",async()=>{
+  const {b}=await setup();queue(tireHit(b));
+  const original=b.update.bind(b);b.update=async update=>"system.handling" in update&&!("system.tires" in update)&&!("system.equipmentHandling" in update)?b:original(update);
+  await assert.rejects(command("next"),/Target car: the tire damage hazard was not saved/);assert.equal(saved.pending.length,1);
+});
+
+// On this branch airfoils are item records, confirmed with the item damage.
+test("a second airfoil write that undoes the first stops the airfoil step",async()=>{
+  const {b}=await setup();const dam=await airdam(b),rear=await spoiler(b);
+  b.system.armor.front.value=0;b.system.armor.rear.value=0;b.system.crew=[];queue(frontHit(b,12));
+  const original=b.updateEmbeddedDocuments.bind(b);
+  b.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);if(updates.some(update=>update._id===rear.id))dam.system.durability.value=4;return result;};
+  await assert.rejects(command("next"),/Target car: (the airfoil damage was not saved|component damage not recorded \(Airdam durability still 4, expected 0\))/);assert.equal(saved.pending.length,1);
+});
+
+// #175 agent-review 7935003161: another client's edit saved between a hit
+// write's dispatch and its save is written over and reads back as ours. Foundry
+// gives every update hook the options its write was sent with; these stubs do too.
+const deferred=()=>new Promise(resolve=>setTimeout(resolve,0));
+test("an item edit another client saves while a hit's item write is in flight holds the hit",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));registerGameplay();
+  const original=b.updateEmbeddedDocuments.bind(b);let armed=true;
+  b.updateEmbeddedDocuments=async(type,updates,options)=>{
+    if(armed&&updates.some(update=>update._id===weapon.id)){armed=false;await deferred();weapon.system.durability.value=2;hooks.updateItem(weapon,{system:{durability:{value:2}}},{},"other-user");}
+    const result=await original(type,updates,options);
+    for(const update of updates)hooks.updateItem(b.items.get(update._id),update,options,game.user.id);
+    return result;
+  };
+  await assert.rejects(command("next"),/Test gun: another edit landed while this hit's write was being saved, so it may have been written over.*The hit is held for the GM/);
+  assert.equal(saved.pending.length,1);
+  await assert.rejects(command("next"),/another edit landed.*Nothing was applied/);assert.equal(saved.pending.length,1);
+});
+
+test("a vehicle edit another client saves while a hit's armor write is in flight holds the hit; the hit's own writes never do",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));registerGameplay();
+  const original=b.update.bind(b);let armed=true;
+  b.update=async(update,options)=>{
+    if(armed&&Object.keys(update).some(path=>path.startsWith("system.armor"))){armed=false;await deferred();hooks.updateActor(b,{name:"Renamed"},{},"other-user");}
+    const result=await original(update,options);hooks.updateActor(b,update,options,game.user.id);return result;
+  };
+  await assert.rejects(command("next"),/Target car: another edit landed while this hit's write was being saved.*The hit is held for the GM/);
+  assert.equal(saved.pending.length,1);
+});
+
+test("a hit whose own writes are the only updates seen resolves",async()=>{
+  const {b,weapon}=await setup({turret:true});b.system.armor.top.value=1;queue(turretHit(b));registerGameplay();
+  const update=b.update.bind(b),items=b.updateEmbeddedDocuments.bind(b);
+  b.update=async(data,options)=>{const result=await update(data,options);hooks.updateActor(b,data,options,game.user.id);return result;};
+  b.updateEmbeddedDocuments=async(type,rows,options)=>{const result=await items(type,rows,options);for(const row of rows)hooks.updateItem(b.items.get(row._id),row,options,game.user.id);return result;};
+  await command("next");assert.equal(saved.pending.length,0);assert.ok(weapon.system.durability.value<3);
+});
+
+// #175 agent-review 7935003161 P3: the applied status (an item write
+// outstanding) is saved only when an item record changes something.
+test("a hit whose item records change nothing saves no applied status",async()=>{
+  const {b,weapon}=await setup({turret:true});weapon.system.durability.value=0;b.system.armor.top.value=1;queue(turretHit(b));
+  const statuses=[];hookSaves((value,write)=>{for(const entry of entries(value))if(entry?.part==="armor")statuses.push(entry.status);return write(value);});
+  await command("next");
+  assert.equal(saved.pending.length,0);assert.ok(!statuses.includes("applied"),`statuses: ${statuses.join(",")}`);assert.ok(statuses.includes("written"));
 });
