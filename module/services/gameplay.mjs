@@ -28,7 +28,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems} from "./equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
 import {MIXED_LINK_MESSAGE} from "../rules/linked-deployments.mjs";
@@ -1018,6 +1018,9 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";
   return {report:`${actor.name}: tire ${tireIndex+1} ${done?`damage was already recorded (${done.amount} damage)`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
+// Plain copies of items with nested item changes ({_id, system}) merged in.
+const merged=(base,change)=>Object.fromEntries([...new Set([...Object.keys(base??{}),...Object.keys(change)])].map(key=>[key,key in change?(plain(change[key])&&plain(base?.[key])?merged(base[key],change[key]):change[key]):base[key]]));
+const withChanges=(items,changes)=>items.map(item=>{const change=changes.find(entry=>entry._id===item.id);const system=JSON.parse(JSON.stringify(item.system));return change?{id:item.id,name:item.name,type:item.type,system:merged(system,change.system??{})}:item;});
 // Tire-loss events kept in a tire step's marker.
 const isTireEvents=value=>plain(value)&&Number.isSafeInteger(value.classChange)&&typeof value.handlingLost==="boolean"&&typeof value.forcedCrash==="boolean"&&Array.isArray(value.hazards)&&value.hazards.every(hazard=>plain(hazard)&&isText(hazard.corner)&&isCount(hazard.difficulty));
 async function damageTireIndex(actor, index, hit, state, progress) {
@@ -2013,9 +2016,11 @@ async function updateTires(actor,tires,state,heading,options) {
   const {control,onLoss,hit}=options??{},progress=hit?.progress??null;
   const result=options?.events??tireLossEvents(actor.system.tires,tires,tireOptions(actor));
   const summaries=[];
-  if(!options?.events)await stepUpdate(actor,progress,"tire",{"system.tires":tires,"system.handlingClass":actor.system.handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result},hit?.found);
-  // A replay refreshes too: the saved step may have destroyed the shroud.
-  if(hit?.items?.length||options?.events)await refreshHandlingEquipment(actor);
+  // A shroud change's handling refresh applies first, in the same update, so a wheel loss's -6 stands.
+  const shroud=hit?.items?.length?handlingEquipmentFields(actor,withChanges(operationalItems(actor),hit.items)):null,handlingClass=shroud?.["system.handlingClass"]??actor.system.handlingClass;
+  if(!options?.events)await stepUpdate(actor,progress,"tire",{...shroud,"system.tires":tires,"system.handlingClass":handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result},hit?.found);
+  // A replay refreshes too: a write from before the refresh joined it may have destroyed the shroud.
+  if(options?.events)await refreshHandlingEquipment(actor);
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
