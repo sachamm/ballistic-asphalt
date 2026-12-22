@@ -36,8 +36,14 @@ export function pendingHitKey(state) {
 // progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit
 // (a collision, a GM command), whose steps write without markers, as before.
 const tokenOf=(progress,step)=>progress?.record?.steps?.[step];
-// The value a step's marker holds on this document, else undefined.
-export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,step);return token?document?.flags?.[ID]?.hits?.[token]:undefined;};
+// Whether a step's marker is on this document (true), else undefined. A
+// marker is only a completion token: an owner can edit it, so it carries no
+// data a retry reads (stepResult does, from the GM-only record).
+export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,step);return token&&document?.flags?.[ID]?.hits?.[token]!==undefined?true:undefined;};
+// What a step worked out, kept in the GM-only record (addStepToken).
+export const stepResult=(progress,step)=>{const results=progress?.record?.results;return plain(results)?results[step]:undefined;};
+// Keeps a result in the record without a document write (a location roll).
+export const keepResult=(progress,step,result)=>addStepToken(progress,step,result);
 // The update entry for a step's marker. It replaces the document's markers
 // with this hit's alone, so markers of settled hits drop off as it writes.
 export function markStep(document,progress,step,value=true) {
@@ -49,17 +55,19 @@ export function markStep(document,progress,step,value=true) {
 // A step's update: with its marker when keyed, and landed only when update()
 // returns the document. An unkeyed update (none when empty) gets the same
 // check, without a marker or retry.
-export async function stepUpdate(document,progress,step,update,what,value=true) {
+// result: what the step worked out, kept in the GM-only record before it writes.
+export async function stepUpdate(document,progress,step,update,what,result=undefined) {
   // An unkeyed update leaves out values already saved, so a write that would
   // change nothing is skipped rather than read as cancelled.
   if(!progress)update=Object.fromEntries(Object.entries(update).filter(([path,value])=>path==="items"||value instanceof foundry.data.operators.ForcedReplacement||JSON.stringify(path.split(".").reduce((target,key)=>target?.[key],document))!==JSON.stringify(value)));
   if(!progress&&!Object.keys(update).length)return undefined;
-  // A step the record has no token for (one not foreseen when it was made) gets one first.
-  if(progress&&!tokenOf(progress,step))await addStepToken(progress,step);
-  const result=await document.update(progress?{...update,...markStep(document,progress,step,value)}:update);
-  if(result===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
-  if(result===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);
-  return result;
+  // A step the record has no token for (one not foreseen when it was made)
+  // gets one first, saved with its result.
+  if(progress&&(!tokenOf(progress,step)||result!==undefined))await addStepToken(progress,step,result);
+  const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
+  if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
+  if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);
+  return saved;
 }
 // An embedded item change in nested form, as the parent's update carries it.
 export function itemChange(id,paths) {

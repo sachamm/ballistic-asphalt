@@ -610,16 +610,78 @@ test("a tire step that saved a destroyed shroud and threw refreshes handling equ
   await retryMatchesClean(build,run=>run.b,update=>"system.tires" in update);
 });
 
-test("a wheel-loss crash and a tire-loss hazard each apply once on retry",async()=>{
-  const build=async()=>{
-    const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
-    b.system.tires[0].value=3;
-    await command("start");queue({...tireHit(b),controlAmount:0});
-    return {p,b};
-  };
-  resetGameplay();const probe=await build();const report=await command("next");
-  assert.match(report,/wheel-loss crash|tire-loss|front-left:/,"the lost tire brings a crash or hazard");
-  await retryMatchesClean(build,run=>run.b,update=>"system.turnState.crash" in update||control(update));
+// Four tires with the front right already lost: losing the front left
+// immobilizes the car (a forced crash, no hazards). One tire run flat without
+// wheel damage: a tire-loss hazard, no crash.
+async function crashFixture() {
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.tires=["front-left","front-right","back-left","back-right"].map((corner,index)=>({label:corner,corner,value:index===0?3:index===1?0:9,max:9,...(index===1?{wheelLost:true,missing:true}:{})}));
+  await command("start");queue({...tireHit(b),controlAmount:0});
+  return {p,b};
+}
+async function hazardFixture() {
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  b.system.tires[0].value=3;
+  await command("start");queue({...tireHit(b),wheelDamage:false});
+  return {p,b};
+}
+// Saves the step, fails right after, and checks the retry skips it by its marker.
+async function stepSkippedOnRetry(build,step,match,pattern) {
+  resetGameplay();const clean=await build();assert.match(await command("next"),pattern,"the fixture reaches this branch");
+  const expected=JSON.stringify(clean.b.system);
+  resetGameplay();const {b}=await build();
+  const restore=fault(b,match,"saved");
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const record=Object.values(records())[0];
+  assert.ok(markers(b)[record.steps[step]],`the ${step} step's marker saved`);
+  assert.match(await command("next"),new RegExp(`${step==="tireCrash"?"wheel-loss crash":"tire-loss hazard"} from this hit already applied`));
+  assert.equal(JSON.stringify(b.system),expected,"applied exactly once");
+}
+test("a wheel-loss crash applies once on retry: its marker skips it",async()=>{
+  await stepSkippedOnRetry(crashFixture,"tireCrash",update=>"system.turnState.crash" in update,/wheel-loss crash/);
+});
+test("a tire-loss hazard applies once on retry: its marker skips it",async()=>{
+  await stepSkippedOnRetry(hazardFixture,"tireHazard-front-left",control,/Target car, front-left:/);
+});
+
+test("a step marker carries no data: an owner editing it changes nothing a retry applies",async()=>{
+  // The sidecar's passenger share comes from the GM-only record.
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+  const restore=fault(q,update=>"system.health.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  for(const token of Object.keys(markers(b)))b.flags[FLAG].hits[token]={absorbed:0,penetrated:99,reports:[],injury:{id:p.id,amount:99},events:{classChange:0,handlingLost:true,forcedCrash:true,hazards:[]}};
+  await command("next");
+  assert.equal(p.system.health.value,3,"the driver is not injured by the edited marker");
+  assert.equal(q.system.health.value,1,"the passenger takes the recorded 2 points");
+  // The tire step's events come from the record too.
+  resetGameplay();const run=await hazardFixture();
+  const undo=fault(run.b,control);
+  await assert.rejects(command("next"),/socket lost/);undo();
+  for(const token of Object.keys(markers(run.b)))run.b.flags[FLAG].hits[token]={amount:0,summary:"",events:{classChange:0,handlingLost:false,forcedCrash:true,hazards:[]}};
+  await command("next");
+  assert.equal(run.b.system.turnState.crash,undefined,"no crash from an edited marker");
+});
+
+// A pedestrian target and a sidecar passenger keep their protection and dice
+// in the record: a cancelled injury retried after a gear change stops.
+for(const [label,build,person] of [
+  ["a pedestrian",async()=>{const p=driver("Walker"),b=vehicle("Car",driver("Other"));game.actors.push(p,b);token(b,0,0,0);await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:p.uuid,weapon:true,amount:4});return p;},null],
+  ["a sidecar passenger",async()=>{const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);b.system.crew.push({actorId:q.id,role:"gunner"});Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:0,max:0,metal:0,metalMax:0}}});await command("setupPersonal",q,{preset:"armoredVest",initialMode:"worn"});await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});return q;},null],
+])test(`${label}'s cancelled injury keeps its dice, and a gear change before the retry stops it`,async()=>{
+  const clean=await build();await command("next");const expected=JSON.stringify(clean.system);
+  resetGameplay();let person=await build();
+  let restore=fault(person,update=>"system.health.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  await command("next");assert.equal(JSON.stringify(person.system),expected,"the same dice, applied once");
+  resetGameplay();person=await build();
+  restore=fault(person,update=>"system.health.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const vest=person.items.at(-1);vest.system.durability.value=1;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(4 damage\) changed since it struck; nothing more was applied/);
+  assert.equal(person.system.health.value,3);
 });
 
 test("the airfoil step applies once on retry",async()=>{

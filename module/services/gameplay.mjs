@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,plain,stepDone,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -64,6 +64,7 @@ import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
+import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,encounterSceneId,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
@@ -875,6 +876,31 @@ const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"un
 // A crew member's protection as a hit reads it: worn kit, vest, armor and
 // fire suit (which and their DP), health and body armor.
 const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
+// A queued injury outside a vehicle's crew layers (a pedestrian target, a
+// sidecar passenger): its protection and interception dice are kept in the
+// GM-only record before it applies, so a retry uses the same dice and stops
+// for the GM if the protection changed meanwhile.
+async function protectedInjury(person,amount,state,options,progress) {
+  const step=`injury-${person.id}`;
+  if(!progress||stepDone(person,progress,step)!==undefined)return injurePerson(person,amount,state,{...options,progress});
+  const gear={...personGear(person),shield:activeTripodShield(person,options.pose??null)?.system.tripodShield.value??null};
+  let kept=stepResult(progress,step);
+  if(kept!==undefined) {
+    const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
+    if(!plain(kept)||!plain(kept.dice)||!["shield","kit","vest"].every(name=>die(kept.dice[name])))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    if(JSON.stringify(gear)!==JSON.stringify(kept.gear))throw new Error(`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
+  } else {
+    // Rolled in injurePerson's order, for the protection worn.
+    const rolls=options.weaponHit&&amount>0,dice={shield:null,kit:null,vest:null};
+    if(rolls&&gear.shield!==null)dice.shield=(await roll("1d6")).total;
+    if(rolls&&gear.kit!==null)dice.kit=(await roll("1d6")).total;
+    if(rolls&&gear.vest!==null)dice.vest=(await roll("1d6")).total;
+    kept={gear,dice};await keepResult(progress,step,kept);
+  }
+  return injurePerson(person,amount,state,{...options,progress,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});
+}
+// injurePerson's call shape, for the sidecar path.
+const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);
 function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
@@ -947,14 +973,15 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
 
 // progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
 // A queued tire hit is one step: the shroud's interception, the tire and the
-// handling in one update, whose marker keeps the interception and the
-// tire-loss events for the steps after it (the wheel-loss crash, the tire-loss
+// handling in one update, with the interception and the tire-loss events kept
+// in the GM-only record for the steps after it (the wheel-loss crash, the tire-loss
 // hazards and the damage hazard, each run once).
 async function damageTireDetailed(actor, index, hit, state, progress=null) {
   const tireIndex=finite(index,"Tire index",{min:0,max:actor.system.tires.length-1,integer:true});
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
-  const done=stepDone(actor,progress,"tire");
-  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)))throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  // The interception and events come from the GM-only record, never the marker.
+  const done=stepDone(actor,progress,"tire")!==undefined?stepResult(progress,"tire")??null:undefined;
+  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0;
   if(done) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
@@ -992,7 +1019,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const control = hazard && driver?.system.health.value >= 2 ? await controlOnce(actor, progress, "hazard", "the damage hazard", () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress})) : "";
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
@@ -1007,12 +1034,12 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     if (isTrikeBody(actor.system.design.body)) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
       if (hitSide === wheelSide) {
-        // A queued hit keeps its location roll in a step marker, so a retry
+        // A queued hit keeps its location roll in the GM-only record, so a retry
         // goes the same way (the wheel or the body).
-        const kept = stepDone(actor, progress, "trikeWheel");
-        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll))) throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+        const kept = stepResult(progress, "trikeWheel");
+        if (kept !== undefined && !(plain(kept) && Number.isSafeInteger(kept.roll))) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
         const total = kept?.roll ?? (await roll("2d6")).total;
-        if (progress && kept === undefined) await stepUpdate(actor, progress, "trikeWheel", {}, `${actor.name}: the trike location roll`, {roll: total});
+        if (progress && kept === undefined) await keepResult(progress, "trikeWheel", {roll: total});
         const check = trikeExposedWheelHit({reversed: Boolean(actor.system.design.reversed), side: hitSide, roll: total});
         const idx = actor.system.tires.findIndex(t => t.corner === check.tireCorner);
         if (check.wheelHit && idx >= 0) {
@@ -1361,7 +1388,7 @@ async function advancePhase(user,payload) {
         const token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];
         if(token){const shape=tokenPose(token);targetPose={scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};}
       }
-      summaries.push(target.type==="driver"?await injurePerson(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit",progress}):await damageVehicle(target,hit,state,undefined,progress));}
+      summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,cause:"weapon hit"},progress):await damageVehicle(target,hit,state,undefined,progress));}
     } catch(error) {
       // Every stop of a queued hit (a malformed record, a cancelled or failed
       // write, a part gone) leaves one note, with its latest reason, that the

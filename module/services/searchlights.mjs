@@ -12,7 +12,7 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {isCount,stepDone,stepUpdate,itemChange} from "./component-hits.mjs";
+import {isCount,stepDone,stepResult,stepUpdate,itemChange} from "./component-hits.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -89,8 +89,9 @@ export async function damageSearchlight(actor,hit,progress=null) {
   if(!light||light.system.kind!==SEARCHLIGHT_KIND)throw new Error("The targeted searchlight is no longer installed.");
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),done=stepDone(actor,progress,"light");
   if(done!==undefined) {
-    if(!isCount(done?.durability))throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
-    return `${actor.name}: ${light.name} damage was already recorded (DP ${done.durability}).`;
+    const kept=stepResult(progress,"light");
+    if(!isCount(kept?.durability))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    return `${actor.name}: ${light.name} damage was already recorded (DP ${kept.durability}).`;
   }
   const result=searchlightDamage({durability:light.system.durability.value,amount});
   await stepUpdate(actor,progress,"light",result.absorbed?{items:[itemChange(light.id,{"system.durability.value":result.value})]}:{},`${actor.name}: ${light.name} damage`,{durability:result.value});

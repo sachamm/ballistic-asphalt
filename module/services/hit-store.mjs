@@ -72,7 +72,7 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   if(!entry)throw missing();
   const found=entry.getFlag(ID,"hits")[key];
   if(found!==undefined) {
-    if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value))throw malformed();
+    if(!plain(found)||!isText(found.hitId)||!found.hitId||found.actor!==actorUuid||!plain(found.steps)||!Object.values(found.steps).every(value=>isText(value)&&value)||(found.results!==undefined&&!plain(found.results)))throw malformed();
     // A token it was made with that is missing would hide a saved marker, so
     // the record is malformed (a crew member's injury may be added later).
     if(steps.some(step=>!step.startsWith("injury-")&&!found.steps[step]))throw malformed();
@@ -82,9 +82,13 @@ export const hitRecord=(key,actorUuid,steps=[])=>serial(async()=>{
   await write(entry,{[key]:record});
   return record;
 });
-// Gives a step the record did not foresee its token, saved before the step writes.
-export async function addStepToken(progress,step) {
-  progress.record={...progress.record,steps:{...progress.record.steps,[step]:token()}};
+// Gives a step the record did not foresee its token and, with result, keeps
+// what the step worked out (its rolls, events or shares) in the record: saved
+// before the step writes, so a retry never reads them from a marker an owner
+// can edit.
+export async function addStepToken(progress,step,result) {
+  const record=progress.record,results=plain(record.results)?record.results:{};
+  progress.record={...record,steps:record.steps[step]?record.steps:{...record.steps,[step]:token()},...(result!==undefined?{results:{...results,[step]:structuredClone(result)}}:{})};
   await saveHitRecord(progress.key,progress.record);
 }
 // Saves the queue head's record whole (an armor hit's inputs and rolls).

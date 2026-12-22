@@ -1977,18 +1977,22 @@ Steps: each effect is one update of one document, writing absolute values from
 the record and, in the same update, the step's marker
 (`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
 store, so a marker an owner can see reveals neither the hit id nor any other
-step's token. A vehicle hit's armor faces,
+step's token. A marker is only a completion token: an owner can edit it, so
+it carries no data. What a step works out that a retry needs (a tire step's
+interception and tire-loss events, a sidecar's passenger share, a trike's
+location roll, a light's DP, an injury's protection and dice) is kept in the
+GM-only record before the step writes. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and
 each tire-loss hazard are one update each. A light hit saves the light's DP
 through its vehicle's update. A tire hit saves the wheelguard's interception,
-the tire, HC and handling in one update whose marker keeps the interception
-and tire-loss events for the steps after it (a replay refreshes handling
-equipment too). A sidecar hit saves the sidecar's armor, fire and items in one
-update whose marker keeps the passenger's share; that injury and the damage
-hazard are steps of their own. A trike hit on its exposed-wheel side keeps its
-location roll in a marker, so a retry goes the same way. A cycle hit is not
+the tire, HC and handling in one update; its interception and tire-loss
+events drive the steps after it (a replay refreshes handling equipment too).
+A sidecar hit saves the sidecar's armor, fire and items in one update; the
+passenger's injury and the damage hazard are steps of their own. A trike hit
+on its exposed-wheel side keeps its location roll, so a retry goes the same
+way. A cycle hit is not
 yet split into steps: a queued one marks its start, and a retry after that
 stops for the GM. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose
@@ -1998,7 +2002,10 @@ when a later step writes. A crew member who no
 longer exists, or whose protection (worn kit, vest, armor and fire suit,
 health, body armor) changed since the hit struck, stops the hit for the GM to apply the
 injury by hand and discard it, so an injury is never worked out against other
-protection or with dice the hit did not roll. Likewise an armor step not yet
+protection or with dice the hit did not roll. A pedestrian target and a
+sidecar passenger get the same safeguard: their protection (with an active
+tripod gunshield) and interception dice are recorded before the injury, a
+retry uses those dice, and a protection change stops the hit. Likewise an armor step not yet
 applied first compares the struck and opposite faces, and each item it
 damages (DP and rockets), with the values the hit found; if any changed or
 the item is gone, it stops with nothing applied rather than writing its

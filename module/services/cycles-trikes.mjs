@@ -9,14 +9,14 @@ import {
 import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {stepDone,stepUpdate,itemChange,plain,isCount,isText} from "./component-hits.mjs";
+import {stepDone,stepResult,stepUpdate,itemChange,plain,isCount,isText} from "./component-hits.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
 // progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
 // A queued sidecar hit runs as steps: the sidecar's armor, fire and items in
-// one update (sidecar), whose marker keeps the report and the passenger's
-// share; the passenger's injury (injury-<id>); and the damage hazard. A retry
+// one update (sidecar), with the report and the passenger's share kept in the
+// GM-only record; the passenger's injury (injury-<id>); and the damage hazard. A retry
 // skips each step whose marker saved.
 const isSidecarDone=value=>plain(value)&&isCount(value.absorbed)&&isCount(value.penetrated)&&Array.isArray(value.reports)&&value.reports.every(isText)&&(value.injury===null||(plain(value.injury)&&isText(value.injury.id)&&isCount(value.injury.amount)));
 export async function damageSidecar(actor, hit, state, {randomIndex, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, suppressHazard = false, suppressFire = false, progress = null}) {
@@ -25,8 +25,8 @@ export async function damageSidecar(actor, hit, state, {randomIndex, occupants, 
   const amount = finite(hit.amount, "Sidecar damage", {min: 0, integer: true});
   if (amount === 0) return `${actor.name} sidecar: 0 damage.`;
   const side = hit.side ?? "front";
-  const done = stepDone(actor, progress, "sidecar");
-  if (done !== undefined && !isSidecarDone(done)) throw new Error(`The progress marker on ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  const done = stepDone(actor, progress, "sidecar") !== undefined ? stepResult(progress, "sidecar") ?? null : undefined;
+  if (done !== undefined && !isSidecarDone(done)) throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   const outcome = done ?? await sidecarDamageStep(actor, hit, state, {randomIndex, occupants, amount, side, suppressFire, progress});
   const reports = [...outcome.reports];
   if (outcome.injury) {
