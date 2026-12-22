@@ -18,6 +18,8 @@ export function pendingHitKey(state) {
   return `${state.id}:${count}`;
 }
 
+// What every stop of a queued hit tells the GM to do: reconcile all of the hit's remaining effects, not only the step that stopped.
+export const RECONCILE="The hit stays pending for GM review: apply by hand every effect of it not yet applied (each remaining crew injury, airfoil damage, the damage hazard, any tire or light effect), then discard the hit.";
 // progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit (a collision, a GM command) that writes without markers.
 const tokenOf=(progress,step)=>progress?.record?.steps?.[step];
 // Whether a step's marker is on this document (true), else undefined; owners can edit markers, so a retry reads data only from the GM-only record (stepResult).
@@ -26,8 +28,6 @@ export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,st
 export const stepResult=(progress,step)=>{const results=progress?.record?.results;return plain(results)?results[step]:undefined;};
 // Keeps a result in the record without a document write (a location roll).
 export const keepResult=(progress,step,result)=>keepRecordResult(progress,step,result);
-// What every stop of a queued hit tells the GM to do: reconcile all of the hit's remaining effects, not only the step that stopped.
-export const RECONCILE="The hit stays pending for GM review: apply by hand every effect of it not yet applied (each remaining crew injury, airfoil damage, the damage hazard, any tire or light effect), then discard the hit.";
 // A step's dice, rolled once: a keyed step's first attempt keeps them in the GM-only record before it writes (save(); [] when none), and every later attempt replays them in order, so a retry uses the same dice; asking for other or more or fewer dice (the target changed) stops for GM review. roll: formula => {total, dice}.
 // A kept roll matches its formula (n dice of f faces, no modifier): each die within its faces, the total their sum.
 const isRoll=value=>{
