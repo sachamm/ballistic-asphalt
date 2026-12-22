@@ -95,6 +95,9 @@ export function roadDrawing(data) {
   scene.drawings.push(drawing);return drawing;
 }
 
+const lookupHooks=new Map();
+// Runs `hook` (awaited) once, the next time the command path looks up `uuid`.
+export function beforeLookup(uuid,hook){lookupHooks.set(uuid,hook);}
 export function resetGameplay(){
   documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
@@ -108,7 +111,9 @@ export function resetGameplay(){
     for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);
   };
   globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
-  globalThis.fromUuid=async uuid=>documents.get(uuid);
+  lookupHooks.clear();
+  // A test can run one async step before a document is next looked up (beforeLookup).
+  globalThis.fromUuid=async uuid=>{const hook=lookupHooks.get(uuid);if(hook){lookupHooks.delete(uuid);await hook();}return documents.get(uuid);};
   hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
   globalThis.ui={notifications:{error:()=>{}}};
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(3,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};

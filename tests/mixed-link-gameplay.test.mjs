@@ -4,7 +4,8 @@
 // weapons and starts its deployment mechanisms (p. 58) in that action.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup} from "./support/gameplay-fixture.mjs";
+import {startLinkedMechanisms} from "../module/services/linked-deployments.mjs";
 beforeEach(resetGameplay);
 
 async function setup({guns=1,turret=false,guardsRaised=true}={}){
@@ -135,14 +136,26 @@ test("when only some mechanisms save, they keep moving, the action is used and n
  assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
 });
 
-test("a link changed while the volley was being checked writes nothing",async()=>{
+test("a link changed while the action was prepared writes nothing",async()=>{
  const f=await setup({guns:2}),before=()=>JSON.stringify({items:f.a.items.filter(i=>i.id!==f.link.id).map(i=>i.toObject()),person:f.p.toObject()}),start=before();
  f.link.system.linkMembers=[f.weapon.id,f.actuator.id];
- // The early preparation is discarded; the change lands during the final one's awaits.
- const original=globalThis.fromUuid;let changed=false,inPreparation=0;
- globalThis.fromUuid=async(...args)=>{if(!changed&&new Error().stack.includes("prepareAttackVolley")&&++inPreparation===5){changed=true;f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];}return original(...args);};
- try{await assert.rejects(fire(f),/changed while the action was prepared/);}finally{globalThis.fromUuid=original;}
- assert.equal(changed,true);assert.equal(before(),start);
+ // Preparation looks the firing counter up; the link gains a weapon meanwhile.
+ beforeLookup(f.payload.tokenUuid,async()=>{f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ assert.equal(before(),start);
+});
+
+test("a linked weapon changed while the action was prepared writes nothing",async()=>{
+ const f=await setup(),start=state(f);
+ beforeLookup(f.payload.tokenUuid,async()=>{f.weapon.system.damage="2d6";});
+ await assert.rejects(fire(f),/changed while the action was prepared/);
+ f.weapon.system.damage="1d6";assert.equal(state(f),start);
+});
+
+test("a saved operation read back with its keys in another order counts as started",async()=>{
+ const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};
+ try{await startLinkedMechanisms(f.a,plan);}finally{f.a.updateEmbeddedDocuments=original;}
 });
 
 test("a volley that fails on a later weapon keeps the earlier shot's result in its message",async()=>{

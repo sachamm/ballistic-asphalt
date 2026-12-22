@@ -3255,9 +3255,10 @@ mechanisms"), using the crew member's one firing action for the turn:
   completes, so the volley fires with the turret and guards as they stand: a
   weapon in a concealed turret still needs the turret raised before it fires.
 - Every member is checked before anything is written, the weapons first as the
-  sheet explains them. The volley and the mechanisms are planned from one
-  reading of the link, and the link and mechanisms must be unchanged just
-  before the mechanisms start.
+  sheet explains them. The action records everything it decides on when it is
+  first prepared: the link's members, its mechanisms' states and each weapon's
+  aiming and location inputs. Just before the first write, a fresh reading must
+  equal that record by value, or nothing is written.
 - The mechanisms then start in one batch, confirmed by reading it back. If any
   of them doesn't save, nothing is fired, and the message names the ones that
   did start.

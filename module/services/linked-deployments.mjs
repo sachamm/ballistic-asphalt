@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {planLinkedDeployment} from "../rules/linked-deployments.mjs";
+import {planLinkedDeployment,sameValue} from "../rules/linked-deployments.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 
@@ -25,15 +25,14 @@ export async function startLinkedMechanisms(actor,plan) {
  try{await actor.updateEmbeddedDocuments("Item",updates);}catch(error){failure=error;}
  const started=plan.updates.filter(update=>{
   const item=actor.items.get(update._id),path=Object.keys(update).find(key=>key!=="_id"),field=path.slice("system.".length);
-  return item&&JSON.stringify(item.system[field])===JSON.stringify(update[path]);
+  return item&&sameValue(item.system[field],update[path]);
  }).map(update=>update._id);
  if(failure||started.length!==plan.updates.length){
   const error=failure instanceof Error?failure:new Error("Linked deployment was not confirmed saved. Review pending mechanisms before trying again.");
   error.started=started;throw error;
  }
 }
-// What a mixed link's firing action relies on: its graph and mechanism states.
-export const deploymentSignature=plan=>JSON.stringify({design:plan.design,dependencies:plan.dependencies});
+
 // Records the crew member's firing action for this turn; throws unless it reads back.
 export async function recordCrewAction(person,state) {
  const stamp=fireTurnKey(state);await person.update({"system.lastFired":stamp});

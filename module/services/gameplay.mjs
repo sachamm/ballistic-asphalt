@@ -27,11 +27,11 @@ import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
-import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
+import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,weaponType,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,configureWheelguard,operationalItems} from "./equipment.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
-import {prepareLinkedDeployment,startLinkedDeployment,startLinkedMechanisms,recordCrewAction,deploymentSignature} from "./linked-deployments.mjs";
-import {MIXED_DIRECTION_MESSAGE} from "../rules/linked-deployments.mjs";
+import {prepareLinkedDeployment,startLinkedDeployment,startLinkedMechanisms,recordCrewAction} from "./linked-deployments.mjs";
+import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
 import {accessoryPlan,weaponPlan} from "../rules/purchases.mjs";
@@ -1595,7 +1595,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   const initialMove=action==="move"?await prepareVehicleMove(actor,payload,user,state):null;
   // Discard the early volley plan; its links, crew, aiming and fixed-line
   // solutions are all rebuilt after the asynchronous handling refresh below.
-  if(action==="attack")await prepareAttackVolley(actor,payload,state,user);
+  // A mixed link's snapshot from this first reading is compared again before its first write.
+  const earlyVolley=action==="attack"?await prepareAttackVolley(actor,payload,state,user):null;
   // Existing speed admission is synchronous/read-only. Reject before derived
   // handling writes, then discard and rebuild after their asynchronous refresh.
   if(action==="speed")prepareSpeedChange(actor,payload,state);
@@ -1685,7 +1686,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="crash") return resolveCrash(actor,payload,state,user);
   if(action==="attack") {
-    const {linked,unaimedIds,gunner,computer,automaticPlans,deployment}=await prepareAttackVolley(actor,payload,state,user);
+    const {linked,unaimedIds,gunner,computer,automaticPlans,deployment,snapshot}=await prepareAttackVolley(actor,payload,state,user);
     readmit();
     // Later members legitimately change pending damage. Recheck at the actual
     // first effect only, including awaits inside aimed/dropped firing paths.
@@ -1701,9 +1702,11 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // don't save, nothing has been fired. They keep their position until the
     // operation completes, so they don't change the volley. The first weapon
     // effect still runs its own admission and target checks.
-    // The link and its mechanisms must still be as the volley was planned on.
+    // Everything the action decided on must read as it did when it was first
+    // prepared: the link, its mechanisms and each weapon's aiming inputs.
     readmit();
-    if(deploymentSignature(prepareLinkedDeployment(actor,{itemId:payload.itemId,raised:payload.raised},state,gunner,{withWeapons:true}))!==deploymentSignature(deployment))throw new Error("This link or its mechanisms changed while the action was prepared; refresh and try again.");
+    let now;try{now=mixedLinkSnapshot(actor,payload,state,gunner);}catch{now=null;}
+    if(!sameValue(snapshot,earlyVolley?.snapshot)||!sameValue(now,snapshot))throw new Error("This link, its mechanisms or its weapons changed while the action was prepared; refresh and try again.");
     const direction=payload.raised?"raising":"lowering",moving=`${deployment.updates.length} linked mechanism${deployment.updates.length===1?"":"s"} started ${direction}`;
     // Once any mechanism moves, the crew member's firing action is used.
     const crew=async()=>{try{await recordCrewAction(gunner,state);return "";}catch(error){return `; the crew member's firing action was not recorded (${error.message.replace(/\.$/,"")}), so the GM must check that it isn't used again this turn`;}};
@@ -1739,8 +1742,8 @@ async function prepareAttackVolley(actor,payload,state,user) {
   // A mixed link's mechanisms are planned from the same reading of the link as
   // its volley, with no await between; a refusal waits until the weapons are
   // checked, the order the sheet explains them in.
-  let deployment=null,deploymentRefusal=null;
-  if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
+  let deployment=null,deploymentRefusal=null,snapshot=null;
+  if(mixed)try{const gunner=crewActor(actor,payload.person,"driver");deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,gunner,{withWeapons:true});snapshot=mixedLinkSnapshot(actor,payload,state,gunner,deployment);}catch(error){deploymentRefusal=error;}
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
   const gunner=crewActor(actor,payload.person,"driver");
   let frontLinked=false;
@@ -1766,7 +1769,20 @@ async function prepareAttackVolley(actor,payload,state,user) {
   }
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
-  return {linked,unaimedIds,gunner,computer,automaticPlans,deployment};
+  return {linked,unaimedIds,gunner,computer,automaticPlans,deployment,snapshot};
+}
+
+// Every input a mixed link's firing action decides on, as plain data: the
+// link graph and mechanism states its deployment plan used, and the volley's
+// weapons with their aiming and location inputs.
+function mixedLinkSnapshot(actor,payload,state,gunner,plan=prepareLinkedDeployment(actor,{itemId:payload.itemId,raised:payload.raised},state,gunner,{withWeapons:true})) {
+  const group=linkedWeapons(actor.items.contents,payload.itemId,{trike:vehicleFamily(actor.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId||undefined,withMechanisms:true});
+  const id=weapon=>weapon.id??weapon._id;
+  return structuredClone({
+    deployment:{design:plan.design,dependencies:plan.dependencies,updates:plan.updates},
+    volley:{aimedWeaponId:group.aimedWeaponId,trikeFront:group.trikeFront,aimed:group.aimed.map(id),unaimed:group.unaimed.map(id),
+      weapons:group.weapons.map(weapon=>({id:id(weapon),kind:weapon.system.kind,mount:weapon.system.mount,location:weapon.system.location,type:weaponType(weapon.system),onSidecar:Boolean(weapon.system.onSidecar)}))}
+  });
 }
 
 async function createPractice(user) {
