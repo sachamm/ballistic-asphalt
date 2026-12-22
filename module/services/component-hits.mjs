@@ -183,9 +183,10 @@ export async function holdLegacyHit(state,actor,key,hit) {
   if(!legacyHeld(state,key,hit,actor))return;
   const id=`legacy:${key}`,open=(state.reconcile??[]).some(note=>note?.id===id);
   if(state.legacyHold===key&&!open&&holdAcknowledged(state,id))return;
-  const text=`${actor.name}: hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
+  // Generic: the encounter every client reads names no target.
+  const text=`Pending hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`;
   if(!open){state.legacyHold=key;noteForGM(state,id,text,key);await saveEncounter(state);}
-  throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
+  throw Object.assign(new Error(`${actor.name}: ${text.replace(/^Pending hit/,"hit")}. Nothing was applied.`),{held:true});
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
 export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);

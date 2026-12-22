@@ -288,6 +288,15 @@ test("stored rolls missing a struck crew member's interception dice stop the hit
 
 // An encounter from before hit records (no hitRecords mark): its queue head
 // may be partly applied, and flags are never trusted.
+test("an upgrade hold's shared note names no target, and a settled hit's stop reason leaves the store",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await assert.rejects(command("next"),/queued before an upgrade/);
+  assert.ok(!JSON.stringify(saved.reconcile).includes("Target car"),"the shared note names no target");
+  await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${saved.id}:0`}},gm);
+  store().flags[FLAG].stops={[`${saved.id}:0`]:"Target car: a reason"};
+  await command("next");assert.deepEqual(store().flags[FLAG].stops,{});
+});
+
 test("a hit queued before the upgrade waits for the GM, ignores flags, and applies in full once acknowledged",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));queue(frontHit(b,3));delete saved.hitRecords;
   const front=b.system.armor.front.value;
