@@ -129,6 +129,17 @@ export function itemChange(id,paths) {
   return change;
 }
 
+// For an encounter from before hit records (no hitRecords mark), counts the
+// hits up to the queue head (legacyHitsBefore). True when newly set, for the
+// caller to save in one write before any hit.
+export function legacyHitCutoff(state) {
+  // A malformed counter saves no cutoff; it is taken once the counter is repaired.
+  if(state.hitRecords===true||state.legacyHitsBefore!==undefined||(state.resolvedHits!==undefined&&!isCount(state.resolvedHits)))return false;
+  // The earlier version stopped at the first failing hit, so only the queue
+  // head can have been interrupted.
+  state.legacyHitsBefore=(state.resolvedHits===undefined?0:state.resolvedHits)+(state.pending?.length?1:0);
+  return true;
+}
 // For an encounter from before light and tire steps (no stepHits mark),
 // records the queue head then (null for none): the only hit an earlier
 // version could have left part-applied. True when newly set, to be saved.
@@ -138,6 +149,23 @@ export function legacyStepCutoff(state) {
   let key;try{key=pendingHitKey(state);}catch{return false;}
   state.legacyStepHead=key;return true;
 }
+function legacyHit(state,key) {
+  if(state.hitRecords===true||state.legacyHitsBefore===undefined)return false;
+  // A saved cutoff that cannot be read fails closed: the head stops as malformed.
+  if(!isCount(state.legacyHitsBefore))throw new Error("The encounter's pending-hit progress record is malformed; no damage was applied. The hit stays pending for GM review.");
+  if(!isText(key)||!key.startsWith(`${state.id}:`))return false;
+  const count=Number(key.slice(state.id.length+1));
+  return isCount(count)&&String(count)===key.slice(state.id.length+1)&&count<state.legacyHitsBefore;
+}
+// Whether the queue head may be partly applied by an earlier version: one
+// whose records were moved out of the encounter (legacyHold); a light or tire
+// hit whose old flag marker (componentHit, kept by every earlier version,
+// with or without hitRecords) names it, in an encounter started before light
+// and tire steps (no stepHits mark), so a marker an owner adds later holds
+// nothing; a light hit on a light already destroyed in such an encounter
+// (an earlier version wrote neither DP nor marker when it absorbed nothing,
+// so whether its hazard applied cannot be told); or, from before hit records, an armor or turret hit (which kept no
+// record). A gone target is held either way.
 // Whether a light or tire hit is the head an encounter from before light and
 // tire steps had at the upgrade (legacyStepHead), the only one an earlier
 // version could have left part-applied.
@@ -152,10 +180,12 @@ function legacyStepHit(state,key,hit) {
 // destroys is never taken for one the earlier version did.
 const stepDecision=(state,key)=>plain(state.legacyStepDecision)&&state.legacyStepDecision.key===key&&typeof state.legacyStepDecision.held==="boolean"?state.legacyStepDecision.held:undefined;
 const earlierStepApplied=(key,hit,actor)=>[actor,...(actor.items??[])].some(document=>document?.flags?.[ID]?.componentHit?.key===key)||(Boolean(hit?.searchlight)&&actor.items?.get?.(hit.searchlight)?.system?.durability?.value===0);
-// Whether that head is held for the GM: an old flag marker (componentHit)
-// names it, or it hit a light already destroyed.
 export function legacyHeld(state,key,hit,actor) {
-  return legacyStepHit(state,key,hit)&&(stepDecision(state,key)??(actor?earlierStepApplied(key,hit,actor):false));
+  if(state.legacyHold===key)return true;
+  const component=hit?.tire!==undefined||Boolean(hit?.searchlight);
+  if(legacyStepHit(state,key,hit)&&(stepDecision(state,key)??(actor?earlierStepApplied(key,hit,actor):false)))return true;
+  if(!legacyHit(state,key))return false;
+  return !component||!actor;
 }
 // Such a hit waits on a stored GM note; once the GM has undone any part
 // already applied and acknowledged it, the hit applies in full (or the GM

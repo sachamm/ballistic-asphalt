@@ -39,7 +39,7 @@ import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
-import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
+import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1315,11 +1315,27 @@ async function offroadWear(actor,state) {
   return results.length?`${actor.name}, off-road wear: ${results.join("; ")}.`:"";
 }
 
-// steps: record the queue head of an encounter from before light and
+// Before any hit, on the active GM: an encounter from before hit records gets
+// its legacy cutoff (legacyHitCutoff), and one saved by the earlier record
+// version loses its hit records, which every client could read (hitProgress).
+// A queue head they name may be partly applied, so it is held for the GM like
+// a legacy hit (legacyHold).
+function migrateHitProgress(state) {
+  if(state.hitProgress===undefined)return false;
+  // Kept until the queue head can be named, so a hit they record is held.
+  let key=null;
+  if(state.pending?.length){try{key=pendingHitKey(state);}catch{return false;}}
+  // An acknowledgment from before the records were dropped releases nothing.
+  if(key&&(!plain(state.hitProgress)||Object.keys(state.hitProgress).some(id=>id.split("|")[1]===key))){state.legacyHold=key;if(Array.isArray(state.holdAcks))state.holdAcks=state.holdAcks.filter(id=>id!==`legacy:${key}`);}
+  delete state.hitProgress;
+  return true;
+}
+// An ended encounter loses its records too; only an active one takes a cutoff.
+// steps: also record the queue head of an encounter from before light and
 // tire steps, on load and before a head can settle (an advance or discard),
 // so it is the head the upgrade found.
 async function migrateHitState(state,steps=false) {
-  const probe=structuredClone(state),migrate=draft=>Boolean(draft.active&&steps&&legacyStepCutoff(draft));
+  const probe=structuredClone(state),migrate=draft=>(draft.active?legacyHitCutoff(draft)|(steps&&legacyStepCutoff(draft)):false)|migrateHitProgress(draft);
   if(!migrate(probe))return;
   await mutateEncounter(draft=>{if(draft.id===state.id&&draft.active===state.active)migrate(draft);});
 }
@@ -1338,7 +1354,6 @@ async function discardPendingHit(user,payload={}) {
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift();
   if(state.hitStarted===payload.key)state.hitStarted=null;
-  if(state.hitRecords!==true)settleUpgrade(state);
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitNotes(state,payload.key);
   // A store that is gone or no longer GM-only is replaced by the next hit's.
@@ -1349,8 +1364,6 @@ async function discardPendingHit(user,payload={}) {
   await clearHitRecords().catch(()=>{});
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
-// The upgrade head has left the queue: every later hit is recorded.
-function settleUpgrade(state){state.hitRecords=true;delete state.upgradeRelease;}
 // The GM confirms a note was reconciled: removes it (by id), or every note
 // but the holds when no id is given. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
@@ -1362,9 +1375,6 @@ async function acknowledgeReconciliation(user,payload={}) {
   // A hold is released by this recorded acknowledgment, never by a missing note.
   const held=notes.filter(note=>!state.reconcile.includes(note)&&/^legacy:/.test(note?.id??"")).map(note=>note.id);
   if(held.length)state.holdAcks=[...new Set([...(Array.isArray(state.holdAcks)?state.holdAcks:[]),...held])];
-  // Acknowledging the upgrade head's own stop note releases its hold.
-  let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
-  if(state.active&&state.hitRecords!==true&&head&&payload.id===`stop:${head}`)state.upgradeRelease=head;
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1408,12 +1418,6 @@ async function advancePhase(user,payload) {
   const contactTokens=await resolveContactTokens(state.collisionContacts);
   await assertMovementComplete(state);
   const generated=JSON.stringify(state);
-  // An encounter from before hit records (no hitRecords mark) may have left
-  // its queue head part-applied, with no record to tell: that head is held
-  // for the GM (upgradeHead). With no head, nothing can be, and hits queued
-  // from here on are recorded (the mark saves with the phase end).
-  const upgradeHead=state.hitRecords===true||!state.pending.length?null:pendingHitKey(state);
-  if(state.hitRecords!==true&&!upgradeHead)state.hitRecords=true;
   const summaries=await automaticFire(state);
   summaries.push(...await resolveGrenades(state,{tokenPose,roll},{endPhase:true}));
   // What those resolved (a grenade's landing and detonation, the hits they
@@ -1438,13 +1442,10 @@ async function advancePhase(user,payload) {
       const now=encounter();
       if(!primaryGM()||!now.active||now.id!==state.id||pendingHitKey(now)!==key)throw new Error("The encounter changed while this phase end was resolved; refresh before advancing.");
       target=await fromUuid(hit.actorUuid);
-      // The upgrade head waits until the GM acknowledges its own stop note
-      // (having undone any part already applied); it then applies in full.
-      if(key===upgradeHead&&state.upgradeRelease!==key)throw new Error(`hit ${key} was queued before an upgrade and may be partly applied; undo any part already applied, then acknowledge its note to apply it in full, or discard it.`);
       // A gone target with a record, a hold or a started mark waits for the GM.
       if(!target&&(state.hitStarted===key||legacyHeld(state,key,hit,null)||hasHitRecord(key)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
-      if(key!==upgradeHead)await holdLegacyHit(state,target,key,hit);
+      await holdLegacyHit(state,target,key,hit);
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
       // The non-secret started mark (the key alone), saved once the record
       // exists and before any effect: a record lost after it stops the hit.
@@ -1471,7 +1472,6 @@ async function advancePhase(user,payload) {
     // cleared after the queue (or replaced by the next hit's).
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
     if(state.hitStarted===key)state.hitStarted=null;
-    if(key===upgradeHead)settleUpgrade(state);
     settleHitNotes(state,key);
     try{await saveEncounter(state);}
     catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}

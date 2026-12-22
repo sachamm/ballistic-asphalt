@@ -255,17 +255,19 @@ test("a gone target with a stored record waits for the GM to discard it",async()
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });
 
-test("a malformed hit count or store record stops before any effect",async()=>{
+test("a malformed hit count, store record or legacy cutoff stops before any effect",async()=>{
   const {b}=await setup({turret:true});queue(turretHit(b));
   setSaved({...saved,resolvedHits:null});
   await assert.rejects(command("next"),/pending-hit progress record is malformed; no damage was applied/);
   assert.equal(b.system.armor.top.value,20);
-  // A record without its hitId.
+  // A record without its hitId, then a cutoff that cannot be read.
   resetGameplay();const run=await setup({turret:true});queue(turretHit(run.b));
   await command("next");queue(turretHit(run.b));
   store().flags[FLAG].hits={[`${saved.id}:1`]:{actor:run.b.uuid}};
   await assert.rejects(command("next"),/hit store's record for this hit is malformed; nothing was applied/);
   assert.equal(run.b.system.armor.top.value,17);
+  store().flags[FLAG].hits={};delete saved.hitRecords;saved.legacyHitsBefore=null;
+  await assert.rejects(command("next"),/pending-hit progress record is malformed/);assert.equal(run.b.system.armor.top.value,17);
 });
 
 test("a stored armor record its plan cannot be worked out from is malformed",async()=>{
@@ -392,21 +394,52 @@ test("a rocket pod's DP and rockets are one write, and rockets reloaded since th
 
 // An encounter from before hit records (no hitRecords mark): its queue head
 // may be partly applied, and flags are never trusted.
-test("a settled hit's stop reason leaves the store",async()=>{
-  const {b}=await setup({turret:true});queue(turretHit(b));
-  await command("next");queue(turretHit(b));
-  store().flags[FLAG].stops={[`${saved.id}:1`]:"Target car: a reason"};
+test("an upgrade hold's shared note names no target, and a settled hit's stop reason leaves the store",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  await assert.rejects(command("next"),/queued before an upgrade/);
+  assert.ok(!JSON.stringify(saved.reconcile).includes("Target car"),"the shared note names no target");
+  await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${saved.id}:0`}},gm);
+  store().flags[FLAG].stops={[`${saved.id}:0`]:"Target car: a reason"};
   await command("next");assert.deepEqual(store().flags[FLAG].stops,{});
+});
+
+test("a hit queued before the upgrade waits for the GM, ignores flags, and applies in full once acknowledged",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));queue(frontHit(b,3));delete saved.hitRecords;
+  const front=b.system.armor.front.value;
+  b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,side:"top",amount:3}}};
+  await migrateLegacyHitCutoff();assert.equal(saved.legacyHitsBefore,1,"only the queue head can have been interrupted");
+  const held=/Target car: hit \S+ was queued before an upgrade and may be partly applied; undo any part already applied/;
+  await assert.rejects(command("next"),held);await assert.rejects(command("next"),held);
+  assert.equal(b.system.armor.top.value,20);assert.equal(saved.pending.length,2);assert.equal(saved.reconcile.length,1);
+  await execute({action:"acknowledgeReconciliation"},gm);
+  await assert.rejects(command("next"),held,"a bulk acknowledgment leaves the hold");
+  await execute({action:"acknowledgeReconciliation",payload:{id:saved.reconcile[0].id}},gm);
+  await command("next");
+  assert.equal(b.system.armor.top.value,17);assert.equal(b.system.armor.front.value,front-3,"the next hit is not held");assert.equal(saved.pending.length,0);
 });
 
 test("a light or tire hit queued before the upgrade is held only when its old marker names it",async()=>{
   for(const marked of [false,true]) {
-    resetGameplay();const {b}=await setup();queue(tireHit(b));delete saved.stepHits;
+    resetGameplay();const {b}=await setup();queue(tireHit(b));delete saved.hitRecords;delete saved.stepHits;
     if(marked)b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`}}};
     await migrateLegacyHitCutoff();
     if(marked){await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.tires[0].value,9);}
     else{await command("next");assert.equal(b.system.tires[0].value,6);assert.deepEqual(saved.reconcile??[],[]);}
   }
+});
+
+test("records the earlier version kept in the encounter are dropped, and the head they name is held for the GM",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  setSaved({...saved,hitProgress:{[`${b.uuid}|${key}|armor`]:{actor:b.uuid,key,part:"armor",status:"planned",marker:{key}}}});
+  await migrateLegacyHitCutoff();
+  assert.equal(saved.hitProgress,undefined,"no hit record stays in the encounter setting players' UI reads");assert.equal(saved.legacyHold,key);
+  await assert.rejects(command("next"),/hit \S+ was queued before an upgrade and may be partly applied/);assert.equal(b.system.armor.top.value,20);
+  await execute({action:"acknowledgeReconciliation",payload:{id:`legacy:${key}`}},gm);
+  await command("next");assert.equal(b.system.armor.top.value,17);
+  // Records naming no queued hit are only dropped.
+  resetGameplay();const run=await setup({turret:true});queue(turretHit(run.b));
+  setSaved({...saved,hitProgress:{[`${run.b.uuid}|other:3|armor`]:{}}});
+  await command("next");assert.equal(saved.hitProgress,undefined);assert.equal(run.b.system.armor.top.value,17);
 });
 
 test("the GM alone discards a stopped queue head; any part already applied stays",async()=>{
@@ -443,6 +476,14 @@ test("an unkeyed damage write that is cancelled is reported, not taken as applie
   assert.equal(b.system.armor.front.value,20);assert.deepEqual(markers(b),{});
 });
 
+test("an ended encounter that still holds the earlier version's records loses them on load",async()=>{
+  const {b}=await setup();const key=`${saved.id}:0`;
+  setSaved({...saved,active:false,pending:[],hitProgress:{[`${b.uuid}|${key}|armor`]:{actor:b.uuid,key,part:"armor"}}});
+  await migrateLegacyHitCutoff();
+  assert.equal(saved.hitProgress,undefined,"no hit record stays in the encounter setting players' UI reads");
+  assert.equal(saved.legacyHold,undefined);assert.equal(saved.legacyHitsBefore,undefined,"an ended encounter takes no cutoff");
+});
+
 test("a light or tire hit whose earlier flag marker names it is held, even in an encounter with hit records",async()=>{
   const {b}=await setup();queue(tireHit(b));assert.equal(saved.hitRecords,true);
   // An encounter started before light and tire steps (no stepHits mark).
@@ -473,6 +514,15 @@ test("clearing the store keeps the record of the hit now at the queue head",asyn
   assert.deepEqual(records(),record,"a later cleanup never erases the head's record");
 });
 
+test("old records stay while the queue head cannot be named, and are moved once the count is repaired",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  setSaved({...saved,resolvedHits:null,hitProgress:{[`${b.uuid}|${key}|armor`]:{}}});
+  await migrateLegacyHitCutoff();assert.ok(saved.hitProgress,"kept until the head is known");
+  setSaved({...saved,resolvedHits:0});
+  await assert.rejects(command("next"),/queued before an upgrade/);
+  assert.equal(saved.hitProgress,undefined);assert.equal(b.system.armor.top.value,20);
+});
+
 test("an old flag marker an owner adds in an encounter started with light and tire steps holds nothing",async()=>{
   const {b}=await setup();queue(tireHit(b));assert.equal(saved.stepHits,true);
   b.flags={[FLAG]:{componentHit:{key:`${saved.id}:0`,tire:0}}};
@@ -490,6 +540,14 @@ test("a step marker shown on a sheet reveals no other step's token: markers forg
   const handling=b.system.handling;
   await command("next");
   assert.equal(b.system.handling,handling-2,"the D2 hazard still applies");assert.equal(b.system.armor.front.value,14,"the damage applies once");
+});
+
+test("the upgrade drops an acknowledgment given before it, so the head it holds still waits for the GM",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));const key=`${saved.id}:0`;
+  setSaved({...saved,holdAcks:[`legacy:${key}`],hitProgress:{[`${b.uuid}|${key}|armor`]:{}}});
+  await migrateLegacyHitCutoff();
+  assert.deepEqual(saved.holdAcks,[]);
+  await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.armor.top.value,20);
 });
 
 test("an unkeyed write that would change nothing is skipped, not reported as cancelled",async()=>{
@@ -1080,6 +1138,18 @@ test("a stored record missing a struck crew member's gear facts and dice togethe
   await assert.rejects(command("next"),/progress record for Target car is malformed; nothing was applied/);
   assert.equal(b.system.armor.front.value,20);
 });
+test("an upgrade hold's public command message names no target",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  registerGameplay();const notices=[];ui.notifications.error=text=>notices.push(text);
+  const message={id:"advance",flags:{[FLAG]:{status:"pending",command:{version:1,action:"next",payload:{phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){this.flags[scope][key]=value;},async update(changes){for(const [path,value] of Object.entries(changes))mergePath(this,path,value);return this;}};
+  hooks.createChatMessage(message,{},gm.id);
+  for(let i=0;i<100&&["pending","running"].includes(message.getFlag(FLAG,"status"));i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(message.getFlag(FLAG,"status"),"failed");
+  assert.match(message.content,/queued before an upgrade/);
+  assert.doesNotMatch(message.content,/Target car/,"the target is not named in public");
+  assert.match(notices.join(" "),/Target car/,"the GM's notice names it");
+});
+
 test("a stop whose reason the hit store cannot hold says where the reason is instead",async()=>{
   const {b}=await setup();queue(frontHit(b,3));JournalEntry.create=async()=>undefined;
   const error=await command("next").then(()=>null,caught=>caught);
@@ -1108,45 +1178,4 @@ test("in an upgraded encounter, a light this version destroys before a cancelled
   await command("next");
   assert.equal(saved.pending.length,0,"the retry applies the hazard instead of holding the hit");
   assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")));
-});
-
-// An encounter from before hit records (no hitRecords mark): its queue head
-// may be part-applied with no record to tell, so it waits for the GM.
-const ack=id=>execute({action:"acknowledgeReconciliation",payload:{id}},gm);
-test("a part-applied armor hit queued before the upgrade is held until the GM acknowledges its note, then applies once",async()=>{
-  const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
-  b.system.armor.front.value=17;// the earlier version's armor write saved, then its control check failed
-  await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);
-  assert.equal(b.system.armor.front.value,17,"nothing applied while held");assert.equal(saved.pending.length,1);
-  assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`),"the GM gets the stop note");
-  assert.ok(!JSON.stringify(saved.reconcile).includes("Target car"),"the shared note names no target");
-  // Acknowledging every note at once releases nothing.
-  await ack(undefined);
-  await assert.rejects(command("next"),/queued before an upgrade/);assert.equal(b.system.armor.front.value,17);
-  b.system.armor.front.value=20;// the GM undid the part already applied
-  await ack(`stop:${key}`);assert.equal(saved.upgradeRelease,key,"the acknowledgment is kept");
-  await command("next");
-  assert.equal(b.system.armor.front.value,17,"applied in full, once");assert.equal(saved.pending.length,0);
-  assert.equal(saved.hitRecords,true,"later hits are recorded");assert.equal(saved.upgradeRelease,undefined);
-});
-test("a part-applied turret hit queued before the upgrade is held, whatever its old marker says, and the GM can discard it",async()=>{
-  const {b,weapon}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;const key=`${saved.id}:0`;
-  b.system.armor.top.value=17;b.flags??={};b.flags[FLAG]={...b.flags[FLAG],componentHit:{key,part:"armor"}};
-  await assert.rejects(command("next"),/queued before an upgrade and may be partly applied/);
-  assert.equal(b.system.armor.top.value,17);assert.equal(weapon.system.durability.value,3);
-  await discard(key);
-  assert.equal(saved.pending.length,0);assert.equal(b.system.armor.top.value,17,"what was applied stays");assert.equal(saved.hitRecords,true);
-  queue(turretHit(b));await command("next");
-  assert.equal(b.system.armor.top.value,14,"a hit queued after the discard applies normally");
-});
-test("an acknowledgment given before the advance is honoured, and an upgraded encounter with no queued hit holds nothing",async()=>{
-  const {b}=await setup();queue(frontHit(b,3));delete saved.hitRecords;const key=`${saved.id}:0`;
-  await assert.rejects(command("next"),/queued before an upgrade/);await ack(`stop:${key}`);
-  resetGameplay();
-  // The same acknowledgment kept in the encounter, read by a fresh session.
-  const run=await setup();queue(frontHit(run.b,3));delete saved.hitRecords;saved.upgradeRelease=`${saved.id}:0`;
-  await command("next");assert.equal(run.b.system.armor.front.value,17);
-  resetGameplay();const empty=await setup();delete saved.hitRecords;
-  await command("next");assert.equal(saved.hitRecords,true,"no head could be part-applied");
-  queue(frontHit(empty.b,3));await command("next");assert.equal(empty.b.system.armor.front.value,17);
 });
