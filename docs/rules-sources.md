@@ -2115,10 +2115,14 @@ write, leaves the injury uncertain. An injury left
 uncertain, or a crew member no longer aboard, keeps the recorded damage and
 interception dice (a queued pedestrian's, the hit's damage, even once the
 pedestrian is removed) in its GM note; a person found gone has only the
-departure note, never a second, interrupted-injury note. A protection change
+departure note, never a second, interrupted-injury note. The departure is also
+recorded with the hit, apart from the note, so this holds after the GM
+acknowledges the note. A protection change
 that stops the hit names every injury not yet done, with its damage and dice,
 and a written hit discarded before some recorded injuries started notes each
-of them, so none is lost.
+of them, so none is lost. If the hit's step history cannot be read, each
+recorded injury is noted as one that may or may not have been applied, with
+its damage and dice, never as one not applied.
 Injuries that the earlier one-step version marked done are not repeated; ones
 it marked started hold the hit for the GM, with every recorded person's damage
 and dice (or the pedestrian's damage) in the hold and in the note a discard

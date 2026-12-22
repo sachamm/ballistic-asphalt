@@ -118,10 +118,15 @@ const HIT_KINDS={
   tire:{parts:part=>["target","tire"].includes(part)||/^guard:[A-Za-z0-9]+$/.test(part),damage:"tire"},
   light:{parts:part=>part==="light",damage:"light"}
 };
+// A crew member found no longer aboard when their injury step ran
+// (injureCrew): recorded with the hit, apart from the GM's note, so settling
+// never reads it as an interrupted injury, even once the note is acknowledged.
+const DEPARTURE=/^aboard:[A-Za-z0-9]+$/;
+export const recordDeparture=(state,actor,key,id)=>saveRecord(state,actor,recordId(actor,key,`aboard:${id}`),{actor:actor.uuid,key,part:`aboard:${id}`,status:"written",marker:{key,person:id}},"crew departure");
 const partKind=part=>part==="armor"||part==="light"?part:"tire";
 function hitRecordIds(state,actor,key,kind) {
   const prefix=recordId(actor,key,""),all=records(state,actor),ids=Object.keys(all).filter(id=>id.startsWith(prefix));
-  if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!HIT_KINDS[kind].parts(part);}))throw malformedRecord(actor);
+  if(ids.some(id=>{const part=id.slice(prefix.length);return !["steps","conflict"].includes(part)&&!DEPARTURE.test(part)&&!HIT_KINDS[kind].parts(part);}))throw malformedRecord(actor);
   if(ids.includes(prefix+"steps")&&all[prefix+HIT_KINDS[kind].damage]?.status!=="written")throw malformedRecord(actor);
   return ids;
 }
@@ -377,8 +382,9 @@ export function settleHitProgress(state,actor,key,hit=null) {
   const prefix=`${actor.uuid}|${key}|`;let all;
   try{all=readProgress();}catch{all=null;}
   if(all===undefined||(plain(all)&&!Object.keys(all).some(id=>id.startsWith(prefix))))return;
-  let steps;
-  try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];}
+  // An unreadable step history leaves every injury uncertain, never unstarted.
+  let steps,readable=true;
+  try{steps=stepsOf(state,actor,key);}catch{steps=["start:progress record"];readable=false;}
   // An injury's note keeps its recorded damage and interception dice, the
   // only record the GM has to finish it without rolling again.
   // A crew member's comes from the armor record; a queued pedestrian's is the hit's.
@@ -390,13 +396,14 @@ export function settleHitProgress(state,actor,key,hit=null) {
     const id=step.slice(7),entry=(Array.isArray(crew)?crew.find(member=>member?.id===id):null)??(hit&&id===actorId&&isCount(hit.amount)?{received:hit.amount}:null);
     return entry?` ${injuryDetail(entry)}`:"";
   };
-  // A person found gone already has the departure note (injureCrew): the
-  // injury was never applied, so no interrupted note contradicts it.
-  const departed=step=>step.startsWith("injury:")&&(Array.isArray(state.reconcile)?state.reconcile:[]).some(note=>note?.id===`${prefix}aboard:${step.slice(7)}`);
+  // A person found gone has the departure record and note (injureCrew): the
+  // injury was never applied, so no interrupted note contradicts it, even
+  // after the GM acknowledged the departure note.
+  const departed=step=>step.startsWith("injury:")&&(all?.[`${prefix}aboard:${step.slice(7)}`]?.status==="written"||(Array.isArray(state.reconcile)?state.reconcile:[]).some(note=>note?.id===`${prefix}aboard:${step.slice(7)}`));
   for(const step of steps.filter(step=>step.startsWith("start:")&&!steps.includes(`done:${step.slice(6)}`)).map(step=>step.slice(6)).filter(step=>!departed(step)))noteForGM(state,`${prefix}${step}`,`${actor.name}: ${stepLabel(step)} from hit ${key}${detail(step)} was interrupted and may or may not have applied`);
   // A written hit discarded with recorded injuries never started (its run
   // stopped first) notes each, with its damage and dice, so none is lost.
-  if(all?.[`${prefix}armor`]?.status==="written"&&Array.isArray(crew)&&!steps.includes("start:injuries"))for(const member of crew.filter(plain))if(!steps.includes(`start:injury:${member.id}`))noteForGM(state,`${prefix}injury:${member.id}`,`${actor.name}: ${game.actors?.get?.(member.id)?.name??member.id}'s injury from hit ${key} ${injuryDetail(member)} was not applied; the GM applies or waives it`);
+  if(all?.[`${prefix}armor`]?.status==="written"&&Array.isArray(crew)&&!steps.includes("start:injuries"))for(const member of crew.filter(plain))if(!steps.includes(`start:injury:${member.id}`)&&!departed(`injury:${member.id}`))noteForGM(state,`${prefix}injury:${member.id}`,`${actor.name}: ${game.actors?.get?.(member.id)?.name??member.id}'s injury from hit ${key} ${injuryDetail(member)} ${readable?"was not applied; the GM applies or waives it":"may or may not have been applied (the hit's progress could not be read); the GM checks it, then applies or waives what is missing"}`);
 }
 // After the save that settles a hit, removes every record but the saved
 // encounter's queue head's (a removal that fails is retried before the next hit).

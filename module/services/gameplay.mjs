@@ -40,7 +40,7 @@ import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,isTireEvents,fireSaved,lowers,missingFields,conflictError,recordedMissing} from "./component-hits.mjs";
-import {planHit,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,saveNoteForGM,injuryDetail,recordHitTarget,recordedParts,tireTarget,tireSpec,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,stopText,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,tireIdentity,assertResolver} from "./component-hits.mjs";
+import {planHit,markWritten,runHitStep,stepNote,stepIssued,stepsOf,settleHitProgress,reconciliationNotes,recordMarker,unconfirmedRecord,sameValue,legacyHitCutoff,holdLegacyHit,noteForGM,saveNoteForGM,recordDeparture,injuryDetail,recordHitTarget,recordedParts,tireTarget,tireSpec,holdConflictedHit,holdAcknowledged,legacyHeld,savedTarget,targetText,lossFlags,same,hasRecord,withdrawPlan,unconfirmedChange,stopText,withdrawStart,clearSettledRecords,migrateHitStore,prepareHitStore,markStep,tireIdentity,assertResolver} from "./component-hits.mjs";
 import {readProgress} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
@@ -1233,7 +1233,7 @@ async function injureCrew(actor,hit,state,key,crew,inputs) {
       if(!(now&&occupants(actor,state).some(person=>person.id===id))) {
         const text=`${actor.name}: crew member ${now?.name??id} was no longer aboard when hit ${key??""} would have injured them ${injuryDetail({received,kit,vest})}; the GM applies or waives it`;
         // Saved at once: the step marks go to the GM-only store, not the encounter.
-        if(key)await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);
+        if(key){await recordDeparture(state,actor,key,id);await saveNoteForGM(state,`${actor.uuid}|${key}|aboard:${id}`,text);}
         return text;
       }
       // An injury applies only against the protection the hit was computed with.

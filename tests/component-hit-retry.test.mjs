@@ -2767,7 +2767,17 @@ test("a resumed wheelguard write stops before writing when the GM hands over fir
 // #173 Codex r5010093048: the record check accepts whatever the runner
 // saved. Each hit type is resolved with one save refused, at every save in
 // turn; every retry after it settles the hit or holds it for the GM, never
-// reading the runner's own records as malformed.
+// reading the runner's own records as malformed. Every error is the refused
+// save itself or a recognized GM hold (BOUNDARY_HOLDS), and a hit still queued
+// at the end waits on that hold with its note for the GM.
+const BOUNDARY_HOLDS=[
+  // A change saved without its confirmation (recordedMissing).
+  /already shows this hit's damage, but its write was never confirmed, so it may be this hit's or another write's; nothing more was applied/,
+  // A hold record and note (holdHit).
+  /The hit is held for the GM\./,
+  // An injury the GM finishes by hand.
+  /then discard the hit\.$/
+];
 const BOUNDARY_HITS={
   "three-crew collision":async()=>{
     const [a,m,c]=["Driver","Gunner","Passenger"].map(driver),b=vehicle("Target car",a);
@@ -2815,8 +2825,14 @@ for(const [label,start] of Object.entries(BOUNDARY_HITS))for(let refused=1;refus
   const errors=[];
   try{await command("next");}catch(error){errors.push(error.message);}
   restore();
+  const key=`${saved.id}:${saved.resolvedHits??0}`;
   for(let attempt=0;attempt<4&&saved.pending.length;attempt++){try{await command("next");}catch(error){errors.push(error.message);}}
-  assert.ok(!errors.some(message=>/is malformed/.test(message)),errors.join("\n"));
+  const unrecognized=errors.filter(message=>!/save refused/.test(message)&&!BOUNDARY_HOLDS.some(hold=>hold.test(message)));
+  assert.deepEqual(unrecognized,[],errors.join("\n"));
+  if(saved.pending.length) {
+    assert.ok(BOUNDARY_HOLDS.some(hold=>hold.test(errors.at(-1))),`still queued without a recognized hold: ${errors.at(-1)}`);
+    assert.ok((saved.reconcile??[]).some(note=>note?.hit===key),"the hold leaves its note for the GM");
+  }
 });
 
 // #173 agent-review 7932185629: hazard progress needs a written light record.
@@ -3045,4 +3061,30 @@ test("a done tire-loss hazard is not repeated when the hit's settlement save fai
   const handling=b.system.handling;assert.equal(handling,1);
   assert.match(await command("next"),/tire-loss hazard already applied/);
   assert.equal(b.system.handling,handling,"the hazard is not applied twice");assert.equal(saved.pending.length,0);
+});
+
+// #173 agent-review on fd02cb6.
+test("a discard over an unreadable step history notes a done injury as uncertain, never as not applied",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`;
+  let shift=true;hookSaves((value,write)=>{if(shift&&value?.resolvedHits===1){shift=false;throw new Error("queue save failed");}return write(value);});
+  await assert.rejects(command("next"),/queue save failed/);
+  assert.ok(stepsSaved(b).includes(`done:injury:${p.id}`));const health=p.system.health.value;
+  hp.v[recordId(b,key,"steps")].steps="corrupted";
+  assert.match(await execute({action:"discardPendingHit",payload:{key}},gm),/Discarded hit/);
+  const notes=saved.reconcile.filter(note=>/injur/.test(note.text));
+  assert.ok(!notes.some(note=>/was not applied/.test(note.text)),JSON.stringify(notes));
+  assert.ok(notes.some(note=>/Driver's injury from hit \S+ \(\d+ damage.*may or may not have been applied/.test(note.text)),JSON.stringify(notes));
+  assert.equal(p.system.health.value,health);
+});
+for(const end of ["retry","discard"])test(`a departure the GM acknowledged before the hit's ${end} leaves no interrupted-injury note`,async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));const key=`${saved.id}:0`,health=p.system.health.value,crew=structuredClone(b.system.crew);
+  let armed=true,fail=true;
+  hookSaves(async(value,write)=>{const steps=entries(value).flatMap(entry=>entry.steps??[]);if(fail&&steps.includes(`done:injury:${p.id}`)){fail=false;throw new Error("done save failed");}const result=await write(value);if(armed&&steps.includes(`start:injury:${p.id}`)){armed=false;b.system.crew=[];}return result;});
+  await assert.rejects(command("next"),/done save failed|was not saved/);
+  b.system.crew=crew;
+  const departure=saved.reconcile.find(note=>/no longer aboard/.test(note.text));assert.ok(departure);
+  await execute({action:"acknowledgeReconciliation",payload:{id:departure.id}},gm);
+  if(end==="retry")await command("next");else await execute({action:"discardPendingHit",payload:{key}},gm);
+  assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,0);
+  assert.ok(!(saved.reconcile??[]).some(note=>/injur/.test(note.text)),JSON.stringify(saved.reconcile));
 });
