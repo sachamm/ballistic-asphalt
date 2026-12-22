@@ -194,7 +194,7 @@ test("a crew member removed before the injury stops the hit for the GM",async()=
   const restore=fault(p,update=>"system.health.value" in update);
   await stops(/socket lost/);restore();
   game.actors.splice(game.actors.indexOf(p),1);
-  await stops(new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\) no longer exists; nothing more was applied\\. Apply the injuries by hand, then discard the hit`));
+  await stops(new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\) no longer exists; nothing more was applied\\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \\(each remaining crew injury, airfoil damage, the damage hazard`));
   assert.equal(b.system.armor.front.value,0);
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
 });

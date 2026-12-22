@@ -17,6 +17,8 @@ export function pendingHitKey(state) {
   return `${state.id}:${count}`;
 }
 
+// What every stop of a queued hit tells the GM to do: reconcile all of the hit's remaining effects, not only the step that stopped.
+export const RECONCILE="The hit stays pending for GM review: apply by hand every effect of it not yet applied (each remaining crew injury, airfoil damage, the damage hazard, any tire or light effect), then discard the hit.";
 // progress: a queued hit's {key, hitId, record}, or null for an unkeyed hit (a collision, a GM command) that writes without markers.
 const tokenOf=(progress,step)=>progress?.record?.steps?.[step];
 // The value a step's marker holds on this document, else undefined.
