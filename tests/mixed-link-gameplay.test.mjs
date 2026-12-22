@@ -7,17 +7,18 @@ import assert from "node:assert/strict";
 import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
-async function setup(){
+async function setup({guns=1,turret=false,guardsRaised=true}={}){
  const p=driver("Mixed link gunner"),a=vehicle("Mixed link car",p),q=driver("Mixed link target pilot"),b=vehicle("Mixed link target",q);
  p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
  const guards=[];
  for(const side of ["left","right"]){await command("preset",a,{preset:"wheelguard"});const guard=a.items.at(-1);guards.push(guard);await command("configureWheelguard",a,{itemId:guard.id,corner:"front-"+side,plastic:5,metal:0});}
- await command("preset",a,{preset:"guardActuator"});const actuator=a.items.at(-1);await command("configureGuardPair",a,{itemId:actuator.id,members:guards.map(g=>g.id),raised:true});
- await gun(a);const weapon=a.items.at(-1);
- await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[weapon.id,actuator.id]});
+ await command("preset",a,{preset:"guardActuator"});const actuator=a.items.at(-1);await command("configureGuardPair",a,{itemId:actuator.id,members:guards.map(g=>g.id),raised:guardsRaised});
+ let popup=null;if(turret){await command("preset",a,{preset:"popup1"});popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:false});}
+ const weapons=[];for(let i=0;i<guns;i++){await gun(a);weapons.push(a.items.at(-1));}const weapon=weapons[0];
+ await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),actuator.id,...(popup?[popup.id]:[])]});
  await command("build",a);
  const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
- return {a,p,b,link,weapon,actuator,guards,payload:{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:10,raised:false}};
+ return {a,p,b,link,weapon,weapons,actuator,popup,guards,payload:{itemId:link.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:10,raised:false}};
 }
 const fire=(f,extra={})=>command("attack",f.a,{...f.payload,...extra});
 const state=f=>JSON.stringify({items:f.a.items.map(item=>item.toObject()),person:f.p.toObject(),target:f.b.toObject()});
@@ -114,4 +115,38 @@ test("a concealed turret's weapon can't fire in the action that starts raising i
  const f=await turretSetup(false),before=state(f);
  await assert.rejects(fire(f,{raised:true}),/Raise the concealed turret before firing its weapons/);
  assert.equal(state(f),before);assert.notEqual(f.p.system.lastFired,`${saved.id}:1`);
+});
+
+test("raising several mechanisms with a two-gun volley uses one crew action and completes each",async()=>{
+ const f=await setup({guns:2,turret:true,guardsRaised:false}),ammo=f.weapons.map(w=>w.system.ammunition.value);
+ const report=await fire(f,{raised:true});
+ assert.deepEqual(f.weapons.map(w=>w.system.ammunition.value),ammo.map(n=>n-1));
+ assert.match(report,/2 linked mechanisms started raising with this firing action/);
+ assert.equal(f.actuator.system.guardOperation.raised,true);assert.equal(f.popup.system.turretOperation.raised,true);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+ await phases(5);
+ assert(f.guards.every(g=>g.system.guardRaised===true));assert.equal(f.popup.system.turretRaised,true);
+});
+
+test("when only some mechanisms save, they keep moving, the action is used and nothing is fired",async()=>{
+ const f=await setup({turret:true,guardsRaised:false}),ammo=f.weapon.system.ammunition.value,original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(type,updates)=>original(type,updates.slice(0,1));
+ try{await assert.rejects(fire(f,{raised:true}),/^Error: Linked deployment was not confirmed saved\. Review pending mechanisms before trying again\. .+ started raising and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+ assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
+ assert.equal([f.actuator.system.guardOperation,f.popup.system.turretOperation].filter(op=>op?.encounter).length,1);
+});
+
+test("a link changed while the volley was being checked writes nothing",async()=>{
+ const f=await setup({guns:2}),before=()=>JSON.stringify({items:f.a.items.filter(i=>i.id!==f.link.id).map(i=>i.toObject()),person:f.p.toObject()}),start=before();
+ f.link.system.linkMembers=[f.weapon.id,f.actuator.id];
+ // The early preparation is discarded; the change lands during the final one's awaits.
+ const original=globalThis.fromUuid;let changed=false,inPreparation=0;
+ globalThis.fromUuid=async(...args)=>{if(!changed&&new Error().stack.includes("prepareAttackVolley")&&++inPreparation===5){changed=true;f.link.system.linkMembers=[f.weapon.id,f.weapons[1].id,f.actuator.id];}return original(...args);};
+ try{await assert.rejects(fire(f),/changed while the action was prepared/);}finally{globalThis.fromUuid=original;}
+ assert.equal(changed,true);assert.equal(before(),start);
+});
+
+test("a volley that fails on a later weapon keeps the earlier shot's result in its message",async()=>{
+ const f=await setup({guns:2}),original=f.weapons[1].update.bind(f.weapons[1]);
+ f.weapons[1].update=async()=>{throw new Error("disconnected");};
+ try{await assert.rejects(fire(f),/^Error: disconnected\. Fired before this: .+\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/s);}finally{f.weapons[1].update=original;}
 });

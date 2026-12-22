@@ -56,6 +56,7 @@ export function planLinkedDeployment(items,rootId,{design,encounterId,stamp,rais
  // The weapons of a mixed link are checked by its volley, with its aimed choice.
  const group=inspectEquipmentLink(items,rootId,{operational:true,validateWeapons:false});
  if(group.mode==="mixed"&&!withWeapons)throw new Error(MIXED_DEPLOY_MESSAGE);
+ if(withWeapons&&group.mode!=="mixed")throw new Error("This link no longer joins weapons with mechanisms; refresh and try again.");
  if(group.mode!=="deployment"&&group.mode!=="mixed")throw new Error("Choose an ordinary link containing deployment mechanisms only.");
  const dependencies=group.links.map(item=>dependency(item,["linkMembers"])),guardsById=new Map(),updates=[],at=stamp+5;
  for(const item of group.mechanisms){
