@@ -3548,6 +3548,8 @@ Commands and records:
   While the stored copy still names the character, nothing on it is restored;
   the adoption is said to stand only when nothing blocks it (a returned source
   or placed Region, or the former carrier's pending action back in the store).
+  A record the adoption didn't write is reported, never overwritten, by the
+  rollback or by settling.
   The GM release for a carrier who can't act, and a put-down through a
   recreated carrier, follow in a stacked change; until then they are refused
   and the obstacle stays carried.
