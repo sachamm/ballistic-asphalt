@@ -1178,12 +1178,6 @@ test("a worse crash saved during a wheel-loss crash roll is kept",async()=>{
   await next().catch(()=>{});restore();
   assert.equal(b.system.turnState.crash.total,99,"never replaced by the milder crash");
 });
-for(const [kind,build] of [["light",async()=>{const run=await setup({light:true});queue(lightHit(run.b,run.lamp));return run;}],["body",async()=>{const run=await setup();queue(frontHit(run.b,3));return run;}]])test(`a ${kind} hit's hazard whose driver is incapacitated while its plan saves stops`,async()=>{
-  const {p,b}=await build();const armor=b.system.handling;
-  const restore=duringStoreWrite('"plan:hazard"',()=>{p.system.health.value=1;});
-  await stops(/the driver for this hit's damage hazard changed before it applied/);restore();
-  assert.equal(b.system.handling,armor);assert.equal(saved.pending.length,1);
-});
 test("a saved step plan whose dice entry is missing is malformed, never rolled again",async()=>{
   const {b}=await moving(hazardFixture)();
   const restore=fault(b,control,"cancel");await stops(/cancelled before it saved/);restore();
@@ -1198,18 +1192,25 @@ test("a pedestrian's vest losing DP during the interception roll stops, and the 
   await stops(/protection of the person this hit injures \(4 damage\) changed since it struck/);
   assert.equal(p.system.health.value,health);assert.equal(saved.pending.length,1);
 });
-// A change made while a store write runs (one carrying text) stops the hit with nothing more applied.
+// A change made while a store write runs (one carrying text) to a fact a step was worked out from (its inputs) stops the hit with nothing more applied.
 const crewHit=async()=>{const run=await setup();queue(frontHit(run.b,25));return run;},armored=run=>{run.p.system.bodyArmor={value:2,max:2};};
-for(const [label,build,text,change,pattern,check] of [
-  ["a pedestrian's vest losing DP while their protection record saves",walker,'"gear"',run=>{run.p.items.at(-1).system.durability.value=1;},/protection of the person this hit injures \(4 damage\) changed since it struck; nothing more was applied/],
-  ["a pedestrian's health changing while the injury's plan saves",()=>walker({vest:false,amount:2}),'"plan:injury-',run=>{run.p.system.health.value=1;},/the target changed since this hit's plan was saved|protection of the person this hit injures \(2 damage\) changed/,run=>assert.equal(run.p.system.health.value,1,"the change is kept")],
-  ["a crew member's armor changing while their injury's plan saves",crewHit,'"plan:injury-',armored,/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck/],
-  ["a crew member's armor changing while the damage plan saves",crewHit,'"plan:damage"',armored,/the protection of Driver, whom this hit injures \(\d+ damage\), changed since it struck; nothing was applied\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \(each remaining crew injury, airfoil damage, the damage hazard/,(run,health)=>{assert.equal(run.b.system.armor.front.value,20,"the vehicle armor is unchanged");assert.equal(run.p.system.health.value,health);}],
-  ["a pedestrian moving off a laid-down shield while the injury's plan saves",tripodWalker,'"plan:injury-',run=>{run.at.x+=1000;},/protection of the person this hit injures \(4 damage\) changed since it struck/]
+const hazardHit=light=>async()=>{const run=await setup({light});queue(light?lightHit(run.b,run.lamp):frontHit(run.b,3));return run;},turretCar=async()=>{const run=await setup({turret:true});queue(frontHit(run.b,25));return run;};
+const changed=/the target changed since this hit's plan was saved; nothing more was applied\. The hit stays pending for GM review: apply by hand every effect of it not yet applied \(each remaining crew injury, airfoil damage, the damage hazard/;
+const unharmed=(run,health)=>{assert.equal(run.b.system.armor.front.value,20,"the vehicle armor is unchanged");assert.equal(run.p.system.health.value,health);},steady=(run,health,handling)=>assert.equal(run.b.system.handling,handling);
+for(const [label,build,text,change,pattern=changed,check] of [
+  ["a pedestrian's vest losing DP while their protection record saves",walker,'"gear"',run=>{run.p.items.at(-1).system.durability.value=1;}],
+  ["a pedestrian's health changing while the injury's plan saves",()=>walker({vest:false,amount:2}),'"plan:injury-',run=>{run.p.system.health.value=1;},changed,run=>assert.equal(run.p.system.health.value,1,"the change is kept")],
+  ["a crew member's armor changing while their injury's plan saves",crewHit,'"plan:injury-',armored],
+  ["a crew member's armor changing while the damage plan saves",crewHit,'"plan:damage"',armored,changed,unharmed],
+  ["a crew member removed while the damage plan saves",crewHit,'"plan:damage"',run=>{run.b.system.crew=[];},changed,unharmed],
+  ["a turret weapon moved while the damage plan saves",turretCar,'"plan:damage"',run=>{run.weapon.system.mount="front";},changed,unharmed],
+  ["a pedestrian moving off a laid-down shield while the injury's plan saves",tripodWalker,'"plan:injury-',run=>{run.at.x+=1000;}],
+  ...[false,true].map(light=>[`a ${light?"light":"body"} hit's driver incapacitated while its hazard plan saves`,hazardHit(light),'"plan:hazard"',run=>{run.p.system.health.value=1;},changed,steady]),
+  ["a speed change while a hit's hazard plan saves",hazardHit(false),'"plan:hazard"',run=>{run.b.system.speed+=10;},changed,steady]
 ])test(`${label} stops the hit instead of applying it`,async()=>{
-  const run=await build(),health=run.p.system.health.value,restore=duringStoreWrite(text,()=>change(run));
+  const run=await build(),health=run.p.system.health.value,handling=run.b?.system.handling,restore=duringStoreWrite(text,()=>change(run));
   await stops(pattern);restore();
-  (check??((run,health)=>assert.equal(run.p.system.health.value,health)))(run,health);assert.equal(saved.pending.length,1);
+  (check??((run,health)=>assert.equal(run.p.system.health.value,health)))(run,health,handling);assert.equal(saved.pending.length,1);
 });
 // A change made during a step's dice keeps it: the step stops instead of overwriting it.
 for(const [label,build,change,kept] of [

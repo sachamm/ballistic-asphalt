@@ -28,7 +28,7 @@ export const stepDone=(document,progress,step)=>{const token=tokenOf(progress,st
 export const stepResult=(progress,step)=>{const results=progress?.record?.results;return plain(results)?results[step]:undefined;};
 // Keeps a result in the record without a document write (a location roll).
 export const keepResult=(progress,step,result)=>keepRecordResult(progress,step,result);
-// A step's dice, rolled once: a keyed step's first attempt keeps them in the GM-only record before it writes (save(); [] when none), and every later attempt replays them in order, so a retry uses the same dice; asking for other or more or fewer dice (the target changed) stops for GM review. roll: formula => {total, dice}.
+// A step's dice, rolled once: kept in the GM-only record before its write (save(); [] when none) and replayed in order on a retry; asking for other dice stops for GM review. roll: formula => {total, dice}.
 // A kept roll matches its formula (n dice of f faces, no modifier): each die within its faces, the total their sum.
 const isRoll=value=>{
   const match=plain(value)&&isText(value.formula)?/^([1-9]\d?)d([1-9]\d{0,2})$/.exec(value.formula):null;
@@ -70,10 +70,12 @@ const savedSame=(value,saved)=>JSON.stringify(unwrapped(value))===JSON.stringify
 const changeLeaves=(data,prefix="")=>Object.entries(data).flatMap(([key,value])=>!prefix&&key==="_id"?[]:plain(value)&&!replacement(value)?changeLeaves(value,`${prefix}${key}.`):[[`${prefix}${key}`,value]]);
 // Every value a step writes with the value it found (items by id), saved before the write: a retry writing other values, or over others, stops (first plan wins).
 // The document as a step's patch is worked out from, taken before its first wait (stepBase): stepUpdate records these as found values, so a change during the waits stops it.
+// inputs(document): every other fact its outcome depends on, saved with the plan.
 const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
-export function stepBase(document) {
+export const sameFacts=(a,b)=>canonical(a)===canonical(b);
+export function stepBase(document,inputs=null) {
   const items=new Map((document.items?.contents??[]).map(item=>[item.id,{system:plainCopy(item.system)}]));
-  return {system:plainCopy(document.system),items:{get:id=>items.get(id)}};
+  return {system:plainCopy(document.system),items:{get:id=>items.get(id)},inputs,seen:plainCopy(inputs?.(document))};
 }
 // found: the step's base (stepBase); the live document otherwise.
 function writtenPlan(document,update,found=null) {
@@ -102,14 +104,14 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
   if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&canonical(stepResult(progress,step))!==canonical(result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
   if(progress) {
-    const plan=writtenPlan(document,update,found),saved=stepResult(progress,`plan:${step}`);
+    const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
     if(saved!==undefined&&canonical(saved)!==canonical(plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }
   // A token, result and plan already saved are not written again.
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
-  // With no wait before the write, the plan's found values and the hit's own check (an injury's protection) are reread after the store writes.
-  if(progress){progress.recheck?.();if(canonical(writtenPlan(document,update))!==canonical(stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);}
+  // With no wait before the write, the plan's found values and inputs are reread after the store writes.
+  if(progress&&!sameFacts({...writtenPlan(document,update),...(found?.inputs?{inputs:plainCopy(found.inputs(document))}:{})},stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);
