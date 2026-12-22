@@ -990,7 +990,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   const amount=finite(hit.amount,"Tire damage",{min:0,integer:true});
   // The interception and events come from the GM-only record, never the marker.
   const done=stepDone(actor,progress,"tire")!==undefined?stepResult(progress,"tire")??null:undefined;
-  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+  if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)&&plain(done.tire)&&(done.guard===null||plain(done.guard))))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   let intercepted,tireReports,excess=0;
   if(done) {
     intercepted=done;tireReports=await updateTires(actor,null,state,hit.travelHeading,{events:done.events,hit:{progress}});
@@ -1003,7 +1003,11 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
     if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
-    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{hit:{progress,items:intercepted.guard?[intercepted.guard]:[],value:{amount:intercepted.amount,summary:intercepted.summary}}});
+    // The plan names the tire and shroud it changes, with their values before
+    // and after, so a retry that finds either changed stops (first plan wins).
+    const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
+    const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null};
+    tireReports=await updateTires(actor,tires,state,hit.travelHeading,{hit:{progress,items:intercepted.guard?[intercepted.guard]:[],value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
   const hazard=hit.wheelDamage&&damageHazard(hit.controlAmount??amount);
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";

@@ -2002,7 +2002,8 @@ an empty list. A retry that calls for other dice than were kept, more or
 fewer (the target changed meanwhile), stops for the GM, and kept dice their
 formula cannot give make the record malformed. The first plan saved wins: a
 retry that works out another outcome for a step (a light or tire changed
-meanwhile) stops for the GM instead of
+meanwhile; a step's saved outcome names every component it changes, with its
+values before and after, so any change to them is caught) stops for the GM instead of
 rewriting it. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one

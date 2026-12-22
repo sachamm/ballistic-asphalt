@@ -94,7 +94,7 @@ export async function damageSearchlight(actor,hit,progress=null) {
     return `${actor.name}: ${light.name} damage was already recorded (DP ${kept.durability}).`;
   }
   const result=searchlightDamage({durability:light.system.durability.value,amount});
-  await stepUpdate(actor,progress,"light",result.absorbed?{items:[itemChange(light.id,{"system.durability.value":result.value})]}:{},`${actor.name}: ${light.name} damage`,{durability:result.value});
+  await stepUpdate(actor,progress,"light",result.absorbed?{items:[itemChange(light.id,{"system.durability.value":result.value})]}:{},`${actor.name}: ${light.name} damage`,{id:light.id,before:light.system.durability.value,durability:result.value});
   return `${actor.name}: ${light.name} took ${result.absorbed} of ${amount} damage${result.destroyed?" and is destroyed":""}${result.excess?`; ${result.excess} excess not applied`:""}.`;
 }
 

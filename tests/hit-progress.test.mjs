@@ -905,6 +905,31 @@ test("the first plan saved wins: a tire retry whose tire changed since the cance
   assert.equal(JSON.stringify(Object.values(records())[0].results.tire),plan,"the saved plan is kept");
   assert.equal(b.system.tires[0].value,1,"nothing is applied over the change");assert.equal(saved.pending.length,1);
 });
+// The saved plan names every component a step changes, with its values before
+// and after: a retry that finds any of them changed stops, even when the
+// outcome's amount and events would match.
+for(const [label,change] of [["its DP",run=>{run.b.system.tires[0].value=8;}],["its shroud's armor",run=>{run.guard.system.guardArmor.value=1;}]])test(`a cancelled tire step retried after ${label} changed stops for the GM`,async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
+  await command("configureWheelguard",b,{itemId:guard.id,corner:"front-left",plastic:4,metal:0});
+  await command("start");queue({...tireHit(b),amount:6,controlAmount:0});
+  const restore=fault(b,update=>"system.tires" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const plan=Object.values(records())[0].results.tire;
+  assert.deepEqual([plan.tire.before,plan.tire.after],[9,7],"the tire's values are in the plan");
+  assert.equal(plan.guard.id,guard.id,"so is the shroud");
+  change({b,guard});
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved; nothing more was applied/);
+  assert.equal(saved.pending.length,1);
+});
+test("a cancelled light step retried after its DP changed stops, even when it would still be destroyed",async()=>{
+  const {b,lamp}=await setup({light:true});queue({...lightHit(b,lamp),amount:9});
+  const restore=fault(b,update=>Array.isArray(update.items),"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  lamp.system.durability.value-=1;
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);
+  assert.equal(saved.pending.length,1);
+});
 test("a tire step's shroud die and outcome are saved in one record write",async()=>{
   const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
   await command("preset",b,{preset:"wheelguard"});const guard=b.items.at(-1);
