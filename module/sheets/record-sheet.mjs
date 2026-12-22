@@ -36,6 +36,7 @@ import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
+import {isMixedLink} from "../rules/link-validation.mjs";
 import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill} from "../rules/characters.mjs";
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
@@ -1292,7 +1293,9 @@ function recordSheet(Base) {
       if(["meleeAttack","personalAttack","usePortableExtinguisher","collision","door","board","disembark","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack"||payload.targetType==="ground")return false;
       const selected=this.document.items?.get(payload.itemId);
-      if(LINK_KINDS.includes(selected?.system.kind))return linkedWeapons(this.document.items.contents,selected.id,{trike:vehicleFamily(this.document.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId}).weapons.some(item=>!DROPPED_KINDS.includes(item.system.kind));
+      // A mixed link (Classic p. 57) is read with its mechanisms, as the service reads it;
+      // only its weapons decide whether a map target is needed.
+      if(LINK_KINDS.includes(selected?.system.kind))return linkedWeapons(this.document.items.contents,selected.id,{trike:vehicleFamily(this.document.system.design.body)==="trike",operational:true,aimedWeaponId:payload.aimedWeaponId,withMechanisms:isMixedLink(this.document.items.contents,selected.id)}).weapons.some(item=>!DROPPED_KINDS.includes(item.system.kind));
       if(selected?.type==="weapon"&&selected.system.link&&!payload.single)return this.document.items.filter(item=>item.type==="weapon"&&item.system.link===selected.system.link).some(item=>!DROPPED_KINDS.includes(item.system.kind));
       return !DROPPED_KINDS.includes(selected?.system.kind);
     }

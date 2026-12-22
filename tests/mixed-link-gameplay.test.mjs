@@ -357,6 +357,28 @@ test("a mechanism operation a hook changes while saving it counts as started",as
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
+test("a target Token given another actor while the mechanisms save fires no shot at it",async()=>{
+ const f=await setup(),ammo=f.weapon.system.ammunition.value,target=foundry.utils.fromUuidSync(f.payload.targetUuid);
+ const other=vehicle("Mixed link stand-in",driver("Stand-in pilot"));game.actors.push(other);
+ const original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(...args)=>{const result=await original(...args);target.actor=other;return result;};
+ try{await assert.rejects(fire(f),/^Error: A target changed while the action was prepared; refresh and try again\. The 1 linked mechanism started lowering before this and keep moving; this firing action is used\.$/);}finally{f.a.updateEmbeddedDocuments=original;target.actor=f.b;}
+ assert.equal(f.weapon.system.ammunition.value,ammo);
+});
+
+test("a partly saved batch reports each started mechanism's saved direction",async()=>{
+ const f=await setup({turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
+ // The first operation saves reversed by a hook; the second doesn't save.
+ f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates.slice(0,1));const item=f.a.items.get(updates[0]._id),field=Object.keys(updates[0]).find(key=>key!=="_id").slice("system.".length);item.system[field]={...item.system[field],raised:false};return result;};
+ try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) started lowering and keep moving, so this firing action is used; nothing was fired\.$/);}finally{f.a.updateEmbeddedDocuments=original;}
+});
+
+test("a partly saved batch with a cleared operation doesn't report it as moving",async()=>{
+ const f=await setup({turret:true,guardsRaised:false}),original=f.a.updateEmbeddedDocuments.bind(f.a);
+ f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);const item=f.a.items.get(updates[0]._id),field=Object.keys(updates[0]).find(key=>key!=="_id").slice("system.".length);item.system[field]={stale:true};return result;};
+ try{await assert.rejects(fire(f,{raised:true}),/ \(d\d+\) has a changed operation that isn't moving; check it, .+ \(d\d+\) started raising and keep moving/);}finally{f.a.updateEmbeddedDocuments=original;}
+});
+
 test("a saved operation read back with its keys in another order counts as started",async()=>{
  const f=await setup(),plan={updates:[{_id:f.actuator.id,"system.guardOperation":{encounter:saved.id,at:5,raised:false}}]},original=f.a.updateEmbeddedDocuments.bind(f.a);
  f.a.updateEmbeddedDocuments=async(type,updates)=>{const result=await original(type,updates);f.actuator.system.guardOperation={raised:false,at:5,encounter:saved.id};return result;};

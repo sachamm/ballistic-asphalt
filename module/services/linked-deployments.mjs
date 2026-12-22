@@ -48,17 +48,28 @@ export async function crewActionNote(person,state) {
  try{await recordCrewAction(person,state);return "";}
  catch(error){return `; the crew member's firing action was not recorded (${error.message.replace(/\.$/,"")}), so the GM must check that it isn't used again this turn`;}
 }
+// What each started mechanism's saved operation says it is doing, named with
+// its item id: a hook may have saved it reversed, or saved something that
+// isn't a pending operation for this encounter at all.
+function startedReport(actor,plan,started,state) {
+ return started.map(id=>{
+  const item=actor.items.get(id),update=plan.updates.find(entry=>entry._id===id);
+  const field=Object.keys(update).find(key=>key!=="_id").slice("system.".length),operation=item?.system[field];
+  const label=item?.name?`${item.name} (${id})`:id;
+  return operation?.encounter===state.id&&typeof operation.raised==="boolean"?`${label} started ${operation.raised?"raising":"lowering"}`:`${label} has a changed operation that isn't moving; check it`;
+ }).join(", ");
+}
 // Starts the mechanisms as part of a crew firing action. If only some save,
 // those keep moving, so the action is used, and the error names them.
-export async function startMechanismsAsAction(actor,plan,person,state,{raised,tail=""}) {
+export async function startMechanismsAsAction(actor,plan,person,state,{tail=""}={}) {
  try{await startLinkedMechanisms(actor,plan);}
  catch(error){
-  if(error?.started?.length){const names=error.started.map(id=>{const name=actor.items.get(id)?.name;return name?`${name} (${id})`:id;}).join(", ");error.message=`${error.message.replace(/\.$/,"")}. ${names} started ${raised?"raising":"lowering"} and keep moving, so this firing action is used${await crewActionNote(person,state)}${tail}.`;}
+  if(error?.started?.length){error.message=`${error.message.replace(/\.$/,"")}. ${startedReport(actor,plan,error.started,state)} and keep moving, so this firing action is used${await crewActionNote(person,state)}${tail}.`;}
   throw error;
  }
 }
-export async function startLinkedDeployment(actor,plan,person,state,raised) {
- await startMechanismsAsAction(actor,plan,person,state,{raised});
+export async function startLinkedDeployment(actor,plan,person,state) {
+ await startMechanismsAsAction(actor,plan,person,state);
  try{await recordCrewAction(person,state);}catch(error){throw new Error(`${error.message.replace(/\.$/,"")}. Review pending mechanisms before trying again.`);}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }

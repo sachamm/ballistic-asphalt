@@ -3218,7 +3218,8 @@ changes no printing reconciliation, canonical inventory mapping or certified pro
 
 When only some of a link's mechanisms save, or one is saved differently
 (for example changed by a hook), the error names the ones that started, each
-with its item id. Because they keep moving, the crew member's firing action is then
+with its item id and the direction its saved operation shows, or says that a
+saved operation isn't moving. Because they keep moving, the crew member's firing action is then
 recorded (and read back), so it can't be used again this turn. This is an
 application choice; the failure is still reported, with no rollback.
 
@@ -3253,6 +3254,9 @@ An ordinary link that mixes weapons with raise/lower mechanisms (concealed
 turrets and retractable wheelguard actuators) is fired with a chosen direction
 for its mechanisms ("Fire link and raise mechanisms" or "... lower
 mechanisms"), using the crew member's one firing action for the turn:
+- The sheet reads a mixed link with its mechanisms, as the service does: only
+  its weapons decide whether a map target is needed, so ground and dropped-only
+  volleys need none.
 - Its weapons follow every ordinary link rule, aimed choice and location check
   included. Mechanisms, and nested links holding only mechanisms, take no part in
   the volley and set no aimed location.
@@ -3290,7 +3294,8 @@ mechanisms"), using the crew member's one firing action for the turn:
   power write) uses the crew member's firing action, and the message keeps the
   results of shots already fired. A completed volley's firing action is also
   read back; if it didn't save, the shots stand and the message says so.
-- The first shot also rechecks its target Token (still on its scene, still
+- Each shot must resolve to the target Token and actor its preparation
+  validated. The first shot also rechecks its target Token (still on its scene, still
   carrying the actor the shot was resolved against) after its dice, right
   before its first write. A weapon write that saves and then rejects counts
   as saved.
