@@ -1098,3 +1098,12 @@ test("an upgrade hold's public command message names no target",async()=>{
   assert.doesNotMatch(message.content,/Target car/,"the target is not named in public");
   assert.match(notices.join(" "),/Target car/,"the GM's notice names it");
 });
+
+test("a stop whose reason the hit store cannot hold says where the reason is instead",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));JournalEntry.create=async()=>undefined;
+  const error=await command("next").then(()=>null,caught=>caught);
+  assert.match(error.message,/could not be made/);
+  assert.match(error.publicMessage,/in the GM's error notice; the hit store could not hold it/);
+  const note=saved.reconcile.find(entry=>entry?.id===`stop:${saved.id}:0`);
+  assert.match(note.text,/the reason is in the command report only \(the GM-only hit store is missing or could not be made/);
+});
