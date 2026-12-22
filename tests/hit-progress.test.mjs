@@ -67,7 +67,8 @@ for(const step of ["damage"])test(`a cancelled ${step} update keeps the hit pend
   const restore=step==="injury"?fault(p,update=>"system.health.value" in update,"cancel"):fault(b,update=>"system.armor.front.value" in update,"cancel");
   await assert.rejects(command("next"),/was cancelled before it saved .*The hit stays pending: advance again to retry, or discard the hit/);restore();
   assert.equal(saved.pending.length,1);assert.equal(saved.phase,1);
-  assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`&&/was cancelled before it saved/.test(note.text)),"the GM sees why");
+  assert.ok(saved.reconcile.some(note=>note.id===`stop:${key}`&&note.hit===key),"the GM gets a note");
+  assert.match(store().flags[FLAG].stops[key],/was cancelled before it saved/,"the reason is kept in the GM-only store");
   if(step==="damage"){assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,health);}
   await command("next");
   assert.equal(b.system.armor.front.value,0,"the armor damage applies once");
@@ -221,6 +222,9 @@ test("a turret weapon destroyed since a failed damage step is not restored",asyn
   weapon.system.durability.value=0;
   await assert.rejects(command("next"),/Test gun this hit damages changed since it struck or is gone; nothing was applied/);
   assert.equal(weapon.system.durability.value,0);assert.equal(b.system.armor.top.value,2);
+  // The equipment's name stays out of what every client reads.
+  assert.ok(!JSON.stringify(saved).includes("Test gun"),"the shared note names no equipment");
+  assert.match(store().flags[FLAG].stops[`${saved.id}:0`],/Test gun this hit damages changed/);
 });
 
 test("a crew member removed before the injury stops the hit for the GM",async()=>{
@@ -231,6 +235,55 @@ test("a crew member removed before the injury stops the hit for the GM",async()=
   await assert.rejects(command("next"),new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\) no longer exists; nothing more was applied\\. Apply the injuries by hand, then discard the hit`));
   assert.equal(b.system.armor.front.value,0);
   await discard(`${saved.id}:0`);assert.equal(saved.pending.length,0);
+});
+
+test("a crew member's id and injury stay out of the shared stop note",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  game.actors.splice(game.actors.indexOf(p),1);
+  await assert.rejects(command("next"),/no longer exists/);
+  const shared=JSON.stringify(saved.reconcile);
+  assert.ok(!shared.includes(p.id)&&!shared.includes("5 damage"),"the shared note names no crew or damage");
+  assert.match(store().flags[FLAG].stops[`${saved.id}:0`],new RegExp(`crew member ${p.id} this hit injures \\(5 damage\\)`));
+});
+
+test("a store another GM session names while this one is made is kept, and the new one removed",async()=>{
+  const {b}=await setup();queue(frontHit(b,3));
+  const create=JournalEntry.create;let made,other;
+  JournalEntry.create=async data=>{made=await create(data);other=await create(data);setSaved({...saved,hitStore:other.id});return made;};
+  await command("next");JournalEntry.create=create;
+  assert.equal(saved.hitStore,other.id,"the newer binding stands");
+  assert.ok(!game.journal.includes(made),"the orphan is deleted");
+  assert.equal(b.system.armor.front.value,17);
+});
+
+test("stored rolls missing a die the inputs call for stop the hit with no writes",async()=>{
+  const {p,b}=await setup();
+  b.system.doors={front:true};
+  queue(frontHit(b,25));
+  const restore=fault(b,update=>"system.armor.front.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const key=`${saved.id}:0`,record=records()[key];
+  const corrupt=[r=>{r.rolls.selections.pop();},r=>{r.rolls.location=99;},r=>{r.rolls.selections[0]=-1;},r=>{r.rolls.personal={[p.id]:{kit:7,vest:2}};}];
+  if(record.inputs.open)corrupt.push(r=>{r.rolls.door=null;});
+  for(const change of corrupt) {
+    const copy=structuredClone(record);change(copy);store().flags[FLAG].hits={[key]:copy};
+    await assert.rejects(command("next"),/progress record for Target car is malformed; nothing was applied/);
+    assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,3);
+  }
+});
+
+test("stored rolls missing a struck crew member's interception dice stop the hit with no writes",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue(frontHit(b,25));
+  const restore=fault(b,update=>"system.armor.front.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const key=`${saved.id}:0`,record=records()[key];
+  assert.ok(record.rolls.personal[p.id],"the vest's interception was rolled");
+  const copy=structuredClone(record);copy.rolls.personal={};store().flags[FLAG].hits={[key]:copy};
+  await assert.rejects(command("next"),/progress record for Target car is malformed; nothing was applied/);
+  assert.equal(b.system.armor.front.value,20);assert.equal(p.system.health.value,3);
 });
 
 // An encounter from before hit records (no hitRecords mark): its queue head

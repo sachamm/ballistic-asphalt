@@ -23,11 +23,12 @@ const gmOnly=entry=>Object.entries(entry.ownership??{}).every(([id,level])=>leve
 // The store the encounter names; null before one is made. A named store that
 // is gone, readable by a player or without its records stops every hit that
 // needs it, so a lost record is never taken as a hit not yet started.
+const validStore=id=>{const entry=game.journal?.get(id);return entry&&gmOnly(entry)&&entry.getFlag(ID,"hitStore")===true&&plain(entry.getFlag(ID,"hits"))?entry:null;};
 function store() {
   const id=readEncounter().hitStore;
   if(id===undefined||id===null)return null;
-  const entry=game.journal?.get(id);
-  if(!entry||!gmOnly(entry)||entry.getFlag(ID,"hitStore")!==true||!plain(entry.getFlag(ID,"hits")))throw missing();
+  const entry=validStore(id);
+  if(!entry)throw missing();
   return entry;
 }
 async function write(entry,hits) {
@@ -42,11 +43,19 @@ const malformed=()=>new Error("The hit store's record for this hit is malformed;
 // saves never rebase over this one.
 export const ensureHitStore=()=>serial(async()=>{
   try{if(store())return false;}catch(error){if(readEncounter().pending?.length)throw error;}
+  const encounterId=readEncounter().id;
   const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[ID]:{hitStore:true,hits:{}}}});
   if(!entry)throw new Error("The GM-only hit store could not be made (its creation was cancelled); nothing was applied.");
-  try{await mutateEncounter(draft=>{draft.hitStore=entry.id;});}
+  // Named only in the same encounter, and never over a valid store another
+  // GM session named meanwhile (whose records may already hold progress).
+  let bound=false;
+  try{await mutateEncounter(draft=>{if(draft.id!==encounterId||(draft.hitStore&&draft.hitStore!==entry.id&&validStore(draft.hitStore)))return;draft.hitStore=entry.id;bound=true;});}
   // Removed only if the encounter does not name it (a save may land and still throw).
   catch(error){let named=false;try{named=readEncounter().hitStore===entry.id;}catch{}if(!named)await Promise.resolve(entry.delete?.()).catch(()=>{});throw error;}
+  if(!bound) {
+    await Promise.resolve(entry.delete?.()).catch(()=>{});
+    if(readEncounter().id!==encounterId)throw new Error("The encounter changed while the hit store was made; nothing was applied. Refresh before advancing.");
+  }
   return true;
 });
 // The queue head's record, made with a new hitId and a random token for each
@@ -98,6 +107,17 @@ export const clearHitRecords=()=>serial(async()=>{
   const kept=head&&hits[head]!==undefined?{[head]:hits[head]}:{};
   if(Object.keys(hits).length!==Object.keys(kept).length)await write(entry,kept);
 });
+// A stopped hit's details (its reason may name crew, damage or concealed
+// equipment) are kept here for the GM; the shared encounter note stays generic.
+// Only the queue head's are kept. Best effort: the GM also gets the error itself.
+export const saveStopDetail=(key,text)=>serial(async()=>{
+  const entry=store();
+  if(entry)await entry.update({[`flags.${ID}.stops`]:new foundry.data.operators.ForcedReplacement({[key]:text})});
+}).catch(()=>{});
+// The stored stop details, for the GM's record sheet.
+export function stopDetails() {
+  try{const stops=store()?.getFlag(ID,"stops");return plain(stops)?stops:{};}catch{return {};}
+}
 // After a discard over a missing store: the next hit makes a new one.
 export function forgetMissingStore(state) {
   try{store();}catch{state.hitStore=null;}
