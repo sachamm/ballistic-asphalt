@@ -3537,15 +3537,25 @@ Commands and records:
   removed is finished by picking it up again; nobody else can take that Region
   meanwhile. A Region edited during the pick-up's final writes is left in
   place.
-- GM corrections, by stored entry: take over a reservation; cancel an
-  interrupted pick-up (the Region stays); finish an orphaned put-down whose
-  placement matches; clear a record no copy backs. Giving a copy whose carrier
-  no longer exists to another character (a recreated unlinked counter
-  included) and repairing a record that misses the copy it holds follow in the
-  stacked adoption change (#174); until then the advice says so and names the
-  record the GM edits by hand. The GM release for a carrier who can't act,
-  and a put-down through a recreated carrier, follow in a later stacked
-  change; until then they are refused and the obstacle stays carried.
+- GM corrections, by stored entry: take over a reservation or give a copy
+  whose carrier no longer exists to another character (a recreated unlinked
+  counter included); cancel an interrupted pick-up (the Region stays); finish
+  an orphaned put-down whose placement matches; clear a record no copy backs;
+  repair a character's record that misses the stored copy it holds. A failed
+  adoption puts the stored copy back first; the record it wrote once the copy
+  no longer names the character, and its cleared pending action only once
+  every stored key reads back as before; its message comes from
+  reading every restored field back, and says it was undone only when all are.
+  While the stored copy still names the character, nothing on it is restored;
+  the adoption is said to stand only when nothing blocks it (a returned source
+  or placed Region, a copy picked up meanwhile, the former carrier's pending
+  action back in the store or the carrier back, or a recipient no longer able
+  to carry it).
+  A record the adoption didn't write is reported, never overwritten, by the
+  rollback or by settling.
+  The GM release for a carrier who can't act, and a put-down through a
+  recreated carrier, follow in a stacked change; until then they are refused
+  and the obstacle stays carried.
 - A transfer's writes also need the carrier to hold no other stored obstacle.
 - The carrying weapon condition is registered with the shared weapon-use
   guard (#151), so every command in `WEAPON_ACTIONS` is refused while
