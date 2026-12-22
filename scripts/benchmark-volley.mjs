@@ -6,7 +6,9 @@
 import {performance} from "node:perf_hooks";
 import {driver,vehicle,token,gun,command,resetGameplay,scene} from "../tests/support/gameplay-fixture.mjs";
 
-const runs=Math.max(1,Number(process.argv[2])||15);
+const runs=process.argv[2]===undefined?15:Number(process.argv[2]);
+if(!Number.isSafeInteger(runs)||runs<1)throw new RangeError("Runs per size must be a positive integer.");
+const median=sorted=>sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2;
 async function volley(guns,others) {
   resetGameplay();
   const pilot=driver("Bench gunner"),car=vehicle("Bench car",pilot),targetPilot=driver("Bench target pilot"),target=vehicle("Bench target",targetPilot);
@@ -26,6 +28,6 @@ for(const [guns,others] of [[2,2],[6,4],[12,6],[24,8]]) {
   const samples=[];
   for(let run=0;run<runs;run++){const {car,payload}=await volley(guns,others);const start=performance.now();await command("attack",car,payload);samples.push(performance.now()-start);}
   samples.sort((a,b)=>a-b);
-  rows.push({guns,vehicles:others+2,medianMs:Number(samples[Math.floor(samples.length/2)].toFixed(2)),minMs:Number(samples[0].toFixed(2)),maxMs:Number(samples.at(-1).toFixed(2))});
+  rows.push({guns,vehicles:others+2,medianMs:Number(median(samples).toFixed(2)),minMs:Number(samples[0].toFixed(2)),maxMs:Number(samples.at(-1).toFixed(2))});
 }
 console.log(JSON.stringify({node:process.version,runs,rows},null,2));

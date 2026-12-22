@@ -41,6 +41,11 @@ test("every shot of a volley reads the same settled scene, gunner and clouds as 
   assert.equal(new Set(shots.map(shot=>shot[2])).size,1,"the shared reads give each shot the same modifiers");
   assert.deepEqual(f.weapons.map(weapon=>weapon.system.ammunition.value),[19,19,19]);
   assert.equal(f.pilot.system.lastFired,`${saved.id}:1`);
+  // The same gun aimed alone, with no shared reads, in the same scene.
+  resetGameplay();const g=await volley();
+  roadDrawing({x:0,y:200,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  const single=(await command("attack",g.car,{...g.payload,itemId:g.weapons[0].id,single:true})).match(/Volley car, Gun 1 → Volley target: [^;]+; modifiers (\{[^}]+\})/);
+  assert.equal(single?.[1],shots[0][2],"a volley shot is aimed as the gun alone would be");
 });
 
 test("a vehicle moved into the firing line while a volley's dice are rolled refuses the volley",async()=>{
