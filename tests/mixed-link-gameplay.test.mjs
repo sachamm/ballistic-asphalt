@@ -308,10 +308,10 @@ test("a vehicle commit whose save adds a default field to an operation reads as 
 // A partial save is classified per weapon or mechanism: one that did not fire or start is only ever reverted.
 const strip=(id,key)=>(f,items)=>items.map(item=>item._id!==id(f)?item:{...item,system:Object.fromEntries(Object.entries(item.system).filter(([name])=>name!==key))});
 const PARTIAL_SAVES={
- lastTarget:[()=>{},strip(f=>f.weapon.id,"lastTarget"),/saved in part; nothing was queued\. Test gun \(\w+\) fired; apply its damage by hand: \d+ to Mixed link target[^;]*; repair Test gun \(\w+\) system\.lastTarget: was "", planned "[^"]+", now ""; set it to "[^"]+"\. Paired shroud actuators \(\w+\) started\.$/],
+ lastTarget:[()=>{},strip(f=>f.weapon.id,"lastTarget"),/saved in part; nothing was queued\. Test gun \(\w+\) fired; apply its damage by hand: \d+ to Mixed link target \[Actor\.\w+\][^;]*; repair Test gun \(\w+\) system\.lastTarget: was "", planned "[^"]+", now ""; set it to "[^"]+"\. Paired shroud actuators \(\w+\) started\.$/],
  rockets:[f=>Object.assign(f.weapon.system,{rocketPod:true,rockets:2}),strip(f=>f.weapon.id,"rockets"),/saved in part; nothing was queued\. Test gun \(\w+\) did not fire; do not deduct its ammunition; revert Test gun \(\w+\) system\.ammunition\.value: was 20, planned 19, now 19; set it to 20;/],
- raised:[()=>{},(f,items)=>items.map(item=>{const op=item.system.guardOperation;return op?{...item,system:{guardOperation:new op.constructor((({raised,...rest})=>rest)(op.value))}}:item;}),/Test gun \(\w+\) fired; apply its damage by hand: [^.]+\. Paired shroud actuators \(\w+\) started; repair Paired shroud actuators \(\w+\) system\.guardOperation\.raised: was unset, planned false, now unset; set it to false\.$/],
- whole:[f=>{f.weapons[1].name="Second gun";},(f,items)=>items.filter(item=>item._id!==f.weapons[1].id),/Test gun \(\w+\) fired; apply its damage by hand: \d+ to Mixed link target[^.]*\. Second gun \(\w+\) did not fire; do not deduct its ammunition\. Paired/,{guns:2}],
+ raised:[()=>{},(f,items)=>items.map(item=>{const op=item.system.guardOperation;return op?{...item,system:{guardOperation:new op.constructor((({raised,...rest})=>rest)(op.value))}}:item;}),/Test gun \(\w+\) fired; apply its damage by hand: \d+ to Mixed link target \[Actor\.\w+\] [^.]+\. Paired shroud actuators \(\w+\) started; repair Paired shroud actuators \(\w+\) system\.guardOperation\.raised: was unset, planned false, now unset; set it to false\.$/],
+ whole:[f=>{f.weapons[1].name="Second gun";},(f,items)=>items.filter(item=>item._id!==f.weapons[1].id),/Test gun \(\w+\) fired; apply its damage by hand: \d+ to Mixed link target \[Actor\.\w+\][^.]*\. Second gun \(\w+\) did not fire; do not deduct its ammunition\. Paired/,{guns:2}],
  falsy:[()=>{},()=>Promise.reject(),/^Error: Mixed link car: the vehicle update failed \(no reason given\)\. Nothing was fired/],
  conflict:[()=>{},(f,items)=>{f.weapon.system.ammunition.value=10;return strip(f=>f.weapon.id,"ammunition")(f,items);},/Test gun \(\w+\) did not fire; do not deduct its ammunition; Test gun \(\w+\) system\.ammunition\.value: conflicting value 10 \(expected before 20 or planned 19\); reconcile by hand;/],
  reverted:[()=>{},null,/failed \(disconnected\) and saved in part; nothing was queued\. Test gun \(\w+\) did not fire; do not deduct its ammunition; revert .*Test gun \(\w+\) system\.lastFired: was "", planned "[^"]+", now "[^"]+"; set it to ""/]};
@@ -347,7 +347,7 @@ for(const saves of [false,true])test(`a field whose creation ${saves?"saves and 
 
 test("damage that can't be queued after the commit is reported for the GM to apply, part, dice and fire included",async()=>{
  const f=await setup();Object.assign(f.weapon.system,{damage:"2d6",fireModifier:2,burnDuration:3});f.payload={...f.payload,targetType:"tire",tire:0};const ammo=f.weapon.system.ammunition.value;
- await queueFails(()=>assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage could not be confirmed queued \(disconnected\); check the queue for \d+ to Mixed link target \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\) before applying it by hand\.$/));
+ await queueFails(()=>assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage could not be confirmed queued \(disconnected\); check the queue for \d+ to Mixed link target \[Actor\.\w+\] \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\) before applying it by hand\.$/));
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,0);
 });
 
@@ -390,7 +390,7 @@ test("damage whose queue save lands before rejecting counts as queued, never han
 
 test("a rocket pod's damage that can't be queued keeps its control grouping in the GM's instructions",async()=>{
  const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});
- await queueFails(()=>assert.rejects(fire(f),/check the queue for \d+ to Mixed link target \(front, dice \d, no control hazard of its own\), \d+ to Mixed link target \(front, dice \d, control hazard from \d+ damage\) before applying it by hand\.$/));
+ await queueFails(()=>assert.rejects(fire(f),/check the queue for \d+ to Mixed link target \[Actor\.\w+\] \(front, dice \d, no control hazard of its own\), \d+ to Mixed link target \[Actor\.\w+\] \(front, dice \d, control hazard from \d+ damage\) before applying it by hand\.$/));
 });
 
 test("a shot key holds a document's uuid, never the record its toJSON serialises",()=>{
@@ -406,7 +406,7 @@ test("a shot key holds a document's uuid, never the record its toJSON serialises
 for(const kind of ["kept","phase","left"])test(`damage queued while the vehicle update is saved ${{kept:"keeps the other hit",phase:"after a phase advance is left for the GM",left:"after the target leaves the encounter is left for the GM"}[kind]}`,async()=>{
  const f=await setup(),other={actorUuid:f.b.uuid,amount:1,side:"back",weapon:true},moved=kind!=="kept";
  await afterSave(f.a,()=>mutateEncounter(latest=>{if(kind==="phase")latest.phase+=1;else if(moved)latest.participants=latest.participants.filter(uuid=>uuid!==f.b.uuid);else latest.pending.push(other);}),async()=>{
-  if(moved){await assert.rejects(fire(f),/the damage was not queued \(the encounter moved on\); apply it by hand: \d+ to Mixed link target/);assert.equal(saved.pending.length,0);}
+  if(moved){await assert.rejects(fire(f),new RegExp(`the damage was not queued \\(the encounter moved on\\); apply it by hand: \\d+ to Mixed link target \\[${f.b.uuid.replace(/\./g,"\\.")}\\] \\(front`));assert.equal(saved.pending.length,0);}
   else{await fire(f);assert.deepEqual(saved.pending.map(hit=>hit.side),["back","front"]);}
  });
 });
@@ -461,5 +461,5 @@ for(const rejects of [true,false])test(`a queue save that ${rejects?"rejects":"r
  const f=await setup();Object.assign(f.weapon.system,{rocketPod:true,rockets:2});
  const message=await swapped(game.settings,"set",set=>async(scope,key,value)=>{if(value?.pending?.length!==2)return set(scope,key,value);await set(scope,key,{...value,pending:value.pending.slice(0,1)});if(rejects)throw new Error("disconnected");},()=>fire(f).catch(String));
  // The shot's report and the GM's check name only the unconfirmed hit.
- assert.match(message,/^Error: Mixed link car, Test gun → Mixed link target: (2d6 \d+, total \d+ vs 7: hit; ){2}modifiers \{[^}]+\}; 6 damage \(3 queued for phase end, 3 not queued\)\. Mixed link car: 1 linked mechanism started lowering with this firing action; completes in five phases\. Saved, but not completed: the damage could not be confirmed queued \([^)]+\); check the queue for 3 to Mixed link target \(front, dice 3, control hazard from 6 damage\) before applying it by hand\.$/);assert.equal(saved.pending.length,1);
+ assert.match(message,/^Error: Mixed link car, Test gun → Mixed link target: (2d6 \d+, total \d+ vs 7: hit; ){2}modifiers \{[^}]+\}; 6 damage \(3 queued for phase end, 3 not queued\)\. Mixed link car: 1 linked mechanism started lowering with this firing action; completes in five phases\. Saved, but not completed: the damage could not be confirmed queued \([^)]+\); check the queue for 3 to Mixed link target \[Actor\.\w+\] \(front, dice 3, control hazard from 6 damage\) before applying it by hand\.$/);assert.equal(saved.pending.length,1);
 });

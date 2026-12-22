@@ -2034,10 +2034,11 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   const energy=linked.filter(weapon=>weapon.system.kind==="laser").reduce((sum,weapon)=>sum+weapon.system.energyCost,0);
   if(energy>actor.system.power.value)throw new Error("Insufficient power for the linked volley.");
   const computer=aimed.length>1?Math.max(0,...aimed.map(weapon=>aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0}))):undefined;
-  // Each shot's aim, with a supported target record.
-  const shots=new Map();
+  // Each shot's aim, with a supported target record. The loop is synchronous, so the
+  // volley's shared reads (settled movement, gunner, clouds) are taken once for all its shots.
+  const shots=new Map(),shared={gunner};
   for(const weapon of linked) {
-    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer},docs)));
+    shots.set(weapon.id,supportedTarget(unaimedIds.has(weapon.id)?planAutomaticShot(actor,weapon,state,user,docs.source):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:computer,shared},docs)));
   }
   // A mechanism that can't move refuses the whole action.
   if(deploymentRefusal)throw deploymentRefusal;
@@ -2250,12 +2251,14 @@ async function resolveCrash(actor,payload,state,user) {
 }
 
 // One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
-function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution}={},docs=sceneDocs(actor,payload)) {
+// `shared`: one synchronous volley plan's reads, the same for each of its shots: its gunner
+// (already admitted by the plan), settled movement once confirmed, the scene's clouds and obstruction counters.
+function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,computerOverride,automaticSolution,shared}={},docs=sceneDocs(actor,payload)) {
   const weapon=actor.items.get(payload.itemId);if(!weapon||weapon.type!=="weapon")throw new Error("Choose an installed weapon.");
   if(weapon.system.personal)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
-  assertMovementSettled(state);
-  const gunner=automatic?null:crewActor(actor,payload.person,"driver"),data=weapon.system,local=localState(actor,state);
+  if(!shared?.settled){assertMovementSettled(state);if(shared)shared.settled=true;}
+  const gunner=automatic?null:shared?.gunner??crewActor(actor,payload.person,"driver"),data=weapon.system,local=localState(actor,state);
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before firing them.");
   validateRollFormula(data.damage);
   finite(data.toHit,"To hit",{min:2,integer:true});finite(data.maxRange??1000,"Maximum range",{min:0});
@@ -2287,7 +2290,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
   const first=tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
-  const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+  const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
   const obscured=cloudDistance(first,impact,clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
@@ -2320,7 +2323,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
   for(const obstruction of source.parent.tokens.contents)if(obstruction.id!==source.id&&obstruction.id!==target.id&&obstruction.actor?.type==="vehicle") {
-    const shape=tokenPose(obstruction),distance=rayIntersection(firingRay,counterCorners(shape.pose,shape.length,shape.width));
+    const shape=obstructionPose(obstruction,shared),distance=rayIntersection(firingRay,counterCorners(shape.pose,shape.length,shape.width));
     if(distance>0&&distance<range)throw new Error(`${obstruction.name??obstruction.actor.name} blocks the firing line.`);
   }
   const previousTurn=`${state.id}:${state.turn-1}`;
@@ -2344,6 +2347,22 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
     bystanders=burstVictims(source.parent,burstPoint,radius,state,pedestrian?{primary:targetActor?.uuid,pose:second}:{});
   }
   return keyed({burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+}
+
+// The smoke, paint and burning-oil clouds on a scene, as polygons; kept in `shared` for one synchronous plan.
+function sceneClouds(scene,scale,shared) {
+  const kept=shared?.clouds;if(kept&&kept.scene===scene&&kept.scale===scale)return kept.polygons;
+  const polygons=roadZones(scene,scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+  if(shared)shared.clouds={scene,scale,polygons};
+  return polygons;
+}
+
+// A possible obstruction's counter, read only; kept in `shared` for one synchronous plan.
+function obstructionPose(token,shared) {
+  if(!shared)return tokenPose(token);
+  const poses=shared.poses??=new Map();
+  if(!poses.has(token))poses.set(token,tokenPose(token));
+  return poses.get(token);
 }
 
 // Every die a shot needs, rolled before anything is written.
@@ -2489,7 +2508,7 @@ const encounterHolds=state=>{const live=encounter(),members=live.participants??[
 const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total+hit.amount,0),done=hits.filter(queued);return done.length===hits.length?"queued for phase end":done.length?`(${sum(done)} queued for phase end, ${sum(hits)-sum(done)} not queued)`:"not queued";};
 // Any rejected value, as text.
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
-// A hit as the GM would apply it: amount, target, part and kind of damage.
+// A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
   const struck=hit.personalBurst?"burst":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
@@ -2497,7 +2516,8 @@ function damageNote(hit) {
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);
   if(hit.burnDuration)kind.push(`burn duration ${hit.burnDuration}`);
   if(hit.controlAmount!==undefined)kind.push(hit.controlAmount?`control hazard from ${hit.controlAmount} damage`:"no control hazard of its own");
-  return `${hit.amount} to ${foundry.utils.fromUuidSync(hit.actorUuid)?.name??hit.actorUuid}${part?` (${part}${kind.length?`, ${kind.join(", ")}`:""})`:""}`;
+  const name=foundry.utils.fromUuidSync(hit.actorUuid)?.name;
+  return `${hit.amount} to ${name?`${name} [${hit.actorUuid}]`:hit.actorUuid}${part?` (${part}${kind.length?`, ${kind.join(", ")}`:""})`:""}`;
 }
 function setPatch(object,path,value) {
   const keys=path.split(".");let target=object;
