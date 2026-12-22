@@ -3209,11 +3209,16 @@ The application retains its exact phase-stamp-plus-five endpoint convention.
 Ordinary links now support installed guard actuators and concealed turrets under
 one requested direction, preserving their separate timers and individual controls.
 Nesting, deduplication, grouped-quantity refusal, shared-guard refusal and whole
-preflight policy are explicit application integrity choices. Smart/mixed weapon
-and mechanism groups remain unsupported here, not source-forbidden. The
+preflight policy are explicit application integrity choices. Smart links with
+mechanisms remain unsupported here, not source-forbidden; mixed ordinary links
+are covered under "Design-time link validation". The
 [verification record](nonweapon-link-verification.md) separates real timed starts
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
+
+The crew firing action is recorded first; the mechanisms then start in one
+vehicle update, all or none. If that update fails, the action stays used.
+This is an application choice.
 
 ## Design-time link validation
 
@@ -3240,13 +3245,34 @@ reconfiguration. When a save names no aimed weapon, the saved choice is kept
 while it still passes; otherwise the first passing type is stored. This is
 application integrity policy, not a source rule.
 
-Page 57 lets one link activate any equipment, including weapons together with
-other equipment. This system cannot yet activate a link that mixes weapons with
-raise/lower mechanisms in one firing action. Such graphs are classified and
-refused with one explicit reason at configuration, on the record sheet, at fire
-time and in the deployment service. This is an application limit, not a source
-prohibition. The p. 58 smart-link treatment of mechanisms is still awaiting a
-decision and is unchanged.
+Page 57 lets one link join any two or more pieces of equipment so that a single
+firing action activates them, including weapons together with other equipment.
+An ordinary link mixing weapons with raise/lower mechanisms is fired with one
+chosen direction for its mechanisms, using the crew member's firing action:
+- Its weapons follow every ordinary link rule; mechanisms take no part in the
+  volley. The mechanisms start the five-phase operation of p. 58 and never
+  move on their own.
+- An attack is prepared, rolls every die, then commits once in one vehicle
+  update. A synchronous check just before the write must reach the same plan
+  (shots, targets, burst bystanders), or nothing is written. The crew stamp
+  is written first. Damage and fields follow the commit; a failure reports
+  what to apply by hand.
+- Every vehicle update is read back by its planned leaf values, so fields
+  Foundry adds don't count. All present: saved, even if the update rejected.
+  A rejection with none present saved nothing. Anything else is reported as
+  saved only in part: no damage is queued, and the GM gets each hit to apply.
+- Scheduled automatic fire is planned again after its dice. If the encounter,
+  turn, phase or active GM changed meanwhile, the phase's automatic fire stops
+  and nothing more is spent.
+- A request to fire and move mechanisms is refused once its link no longer
+  holds mechanisms, and a link refused because of its mechanisms (a smart link
+  holding one, or a grouped quantity) gives that reason, not a weapon error.
+- Limits: follow-ups aren't atomic with the commit, and a change saved on the
+  server after the local check is not detected.
+These ordering and refusal choices are application policy, not source rules.
+The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
+smart link that itself holds a mechanism stays refused; a weapon-only smart
+sublink beside a mechanism fires as an ordinary smart link.
 
 Classic does not define a link that moves some members up and others down at the
 same time. A link activates its equipment with one firing action, and p. 58 gives
