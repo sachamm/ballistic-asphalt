@@ -22,8 +22,10 @@ export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=
 // A vehicle update is read back: its `planned` [itemId, path, value] all
 // present means saved, even if it rejected; a hook may also strip fields.
 // A rejection with none present saved nothing; else it is incomplete (`committed`).
-export async function saveVehicle(actor,update,planned) {
- const read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),landed=()=>planned.filter(entry=>sameValue(read(entry),entry[2])).length;
+// Planned values as leaf paths: fields Foundry adds beside them don't count.
+const leaves=([id,path,value])=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length?Object.entries(value).flatMap(([key,entry])=>leaves([id,`${path}.${key}`,entry])):[[id,path,value]];
+export async function saveVehicle(actor,update,plan) {
+ const planned=plan.flatMap(leaves),read=([id,path])=>path.split(".").reduce((value,key)=>value?.[key],id?actor.items.get(id):actor),landed=()=>planned.filter(entry=>sameValue(read(entry),entry[2])).length;
  const before=landed();let written,failure;
  try{written=await actor.update(update);}catch(error){failure=error;}
  if(!failure&&written===undefined)throw new Error(`${actor.name}: the vehicle update was cancelled`);

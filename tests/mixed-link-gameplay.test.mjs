@@ -319,6 +319,13 @@ test("a vehicle commit that saves and then rejects queues its damage",async()=>{
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,1);
 });
 
+test("a vehicle commit whose save adds a default field to an operation reads as saved",async()=>{
+ const f=await setup(),original=f.a.update.bind(f.a);
+ f.a.update=async(patch,...rest)=>{const result=await original(patch,...rest);if(patch.items)f.actuator.system.guardOperation.source="default";return result;};
+ try{assert.match(await fire(f),/linked mechanism/);}finally{f.a.update=original;}
+ assert.equal(saved.pending.length,1);
+});
+
 test("a vehicle commit a hook saves only in part queues nothing and lists the damage",async()=>{
  const f=await setup({guns:2}),original=f.a.update.bind(f.a);
  f.a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.slice(1)}:patch,...rest);
