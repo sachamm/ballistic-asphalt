@@ -1970,8 +1970,9 @@ as a tire-loss hazard check before the one that failed, run again on retry; and
 if a hook drops the marker from a write that changes the value, the hit goes on
 without retry protection.
 
-Turret and armor hits: before the damage write, the hit saves a progress record in the
-GM-controlled encounter state (`hitProgress`, never owner-editable flags),
+Turret and armor hits: before the damage write, the hit saves a progress record in
+GM-only storage (a flag on a hidden journal entry with no player ownership,
+never the player-readable encounter setting or owner-editable flags),
 keyed by actor UUID, hit key and component, as "planned"; once read-back
 confirms the write it becomes "written". Each save carries its own attempt
 id, so another client's record never reads back as this one's. It stores the
@@ -1990,7 +1991,8 @@ the plan. The facing and open-door eligibility come from the queued hit, never
 the recorded inputs, and every face value must be a count that only falls. The
 first attempt and every retry run one step sequence: armor and fire, items
 (airfoils included), injuries, dependents, handling, then the damage hazard; a
-turret hit strikes no airfoil. The vehicle is read before any roll, and a change made while the
+turret hit strikes no airfoil. A hit's steps must follow that order, each done
+before the next starts, and a record for any other part of the hit is malformed. The vehicle is read before any roll, and a change made while the
 damage is prepared stops the hit before any plan.
 
 A written record's damage is never applied or checked again, so later damage
@@ -2053,6 +2055,15 @@ takes a settled hit out of its queue stores a reconciliation note for each step
 left uncertain; every phase-advance report repeats it until the GM acknowledges
 it (an Acknowledge button on a record sheet). Notes block play only as holds;
 ending reports them, and they carry into the next encounter.
+
+The records hold crew health, gear and item values, so players never receive
+them; the primary GM, who resolves every queued hit, alone reads and writes
+them. The queue stays in the encounter setting: a settled hit's records are
+removed after the save that takes it out of the queue, and any left by a failed
+removal go before the next hit runs (only the queue head has records). Records
+an earlier version kept in the encounter setting move to GM-only storage on the
+primary GM's load, or before the next advance or discard, and are then removed
+from the setting.
 
 Upgrade: an encounter started before this change (no `hitRecords` mark) saves
 (on GM load or its next command) which hit is at the queue's head, the only one
