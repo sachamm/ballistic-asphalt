@@ -1977,68 +1977,54 @@ Armor and turret hits use hit records and steps.
 
 Records: before its first effect, the queue head gets a record in a GM-only
 store: a flag on a hidden journal entry with default ownership none. This
-hides it from view, as Foundry hides concealed equipment. It is not a security
-boundary: Foundry v14.371 sends every world document, flags included, to every
-logged-in user (dist/packages/world.mjs World load; server-document.mjs static
-dump; server-backend.mjs broadcasts each modifyDocument result to the world
-room; _getDocuments checks no permission). The encounter setting keeps only
-the entry's id. The record holds a random hit id, a random token per step and,
+hides it from view, as Foundry hides concealed equipment; it is not a security
+boundary (Foundry v14 sends every world document, flags included, to every
+user). The encounter setting keeps only the entry's id. The record holds a random hit id, a random token per step and,
 for an armor or turret hit, the inputs its damage reads (struck and opposite
 faces, door, items, crew gear, turn) and every die rolled (door, layer picks,
 location, interception). Damage is a pure function of these (Classic pp. 41,
-48–49), so every attempt works out the same result. A record that cannot give
-a plan (no hit id, a wrong facing, a negative face, missing crew gear facts or
-a missing die) stops the hit before any effect. Once the record exists the
+48–49). A record that cannot give a plan stops the hit before any effect. Once the record exists the
 encounter marks the head started (`hitStarted`, the key alone, cleared when it
 settles or is discarded); a started head whose record is missing stops for
 the GM. The store holds only the queue head's record, written only by the
-active GM and only for the head. A cancelled store creation names nothing; an
-advance whose phase changed meanwhile stops; a store made while another GM
-session named a valid one is deleted. A store that is gone or player-readable
-stops the head for the GM to discard. A new encounter keeps the last store
-only while it is valid and GM-only.
+active GM. A store that is gone or player-readable stops the head for the GM
+to discard; a duplicate made by another GM session is deleted.
 
 Steps: each effect is one update of one document, writing absolute values and,
 in the same update, its marker (`flags.ballistic-asphalt.hits.<step token>`).
-Tokens live only in the store, so a marker on an owner's sheet reveals no
-other step (this guards the UI, not the client's data). A vehicle hit's armor
-faces, fire effect and damaged items are one step. Crew injuries, airfoils and
-the damage hazard still follow as plain writes and repeat on retry (as before);
-the follow-up makes them steps. Dependents and handling equipment are worked
+Tokens live only in the store. A vehicle hit's armor faces, fire effect and
+damaged items are one step. Crew injuries, airfoils and the damage hazard
+follow as plain writes (the follow-up makes them steps); an injury first
+compares its person's protection with the record and stops if it changed. Dependents and handling equipment are worked
 out again from what is saved. A retry skips a step whose marker is present.
 Other keys are ignored, and settled hits' markers drop off on the next write.
 An unapplied armor step first compares both faces, each damaged item (DP,
 rockets) and the struck crew's protection with what the hit found; any change,
 a gone item or a gone crew member stops it with nothing applied, so a weapon
-destroyed meanwhile is never restored. A record missing a token it was made
-with, or item facts (pod, rockets) for an item it names, is malformed.
+destroyed meanwhile is never restored.
 
 Foundry facts this relies on (v14): a document and its embedded items in one
 update are one database batch (common/data/fields.mjs,
 EmbeddedCollectionField), so a marker saves exactly with its values. A
 cancelled update resolves to undefined (common/abstract/document.mjs); every
 step writes a new marker, so undefined means cancelled and the hit stays
-pending with a GM note, as after a throw. An unkeyed write (a collision, a GM
-command) leaves out unchanged fields first, then reports a cancellation as not
-applied. Phase ends (with discards and acknowledgments) and store writes each run one
-at a time on the active GM's client; a GM no longer active writes no note
-(common/utils/semaphore.mjs). A saved plan is never replaced. The store is made
+pending with a GM note. Phase ends (with discards and acknowledgments) and store writes each run one
+at a time on the active GM's client (common/utils/semaphore.mjs); a GM handoff
+or changed encounter writes no note and publishes only that the hit stopped. A saved plan is never replaced. The store is made
 only when the phase end has queued hits. Limits: steps on different documents
-are not atomic together (the retry applies the rest); there is no
-compare-and-swap; a hook that strips values but keeps a marker is taken as
-applied; an owner can delete or forge markers, but only on documents they can
-already write, whose values they could edit anyway.
+are not atomic together; a hook that strips values but keeps a marker is taken
+as applied; an owner can forge markers only on documents they can edit anyway.
 
 Upgrade: in an encounter started before hit records (no `hitRecords` mark),
 the queue head at the first phase end may be part-applied with no record, so
 it stops for the GM (conservatively). Acknowledging its own hold note
-(`upgrade:<key>`; not a stop note, nor every note at once) applies it in full;
+(`upgrade:<key>`, its own warning and Release button) applies it in full;
 discarding drops it. Once it leaves, or if the queue was empty, the encounter
 takes the mark.
 
 Any error that stops a queued hit leaves one note for it, replaced on each
 stop (an unreadable participant only when it is the hit's target; a late
-reason for a hit no longer at the head is not saved). The shared note says
+reason for a hit no longer at the head is not kept). The shared note says
 only that the hit stopped; the reason, which may name crew or concealed
 equipment, stays in the GM-only store until the hit settles, shown on the GM's
 sheet (not when a later stop's own could not be stored) and in the GM's error

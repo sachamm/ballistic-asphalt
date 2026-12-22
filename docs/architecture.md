@@ -221,17 +221,16 @@ outcomes and their retry behaviour are in docs/rules-sources.md.
 - The queue head's record (a random hit id, a random token per step and, for an armor hit, the inputs
   and dice its damage is computed from) is saved before its first effect in a
   flag on a hidden journal entry with default ownership none, so it stays off
-  players' screens (no journal listing or sheet shows it to them). This hides
-  it from view, as Foundry hides everything else (concealed equipment
-  included); it is not a security boundary: Foundry v14.371's server sends every world document, flags included, to every logged-in user: world load dumps all documents unfiltered (dist/packages/world.mjs, World; server-document.mjs, static dump, with no ownership test), every modifyDocument result is broadcast to the whole world room (server-backend.mjs), and any user may get any document (_getDocuments, no permission check). A player who inspects
-  their client's data can read it. The encounter keeps only the entry's id. Store
+  players' screens. This hides it from view, as Foundry hides concealed
+  equipment; it is not a security boundary (Foundry v14 sends every world
+  document, flags included, to every user, so a player who inspects their
+  client's data can read it). The encounter keeps only the entry's id. Store
   writes go one at a time through `foundry.utils.Semaphore`
   (common/utils/semaphore.mjs), and the active GM, encounter and queue head
   are checked once as each hit starts.
 - A hit's damage is one step, a single `document.update`, writing absolute values and the
-  marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the store,
-  so no marker shown on a sheet reveals another; like the store, this guards
-  what the UI shows, not the client's data). Foundry v14 saves an
+  marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the
+  store). Foundry v14 saves an
   actor and its embedded items from one update in one database batch
   (common/data/fields.mjs, EmbeddedCollectionField), so the marker saves
   exactly with the step. Only `updateActor` fires for such an update, not
@@ -240,8 +239,6 @@ outcomes and their retry behaviour are in docs/rules-sources.md.
   or the server, common/abstract/document.mjs; a new marker means the diff is
   never empty) leaves the hit pending; a returned document means the step
   landed. Nothing is read back.
-- Limits: no atomicity across documents (the retry applies the steps still
-  missing), no compare-and-swap (an absolute write replaces a change made to
-  the same fields between attempts), a hook that strips a step's values but
-  keeps its marker, and an owner deleting a marker on their own document
-  (which replays that step there).
+- Limits: no atomicity across documents, no compare-and-swap, a hook that
+  strips a step's values but keeps its marker, and an owner deleting a marker
+  on their own document.

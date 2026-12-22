@@ -39,7 +39,7 @@ together; that assumption still needs verification against actual Foundry storag
 | Receipt candidate, before/after each target-write failure | Explicit reconciliation reaches the intended snapshot without rerolling. |
 | Candidate, external prior-state change | Blocks before a first write; requires recovery after a partial action. |
 | Alpha, Token update fails after Actor allowance update | Allowance spent, pose unchanged; ordinary retry fails for insufficient allowance. |
-| Alpha, damage applies but acknowledgment is lost | Pending hit remains; retry applied three damage again (20 → 17 → 14). A queued hit's damage write now carries its step marker in the same update, so the lost acknowledgment leaves the hit pending and the retry skips the saved step instead of repeating it (20 → 17). |
+| Alpha, damage applies but acknowledgment is lost | Pending hit remains; retry applied three damage again (20 → 17 → 14). A queued hit's step marker now saves with its damage, so the retry skips it (20 → 17). |
 
 Do not describe the alpha's browser message-ID claim as recoverable execution.
 It prevents some duplicate events, but does not identify which gameplay writes
