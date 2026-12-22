@@ -508,7 +508,8 @@ async function adopt(actor,entry,scene) {
   // saved (even renamed or stripped by a hook) when its write ran and changed it, and
   // whether it cleared the mirror. Only those may be restored, each while it
   // still holds the value written (compared at the write).
-  const wroteRecord=!(failure instanceof TransferStopped)&&!restoredMatches(previous,actor.system.carriedObstacle);
+  // A record naming another obstacle is someone else's, never this write's.
+  const wroteRecord=!(failure instanceof TransferStopped)&&!restoredMatches(previous,actor.system.carriedObstacle)&&[entry.id,undefined].includes(actor.system.carriedObstacle?.id);
   const ourRecord=wroteRecord?structuredClone(actor.system.carriedObstacle):null,changedOperation=cleared.includes("system.personalOperation");
   // Only this adoption is undone, and only while it still holds: first the
   // stored copy, through rollBack; then, once the copy no longer names this
@@ -522,13 +523,16 @@ async function adopt(actor,entry,scene) {
   // What of it is safe to restore; the outcome checks every field against
   // the snapshot taken before the adoption, restored or not.
   const ours=()=>restoredMatches(ourRecord,actor.system.carriedObstacle);
-  const restoreRecord=released&&wroteRecord&&ours(),restoreOperation=released&&changedOperation&&!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor);
+  // The copied pending action returns only once every stored key reads back
+  // as before: the stored copy and the departed carrier's operation.
+  const storeRestored=Object.entries(before).every(([key,value])=>restoredMatches(value,rawStore()[key]));
+  const restoreRecord=released&&wroteRecord&&ours(),blockedByNewer=Boolean(actor.system.personalOperation?.kind)||!notSuperseded(previousOperation,actor),restoreOperation=released&&storeRestored&&changedOperation&&!blockedByNewer;
   if(!(failure instanceof TransferStopped)&&(restoreRecord||restoreOperation)) {
     const unchanged=guardOf("adoption",()=>(!restoreRecord||ours())&&(!restoreOperation||!actor.system.personalOperation?.kind&&notSuperseded(previousOperation,actor))?null:"the character's record changed during the adoption");
     try{await confirmedUpdate(actor,{...(restoreRecord?{"system.carriedObstacle":replace(previous)}:{}),...(restoreOperation?{"system.personalOperation":replace(previousOperation)}:{})},document=>(!restoreRecord||carriedSaved(previous)(document))&&(!restoreOperation||restoredMatches(previousOperation,document.system.personalOperation)),"The character's previous record",unchanged);}
     catch(rollback){mirrorError=` (${rollback.message.replace(/\.$/,"")})`;}
   }
-  throw adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,original:originalOperation,operation:changedOperation?previousOperation:null,wroteRecord,keptRecord:released&&wroteRecord&&!restoreRecord,newer:released&&changedOperation&&!restoreOperation,copied,errors:{store:storeError,mirror:mirrorError}});
+  throw adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,original:originalOperation,operation:changedOperation?previousOperation:null,wroteRecord,keptRecord:released&&wroteRecord&&!restoreRecord,heldBack:released&&changedOperation&&!blockedByNewer&&!storeRestored,newer:released&&changedOperation&&blockedByNewer,copied,errors:{store:storeError,mirror:mirrorError}});
 }
 // A failed adoption's outcome, decided only from a read-back of every field
 // it touches, each compared, unconditionally, with the snapshot taken before
@@ -536,14 +540,14 @@ async function adopt(actor,entry,scene) {
 // the character's record (`previous`) and its pending action (`original`, or
 // `operation` when this adoption cleared it).
 // What the adoption itself changed (`wroteRecord`, `operation`) only picks the
-// reason given. It says "undone" exactly when none is left unconfirmed; the
+// reason given; a pending action is restored only after the store reads back. It says "undone" exactly when none is left unconfirmed; the
 // rollback errors only add their reasons. A stored copy gone while another
 // copy of the obstacle exists (copiesOf) is named, never called lost. An adoption left standing (its stored copy still
 // names this character) is instead checked against the adopted state: the
 // ended pending action gone and no copy of it (`copied`) still on the
 // character, as leftOnCharacter reports. A retry is advised only while the
 // sheet would offer it: the same adopt correction the command requires.
-function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,original,operation,wroteRecord,keptRecord,newer,copied,errors}) {
+function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,original,operation,wroteRecord,keptRecord,heldBack,newer,copied,errors}) {
   const store=rawStore(),stored=store[entry.id],record=actor.system.carriedObstacle,names=record?.id===entry.id;
   const why=error=>error?` (${error.message.replace(/\.$/,"")})`:"",storeWhy=why(errors.store),conflict=errors.store instanceof TransferStopped;
   const stands=stored?.carrier===actor.uuid&&!conflict,unconfirmed=[];
@@ -563,7 +567,7 @@ function adoptionOutcome({actor,entry,scene,head,before,snapshot,previous,origin
   // A newer action keeps the cleared one from being restored: said as such.
   // The pending action is checked against what this adoption cleared at its
   // write (newer than the snapshot if saved meanwhile), else the snapshot.
-  if(!stands&&!restoredMatches(operation??original,actor.system.personalOperation))unconfirmed.push(!operation?"the character's pending action changed during the adoption":newer?"the character's pending action wasn't restored because a newer one is there":`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
+  if(!stands&&!restoredMatches(operation??original,actor.system.personalOperation))unconfirmed.push(!operation?"the character's pending action changed during the adoption":heldBack?"the character's pending action wasn't restored because the stored copy wasn't put back":newer?"the character's pending action wasn't restored because a newer one is there":`the character's pending action could not be put back${unconfirmed.some(text=>text.includes(errors.mirror))?"":errors.mirror}`);
   // The remedy follows the state left: a standing adoption, a record to
   // repair, a retry, or a check by the GM.
   const offered=obstacleCorrections(actor,scene).some(candidate=>candidate.mode==="adopt"&&candidate.entryId===entry.id);
