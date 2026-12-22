@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Retry safety for queued hits (docs/rules-sources.md): each step is one update of one document writing absolute values from its GM-only store record plus the marker flags.ballistic-asphalt.hits.<step token> (tokens live only in the store, so no sheet shows another step's). Foundry v14 saves a document and its embedded items in one batch, so a present marker means the step landed (skipped) and an absent one means none of it did (applied again); update() resolving undefined means cancelled, and each keyed write adds a marker, so its diff is never empty.
 import {saveEncounter} from "./encounter-store.mjs";
-import {addStepToken,keepRecordResult} from "./hit-store.mjs";
+import {addStepToken,keepRecordResult,saveHitRecord} from "./hit-store.mjs";
 import {grenadePhaseStatus} from "../rules/grenades.mjs";
 const ID="ballistic-asphalt";
 
@@ -102,17 +102,20 @@ export async function stepUpdate(document,progress,step,update,what,result=undef
   // Values already saved are left out, so a no-op unkeyed write is skipped, not read as cancelled.
   if(!progress)update=changedOnly(document,update);
   if(!progress&&!Object.keys(update).length)return undefined;
+  const changed=()=>new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`),live=()=>({...writtenPlan(document,update),...(found?.inputs?{inputs:plainCopy(found.inputs(document))}:{})});
   // An unforeseen step gets its token first, saved with its result and staged dice in one write; the first plan wins, so a retry working out another result stops for the GM.
-  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&!sameFacts(stepResult(progress,step),result))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
+  if(progress&&result!==undefined&&stepResult(progress,step)!==undefined&&!sameFacts(stepResult(progress,step),result))throw changed();
   if(progress) {
     const plan={...writtenPlan(document,update,found),...(found?.inputs?{inputs:found.seen}:{})},saved=stepResult(progress,`plan:${step}`);
-    if(saved!==undefined&&!sameFacts(saved,plan))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
+    if(saved!==undefined&&!sameFacts(saved,plan))throw changed();
+    // A first plan the document no longer matches (changed during the step's waits) is never saved: only what was staged before it (dice, a protection snapshot) is, so a retry after the GM restores the target reuses it.
+    if(saved===undefined&&!sameFacts(live(),plan)){if(progress.staged){progress.staged=false;await saveHitRecord(progress.key,progress.record);}throw changed();}
     if(saved===undefined){const results=plain(progress.record.results)?progress.record.results:{};progress.record={...progress.record,results:{...results,[`plan:${step}`]:plan}};progress.staged=true;}
   }
   // A token, result and plan already saved are not written again.
   if(progress&&(!tokenOf(progress,step)||progress.staged||(result!==undefined&&stepResult(progress,step)===undefined))){await addStepToken(progress,step,result);progress.staged=false;}
   // With no wait before the write, the plan's found values and inputs are reread after the store writes.
-  if(progress&&!sameFacts({...writtenPlan(document,update),...(found?.inputs?{inputs:plainCopy(found.inputs(document))}:{})},stepResult(progress,`plan:${step}`)))throw new Error(`${what}: the target changed since this hit's plan was saved; nothing more was applied. ${RECONCILE}`);
+  if(progress&&!sameFacts(live(),stepResult(progress,`plan:${step}`)))throw changed();
   const saved=await document.update(progress?{...update,...markStep(document,progress,step)}:update);
   if(saved===undefined&&!progress)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied.`);
   if(saved===undefined)throw new Error(`${what} was cancelled before it saved (a hook or the server refused the update); nothing of it was applied. The hit stays pending: advance again to retry, or discard the hit.`);

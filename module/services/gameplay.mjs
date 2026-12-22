@@ -29,6 +29,7 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,waterPortFlooded,WATER_PO
 import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
+import {workingWheelguards} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment} from "./linked-deployments.mjs";
 import {MIXED_LINK_MESSAGE} from "../rules/linked-deployments.mjs";
@@ -831,14 +832,15 @@ export function clearPreview(reason="Scene, phase or record changed. Preview aga
 
 // `token` names the counter the control check is made for; without it the
 // actor's first active counter is used.
-// What a control check or crash reads: speed, handling, conditions and the driver's eligibility and skill.
-const controlFacts=state=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0};};
+// What a control check or crash reads: speed, handling, conditions, the crash it may replace and the driver's eligibility and skill.
+const controlFacts=state=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0};};
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard"}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
   // The values the check is worked out from, before its dice (stepBase).
-  const base=progress?stepBase(actor,controlFacts(state)):null;
+  // Its outcome is worked out from these facts as read then (seen), never from values changed during its dice.
+  const base=progress?stepBase(actor,controlFacts(state)):null,seen=base?.seen??controlFacts(state)(actor);
   let environment=road&&difficulty>0?conditionDifficulty(actor.system.conditions):0;
   const token=counter??actor.getActiveTokens(false,true)[0];
   if(road&&difficulty>0&&token) {
@@ -850,7 +852,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   difficulty=Math.max(0,difficulty+environment);
   const requirement=controlRequirement({speed:actor.system.speed,handling:actor.system.handling,difficulty});
   const controlRoll=requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
-  const check = controlCheck({speed: actor.system.speed,handling: actor.system.handling,difficulty,roll:controlRoll});
+  const check = controlCheck({speed: seen.speed,handling: seen.handling,difficulty,roll:controlRoll});
   const update = {"system.handling": check.handling};
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
@@ -862,15 +864,14 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   if (!check.success||forceCrash) {
     onLoss?.();
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
-    const driver=vehicleDriver(actor,state);
-    const skill=driver?.system.health.value>=2?driverAbility(actor,driver).skill:0;
-    let crash = crashResult({table,dice: (await dice("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
+    const skill=seen.skill;
+    let crash = crashResult({table,dice: (await dice("2d6")).total,speed: seen.speed,difficulty,skill,modifier:terrainCrashModifier(seen.conditions)+crashModifier});
     if (crash.followup === true) {
-      const followup = crashResult({table: 1,dice: (await dice("2d6")).total,speed: actor.system.speed,difficulty,skill,modifier:terrainCrashModifier(actor.system.conditions)+crashModifier});
+      const followup = crashResult({table: 1,dice: (await dice("2d6")).total,speed: seen.speed,difficulty,skill,modifier:terrainCrashModifier(seen.conditions)+crashModifier});
       // Table two's no-aimed-fire restriction survives a mild table-one roll.
       crash = {...followup,fishtail: crash.angle,firePenalty:crash.firePenalty};
     }
-    const old = actor.system.turnState.crash;
+    const old = seen.crash;
     if (!old || crash.total >= old.total) {
       update["system.turnState.crash"] = replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(old,state,()=>travelHeading ?? headingOfTravel(actor,undefined,token),inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining: crash.kind === "vault" ? (await dice("1d6")).total : 0});
       update["system.turnState.special"]=null;
@@ -1005,14 +1006,14 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     // Its base and inputs (tires, HC, shrouds), read before the interception roll.
-    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),guards:operationalItems(a).filter(item=>item.system.kind==="wheelguard").map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal])})):null;
+    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType])})):null;
     const dice=stepDice(progress,"tire",roll);
     intercepted=await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
     await dice.save();
     const before=tires[tireIndex].value;
     tires[tireIndex].value=Math.max(0,before-intercepted.amount);
     excess=Math.max(0,intercepted.amount-before);
-    if(hit.wheelDamage&&actor.system.tires[tireIndex].value>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
+    if(hit.wheelDamage&&before>0&&!tires[tireIndex].value)Object.assign(tires[tireIndex],{wheelLost:true,missing:true});
     // The plan names the tire and shroud it changes, before and after, so a retry finding either changed stops.
     const shroud=intercepted.guard?actor.items.get(intercepted.guard._id):null,armorOf=system=>({plastic:system.guardArmor.value,metal:system.guardMetal.value});
     const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null};
@@ -1037,7 +1038,7 @@ async function controlOnce(actor,progress,step,label,run) {
 // A damage hazard whose dice were saved but is no longer due (its driver changed) stops for the GM.
 async function hazardOnce(actor,progress,due,run) {
   if(due)return controlOnce(actor,progress,"hazard","the damage hazard",run);
-  if(progress&&stepDone(actor,progress,"hazard")===undefined&&stepResult(progress,"dice:hazard")!==undefined)throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver or the sidecar changed); nothing more was applied. ${RECONCILE}`);
+  if(progress&&stepDone(actor,progress,"hazard")===undefined&&["dice:hazard","plan:hazard"].some(name=>stepResult(progress,name)!==undefined))throw new Error(`${actor.name}: the damage hazard this hit began is no longer due (its driver or the sidecar changed); nothing more was applied. ${RECONCILE}`);
   return "";
 }
 
@@ -2019,9 +2020,8 @@ async function updateTires(actor,tires,state,heading,options) {
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
     onLoss?.();
-    const person=vehicleDriver(actor,state);
-    const base=progress?stepBase(actor):null,dice=stepDice(progress,"tireCrash",roll),crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
-    const update=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),options?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0})}:{};
+    const base=progress?stepBase(actor,controlFacts(state)):null,seen=base?.seen??controlFacts(state)(actor),dice=stepDice(progress,"tireCrash",roll),crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:seen.speed,difficulty:6,skill:seen.skill,modifier:terrainCrashModifier(seen.conditions)});
+    const update=!seen.crash||crash.total>=seen.crash.total?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(seen.crash,state,()=>heading??headingOfTravel(actor),options?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0})}:{};
     await dice.save();
     await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`,undefined,base);
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);
