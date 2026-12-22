@@ -330,7 +330,8 @@ export function registerGameplay() {
   // changing there changes what characters on those scenes may pick up.
   const sceneOf=id=>globalThis.game?.scenes?.get?.(id)??(canvas.scene?.id===id?canvas.scene:null);
   const onScenes=records=>records.flatMap(record=>[record.from?.scene,record.placing?.scene]).filter(Boolean).flatMap(id=>sceneOf(id)?.tokens?.contents??[]).map(token=>token.actor);
-  const affected=records=>[...(game.user?.isGM&&records.some(orphanedEntry)?everyone():[]),...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
+  // No records, no characters: nothing is scanned.
+  const affected=records=>!records.length?[]:[...(game.user?.isGM&&records.some(orphanedEntry)?everyone():[]),...records.map(record=>actorOf(record.carrier??record.owner)),...everyone().filter(actor=>records.some(record=>record.id&&actor?.system?.carriedObstacle?.id===record.id)),...onScenes(records)];
   let lastStore=null;
   const storeChanged=value=>{
     const before=lastStore,after=structuredClone(value??{});lastStore=after;

@@ -1352,6 +1352,12 @@ test("an obstacle choice follows the sheet from none in reach to one, and throug
   mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"");assert.equal(sheet._obstacleLost,true);
   sheet._rememberControls();mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"","it stays cleared across a rerender");assert.equal(sheet._obstacleLost,true);
   input.value="";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleLost,false);
+  // That empty choice was the player's: it stays empty across rerenders, unlike none in reach.
+  sheet._rememberControls();mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"","an explicit empty choice is kept");
+  sheet._rememberControls();mount(select(["s/r1","s/r2"]));await sheet._onRender({},{});assert.equal(input.value,"","and kept again");
+  // Choosing an obstacle by hand ends it: that obstacle is kept instead.
+  input.value="s/r2";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleCleared,false);
+  sheet._rememberControls();mount(select(["s/r1","s/r2"]));await sheet._onRender({},{});assert.equal(input.value,"s/r2");
 });
 
 test("a chosen obstacle isn't carried over to another scene's Region with the same id",async()=>{

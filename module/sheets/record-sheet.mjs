@@ -393,11 +393,12 @@ function recordSheet(Base) {
       if(this._actionControlsWritable()){
         const values=new Map(this._controlValues??[]);
         for(const input of this.element.querySelectorAll("[data-input]"))if(!input.matches(":disabled"))values.set(input.dataset.input,input.type==="checkbox"?input.checked:input.value);
-        // An obstacle choice is kept only while the player chose one, or while a
-        // choice no longer offered stays cleared: an empty or hidden choice
-        // (none in reach, or carrying) must not override the next default.
+        // An obstacle choice is kept only while the player chose one (the empty
+        // option included, `_obstacleCleared`), or while a choice no longer
+        // offered stays cleared: an empty or hidden choice otherwise (none in
+        // reach, or carrying) must not override the next default.
         const choice=this.element.querySelector?.('[data-input="obstacleRegion"]');
-        if(choice?choice.dataset?.clearMissing!==undefined&&!choice.value&&!this._obstacleLost:this.document?.type==="driver"){values.delete("obstacleRegion");if(!choice)this._obstacleLost=false;}
+        if(choice?choice.dataset?.clearMissing!==undefined&&!choice.value&&!this._obstacleLost&&!this._obstacleCleared:this.document?.type==="driver"){values.delete("obstacleRegion");if(!choice)this._obstacleLost=this._obstacleCleared=false;}
         this._controlValues=values;if(values.get("obstacleRegion"))this._obstacleLost=false;
       }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
@@ -436,8 +437,9 @@ function recordSheet(Base) {
     }
     _bindActionControlDrafts(options) {
       for(const input of this.element.querySelectorAll("[data-input]")){
-        // Choosing an obstacle by hand ends the "no longer offered" notice.
-        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion")this._obstacleLost=false;this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
+        // Choosing an obstacle by hand ends the "no longer offered" notice;
+        // choosing the empty option by hand is kept as the player's choice.
+        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleCleared=!input.value;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
         input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
       }
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}

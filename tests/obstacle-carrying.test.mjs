@@ -2499,6 +2499,10 @@ test("deleting a scene refreshes a character whose record names a copy placed th
   const iterate=game.actors[Symbol.iterator];game.actors[Symbol.iterator]=function(){scans++;return iterate.call(this);};
   try{assert.deepEqual(fire("updateRegion",road,{name:"Lane"}),[]);}finally{delete game.actors[Symbol.iterator];}
   assert.equal(scans,0);
+  // A deletion that concerns no stored record reads no character either.
+  scans=0;game.actors[Symbol.iterator]=function(){scans++;return iterate.call(this);};
+  try{assert.deepEqual(fire("deleteToken",{uuid:"Scene.scene.Token.t9",actor:{uuid:"Actor.unrelated"}}),[]);}finally{delete game.actors[Symbol.iterator];}
+  assert.equal(scans,0);
 });
 
 test("a failed adoption says it was undone only when every field its rollback restores reads back as before",async()=>{
