@@ -45,12 +45,17 @@ export const stepResult=(progress,step)=>{const results=progress?.record?.result
 // Keeps a result in the record without a document write (a location roll).
 export const keepResult=(progress,step,result)=>keepRecordResult(progress,step,result);
 // A step's dice, rolled once. A keyed step's first attempt keeps them in the
-// GM-only record before it writes (save()); every later attempt replays them
-// in order, whether or not its marker saved, so a cancelled or failed write is
-// retried with the same dice. The marker only says the step landed. A retry
-// that asks for other dice than were kept (the target changed since) stops
-// for GM review. An unkeyed step rolls as before. roll: formula => {total, dice}.
-const isRoll=value=>plain(value)&&isText(value.formula)&&isCount(value.total)&&Array.isArray(value.dice)&&value.dice.every(isCount);
+// GM-only record before it writes (save(), an empty list when it rolled
+// none); every later attempt replays them in order, whether or not its marker
+// saved, so a cancelled or failed write is retried with the same dice. The
+// marker only says the step landed. A retry that asks for other dice than
+// were kept, more or fewer (the target changed since), stops for GM review. An unkeyed step rolls as before. roll: formula => {total, dice}.
+// A kept roll is checked against its formula (n dice of f faces, no modifier):
+// each die within its faces and the total their sum.
+const isRoll=value=>{
+  const match=plain(value)&&isText(value.formula)?/^([1-9]\d?)d([1-9]\d{0,2})$/.exec(value.formula):null;
+  return Boolean(match)&&Array.isArray(value.dice)&&value.dice.length===Number(match[1])&&value.dice.every(die=>Number.isSafeInteger(die)&&die>=1&&die<=Number(match[2]))&&value.total===value.dice.reduce((sum,die)=>sum+die,0);
+};
 export function stepDice(progress,step,roll) {
   if(!progress)return Object.assign(formula=>roll(formula),{save:async()=>{}});
   const key=`dice:${step}`,kept=stepResult(progress,key);
@@ -59,11 +64,12 @@ export function stepDice(progress,step,roll) {
   const changed=()=>new Error("The target of the pending hit changed since its dice were rolled; nothing more was applied. The hit stays pending for GM review: apply the rest by hand, then discard the hit.");
   const recorded=async formula=>{
     if(next<dice.length){const saved=dice[next++];if(saved.formula!==formula)throw changed();return {total:saved.total,dice:[...saved.dice]};}
+    if(kept!==undefined)throw changed();
     const result=await roll(formula);dice.push({formula,total:result.total,dice:[...result.dice]});next++;return result;
   };
   recorded.save=async()=>{
     if(next<dice.length)throw changed();
-    if(dice.length!==(kept?.length??0))await keepRecordResult(progress,key,dice);
+    if(kept===undefined)await keepRecordResult(progress,key,dice);
   };
   return recorded;
 }

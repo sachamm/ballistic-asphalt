@@ -1983,13 +1983,16 @@ it carries no data. What a step works out that a retry needs (a tire step's
 interception and tire-loss events, a sidecar's passenger share, a trike's
 location roll, a light's DP, an injury's protection and dice) is kept in the
 GM-only record before the step writes. So are every step's dice (a control
-check's control, crash, direction and vault dice, a wheel-loss crash roll, a
+check's control, crash, direction and vault dice, a wheel-loss crash's roll,
+direction and vault dice, a
 wheelguard's interception die, a sidecar's picks): kept once before the first
 write and replayed on every later attempt, whether or not the step's marker
 saved, so a cancelled or failed write is retried with the dice it rolled, and
 the step's values are worked out again from those dice and what is saved. The
-marker only says whether the step landed. A retry that calls for other dice
-than were kept (the target changed meanwhile) stops for the GM. A vehicle hit's armor faces,
+marker only says whether the step landed. A step that rolled no dice keeps
+an empty list. A retry that calls for other dice than were kept, more or
+fewer (the target changed meanwhile), stops for the GM, and kept dice their
+formula cannot give make the record malformed. A vehicle hit's armor faces,
 fire effect and damaged items are one update of the vehicle; each crew injury,
 with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
 update of that person; the airfoils, the damage hazard, a wheel-loss crash and
@@ -1998,7 +2001,8 @@ through its vehicle's update. A tire hit saves the wheelguard's interception,
 the tire, HC and handling in one update; its interception and tire-loss
 events drive the steps after it (a replay refreshes handling equipment too).
 A sidecar hit saves the sidecar's armor, fire and items in one update, with
-the passenger's share, protection and interception dice recorded before it; the
+the passenger's share, protection and interception dice recorded before it
+(a retry of a sidecar step that never saved still checks that protection); the
 passenger's injury and the damage hazard are steps of their own. A trike hit
 on its exposed-wheel side keeps its location roll, so a retry goes the same
 way. A cycle hit is not

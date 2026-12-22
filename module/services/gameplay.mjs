@@ -1969,7 +1969,7 @@ async function updateTires(actor,tires,state,heading,options) {
     onLoss?.();
     const person=vehicleDriver(actor,state);
     const dice=stepDice(progress,"tireCrash",roll),crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:actor.system.speed,difficulty:6,skill:person?.system.health.value>=2?driverAbility(actor,person).skill:0,modifier:terrainCrashModifier(actor.system.conditions)});
-    const update=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),options?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await roll("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await roll("1d6")).total:0})}:{};
+    const update=!actor.system.turnState.crash||crash.total>=actor.system.turnState.crash.total?{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace({...crash,notBefore:phaseStamp(state)+1,...replacementHeading(actor.system.turnState.crash,state,()=>heading??headingOfTravel(actor),options?.inherit!==false),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0})}:{};
     await dice.save();
     await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`);
     summaries.push(`${actor.name}: wheel-loss crash ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${actor.system.turnState.crash.kind}`);

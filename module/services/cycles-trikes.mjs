@@ -94,7 +94,13 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
       } else {
         injury = {id: picked.passenger.id, amount: remaining};
         // The passenger's protection and dice, kept with this step's outcome.
-        if (progress) injury.protection = await injuryProtection(picked.passenger, remaining, {weaponHit: !hit.collision}, dice);
+        if (progress) {
+          injury.protection = await injuryProtection(picked.passenger, remaining, {weaponHit: !hit.collision}, dice);
+          // A retry of a step that never saved still checks the protection
+          // its first attempt recorded.
+          const prior = stepResult(progress, "sidecar")?.injury;
+          if (prior && (prior.id !== injury.id || JSON.stringify(prior.protection?.gear) !== JSON.stringify(injury.protection.gear))) throw new Error(`${picked.passenger.name}: the protection of the person this hit injures (${remaining} damage) changed since it struck; nothing more was applied. Apply the injury by hand, then discard the hit.`);
+        }
         remaining = 0;
       }
     }

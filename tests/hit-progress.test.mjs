@@ -763,16 +763,16 @@ function fixedDice(face) {
 // A step's dice are kept before its write and replayed on any retry, marker
 // or not: a run whose write is cancelled (or saved and then failed), retried
 // with other dice, ends where a clean run with the first dice does.
-async function sameDiceOnRetry(build,target,match,mode="cancel") {
+async function sameDiceOnRetry(build,target,match,mode="cancel",first=1,retry=6) {
   const snapshot=()=>JSON.stringify(game.actors.map(actor=>({system:actor.system,items:actor.items.map(item=>item.system)})));
-  resetGameplay();fixedDice(1);await build();await command("next");assert.equal(saved.pending.length,0);
+  resetGameplay();fixedDice(first);await build();await command("next");assert.equal(saved.pending.length,0);
   const expected=snapshot();
-  resetGameplay();fixedDice(6);await build();
-  resetGameplay();fixedDice(1);const run=await build();
+  resetGameplay();fixedDice(first);const run=await build();
   const restore=fault(target(run),match,mode);
   await assert.rejects(command("next"),mode==="cancel"?/cancelled before it saved/:/socket lost/);restore();
-  fixedDice(6);await command("next");assert.equal(saved.pending.length,0);
+  fixedDice(retry);await command("next");assert.equal(saved.pending.length,0);
   assert.equal(snapshot(),expected,"the kept dice, applied once");
+  return run;
 }
 const moving=build=>async()=>{const run=await build();run.b.system.speed=60;await command("skipMovement",run.b);return run;};
 test("a cancelled control check is retried with its kept dice",async()=>{
@@ -869,4 +869,37 @@ test("a delayed stop detail of a hit no longer at the queue head never replaces 
   const head=`${saved.id}:0`,before=stopDetails();assert.ok(before[head],"the head's detail is stored");
   await saveStopDetail(`${saved.id}:7`,"stale");
   assert.deepEqual(stopDetails(),before);
+});
+
+test("a cancelled wheel-loss crash keeps its direction and vault dice too",async()=>{
+  const run=await sameDiceOnRetry(crashFixture,run=>run.b,update=>"system.turnState.crash" in update,"cancel",6,1);
+  const crash=run.b.system.turnState.crash;
+  assert.ok(crash.direction!==undefined||crash.remaining>0,"the fixture's crash rolls a direction or vault die");
+});
+test("a retry that needs dice the first attempt did not roll stops for the GM",async()=>{
+  // Handling 6 at speed 60: the D1 hazard needs no control roll, and an
+  // empty dice list is kept. Handling lost before the retry would need one.
+  const {b,lamp}=await setup({light:true});b.system.speed=60;b.system.handling=6;await command("skipMovement",b);queue(lightHit(b,lamp));
+  const restore=fault(b,control,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  assert.deepEqual(Object.values(records())[0].results["dice:hazard"],[],"no dice, kept as such");
+  b.system.handling=-4;
+  await assert.rejects(command("next"),/changed since its dice were rolled; nothing more was applied/);
+  assert.equal(b.system.turnState.crash,undefined);
+});
+test("kept dice that their formula cannot give make the record malformed",async()=>{
+  const {b}=await moving(hazardFixture)();
+  const restore=fault(b,control,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const kept=Object.values(records())[0].results["dice:tireHazard-front-left"];assert.ok(kept.length,"the control die is kept");
+  kept[0].dice=[0];kept[0].total=0;
+  await assert.rejects(command("next"),/progress record is malformed; nothing was applied/);
+});
+test("a sidecar step cancelled before it saved still checks its passenger's recorded protection",async()=>{
+  const {q,b}=await sidecarFixture();
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  q.items.at(-1).system.durability.value=1;
+  await assert.rejects(command("next"),/protection of the person this hit injures \(\d+ damage\) changed since it struck; nothing more was applied/);
+  assert.equal(q.system.health.value,3);
 });
