@@ -166,6 +166,20 @@ test("a failed second write rolls the first one back",async()=>{
   assert.equal(scene.regions.length,0);assert.ok(carriedEntry(p));assert.equal(carryingObstacle(p.system),true);
 });
 
+test("the GM sets an obstacle down for a carrier who can't act",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/Only a carrier who can't act or is prone/);
+  p.system.health.value=1;
+  await assert.rejects(command("putDownObstacle",p),/This character cannot act\./);
+  // An owner asking for a release is refused, with nothing changed.
+  const before=[JSON.stringify(game.settings.get("ballistic-asphalt","carriedObstacles")),JSON.stringify(p.system.carriedObstacle),JSON.stringify(p.system.personalOperation)];
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{release:true}},owner),/^Error: Only the GM sets down an obstacle for a carrier who can't act\.$/);
+  assert.deepEqual([JSON.stringify(game.settings.get("ballistic-asphalt","carriedObstacles")),JSON.stringify(p.system.carriedObstacle),JSON.stringify(p.system.personalOperation)],before);assert.equal(scene.regions.length,0);
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});assert.deepEqual(p.system.carriedObstacle,{});
+});
+
 test("a put-down follows the carrier's floor and level, and the obstacle must land in reach",async()=>{
   const snapshot={region:{name:"Crate",shapes:[rect(0,0,50,50)],elevation:{bottom:0,top:10,topInclusive:false},levels:["L1"],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}}},from:{elevation:0,level:"L1",scale:100}};
   const upstairs={toObject:()=>({elevation:12,level:"L2"})};
@@ -202,6 +216,20 @@ test("pending handling is cancelled by a new encounter or by going prone, and cr
   await command("pickUpObstacle",p,{regionId:obstacle.id});await phases(5);
   assert.equal(carryingObstacle(p.system),true);
   await assert.rejects(command("dropProne",p).then(()=>command("pedestrianPace",p,{pace:"crawl"})),/can't sprint or crawl/);
+});
+
+test("a GM release during a pending put-down also clears the pending action",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  assert.equal(p.system.personalOperation.kind,"obstacleCarry");
+  p.system.health.value=1;
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  assert.deepEqual(p.system.personalOperation,{});assert.equal(carryingObstacle(p.system),false);assert.equal(scene.regions.length,1);
+  p.system.health.value=3;
+  await phases(5);
+  assert.equal(scene.regions.length,1);
 });
 
 test("an encounter left unfinished doesn't block handling between encounters",async()=>{
@@ -257,6 +285,23 @@ test("a tampered carried record can't create a Region, and nothing on a Region i
   await command("pickUpObstacle",p,{regionId:scene.regions.at(-1).id});
   await setCarried(p,stored=>{stored.region.flags["ballistic-asphalt"].terrain={kind:"fixedObstacle",dp:10};});
   await assert.rejects(command("putDownObstacle",p),/Only movable obstacle Regions can be carried/);
+});
+
+test("the GM can set down an obstacle whose unlinked carrier's counter was recreated",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle=structuredClone(p.system.carriedObstacle);
+  game.actors.push(copy);scene.tokens[0].actor=copy;
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/record of this carried obstacle is missing/);
+  assert.equal(carriedEntry(copy,{gm:true}),null);
+  documents.delete(p.uuid);
+  // Once the carrier is gone, its owner still can't; only the GM can.
+  const before=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles"));
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/carrier no longer exists; the GM must finish or correct it/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),before);assert.equal(scene.regions.length,0);
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  assert.match(await command("putDownObstacle",copy),/put down Crate/);
+  assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});
 });
 
 test("rollbacks check what persisted, including writes that throw after saving",async()=>{
@@ -878,6 +923,24 @@ test("a pick-up is refused where the same obstacle couldn't be put down again",a
   assert.match(await command("putDownObstacle",p),/put down Wide post/);
 });
 
+test("a GM release ends the pending operation in the write that consumes the copy",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  const key=`operation:${p.uuid}`,id=carriedEntry(p,{gm:true}).id,set=game.settings.set,written=[];
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&!(key in args[2]))throw new Error("disconnected");return set(...args);};
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/disconnected/);
+  game.settings.set=set;
+  assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p,{gm:true}).id,id);assert.ok(obstacleOperation(p));
+  game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")written.push(structuredClone(args[2]));return set(...args);};
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  game.settings.set=set;
+  assert.ok(written.every(store=>id in store||!(key in store)));
+  assert.equal(obstacleOperation(p),null);assert.equal(carriedEntry(p,{gm:true}),null);assert.equal(scene.regions.length,1);
+});
+
 test("scheduling needs both the mirror and the stationary pace, and puts back whichever saved",async()=>{
   const {p}=walker(),obstacle=crate();p.system.pedestrian.pace="rest";
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
@@ -898,6 +961,30 @@ test("the sheet's choices leave out an obstacle that couldn't be put down again"
   const {p}=walker();scene.grid.size=200;Object.assign(scene.tokens[0],{x:200,y:200});
   region("Post",{kind:"obstacle"},rect(250,240,1,20));const wide=region("Wide post",{kind:"obstacle"},rect(250,240,10,20));
   assert.deepEqual(obstacleChoices(scene.tokens[0]).map(choice=>choice.id),[wide.id]);
+});
+
+test("a GM release that reconciles an earlier placement ends the pending operation too",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  const set=game.settings.set;let saves=0;game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{};
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/must remove one copy/);
+  game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
+  assert.equal(scene.regions.length,1);assert.ok(obstacleOperation(p));
+  // The carrier recovers during the consuming write: the stored copy and the
+  // pending operation go back, and the existing Region is left untouched.
+  const id=carriedEntry(p,{gm:true}).id,entry=structuredClone(carriedEntry(p,{gm:true})),operation=structuredClone(obstacleOperation(p)),placed=scene.regions[0],shape=JSON.stringify(placed.toObject(true));
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;p.system.health.value=3;}return result;};
+  try{await assert.rejects(command("putDownObstacle",p,{release:true}),/^Error: The release stopped: the carrier can act again, so it puts the obstacle down itself/);}finally{game.settings.set=set;}
+  assert.deepEqual(carriedEntry(p,{gm:true}),entry);assert.deepEqual(obstacleOperation(p),operation);
+  assert.equal(scene.regions.length,1);assert.equal(scene.regions[0],placed);assert.equal(JSON.stringify(placed.toObject(true)),shape);
+  p.system.health.value=1;
+  assert.match(await command("putDownObstacle",p,{release:true}),/already put down/);
+  assert.equal(scene.regions.length,1,"no second Region");
+  assert.equal(obstacleOperation(p),null);assert.equal(carriedEntry(p,{gm:true}),null);
 });
 
 test("a pace that a failed scheduling couldn't put back is reported",async()=>{
@@ -955,6 +1042,18 @@ test("an update hook editing the request in place can't pass verification",async
   await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/The carried obstacle was not saved/);
   p.update=update;
   assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);assert.equal(carryingObstacle(p.system),false);
+});
+
+test("clearing a carrier reports a pending action that wasn't cleared",async()=>{
+  const {p}=walker(),obstacle=crate(),update=p.update.bind(p);
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  p.update=async changes=>{const kept={...changes};delete kept["system.personalOperation"];return update(kept);};
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate.*pending obstacle action was not cleared; it is cancelled when next checked\./);
+  p.update=update;
+  assert.equal(carryingObstacle(p.system),false);assert.equal(obstacleOperation(p),null);
 });
 
 test("a former primary GM leaves scheduling and due operations to the active GM",async()=>{
@@ -1183,6 +1282,21 @@ test("a put-down rollback keeps a placed Region another GM edited meanwhile",asy
   assert.ok(carriedEntry(p),"the stored copy is kept for the GM to reconcile");
 });
 
+test("a GM release keeps an obstacle action saved while its Region is created",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  p.system.health.value=1;
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},create=scene.createEmbeddedDocuments;
+  scene.createEmbeddedDocuments=async(...args)=>{const made=await create(...args);await game.settings.set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),[key]:newer});p.system.personalOperation={...newer};return made;};
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  scene.createEmbeddedDocuments=create;
+  assert.equal(scene.regions.length,1);assert.equal(carriedEntry(p),null);
+  assert.equal(obstacleOperation(p).attempt,"newer");
+  assert.equal(p.system.personalOperation.attempt,"newer","and its mirror");
+});
+
 test("recovery refuses a placement made before the GM changed the stored obstacle",async()=>{
   const {p}=walker(),obstacle=crate();
   await command("pickUpObstacle",p,{regionId:obstacle.id});
@@ -1288,10 +1402,18 @@ test("a player's scheduled handling is cancelled once they lose the character or
   }
 });
 
-test("a put-down between encounters ends an earlier encounter's pending operation",async()=>{
-  const {p,obstacle}=await carrying();
+test("a GM release ends only the operation it checked, and a put-down between encounters ends an earlier one",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
-  await command("putDownObstacle",p);await command("end");
+  await command("putDownObstacle",p);p.system.health.value=1;
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},get=fromUuid;
+  globalThis.fromUuid=async uuid=>{if(uuid!==scene.tokens[0].uuid)return get(uuid);const store=game.settings.get("ballistic-asphalt","carriedObstacles");store[key]=newer;await game.settings.set("ballistic-asphalt","carriedObstacles",store);return get(uuid);};
+  try{assert.match(await command("putDownObstacle",p,{release:true,tokenUuid:scene.tokens[0].uuid}),/put down Crate/);}finally{globalThis.fromUuid=get;}
+  assert.equal(obstacleOperation(p).attempt,"newer");
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");delete store[key];await game.settings.set("ballistic-asphalt","carriedObstacles",store);
+  p.system.health.value=3;p.system.personalOperation={};await command("end");await command("pickUpObstacle",p,{regionId:scene.regions[0].id});
+  await command("start");await command("putDownObstacle",p);await command("end");
   assert.match(await command("putDownObstacle",p),/put down Crate/);
   assert.equal(obstacleOperation(p),null);assert.deepEqual(p.system.personalOperation,{});
   assert.doesNotMatch(String(await command("start")),/obstacle/);
@@ -1732,6 +1854,24 @@ test("an adoption refuses a recipient inside a vehicle",async()=>{
   assert.match(await adopting(p,"x.b"),/now carries x\.b/);
 });
 
+test("recovering an orphan ends its departed carrier's pending operation and keeps others",async()=>{
+  const unrelated={kind:"obstacleCarry",action:"putDown",owner:"Actor.other",entry:"other",attempt:"u",committed:true,encounter:"x",at:0};
+  // Adoption.
+  {const {p}=walker(),obstacle=crate();await scene.deleteEmbeddedDocuments("Region",[obstacle.id]);
+  const pending={...unrelated,owner:"Actor.gone",entry:"x.b"};
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{"x.b":{id:"x.b",name:"x.b",carrier:"Actor.gone",region:{},from:{scene:scene.id,region:obstacle.id,elevation:0,level:null,scale:100}},"operation:Actor.gone":pending,"operation:Actor.other":unrelated});
+  assert.match(await command("adoptCarriedObstacle",p,{entryId:"x.b"}),/now carries x\.b/);
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.deepEqual(Object.keys(store).sort(),["operation:Actor.other","x.b"]);assert.equal(store["x.b"].carrier,p.uuid);}
+  // A put-down through the recreated carrier.
+  {const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  await game.settings.set("ballistic-asphalt","carriedObstacles",{[id]:carriedEntry(p),[`operation:${p.uuid}`]:{...unrelated,owner:p.uuid,entry:id},"operation:Actor.other":unrelated});
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  assert.match(await command("putDownObstacle",copy),/put down Crate/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{"operation:Actor.other":unrelated});}
+});
+
 test("a cancellation that leaves only a pending action doesn't suggest Put down",async()=>{
   const {p}=walker(),obstacle=crate(),update=p.update.bind(p);
   await saveStore({r:{id:"r",name:"Crate",carrier:p.uuid,region:{},from:{scene:scene.id,region:obstacle.id}},[`operation:${p.uuid}`]:pickUpOp(p,obstacle)});
@@ -1784,6 +1924,69 @@ test("a failed adoption puts back the departed carrier's pending operation with 
   storeIs(before);assert.equal(p.system.carriedObstacle?.id,undefined);
 });
 
+test("a GM release through a recreated carrier stops when the departed carrier's operation changes during token resolution",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"};
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};copy.system.health.value=1;
+  game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const get=fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===scene.tokens[0].uuid){const store=game.settings.get("ballistic-asphalt","carriedObstacles");store[key]=newer;await game.settings.set("ballistic-asphalt","carriedObstacles",store);}return get(uuid);};
+  try{await assert.rejects(command("putDownObstacle",copy,{release:true,tokenUuid:scene.tokens[0].uuid}),/the former carrier's pending action changed during the put-down/);}finally{globalThis.fromUuid=get;}
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.ok(store[id]&&!store[id].placing);assert.deepEqual(store[key],newer);assert.equal(scene.regions.length,0);
+});
+
+test("a put-down through a recreated carrier refuses a record replaced during token resolution, keeping it",async()=>{
+  for(const release of [false,true]){
+    const {p}=walker(),obstacle=crate();
+    await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=structuredClone(carriedEntry(p));
+    const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};if(release)copy.system.health.value=1;
+    game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+    // Another GM replaces the record (an unbacked one) while the counter is found.
+    const other={id:"x.other",name:"Other"},get=fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===scene.tokens[0].uuid)copy.system.carriedObstacle={...other};return get(uuid);};
+    try{await assert.rejects(command("putDownObstacle",copy,{release,tokenUuid:scene.tokens[0].uuid}),/^Error: This character's obstacle records changed while its counter was found; try again\.$/,String(release));}finally{globalThis.fromUuid=get;}
+    assert.deepEqual(copy.system.carriedObstacle,other);assert.deepEqual(carriedStore()[id],stored);assert.equal(scene.regions.length,0);
+    resetGameplay();
+  }
+});
+
+test("a put-down stops when its carrier leaves foot during its writes, keeping the stored copy and placing nothing",async()=>{
+  for(const through of ["recreated carrier","carrier"])for(const when of ["placing","creation"]){
+    const {p}=walker(),obstacle=crate(),label=`${through} / ${when}`;
+    await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=structuredClone(carriedEntry(p));
+    let carrier=p;
+    if(through==="recreated carrier"){carrier=driver("Carrier copy");carrier.system.pedestrian={pace:"stationary"};carrier.system.carriedObstacle={id,name:"Crate"};game.actors.push(carrier);scene.tokens[0].actor=carrier;documents.delete(p.uuid);}
+    const set=game.settings.set,create=scene.createEmbeddedDocuments,board=()=>{carrier.system.onFoot=false;};
+    if(when==="placing")afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.placing){game.settings.set=set;board();}});
+    else scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);scene.createEmbeddedDocuments=create;board();return result;};
+    let message;try{message=await outcome(command("putDownObstacle",carrier));}finally{game.settings.set=set;scene.createEmbeddedDocuments=create;}
+    assert.match(message,/^Error: .*the carrier is no longer on foot/,label);
+    assert.equal(scene.regions.length,0,label);assert.equal(carriedStore()[id]?.carrier,stored.carrier,label);assert.equal(carriedStore()[id]?.placing,undefined,label);
+    resetGameplay();
+  }
+});
+
+test("a put-down stops before consuming when the carrier's record is replaced during its writes",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  // The record is replaced right after the destination is saved, before the copy is consumed.
+  const other={id:"x.other",name:"Other"},set=game.settings.set;
+  afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&value[id]?.placing){game.settings.set=set;p.system.carriedObstacle={...other};}});
+  try{await assert.rejects(command("putDownObstacle",p),/the character's record changed during the put-down/);}finally{game.settings.set=set;}
+  assert.deepEqual(p.system.carriedObstacle,other);assert.ok(carriedStore()[id]);assert.equal(scene.regions.length,0);
+});
+
+test("a put-down through a recreated carrier is undone when the departed carrier returns during it",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=carriedEntry(p);
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  const create=scene.createEmbeddedDocuments;scene.createEmbeddedDocuments=async(...args)=>{const made=await create.apply(scene,args);documents.set(p.uuid,p);return made;};
+  try{await assert.rejects(command("putDownObstacle",copy),/its carrier exists again/);}finally{scene.createEmbeddedDocuments=create;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")[id],stored);assert.equal(scene.regions.length,0);
+});
+
 // An interrupted put-down leaves a placed copy and its stored copy; the unlinked carrier is then recreated, still naming it.
 async function orphanedPlacement() {
   const {p,obstacle}=await carrying();
@@ -1793,6 +1996,25 @@ async function orphanedPlacement() {
   const copy=carrierCopy({carriedObstacle:{id,name:"Crate"}},p);
   return {copy,id,placed:scene.regions[0],remove};
 }
+
+test("a recovery through a recreated carrier puts the stored copy back when the placed Region goes during the consuming write",async()=>{
+  const {copy,id,placed,remove}=await orphanedPlacement(),set=game.settings.set,entry=game.settings.get("ballistic-asphalt","carriedObstacles")[id];
+  game.settings.set=async(...args)=>{const result=await set(...args);if(args[1]==="carriedObstacles"&&!args[2][id]){game.settings.set=set;await remove.call(scene,"Region",[placed.id]);}return result;};
+  try{await assert.rejects(command("putDownObstacle",copy),/placed obstacle Region changed or was removed meanwhile; the GM's stored copy was put back$/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles")[id],entry);assert.equal(copy.system.carriedObstacle.id,id);
+});
+
+test("a release whose consuming write fails its read-back puts the stored copy back, keeps a newer operation and the placed copy",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id;
+  await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
+  await command("putDownObstacle",p);p.system.health.value=1;
+  const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},set=game.settings.set;
+  game.settings.set=async(scope,name,value)=>{const result=await set(scope,name,value);if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;await set(scope,name,{...game.settings.get(scope,name),[key]:newer});}return result;};
+  try{await assert.rejects(command("putDownObstacle",p,{release:true}),/records it still held were put back and the others left as they are.*; the placed copy was left for the active GM/);}finally{game.settings.set=set;}
+  const store=game.settings.get("ballistic-asphalt","carriedObstacles");
+  assert.ok(store[id]?.placing,"the stored copy is back, with the destination its placed copy matches");assert.deepEqual(store[key],newer);assert.equal(scene.regions.length,1);
+});
 
 test("an owner can't clear a record a departed carrier's stored copy still backs",async()=>{
   for(const altered of [false,true]){
@@ -1813,6 +2035,88 @@ test("a retry is only of a reservation on the counter's own scene, even with a t
   const before=structuredClone(carriedStore());
   await assert.rejects(pickingUp(copy,obstacle),/interrupted pick-up is of an obstacle on another scene/);
   storeIs(before);regionCount(1);assert.equal(other.regions.length,1);
+});
+
+test("a consuming write that saves only part of a release is put back key by key",async()=>{
+  for(const earlier of [false,true]){
+    const {p}=walker(),obstacle=crate();
+    await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
+    if(earlier){let saves=0;game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};scene.deleteEmbeddedDocuments=async()=>{};
+      try{await assert.rejects(command("putDownObstacle",p),/must remove one copy/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}}
+    await set("ballistic-asphalt","carriedObstacles",{...game.settings.get("ballistic-asphalt","carriedObstacles"),[`operation:${p.uuid}`]:{kind:"obstacleCarry",action:"putDown",owner:p.uuid,entry:id,attempt:"a",committed:true,encounter:"x",at:0}});
+    p.system.health.value=1;const before=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles")),regions=scene.regions.length;
+    // A hook keeps the stored copy but lets the operation's removal save.
+    game.settings.set=async(scope,name,value)=>name==="carriedObstacles"&&!value[id]?set(scope,name,{...value,[id]:game.settings.get(scope,name)[id]}):set(scope,name,value);
+    try{await assert.rejects(command("putDownObstacle",p,{release:true}),/not saved/);}finally{game.settings.set=set;}
+    assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),before,earlier?"an earlier placement":"a fresh placement");assert.equal(scene.regions.length,regions);
+    resetGameplay();
+  }
+});
+
+test("a direct put-down through a recreated carrier is refused, changing nothing, for an interrupted pick-up or a mismatched earlier placement",async()=>{
+  const unchanged=async(copy,pattern)=>{
+    const store=structuredClone(carriedStore()),regions=JSON.stringify([...scene.regions].map(region=>region.toObject?.()??region)),record=structuredClone(copy.system.carriedObstacle);
+    await assert.rejects(puttingDown(copy),pattern);
+    assert.deepEqual(carriedStore(),store);assert.equal(JSON.stringify([...scene.regions].map(region=>region.toObject?.()??region)),regions);assert.deepEqual(copy.system.carriedObstacle,record);
+  };
+  // An orphaned interrupted pick-up: the source Region and the reservation stay.
+  const {obstacle,copy}=await orphanedReservation(),entryId=Object.keys(carriedStore())[0];
+  copy.system.carriedObstacle={id:entryId,name:"Crate"};
+  await unchanged(copy,/^Error: The original obstacle Region is still on its scene; pick it up again to finish the pick-up$/);
+  assert.equal(scene.regions.includes(obstacle),true);
+  // An earlier placement that no longer matches the stored copy.
+  resetGameplay();{
+    const {copy,id}=await orphanedPlacement();
+    await saveStore({...carriedStore(),[id]:{...carriedStore()[id],name:"Corrected crate"}});
+    await unchanged(copy,/^Error: The stored obstacle was changed after an earlier put-down placed it, so the placed Region no longer matches it; both are kept/);
+    regionCount(1);
+  }
+});
+
+test("a departed carrier's pending action saved during a put-down through a recreated carrier is kept",async()=>{
+  for(const when of ["placing","consuming"]){
+    const {p}=await carrying(),id=carriedEntry(p).id,stored=carriedEntry(p),set=game.settings.set,key=`operation:${p.uuid}`;
+    const late={kind:"obstacleCarry",action:"putDown",owner:p.uuid,entry:id,attempt:"late",committed:true,encounter:"x",at:0},copy=carrierCopy({carriedObstacle:{id,name:"Crate"}},p);
+    // Saved once the destination (placing) or the consuming write is saved.
+    afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&(when==="placing"?value[id]?.placing:!value[id])){game.settings.set=set;await set(scope,name,{...carriedStore(),[key]:late});}});
+    try{
+      // Found before the consuming write, it stops the put-down; once that write is saved the transfer is complete.
+      if(when==="placing"){await assert.rejects(command("putDownObstacle",copy),/the former carrier's pending action changed during the put-down/);assert.deepEqual(carriedStore(),{[id]:stored,[key]:late});assert.equal(scene.regions.length,0);}
+      else{assert.match(await command("putDownObstacle",copy),/put down Crate/);assert.deepEqual(carriedStore(),{[key]:late});assert.equal(scene.regions.length,1);}
+    }finally{game.settings.set=set;}
+    resetGameplay();
+  }
+});
+
+test("a direct put-down through a recreated carrier clears the departed carrier's pending action and its matching mirror, keeping a newer mirror",async()=>{
+  for(const mirror of ["matching","newer","newer mirror only","newer mirror before consuming","matching mirror after the start"]){
+    const {p}=await carrying(),id=carriedEntry(p).id,copy=carrierCopy({carriedObstacle:{id,name:"Crate"}},p),set=game.settings.set;
+    await pendingPutDown(id,copy);
+    // A newer action of the recreated carrier, saved with its mirror during the consuming write.
+    const newer={kind:"obstacleCarry",action:"pickUp",owner:copy.uuid,attempt:"newer",committed:true,encounter:"y",at:9},key=`operation:${copy.uuid}`;
+    if(mirror==="newer")afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;await set(scope,name,{...carriedStore(),[key]:newer});copy.system.personalOperation={...newer};}});
+    // A different attempt's mirror already there when the put-down starts (as
+    // one saved while its token is found), with no GM record: kept. The
+    // consumed operation's own mirror arriving only during consumption: cleared.
+    const pending=copy.system.personalOperation;
+    if(mirror==="newer mirror before consuming")copy.system.personalOperation={...newer};
+    if(mirror==="matching mirror after the start"){copy.system.personalOperation={};afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;copy.system.personalOperation={...pending};}});}
+    // Only the mirror changes to a different attempt, with no GM record of it: still kept.
+    if(mirror==="newer mirror only")afterStore(set,async(scope,name,value)=>{if(name==="carriedObstacles"&&!value[id]){game.settings.set=set;copy.system.personalOperation={...newer};}});
+    try{assert.match(await command("putDownObstacle",copy),/put down Crate/,mirror);}finally{game.settings.set=set;}
+    storeIs(mirror==="newer"?{[key]:newer}:{});assert.equal(scene.regions.length,1,mirror);carryingIs(copy,false);
+    assert.deepEqual(copy.system.personalOperation,mirror.startsWith("newer")?newer:{},mirror);
+    resetGameplay();
+  }
+});
+
+test("a put-down through a recreated carrier is undone when the departed carrier returns during the consuming write",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});const id=carriedEntry(p).id,stored=carriedEntry(p),set=game.settings.set;
+  const copy=driver("Carrier copy");copy.system.pedestrian={pace:"stationary"};copy.system.carriedObstacle={id,name:"Crate"};game.actors.push(copy);scene.tokens[0].actor=copy;documents.delete(p.uuid);
+  game.settings.set=async(...args)=>{const result=await set(...args);if(args[1]==="carriedObstacles"&&!args[2][id]){game.settings.set=set;documents.set(p.uuid,p);}return result;};
+  try{await assert.rejects(command("putDownObstacle",copy),/its carrier exists again/);}finally{game.settings.set=set;}
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{[id]:stored});assert.equal(scene.regions.length,0);
 });
 
 test("cancelling an orphan clears a recreated carrier's copied pending action of the same attempt",async()=>{
@@ -2163,6 +2467,39 @@ test("a reconciliation that can't clear the character's fields names each one le
   }
 });
 
+test("a GM release stops if the carrier can act again before the stored copy is consumed",async()=>{
+  // Recovering, or boarding a vehicle, while the destination is saved or the Region created.
+  for(const change of ["recovers","boards"])for(const when of ["placing","creation"]){
+    const {p}=walker(),obstacle=crate(),label=`${change} during ${when}`;
+    await command("pickUpObstacle",p,{regionId:obstacle.id});
+    p.system.health.value=1;const stored=structuredClone(carriedEntry(p));
+    const set=game.settings.set,create=scene.createEmbeddedDocuments,act=()=>{if(change==="recovers")p.system.health.value=3;else p.system.onFoot=false;};
+    if(when==="placing")game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;act();return result;};
+    else scene.createEmbeddedDocuments=async(...args)=>{const result=await create.apply(scene,args);act();return result;};
+    try{await assert.rejects(command("putDownObstacle",p,{release:true}),change==="recovers"?/the carrier can act again, so it puts the obstacle down itself/:/the carrier is no longer on foot/,label);}finally{game.settings.set=set;scene.createEmbeddedDocuments=create;}
+    assert.equal(scene.regions.length,0,label);assert.deepEqual(carriedEntry(p),stored,label);assert.equal(carryingObstacle(p.system),true,label);
+    resetGameplay();
+  }
+  // Recovering, or leaving foot, while the consuming write runs reverses it.
+  for(const change of ["recovers","boards"]){
+    const {p}=walker(),obstacle=crate();
+    await command("pickUpObstacle",p,{regionId:obstacle.id});
+    p.system.health.value=1;const id=carriedEntry(p).id,set=game.settings.set;
+    game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;if(change==="recovers")p.system.health.value=3;else p.system.onFoot=false;}return result;};
+    try{await assert.rejects(command("putDownObstacle",p,{release:true}),change==="recovers"?/^Error: The release stopped: the carrier can act again, so it puts the obstacle down itself/:/^Error: The release stopped: the carrier is no longer on foot/);}finally{game.settings.set=set;}
+    assert.equal(scene.regions.length,0,change);assert.equal(carriedEntry(p)?.id,id,change);assert.equal(carryingObstacle(p.system),true,change);
+    resetGameplay();
+  }
+});
+
+test("only the GM may ask for a release; a capable owner's release request is refused, with nothing changed",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  const before=game.settings.get("ballistic-asphalt","carriedObstacles");
+  for(const health of [3,1])p.system.health.value=health,await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{release:true}},owner),/^Error: Only the GM sets down an obstacle for a carrier who can't act\.$/);
+  assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),before);assert.equal(scene.regions.length,0);assert.equal(carryingObstacle(p.system),true);
+});
+
 test("a correction undone while the character was given another obstacle doesn't put back a record naming the orphan",async()=>{
   const {copy,id,placed,remove}=await orphanedPlacement(),was=carriedStore()[id].carrier;
   const update=copy.update.bind(copy);afterUpdate(copy,update,async()=>{await remove.call(scene,"Region",[placed.id]);await saveStore({...carriedStore(),barrel:{...goneCopy("barrel","Barrel",placed.id+"b"),carrier:copy.uuid}});});
@@ -2199,46 +2536,6 @@ test("a cancellation put back does not restore a mirror over a newer GM operatio
   assert.equal(p.system.carriedObstacle.id,"r","the record goes back with the stored copy");
 });
 
-test("a carrier who can't act keeps the obstacle until the stacked GM release, with nothing changed",async()=>{
-  const {p,obstacle}=await carrying();
-  const before=carriedStore();p.system.health.value=1;
-  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{}},owner),/cannot act\. The obstacle stays carried; the GM release for a carrier who can't act is not yet available\.$/);
-  await assert.rejects(command("putDownObstacle",p,{release:true}),/^Error: The obstacle stays carried; the GM release for a carrier who can't act is not yet available\.$/);
-  storeIs(before);regionCount(0);carryingIs(p,true);
-});
-
-test("a put-down through a recreated carrier is refused until the stacked GM release; adopting the copy first lets it be put down",async()=>{
-  const {p,obstacle}=await carrying();
-  const id=carriedEntry(p).id,copy=carrierCopy();copy.system.carriedObstacle=structuredClone(p.system.carriedObstacle);
-  replaces(copy,p);
-  const before=carriedStore();
-  await assert.rejects(puttingDown(copy),/^Error: This character's obstacle is stored for a carrier that no longer exists; the GM can give it to this character first with adoptCarriedObstacle, and a put-down through a recreated carrier is not yet available\.$/);
-  await assert.rejects(execute({action:"putDownObstacle",actorUuid:copy.uuid,payload:{}},owner),/carrier no longer exists; the GM must finish or correct it/);
-  storeIs(before);regionCount(0);
-  assert.match(await adopting(copy,id),/now carries Crate/);
-  assert.match(await puttingDown(copy),/put down Crate/);
-  regionCount(1);storeIs({});
-});
-
-test("a put-down through a recreated carrier whose placement exists points the GM to finishing the orphaned put-down",async()=>{
-  const {copy,id}=await orphanedPlacement();
-  await assert.rejects(puttingDown(copy),/^Error: This character's obstacle is stored for a carrier that no longer exists; the GM can finish the orphaned put-down with reconcileObstaclePutDown, and a put-down through a recreated carrier is not yet available\.$/);
-  assert.match(await reconciling(copy,id),/interrupted put-down was finished/);
-});
-
-test("a recreated carrier's put-down advice follows the correction offered for its stored copy",async()=>{
-  // A placed copy that no longer matches: no correction is offered yet.
-  let {copy,placed}=await orphanedPlacement();placed.source.name="Moved";
-  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now because a placed copy of it exists, so the GM must check it; a placed Region that no longer matches must be removed first, and a put-down through a recreated carrier is not yet available\.$/);
-  // Once the placed copy is gone, the stored one (still naming its destination) can be given to the character.
-  await removeRegion(placed);
-  await assert.rejects(puttingDown(copy),/no longer exists; the GM can give it to this character first with adoptCarriedObstacle, and a put-down/);
-  // A recreated carrier that may not take it names its own reason, not a placed Region.
-  copy.system.pedestrian.pace="sprint";
-  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now because the character is sprinting or crawling, so the GM must check it, and a put-down/);
-  copy.system.pedestrian.pace="stationary";copy.system.onFoot=false;
-  await assert.rejects(puttingDown(copy),/no longer exists; no correction is offered for it now because the character is not on foot, so the GM must check it, and a put-down/);
-});
 
 test("a takeover reports a stored record changed while its Region was removed",async()=>{
   for(const change of ["removed","reassigned","removed and another given","another given","another given, orphaning fails","another given, orphaning drops it","another given, orphaning drops it twice","removed and placed","removed and picked up"]){
@@ -2316,11 +2613,19 @@ test("a failed adoption puts back the copied mirror it cleared, even one saved d
   assert.deepEqual(p.system.personalOperation,mirror);assert.deepEqual(carriedStore()[key],operation);
 });
 
-test("a recreated carrier mirroring an orphaned interrupted pick-up is pointed to cancelling it",async()=>{
-  const {obstacle,copy}=await orphanedReservation(),entryId=Object.keys(carriedStore())[0];
-  copy.system.carriedObstacle={id:entryId,name:"Crate"};
-  await assert.rejects(puttingDown(copy),/no longer exists; the GM can cancel its interrupted pick-up with cancelObstaclePickUp, and a put-down through a recreated carrier is not yet available\.$/);
-  assert.equal(scene.regions.includes(obstacle),true);
+test("the GM releases a conscious carrier lying prone, and stops if the carrier stands up first",async()=>{
+  const {p}=walker(),obstacle=crate();
+  await command("pickUpObstacle",p,{regionId:obstacle.id});
+  p.system.pedestrian.prone=true;
+  await assert.rejects(execute({action:"putDownObstacle",actorUuid:p.uuid,payload:{}},owner),/^Error: Stand up before handling an obstacle\.$/);
+  // Standing up while the destination is saved stops the release.
+  const set=game.settings.set,stored=structuredClone(carriedEntry(p));
+  game.settings.set=async(...args)=>{const result=await set(...args);game.settings.set=set;p.system.pedestrian.prone=false;return result;};
+  try{await assert.rejects(command("putDownObstacle",p,{release:true}),/the carrier can act again, so it puts the obstacle down itself/);}finally{game.settings.set=set;}
+  assert.equal(scene.regions.length,0);assert.deepEqual(carriedEntry(p),stored);
+  p.system.pedestrian.prone=true;
+  assert.match(await command("putDownObstacle",p,{release:true}),/put down Crate/);
+  assert.equal(scene.regions.length,1);assert.deepEqual(game.settings.get("ballistic-asphalt","carriedObstacles"),{});assert.equal(carryingObstacle(p.system),false);
 });
 
 test("an adoption rollback does not restore a copied mirror over the recipient's own newer operation",async()=>{
