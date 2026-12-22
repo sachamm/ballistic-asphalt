@@ -1983,10 +1983,14 @@ export async function execute({version,action,actorUuid,payload={}},user) {
         // The counter moved, though not where planned, and the move's
         // allowance is spent: movement has begun this phase, and road effects
         // are resolved along the straight line to where the counter was saved.
-        const zoneOutcome={},road=await processZones(actor,token,[path[0],tokenPose(token).pose],state,zoneOutcome);
+        // Movement is recorded as begun first, and a later failure keeps the reconciliation warning.
         state.movementStarted=true;await saveEncounter(state);clearPreview();
-        const surface=await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
-        const reports=[...road,...surface].filter(Boolean);
+        let reports=[];
+        try {
+          const zoneOutcome={},road=await processZones(actor,token,[path[0],tokenPose(token).pose],state,zoneOutcome);
+          const surface=await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+          reports=[...road,...surface].filter(Boolean);
+        } catch(failure) {throw new Error(`${error.message} Resolving road effects at the saved position then failed (${failure?.message??failure}); the GM resolves them.`);}
         throw new Error(`${error.message}${reports.length?` Resolved at the saved position: ${reports.join("; ")}.`:""}`);
       }
     } else {
@@ -2224,7 +2228,8 @@ async function continueSpecial(actor,payload,state,user) {
   const distance=Math.min(remaining,1,operation.kind==="tStop"?actor.system.speed/20:1);
   const preview=specialPreview(geometry.pose,{...operation,length:geometry.length,width:geometry.width,continuing:true,distance});
   const path=sweptPoses(geometry.pose,preview);
-  for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&!flightOf(other.actor)) {
+  // Contact is symmetric: a counter in flight passes over grounded ones, as they pass under it.
+  if(!flightOf(actor))for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&!flightOf(other.actor)) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
   }
@@ -2268,7 +2273,8 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="spin"||(crash.kind==="roll"&&!crash.started))result.rotation=(geometry.pose.rotation+90*crash.direction+360)%360;
   if(crash.fishtail&&!crash.started)result=turnAtCorner(result,crash.fishtail*crash.direction,geometry.length,geometry.width,true);
   const path=skidCorner?[...sweptPoses(geometry.pose,skidCorner),...sweptPoses(skidCorner,result).slice(1)]:sweptPoses(geometry.pose,result);
-  if(crash.kind!=="vault")for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&!flightOf(other.actor)) {
+  // Contact is symmetric: crash movement in flight passes over grounded counters.
+  if(crash.kind!=="vault"&&!flightOf(actor))for(const other of token.parent.tokens)if(other.id!==token.id&&other.actor?.type==="vehicle"&&!flightOf(other.actor)) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Crash movement contacts ${other.name}; resolve the collision instead.`);
   }

@@ -72,9 +72,9 @@ export async function writeFlight(actor,update,saved,message) {
 
 // One write: the flight record, confirmed. Nothing else changes at takeoff.
 export async function recordJumpTakeoff(actor,payload,local,state) {
-  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID()};
-  await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameJSON(saved,record),"The takeoff was not saved; the vehicle is not in flight. Try again.");
-  const landing=record.expectedLanding;
+  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID()},expected=JSON.parse(JSON.stringify(record));
+  await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameFacts(saved??null,expected),"The takeoff was not saved; the vehicle is not in flight. Try again.");
+  const landing=expected.expectedLanding;
   return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
 }
 
@@ -93,7 +93,9 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   const prior=structuredClone(restorable(actor.system.turnState));
   // The caller confirms the whole progress write (flight distance, movement
   // spent and phase); by default only the flight distance.
-  const progressed=record=>record?.flownInches===airborne.flownInches&&(!progressSaved||progressSaved(actor.system.turnState));
+  // The whole intended record (launch data and id too), compared with a copy taken before the write.
+  const intendedFlight=JSON.parse(JSON.stringify(airborne));
+  const progressed=record=>sameFacts(record??null,intendedFlight)&&(!progressSaved||progressSaved(actor.system.turnState));
   // Judged by read-back: progress saved before the write threw still counts,
   // and the counter then moves to match it.
   const progress=await confirmedWrite(saveProgress,()=>progressed(actor.system.turnState?.airborne));
@@ -178,10 +180,14 @@ const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key]
 // without a recorded takeoff is the same update without the record.
 export async function resolveJumpLanding(actor,payload,state,rules) {
   const plan=planJumpLanding(actor,payload),saved=plan.airborne?.landing??null,recorded=Boolean(plan.airborne);
+  // The flight this landing is for (none for the shortcut), checked again before each write.
+  const flightNow=()=>{const value=actor.system.turnState?.airborne;if(value==null)return null;const {landing:_,...rest}=value;return JSON.parse(JSON.stringify(rest));};
+  const flight=flightNow(),sameFlight=()=>{if(!sameFacts(flightNow(),flight))throw new Error("The flight changed during the landing (it was replaced, landed or removed); nothing was applied. Refresh the sheet.");};
   await rules.refresh(actor);
   const facts=rules.facts(actor);
   if(saved&&!sameFacts(saved.facts,facts))throw new Error(CHANGED);
   const dice=landingDice(saved?.dice,rules.roll),outcome=await landingOutcome(actor,plan,facts,dice,rules),kept=dice.kept();
+  sameFlight();
   if(recorded&&!saved) {
     // Compared with a copy taken before the write, so a wrapper editing the submitted record in place can't change what is expected.
     const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));
@@ -189,8 +195,12 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   }
   // Read again after any wait: the landing applies only to the vehicle it was worked out for.
   if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
+  sameFlight();
+  if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??{slope:plan.slope,dice:kept,facts}))throw new Error("The saved landing changed during the landing; nothing was applied. Refresh the sheet.");
   const expected=JSON.parse(JSON.stringify(outcome.expected)),written=()=>Object.entries(expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null));
   const update={...outcome.update,...(recorded?{"system.turnState.airborne":null}:{})};
+  // Every written path's value before the write: unchanged everywhere means nothing was applied.
+  const before=Object.fromEntries(Object.keys(update).map(path=>[path,JSON.parse(JSON.stringify(readPath(actor,path)??null))])),unchanged=()=>Object.entries(before).every(([path,value])=>sameFacts(readPath(actor,path)??null,value));
   let error=null;
   // An unrecorded landing that changes nothing (all values already saved) is not written: Foundry reads a no-op update as cancelled.
   if(recorded||!written()){try{await actor.update(update);}catch(caught){error=caught;}}
@@ -198,7 +208,7 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   const landed=written()&&(!recorded||actor.system.turnState?.airborne==null);
   if(!landed) {
     if(recorded&&actor.system.turnState?.airborne==null)throw new Error(`The flight record was removed, but the landing effects were not all saved${reason}; review the tires, handling and any crash.`);
-    if(sameFacts(rules.facts(actor),facts))throw new Error(`The landing was not saved${reason}; nothing was applied. ${recorded?"Resolve the landing again; it uses the saved rolls.":"Resolve the landing again."}`);
+    if(unchanged())throw new Error(`The landing was not saved${reason}; nothing was applied. ${recorded?"Resolve the landing again; it uses the saved rolls.":"Resolve the landing again."}`);
     throw new Error(`The landing was only partly saved${reason}; review the tires, handling and any crash.${recorded?" The flight record keeps its saved rolls; resolving again stops until the vehicle matches them.":""}`);
   }
   if(error)console.warn("ballistic-asphalt | landing saved with an error",error);

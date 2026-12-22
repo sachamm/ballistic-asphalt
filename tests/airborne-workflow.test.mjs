@@ -16,7 +16,7 @@ async function car({speed=40,handling=3}={}) {
 }
 function scriptDice(values) {
   const formulas=[],queue=[...values];
-  globalThis.Roll=class{constructor(formula){this.formula=formula;formulas.push(formula);}async evaluate(){if(!queue.length)throw Error(`Unscripted roll ${this.formula}`);const value=queue.shift();this.total=value;this.dice=[{results:[{result:value,active:true}]}];return this;}};
+  globalThis.Roll=class{constructor(formula){this.formula=formula;formulas.push(formula);}async evaluate(){if(!queue.length)throw Error(`Unscripted roll ${this.formula}`);const value=queue.shift();this.total=value;const count=Number(/^(\d+)d/.exec(this.formula)?.[1]??1),dice=count===2?[Math.ceil(value/2),Math.floor(value/2)]:[value];this.dice=[{results:dice.map(result=>({result,active:true}))}];return this;}};
   return {formulas,remaining:()=>queue.length};
 }
 const straight=(counter,distance=1)=>({tokenUuid:counter.uuid,kind:"straight",distance});
@@ -288,14 +288,15 @@ test("a flight progress write saved before it threw still moves the counter, onc
 });
 
 test("landing progress writes saved before they threw finish the landing without repeating tire damage",async()=>{
-  for(const matches of [update=>"system.turnState.airborne.landing.applied" in update,update=>update["system.turnState.airborne"]===null]) {
+  for(const target of [update=>"system.turnState.airborne.landing" in update,update=>update["system.turnState.airborne"]===null]) {
     resetGameplay();
-    const vehicleRecord=await landedFlight();
+    const vehicleRecord=await landedFlight();let hit=false;
+    const matches=update=>{const found=target(update);hit||=found;return found;};
     const restore=failUpdates(vehicleRecord,matches,{saved:true});
     const dice=scriptDice([1,4,4,4]);
     assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/landing hazard D/);
     restore();
-    assert.equal(dice.remaining(),0);
+    assert.equal(dice.remaining(),0);assert.ok(hit,"the injected failure happened");
     assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[8,9,9,9]);
     assert.equal(vehicleRecord.system.turnState.airborne,null);
   }
@@ -502,4 +503,72 @@ test("a wrapper editing the submitted landing in place can't make a partial land
   vehicleRecord.update=async update=>{if(update["system.turnState.airborne"]===null){update["system.tires"]=update["system.tires"].map(tire=>({...tire,value:9}));vehicleRecord.update=original;}return original(update);};
   scriptDice([1,4,4,4]);
   await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/flight record was removed, but the landing effects were not all saved/);
+});
+
+test("crash movement in flight passes over a grounded counter",async()=>{
+  const p=driver("Pilot"),q=driver("Other"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const t=token(a,0,400,0);token(b,0,250,0);canvas.scene=scene;await command("start");Object.assign(a.system,{speed:40,handling:3});
+  await command("jumpTakeoff",a,{angle:30});
+  a.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
+  await command("crash",a,{tokenUuid:t.uuid}).catch(error=>assert.doesNotMatch(error.message,/contacts/));
+});
+
+test("a flight replaced or removed while the landing is rolled is not landed",async()=>{
+  for(const change of [record=>{record.system.turnState.airborne={...record.system.turnState.airborne,id:"replacement"};},record=>{record.system.turnState.airborne=null;}]) {
+    resetGameplay();
+    const vehicleRecord=await landedFlight(),dice=[1,4,4,4];let first=true;
+    globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(first){first=false;change(vehicleRecord);}this.total=dice.shift();this.dice=[{results:[{result:this.total,active:true}]}];return this;}};
+    const before=JSON.stringify(vehicleRecord.system.tires);
+    await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/flight changed during the landing/);
+    assert.equal(JSON.stringify(vehicleRecord.system.tires),before);
+  }
+});
+
+test("a takeoff or flight move a hook altered in place is not taken as saved",async()=>{
+  const {vehicleRecord,counter}=await car(),original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>{const record=update["system.turnState.airborne"];if(record){record.angle=15;vehicleRecord.update=original;}return original(update);};
+  await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/takeoff was not saved/);
+  vehicleRecord.system.turnState.airborne=null;
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  // The progress write keeps the distance but drops the flight's id: the counter does not move.
+  const x=counter.x,y=counter.y;
+  vehicleRecord.update=async update=>{const state=update["system.turnState"];const value=state?.value??state;if(value?.airborne){delete value.airborne.id;vehicleRecord.update=original;}return original(update);};
+  await assert.rejects(command("move",vehicleRecord,straight(counter)),/flight progress was (not|only partly) saved/);
+  assert.deepEqual([counter.x,counter.y],[x,y]);
+});
+
+test("an adjusted flight move records movement as begun even when its road effects then fail",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  const original=counter.update,drawings=Object.getOwnPropertyDescriptor(scene,"drawings");
+  counter.update=async function(update,options){const result=await original.call(this,{...update,x:update.x+7},options);Object.defineProperty(scene,"drawings",{configurable:true,get(){throw new Error("Zones unavailable");}});return result;};
+  try{await assert.rejects(command("move",vehicleRecord,straight(counter)),/counter was saved at x 7.*the GM should reconcile.*Resolving road effects at the saved position then failed \(Zones unavailable\)/);}
+  finally{counter.update=original;if(drawings)Object.defineProperty(scene,"drawings",drawings);else delete scene.drawings;}
+  assert.equal(saved.movementStarted,true);
+});
+
+test("a landing a hook saved only its fire penalty is reported as partly saved, not as nothing applied",async()=>{
+  const {vehicleRecord}=await car({speed:60,handling:-6}),original=vehicleRecord.update.bind(vehicleRecord);
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;
+  vehicleRecord.system.turnState.firePenalty=0;
+  vehicleRecord.update=async update=>{if(update["system.turnState.airborne"]===null&&"system.turnState.firePenalty" in update){vehicleRecord.update=original;return original({"system.turnState.firePenalty":update["system.turnState.firePenalty"]});}return original(update);};
+  scriptDice([4,4,4,4,1,6,6,6,6,6,6,6]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/only partly saved/);
+});
+
+test("a cancelled crash-producing landing replays its saved crash dice once",async()=>{
+  const {vehicleRecord}=await car({speed:60,handling:-6});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;
+  const restore=failUpdates(vehicleRecord,update=>update["system.turnState.airborne"]===null,{cancel:true});
+  const first=scriptDice([4,4,4,4,1,7,6,6,6,6,6,6]);
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/not saved.*uses the saved rolls/);
+  const kept=vehicleRecord.system.turnState.airborne.landing.dice;
+  assert.ok(kept.some(roll=>roll.formula==="2d6"&&roll.dice.length===2),"the crash dice are saved as two dice");
+  restore();const replay=scriptDice([]);
+  const report=await command("jumpLanding",vehicleRecord,sheetPayload);
+  assert.equal(replay.formulas.length,0);assert.match(report,/lost/);
+  assert.equal(vehicleRecord.system.turnState.airborne,null);assert.ok(vehicleRecord.system.turnState.crash);
+  assert.ok(first.formulas.length>=6);
 });

@@ -88,7 +88,7 @@ test("move planning carries the flight forward and rejects maneuvers in flight",
 test("the sheet summarizes flight progress, completion and unreadable records",()=>{
   const record=jumpTakeoff({speed:40,angle:30,at:{turn:1,phase:1}});
   assert.equal(airborneSummary(undefined),null);
-  assert.match(airborneSummary(record),/In flight: 0 of 2 inches flown, 2" remain\. Flight ends in turn 1, phase 2\./);
+  assert.match(airborneSummary(record),/In flight: 0 of 2 inches flown, 2" remain\. Estimated at takeoff to end in turn 1, phase 2; it ends once the full distance is moved\./);
   assert.match(airborneSummary({...record,flownInches:2}),/Jump distance complete/);
   assert.match(airborneSummary({kind:"jump"}),/unsupported/);
 });

@@ -8,7 +8,8 @@ export function airborneSummary(value) {
   catch {return "In flight: the saved flight record is unsupported; the GM should review it.";}
   if(!record)return null;
   const landing=record.expectedLanding;
-  const timing=landing?` Flight ends in turn ${landing.turn}, phase ${landing.phase}.`:"";
+  // Estimated at takeoff; waived or delayed movement can make the flight end later.
+  const timing=landing?` Estimated at takeoff to end in turn ${landing.turn}, phase ${landing.phase}; it ends once the full distance is moved.`:"";
   if(record.landing)return "Landing rolled and saved, not yet applied. Select Resolve jump landing again to apply it with the saved rolls; it stops if the vehicle changed since.";
   return flightComplete(record)
     ?`Jump distance complete (${record.inches}"). The GM resolves the landing before this vehicle moves again.`
