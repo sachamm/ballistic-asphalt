@@ -4,7 +4,10 @@
 // and counters as they stand. That covers the type and facings (Classic pp. 18-21),
 // the impact speed and ram dice, each vehicle's damage factors (its DM, a
 // ramplate (p. 57) and a bumper-spike die at the contact facing (p. 57)), the
-// speeds after and each control hazard.
+// speeds after and each control hazard. The canvas overlay draws the same plan:
+// the impact faces, the contact point and a short outcome label.
+import {counterCorners} from "./geometry.mjs";
+import {obbContact} from "./collision-geometry.mjs";
 
 /** The ram dice as a roll formula, as the collision commands roll them. */
 export const ramFormula=dice=>dice.count?`${dice.count}d6${dice.modifier?dice.modifier>0?`+${dice.modifier}`:dice.modifier:""}`:"0";
@@ -37,4 +40,48 @@ export function collisionPlanText({nameA,nameB,selected,result,sideA,sideB,rampl
   parts.push(`Speeds after: ${nameA} ${finalSpeedA} mph, ${nameB} ${finalSpeedB} mph. Control hazards: ${nameA} D${result.hazardA}, ${nameB} D${result.hazardB}.`);
   if(selected.differences.length)parts.push(`Differs from counter contact: ${selected.differences.map(({field,selected:chosen,geometry})=>`${FIELD_NAMES[field]} ${fieldValue(field,chosen)} (contact: ${fieldValue(field,geometry)})`).join("; ")}.`);
   return parts.join(" ");
+}
+
+// Counter corners run front-right, front-left, rear-left, rear-right
+// (counterCorners); each side is the edge between two of them. A top or
+// underbody impact has no edge, so the whole outline stands for it.
+const FACE_CORNERS={front:[0,1],left:[1,2],rear:[2,3],right:[3,0]};
+/** The edge of a counter ({pose,length,width}, tabletop inches) for one facing, as points. */
+export function facePoints(shape,side) {
+  const corners=counterCorners(shape.pose,shape.length,shape.width),pair=FACE_CORNERS[side];
+  return pair?pair.map(index=>corners[index]):corners;
+}
+// Face strokes, in scene pixels. Counters may touch or overlap at any angle, so
+// visibility does not rest on where the faces fall: this vehicle's face (A) is a
+// wide stroke drawn first, the other's (B) a narrow stroke drawn over it, so A
+// shows on both sides of B even where the two coincide. Each is drawn inside its
+// own counter, by half its width, so at exact contact they do not overlap at all.
+export const FACE_STROKES=Object.freeze({A:10,B:4});
+export const faceInset=vehicle=>FACE_STROKES[vehicle]/2;
+/**
+ * A face drawn `depth` inches inside its counter: the same edge of the counter
+ * shrunk by `depth` on each side the face uses (along its normal). A front or
+ * rear face moves along the length, a side face across the width, and an outline
+ * shrinks both. The depth stops at the counter's centre line.
+ */
+export function insetFacePoints(shape,side,depth) {
+  const along=side==="front"||side==="rear",across=side==="left"||side==="right",whole=!along&&!across;
+  const length=along||whole?Math.max(0,shape.length-2*depth):shape.length,width=across||whole?Math.max(0,shape.width-2*depth):shape.width;
+  return facePoints({...shape,length,width},side);
+}
+/**
+ * What the canvas draws for a planned collision, in scene pixels: each impact
+ * face (closed when it is a whole outline), drawn just inside its counter, the
+ * contact point and a short outcome label. `scale` is pixels per tabletop inch.
+ */
+export function collisionOverlay({sourceShape,targetShape,scale,sideA,sideB,selected,result,finalSpeedA,finalSpeedB}) {
+  const pixels=point=>({x:point.x*scale,y:point.y*scale});
+  const contact=obbContact(sourceShape,targetShape).contactPoint;
+  const face=(vehicle,shape,side)=>({vehicle,side,closed:!FACE_CORNERS[side],points:insetFacePoints(shape,side,faceInset(vehicle)/scale).map(pixels)});
+  const direction=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"})`:"";
+  return {
+    faces:[face("A",sourceShape,sideA),face("B",targetShape,sideB)],
+    contact:contact?pixels(contact):null,
+    label:[`${selected.type}${direction}: ${sideA} / ${sideB}`,`${result.speed} mph, ${ramFormula(result.dice)} ram`,`after ${finalSpeedA} / ${finalSpeedB} mph, D${result.hazardA} / D${result.hazardB}`].join("\n")
+  };
 }
