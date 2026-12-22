@@ -1277,7 +1277,8 @@ function stepsFit(steps,list) {
 // A keyed hit's check before each of its effect writes: this client is the
 // active GM and the hit the saved queue head (assertResolver). Every effect
 // write helper takes it and calls it just before writing.
-const effectGuard=(state,actor,key)=>key?()=>assertResolver(state,actor,key):()=>{};
+// null for an unkeyed hit, whose writes are verified but never recover.
+const effectGuard=(state,actor,key)=>key?()=>assertResolver(state,actor,key):null;
 async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   const turret=Boolean(hit.turret),far=record.far??null,guard=effectGuard(state,actor,key);
   if(!record.applied) {
@@ -1288,7 +1289,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
     // A copy, so a hook cannot change what is read back; never added twice.
     const fire=record.fire&&!(key&&fireSaved(actor,record.fire))?{"system.turnState.fireEffects":[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)]}:{};
     // A throw is read back: a write that saved anyway is confirmed.
-    if(writes.length||fire["system.turnState.fireEffects"])await verifiedUpdate(actor,{...Object.fromEntries(writes),...fire},{guard,recover:Boolean(key),confirm:key?()=>{confirmArmor(actor,record,far);confirmFire(actor,record);}:null,failure:`${actor.name}: the armor damage was not saved${key?"; the hit stays pending for GM review":""}.`});
+    if(writes.length||fire["system.turnState.fireEffects"])await verifiedUpdate(actor,{...Object.fromEntries(writes),...fire},{guard,recover:true,confirm:key?()=>{confirmArmor(actor,record,far);confirmFire(actor,record);}:null,failure:`${actor.name}: the armor damage was not saved${key?"; the hit stays pending for GM review":""}.`});
     if(key){confirmArmor(actor,record,far);confirmFire(actor,record);}
   }
   // Only outstanding item writes run (a done item step stands even if the
@@ -1300,7 +1301,7 @@ async function runHitSteps(state,actor,hit,key,record,plan,inputs) {
   // write refused then was never sent, so its issue mark is withdrawn.
   // The final check, the guard and the dispatch run in one synchronous turn
   // (send), so an edit queued meanwhile lands after this write, never under it.
-  const send=writes=>{if(!writes.length)return;return verifiedItemUpdates(actor,writes,{guard,recover:Boolean(key),confirm:key?()=>confirmItemDamage(actor,items,turret):null,failure:`${actor.name}: the item damage was not saved${key?"; the hit stays pending for GM review":""}.`});};
+  const send=writes=>{if(!writes.length)return;return verifiedItemUpdates(actor,writes,{guard,recover:true,confirm:key?()=>confirmItemDamage(actor,items,turret):null,failure:`${actor.name}: the item damage was not saved${key?"; the hit stays pending for GM review":""}.`});};
   const writes=key?markedItemWrites(actor,items,turret,issued):items.map(entry=>itemWrite(entry));
   if(key&&itemsStep(items)&&writes.length)await issuedWrite(state,actor,key,"items",()=>markedItemWrites(actor,items,turret,issued),send);
   else await send(writes);
@@ -1558,9 +1559,9 @@ async function advancePhase(user,payload) {
       // Records of hits already settled (a failed removal) go first.
       await clearSettledRecords();
       target=await fromUuid(hit.actorUuid);
-      // A gone target with records or a hold waits for the GM.
+      // A gone target with records or a hold (even a note alone) waits for the GM.
       const progress=readProgress();
-      if(!target&&((progress!==undefined&&!plain(progress))||Object.keys(progress??{}).some(id=>id.startsWith(`${hit.actorUuid}|${key}|`))||legacyHeld(state,key,hit)))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
+      if(!target&&((progress!==undefined&&!plain(progress))||Object.keys(progress??{}).some(id=>id.startsWith(`${hit.actorUuid}|${key}|`))||legacyHeld(state,key,hit)||[...(state.reconcile??[]).map(note=>note?.id),...(state.holdAcks??[])].some(id=>String(id).startsWith(`conflict:${key}:`))))throw new Error(`its target is gone while the hit is recorded or held; check what it may have applied, then discard the hit.`);
       if(target){
       await holdLegacyHit(state,target,key,hit);await holdConflictedHit(state,target,key);
       let targetPose=null;

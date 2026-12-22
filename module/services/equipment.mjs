@@ -17,8 +17,9 @@ export function operationalItems(actor) {
 
 // guard: the caller's check run just before each write (a keyed hit's
 // resolver check), so a write after a handover never lands.
+// guard (null for an unkeyed hit): a hit's refresh is then a verified write.
 export async function refreshHandlingEquipment(actor,guard) {
-  const verify=Boolean(guard);
+  const verify=guard!==undefined;
   const items=operationalItems(actor);
   const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design);
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
@@ -46,11 +47,11 @@ export async function configureWheelguard(actor,payload,state) {
 }
 
 // guard: a hit's check before its write, which then is a verified write.
-export async function settleAerodynamics(actor,side,amount,guard=null) {
+export async function settleAerodynamics(actor,side,amount,guard) {
   const armor=actor.system.armor[side];
   const updates=aerodynamicDamage(actor.items.contents,{side,amount,armorLost:armor.value+armor.metal===0,metalArmor:armor.metalMax>0});
   if(!updates.length)return [];
-  if(guard)return await verifiedItemUpdates(actor,updates,{guard,failure:`${actor.name}: the airfoil damage was not saved; the hit stays pending for GM review.`});
+  if(guard!==undefined)return await verifiedItemUpdates(actor,updates,{guard,failure:`${actor.name}: the airfoil damage was not saved; the hit stays pending for GM review.`});
   await actor.updateEmbeddedDocuments("Item",updates);
   return updates;
 }
@@ -67,7 +68,7 @@ export async function settleDependents(actor,options,guard) {
   if(!ids.length)return;
   const rows=ids.map(_id=>({_id,"system.durability.value":0}));
   // A hit's write (one with a guard) is a verified write, so a cancelled one keeps the hit pending.
-  if(guard)await verifiedItemUpdates(actor,rows,{guard,failure:`${actor.name}: the dependent equipment's destruction was not saved; the hit stays pending for GM review.`});
+  if(guard!==undefined)await verifiedItemUpdates(actor,rows,{guard,failure:`${actor.name}: the dependent equipment's destruction was not saved; the hit stays pending for GM review.`});
   else await actor.updateEmbeddedDocuments("Item",rows);
 }
 

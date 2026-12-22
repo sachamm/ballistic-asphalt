@@ -2030,7 +2030,8 @@ consumed in the save that releases the hold, so it never releases a later
 one; each hold has its own note id, and acknowledging every note at once
 releases none. A hold is saved only while its hit is still the queue head of the same
 encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
-(or an upgraded head whose target is gone, acknowledged or not)
+(or an upgraded head whose target is gone, acknowledged or not, or a
+conflict hold kept by its note alone)
 stops for the GM to discard it; so does a failed participant or target lookup
 (the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
@@ -2094,16 +2095,17 @@ cancelled write, or one a hook drops a field from, is never taken as saved,
 so an interception that did not save reduces no injury and the injury is not
 applied. A write that throws but reads back as saved is confirmed only where a
 retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard
-and crash writes, and every injury's person and worn-armor writes (a control
-write's throw stands, its step left to the GM's note);
-elsewhere (a collision's writes, which its own guard may refuse after they
-land) the throw stands. Two-sided airfoil damage is read back again once both
+and crash writes, and its injury writes (a control write's throw stands, its
+step left to the GM's note); an unkeyed write's throw stands, and its failure
+never says a hit stays pending; so does a collision's (its guard may refuse
+writes that landed). Two-sided airfoil damage is read back again once both
 sides are written. Foundry has no conditional write, so another client's edit
 can be saved between a write's dispatch and its save and then be written over
 while ours still reads back. Each verified write is tagged in its options,
 which Foundry v14 hands to every client's update hook with the saved change
 (client-backend.mjs, #handleUpdateDocuments); an untagged update to a document
 being written, seen while the write is in flight, holds the hit for the GM.
+The tag is a random session id and a counter, unique across clients.
 Limit: an edit is seen only if its update reaches the GM's client before the
 write returns; one saved after ours is not written over, and the read-back
 sees any field of ours it changed. A legacy flag marker sent with a tire or wheelguard
@@ -2113,12 +2115,13 @@ against a separate copy, so a hook editing the payload in place cannot pass
 its own edit off as saved, and a record found saved changed by another write,
 or one that was there before a save and is gone after it, holds the hit for
 the GM rather than let a retry rely on it (a lost record would let the hit
-apply again). A refused mark whose withdrawal fails holds the hit by a hold record
+apply again); a store that cannot be read back leaves the save unconfirmed, not held. A refused mark whose withdrawal fails holds the hit by a hold record
 in the store or its note in the encounter, either of which holds it; the
-store is made one call at a time, never replacing a store another call named,
+store is made one call at a time, by the active GM, never replacing a store
+another call named (one the encounter failed to name is removed),
 and moved records are merged with the store's latest records in its own turn.
-An acknowledged hold's acknowledgment is consumed only once its records read
-back cleared. Records an earlier version left that cannot move stop the queue
+An acknowledged hold's acknowledgment is consumed only once its records and
+the hit's flag markers on the target and its items read back cleared. Records an earlier version left that cannot move stop the queue
 head with its note, so the GM can discard the hit; they leave the encounter
 only while they are still the ones moved. An advance that made the store
 repeats its readiness checks on the encounter it then reads. Hits that
