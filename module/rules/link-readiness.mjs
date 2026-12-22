@@ -146,10 +146,7 @@ export function linkDeploymentBlocker({link,items=[],vehicle,state,raised,withWe
   return null;
 }
 
-// Returns null when nothing in this vehicle blocks firing a mixed link and
-// raising (raised=true) or lowering its mechanisms in that one firing action,
-// or {reason, remedy, memberId}: the volley's refusal first, as the service
-// checks it, then the deployment's.
+// Null when nothing blocks firing a mixed link in direction `raised`, else {reason, remedy, memberId}, volley first.
 export function mixedLinkBlocker({link,items=[],vehicle,state,trike=false,raised}) {
   return fireLinkBlocker({link,items,vehicle,state,trike,mixed:true})??linkDeploymentBlocker({link,items,vehicle,state,raised,withWeapons:true});
 }

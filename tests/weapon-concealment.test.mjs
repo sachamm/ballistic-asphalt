@@ -170,9 +170,7 @@ test("the vehicle sheet routes its equipment rows through concealment and explai
   assert.match(template,/\{\{#if weaponsConcealed\}\}<p data-weapons-concealed>Only this vehicle's owner and the GM see its exact weapons\./);
 });
 
-// Classic p. 57: a link can join deployment mechanisms without weapons. Such a
-// row names no weapon, so concealment leaves its mechanism list as the sheet
-// built it; only a mixed link's mechanism list is cleared with its weapons.
+// A deployment-only link keeps its mechanism list; a mixed link's is cleared with its weapons.
 test("an outside viewer sees a deployment-only link's mechanisms, but not a mixed link's",()=>{
   const items=[weapon("gun","gun","Machine gun"),component("act","guardActuator","Shroud actuators"),component("act2","guardActuator","Rear actuators"),
     component("deploy","weaponLink","Deployment link",{linkMembers:["act2"]}),component("mixed","weaponLink","Mixed link",{linkMembers:["gun","act"]})];

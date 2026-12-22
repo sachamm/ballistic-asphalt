@@ -359,8 +359,8 @@ test("damage that can't be queued after the commit is reported for the GM to app
 });
 
 // Scheduled fire is planned again after its dice, with no await before the commit.
-const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/};
-for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances"}[change]} during its dice`} spends nothing`,async()=>{
+const AUTOMATIC_REFUSALS={destroyed:/it or its vehicle can no longer fire automatically/,moved:/its weapon or target changed while its dice were rolled/,deleted:/its firing Token is no longer on the scene/,wrecked:/it or its vehicle can no longer fire automatically/,speed:/the vehicle's speed no longer drops this phase/,unsupported:/Unsupported saved schema version; preserve\/export this record before conversion/,phase:/the encounter moved on/,shooter:/the encounter moved on/,target:/the encounter moved on/};
+for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change==="speed"?"drop whose vehicle speeds up during its water port roll":`shot whose ${{destroyed:"weapon is destroyed",moved:"target moves away",deleted:"firing Token is deleted",wrecked:"vehicle is destroyed",unsupported:"nonparticipant target's record becomes unsupported",phase:"encounter's phase advances",shooter:"vehicle leaves the encounter",target:"target leaves the encounter"}[change]} during its dice`} spends nothing`,async()=>{
  const p=driver("Automatic gunner"),q=driver("Automatic target pilot"),a=vehicle("Automatic car",p),b=vehicle("Automatic target",q);game.actors.push(p,q,a,b);
  let weapon=await gun(a);
  if(change==="speed"){weapon.system.automatic=false;await command("preset",a,{preset:"oil"});weapon=a.items.at(-1);
@@ -371,7 +371,7 @@ for(const change of Object.keys(AUTOMATIC_REFUSALS))test(`an automatic ${change=
  // Losing the encounter stops the phase: a later weapon and the traces are untouched.
  let later;if(change==="phase"){await gun(a);later=a.items.at(-1);later.system.automatic=true;a.system.turnState.trace=[{x:1,y:2}];}
  const ammo=weapon.system.ammunition.value,evaluate=Roll.prototype.evaluate;let changed=false;
- Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
+ Roll.prototype.evaluate=async function(){if(!changed){changed=true;({destroyed:()=>{weapon.system.durability.value=0;},moved:()=>{target.x=800;},deleted:()=>{scene.tokens.splice(scene.tokens.indexOf(source),1);},wrecked:()=>{a.system.destroyed=true;},unsupported:()=>{b.system.rules={schemaVersion:99};},phase:()=>{saved.phase=6;},shooter:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==a.uuid);},target:()=>{saved.participants=saved.participants.filter(uuid=>uuid!==b.uuid);},speed:()=>{a.system.speed=10;}})[change]();}return evaluate.call(this);};
  let report;try{saved.phase=5;report=await command("next").catch(error=>error.message);}finally{Roll.prototype.evaluate=evaluate;}
  assert.ok(changed,"the dice were rolled");
  assert.match(report,new RegExp(`Automatic car, ${weapon.name}: automatic fire (not resolved|stopped); ${AUTOMATIC_REFUSALS[change].source}; nothing was spent([.;]|$)`));
@@ -386,6 +386,13 @@ test("a trike target that gains an exposed turret during the crew stamp's save i
  f.p.update=async patch=>{const result=await original(patch);await f.b.createEmbeddedDocuments("Item",[{name:"Target turret",type:"component",system:{kind:"turret",location:"body"}}]);return result;};
  try{await assert.rejects(fire(f,{side:"top"}),/^Error: This link, its weapons, mechanisms or targets changed while the action was prepared; refresh and try again\. Nothing was fired and no mechanism was started; this firing action is used\.$/);}finally{f.p.update=original;}
  assert.equal(f.weapon.system.ammunition.value,ammo);assert.equal(saved.pending.length,0);
+});
+
+test("damage whose queue save lands before rejecting counts as queued, never handed to the GM twice",async()=>{
+ const f=await setup(),original=game.settings.set;
+ game.settings.set=async function(...args){await original.apply(this,args);throw new Error("disconnected");};
+ try{assert.doesNotMatch(await fire(f),/by hand|not queued/);}finally{game.settings.set=original;}
+ assert.equal(saved.pending.length,1);
 });
 
 test("a rocket pod's damage that can't be queued keeps its control grouping in the GM's instructions",async()=>{

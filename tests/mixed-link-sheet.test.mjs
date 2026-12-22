@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Classic p. 57: a mixed ordinary link fires its weapons and starts its
-// deployment mechanisms (p. 58) with one firing action. These tests press the
-// sheet's own fire buttons and run the request they send through the GM's
-// command path, so the sheet's preflight and the service agree end to end.
-// Only the sheet's rendering shell (form inputs, counter pickers, save,
-// feedback) is stubbed; the button handler, attack-input checks, target
-// detection and the action request are the sheet's own code.
+// Classic p. 57: the sheet's own fire buttons, run through the GM's command path; only its rendering shell is stubbed.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 
@@ -35,8 +29,7 @@ async function setup({guns=1,oil=false,projector=false,turret=false}={}){
  return {a,p,b,link,weapons,dropper,actuator,popup,guards,source,target};
 }
 
-// The sheet as rendered for the vehicle: its form values, the selected source
-// counter and the user's map target. Requests are captured, then resolved.
+// The sheet as rendered: form values, source counter and map target; requests are captured.
 function sheetFor(f,{values={},targeted=true}={}){
  const inputs={firer:f.p.id,facing:"front",targetType:"body",modifier:"10",...values};
  const input=key=>key in inputs?{value:String(inputs[key]),validity:{valid:true,badInput:false},matches:()=>false}:null;
