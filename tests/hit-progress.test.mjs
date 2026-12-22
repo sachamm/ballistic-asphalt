@@ -144,7 +144,7 @@ test("a worn vest's interception and the injury are one update of the person",as
 });
 
 // Refuses, cancels or interrupts each save of a resolution in turn: every
-// update of the vehicle and its driver, of the hit store, and every encounter
+// update of the vehicle and its driver, the hit store's creation and writes, and every encounter
 // save (the started mark, each settled hit, notes). However it is interrupted, the hits end applied
 // exactly as in an uninterrupted run once the GM advances again.
 // amount: each hit's damage (default: each hit's own) for damage-only hits,
@@ -160,7 +160,7 @@ function instrument({p,b},onSave) {
   let count=0;
   const wrap=document=>{const original=document.update.bind(document);document.update=async update=>onSave(count++,()=>original(update));};
   wrap(b);wrap(p);
-  const make=JournalEntry.create;JournalEntry.create=async data=>{const entry=await make(data);wrap(entry);return entry;};
+  const make=JournalEntry.create;JournalEntry.create=data=>onSave(count++,async()=>{const entry=await make(data);if(entry)wrap(entry);return entry;});
   if(store())wrap(store());
   const set=game.settings.set;
   game.settings.set=async(scope,key,value)=>Array.isArray(value?.pending)?onSave(count++,()=>set(scope,key,value)):set(scope,key,value);
@@ -1391,7 +1391,7 @@ for(const [label,change] of [["driver is no longer able",(p)=>{p.system.health.v
   await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
   const restore=fault(b,control,"cancel");await stops(/cancelled before it saved/);restore();
   change(p,b);
-  await stops(/the damage hazard this hit began is no longer due/);assert.equal(saved.pending.length,1);
+  await stops(/the damage hazard this hit began is no longer due|the sidecar was detached after this hit struck it/);assert.equal(saved.pending.length,1);
 });
 test("a sidecar passenger moved to another crew position after the sidecar step saved is not injured as the passenger",async()=>{
   const {q,b}=await sidecarFixture();
@@ -1543,4 +1543,17 @@ test("sidecar armor changed during the sidecar step's picks stops instead of bei
   const restore=duringRoll(()=>{b.system.sidecarArmor.front={value:5,max:5,metal:0,metalMax:0};});
   await stops(/the target changed since this hit's plan was saved/);restore();
   assert.equal(b.system.sidecarArmor.front.value,5);
+});
+// The sidecar facts and the struck passenger's protection are read again right before the sidecar write (the passenger is picked: every die shows 2).
+for(const [label,change] of [["the sidecar is detached",(q,b)=>{Object.assign(b.system.sidecar,{attached:false,frame:true});}],["the passenger leaves the sidecar",(q,b)=>{b.system.sidecar.passengerId="";}],["the passenger's vest loses DP",q=>{q.items.at(-1).system.durability.value=1;}],["the sidecar is removed",(q,b)=>{b.system.design={...b.system.design,sidecar:false};}]])test(`a sidecar hit stops with nothing of it applied when ${label} while its plan saves`,async()=>{
+  fixedDice(2);const {q,b}=await sidecarFixture(),armor=JSON.stringify(b.system.sidecarArmor),health=q.system.health.value;
+  const restore=duringStoreWrite('"plan:sidecar"',()=>change(q,b));
+  await stops(/changed before this hit's sidecar damage was written; nothing of the sidecar hit was applied/);restore();
+  assert.equal(JSON.stringify(b.system.sidecarArmor),armor);assert.equal(q.system.health.value,health);assert.equal(saved.pending.length,1);
+});
+test("a sidecar detached after its damage saved stops instead of silently dropping its hazard",async()=>{
+  const {b}=await sidecarFixture();b.system.sidecar.frame=true;
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"saved");await stops(/socket lost/);restore();
+  b.system.sidecar.attached=false;
+  await stops(/the sidecar was detached after this hit struck it/);assert.equal(saved.pending.length,1);
 });

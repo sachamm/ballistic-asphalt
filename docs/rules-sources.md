@@ -2026,7 +2026,7 @@ roll, body) first, so a design changed meanwhile (body, reversal) stops for
 the GM. A queued sidecar injury applies only to the passenger still in the
 sidecar; one who left or moved seats after it applied (by its marker) goes on
 to the hazard, and a passenger's protection change stops with the injury and
-hazard for the GM. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike wheel hit must match its roll, and a route missing or
+hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike wheel hit must match its roll, and a route missing or
 contradicted by later steps' records is malformed (never rolled again). The
 sidecar seat is checked again right before the passenger's injury writes. Destroyed dependents and handling
 equipment are worked out again from what is saved. On retry a step whose

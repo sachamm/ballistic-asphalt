@@ -1051,7 +1051,7 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress}), () => vehicleDriver(actor, state)?.system.health.value >= 2);
     return control ? `${report} ${control}` : report;
   }
-  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
+  if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, protectionGear, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, hazardOnce, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
     const cycleRoute = isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide);
