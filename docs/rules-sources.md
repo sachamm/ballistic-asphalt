@@ -4006,10 +4006,19 @@ the underbody damage, and the counter is removed.
   Only a field matching a recorded deployment can be set off remotely, so
   hazard flags on a hand-made drawing are not enough.
 - **Contact.** Crossing a remote-only field never sets it off. Dual fields keep
-  the ordinary p. 32 crossing check. A dual field set off by contact is
-  recorded as gone off, with its burst queued, in one save before any of its
-  damage applies; if that save fails, nothing applies and the field stays live.
-  A contact counter whose removal does not read back is reported for the GM. No field recorded as
+  the ordinary p. 32 crossing check. Any mine set off by contact (ordinary or dual) rolls all its damage first.
+  One save then does three things: it records the field as gone off, puts its
+  vehicle hits (each struck tire, and the crossing vehicle's underbody) at the
+  head of the queued hits, and queues its burst. The vehicle hits then resolve
+  at once, as recorded steps. The crossing vehicle's tire-loss and underbody
+  hazards are read at the contact pose.
+  - If that save fails, nothing applies and the field stays live.
+  - An interrupted hit, and those after it, resume at phase end, so nothing
+    applies twice.
+  - The field never goes off again, even if its counter cannot be removed (a
+    removal that does not read back is reported for the GM).
+  - Mines set off over a queued hit that has already started stop with nothing
+    applied, until the GM resolves that hit. No field recorded as
   gone off goes off again, by contact or by remote control, even if its
   counter is still on the scene.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets

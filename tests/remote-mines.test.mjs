@@ -405,3 +405,31 @@ test("a mine tire hit replayed after its tire step saved, on a vehicle with a wh
   await command("next");
   assert.equal(b.system.tires[0].value,0);assert.equal(guard.system.guardArmor.value,armor,"the shroud is untouched");assert.equal(saved.pending.length,0);
 });
+// A car crossing a laid field of the given preset, with every 1d6 forced to 1 (the trigger sets it off).
+async function crossingRun(preset) {
+  const run=await laid(preset);run.t.y=0;
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
+  saved.participants.push(b.uuid);nextTurn();forceTrigger();b.system.speed=10;
+  return {...run,b,u,move:()=>command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1})};
+}
+for(const preset of ["mine","dualMine"])test(`a ${preset} contact detonation interrupted after its first hit applied resumes at phase end, applying each hit once`,async()=>{
+  const {b,drawing,move}=await crossingRun(preset),tires=b.system.tires.map(tire=>tire.value),underbody=b.system.armor.underbody.value;
+  const update=b.update.bind(b);let armed=true;b.update=async data=>{if(armed&&"system.armor.underbody.value" in data){armed=false;throw new Error("socket lost");}return update(data);};
+  await assert.rejects(move(),/the mine damage was interrupted \(.*socket lost.*\); the rest of it resolves at phase end, without applying any part twice/);
+  b.update=update;
+  assert.deepEqual(saved.detonatedMines,[mineFieldKey(scene,drawing)]);assert.ok(saved.pending.some(hit=>hit.actorUuid===b.uuid&&hit.mine));
+  assert.equal(b.system.armor.underbody.value,underbody,"the underbody hit waits");const struck=b.system.tires.filter((tire,index)=>tire.value!==tires[index]).length;assert.ok(struck>0,"the tire hit applied during the move");
+  await command("next");
+  assert.equal(saved.pending.length,0);
+  assert.equal(b.system.tires.filter((tire,index)=>tire.value===tires[index]-1).length,struck,"each struck tire took its 1 damage once");
+  assert.equal(b.system.armor.underbody.value,underbody-6,"the underbody took its 6 damage once");
+});
+test("an ordinary mine whose counter could not be removed never goes off again",async()=>{
+  const {u,move}=await crossingRun("mine");
+  const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("socket lost");};
+  const report=await move();scene.deleteEmbeddedDocuments=remove;u.y=-3000;
+  assert.match(report,/the mine counter could not be removed \(socket lost\); the GM removes it/);assert.equal(scene.drawings.length,1);
+  const q=driver("Second"),c=vehicle("Second car",q);game.actors.push(q,c);const v=token(c,0,600,0);saved.participants.push(c.uuid);nextTurn();c.system.speed=10;
+  const armor=c.system.armor.underbody.value,crossed=await command("move",c,{tokenUuid:v.uuid,kind:"straight",distance:1});
+  assert.doesNotMatch(crossed,/mines/);assert.equal(c.system.armor.underbody.value,armor);
+});
