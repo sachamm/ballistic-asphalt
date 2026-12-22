@@ -3216,13 +3216,9 @@ are covered under "Design-time link validation". The
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
 
-The crew member's firing action is recorded (and confirmed) before any
-mechanism starts. If it doesn't save, nothing starts. The preparation then
-runs again, synchronously, and the mechanisms start in one vehicle update
-(Foundry v14 applies a parent update with its embedded items, matched by
-`_id`, in one database write), so every mechanism starts or none does. If
-that update is cancelled or fails, the firing action stays used. This is an
-application choice.
+The crew firing action is recorded first; the mechanisms then start in one
+vehicle update, all or none. If that update fails, the action stays used.
+This is an application choice.
 
 ## Design-time link validation
 
@@ -3261,53 +3257,22 @@ mechanisms"), using the crew member's one firing action for the turn:
 - Its weapons follow every ordinary link rule, aimed choice and location check
   included. Mechanisms, and nested links holding only mechanisms, take no part in
   the volley and set no aimed location.
-- Its mechanisms start the same five-phase operation as a deployment link
-  (p. 58), with one direction for all of them. Each keeps its position until it
-  completes, so the volley fires with the turret and guards as they stand: a
-  weapon in a concealed turret still needs the turret raised before it fires.
-- Every member is checked before anything is written, the weapons first as the
-  sheet explains them. Any attack (ordinary, mixed or with a dropped weapon)
-  then runs in three steps: prepare, roll every die, commit once.
-- Preparation reads the vehicle, crew and target documents synchronously once
-  they are resolved. Its record of the vehicle's and crew member's inputs (link
-  mode, every item, design, power, crew and turn state) is taken before that
-  resolution. For a link that was mixed in either pass, the final record must
-  equal the first pass's, so a link can't become weapons-only and skip that
-  check. An ordinary volley still rebuilds its plan from changes made before
-  its final pass.
-- Every die the volley needs (to-hit, damage, sidecar splits, bursts, water
-  ports) is rolled before anything is written. Before each shot's dice, the
-  shot resolves its documents again and must match the plan.
-- The commit is guarded by one synchronous check with no wait before the
-  write: admission still holds, the vehicle and crew record read as the final
-  pass read them (allowing for this action's crew stamp), and the same
-  preparation, run again on the current local state, reaches the same plan.
-  That plan holds each shot as plain data, everything its dice, damage
-  routing and writes read (the weapon's record, target, range, arc, facing,
-  modifiers, parts such as a trike's exposed turret or a sidecar split), or a
-  dropped weapon's placement. Scheduled automatic fire is planned again the
-  same way after its dice, with no wait before its commit; a shot whose plan
-  changed spends nothing and is reported. If anything differs, the volley is refused with
-  nothing written. JavaScript runs on one thread: another client's change is
-  only applied across a wait, so this check and the write see one state.
-- The crew member's firing action is its own record and is written first,
-  after that check; if it doesn't save, nothing fires. The check then runs
-  again before the commit. Once the stamp has saved, a refused or failed
-  commit leaves the action used. This implementation counts a shot whose
-  save fails as using that action.
-- The commit is one vehicle update carrying every weapon's expenditure, the
-  power used and any mechanism operations. Foundry v14 applies a parent update
-  with its embedded items in one database write: all of it or none (client
-  `Document#update` resolves undefined when a hook cancels it or nothing
-  changed, and rejects on a server error). A cancelled or failed commit writes
-  nothing more and queues no damage.
-- After the commit, damage is queued and dropped fields and spike counters are
-  placed. These can't share the vehicle's write. The report says what was
-  actually queued or placed; if one fails, it says what to apply (amount,
-  target, part, kind of damage and its control hazard) or place by hand.
-- Limits: the follow-ups aren't atomic with the vehicle update, and there is no
-  compare-and-swap with the server. A change another client saves on the
-  server after the local check, but before the write arrives, is not detected.
+- Its mechanisms start the five-phase operation of a deployment link (p. 58),
+  one direction for all; the volley fires with them as they stand.
+- Every member is checked before anything is written, weapons first. An
+  attack (ordinary, mixed or dropped) is prepared, rolls every die, then
+  commits once. Each shot's plan is plain data holding everything its dice,
+  damage routing and writes read, burst bystanders included. Scheduled
+  automatic fire is planned again the same way after its dice.
+- Before the commit one synchronous check, with no wait before the write,
+  re-runs admission and preparation on the current state and must reach the
+  same plan; otherwise nothing is written. The crew stamp is written first;
+  once saved, a refused or failed commit leaves the action used.
+- The commit is one vehicle update (Foundry v14 applies a parent update with
+  its embedded items in one write, or none). Damage and placed fields follow
+  it; a failure reports what to apply or place by hand.
+- Limits: the follow-ups aren't atomic with the vehicle update, and a change
+  saved on the server after the local check is not detected.
 - A request to fire and move mechanisms is refused, not fired as a plain
   volley, once its link no longer holds mechanisms.
 - A link refused because of its mechanisms (a smart link, or a grouped
