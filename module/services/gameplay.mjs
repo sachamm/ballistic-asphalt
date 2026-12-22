@@ -1050,7 +1050,16 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.sidecar === true) return damageSidecar(actor, hit, state, {roll: pickRoll, randomIndex, injuryProtection, occupants, vehicleDriver, injurePerson: injureQueued, damageHazard, applyControl, settleDependents, refreshHandlingEquipment, progress});
   if (hit.weapon && !hit.collision && !hit.turret && !prepared) {
     const hitSide = hit.side ?? "front";
-    if (isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide)) {
+    const cycleRoute = isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide);
+    const trikeRoute = !cycleRoute && isTrikeBody(actor.system.design.body) && hitSide === (actor.system.design.reversed ? "rear" : "front");
+    // A retry checks the route the hit began on (a cycle hit, a trike's
+    // location roll or the body's record) before any route by the current
+    // design: a design changed meanwhile (body, reversal) stops for the GM.
+    if (progress) {
+      const began = stepDone(actor, progress, "cycle") !== undefined ? "cycle" : stepResult(progress, "trikeWheel") !== undefined ? "trike" : progress.record.inputs !== undefined || progress.record.rolls !== undefined || stepDone(actor, progress, "damage") !== undefined ? "body" : null;
+      if (began && (began === "cycle" ? !cycleRoute : began === "trike" ? !trikeRoute : cycleRoute || trikeRoute)) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied, apply the rest by hand, then discard the hit.`);
+    }
+    if (cycleRoute) {
       // A cycle's hit is not yet split into steps: a queued one marks its
       // start, and a retry after that stops for the GM instead of repeating it.
       if (progress) {
@@ -1059,9 +1068,9 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
       }
       return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
     }
-    if (isTrikeBody(actor.system.design.body)) {
+    if (trikeRoute) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
-      if (hitSide === wheelSide) {
+      {
         // A queued hit keeps its location roll and the route it chose (the
         // wheel at a corner, or the body) in the GM-only record, so a retry goes
         // the same way; a recorded wheel that is gone stops for the GM.

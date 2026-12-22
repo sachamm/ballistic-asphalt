@@ -38,7 +38,12 @@ export async function damageSidecar(actor, hit, state, {roll, randomIndex, injur
   const reports = [...outcome.reports];
   if (outcome.injury) {
     const person = occupants ? occupants(actor, state).find(p => p.id === outcome.injury.id) ?? null : null;
-    if (!person && progress) throw new Error(`${actor.name}: the sidecar passenger this hit injures (${outcome.injury.amount} damage) is no longer aboard; nothing more was applied. Apply the injury by hand, then discard the hit.`);
+    // A passenger who left after their injury applied (their marker says so)
+    // goes on to the hazard; otherwise the GM checks what applied.
+    const left = person ? null : game.actors?.get?.(outcome.injury.id) ?? null;
+    const applied = left && progress && stepDone(left, progress, `injury-${left.id}`) !== undefined;
+    if (applied) reports.push(`${left.name}: the injury from this hit already applied`);
+    else if (!person && progress) throw new Error(`${actor.name}: the sidecar passenger this hit injures (${outcome.injury.amount} damage) is no longer aboard; nothing more was applied. Check whether their injury applied, apply it if not and any damage hazard from this hit by hand, then discard the hit.`);
     if (person) reports.push(await injurePerson(person, outcome.injury.amount, state, {
       weaponHit: !hit.collision,
       physicalImpact: Boolean(hit.collision),

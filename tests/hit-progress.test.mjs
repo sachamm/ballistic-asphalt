@@ -1198,17 +1198,16 @@ test("a queued passenger injury whose recorded protection is missing makes the r
   assert.equal(q.system.health.value,health);
 });
 // Each die shows face (2d6: 12 hits the exposed wheel, 2 the body).
-const fixDice=face=>{globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(face,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};};
 for(const [first,second,route] of [[6,1,"wheel"],[1,6,"body"]])test(`a trike hit interrupted on its ${route} route keeps that route when the retry would roll the other`,async()=>{
   const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);
   b.system.design={...b.system.design,body:"trikeMedium",wheels:3};
   b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
   await command("start");queue({actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
-  fixDice(first);const restore=fault(b,control);
+  fixedDice(first);const restore=fault(b,control);
   await assert.rejects(command("next"),/socket lost/);restore();
   const after=JSON.stringify([b.system.tires[0].value,b.system.armor.front.value]);
   assert.deepEqual(Object.values(records())[0].results.trikeWheel,{roll:first*2,wheel:route==="wheel",corner:route==="wheel"?"front":null});
-  fixDice(second);await command("next");
+  fixedDice(second);await command("next");
   assert.equal(JSON.stringify([b.system.tires[0].value,b.system.armor.front.value]),after,"the same route, applied once");
   assert.equal(saved.pending.length,0);
 });
@@ -1217,14 +1216,14 @@ test("a trike hit whose recorded wheel is gone stops for the GM instead of strik
   b.system.design={...b.system.design,body:"trikeMedium",wheels:3};
   b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];
   await command("start");queue({actorUuid:b.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
-  fixDice(6);const restore=fault(b,control);
+  fixedDice(6);const restore=fault(b,control);
   await assert.rejects(command("next"),/socket lost/);restore();
   const armor=b.system.armor.front.value;b.system.tires=b.system.tires.slice(1);
   await assert.rejects(command("next"),/the front wheel this hit struck is gone; nothing more was applied/);
   assert.equal(b.system.armor.front.value,armor,"the body is not struck instead");assert.equal(saved.pending.length,1);
 });
 test("a cancelled sidecar step retried after its picked item was replaced stops instead of damaging the replacement",async()=>{
-  fixDice(1);const {b}=await sidecarFixture();// the item is picked first
+  fixedDice(1);const {b}=await sidecarFixture();// the item is picked first
   const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
   await assert.rejects(command("next"),/cancelled before it saved/);restore();
   const plan=Object.values(records())[0].results.sidecar;
@@ -1284,4 +1283,36 @@ test("a GM handoff during a phase end writes no stop note and leaves an upgrade 
   const error=await command("next").then(()=>null,caught=>caught);
   assert.match(String(error?.message),/encounter changed|active GM/);assert.doesNotMatch(String(error?.publicMessage??""),/hit store/);
   assert.deepEqual(saved.reconcile,[note],"no stop note; the upgrade note is untouched");
+});
+// A retry checks the route the hit began on before routing by the current design.
+const trike=async(side="front")=>{const p=driver("Driver"),b=vehicle("Trike",p);game.actors.push(p,b);token(b,0,0,0);b.system.design={...b.system.design,body:"trikeMedium",wheels:3};b.system.tires=[{label:"Front",corner:"front",value:9,max:9},{label:"Rear left",corner:"rear-left",value:9,max:9},{label:"Rear right",corner:"rear-right",value:9,max:9}];await command("start");queue({actorUuid:b.uuid,weapon:true,side,amount:3,travelHeading:0});return {b};};
+for(const [label,build,face,change] of [
+  ["trike reversed after its wheel route",()=>trike(),6,({b})=>{b.system.design.reversed=true;}],
+  ["trike reversed after its rear body hit",()=>trike("rear"),1,({b})=>{b.system.design.reversed=true;}],
+  ["trike rebuilt as a car after its wheel route",()=>trike(),6,({b})=>{b.system.design.body="midsize";}],
+  ["cycle rebuilt as a car after its start",async()=>{const {b}=await setup();b.system.design.body="cycleMedium";b.system.design.wheels=2;queue(frontHit(b,3));return {b};},1,({b})=>{b.system.design.body="midsize";b.system.design.wheels=4;}]
+])test(`a ${label} stops for the GM on retry`,async()=>{
+  fixedDice(face);const run=await build();
+  const restore=fault(run.b,control);await assert.rejects(command("next"),/socket lost/);restore();
+  const before=JSON.stringify([run.b.system.armor,run.b.system.tires]);change(run);
+  await assert.rejects(command("next"),/the vehicle's design changed since this hit began; nothing more was applied/);
+  assert.equal(JSON.stringify([run.b.system.armor,run.b.system.tires]),before);
+});
+test("a sidecar passenger who left after their injury applied: the retry goes on to the hazard without a second injury",async()=>{
+  const p=driver("Driver"),q=driver("Passenger"),b=vehicle("Target car",p);game.actors.push(p,q,b);token(b,0,0,0);
+  b.system.crew.push({actorId:q.id,role:"gunner"});
+  Object.assign(b.system,{design:{...b.system.design,sidecar:true},sidecar:{attached:true,passengerId:q.id,side:"right"},sidecarArmor:{front:{value:2,max:2,metal:0,metalMax:0}}});
+  await command("start");queue({actorUuid:b.uuid,weapon:true,sidecar:true,side:"front",amount:4,travelHeading:0});
+  const restore=fault(b,control);await assert.rejects(command("next"),/socket lost/);restore();
+  assert.equal(q.system.health.value,1);b.system.sidecar.passengerId="";b.system.crew=b.system.crew.filter(member=>member.actorId!==q.id);
+  await command("next");
+  assert.equal(q.system.health.value,1,"no second injury");assert.equal(saved.pending.length,0);
+});
+test("a cancelled sidecar step retried after its armor became fireproof stops instead of dropping the planned fire",async()=>{
+  const {b}=await sidecarFixture();saved.pending[0].fireModifier=1;b.system.sidecarArmor.front={value:6,max:6,metal:0,metalMax:0};
+  const restore=fault(b,update=>"system.sidecarArmor" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  b.system.design.sidecarArmorType="fireproof";
+  await assert.rejects(command("next"),/the target changed since this hit's plan was saved/);
+  assert.equal(saved.pending.length,1);
 });
