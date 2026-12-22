@@ -974,6 +974,14 @@ test("a GM release that reconciles an earlier placement ends the pending operati
   await assert.rejects(command("putDownObstacle",p,{release:true}),/must remove one copy/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   assert.equal(scene.regions.length,1);assert.ok(obstacleOperation(p));
+  // The carrier recovers during the consuming write: the stored copy and the
+  // pending operation go back, and the existing Region is left untouched.
+  const id=carriedEntry(p,{gm:true}).id,entry=structuredClone(carriedEntry(p,{gm:true})),operation=structuredClone(obstacleOperation(p)),placed=scene.regions[0],shape=JSON.stringify(placed.toObject(true));
+  game.settings.set=async(scope,key,value)=>{const result=await set(scope,key,value);if(key==="carriedObstacles"&&!value[id]){game.settings.set=set;p.system.health.value=3;}return result;};
+  try{await assert.rejects(command("putDownObstacle",p,{release:true}),/^Error: The release stopped: the carrier can act again, so it puts the obstacle down itself/);}finally{game.settings.set=set;}
+  assert.deepEqual(carriedEntry(p,{gm:true}),entry);assert.deepEqual(obstacleOperation(p),operation);
+  assert.equal(scene.regions.length,1);assert.equal(scene.regions[0],placed);assert.equal(JSON.stringify(placed.toObject(true)),shape);
+  p.system.health.value=1;
   assert.match(await command("putDownObstacle",p,{release:true}),/already put down/);
   assert.equal(scene.regions.length,1,"no second Region");
   assert.equal(obstacleOperation(p),null);assert.equal(carriedEntry(p,{gm:true}),null);
