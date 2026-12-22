@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Issue #22: the canvas collision preview. Its geometry is pure; its drawer
+// keeps one client-side PIXI graphic on the controls layer and writes nothing.
+import {test,beforeEach,afterEach} from "node:test";
+import assert from "node:assert/strict";
+import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {collisionPreview} from "../module/services/gameplay.mjs";
+import {facePoints,collisionOverlay} from "../module/rules/collision-preview.mjs";
+import {showCollisionOverlay,clearCollisionOverlay} from "../module/sheets/collision-overlay.mjs";
+
+// A stand-in PIXI that records what is drawn, and a controls layer.
+let drawn,controls;
+beforeEach(()=>{
+  resetGameplay();drawn=[];
+  class Graphics{constructor(){this.calls=[];this.children=[];this.destroyed=false;this.parent=null;drawn.push(this);}
+    lineStyle(...args){this.calls.push(["lineStyle",...args]);}moveTo(x,y){this.calls.push(["moveTo",x,y]);}lineTo(x,y){this.calls.push(["lineTo",x,y]);}
+    beginFill(...args){this.calls.push(["beginFill",...args]);}drawCircle(...args){this.calls.push(["drawCircle",...args]);}endFill(){this.calls.push(["endFill"]);}
+    addChild(child){this.children.push(child);}destroy(options){this.destroyed=true;this.destroyOptions=options;if(this.parent)this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null;}}
+  class Text{constructor(text,style){this.text=text;this.style=style;this.position={set:(x,y)=>{this.x=x;this.y=y;}};}}
+  globalThis.PIXI={Graphics,Text};
+  controls={children:[],addChild(child){child.parent=this;this.children.push(child);}};
+  canvas.controls=controls;
+});
+afterEach(()=>{clearCollisionOverlay();delete globalThis.PIXI;});
+
+const shape=(x,y,rotation)=>({pose:{x,y,rotation},length:1,width:0.5});
+const near=(point,x,y)=>assert.ok(Math.abs(point.x-x)<1e-9&&Math.abs(point.y-y)<1e-9,`${JSON.stringify(point)} is not (${x}, ${y})`);
+
+test("each facing is the matching counter edge, and top or underbody the whole outline",()=>{
+  // Facing north (rotation 0): front edge on top, right edge to the east.
+  const counter=shape(5,5,0);
+  const [frontRight,frontLeft]=facePoints(counter,"front");near(frontRight,5.25,4.5);near(frontLeft,4.75,4.5);
+  const [rearLeft,rearRight]=facePoints(counter,"rear");near(rearLeft,4.75,5.5);near(rearRight,5.25,5.5);
+  near(facePoints(counter,"left")[0],4.75,4.5);near(facePoints(counter,"left")[1],4.75,5.5);
+  near(facePoints(counter,"right")[0],5.25,5.5);near(facePoints(counter,"right")[1],5.25,4.5);
+  assert.equal(facePoints(counter,"top").length,4);assert.equal(facePoints(counter,"underbody").length,4);
+  // Turned east (90°), the front edge faces east.
+  const east=facePoints(shape(5,5,90),"front");near(east[0],5.5,5.25);near(east[1],5.5,4.75);
+});
+
+test("the overlay places both faces and the contact point in scene pixels, with the outcome label",()=>{
+  const selected={type:"t-bone",opposite:false},result={speed:40,dice:{count:3,modifier:0},hazardA:2,hazardB:1};
+  // Rammer facing north, its front touching the crossing car's right side.
+  const overlay=collisionOverlay({sourceShape:shape(4.25,5,0),targetShape:shape(4.25,4.25,90),scale:100,sideA:"front",sideB:"right",selected,result,finalSpeedA:20,finalSpeedB:20});
+  assert.deepEqual(overlay.faces.map(face=>[face.vehicle,face.side,face.closed,face.points.length]),[["A","front",false,2],["B","right",false,2]]);
+  near(overlay.faces[0].points[0],450,450);near(overlay.faces[0].points[1],400,450);
+  // Facing east, its right side is its south edge, rear to front.
+  near(overlay.faces[1].points[0],375,450);near(overlay.faces[1].points[1],475,450);
+  near(overlay.contact,425,450);
+  assert.equal(overlay.label,"t-bone: front / right\n40 mph, 3d6 ram\nafter 20 / 20 mph, D2 / D1");
+  // A top impact closes its outline; a sideswipe names its direction.
+  const swipe=collisionOverlay({sourceShape:shape(4.25,5,0),targetShape:shape(4.25,4.25,90),scale:100,sideA:"top",sideB:"right",selected:{type:"sideswipe",opposite:true},result:{...result,speed:15,dice:{count:1,modifier:-1}},finalSpeedA:40,finalSpeedB:20});
+  assert.equal(swipe.faces[0].closed,true);assert.equal(swipe.faces[0].points.length,4);
+  assert.match(swipe.label,/^sideswipe \(opposite\): top \/ right\n15 mph, 1d6-1 ram\n/);
+});
+
+async function tbone() {
+  const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("Rammer",p),b=vehicle("Crossing car",q);game.actors.push(p,q,a,b);
+  const source=token(a,400,450,0),target=token(b,400,380,90);canvas.scene=scene;await command("start");
+  a.system.speed=40;b.system.speed=20;
+  return {a,b,source,target,selection:{tokenUuid:source.uuid,targetUuid:target.uuid,type:"auto",sideA:"auto",sideB:"auto"}};
+}
+
+test("a planned collision carries its overlay for the source counter's scene; a refusal carries none",async()=>{
+  const {a,target,selection}=await tbone(),preview=collisionPreview(a,selection);
+  assert.equal(preview.overlay.sceneId,scene.id);
+  assert.deepEqual(preview.overlay.faces.map(face=>face.side),["front","right"]);
+  assert.match(preview.overlay.label,/^t-bone: front \/ right\n40 mph, 3d6 ram\n/);
+  target.y=100;assert.equal(collisionPreview(a,selection).overlay,undefined);
+});
+
+test("the drawer draws one overlay, keeps an unchanged one, replaces a changed one and clears only its own",async()=>{
+  const {a,b,selection}=await tbone(),overlay=collisionPreview(a,selection).overlay,before=JSON.stringify({actors:game.actors.map(actor=>actor.toObject()),state:saved,tokens:scene.tokens.map(t=>[t.x,t.y,t.rotation])});
+  assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),true);
+  assert.equal(drawn.length,1);assert.deepEqual(controls.children,[drawn[0]]);
+  const graphic=drawn[0],faces=graphic.calls.filter(call=>call[0]==="lineStyle").map(call=>call[2]);
+  assert.deepEqual(faces.slice(0,2),[0xf0ac52,0x52b4f0],"one colour per vehicle's face");
+  assert.ok(graphic.calls.some(call=>call[0]==="drawCircle"&&call[1]===overlay.contact.x&&call[2]===overlay.contact.y),"the contact point");
+  assert.equal(graphic.children[0].text,overlay.label);
+  // The same overlay from the same sheet is not redrawn.
+  assert.equal(showCollisionOverlay(structuredClone(overlay),{origin:"sheet-a"}),true);assert.equal(drawn.length,1);
+  // A changed plan replaces it.
+  b.system.speed=10;const changed=collisionPreview(a,selection).overlay;assert.notDeepEqual(changed,overlay);
+  showCollisionOverlay(changed,{origin:"sheet-a"});assert.equal(drawn.length,2);assert.equal(graphic.destroyed,true);assert.deepEqual(controls.children,[drawn[1]]);
+  // Another sheet's clear leaves it; its own clear removes it with its label.
+  assert.equal(clearCollisionOverlay({origin:"sheet-b"}),false);assert.equal(drawn[1].destroyed,false);
+  b.system.speed=20;assert.equal(clearCollisionOverlay({origin:"sheet-a"}),true);assert.equal(drawn[1].destroyed,true);assert.deepEqual(drawn[1].destroyOptions,{children:true});assert.deepEqual(controls.children,[]);
+  assert.equal(JSON.stringify({actors:game.actors.map(actor=>actor.toObject()),state:saved,tokens:scene.tokens.map(t=>[t.x,t.y,t.rotation])}),before,"drawing writes nothing");
+});
+
+test("the drawer shows nothing on another scene or a canvas not ready, and survives a torn-down layer",async()=>{
+  const {a,selection}=await tbone(),overlay=collisionPreview(a,selection).overlay;
+  showCollisionOverlay(overlay,{origin:"sheet-a"});
+  // Another scene: the old overlay goes and none is drawn.
+  assert.equal(showCollisionOverlay({...overlay,sceneId:"elsewhere"},{origin:"sheet-a"}),false);assert.equal(drawn[0].destroyed,true);assert.equal(drawn.length,1);
+  canvas.ready=false;assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),false);assert.equal(drawn.length,1);canvas.ready=true;
+  // A teardown destroyed the graphic with its layer: it is drawn again, and clearing does not destroy it twice.
+  showCollisionOverlay(overlay,{origin:"sheet-a"});drawn[1].destroy();drawn[1].destroyOptions="teardown";
+  assert.equal(showCollisionOverlay(overlay,{origin:"sheet-a"}),true);assert.equal(drawn.length,3);
+  drawn[2].destroy();drawn[2].destroyOptions="teardown";assert.equal(clearCollisionOverlay(),true);assert.equal(drawn[2].destroyOptions,"teardown");
+  assert.equal(showCollisionOverlay(null,{origin:"sheet-a"}),false);
+});

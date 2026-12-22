@@ -616,7 +616,8 @@ Not implemented, and still open under Issue #22:
   define only two-party collisions, and p. 20 treats hitting something else
   during contact as a new pairwise collision. No source procedure was found for
   simultaneous multi-vehicle impacts, so this needs a design decision.
-- Canvas previews and live Foundry v14 verification. The sheet preview is below.
+- Live Foundry v14 verification, including the canvas preview's rendering. The
+  sheet and canvas previews are described below.
 
 
 ### Sheet collision preview (issue #22)
@@ -630,6 +631,13 @@ refusal, or the plan from `collisionResult` with no roll: the type and facings
 (the other vehicle's DM, a ramplate doubling or halving (p. 57) and a bumper-spike
 die at the contact facing (p. 57)), the speeds after and the control hazards. The
 damage itself depends on the roll and is shown as a formula.
+
+The canvas preview draws that same plan for the GM's client only: a PIXI graphic on
+the controls layer (`module/sheets/collision-overlay.mjs`), drawn from the pure
+`collisionOverlay` geometry (each facing's counter edge, the `obbContact` contact
+point and an outcome label, in scene pixels). It writes no document. It is shown only
+while the GM adjudication panel is open on the source counter's scene. It is redrawn or
+removed with each preview refresh, and removed when the sheet closes.
 
 ## Fixed-object collisions, December 20, 2026 (Issue #22)
 
