@@ -4007,7 +4007,8 @@ the underbody damage, and the counter is removed.
   hazard flags on a hand-made drawing are not enough.
 - **Contact.** Crossing a remote-only field never sets it off. Dual fields keep
   the ordinary p. 32 crossing check. A dual field set off by contact is
-  recorded as gone off before its counter is removed. No field recorded as
+  recorded as gone off in the same save that queues its burst, before its
+  counter is removed. No field recorded as
   gone off goes off again, by contact or by remote control, even if its
   counter is still on the scene.
 - **Setting off.** The `detonateMines` command, also on the record sheet, lets
@@ -4046,6 +4047,8 @@ Interpretations for confirmation:
   cannot set off its mines.
 - Setting mines off is a firing action, so its damage resolves at phase end
   with weapon fire. Mines that are run over still take effect at once.
+- Like contact detonation, the blast reaches counters on every scene level,
+  because road fields carry no level.
 
 Not implemented: choosing radio or cable (p. 32 gives them no different
 effect), cutting a control cable, and remote control of fields laid before the

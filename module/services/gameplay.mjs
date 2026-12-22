@@ -707,11 +707,10 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
-    // A dual-trigger field set off by contact is recorded as gone off first, so remote control can never set it off again.
-    if(mine&&zone.data.trigger==="dual"){state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];await saveEncounter(state);}
     if(mine) {
-      const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true});
-      if(mineBurst.hits.length){state.pending.push(...mineBurst.hits);await saveEncounter(state);summaries.push(...mineBurst.reports);}
+      // The burst is worked out first; a dual-trigger field is then recorded as gone off in the same save that queues its burst, before its counter goes, so remote control can never set it off again.
+      const mineBurst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true}),dual=zone.data.trigger==="dual";
+      if(mineBurst.hits.length||dual){state.pending.push(...mineBurst.hits);if(dual)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];await saveEncounter(state);summaries.push(...mineBurst.reports);}
     }
     await token.parent.deleteEmbeddedDocuments("Drawing",[zone.drawing.id]);summaries.push("mine field removed");field.consumed=true;return summaries;
   }
@@ -2562,7 +2561,9 @@ async function followUps(actor,results,state,note) {
     const hazard=field.data.flags[ID].hazard;
     if(placed?.length&&["remote","dual"].includes(hazard?.trigger)) {
       const drawing=field.scene.drawings.contents.find(entry=>entry.getFlag(ID,"placement")===field.data.flags[ID].placement),entry=drawing&&{key:mineFieldKey(field.scene,drawing),layer:hazard.layer,kind:hazard.kind,trigger:hazard.trigger};
-      const recorded=entry&&encounterHolds(state)?await confirmedWrite(()=>{state.remoteMines=[...(state.remoteMines??[]),entry];return saveEncounter(state);},()=>(encounter().remoteMines??[]).some(saved=>matchesRemoteDeployment(saved,entry))):null;
+      // Kept in the working state only once confirmed, so a later save (another field of a volley) never persists a registration reported as failed.
+      const prior=state.remoteMines,recorded=entry&&encounterHolds(state)?await confirmedWrite(()=>{state.remoteMines=[...(prior??[]),entry];return saveEncounter(state);},()=>(encounter().remoteMines??[]).some(saved=>matchesRemoteDeployment(saved,entry))):null;
+      if(!recorded?.saved)state.remoteMines=prior;
       if(!recorded?.saved)missed.push(`the remote control of ${fieldAt(field)} could not be recorded${recorded?.error?` (${rejectionText(recorded.error)})`:""}; it cannot be set off by remote control${hazard.trigger==="dual"?", only by contact":""}`);
     }
     if(!placed?.length){unplaced.add(field);missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}

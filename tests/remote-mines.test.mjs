@@ -275,19 +275,6 @@ test("a remote mine's tire damage is not stopped by a wheelguard",async()=>{
 });
 
 
-// A remote layer fired in turn 1, with each write of the deployment failing in turn.
-async function layer() {
-  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
-  await command("build",a);await command("preset",a,{preset:"remoteMine"});const item=a.items.find(entry=>entry.system.mineTrigger==="remote");
-  await command("start");
-  const fire=()=>command("attack",a,{tokenUuid:t.uuid,itemId:item.id,person:p.id});
-  return {p,a,item,fire,ammo:item.system.ammunition.value};
-}
-const nothingLeft=({p,item,ammo})=>{assert.equal(scene.drawings.length,0);assert.deepEqual(saved.remoteMines??[],[]);assert.equal(item.system.ammunition.value,ammo);assert.notEqual(p.system.lastFired,`${saved.id}:${saved.turn}`);};
-
-
-
-
 
 test("the sheet leaves out a field whose drawing no longer matches its recorded deployment",async()=>{
   const {remoteMineFields}=await import("../module/sheets/remote-mine-fields.mjs");
@@ -296,17 +283,6 @@ test("the sheet leaves out a field whose drawing no longer matches its recorded 
   drawing.flags["ballistic-asphalt"].hazard.kind="improvedMine";
   assert.deepEqual(remoteMineFields(a,saved),[]);
 });
-
-// A crossing car sets off a dual field by contact (all dice 1 trigger it).
-async function crossing({remove}={}) {
-  const run=await laid("dualMine");run.t.y=0;
-  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);
-  saved.participants.push(b.uuid);nextTurn();forceTrigger();b.system.speed=10;
-  const original=scene.deleteEmbeddedDocuments;if(remove)scene.deleteEmbeddedDocuments=remove;
-  return {...run,b,u,restore:()=>{scene.deleteEmbeddedDocuments=original;},move:()=>command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1})};
-}
-
-
 
 
 test("a passenger cannot set off the mines",async()=>{
@@ -393,4 +369,25 @@ test("a remote field whose deployment record is not saved is reported, and canno
   assert.equal(scene.drawings.length,1,"the field is placed");assert.deepEqual(saved.remoteMines??[],[]);
   nextTurn();
   await assert.rejects(command("detonateMines",a,{fieldId:scene.drawings[0].id,person:p.id}),/no remote-control deployment recorded/);
+});
+test("a dual field set off by contact is recorded as gone off in the same save that queues its burst",async()=>{
+  const run=await laid("dualMine");run.t.y=0;
+  const q=driver("Crosser"),b=vehicle("Crosser car",q);game.actors.push(q,b);const u=token(b,0,600,0);saved.participants.push(b.uuid);
+  const walker=driver("Walker");walker.system.pedestrian={pace:"stationary"};game.actors.push(walker);token(walker,60,500,0);saved.participants.push(walker.uuid);
+  nextTurn();forceTrigger();b.system.speed=10;
+  const set=game.settings.set;let failed=false;game.settings.set=async(scope,key,value)=>{if(!failed&&(value?.detonatedMines?.length||value?.pending?.some?.(hit=>hit.personalBurst))){failed=true;throw new Error("socket lost");}return set(scope,key,value);};
+  await assert.rejects(command("move",b,{tokenUuid:u.uuid,kind:"straight",distance:1}),/socket lost/);game.settings.set=set;
+  assert.deepEqual(saved.detonatedMines??[],[],"not recorded as gone off without its burst");assert.ok(!saved.pending.some(hit=>hit.personalBurst));
+  assert.equal(scene.drawings.length,1,"the field stays live");
+});
+test("a linked volley whose first registration resolves without saving never persists it with the second",async()=>{
+  const p=driver("Layer driver"),a=vehicle("Layer",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset:"remoteMine"});await command("preset",a,{preset:"dualMine"});
+  const [first,second]=a.items.filter(item=>["remote","dual"].includes(item.system.mineTrigger));
+  await a.createEmbeddedDocuments("Item",[{name:"Layer link",type:"component",system:{kind:"smartLink",location:"equipment",durability:{value:1,max:1},linkMembers:[first.id,second.id],linkAimedWeapon:first.id}}]);
+  await command("start");
+  const set=game.settings.set;let calls=0;game.settings.set=async(scope,key,value)=>{if(value?.remoteMines?.length&&++calls===1)return;return set(scope,key,value);};
+  await assert.rejects(command("attack",a,{tokenUuid:t.uuid,itemId:a.items.at(-1).id,person:p.id}),/the remote control of the mines field .* could not be recorded \(The encounter save could not be confirmed/);game.settings.set=set;
+  // The store retires a state whose save was not confirmed, and the working state drops the entry, so the unconfirmed registration is never saved later.
+  assert.equal(scene.drawings.length,2);assert.ok(!(saved.remoteMines??[]).some(entry=>entry.trigger==="remote"),"the unconfirmed registration is never saved");
 });
