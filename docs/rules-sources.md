@@ -2036,7 +2036,7 @@ when a later step writes. A crew member who no
 longer exists, or whose protection (worn kit, vest, armor and fire suit,
 health, body armor) changed since the hit struck, stops the hit for the GM to apply the
 injury by hand and discard it, so an injury is never worked out against other
-protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. A pedestrian target and a
+protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection. Right before the damage write, the hit's inputs are read again from the vehicle and compared with the recorded ones (all but the turn). If an item was moved, remounted, added or removed, a rocket pod's status changed, or the cage, doors or crew differ, the hit stops with nothing applied. A pedestrian target and a
 sidecar passenger get the same safeguard: their protection (with an active
 tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
 retry uses those dice, and a protection change stops the hit (checked again
@@ -2061,7 +2061,7 @@ pending with a GM note. Phase ends (with discards and acknowledgments) and store
 at a time on the active GM's client (common/utils/semaphore.mjs), each checking
 the active GM again when its turn comes; an identical stop reason already stored
 counts as stored; a queue save that landed but could not be confirmed is read
-again, and a hit no longer at the head is reported settled (nothing to discard); a GM handoff
+again, and a hit no longer at the head is reported settled (nothing to discard) and the store is cleared of its record; a GM handoff
 or changed encounter writes no note and publishes only that the hit stopped. A saved plan is never replaced. The store is made
 only when the phase end has queued hits. Limits: steps on different documents
 are not atomic together; a hook that strips values but keeps a marker is taken
