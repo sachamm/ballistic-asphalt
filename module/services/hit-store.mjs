@@ -34,14 +34,16 @@ export function readProgress() {
 // True when it wrote.
 // One at a time, and named only over the store it read: a store another
 // call named meanwhile (which may already hold progress) is kept, and this
-// call's own entry removed.
+// call's own entry removed (also when the naming save fails). Active GM only.
 let making=Promise.resolve();
 export function ensureHitStore({replace=false}={}) {
   const run=making.then(async()=>{
+    assertActiveGM();
     const now=readEncounter();
     if(!now.active||(!replace&&now.hitStore!==undefined)||(replace&&now.hitStoreRepair!==true))return false;
     const entry=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[SCOPE]:{hitStore:true,hitProgress:{}}}});
-    await mutateEncounter(draft=>{if(draft.id!==now.id||draft.hitStore!==now.hitStore)return;draft.hitStore=entry.id;delete draft.hitStoreRepair;});
+    try{await mutateEncounter(draft=>{if(draft.id!==now.id||draft.hitStore!==now.hitStore)return;draft.hitStore=entry.id;delete draft.hitStoreRepair;});}
+    catch(error){let named=false;try{named=readEncounter().hitStore===entry.id;}catch{}if(!named)await entry.delete?.().catch(()=>{});throw error;}
     if(readEncounter().hitStore!==entry.id){await entry.delete?.();if(readEncounter().id===now.id&&readEncounter().hitStore!==now.hitStore)return false;throw new Error("The GM-only hit-progress store could not be named in the encounter.");}
     return true;
   });

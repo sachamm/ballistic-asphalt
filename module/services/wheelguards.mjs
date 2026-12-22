@@ -3,6 +3,7 @@ import {workingWheelguards,guardIntact,wheelguardIntercept,wheelguardPair,operat
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {verifiedUpdate} from "./verified-write.mjs";
 import {planHit,markWritten,recordMarker,stopText,isCount,isText,isValues,lowers,recordedMissing,unconfirmedRecord,recordedParts,sameValue,savedTarget,targetText,refreshTargetGuard,assertResolver} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
@@ -59,11 +60,6 @@ export async function removeEquipment(actor,itemId,state) {
   return `${item.name} removed from ${actor.name}.`;
 }
 
-// A write that throws but reads back as saved is confirmed now, since a
-// retry would hold a saved change it never confirmed.
-async function readBack(write,saved) {
-  try{await write();}catch(error){if(!saved())throw error;}
-}
 // key: a pending phase-end hit's progress key. Its record is saved before the
 // guard write, and a retry reuses that saved interception instead of rolling
 // and damaging the guard again (the guard may since have been destroyed).
@@ -149,7 +145,11 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
         // The write is outstanding, so the guard must still be able to take it.
         revalidateTireAndGuard(actor,id,corner,checkTire,true);
         assertResolver(state,actor,key);
-        await readBack(()=>item.update(Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]]))),()=>!unconfirmedRecord(guardArmor(actor.items.get(item.id)),recorded));
+        // A verified write (verified-write.mjs): one that throws but reads back
+        // as saved is confirmed, since a retry would hold a change it never confirmed.
+        // Its fields are read back by the record check below (also: sent, not
+        // checked twice), which gives the field-by-field report.
+        await verifiedUpdate(item,{},{also:Object.fromEntries(missing.map(field=>[GUARD_PATHS[field],recorded.to[field]])),guard:()=>assertResolver(state,actor,key),owner:actor,recover:()=>!unconfirmedRecord(guardArmor(actor.items.get(item.id)),recorded),failure:`${actor.name}: ${item.name} damage was not saved; the hit stays pending for GM review.`});
         assertGuardAfterWrite(actor,id,corner,recorded.armorType,true);
         const saved=actor.items.get(item.id),unconfirmed=unconfirmedRecord(guardArmor(saved),recorded);
         if(unconfirmed)throw new Error(`${actor.name}: ${item.name} damage not recorded (${unconfirmed}); the hit stays pending for GM review.`);
@@ -182,12 +182,13 @@ export async function interceptWheelguard(actor,index,hit,roll,key,state,checkTi
   const summary=`shroud intercepted (${dice}), absorbed ${result.absorbed}`,marker={key,guard:guard.id,...(key?{target:targetText(savedTarget(state,actor,key))}:{}),armorType,bypass:false,amount:result.remaining,summary,from:guardArmor(guard),to:{plastic:result.plastic,metal:result.metal,durability:Math.min(guard.system.durability.value,result.plastic+result.metal>0?1:0)}};
   if(key)await planHit(state,actor,key,`guard:${guard.id}`,marker,unchanged(marker),refresh);
   revalidateTireAndGuard(actor,guard.id,corner,checkTire,Boolean(key));
-  await readBack(()=>guard.update(Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value]))),()=>key&&!unconfirmedRecord(guardArmor(actor.items.get(guard.id)),marker));
+  // Read back by the record check below, field by field (also: sent, not checked twice).
+  await verifiedUpdate(guard,{},{also:Object.fromEntries(Object.entries(marker.to).map(([field,value])=>[GUARD_PATHS[field],value])),guard:key?()=>assertResolver(state,actor,key):null,owner:actor,recover:key?()=>!unconfirmedRecord(guardArmor(actor.items.get(guard.id)),marker):false,failure:`${actor.name}: ${guard.name} damage was not saved. ${stopText(Boolean(key))}`});
   assertGuardAfterWrite(actor,guard.id,corner,armorType,Boolean(key));
   const saved=actor.items.get(guard.id),unconfirmed=unconfirmedRecord(guardArmor(saved),marker);
   if(unconfirmed)throw new Error(`${actor.name}: ${guard.name} damage not recorded (${unconfirmed}). ${stopText(Boolean(key))}`);
   if(key)await markWritten(state,actor,key,`guard:${guard.id}`);
-  await refreshHandlingEquipment(actor,key?()=>assertResolver(state,actor,key):undefined);
+  await refreshHandlingEquipment(actor,key?()=>assertResolver(state,actor,key):null);
   return {amount:result.remaining,summary};
 }
 

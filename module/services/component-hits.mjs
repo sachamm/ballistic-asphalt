@@ -185,12 +185,14 @@ async function saveRecord(state,actor,id,value,what,{hold=true}={}) {
   check();
   let error=null;
   try{await updateProgress(latest=>{const all=plain(latest)?latest:{};if(value===undefined)delete all[id];else all[id]=value;return all;},check);}catch(caught){error=caught;}
-  let found;try{found=readProgress()?.[id];}catch{found=undefined;}
-  if(!sameValue(found,expected)) {
+  let found,readable=true;try{found=readProgress()?.[id];}catch{readable=false;}
+  if(!readable||!sameValue(found,expected)) {
     const failed=new Error(`${actor.name}: the progress of this hit (${what}) was not saved${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
-    // A record saved changed (by another write) could change what a retry
-    // does with this hit, so the hit is held for the GM, never resumed from it.
-    if(hold&&found!==undefined&&!sameValue(found,before)) {
+    // A record saved changed (by another write), or one that was there before
+    // this save and is gone after it, could change what a retry does with this
+    // hit (a lost record would let it apply again), so the hit is held for the
+    // GM, never resumed from it (an unreadable store shows neither).
+    if(hold&&readable&&!sameValue(found,before)) {
       const {held}=await holdHit(state,actor,key,`${actor.name}: the progress of hit ${key} was saved changed by another write, so a retry cannot rely on it; undo any part of the hit already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
       if(held){failed.message+=" The hit is held for the GM.";failed.held=true;}
     }
@@ -273,6 +275,14 @@ async function withdrawOrHold(state,actor,key,withdraw,what,error) {
     } else error.message=`${error.message} The ${what} could not be withdrawn (${withdrawError.message}) nor the hit held (${holdError.message}); the retry stops for the GM if that change is found saved.`;
   }
 }
+// A hit write another edit landed during (verified-write.mjs) is held: that
+// edit may have been written over, so neither the write nor a retry is relied on.
+export async function holdWriteConflict(state,actor,key,error) {
+  try {
+    const {held}=await holdHit(state,actor,key,`${error.message}; check that edit and undo any part of hit ${key} already applied, then acknowledge this note, and the hit applies in full (or discard the hit)`);
+    if(held){error.message+=". The hit is held for the GM.";error.held=true;}
+  } catch {}
+}
 // A hit held by a conflict record waits on its GM note; once the GM has
 // undone any part applied and acknowledged it, the hit's records are cleared
 // and it applies in full.
@@ -299,14 +309,18 @@ export async function holdConflictedHit(state,actor,key) {
     throw Object.assign(new Error(`${text}. Nothing was applied.`),{held:true});
   }
   const prefix=`${actor.uuid}|${key}|`;
-  // The records go first, and the acknowledgment is consumed only once they
-  // read back gone (a clearance cancelled without an error keeps it); one left
-  // by a failed save names this hold's own note, so it never releases a later one.
+  // The records go first, then the hit's flag markers (which would resume
+  // from values the GM has since corrected); the acknowledgment is consumed only
+  // once both read back gone (a clearance cancelled without an error keeps it);
+  // one left by a failed save names this hold's own note, so it never releases a later one.
   let error=null;
-  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;});}catch(caught){error=caught;}
-  const cleared=()=>{try{return !Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix));}catch{return false;}};
+  const check=()=>assertResolver(state,actor,key);
+  try{await updateProgress(latest=>{const all=plain(latest)?latest:{};for(const entry of Object.keys(all))if(entry.startsWith(prefix))delete all[entry];return all;},check);}catch(caught){error=caught;}
+  const marked=()=>[actor,...(actor.items?.contents??[])].filter(document=>document?.flags?.[ID]?.[FLAG]?.key===key);
+  if(!error)for(const document of marked()){try{check();if(document.flags?.[ID]?.[FLAG]?.key===key)await document.update({[HIT_MARKER_PATH]:new foundry.data.operators.ForcedDeletion()});}catch(caught){error??=caught;}}
+  const cleared=()=>{try{return !Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))&&!marked().length;}catch{return false;}};
   if(!error&&cleared()){state.holdAcks=state.holdAcks.filter(entry=>entry!==noteId);try{await saveEncounter(state);}catch(caught){if(!caught.writeAttempted)throw caught;error=caught;}}
-  if(Object.keys(readProgress()??{}).some(entry=>entry.startsWith(prefix))||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
+  if(!cleared()||holdAcknowledged(readEncounter(),noteId))throw new Error(`${actor.name}: the acknowledged hold on hit ${key} could not be cleared${error?` (${error.message})`:""}; the hit stays pending for GM review.`);
 }
 // Whether the GM acknowledged a hold's note (acknowledgeReconciliation records it).
 export const holdAcknowledged=(state,id)=>Array.isArray(state.holdAcks)&&state.holdAcks.includes(id);

@@ -2083,7 +2083,8 @@ consumed in the save that releases the hold, so it never releases a later
 one; each hold has its own note id, and acknowledging every note at once
 releases none. A hold is saved only while its hit is still the queue head of the same
 encounter, and replaces the hit's stop note. A held or recorded hit whose target is gone
-(or an upgraded head whose target is gone, acknowledged or not)
+(or an upgraded head whose target is gone, acknowledged or not, or a
+conflict hold kept by its note alone)
 stops for the GM to discard it; so does a failed participant or target lookup
 (the GM's acknowledge and discard resolve no participant). If even
 the hold cannot be saved, the retry stops wherever the refused change is found
@@ -2125,22 +2126,53 @@ them. The queue stays in the encounter setting, which names the store's journal
 entry (made once an advance is allowed); a named store that is gone or no longer
 GM-only, or that lost its records, stops the hit until the GM restores it or
 discards the hit, which replaces the store (retried before the next hit if that
-fails); a store is never read as empty. Every record save, and each effect
+fails, including a new encounter's first hit when the replacement was still
+owed at the end of the last); a store is never read as empty. Every record save, and each effect
 after it, needs this client to be the active GM and the hit to be the saved
 encounter's queue head, checked before, inside and after the save, and again before each effect
 that no save precedes (a resumed armor, tire or wheelguard write, an issued item write); every
 effect write helper (dependents, each airfoil write, the handling refresh,
 and each write an injury makes: the person, then any armor, kit or vest)
 runs the same check just before it writes, so a handover between two writes
-stops the second; a hit's dependent and handling writes are read back too. Each store write gets its own copy of its records, read back
+stops the second. Every write a hit makes (armor, items, airfoils,
+dependents, the handling refresh, tires, wheelguards, the wheel-loss crash,
+the control result, and each injury write including a tripod gunshield, kit
+or vest interception) goes through one verified write: the check, a deep copy
+of the payload sent, and every field of it read back against a copy taken
+before the write (an array whole, by length too; a replaced object such as
+medical state exactly, with no field left over; an item through its actor's
+collection, so one removed or replaced meanwhile is not confirmed). A
+cancelled write, or one a hook drops a field from, is never taken as saved,
+so an interception that did not save reduces no injury and the injury is not
+applied. A write that throws but reads back as saved is confirmed only where a
+retry could otherwise repeat it: a keyed hit's armor, item, tire, wheelguard
+and crash writes, and its injury writes (a control write's throw stands, its
+step left to the GM's note); an unkeyed write's throw stands, and its failure
+never says a hit stays pending; so does a collision's (its guard may refuse
+writes that landed). Two-sided airfoil damage is read back again once both
+sides are written. Foundry has no conditional write, so another client's edit
+saved between a write's dispatch and save can be written over while ours reads
+back. Each verified write is tagged (a random session id and a counter) in its
+options, which Foundry v14 passes to every client's update hook
+(client-backend.mjs, #handleUpdateDocuments); an untagged update to a document
+being written, seen in flight, holds the hit for the GM. Limit: an edit is
+seen only if it reaches the GM's client before the write returns; one saved
+after ours is not overwritten, and the read-back sees any field it changed. A tire or wheelguard write goes through the same
+verified write, but its fields are read back by its own record check (the
+tires by identity, so a hook that only reorders them passes, and the record
+field by field), which also decides whether one that throws had saved. Each store write gets its own copy of its records, read back
 against a separate copy, so a hook editing the payload in place cannot pass
-its own edit off as saved, and a record found saved changed by another write
-holds the hit for the GM rather than let a retry rely on it. A refused mark whose withdrawal fails holds the hit by a hold record
+its own edit off as saved, and a record found saved changed by another write,
+or one that was there before a save and is gone after it, holds the hit for
+the GM rather than let a retry rely on it (a lost record would let the hit
+apply again); a store that cannot be read back leaves any save, a withdrawal too, unconfirmed. A refused mark whose withdrawal fails holds the hit by a hold record
 in the store or its note in the encounter, either of which holds it; the
-store is made one call at a time, never replacing a store another call named,
+store is made one call at a time, by the active GM, never replacing a store
+another call named (one the encounter failed to name is removed),
 and moved records are merged with the store's latest records in its own turn.
-An acknowledged hold's acknowledgment is consumed only once its records read
-back cleared. Records an earlier version left that cannot move stop the queue
+An acknowledged hold's acknowledgment is consumed only once its records and
+the hit's flag markers on the target and its items (cleared by the resolver
+only) read back cleared. Records an earlier version left that cannot move stop the queue
 head with its note, so the GM can discard the hit; they leave the encounter
 only while they are still the ones moved. An advance that made the store
 repeats its readiness checks on the encounter it then reads. Hits that
