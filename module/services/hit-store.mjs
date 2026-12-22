@@ -131,6 +131,8 @@ export const saveStopDetail=(key,text)=>serial(async()=>{
   if(head!==key)return false;
   const entry=store();
   if(!entry)return false;
+  // An identical detail already stored is stored (its write would change nothing).
+  const stops=entry.getFlag(ID,"stops");if(plain(stops)&&Object.keys(stops).length===1&&stops[key]===text)return true;
   return await entry.update({[`flags.${ID}.stops`]:new foundry.data.operators.ForcedReplacement({[key]:text})})!==undefined;
 }).catch(()=>false);
 // The stored stop details, for the GM's record sheet.

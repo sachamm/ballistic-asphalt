@@ -1283,7 +1283,8 @@ async function discardPendingHit(user,payload={}) {
   return `Discarded hit ${payload.key} on ${target?.name??"a removed actor"}; any part already applied stays as it is.`;
 }
 // The upgrade head has left the queue: every later hit is recorded.
-function settleUpgrade(state){state.hitRecords=true;delete state.upgradeRelease;}
+// The mark waits while a grenade hold remains (grenadeHold).
+function settleUpgrade(state){delete state.upgradeRelease;if(!state.grenadeHold)state.hitRecords=true;}
 // The GM confirms a note was reconciled: removes it (by id), or every note
 // when no id is given. It never blocks play.
 async function acknowledgeReconciliation(user,payload={}) {
@@ -1293,9 +1294,10 @@ async function acknowledgeReconciliation(user,payload={}) {
   state.reconcile=payload.id===undefined?[]:notes.filter(note=>note?.id!==payload.id);
   // Acknowledging the upgrade head's own hold note (not a stop note, nor every
   // note at once) releases its hold.
-  // With no queue, a grenade hold (see advancePhase) is released.
-  let head=null;try{head=state.pending?.length?pendingHitKey(state):`${state.id}:grenades`;}catch{}
+  let head=null;try{head=state.pending?.length?pendingHitKey(state):null;}catch{}
   if(state.active&&state.hitRecords!==true&&head&&payload.id===`upgrade:${head}`)state.upgradeRelease=head;
+  // So does a grenade hold's own note (null: checked and released).
+  if(state.active&&state.grenadeHold&&payload.id===`upgrade:${state.grenadeHold}`)state.grenadeHold=null;
   await saveEncounter(state);
   return `Acknowledged ${notes.length-state.reconcile.length} reconciliation note${notes.length-state.reconcile.length===1?"":"s"}.`;
 }
@@ -1330,7 +1332,8 @@ const hitSteps=()=>["damage"];
 // client (Foundry's FIFO semaphore), so two advances never resolve the same
 // queue head at once; the later one finds the phase changed.
 let phaseEndLock;
-const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(fn);
+// Each checks the active GM again when its turn comes (a handoff meanwhile).
+const phaseEnds=fn=>(phaseEndLock??=new foundry.utils.Semaphore(1)).add(()=>{if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");return fn();});
 async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
@@ -1348,11 +1351,12 @@ async function advancePhase(user,payload) {
   // for the GM (upgradeHead). With no head, nothing can be, and hits queued
   // from here on are recorded (the mark saves with the phase end).
   const upgradeHead=state.hitRecords===true||!state.pending.length?null:pendingHitKey(state);
-  // So may a grenade bursting at this phase end with the queue empty (its hits
-  // applied before the first queue save): the phase end waits on its note.
-  const grenadeHold=state.hitRecords!==true&&!upgradeHead&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}})?`${state.id}:grenades`:null;
-  if(grenadeHold&&state.upgradeRelease!==grenadeHold){
-    const id=`upgrade:${grenadeHold}`;
+  // So may a grenade bursting at the first such phase end (its hits applied
+  // before the first queue save): checked once, the hold is kept in the
+  // encounter (grenadeHold), whatever is queued later, until released.
+  if(state.hitRecords!==true&&state.grenadeHold===undefined)state.grenadeHold=(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}})?`${state.id}:grenades`:null;
+  if(state.grenadeHold){
+    const id=`upgrade:${state.grenadeHold}`;
     if(!(state.reconcile??[]).some(note=>note?.id===id)){noteForGM(state,id,"A grenade bursting at this phase end was saved before an upgrade and may be partly applied: undo any part already applied, then release it to resolve in full.");state.reconcile.at(-1).upgrade=true;await saveEncounter(state);}
     throw Object.assign(new Error("A grenade bursting at this phase end was saved before an upgrade and may be partly applied; undo any part already applied, then release its note."),{publicMessage:"This phase end waits on a GM note (a grenade saved before an upgrade)."});
   }
