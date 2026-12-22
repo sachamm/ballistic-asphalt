@@ -1066,3 +1066,35 @@ test("in an upgraded encounter, only the queue head present at the upgrade gets 
   await command("next");assert.equal(saved.pending.length,0,"a hit queued after the upgrade is not held");
   assert.ok(!(saved.reconcile??[]).some(note=>String(note?.id).startsWith("legacy:")));
 });
+
+test("a started hit whose record was cleared from the store stops for the GM instead of applying again",async()=>{
+  const {p,b}=await setup();queue(frontHit(b,25));
+  const restore=fault(p,update=>"system.health.value" in update);
+  await assert.rejects(command("next"),/socket lost/);restore();
+  const armor=b.system.armor.front.value;assert.equal(saved.hitStarted,`${saved.id}:0`);
+  store().flags[FLAG].hits={};
+  await assert.rejects(command("next"),/record of hit .*:0, which had started, is missing from the GM-only hit store; nothing was applied/);
+  assert.equal(b.system.armor.front.value,armor,"the damage is not applied again");
+  await discard(`${saved.id}:0`);assert.equal(saved.hitStarted,null);
+});
+test("a stored record missing a struck crew member's gear facts and dice together is malformed",async()=>{
+  const p=driver("Driver"),b=vehicle("Target car",p);game.actors.push(p,b);token(b,0,0,0);
+  await command("setupPersonal",p,{preset:"armoredVest",initialMode:"worn"});await command("start");queue(frontHit(b,25));
+  const restore=fault(b,update=>"system.armor.front.value" in update,"cancel");
+  await assert.rejects(command("next"),/cancelled before it saved/);restore();
+  const record=records()[`${saved.id}:0`];assert.ok(record.rolls.personal[p.id],"the driver's interception dice are kept");
+  delete record.inputs.gear[p.id];delete record.rolls.personal[p.id];
+  await assert.rejects(command("next"),/progress record for Target car is malformed; nothing was applied/);
+  assert.equal(b.system.armor.front.value,20);
+});
+test("an upgrade hold's public command message names no target",async()=>{
+  const {b}=await setup({turret:true});queue(turretHit(b));delete saved.hitRecords;
+  registerGameplay();const notices=[];ui.notifications.error=text=>notices.push(text);
+  const message={id:"advance",flags:{[FLAG]:{status:"pending",command:{version:1,action:"next",payload:{phase:phaseKey(encounter())}}}},getFlag(scope,key){return this.flags[scope]?.[key];},async setFlag(scope,key,value){this.flags[scope][key]=value;},async update(changes){for(const [path,value] of Object.entries(changes))mergePath(this,path,value);return this;}};
+  hooks.createChatMessage(message,{},gm.id);
+  for(let i=0;i<100&&["pending","running"].includes(message.getFlag(FLAG,"status"));i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(message.getFlag(FLAG,"status"),"failed");
+  assert.match(message.content,/queued before an upgrade/);
+  assert.doesNotMatch(message.content,/Target car/,"the target is not named in public");
+  assert.match(notices.join(" "),/Target car/,"the GM's notice names it");
+});

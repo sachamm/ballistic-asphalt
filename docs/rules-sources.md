@@ -1966,8 +1966,12 @@ every attempt works out the same armor, far face, item damage, injuries and
 fire effect. A record that cannot give a plan (a missing hit id, an input
 naming another facing, a negative face value, or rolls missing a die the
 inputs call for: the door die, a pick for each layer, the location, or the
-interception dice of each struck crew member wearing a kit or vest) stops the
-hit before any effect.
+interception dice of each struck crew member wearing a kit or vest, checked
+after every recorded crew member's gear facts) stops the hit before any effect.
+Once the head's record exists, the encounter marks the head started
+(`hitStarted`, the key alone, saved before any effect and cleared when the
+hit settles or is discarded); a started head whose record is later missing
+from the store stops for the GM instead of getting a new record.
 The store holds only the queue head's record and is cleared once the hit
 settles, keeping the record of whichever hit is then at the queue head. Only
 the active GM writes it, and only for the hit at the queue head (a record for
@@ -2093,7 +2097,7 @@ encounter every client reads, says only that the hit stopped; its reason
 (which may name crew, damage or concealed equipment) is kept in the GM-only
 store (until the hit settles), shown on the GM's record sheet and in the
 GM's own error notice; the public command message says only that the hit
-stopped; an upgrade hold's note names no target either; a hold waits on its
+stopped, or for an upgrade hold the hold's generic note; an upgrade hold's note names no target either; a hold waits on its
 own note. A gone target whose hit has a record or a hold stops for the GM. A
 held or stopped head is never stuck: the GM may discard it (a Discard button on
 the note, GM-only), which drops it unapplied; any part already applied stays.

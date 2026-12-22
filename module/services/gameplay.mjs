@@ -1097,6 +1097,9 @@ function rollsComplete(inputs,hit,rolls) {
   const layers=hit.collision?[]:[inputs.near,...inputs.center,inputs.far];
   if(rolls.selections.length!==layers.length||!layers.every((layer,index)=>Array.isArray(layer)&&pick(rolls.selections[index],layer.length)))return false;
   if(hit.collision?rolls.location!==0:!pick(rolls.location,inputs.center.length))return false;
+  // Every recorded crew member needs gear facts, before their dice are checked.
+  const count=value=>value===null||(Number.isSafeInteger(value)&&value>=0);
+  if(!plain(inputs.gear)||!inputs.center.flat().filter(entry=>isText(entry?.id)&&entry.id.startsWith("crew:")).every(entry=>{const gear=inputs.gear[entry.id.slice(5)];return plain(gear)&&count(gear.kit)&&count(gear.vest);}))return false;
   const struck=hit.collision?[]:vehicleHitPlan(inputs,hit,{...rolls,personal:{}}).result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0).map(event=>event.id.slice(5)).filter(id=>plain(inputs.gear?.[id])&&(inputs.gear[id].kit!==null||inputs.gear[id].vest!==null));
   const ids=Object.keys(rolls.personal);
   return ids.length===struck.length&&struck.every(id=>plain(rolls.personal[id])&&die(rolls.personal[id].kit)&&die(rolls.personal[id].vest));
@@ -1346,6 +1349,7 @@ async function discardPendingHit(user,payload={}) {
   const state=encounter();
   if(!state.active||!state.pending?.length||payload.key!==pendingHitKey(state))throw new Error("That hit is no longer the queue head; refresh first.");
   const hit=state.pending.shift();
+  if(state.hitStarted===payload.key)state.hitStarted=null;
   state.resolvedHits=(state.resolvedHits??0)+1;
   settleHitNotes(state,payload.key);
   // A store that is gone or no longer GM-only is replaced by the next hit's.
@@ -1437,6 +1441,9 @@ async function advancePhase(user,payload) {
       if(target){
       await holdLegacyHit(state,target,key,hit);
       const record=await hitRecord(key,target.uuid,hitSteps(target)),progress={key,hitId:record.hitId,record};
+      // The non-secret started mark (the key alone), saved once the record
+      // exists and before any effect: a record lost after it stops the hit.
+      if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       let targetPose=null;
       if(target.type==="driver") {
         const activeTokens=target.getActiveTokens(false,true);
@@ -1450,12 +1457,15 @@ async function advancePhase(user,payload) {
       // GM can answer by fixing the cause or discarding the hit; it leaves when
       // the hit settles. A hold already waits on its own note.
       if(!error.held)await stopNote(key,target?.name??"A removed actor",error);
+      // Public chat never gets a queued hit's own error text.
+      error.publicMessage??=stopPublicMessage(key);
       throw error;
     }
     // The count advances with the shift, in the same save, so the next hit gets
     // a new key; the hit's notes leave with it, and its stored record is
     // cleared after the queue (or replaced by the next hit's).
     state.pending.shift(); state.resolvedHits=(state.resolvedHits===undefined?0:state.resolvedHits)+1;
+    if(state.hitStarted===key)state.hitStarted=null;
     settleHitNotes(state,key);
     try{await saveEncounter(state);}
     catch(error){await stopNote(key,target?.name??"A removed actor",error);throw error;}
