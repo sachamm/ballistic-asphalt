@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A link can now join weapons with concealed turrets or retractable wheelguard
+  actuators (Classic p. 57). Its new buttons, Fire link and raise mechanisms
+  and Fire link and lower mechanisms, fire the weapons and start the
+  mechanisms with one crew firing action. The mechanisms take five phases as
+  usual and don't move on their own. Smart links with mechanisms are still
+  refused.
 - During an encounter, explain beside a vehicle's Continue special maneuver,
   Resolve next crash movement and Waive remaining movement controls why the
   command would be refused, and link that sentence to the control for screen

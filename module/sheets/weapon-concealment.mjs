@@ -46,7 +46,7 @@ export function concealEquipmentRows(rows,items,{inspector=false}={}) {
   const itemById=new Map(list.map(item=>[item.id,item]));
   return objects(rows).filter(row=>row.weapon!==true&&!weaponIds.has(row.id)).map(row=>{
     let concealed=row;
-    if(row.explicitLink)concealed={...concealed,linkSummary:concealedLinkSummary(itemById.get(row.id),list,ports),hasLinkControls:false,linkAimChoices:[],linkChoices:[],linkAimNotes:[],linkIssue:"",weaponLink:false};
+    if(row.explicitLink)concealed={...concealed,linkSummary:concealedLinkSummary(itemById.get(row.id),list,ports),hasLinkControls:false,linkAimChoices:[],linkChoices:[],linkAimNotes:[],linkIssue:"",weaponLink:false,mixedLink:false,deploymentMembers:[]};
     if(row.aimingAid)concealed={...concealed,aimingWeapons:[],aimingNeedsWeapon:false};
     return concealed;
   });

@@ -67,15 +67,16 @@ function unaimedMemberBlocker({weapon,items,vehicle,state}) {
 // memberId}: why it would be refused, what would make it legal and, for a
 // member's refusal, which linked weapon. `vehicle` is the vehicle's system data
 // and `items` its embedded items (plain objects with `system`).
-export function fireLinkBlocker({link,items=[],vehicle,state,trike=false}) {
+// `mixed`: the link also starts deployment mechanisms, which its volley skips.
+export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=false}) {
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
   if(link.system.durability.value<=0)return blocker("This weapon link is disabled.","Repair the link between encounters.");
   let group;
-  try{group=linkedWeapons(items,identity(link),{trike,operational:true});}
+  try{group=linkedWeapons(items,identity(link),{trike,operational:true,withMechanisms:mixed});}
   catch(error){
     // A design-time refusal is already shown with the link's configuration.
-    try{linkedWeapons(items,identity(link),{trike});}catch{return null;}
+    try{linkedWeapons(items,identity(link),{trike,withMechanisms:mixed});}catch{return null;}
     return blocker(error.message,"Repair the nested link between encounters.");
   }
   return volleyBlocker({group,items,vehicle,state});
@@ -132,14 +133,23 @@ export function legacyLinkFireBlocker({weapon,items=[],vehicle,state,trike=false
 // lowering (raised=false) every mechanism in this deployment link, or
 // {reason, remedy}. Mechanism-level refusals from the deployment plan are
 // already shown with the link, so they produce no explanation here.
-export function linkDeploymentBlocker({link,items=[],vehicle,state,raised}) {
+// `withWeapons`: the mechanisms a mixed link starts when it is fired.
+export function linkDeploymentBlocker({link,items=[],vehicle,state,raised,withWeapons=false}) {
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
   let plan;
-  try{plan=planLinkedDeployment(items,identity(link),{design:vehicle.design,encounterId:state.id,stamp:phaseStamp(state),raised});}
+  try{plan=planLinkedDeployment(items,identity(link),{design:vehicle.design,encounterId:state.id,stamp:phaseStamp(state),raised,withWeapons});}
   catch{return null;}
   const byId=new Map(items.map(item=>[identity(item),item]));
   if((!vehicle.design?.sidecar||!vehicle.sidecar?.attached)&&plan.updates.some(update=>byId.get(update._id)?.system?.onSidecar))
     return blocker("Equipment on a detached sidecar cannot be deployed.","Only equipment on an attached sidecar can be deployed.");
   return null;
+}
+
+// Returns null when nothing in this vehicle blocks firing a mixed link and
+// raising (raised=true) or lowering its mechanisms in that one firing action,
+// or {reason, remedy, memberId}: the volley's refusal first, as the service
+// checks it, then the deployment's.
+export function mixedLinkBlocker({link,items=[],vehicle,state,trike=false,raised}) {
+  return fireLinkBlocker({link,items,vehicle,state,trike,mixed:true})??linkDeploymentBlocker({link,items,vehicle,state,raised,withWeapons:true});
 }

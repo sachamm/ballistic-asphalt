@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {fireLinkBlocker,legacyLinkFireBlocker,linkDeploymentBlocker} from "../rules/link-readiness.mjs";
+import {fireLinkBlocker,legacyLinkFireBlocker,linkDeploymentBlocker,mixedLinkBlocker} from "../rules/link-readiness.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {LINK_KINDS} from "../rules/equipment.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -20,9 +20,10 @@ export function linkAvailabilityContext({sheetId,link,items,vehicle,vehicleUuid,
   const set=(key,result)=>{if(result)Object.assign(context,{[`${key}Unavailable`]:sentence(result,labels,items),[`${key}HelpId`]:`${sheetId}-link-${key}-unavailable-${id}`});};
   try{
     let mode;
-    try{mode=inspectEquipmentLink(items,id,{validateWeapons:false,allowMixed:true}).mode;}catch{return context;}
+    try{mode=inspectEquipmentLink(items,id,{validateWeapons:false}).mode;}catch{return context;}
     if(mode==="weapons")set("fire",fireLinkBlocker({link,items,vehicle,state,trike:vehicleFamily(vehicle.design.body)==="trike"}));
     else if(mode==="deployment")for(const [key,raised] of [["raise",true],["lower",false]])set(key,linkDeploymentBlocker({link,items,vehicle,state,raised}));
+    else if(mode==="mixed")for(const [key,raised] of [["fireRaise",true],["fireLower",false]])set(key,mixedLinkBlocker({link,items,vehicle,state,trike:vehicleFamily(vehicle.design.body)==="trike",raised}));
   }catch{
     // Malformed records are reported by the service when a command is sent.
     return {...EMPTY};

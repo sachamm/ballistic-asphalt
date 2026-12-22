@@ -3209,8 +3209,9 @@ The application retains its exact phase-stamp-plus-five endpoint convention.
 Ordinary links now support installed guard actuators and concealed turrets under
 one requested direction, preserving their separate timers and individual controls.
 Nesting, deduplication, grouped-quantity refusal, shared-guard refusal and whole
-preflight policy are explicit application integrity choices. Smart/mixed weapon
-and mechanism groups remain unsupported here, not source-forbidden. The
+preflight policy are explicit application integrity choices. Smart links with
+mechanisms remain unsupported here, not source-forbidden; mixed ordinary links
+are covered under "Design-time link validation". The
 [verification record](nonweapon-link-verification.md) separates real timed starts
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
@@ -3240,13 +3241,28 @@ reconfiguration. When a save names no aimed weapon, the saved choice is kept
 while it still passes; otherwise the first passing type is stored. This is
 application integrity policy, not a source rule.
 
-Page 57 lets one link activate any equipment, including weapons together with
-other equipment. This system cannot yet activate a link that mixes weapons with
-raise/lower mechanisms in one firing action. Such graphs are classified and
-refused with one explicit reason at configuration, on the record sheet, at fire
-time and in the deployment service. This is an application limit, not a source
-prohibition. The p. 58 smart-link treatment of mechanisms is still awaiting a
-decision and is unchanged.
+Page 57 lets one link join any two or more pieces of equipment so that a single
+firing action activates them, including weapons together with other equipment.
+An ordinary link that mixes weapons with raise/lower mechanisms (concealed
+turrets and retractable wheelguard actuators) is fired with a chosen direction
+for its mechanisms ("Fire link and raise mechanisms" or "... lower
+mechanisms"), using the crew member's one firing action for the turn:
+- Its weapons follow every ordinary link rule, aimed choice and location check
+  included. Mechanisms, and nested links holding only mechanisms, take no part in
+  the volley and set no aimed location.
+- Its mechanisms start the same five-phase operation as a deployment link
+  (p. 58), with one direction for all of them. Each keeps its position until it
+  completes, so the volley fires with the turret and guards as they stand: a
+  weapon in a concealed turret still needs the turret raised before it fires.
+- Every member is checked before anything is written. The mechanisms are then
+  started in one batch, confirmed by reading it back; if that batch doesn't save,
+  nothing is fired. A volley that fails after they started says that they keep
+  moving.
+- Its mechanisms never move on their own: Raise/Lower all linked mechanisms
+  refuses a mixed link, as the p. 57 activation is the whole link.
+These ordering and refusal choices are application policy, not source rules.
+The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
+smart link with mechanisms stays refused.
 
 Classic does not define a link that moves some members up and others down at the
 same time. A link activates its equipment with one firing action, and p. 58 gives
