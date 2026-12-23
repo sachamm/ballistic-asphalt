@@ -1248,6 +1248,47 @@ silence on unsupported records, and the template and `aria-describedby`
 wiring. No live Foundry render, screen-reader announcement or human/AT check
 was done.
 
+## On-foot pedestrian command explanations
+
+A #36 slice explains why a character's on-foot controls would be refused
+during an encounter: **Set pace**, the eight **Step** buttons, **Finish
+movement here**, **Drop prone** and **Stand up**. A sentence beside the
+controls gives the pedestrian service's own refusal, and each control's
+`aria-describedby` points at it. Ready controls get no extra text. A standing
+character's Stand up is explained as already standing.
+
+- Every control: not in the running encounter, unable to act, a pending door
+  or boarding action, and a pending personal equipment action.
+- Drop prone: resting.
+- Stand up: irritant exposure, already standing, resting, and already getting
+  up.
+- Set pace: explained only when every pace the sheet offers would be refused,
+  from `choosePace` with the saved running speed (for example, after moving
+  this phase, or while getting up). One shared refusal is given as it is.
+  Different ones are listed by pace. Nothing is said while any offered pace
+  would be accepted.
+- Steps: no quarter-inch step left this phase. This is not explained on a
+  scene with a rubble Region, one whose Regions can't be read, or when the
+  character has no counter on a scene, because a
+  rubble step follows its own limit (Classic p. 37) and depends on the square
+  entered.
+
+`pedestrianActionRefusal` and `stepExhausted` in `module/rules/pedestrians.mjs`
+are the checks the service makes from the character and encounter alone, in
+its order. The service now raises its refusals through them, with unchanged
+wording, so the explanations cannot drift. Not explained: the phase-key check,
+a phase end in progress or a pedestrian already moved on to the next phase
+(dispatcher state), the chosen pace and running speed beyond the offered set,
+the step's target square (scene edge, another counter, rubble), and other
+participants' faster movement. The services stay authoritative.
+
+`tests/pedestrian-readiness.test.mjs` sends the real pedestrian commands
+through the gameplay fixture for each explained state and asserts that the
+refusal equals the explanation. It covers the ready state, the listed pace
+refusals, the rubble exception and the sheet's rubble lookup, silence outside an encounter or when seated,
+and the template wiring and escaping. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
