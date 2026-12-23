@@ -928,6 +928,8 @@ function recordSheet(Base) {
       if(view.invalid)select.setAttribute("aria-invalid","true");else select.removeAttribute("aria-invalid");
       const status=this.element.querySelector("[data-scene-source-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
+      // Another source counter: the takeoff angle follows its marker again.
+      if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._jumpAngleEdited=false;this._controlValues?.delete("jumpAngle");}
       if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});}
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();

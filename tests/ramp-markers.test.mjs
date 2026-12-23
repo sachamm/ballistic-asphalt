@@ -50,7 +50,7 @@ test("the GM form edits a ramp's angle and refuses one out of range",()=>{
   const source={shapes:[rect(0,0,100,100)],flags:{}};
   const view=terrainRegionFormView({source,isGM:true,values:{kind:"ramp",angle:"35"}});
   assert.equal(view.show.ramp,true);assert.equal(view.show.ditch,false);assert.equal(view.values.angle,"35");assert.equal(view.problem,"");
-  assert.match(terrainRegionFormView({source,isGM:true,values:{kind:"ramp",angle:"95"}}).problem,/Terrain was not set: Ramp angle \(degrees\)/);
+  assert.match(terrainRegionFormView({source,isGM:true,values:{kind:"ramp",angle:"95"}}).problem,/Terrain was not set: A ramp marker's angle must be 15 to 45 degrees/);
   assert.match(terrainTagAdmission(source,{kind:"ramp"}).problem,/Ramp angle/);
 });
 
@@ -150,7 +150,7 @@ test("saving a ramp marker refuses an angle outside the launch range, in the for
   assert.deepEqual(LAUNCH_ANGLES,{min:15,max:45});
   const source={shapes:[rect(0,0,100,100)]};
   for(const angle of [15,20,30,40,45])assert.deepEqual(terrainTagAdmission(source,{kind:"ramp",angle}),{terrain:{kind:"ramp",angle},problem:null},`${angle}`);
-  for(const angle of [0,10,14.9,45.1,60,90]) {
+  for(const angle of [-5,0,10,14.9,45.1,60,90,100]) {
     assert.equal(terrainTagAdmission(source,{kind:"ramp",angle}).problem,launchAngleProblem(angle),`${angle}`);
     assert.equal(terrainRegionFormView({source,isGM:true,values:{kind:"ramp",angle:String(angle)}}).problem,`Terrain was not set: A ramp marker's angle must be 15 to 45 degrees, the inclines that can launch a jump; ${angle} degrees cannot.`);
   }
@@ -173,7 +173,7 @@ test("the takeoff form's angle starts with the marker under the counter's centre
   const sheet=new BallisticActorSheet();sheet.document=record;sheet._tokenUuid=()=>counter.uuid;
   sheet.element={querySelector:selector=>selector==='[data-input="jumpAngle"]'?input:null};
   assert.equal(sheet._jumpMarkerAngle(),30,"the context value the template renders");
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/value="\{\{jumpMarkerAngle\}\}" placeholder="No ramp marker under the counter" data-input="jumpAngle"/);
+  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/value="\{\{jumpMarkerAngle\}\}" placeholder="Degrees" data-input="jumpAngle"/);
   // The marker changes (or the counter moves): an unedited field follows it.
   kicker.source.flags["ballistic-asphalt"].terrain.angle=35;sheet._refreshJumpMarkerAngle();
   assert.equal(input.value,"35");
@@ -217,4 +217,22 @@ test("the sheet remembers the takeoff angle as a draft only once the GM types it
   assert.equal(sheet._controlValues.get("jumpSlope"),"level");
   sheet._jumpAngleEdited=true;input.value="40";sheet._rememberControls();
   assert.equal(sheet._controlValues.get("jumpAngle"),"40","the GM's value survives a re-render");
+});
+
+test("choosing another source counter makes the takeoff angle follow its marker again (#207 pre-review)",async()=>{
+  foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
+  const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
+  marker("Kicker",{kind:"ramp",angle:30});
+  const {record,counter}=await car();
+  const input={value:"40"},select={ownerDocument:{activeElement:null},replaceChildren(){},setAttribute(){},removeAttribute(){}};
+  const sheet=new BallisticActorSheet();sheet.document=record;sheet._jumpAngleEdited=true;sheet._controlValues=new Map([["jumpAngle","40"]]);
+  let uuid="Scene.scene.Token.other";sheet._tokenUuid=()=>counter.uuid;
+  sheet._sourcePresentation=()=>({options:[],disabled:false,value:uuid,invalid:false,status:"",uuid});
+  sheet._refreshFixedObstacles=()=>{};sheet._refreshCollisionPreview=()=>{};
+  sheet.element={querySelector:selector=>selector==="[data-scene-source]"?select:selector==='[data-input="jumpAngle"]'?input:null};
+  sheet._refreshSceneSources();
+  assert.equal(input.value,"40","the first view keeps the GM's value");
+  uuid=counter.uuid;sheet._refreshSceneSources();
+  assert.equal(sheet._jumpAngleEdited,false);assert.equal(sheet._controlValues.has("jumpAngle"),false);
+  assert.equal(input.value,"30","the new counter's marker angle");
 });

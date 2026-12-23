@@ -935,7 +935,8 @@ Decisions by Sacha, December 23, 2026 (issue #207):
 - **The marker's angle is the default wherever the GM chooses a launch
   angle.** The vehicle sheet's takeoff angle field starts with the angle of
   the ramp marker under the counter's centre, and follows the counter and
-  its markers until the GM types their own value. The value in the field is
+  its markers until the GM types their own value (choosing another source
+  counter makes it follow that counter's marker again). The value in the field is
   the one sent and used as entered, still subject to the launch-range check.
   With no marker, or markers of different angles, the field starts blank, and
   a blank field still uses the marker under the counter, or asks for an angle,
