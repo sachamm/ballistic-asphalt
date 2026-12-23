@@ -1268,7 +1268,8 @@ character's Stand up is explained as already standing.
   Different ones are listed by pace. Nothing is said while any offered pace
   would be accepted.
 - Steps: no quarter-inch step left this phase. This is not explained on a
-  scene with a rubble Region (or one whose Regions can't be read), because a
+  scene with a rubble Region, one whose Regions can't be read, or when the
+  character has no counter on a scene, because a
   rubble step follows its own limit (Classic p. 37) and depends on the square
   entered.
 
@@ -1284,7 +1285,7 @@ participants' faster movement. The services stay authoritative.
 `tests/pedestrian-readiness.test.mjs` sends the real pedestrian commands
 through the gameplay fixture for each explained state and asserts that the
 refusal equals the explanation. It covers the ready state, the listed pace
-refusals, the rubble exception, silence outside an encounter or when seated,
+refusals, the rubble exception and the sheet's rubble lookup, silence outside an encounter or when seated,
 and the template wiring and escaping. No live Foundry render, screen-reader
 announcement or human/AT check was done.
 

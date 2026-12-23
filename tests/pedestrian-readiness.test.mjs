@@ -4,9 +4,9 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {pedestrianControlsContext} from "../module/sheets/pedestrian-availability.mjs";
+import {pedestrianControlsContext,rubbleOnScene} from "../module/sheets/pedestrian-availability.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
-import {resetGameplay,driver,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,token,command,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const PACES=[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].map(([value,label])=>({value,label}));
@@ -115,4 +115,16 @@ test("the template describes each control by its explanation and escapes it",()=
   assert.match(template,/data-action="movePedestrian" data-dx="\{\{dx\}\}" data-dy="\{\{dy\}\}"\{\{#if \.\.\/pedestrianHelp\.step\.text\}\} aria-describedby="\{\{\.\.\/pedestrianHelp\.step\.id\}\}"/);
   assert.match(template,/data-pedestrian-unavailable="step">\{\{pedestrianHelp\.step\.label\}\} unavailable now: \{\{pedestrianHelp\.step\.text\}\}/);
   assert.doesNotMatch(template,/\{\{\{pedestrianHelp/);
+});
+
+test("the sheet's rubble lookup reads the counter's scene; no counter or unreadable Regions count as rubble",async()=>{
+  const p=await walker(),counter=p.getActiveTokens(false,true)[0];
+  const region=(name,terrain)=>{const document=new RegionDocument();document.name=name;document.documentName="Region";Object.assign(document.source,{name,shapes:[{type:"rectangle",x:2000,y:2000,width:100,height:100,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain}}});scene.regions.push(document);return document;};
+  assert.equal(rubbleOnScene(counter),false,"no Regions");
+  region("Ford",{kind:"water",depthFeet:1});
+  assert.equal(rubbleOnScene(counter),false,"other terrain only");
+  region("Collapsed store",{kind:"rubble"});
+  assert.equal(rubbleOnScene(counter),true);
+  assert.equal(rubbleOnScene(null),true,"no counter");
+  assert.equal(rubbleOnScene({parent:{get regions(){throw new Error("unreadable");}}}),true,"unreadable Regions");
 });

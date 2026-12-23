@@ -18,14 +18,10 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
-import {pedestrianControlsContext} from "./pedestrian-availability.mjs";
+import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
 const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
-// Whether the token's scene has a rubble Region (or its Regions can't be read).
-function rubbleOnScene(token) {
-  if(!token?.parent)return false;
-  try{return terrainRegionSources(token.parent,token).some(source=>source.terrain?.kind==="rubble");}catch{return true;}
-}
+
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";

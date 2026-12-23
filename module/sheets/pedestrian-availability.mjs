@@ -6,6 +6,16 @@
 // when one is sent, including the phase, the chosen pace and speed, the step's
 // target square, rubble and other participants' faster movement.
 import {choosePace,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT} from "../rules/pedestrians.mjs";
+import {terrainRegionSources} from "../services/terrain-regions.mjs";
+
+// Whether a rubble Region may decide the character's next step: its counter's
+// scene has one on the counter's level and elevation. Without a counter on a
+// scene, or with Regions that can't be read, this is unknown and counts as yes,
+// so a used-up allowance is not explained.
+export function rubbleOnScene(token) {
+  if(!token?.parent)return true;
+  try{return terrainRegionSources(token.parent,token).some(source=>source.terrain?.kind==="rubble");}catch{return true;}
+}
 
 const CONTROLS={pace:"Set pace",step:"Steps",finish:"Finish movement here",prone:"Drop prone",stand:"Stand up"};
 
