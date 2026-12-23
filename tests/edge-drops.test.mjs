@@ -211,3 +211,21 @@ test("a landing whose write failed is applied as rolled when the impact is resol
   assert.equal(car.system.burning,true);assert.equal(car.system.speed,0);
   assert.equal(fallHits().length,1);
 });
+
+test("a phase end retried after its final save failed slows a sliding vehicle only once",async()=>{
+  const {car}=await rig({speed:100});
+  car.system.turnState.edgeSlide={perTurn:30,roof:false};
+  while(saved.phase<5){await command("skipMovement",car).catch(()=>{});await command("next");}
+  await command("skipMovement",car).catch(()=>{});
+  const turn=saved.turn,set=game.settings.set;let failed=false;
+  // The save that would record the new turn fails once, after the slide was written.
+  game.settings.set=async(scope,key,value)=>{if(!failed&&key==="encounter"&&value?.turn===turn+1&&car.system.turnState.edgeSlideTurn){failed=true;throw new Error("refused");}return set(scope,key,value);};
+  try{await assert.rejects(command("next"));}finally{game.settings.set=set;}
+  assert.ok(failed,"the slide was written before the failed save");
+  const once=car.system.speed;
+  assert.equal(saved.turn,turn);
+  await command("next");
+  assert.equal(saved.turn,turn+1);
+  assert.equal(car.system.speed,once,"the retry does not slow it again");
+  assert.ok(once<=70&&once>=65,`one slowing of 30 (plus any ordinary 5): ${once}`);
+});

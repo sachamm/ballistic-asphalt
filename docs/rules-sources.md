@@ -1100,6 +1100,8 @@ Implementation policies (not settled source contracts):
   slowing, until the vehicle stops; then the slide record is removed. It
   waits while the vehicle is falling or in a jump flight, and a new drop over
   an edge ends it: that fall's landing decides any new slide.
+  The speed is written with a mark naming the encounter and turn, so a phase
+  end retried after a later step failed slows the vehicle only once.
 - The upside-down mark stays until the GM clears it with **Clear edge landing**
   on the sheet. No rule reads it yet. It and the slide are kept across a new
   encounter's start.

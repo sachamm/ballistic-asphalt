@@ -1616,10 +1616,15 @@ async function startEncounter(user) {
   return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${obstacleReports.length?` ${obstacleReports.join(" ")}`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 
-async function settleEdgeSlide(actor) {
+// Once per turn: the speed is written with a mark naming this encounter and
+// turn, so a phase end retried after a later step failed does not slow the
+// vehicle again.
+async function settleEdgeSlide(actor,state) {
   let slide;try{slide=readEdgeSlide(actor.system.turnState.edgeSlide);}catch(error){return `${actor.name}: ${error.message}`;}
+  const mark=`${state.id}:${state.turn}`;
+  if(actor.system.turnState.edgeSlideTurn===mark)return `${actor.name}: this turn's slide slowing was already applied (${actor.system.speed} mph)`;
   const speed=slideSpeed(actor.system.speed,slide),done=speed===0;
-  const result=await confirmedWrite(()=>actor.update({"system.speed":speed,...(done?{"system.turnState.edgeSlide":null}:{})}),()=>actor.system.speed===speed&&(!done||actor.system.turnState.edgeSlide==null));
+  const result=await confirmedWrite(()=>actor.update({"system.speed":speed,"system.turnState.edgeSlideTurn":mark,...(done?{"system.turnState.edgeSlide":null}:{})}),()=>actor.system.speed===speed&&actor.system.turnState.edgeSlideTurn===mark&&(!done||actor.system.turnState.edgeSlide==null));
   if(!result.saved){if(result.error)gmNotice(`${actor.name}: the slide's slowing was not saved (${rejectionText(result.error)}).`);return `${actor.name}: the slide's slowing was not saved (the GM has the reason); GM sets the speed`;}
   await refreshHandlingEquipment(actor);
   return `${actor.name}: slides${slide.roof?" on its roof":""}, ${speed} mph${done?"; stopped":""}`;
@@ -1881,7 +1886,7 @@ async function advancePhase(user,payload) {
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
     // An edge drop's slide (#209): 30 mph slower at each turn's end, until it stops.
-    if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor));
+    if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
     if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
   if(canvas.scene) {
