@@ -173,7 +173,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(added)entries.push(added);
   const log=[...(actor.system.service?.log??[]),logEntry],minutes=(planned.service.minutes??0)+attempt.minutes;
   const marker=token?{[`flags.${ID}.${MARKER}`]:token}:{};
-  const effects={"system.service.salvaged":entries,"system.service.log":log,"system.service.minutes":minutes,...actorEffects,...marker};
+  // An installed part's finished pending arrival (assertArrived found its source released) is cleared with it.
+  const finished=stock&&attempt.success?pendingArrivals(actor).filter(record=>record?.inventoryId!==entryId):null;
+  const effects={"system.service.salvaged":entries,"system.service.log":log,"system.service.minutes":minutes,...actorEffects,...marker,...(finished&&finished.length!==pendingArrivals(actor).length?{"system.service.pendingArrivals":plainCopy(finished)}:{})};
   // The ledger entry's id and time are fixed here so it is read back too. Unpaid work takes one (a replay marker) only
   // inside a command scope with a well-formed ledger, as applyFundsTransaction does.
   const delta=attempt.success?-cost:0,kind=`service-${operation}`,label=stock?.name??tire.label,insufficient=`A new matching tire requires $${cost}.`;
@@ -342,9 +344,11 @@ export async function transferInventory(actor,payload,user) {
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
   // Selected as installation selects it, after every entry here stored without an id got a lasting one (read back).
   const selector=await keyLegacyEntries(actor,payload.target.slice(6));
-  const {stock:entry}=selectEntry(actor.system.service?.salvaged??[],selector),entryId=entry.inventoryId;
-  validateRulesContext(entry.system.rules);
+  let {stock:entry}=selectEntry(actor.system.service?.salvaged??[],selector);const entryId=entry.inventoryId;
   await assertArrived(actor,entry);
+  // Read again after that wait: everything below decides on the entry as it is now.
+  ({stock:entry}=selectEntry(actor.system.service?.salvaged??[],selector));
+  validateRulesContext(entry.system.rules);
   const reason=result=>result.failure?` (${result.failure.message})`:"";
   // The source entry, once a transfer is under way: gone or repeated stops for the GM.
   const live=()=>{const found=(actor.system.service?.salvaged??[]).filter(item=>item?.inventoryId===entryId);if(found.length!==1)throw reconcile(`${entry.name}: its entry on ${actor.name} is gone or repeated; nothing more was applied. ${RECONCILE_TRANSFER}`);return found[0];};
@@ -362,7 +366,12 @@ export async function transferInventory(actor,payload,user) {
     // or by an item installed from one, is replaced. Nothing is removed yet. A finished earlier arrival's marker and
     // pending record (assertArrived found its source released) are cleared in the same write.
     const part=sentCopy(actor,entry,destination),held=destination.system.service?.salvaged??[];
-    const destinationId=missingId(part.inventoryId)||takenId(part.inventoryId,held,destination)?lastingId(held,destination):part.inventoryId;
+    // A part returning to the vehicle that paid for it (its receipt restored) keeps the id its purchase record names,
+    // or stops. Any other part is renamed off an id the destination uses, reserves or names in a purchase record.
+    const purchased=id=>(destination.system.service?.log??[]).some(record=>record?.operation==="purchase"&&record.inventoryId===id&&record.txId!==part.txId);
+    const clash=missingId(part.inventoryId)||takenId(part.inventoryId,held,destination)||purchased(part.inventoryId);
+    if(part.txId!=null&&clash)throw new Error(`${entry.name}: ${destination.name} paid for this part, but already uses the id its purchase record names; nothing was moved. The GM frees that id first.`);
+    const destinationId=clash?lastingId(held,destination):part.inventoryId;
     outgoing={token:foundry.utils.randomID(16),destinationUuid:destination.uuid,destinationId,part};
     const entries=plainCopy(actor.system.service?.salvaged??[]),at=entryIndex(entries,entryId),stale=pendingArrivals(actor).filter(record=>record?.inventoryId!==entryId);
     for(const key of MARKER_KEYS)delete entries[at][key];
@@ -450,8 +459,9 @@ export async function transferInventory(actor,payload,user) {
 // A purchased part leaves its receipt behind but remembers it (paidOn: the paying vehicle and the ledger id), and
 // takes it back when it returns to that vehicle, where its purchase record and ledger entry still are.
 function carryReceipt(part,source,destination) {
-  if(part.txId!=null){part.paidOn={vehicleUuid:source.uuid,txId:part.txId};delete part.txId;}
-  if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;delete part.paidOn;}
+  if(part.txId!=null){part.paidOn={vehicleUuid:source.uuid,txId:part.txId,inventoryId:part.inventoryId};delete part.txId;}
+  // On its return it takes back the id its purchase record names too, whatever id it had elsewhere.
+  if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;part.inventoryId=part.paidOn.inventoryId??part.inventoryId;delete part.paidOn;}
 }
 // What a part's receipt rests on, for the snapshot: the purchase records naming the entry or its payment, and every
 // other entry naming that payment.
