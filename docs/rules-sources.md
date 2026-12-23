@@ -3149,7 +3149,8 @@ it reached. A phase end retried after a
 failed save therefore never applies one blast twice. Every target reuses the
 recorded roll, a thrown grenade still recorded as in flight bursts at the
 recorded landing instead of rolling it again, only the obstacles the first
-attempt reached are damaged (even if a shielding vehicle has since moved), and obstacles the blast destroyed are still reported, because
+attempt reached are damaged (even if a shielding vehicle has since moved, and one whose
+shape has changed since is left to the GM), and obstacles the blast destroyed are still reported, because
 they keep the record after losing their tag. Only records of grenades still
 unresolved in the encounter are kept, since a retry re-resolves exactly those.
 
@@ -3158,7 +3159,8 @@ and grenade blasts) waits its turn in one queue on the GM's client. A blast's
 damage is decided inside that queue, against the obstacle's DP at that moment,
 so a GM edit saved first is damaged rather than overwritten. A form edit
 decided against a view older than a queued blast is refused and asks the GM to
-review it. An obstacle whose shape changed meanwhile is not damaged, and the
+review it. Reach and damage share one boundary test, so an obstacle measured a hair over
+half an inch by floating-point error is both reached and damaged. An obstacle whose shape changed meanwhile is not damaged, and the
 report asks the GM to apply the damage. Raw Region edits made outside these
 services are not queued, because Foundry has no conditional update; #197
 tracks them. A fixed obstacle whose shape cannot be converted (rotated, or not a

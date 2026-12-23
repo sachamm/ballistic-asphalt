@@ -5,7 +5,7 @@
 // give fixed obstacles and walls a DP that damage reduces. The damage itself is
 // destructibleObjectGrenadeDamage's (grenade-interactions.mjs).
 import {GRENADE_BLASTS} from "./grenade-payloads.mjs";
-import {STRUCTURAL_BLAST_PAYLOADS} from "./grenade-interactions.mjs";
+import {STRUCTURAL_BLAST_PAYLOADS,withinBlastReach,BLAST_REACH_TOLERANCE} from "./grenade-interactions.mjs";
 import {grenadeFirstImpact} from "./grenades.mjs";
 import {pointInPolygon} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
@@ -49,8 +49,8 @@ export function fixedObstacleBlastReach(payload,point,regions,{segments=[],origi
   for(const region of regions) {
     if(region?.kind!=="fixedObstacle"||!(region.dp>0))continue;
     const {distance,nearest}=polygonDistance(point,region.points);
-    if(distance>radius+1e-8)continue;
-    if(distance>1e-8&&grenadeFirstImpact(origin,nearest,segments))continue;
+    if(!withinBlastReach(distance,radius))continue;
+    if(distance>BLAST_REACH_TOLERANCE&&grenadeFirstImpact(origin,nearest,segments))continue;
     reached.push({id:region.id,name:region.name,dp:region.dp,distance});
   }
   return reached.sort((a,b)=>a.distance-b.distance||String(a.id).localeCompare(String(b.id)));
