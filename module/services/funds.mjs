@@ -31,6 +31,8 @@ export function withFundsScope(scopeId,task) {
   queue=run.catch(()=>{});
   return run;
 }
+// Whether a command scope is open: inside one, a zero change still records a ledger marker.
+export const inFundsScope=()=>Boolean(scope?.id);
 export function nextTransactionId() {
   if(scope?.id)return validTransactionId(`${scope.id}-${++scope.next}`);
   return validTransactionId(`${foundry.utils.randomID(16)}-${(++fallback).toString(36)}`);
