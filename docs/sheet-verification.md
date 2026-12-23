@@ -1003,6 +1003,53 @@ remedy text, the seat lookups, stable unique description ids, no record
 mutation and the template wiring. No live Foundry render, screen-reader
 announcement or human/AT check was done.
 
+## Grenade command explanations
+
+A #36 slice explains why a character's grenade controls would be refused
+during an encounter: **Set grenade timer** and **Throw / place grenade** on
+each grenade, and **Fire grenade launcher** on a hand-held launcher. A
+sentence in the item's row gives the service's own refusal, and the
+control's `aria-describedby` points at it. Ready controls get no text.
+
+- Every grenade control: the shared weapon-use refusal (carrying an
+  obstacle) the dispatcher raises first.
+- On foot, the personal-equipment encounter checks the services share
+  (pending action, sprinting, crawling, standing up or resting, the turn's
+  firing action spent, not in the encounter), weapon controls unavailable
+  (for example, stunned), and a grenade that is expended, stored, stacked or
+  of an unsupported payload.
+- Seated, throwing: weapon controls unavailable, a pending action, the
+  firing action spent, no single recorded occupied vehicle or a destroyed
+  one, and a maneuver or crash that stops aimed fire. Setting a timer: the
+  same checks with resting, and a driver's refusal (set it between
+  encounters).
+- Launcher: a seated character, the encounter checks, an overloaded
+  carried load, a stored, stacked or destroyed launcher, the launcher's own
+  record checks, and a launcher already fired this turn.
+
+`module/rules/grenade-readiness.mjs` holds these checks in the services'
+order. The throw, timer and launcher services and `personalEquipmentContext`
+now raise their refusals through it, with unchanged wording, so the
+explanations can't drift. Not explained: the phase key, unfinished movement,
+the token and its scene, the target square, range, arc and placement, and the
+chosen delay. The services stay authoritative.
+
+Collision tools already explain refusals in advance:
+- **Resolve collision with target** has a live plan-or-refusal preview from
+  the command's own planner, described by `aria-describedby`.
+- **Fixed obstacle collision** and **Ditch fall** disable their buttons with
+  a status sentence when there is nothing to choose.
+
+Refusals that depend on the chosen obstacle or ditch (contact, ditch speed, a
+ramplate at the contact face, earlier contact) are still reported only when
+the command is sent.
+
+`tests/grenade-readiness.test.mjs` sends the real grenade commands through the
+gameplay fixture for each explained state and asserts that the refusal equals
+the explanation. It also covers the ready states, silence outside an
+encounter and on other items, and the template wiring and escaping. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
 ## Melee and first-aid command explanations
 
 A #36 slice covers the character sheet's Adjacent melee and first-aid

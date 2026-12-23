@@ -20,6 +20,7 @@ import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
+import {grenadeRowHelp} from "./grenade-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
@@ -172,6 +173,7 @@ function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actor
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
       portableKitPosition:data.wearMode==="worn"?"worn":data.wearMode==="carried"?"carried by hand":"unrecorded",portableKitHelpId:`${id}-portable-kit-${item.id}-help`,
       spares:spares.map(clip=>{const label=spareLabels.get(clip.id);return {value:clip.id,label:`${label.ordinal?`${label.ordinal}: `:""}${label.name} · ${clip.system.ammunition.value} rounds`};}),
+      ...(data.kind==="personalGrenade"||launcher?grenadeRowHelp({sheetId:id,person:document,item,state,actors}):{}),
       ...(item.type==="weapon"&&!data.personalMelee?personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:!data.disposable&&!data.personalBeam}):{})};
   });
 }

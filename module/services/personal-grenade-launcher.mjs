@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
+import {launcherItemRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
+import {personalImpairment} from "../rules/personal-effects.mjs";
+import {planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
-import {personalGunnery,personalLoad} from "../rules/personal-equipment.mjs";
-import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {cloudDistance} from "../rules/hazards.mjs";
@@ -95,11 +95,8 @@ function queued(task) {
 }
 const fresh=(state,deps)=>deps?.readEncounter?deps.readEncounter():state;
 function launcher(actor,itemId) {
-  const item=actor.items.get(itemId);
-  if(!personalLauncherItem(item)||item.type!=="weapon")throw new Error("Choose a hand-held grenade launcher.");
-  if(item.system.storedIn)throw new Error("Retrieve this launcher from its container first.");
-  if((item.system.quantity??1)!==1)throw new Error("Use individual launcher records.");
-  if(item.system.durability.value<=0)throw new Error("The launcher is destroyed.");
+  const item=actor.items.get(itemId),refusal=launcherItemRefusal(item);
+  if(refusal)throw new Error(refusal);
   return item;
 }
 // A setup load writes only the launcher. A purchase pays first through the funds ledger:
@@ -172,12 +169,8 @@ async function loadLauncher(actor,payload,state,user,deps) {
 // Every firing condition that the tracked snapshots do not cover. Run when the shot is planned
 // and again just before it is recorded, so nothing that changed during the writes slips by.
 function firingChecks(actor,payload) {
-  if(actor.system.onFoot===false)throw new Error("Hand-held grenade launchers currently fire only from on-foot participants.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
-  const limit=personalCarryLimit(actor.system);
-  if(personalLoad(actor.items.contents,limit)>limit)throw new Error(`Reduce this loadout to ${limit} GE before firing.`);
-  const item=launcher(actor,payload.itemId);
-  personalLauncherLimits(item.system);personalLauncherRounds(item.system);
+  const item=actor.items.get(payload.itemId),refusal=launcherFiringRefusal(actor.system,actor.items.contents,item);
+  if(refusal)throw new Error(refusal);
   return item;
 }
 // On-foot firing. Writes the launcher, then the firing action, then the encounter. The

@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// View-only explanations for a character's grenade controls during an
+// encounter: Set grenade timer and Throw / place grenade on each grenade, and
+// Fire grenade launcher on a hand-held launcher. Each sentence is the
+// service's own refusal, from the shared checks in rules/grenade-readiness,
+// in the dispatcher's and services' order. The commands stay enabled; the
+// services check everything again when one is sent, including unfinished
+// movement, the token, the target square, range and arc, and the chosen delay.
+import {weaponUseRefusal} from "../rules/weapon-use.mjs";
+import {controlsAvailable} from "../rules/personal-effects.mjs";
+import {representedOnFoot} from "../rules/pedestrians.mjs";
+import {equipmentContextRefusal,grenadeItemRefusal,vehicleThrowRefusal,vehicleTimerRefusal,launcherFiringRefusal,LAUNCHER_ON_FOOT} from "../rules/grenade-readiness.mjs";
+
+const NO_CONTROLS="This character cannot operate weapon controls.";
+const LAUNCHER_FIRED="This launcher has already fired this turn.";
+
+// Malformed records are reported by the service when a command is sent.
+function quietly(explain) {
+  try{return explain()??"";}catch{return "";}
+}
+
+function grenadeRefusal(person,item,state,actors,action) {
+  const system=person.system,participant=Boolean(state.participants?.includes(person.uuid));
+  const weapons=weaponUseRefusal(system);if(weapons)return weapons;
+  if(!representedOnFoot(system,participant))return (action==="throw"?vehicleThrowRefusal(person,state,actors):vehicleTimerRefusal(person,state,actors))??grenadeItemRefusal(item);
+  return equipmentContextRefusal(system,state,{participant})??(controlsAvailable(system)?null:NO_CONTROLS)??grenadeItemRefusal(item);
+}
+
+function launcherRefusal(person,item,state) {
+  const system=person.system,participant=Boolean(state.participants?.includes(person.uuid));
+  const weapons=weaponUseRefusal(system);if(weapons)return weapons;
+  if(system.onFoot===false)return LAUNCHER_ON_FOOT;
+  return equipmentContextRefusal(system,state,{participant})??launcherFiringRefusal(system,person.items?.contents??person.items??[],item)??(item.system.lastFired===`${state.id}:${state.turn}`?LAUNCHER_FIRED:null);
+}
+
+// The explanations for one personal equipment row. `actors` is the world's
+// actor list, for the recorded vehicle seats.
+export function grenadeRowHelp({sheetId,person,item,state,actors=[]}) {
+  const help={throwUnavailable:"",timerUnavailable:"",launcherFireUnavailable:"",throwHelpId:`${sheetId}-grenade-throw-unavailable-${item.id}`,timerHelpId:`${sheetId}-grenade-timer-unavailable-${item.id}`,launcherFireHelpId:`${sheetId}-launcher-fire-unavailable-${item.id}`};
+  if(!state?.active)return help;
+  if(item.system?.kind==="personalGrenade") {
+    help.throwUnavailable=quietly(()=>grenadeRefusal(person,item,state,actors,"throw"));
+    help.timerUnavailable=quietly(()=>grenadeRefusal(person,item,state,actors,"timer"));
+  }
+  if(item.system?.kind==="personalGrenadeLauncher")help.launcherFireUnavailable=quietly(()=>launcherRefusal(person,item,state));
+  return help;
+}

@@ -5,9 +5,10 @@ import {backpackItem,vestItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
-import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {privately} from "./gm-notice.mjs";
+import {equipmentContextRefusal} from "../rules/grenade-readiness.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
@@ -21,16 +22,14 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
     const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  const ped=actor.system.pedestrian??{},foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
-  if(!conscious(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace))throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing backpack equipment.");
-  if(checkAction&&actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+  const participant=state.participants.includes(actor.uuid),foot=representedOnFoot(actor.system,participant);
+  const refusal=equipmentContextRefusal(actor.system,state,{participant,checkAction,allowSeated});
+  if(refusal)throw new Error(refusal);
   if(!foot&&allowSeated) {
     const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
     if(vehicles.length!==1||vehicles[0].system.destroyed)throw new Error("Record an available occupied vehicle before using a vest.");
     if(checkAction)await assertMovementComplete(state);return {};
   }
-  if(!foot)throw new Error("This backpack workflow requires an on-foot participant; arrange vehicle-floor storage between encounters.");
-  if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter.");
   if(checkAction)await assertMovementComplete(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
   return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
