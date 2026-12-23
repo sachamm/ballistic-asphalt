@@ -3454,13 +3454,13 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   const forward=mount==="rear"?-(length/2+zoneLength/2):mount==="front"?length/2+(stationary?zoneLength/2:-zoneLength/2):stationary?0:-zoneLength/2;
   const lateral=["left","right"].includes(mount)?(mount==="right"?1:-1)*(stationary?width/2+0.25:0.5):0;
   const center=movementPreview(pose,{kind:"drift",distance:Math.abs(forward),reverse:forward<0,drift:lateral});
+  // Dropped from a vehicle in flight: nothing lands, and the port is clear of the water below.
+  if(airborneDropWasted(localState(actor,state)))return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect:null,inWater:false,waterNames:"",airborne:true});
   // Classic p. 24: a dropped weapon used while the vehicle's counter is in
   // water. Oil is ineffective, burning oil disperses, and mines and spikes lie
   // hidden; every use risks water backing up through the open port.
   const water=vehicleWater(token,{tokenPose}),inWater=water.length>0,waterNames=water.map(region=>region.name).join(", ");
   const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,Math.max(...water.map(region=>region.depthFeet))):null;
-  // Dropped from a vehicle in flight: nothing lands, and the port is clear of the water below.
-  if(airborneDropWasted(localState(actor,state)))return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect:null,inWater:false,waterNames:"",airborne:true});
   return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect,inWater,waterNames});
 }
 function resolveDrop(actor,shot,{port,portDamage},state) {

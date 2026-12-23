@@ -4,7 +4,7 @@
 // someone aboard take the airborne -2, and dropped weapons place nothing.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,phases,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {airborneDropWasted} from "../module/rules/airborne.mjs";
 beforeEach(resetGameplay);
 
@@ -42,7 +42,11 @@ async function thrownGrenade(airborne) {
   await command("setupPersonal",p,{preset:"smokeGrenade"});const item=p.items.at(-1);await command("start");
   if(airborne)a.system.turnState.airborne=flight(counter);
   const report=await command("throwGrenade",p,{itemId:item.id,x:4,y:4.5,firingSide:"left"});
-  return {report,modifiers:saved.grenades[0].modifiers};
+  const modifiers=structuredClone(saved.grenades[0].modifiers);
+  // Five phases later the landing roll sums every recorded modifier.
+  a.system.turnState.airborne=null;await phases(5);
+  const landed=saved.grenadeHistory?.at(-1)??saved.grenades[0];
+  return {report,modifiers,landing:landed.landingTotal-landed.landingDice};
 }
 
 test("a grenade thrown from the airborne vehicle takes -2, and from a grounded one does not",async()=>{
@@ -51,6 +55,8 @@ test("a grenade thrown from the airborne vehicle takes -2, and from a grounded o
   assert.doesNotMatch(ground.report,/airborne/);assert.equal(ground.modifiers.airborne,undefined);
   // Nothing else about the throw changes.
   const {airborne,...rest}=air.modifiers;assert.deepEqual(rest,ground.modifiers);
+  // The landing roll counts the -2.
+  assert.equal(air.landing,ground.landing-2);
 });
 
 // A car whose rear drop puts its field just behind the counter.
@@ -95,8 +101,7 @@ test("a dropped weapon fired airborne over water skips the port roll",async()=>{
   Object.assign(lake.source,{name:"Lake",shapes:[{type:"rectangle",x:0,y:0,width:5000,height:5000,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet:1}}}});
   scene.regions.push(lake);
   let rolled=0;const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){rolled++;return super.evaluate();}};
-  const report=await command("attack",a,{tokenUuid:counter.uuid,itemId:weapon.id,person:p.id});
-  globalThis.Roll=BaseRoll;
+  let report;try{report=await command("attack",a,{tokenUuid:counter.uuid,itemId:weapon.id,person:p.id});}finally{globalThis.Roll=BaseRoll;}
   assert.doesNotMatch(report,/port roll|water/);assert.match(report,/no field placed, shot used/);assert.equal(rolled,0);
   // Grounded in the same lake, the port roll is made.
   a.system.turnState.airborne=null;saved.turn++;
