@@ -350,7 +350,10 @@ Region under the counter's centre and names it in the result. An entered angle
 is used as given. With no ramp Region there, or ramps of different angles, the
 GM enters the angle. Driving over a ramp Region has no other effect. The sheet then shows the
 flight. Until the landing, the vehicle moves only straight, at most the jump
-distance, and cannot change speed or jump again. Its weapon fire takes −2.
+distance, and cannot change speed or jump again. Its weapon fire takes −2, and
+so do personal weapons and grenades thrown by anyone aboard (tripod weapons
+excepted). A dropped weapon fired in flight uses its shot and action but places
+nothing.
 Once the full distance has been moved, the GM picks the landing slope and
 selects **Resolve jump landing**. It uses the recorded ramp angle and takeoff
 speed, checks each non-solid tire and then applies the landing hazard.

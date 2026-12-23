@@ -104,7 +104,15 @@ export const airborneTravel=(record,distance)=>({...record,flownInches:round(Mat
 
 // Weapon fire from a vehicle in flight. A present but unreadable record is
 // still treated as airborne, so a malformed record never removes the penalty.
+// `local` is the vehicle's turn state: the vehicle's own weapons use it, and
+// so do personal weapons and hand-thrown grenades used by someone aboard
+// (Sacha's decision, 2026-12-23). Tripod weapons are not included.
 export const airborneFireModifier=local=>local?.airborne!=null?AIRBORNE_RESTRICTIONS.fireModifier:0;
+// A dropped weapon fired from a vehicle in flight spends its shot and firing
+// action and places nothing (Sacha's decision, 2026-12-23). This covers mines
+// of every trigger, spikes, oil, burning oil, smoke and paint. An unreadable
+// record counts as airborne here too.
+export const airborneDropWasted=local=>local?.airborne!=null;
 
 // A landing in progress keeps its slope, every die it rolled (in order) and
 // the facts its outcome was worked out from. The service applies the whole
