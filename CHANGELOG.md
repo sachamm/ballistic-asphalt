@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- During an encounter, a character's vest, backpack, face-equipment and Move
+  equipment controls explain why the command would be refused, and link that
+  sentence to the control for screen readers.
 - The GM's fixed-obstacle and ditch-fall controls preview the chosen
   collision, with its impact dice, or the command's refusal for that choice
   (no contact, earlier contact, a ditch speed that makes no fall, a ramplate),

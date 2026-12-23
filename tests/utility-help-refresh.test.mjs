@@ -110,3 +110,38 @@ test("a crash on the occupied vehicle that stops aimed fire refreshes the seated
   assert.equal(throwText(),"The crash prevents aimed fire this turn.");
   await fire("updateActor",car);assert.equal(renders,1,"an unchanged vehicle does not re-render");
 });
+
+// A seated gunner in a vehicle this viewer does not own (so no ignition
+// explanation), carrying no grenades.
+async function seatedGunner(presets) {
+  resetGameplay();
+  const wheelman=driver("Wheelman"),gunner=driver("Gunner"),car=vehicle("Gear car",wheelman);car.system.crew.push({actorId:gunner.id,role:"gunner"});
+  for(const person of [wheelman,gunner]){person.system.onFoot=false;person.system.seatedVehicle=car.uuid;}
+  game.actors.push(wheelman,gunner,car);token(car,400,400,0);canvas.scene=scene;
+  const items=[];
+  for(const preset of presets){await command("setupPersonal",gunner,{preset});const item=gunner.items.at(-1);items.push(item);if(preset==="vest")await command("changeVest",gunner,{itemId:item.id,mode:"worn"});}
+  await command("start");car.testUserPermission=()=>false;
+  const {fire}=hooks();
+  const sheet=new BallisticActorSheet();sheet.document=gunner;let renders=0;sheet.render=()=>{renders++;sheet._utilityHelpView();};
+  assert.equal(sheet._utilityHelpView().ignition,null);sheet._bindUtilityHelp();
+  const rowOf=item=>personalEquipmentRows(gunner,{id:sheet.id,state:saved,actors:game.actors}).find(row=>row.id===item.id);
+  return {car,items,fire,rowOf,renders:()=>renders};
+}
+
+test("every occupied-vehicle-dependent explanation feeds the refresh: a personal weapon's (#201 review)",async()=>{
+  const f=await seatedGunner(["heavyPistol"]),[pistol]=f.items;
+  assert.equal(f.rowOf(pistol).personalFireUnavailable,"");
+  f.car.system.destroyed=true;await f.fire("updateActor",f.car);
+  assert.equal(f.renders(),1,"destroying the occupied vehicle re-renders the open character sheet");
+  assert.equal(f.rowOf(pistol).personalFireUnavailable,"Resolve escape from the destroyed vehicle first.");
+  await f.fire("updateActor",f.car);assert.equal(f.renders(),1,"an unchanged vehicle does not re-render");
+});
+
+test("every occupied-vehicle-dependent explanation feeds the refresh: gear positions (#201 review)",async()=>{
+  const f=await seatedGunner(["vest","gasMask"]),[,mask]=f.items;
+  assert.match(f.rowOf(mask).gearHelp[0].text,/This equipment is already in that position\.$/);
+  f.car.system.destroyed=true;await f.fire("updateActor",f.car);
+  assert.equal(f.renders(),1,"destroying the occupied vehicle re-renders the open character sheet");
+  assert.match(f.rowOf(mask).gearHelp[0].text,/Record an available occupied vehicle before using a vest\.$/);
+  await f.fire("updateActor",f.car);assert.equal(f.renders(),1,"an unchanged vehicle does not re-render");
+});

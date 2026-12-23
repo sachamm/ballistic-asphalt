@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious} from "../rules/personal-effects.mjs";
-import {armoredVestCompatible} from "../rules/personal-vests.mjs";
-import {backpackItem,vestItem,storageMove} from "../rules/personal-storage.mjs";
+import {backpackItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {privately} from "./gm-notice.mjs";
-import {equipmentContextRefusal} from "../rules/grenade-readiness.mjs";
+import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
@@ -23,13 +22,9 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const participant=state.participants.includes(actor.uuid),foot=representedOnFoot(actor.system,participant);
-  const refusal=equipmentContextRefusal(actor.system,state,{participant,checkAction,allowSeated});
+  const refusal=gearContextRefusal(actor,state,game.actors,{checkAction,allowSeated});
   if(refusal)throw new Error(refusal);
-  if(!foot&&allowSeated) {
-    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
-    if(vehicles.length!==1||vehicles[0].system.destroyed)throw new Error("Record an available occupied vehicle before using a vest.");
-    if(checkAction)await assertMovementComplete(state);return {};
-  }
+  if(!foot&&allowSeated){if(checkAction)await assertMovementComplete(state);return {};}
   if(checkAction)await assertMovementComplete(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
   return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
@@ -42,22 +37,16 @@ function reach(pack,pose) {
 }
 export async function changeBackpack(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps),pack=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn","laidDown"],"backpack position");
-  if(!pack||!backpackItem(pack)||(pack.system.quantity??1)!==1||pack.system.durability.value<=0)throw new Error("Choose an available individual backpack.");
-  if(pack.system.wearMode===mode)throw new Error("This backpack is already in that position.");
+  const refusal=backpackPositionRefusal(pack,mode);if(refusal)throw new Error(refusal);
   if(pack.system.wearMode==="laidDown")reach(pack,pose);
-  if(mode==="worn"&&actor.items.some(other=>other.id!==pack.id&&backpackItem(other)&&other.system.wearMode==="worn"))throw new Error("This profile permits one worn backpack.");
-  fits(actor,actor.items.map(item=>item.id===pack.id?{id:item.id,system:{...item.system,wearMode:mode}}:item));
+  const load=backpackLoadRefusal(actor.system,actor.items.contents,pack,mode);if(load)throw new Error(load);
   await pack.update({"system.wearMode":mode,"system.ge":mode==="carried"?5:0,"system.storagePose":replace(mode==="laidDown"?pose:{})});
   if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   return `${actor.name}: ${pack.name} now ${mode}; contents and ammunition unchanged${state.active?"; firing action used":""}.`;
 }
 export async function changeVest(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
-  if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||!vest.system.vestArmored&&vest.system.durability.value<=0)throw new Error("Choose an available individual vest.");
-  if(mode==="worn"&&vest.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
-  if(vest.system.wearMode===mode)throw new Error("This vest is already in that position.");
-  if(mode==="worn"&&actor.items.some(other=>other.id!==vest.id&&vestItem(other)&&other.system.wearMode==="worn"))throw new Error("This profile permits one worn vest.");
-  fits(actor,actor.items.map(item=>item.id===vest.id?{id:item.id,system:{...item.system,wearMode:mode}}:item));
+  const refusal=vestPositionRefusal(actor.system,actor.items.contents,vest,mode);if(refusal)throw new Error(refusal);
   await vest.update({"system.wearMode":mode,"system.ge":mode==="worn"?3:6});
   if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
   return `${actor.name}: ${vest.name} now ${mode}; contents unchanged${state.active?"; firing action used":""}.`;

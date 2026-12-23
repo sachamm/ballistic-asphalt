@@ -1343,6 +1343,51 @@ refusals, the rubble exception and the sheet's rubble lookup, silence outside an
 and the template wiring and escaping. No live Foundry render, screen-reader
 announcement or human/AT check was done.
 
+## Gear position command explanations
+
+A #36 slice explains why a character's gear-position controls would be
+refused during an encounter: **Wear vest** and **Carry vest by hand**, **Wear
+backpack**, **Lay backpack down** and **Carry backpack by hand**, **Wear face
+equipment** and **Remove face equipment**, and **Move equipment**. A sentence
+in the equipment row gives the service's own refusal, and each control's
+`aria-describedby` points at it. Controls with the same refusal share one
+sentence ("Wear vest and Carry vest by hand unavailable now: …"). Ready
+controls get no extra text, and nothing is explained between encounters.
+
+- Every control: the encounter checks of `personalEquipmentContext`. These are
+  a pending action, sprint, crawl, standing up or rest; a firing action
+  already used (not for vest-only storage moves); a character neither on foot
+  nor seated where the control allows it; and not being a participant.
+- Vest and face equipment, seated: no single recorded, undestroyed encounter
+  vehicle.
+- Vest: an unavailable vest, an armored vest over heavy or impact armor, the
+  position it already has, a second worn vest and the carried load.
+- Backpack: an unavailable backpack, the position it already has, a second
+  worn backpack and the carried load. For a laid-down backpack, only the
+  checks before reaching it are explained, because reaching it depends on
+  where the counter stands.
+- Face equipment: an unavailable item, overlapping worn masks or goggles, and
+  the position it already has.
+- Move equipment: explained only when every offered destination would be
+  refused, including the item's current position. One shared refusal is given
+  as it is; different ones are listed by destination. A move into or out of a
+  backpack is never predicted refused past the encounter checks.
+
+`module/rules/gear-readiness.mjs` holds the checks the services make from
+the character, its items, the encounter and the recorded seats alone, in
+their order. `personal-storage.mjs` and `personal-vision.mjs` now raise their
+refusals through it, with unchanged wording, so the explanations cannot
+drift. Not explained: ownership, the phase key and other dispatcher state,
+unfinished movement, the counter, reaching a laid-down backpack, and
+malformed records. The services stay authoritative.
+
+`tests/gear-readiness.test.mjs` sends the real vest, backpack, storage and
+face-equipment commands through the gameplay fixture for each explained state
+and asserts that the refusal equals the explanation. It covers the ready
+state, the setup silence, the laid-down backpack boundary, the per-destination
+Move equipment listing, seated characters, and the template wiring. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
 ## Fixed-obstacle and ditch previews
 
 A #36 slice previews the GM's **Resolve collision with fixed obstacle** and
