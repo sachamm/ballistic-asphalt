@@ -1360,12 +1360,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   return {control,injuryReports};
 }
 
-// Saves an update and reads back every field whether or not it threw. The
-// intended values are copied first and a separate copy is submitted, so a
-// hook editing the submitted object can't change what is checked. All held
-// means saved; otherwise the error, or a refusal if the save resolved.
-// After a refused save, distrustOriginalArmor (original-armor.mjs) marks a
-// recorded original armor profile other than the one intended unrecorded.
+// Saves an update and reads back every field against an independent copy, whether or not it threw. After a refused
+// save, distrustOriginalArmor (original-armor.mjs) unrecords an original armor profile other than the one intended.
 async function confirmedSave(actor,update,label) {
   const intended=structuredClone(update);
   let failure;

@@ -779,20 +779,25 @@ test("an entry whose id is null is keyed, installed and transferred like one sto
   await install(b,p,`stock:${moved.inventoryId}`);assert.equal(weapons(b),1);
 });
 
-// A transfer writes the source, then the destination read live after it.
+// A transfer adds the part to the destination, then removes it from the source, each read live.
 async function twoCars() {
   const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
   a.system.service.salvaged=[gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
   return {p,a,b,transfer:()=>command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid})};
 }
+// Every copy of the part: the source's entry and the destination's copy tagged with it.
+const copies=c=>c.a.system.service.salvaged.filter(entry=>entry.inventoryId==="spare").length+c.b.system.service.salvaged.filter(entry=>entry.transferredFrom?.entryId==="spare").length;
 
-test("a transfer reads the destination live and keeps what was written there meanwhile",async()=>{
-  const c=await twoCars();
-  interceptUpdates(c.a,{before:async()=>{c.b.system.service.salvaged=[...c.b.system.service.salvaged,gunPart("spare")];c.b.system.service.log=[...c.b.system.service.log,{operation:"repair",target:"Other work"}];}});
+test("a transfer reads both vehicles live and keeps what was written on either meanwhile",async()=>{
+  const c=await twoCars();c.b.system.service.salvaged=[gunPart("spare")];
+  // During the destination write, the source gains an entry and a log line; its removal write keeps them.
+  interceptUpdates(c.b,{mutate:update=>{c.a.system.service.salvaged=[...c.a.system.service.salvaged,gunPart("other")];c.a.system.service.log=[...c.a.system.service.log,{operation:"repair",target:"Other work"}];return update;}});
   await c.transfer();
   const ids=c.b.system.service.salvaged.map(entry=>entry.inventoryId);
   assert.equal(ids.length,2);assert.equal(ids[0],"spare");assert.notEqual(ids[1],"spare","the moved part's id is recomputed against the live destination");
-  assert.ok(c.b.system.service.log.some(entry=>entry.target==="Other work"));
+  assert.deepEqual(c.b.system.service.salvaged[1].transferredFrom,{sourceUuid:c.a.uuid,entryId:"spare"});
+  assert.deepEqual(c.a.system.service.salvaged.map(entry=>entry.inventoryId),["other"]);
+  assert.ok(c.a.system.service.log.some(entry=>entry.target==="Other work"));assert.equal(c.a.system.service.log.at(-1).operation,"transferOut");
 });
 
 test("a blank inventory id is keyed like a missing one, so the part after it is never removed in its place",async()=>{
@@ -837,16 +842,47 @@ test("a purchase whose created item a hook altered reports the GM's reconciliati
   assert.match(report,/stopped for the GM.*does not match the part.*GM checks/);assert.doesNotMatch(report,/was installed|install it again/i);
 });
 
-test("both transfer writes are read back: an unsaved source moves nothing, a lost destination write points the GM at the log",async()=>{
-  for(const [where,behaviour,message] of [["source","cancel",/transfer was not saved; nothing was moved/],["source",{strip:["system.service.log"]},/saved only in part, and nothing was added/],["destination","cancel",/removed from Car, but Second car's parts inventory and log were not saved.*transfer entry/],["destination",{mutate:update=>({...update,"system.service.salvaged":[]})},/saved only in part.*transfer entry/]]) {
+test("a transfer failure leaves the part somewhere and says which of the part and the log landed on each side",async()=>{
+  const keep=update=>({...update,"system.service.salvaged":[gunPart("spare")]});
+  for(const [where,behaviour,message,both] of [
+    ["destination","cancel",/transfer was not saved; nothing was moved/,false],
+    // Only the destination's log is stripped: the part is there and still on the source, never re-added by hand.
+    ["destination",{strip:["system.service.log"]},/the part was added there, its arrival was not logged\); Car still holds it\. The part is on both vehicles: the GM deletes Car's entry spare or Second car's copy tagged with it, and logs the arrival/,true],
+    ["destination",{mutate:update=>({...update,"system.service.salvaged":[]})},/the part was not added there, its arrival was logged\).*deletes Second car's transferIn line/,false],
+    ["source","cancel",/added to Second car, but Car's parts inventory and log were not saved.*on both vehicles/,true],
+    ["source",{strip:["system.service.log"]},/the entry was removed, the transfer was not logged\)\. The part moved; only Car's log lacks the transfer/,false],
+    ["source",{mutate:keep},/the entry was not removed, the transfer was logged\)\. Car's log records the transfer but Car still holds entry spare/,true]]) {
     resetGameplay();
-    const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
-    a.system.service.salvaged=[gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
-    interceptUpdates(where==="source"?a:b,behaviour);
-    await assert.rejects(command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid}),message,where);
-    if(behaviour==="cancel"&&where==="source")assert.equal(a.system.service.salvaged.length,1);
-    if(where==="destination")assert.equal(a.system.service.log.at(-1).part.inventoryId,"spare");
+    const c=await twoCars();
+    interceptUpdates(where==="source"?c.a:c.b,behaviour);
+    const error=await c.transfer().then(()=>null,error=>error);
+    assert.match(error?.message??"",message,`${where} ${JSON.stringify(behaviour)}`);assert.doesNotMatch(error.message,/add(s)? the part/);
+    assert.equal(copies(c),both?2:1,"the part is never lost");
   }
+});
+
+test("an installation whose saved attempt is replaced while its item is created commits nothing",async()=>{
+  const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;a.system.service.salvaged=[gunPart("spare")];
+  a.createEmbeddedDocuments=async(...args)=>{a.createEmbeddedDocuments=create;const entry=a.system.service.salvaged[0];a.system.service.salvaged=[{...entry,installation:{...entry.installation,dice:entry.installation.dice.map(die=>({...die,total:12}))}}];return create.apply(a,args);};
+  const log=a.system.service.log.length;
+  await assert.rejects(install(a,p,"stock:spare"),/saved installation was replaced or removed.*GM checks/);
+  assert.equal(a.system.service.log.length,log);assert.equal(a.system.service.salvaged.length,1);
+});
+
+test("a purchased part's receipt is its own: an unrelated debit of its price or a receipt two entries share is refused",async()=>{
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p),BaseRoll=globalThis.Roll;game.actors.push(b);await command("build",b);
+  globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+  try{await command("purchaseWeapon",a,order(p)).catch(error=>error.message);}finally{globalThis.Roll=BaseRoll;}
+  const [entry]=a.system.service.salvaged,paid=a.system.service.ledger[entry.txId],move=id=>command("service",a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:b.uuid});
+  a.system.service.ledger={...a.system.service.ledger,repair:{...paid,kind:"service-repair",label:"Other work"}};
+  a.system.service.salvaged=[{...entry,txId:"repair"}];
+  await assert.rejects(install(a,p,`stock:${entry.inventoryId}`),/no payment of its own/);await assert.rejects(move(entry.inventoryId),/no payment of its own/);
+  a.system.service.salvaged=[entry,{...entry,inventoryId:"copy"}];
+  for(const id of [entry.inventoryId,"copy"]) {
+    await assert.rejects(install(a,p,`stock:${id}`),/no payment of its own/,id);await assert.rejects(move(id),/no payment of its own/,id);
+  }
+  assert.equal(weapons(a),0);assert.equal(b.system.service?.salvaged?.length??0,0);
+  a.system.service.salvaged=[entry];await install(a,p,`stock:${entry.inventoryId}`);assert.equal(weapons(a),1);
 });
 
 test("nothing is rolled or sealed for a mechanic knocked out during the purchase or keying write",async()=>{

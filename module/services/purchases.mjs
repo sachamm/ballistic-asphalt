@@ -63,9 +63,9 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
-  // The part carries its payment's ledger id: installation needs that entry.
+  // The part carries its payment's ledger id, and the purchase record names the entry: one receipt backs one entry.
   const txId=nextTransactionId();part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;part.txId=txId;
-  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
+  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
   // The payment's ledger entry is written in the same update as the stock,
@@ -80,8 +80,7 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   // receipt instead of thrown, and a retry can't pay twice.
   try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
   catch(error) {
-    // Read back: an item made from this entry (installedFrom) and the entry itself.
-    // The item is found by the installation token saved on the entry (its id), or by its installedFrom mark.
+    // Read back: the entry, and an item made from it (by its saved token or its installedFrom mark).
     const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
     // A refusal that stops for the GM (an item created otherwise than planned, a partial save) is reported as that,
     // never as installed or as something to retry.
@@ -187,20 +186,13 @@ function assertArmorDesign(designForArmor,armor) {
 const readPath=(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object);
 
 
-// Foundry resolves update() without applying it when a hook cancels the change,
-// and a hook or wrapper may also drop or alter individual fields. The intended
-// paths and values are copied before the write and the copy is not handed to
-// update(), so nothing done to the submitted object can change what is checked.
-// Every field is then compared with both its intended and its previous value:
-// all intended means saved (an error raised afterwards is reported, not treated
-// as a failure); none changed means the step can be retried; any mixture is
-// reported as uncertain, never as safe to repeat.
+// Every field written is read back against an independent copy of its intended and previous value: all intended is
+// saved (an error raised afterwards is reported), none changed can be retried, any mixture is uncertain.
 export class PartialArmorWrite extends Error {}
 // A payment goes through the funds ledger (applyFundsTransaction) in the same
 // update, under a transaction id chosen here so its entry is read back too.
 async function confirmedUpdate(actor,update,{unsaved,partial,check="service funds, paid armor stock and armor"},payment=null) {
-  // Compared as JSON-plain copies (sameFacts), as every read-back in this PR is: keys holding undefined are dropped,
-  // as a save drops them, and only own keys count.
+  // Compared as JSON-plain copies (sameFacts): keys holding undefined are dropped, as a save drops them.
   const intended=Object.entries(update).map(([path,value])=>[path,plainCopy(value)]);
   const previous=new Map(intended.map(([path])=>[path,plainCopy(readPath(actor,path))]));
   const txId=payment?(payment.txId??nextTransactionId()):null,ledgerEntry=()=>txId?actor.system.service?.ledger?.[txId]:undefined;
@@ -291,9 +283,8 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const {person,tools}=purchaseContext(actor,payload,state,user);
   const before=installPlan(actor,payload.stock,designForArmor).entry;
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
-  // The inputs this attempt reads, snapshotted before the roll and compared after it, after the mark and synchronously
-  // just before the commit: the stock entry, the design and armor, the vehicle's items (portable shop cases), the
-  // mechanic's skill, wounds and items, and the tools. Service minutes and log are re-read, so work saved meanwhile is kept.
+  // The inputs this attempt reads (stock entry, design, armor, items, mechanic, tools), compared after the roll, after
+  // the mark and just before the commit. Service minutes and log are re-read, so work saved meanwhile is kept.
   const inputs=()=>{const found=(actor.system.service?.armorStock??[]).find(item=>item?.stockId===before.stockId);const {installing:_,...entry}=found??{};return {entry:found?entry:null,design:actor.system.design,armor:actor.system.armor,items:itemInputs(actor),mechanic:mechanicInputs(person),tools};};
   const planned=plainCopy(inputs()),unchanged=()=>sameFacts(inputs(),planned);
   // Refuse a job the mechanic can't do (unconscious, untrained, wrong tools) before rolling or spending time.
@@ -337,9 +328,8 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   // The commit is built from the inputs as planned: checked synchronously here, with no wait before the write starts.
   try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);}catch(error){throw result.success?await clearMark(error):error;}
   if(!unchanged())throw result.success?await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.")):new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.");
-  // Inside a command scope with a well-formed ledger, a zero-change ledger entry under this command's transaction id
-  // is written with the attempt, so the same command resolved again is refused (assertCommandFresh). Elsewhere the
-  // attempt is written alone, as applyFundsTransaction does for unpaid work.
+  // As applyFundsTransaction does for unpaid work: a zero-change ledger entry (a replay marker) only inside a command
+  // scope with a well-formed ledger.
   const marker=inFundsScope()&&(()=>{try{fundsBalance(actor.system.service);return true;}catch(error){if(error instanceof FundsRefusal)return false;throw error;}})();
   try{warning=await confirmedUpdate(actor,update,{
     unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",

@@ -59,7 +59,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
     if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
     // A purchased part needs its payment in the ledger; an entry an installed item came from is not installed again.
-    if(stock.txId!=null&&actor.system.service?.ledger?.[stock.txId]?.delta!==-stock.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before installing it.");
+    assertPaid(actor,stock,"installing");
     if(!step&&installedFrom(actor,stock.inventoryId))throw new Error("This inventory entry was already installed; remove it from the parts inventory.");
     if(stock.system.kind==="tire") {
       tireIndex=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[tireIndex];
@@ -126,6 +126,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(outcome==="partial")throw reconcile(`The installation could not begin: the parts inventory was saved otherwise than its roll was written. Nothing was installed. ${RECONCILE_INSTALL}`);
     step=plainCopy(record);
   } else if(step)dice.kept();
+  // The entry's live installation record (token, dice, seal) must still be this attempt's before the item is created
+  // and before the commit: the snapshot leaves it out, so a record replaced meanwhile is caught here.
+  const assertAttempt=()=>{if(stock&&!sameFacts((actor.system.service?.salvaged??[])[locate()]?.installation,step))throw reconcile(`${stock.name}: the part's saved installation was replaced or removed during this attempt; nothing more was applied. ${RECONCILE_INSTALL}`);};
   // The service record, tire changes and payment are one actor update with the keyed ledger entry.
   const actorEffects={};let added=null,item=false;
   if(attempt.success) {
@@ -141,13 +144,12 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }
-  // The installed Item has the token as its id, so whatever creation returned or threw, it is found by that id.
-  // The data it is created from is planned from the entry; an independent copy is what the item is checked against.
+  // The Item has the token as its id, so whatever creation returned or threw, it is found by that id.
   const data=item?installationData(stock,token,entryId):null,intendedItem=plainCopy(data);
   if(item&&!actor.items.get(token)) {
     if(installedFrom(actor,entryId))throw reconcile(`${stock.name}: an item from this entry exists under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
     if(!unchanged())throw new Error("The part, the vehicle, its equipment or the service record changed during the installation; nothing was installed. Install it again to use the saved roll, once the GM has checked what changed.");
-    assertMechanicAble(person,difficulty,shop.tools);
+    assertMechanicAble(person,difficulty,shop.tools);assertAttempt();
     let failure=null;
     try{await actor.createEmbeddedDocuments("Item",[data],{keepId:true});}catch(error){failure=error;}
     if(!actor.items.get(token)) {
@@ -155,16 +157,15 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
       throw new Error(`${stock.name}: the installed item was not created (${failure?.message??"its creation was cancelled"}); nothing was installed. The part stays in the parts inventory with this attempt saved: install it again to finish without another roll.`);
     }
   }
-  // The created item, on the first try or found again on a retry, must hold every field planned for it (name, type,
-  // all of its system data: mount, location, durability, ammunition, component data; its flags and provenance) before
-  // the entry is released. Fields the item's schema adds are allowed; arrays are compared whole.
+  // The item, created now or found on a retry, must hold every planned field (name, type, system, flags) before the
+  // entry is released; fields its schema adds are allowed.
   if(item) {
     const created=actor.items.get(token),differs=["name","type","system","flags"].filter(key=>!storedHolds(plainCopy(created[key]),intendedItem[key]));
     if(differs.length)throw reconcile(`${stock.name}: the installed item does not match the part (${differs.join(", ")} differ); the part stays in the parts inventory and nothing more was applied. ${RECONCILE_INSTALL}`);
   }
   // The commit, built from the snapshot after a synchronous check that nothing changed since it was taken.
   if(!unchanged())throw new Error(`The part, the vehicle, its equipment or the service record changed during the installation; nothing more was applied.${item?" The item is installed, and the entry keeps its saved attempt: install it again to finish recording it, without another roll or a second item.":token?" Install it again to use the saved roll.":" Nothing was recorded; do it again."}`);
-  assertMechanicAble(person,difficulty,shop.tools);
+  assertMechanicAble(person,difficulty,shop.tools);assertAttempt();
   // Every log append is idempotent by its token: an attempt already in the log is never recorded again.
   if(token&&(actor.system.service?.log??[]).some(entry=>entry?.attempt===token))throw reconcile(`${stock.name}: this installation is already in the service log; nothing more was applied. ${RECONCILE_INSTALL}`);
   const entries=[...(actor.system.service?.salvaged??[])],at=stock?located():-1;
@@ -173,14 +174,12 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const log=[...(actor.system.service?.log??[]),logEntry],minutes=(planned.service.minutes??0)+attempt.minutes;
   const marker=token?{[`flags.${ID}.${MARKER}`]:token}:{};
   const effects={"system.service.salvaged":entries,"system.service.log":log,"system.service.minutes":minutes,...actorEffects,...marker};
-  // The ledger entry is planned here (its id and time fixed) so it is read back with the rest. As
-  // applyFundsTransaction does, unpaid work takes an entry (a replay marker) only inside a command scope and with a
-  // well-formed ledger; otherwise the effects are written alone. Paid work always takes one, or is refused.
+  // The ledger entry's id and time are fixed here so it is read back too. Unpaid work takes one (a replay marker) only
+  // inside a command scope with a well-formed ledger, as applyFundsTransaction does.
   const delta=attempt.success?-cost:0,kind=`service-${operation}`,label=stock?.name??tire.label,insufficient=`A new matching tire requires $${cost}.`;
   const keyed=delta!==0||inFundsScope()&&(()=>{try{fundsBalance(actor.system.service);return true;}catch(error){if(error instanceof FundsRefusal)return false;throw error;}})();
   const txId=keyed?nextTransactionId():undefined,time=Date.now();
-  // Every path of the planned update with its planned and present values, read back whether or not the write threw:
-  // the effects (entry and its step record, log, minutes, tires and handling, salvaged tire, marker) and the ledger entry.
+  // Every path of the planned update, read back whether or not the write threw.
   const valueAt=(object,keys)=>keys.reduce((value,key)=>value?.[key],object);
   const writes=[...Object.entries(effects).map(([path,value])=>[path.split("."),value]),...(keyed?[[["system","service","ledger",txId],{delta:delta||0,kind,label:String(label),at:time}]]:[])].map(([keys,value])=>({keys,intended:plainCopy(value),before:plainCopy(valueAt(actor,keys))}));
   let failure=null;
@@ -201,7 +200,7 @@ export const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.string
 // The Item an entry is installed as: the entry without its inventory bookkeeping, with the token as its id and the
 // entry as its provenance (installedFrom). Link members start empty.
 function installationData(stock,token,entryId) {
-  const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.installation;
+  const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.installation;delete data.transferredFrom;
   data._id=token;data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:entryId}};
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
@@ -238,9 +237,8 @@ function entryIndex(entries,id) {
   if(found.length!==1)throw new Error("The parts inventory entry is no longer where it was read; nothing more was applied. Select it again.");
   return found[0];
 }
-// One parts inventory entry by its selector: the stored id, or legacy-<index> for an entry stored without one (an id
-// that is undefined or null). Two
-// entries answering to one selector are refused rather than guessed between.
+// One parts inventory entry by its selector: its id, or legacy-<index> for one stored without an id. Two entries
+// answering to one selector are refused.
 function selectEntry(entries,selector) {
   const matches=entries.map((entry,at)=>(missingId(entry?.inventoryId)?`legacy-${at}`:entry.inventoryId)===selector?at:-1).filter(at=>at>=0);
   if(!matches.length)throw new Error("The salvaged inventory entry has changed; select it again.");
@@ -289,8 +287,9 @@ function keyEntries(entries,actor) {
 // Whether an item was installed from this parts inventory entry (the mark installPart gives it).
 const installedFrom=(actor,inventoryId)=>actor.items.some(item=>item.flags?.[ID]?.installedFrom===inventoryId);
 
-// A transfer writes the source, then the destination read live after it, each read back whole. The source's log
-// entry holds the moved part. Making a transfer resumable without ever losing the only copy is follow-up work.
+// A transfer adds the part to the destination, tagged with its source entry (transferredFrom), then removes that
+// entry from the source; each vehicle is read live and read back. A failure can leave the part on both, never
+// neither, and its report says which of the part and the log line landed where. Resuming is follow-up work.
 export async function transferInventory(actor,payload,user) {
   const destination=await fromUuid(payload.destinationUuid);
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
@@ -298,25 +297,39 @@ export async function transferInventory(actor,payload,user) {
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
   // Selected as installation selects it, after every entry here stored without an id got a lasting one (read back).
   const selector=await keyLegacyEntries(actor,payload.target.slice(6));
-  const entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),{stock:entry}=selectEntry(entries,selector);
+  const {stock:entry}=selectEntry(actor.system.service?.salvaged??[],selector),id=entry.inventoryId;
   validateRulesContext(entry.system.rules);
-  // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
-  if(entry.txId!=null&&actor.system.service?.ledger?.[entry.txId]?.delta!==-entry.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
+  assertPaid(actor,entry,"transferring");
   // An entry already installed here (installedFrom), or with an installation saved, can't move on to be installed again.
   if(entry.installation!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
-  if(installedFrom(actor,entry.inventoryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
-  const [part]=entries.splice(entryIndex(entries,entry.inventoryId),1);delete part.txId;part.originActorUuid??=actor.uuid;
-  const reason=result=>result.failure?` (${result.failure.message})`:"";
-  const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"transferOut",target:part.name,destinationUuid:destination.uuid,part:foundry.utils.deepClone(part)}];
-  const moved=await confirmedPaths(actor,{"system.service.salvaged":entries,"system.service.log":log});
-  if(moved.outcome==="unchanged")throw new Error(`${part.name}: the transfer was not saved${reason(moved)}; nothing was moved.`);
-  if(moved.outcome==="partial")throw reconcile(`${part.name}: ${actor.name}'s parts inventory and log were saved only in part, and nothing was added to ${destination.name}. The GM checks ${actor.name}'s parts inventory and service log and restores the part or finishes the transfer by hand.`);
-  // The destination as it is now: entries and log written there meanwhile are kept, and ids are checked against them.
-  const salvaged=keyEntries(foundry.utils.deepClone(destination.system.service?.salvaged??[]),destination),arrivals=foundry.utils.deepClone(destination.system.service?.log??[]);
-  // An id already used on the destination, by an entry there or by an item installed there from one, is replaced.
-  if(missingId(part.inventoryId)||takenId(part.inventoryId,salvaged,destination))part.inventoryId=lastingId(salvaged,destination);
-  salvaged.push(part);arrivals.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid});
-  const added=await confirmedPaths(destination,{"system.service.salvaged":salvaged,"system.service.log":arrivals});
-  if(added.outcome!=="saved")throw reconcile(`${part.name}: removed from ${actor.name}, but ${destination.name}'s parts inventory and log were ${added.outcome==="unchanged"?"not saved":"saved only in part"}${reason(added)}. The GM adds the part to ${destination.name} by hand from the transfer entry in ${actor.name}'s service log, which holds it, after checking ${destination.name}'s parts inventory.`);
-  return `${part.name}: transferred from ${actor.name} to ${destination.name}.`;
+  if(installedFrom(actor,id))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
+  const part=foundry.utils.deepClone(entry);delete part.txId;part.originActorUuid??=actor.uuid;part.transferredFrom={sourceUuid:actor.uuid,entryId:id};
+  const service=document=>document.system.service??{},has=(list,record)=>(list??[]).filter(item=>sameFacts(item,record)).length===1;
+  const write=async(document,salvaged,line)=>{const result=await confirmedPaths(document,{"system.service.salvaged":salvaged,"system.service.log":[...plainCopy(service(document).log??[]),line]});return {...result,reason:result.failure?` (${result.failure.message})`:"",logged:has(service(document).log,line)};};
+  const S=actor.name,D=destination.name,both=`The part is on both vehicles: the GM deletes ${S}'s entry ${id} or ${D}'s copy tagged with it`;
+  // The destination as it is now; an id it already uses (an entry, or an installed item's provenance) is replaced.
+  const salvaged=keyEntries(plainCopy(service(destination).salvaged??[]),destination);
+  if(takenId(part.inventoryId,salvaged,destination))part.inventoryId=lastingId(salvaged,destination);
+  const added=await write(destination,[...salvaged,part],{operation:"transferIn",target:part.name,sourceUuid:actor.uuid,sourceEntryId:id,inventoryId:part.inventoryId});
+  if(added.outcome==="unchanged")throw new Error(`${part.name}: the transfer was not saved${added.reason}; nothing was moved.`);
+  if(added.outcome==="partial") {
+    const there=has(service(destination).salvaged,part);
+    throw reconcile(`${part.name}: ${D}'s parts inventory and log were saved only in part${added.reason} (the part ${there?"was":"was not"} added there, its arrival ${added.logged?"was":"was not"} logged); ${S} still holds it. ${there?`${both}${added.logged?"":`, and logs the arrival on ${D} if the copy is kept`}.`:added.logged?`The GM deletes ${D}'s transferIn line.`:`The GM checks what this write changed on ${D}.`}`);
+  }
+  // The source as it is now: its entry must still be the one copied; anything else written there meanwhile is kept.
+  const entries=plainCopy(service(actor).salvaged??[]),at=entries.findIndex(item=>item?.inventoryId===id),kept=`${both}, and logs the transfer on ${S} if the move is kept.`;
+  if(entries.filter(item=>item?.inventoryId===id).length!==1||!sameFacts(entries[at],entry))throw reconcile(`${part.name}: ${S}'s entry ${id} changed after the part was added to ${D}, so it was not removed. ${kept}`);
+  entries.splice(at,1);
+  const moved=await write(actor,entries,{operation:"transferOut",target:part.name,destinationUuid:destination.uuid,sourceEntryId:id,inventoryId:part.inventoryId});
+  if(moved.outcome==="saved")return `${part.name}: transferred from ${S} to ${D}.`;
+  const left=!(service(actor).salvaged??[]).some(item=>item?.inventoryId===id);
+  if(moved.outcome==="unchanged")throw reconcile(`${part.name}: added to ${D}, but ${S}'s parts inventory and log were not saved${moved.reason}. ${kept}`);
+  throw reconcile(`${part.name}: added to ${D}, but ${S}'s parts inventory and log were saved only in part${moved.reason} (the entry ${left?"was":"was not"} removed, the transfer ${moved.logged?"was":"was not"} logged). ${left?(moved.logged?`The GM checks what else this write changed on ${S}.`:`The part moved; only ${S}'s log lacks the transfer, which the GM adds.`):moved.logged?`${S}'s log records the transfer but ${S} still holds entry ${id}, which the GM deletes.`:kept}`);
+}
+// A purchased part's own receipt: a purchase ledger entry for its price and name, recorded by the one purchase that
+// stocked this very entry (its log record names it), and named by no other entry.
+function assertPaid(actor,entry,doing) {
+  if(entry.txId==null)return;
+  const service=actor.system.service??{},paid=service.ledger?.[entry.txId],bought=(service.log??[]).filter(record=>record?.operation==="purchase"&&record.txId===entry.txId);
+  if(typeof entry.txId!=="string"||paid?.kind!=="purchase"||paid.delta!==-entry.purchaseCost||paid.label!==entry.name||bought.length!==1||bought[0].inventoryId!==entry.inventoryId||(service.salvaged??[]).filter(other=>other?.txId===entry.txId).length!==1)throw new Error(`This purchased part has no payment of its own in the funds ledger; resolve it before ${doing} it.`);
 }
