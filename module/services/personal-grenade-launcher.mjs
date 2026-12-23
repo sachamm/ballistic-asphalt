@@ -12,6 +12,7 @@ import {finite} from "../rules/validation.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {privateFailure,failureText} from "./gm-notice.mjs";
+import {levelOf} from "./evening-out.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -204,7 +205,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
     return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
-  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
+  const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...(levelOf(token)==null?{}:{level:levelOf(token)}),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};
   const recorded=current=>(current?.grenades??[]).some(entry=>entry.id===grenade.id);
   if(recorded(state))throw new Error("This launcher already has a grenade recorded this phase.");
   // A firing action spent meanwhile must refuse the shot, never look like a no-op write.

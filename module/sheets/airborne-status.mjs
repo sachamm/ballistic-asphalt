@@ -9,7 +9,8 @@ export function fallingSummary(value) {
   try {record=readFalling(value);}
   catch {return "Falling: the saved fall record is unsupported; the GM should review it.";}
   if(!record)return null;
-  return `Falling ${record.heightInches}" (${record.damage} on impact): lands in turn ${record.landing.turn}, phase ${record.landing.phase}; the GM resolves the impact from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`;
+  const drop=!record.drop?"":record.drop.kind==="side"?` over its ${record.drop.side} side (control ${record.drop.controlled?"held":"lost"})`:` over its ${record.drop.kind} end`;
+  return `Falling ${record.heightInches}"${drop} (${record.damage} on impact): lands in turn ${record.landing.turn}, phase ${record.landing.phase}; the GM resolves the impact from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`;
 }
 
 export function airborneSummary(value) {

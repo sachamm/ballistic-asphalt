@@ -26,6 +26,7 @@ import {fixedObstacleBlastReach} from "../rules/grenade-obstacles.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources,configureTerrainRegion,TERRAIN_CHANGED} from "./terrain-regions.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
+import {blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 
 const ID="ballistic-asphalt",BLASTS="grenadeBlasts";
 const structural=grenade=>STRUCTURAL_BLAST_PAYLOADS.includes(grenade?.type);
@@ -78,7 +79,8 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
   }
   let reached;const snapshots=new Map();
   try {
-    const sources=terrainRegionSources(scene),{regions,unsupported}=sceneTerrainRegions(sources,scale);
+    // Only obstacles on the blast's level (#206); a Region on every level, or a grenade recorded without a level, always meets.
+    const levels=blastLevels(grenade.level),sources=terrainRegionSources(scene).filter(source=>levelsMeet(levels,scene.regions?.get?.(source.id)?.levels)),{regions,unsupported}=sceneTerrainRegions(sources,scale);
     // A fixed obstacle whose shape cannot be converted (rotated, or not a
     // rectangle) cannot be measured, so the GM decides whether it is reached.
     // Its name and reason go to the GM only: it may be somewhere players have

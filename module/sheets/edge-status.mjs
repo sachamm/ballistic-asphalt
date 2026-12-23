@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sheet text for a corner recorded over a scene edge (#209).
 import {readEdgeCorner} from "../rules/edges.mjs";
+import {readEdgeSlide} from "../rules/edge-drops.mjs";
 
 export function edgeCornerSummary(value) {
   let record;
@@ -8,4 +9,13 @@ export function edgeCornerSummary(value) {
   catch{return "Over an edge: the saved edge-corner record is unsupported; the GM should review it.";}
   if(!record)return null;
   return `The ${record.corner} corner is over an edge (Wall ${record.edge}): HC -2 and handling no better than -6 until it is back over ground.`;
+}
+
+// After an edge drop's landing: upside down, and any slide still slowing it.
+export function edgeLandingSummary(turnState) {
+  let slide;
+  try{slide=readEdgeSlide(turnState?.edgeSlide);}
+  catch{return "After an edge drop: the saved slide is unsupported; the GM should review it.";}
+  const parts=[turnState?.upsideDown===true?"upside down":null,slide?`sliding${slide.roof?" on its roof":""}, slowing ${slide.perTurn} mph at each turn's end until it stops`:null].filter(Boolean);
+  return parts.length?`After an edge drop: ${parts.join("; ")}.`:null;
 }

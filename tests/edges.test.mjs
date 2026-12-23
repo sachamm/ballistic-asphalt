@@ -101,8 +101,9 @@ test("one corner over an edge: HC -2, handling -6 and one D6 hazard; handling st
   assert.match(edgeCornerSummary(car.system.turnState.edgeCorner),/front-left corner is over an edge \(Wall w1\)/);
   // Moving on with the corner still over: no second hazard, nothing changes.
   settle(car);await command("next");
-  const again=await command("move",car,north(counter));
-  assert.doesNotMatch(again,/hazard|corner/);
+  // Half an inch on: the rear-left corner stays short of the edge.
+  const again=await command("move",car,north(counter,0.5));
+  assert.doesNotMatch(again,/hazard|corner|went over/);
   assert.deepEqual(car.system.turnState.edgeCorner,{corner:"front-left",edge:wall.id,scene:"scene"});
   // The turn ends: handling recovers but no further than -6.
   await endTurn(car);
@@ -129,17 +130,19 @@ test("a corner whose tires are gone goes over with the HC penalty only",async()=
   assert.equal(car.system.handling,before);
 });
 
-test("both front corners over is an end drop left to the GM, with nothing applied",async()=>{
-  const {car,counter}=await rig();longLedge();
+test("both front corners over is a front-first end drop: the fall is recorded from the edge's height",async()=>{
+  const {car,counter}=await rig();longLedge();const hc=car.system.handlingClass;
   const report=await command("move",car,north(counter));
-  assert.match(report,/went over the edge front end first \(Wall w1, 1"\)\. Side, end and full drops are not automated yet: the GM resolves the drop and places the counter/);
+  assert.match(report,/went over the edge front end first \(Wall w1, 1"\); falls 1" \(1d6 on impact\), landing in turn 2, phase 1; the GM resolves the impact from turn 2, phase 1 and places the counter where it went over/);
+  assert.deepEqual(car.system.turnState.falling.drop,{kind:"front"});
   assert.equal(car.system.turnState.edgeCorner,undefined);
-  assert.equal(car.system.handlingClass,3);
+  assert.equal(car.system.handlingClass,hc);
 });
 
 test("a cycle's front wheel over an edge is an end drop; a trike's single wheel is the single-corner rule",async()=>{
   const cycle=await rig({body:"cycleMedium",corners:["front","rear"]});edgeWall([0,750,50,750],{height:2});
-  assert.match(await command("move",cycle.car,north(cycle.counter)),/went over the edge front end first \(Wall w1, 2"\)/);
+  assert.match(await command("move",cycle.car,north(cycle.counter)),/went over the edge front end first \(Wall w1, 2"\); falls 2"/);
+  assert.deepEqual(cycle.car.system.turnState.falling.drop,{kind:"front"});
   resetGameplay();scene.walls=new Collection();walls=0;
   const trike=await rig({body:"trikeMedium",corners:["front","rear-left","rear-right"]});edgeWall([0,750,50,750]);
   const hc=trike.car.system.handlingClass,report=await command("move",trike.car,north(trike.counter));
@@ -210,13 +213,20 @@ test("a corner that goes over in the same step another comes back is a fresh dro
   assert.deepEqual(flipped.off,{"front-right":"f"});
 });
 
-test("a recorded corner and a second corner over make an end drop left to the GM, the record kept",async()=>{
-  const {car,counter}=await rig();const wall=shortLedge();
+test("a recorded corner and a second corner over make an end drop; the corner record is cleared with its HC back",async()=>{
+  const {car,counter}=await rig();shortLedge();const hc=car.system.handlingClass;
   await command("move",car,north(counter));settle(car);await command("next");
   edgeWall([30,700,200,700]);
   const report=await command("move",car,north(counter));
-  assert.match(report,/went over the edge front end first \(Wall w1, 1"; Wall w2, 1"\)/);
-  assert.deepEqual(car.system.turnState.edgeCorner,{corner:"front-left",edge:wall.id,scene:"scene"});
+  assert.match(report,new RegExp(`went over the edge front end first \\(Wall w1, 1"; Wall w2, 1"\\); the front-left corner record is cleared, HC ${hc}; falls 1"`));
+  assert.equal(car.system.turnState.edgeCorner,null);
+  assert.deepEqual(car.system.turnState.falling.drop,{kind:"front"});
+});
+
+test("edges of different heights, or a vehicle already falling, leave the drop to the GM",async()=>{
+  const {car,counter}=await rig();edgeWall([-100,750,20,750]);edgeWall([20,750,200,750],{height:2});
+  assert.match(await command("move",car,north(counter)),/front end first \(Wall w1, 1"; Wall w2, 2"\); its edges have different heights: the GM resolves the drop and places the counter/);
+  assert.equal(car.system.turnState.falling,undefined);
 });
 
 test("the GM clears an edge-corner record outside an encounter, and an unsupported one without touching HC",async()=>{

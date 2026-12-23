@@ -85,8 +85,9 @@ reinforced), spikes, oil, burning oil, smoke and paint.
 - A field saved before levels were recorded has an empty `levels` set and
   keeps affecting every level, as Foundry itself treats a Drawing with no
   levels. The rule is `fieldReachesLevel` in `module/rules/field-levels.mjs`.
-- Grenade clouds and blasts, terrain Regions and obstacles are outside this
-  decision: grenade clouds record no level and reach every level.
+- Grenade clouds and blasts follow the same rule under Issue #206 (see Grenade
+  blast levels). Terrain Regions and obstacles met by movement are outside this
+  decision.
 
 Tests: `tests/road-field-levels.test.mjs`.
 
@@ -911,9 +912,10 @@ Implementation policies (not settled source contracts):
   matching the existing GM hazard command. Road-condition difficulty applies
   as it does for other hazards.
 
-Not yet wired: side, end and full edge-drop outcomes. Wheels-down fall timing
-and impact are wired (next section), and so are scene edges with the
-single-corner drop ("Scene edges and the single-corner drop", below).
+Wheels-down fall timing and impact are wired (next section), and so are scene
+edges with the single-corner drop and the side, end and full drops ("Scene
+edges and the single-corner drop" and "Side, end and full edge drops",
+below).
 
 ### Wheels-down fall impact, December 23, 2026
 
@@ -1022,10 +1024,9 @@ Implementation policies (not settled source contracts):
   along the move's path. On a roll or vault there are no wheels down: crossing
   an edge is reported for the GM to resolve. A move stopped part way, or a
   counter not where the move ended, leaves the edges to the GM.
-- Two or more corners over (a side, end or full drop, or a set the rules do not
-  name) are reported with the edge height, and nothing is applied. The trace
-  stops where the vehicle goes over. Side, end and full drops are the next
-  slice of #209.
+- Two or more corners over make a side, end or full drop (next section); a set
+  the rules do not name is reported for the GM. The trace stops where the
+  vehicle goes over.
 - The HC penalty follows the saved record (`turnState.edgeCorner`). It is kept
   across a new encounter's start, with handling at -6. The GM can clear a stale
   record from the sheet, which gives the 2 back.
@@ -1039,6 +1040,72 @@ Implementation policies (not settled source contracts):
 - A flagged Wall that cannot be an edge (one saved before the form check, or
   edited outside it) is not used. The GM gets the reason, and the move result
   notes it.
+
+### Side, end and full edge drops, December 23, 2026
+
+Issue #209 again, Sacha's decisions of 2026-12-23 (Classic 2014, pp. 15–16):
+- **End over** (front or rear first): the vehicle tumbles one facing per
+  movement phase.
+  - Top down: the fall damage goes to the top armor, and the vehicle stays
+    upside down.
+  - Underbody down: the plain wheels-down rule.
+  - Rear down: the full fall damage goes to the rear armor. The vehicle then
+    tips onto its wheels, which take 1d6 each. "Each" is an assumption Sacha
+    was told.
+  - Front down: the mirror image, also told to Sacha. The full damage goes to
+    the front armor. The vehicle then tips onto its top for 1d6 and slides on
+    its roof, slowing 30 mph a turn.
+- **Side over:** a control roll at D3.
+  - Success: the vehicle lands on its tires with the plain fall damage and
+    slows 30 mph a turn.
+  - Failure: it tumbles one side per movement phase, and the side down takes
+    the fall damage. Then handling goes to -6, a control check is made at its
+    original speed, and it catches fire on 4–6 on 1d6.
+- A cycle wheel going over is an end drop: front wheel front first, rear wheel
+  rear first. Trikes are treated like cars.
+
+Implementation (`module/rules/edge-drops.mjs`, `module/services/edges.mjs`,
+`module/services/falls.mjs`; tested in `tests/edge-drops.test.mjs`).
+Implementation policies (not settled source contracts):
+- When the trace finds a drop, the fall is recorded at once from the edge's
+  height, departing in the current phase. It leaves at the speed the step
+  began with, before any slowing from a crash or special-maneuver stage. The
+  record carries the drop. A full drop (every wheel over in one step) is a plain
+  wheels-down fall.
+- The side drop's control roll is made as the vehicle goes over, and the
+  handling it leaves is saved with the fall.
+- The drop is left to the GM in these cases: edges of different heights, a
+  vehicle outside the encounter, a fall or flight already recorded, or a
+  corner set the rules do not name. The counter is not moved back to where it
+  went over; the GM places it.
+- A single-corner record is cleared, with its HC back, when the vehicle goes
+  over.
+- The number of facings or sides turned is the fall table's movement phases
+  over the fall: `countMovementPhases` at the speed the vehicle left with,
+  from the departure phase. A side roll goes drop side, then top, then the
+  other side, then underbody.
+- **Resolve fall impact** places the landing. The fall damage and any tip's 1d6
+  are queued together as hits at the landing, without waiting a phase for the
+  tip. Tip dice go only to tires still on the vehicle. As for the plain fall,
+  there is no wheelguard interception, no damage hazard and no collision
+  damage modifier.
+- What the landing changes on the vehicle is saved in the encounter with the
+  queued hits, and written in one update that also removes the fall record. A
+  repeat after a failed write applies the same landing without new dice. The
+  changes are: upside down, the 30 mph slide, handling -6, a stop after a held
+  landing check, and fire.
+- A held landing check after a failed side drop stops the vehicle, as
+  `edgeDropOutcome`'s `stopsOnLanding` reads. A lost one leaves it rolling,
+  and the GM resolves the roll.
+- The slide takes 30 mph off at each turn's end, after other end-of-turn
+  slowing, until the vehicle stops; then the slide record is removed. It
+  waits while the vehicle is falling or in a jump flight, and a new drop over
+  an edge ends it: that fall's landing decides any new slide.
+  The speed is written with a mark naming the encounter and turn, so a phase
+  end retried after a later step failed slows the vehicle only once.
+- The upside-down mark stays until the GM clears it with **Clear edge landing**
+  on the sheet. No rule reads it yet. It and the slide are kept across a new
+  encounter's start.
 
 ### Recorded jump flight, December 20, 2026
 
@@ -1123,7 +1190,7 @@ constant already applies it to jumps.
   counter is a fresh contact, ignoring occupancy recorded before takeoff.
   Terrain Regions there (debris, obstacle, water, ditch, rubble, fixed
   obstacle) apply their entry effects. The source has no rule for landing in
-  terrain; this conservative reading awaits Sacha. The landing hazard reads
+  terrain; Sacha confirmed this reading on December 23, 2026 (Issue #206). The landing hazard reads
   the pre-takeoff road surface; oil under the landing spot counts.
 - Crash travel in flight counts toward the jump distance, stops at its end,
   and keeps the speed. Its writes are confirmed like a flight move.
@@ -2226,8 +2293,8 @@ vehicle, or fired from its launcher, takes the blinded −10 when that vehicle's
 occupants are blinded this turn. A launcher fired from the lamp car is not
 blinded by its own light, and on-foot throwers and hand-held launchers are
 never blinded, as above. The throw or launch report names either adjustment.
-Counter levels are not compared, because grenades do not yet model scene
-levels.
+Counter levels are not compared for this aim check; the blast itself reaches
+only its own level (see Grenade blast levels).
 
 A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
 blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
@@ -3346,6 +3413,33 @@ module has deterministic source-based expectations and no production importer,
 presets or world writes. Gas history, scene/occupant classification and automatic
 payload adoption remain unimplemented; this does not certify a Classic profile.
 
+## Grenade blast levels
+
+Sacha decided on December 23, 2026 (Issue #206) that a grenade blast affects
+only targets on the scene level it goes off on, the same rule as road fields
+(Issue #204). It replaces the earlier reading that elevation is ignored.
+
+- Each grenade records the level of the counter it was thrown or fired from:
+  the on-foot thrower, the vehicle it was thrown from or thrown out of, the
+  vehicle carrying the launcher, or the hand-held launcher's firer. Flight does
+  not change level, so the grenade bursts on that level.
+- Its blast reaches only vehicles, pedestrians and exposed cycle riders whose
+  counters are on that level, and only fixed obstacles (terrain Regions) whose
+  levels include it. A Region on every level (an empty level set) is always
+  reached.
+- Only walls and vehicle counters on that level shield targets or deflect the
+  grenade in flight, and only those are recorded for its flight.
+- Its smoke, paint or burning-oil cloud records the level, so it affects
+  counters on that level only, like a road field.
+- A grenade recorded before levels were tracked has none and still reaches every
+  level, as do walls on every level.
+- A grenade that goes off inside a vehicle affects that vehicle's occupants and
+  interior as before.
+
+The rule is `blastLevels` and `levelsMeet` (with `fieldReachesLevel` for
+counters) in `module/rules/field-levels.mjs`. Tests:
+`tests/grenade-levels.test.mjs` and `tests/grenade-rider-blasts.test.mjs`.
+
 ## Grenade blasts against fixed obstacles
 
 Issue #18 connects the destructible-object helper to the scene. When a
@@ -3357,17 +3451,21 @@ obstacles. The code is `module/rules/grenade-obstacles.mjs` (reach) and
 `module/services/grenade-obstacles.mjs` (the Region write), tested in
 `tests/grenade-obstacles.test.mjs`.
 
-Interpretations for Sacha to confirm:
+Readings Sacha confirmed on December 23, 2026 (Issues #196 and #206):
 
-- Fixed obstacles accumulate damage, as other destructible objects do and as the
-  fixed-obstacle collision code already does. The building rule (a single hit
+- Fixed obstacles accumulate grenade damage, sharing one total with collision
+  damage, as other destructible objects do. The building rule (a single hit
   must meet the wall's DP) is not applied to them.
 - Reach is measured to the Region's nearest point, not its centre. A blast inside
   the Region always reaches it.
 - Walls and vehicle counters between the burst and that nearest point shield the
   obstacle, as they shield people and vehicles.
-- Fire from thermal and smoke/fire grenades does not affect Regions, and
-  elevation is ignored.
+- Fire from thermal and smoke/fire grenades does nothing to obstacles.
+- A blast reaches only obstacles on its own scene level (see Grenade blast
+  levels); this replaces "elevation is ignored".
+
+Interpretation for confirmation:
+
 - At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
   collision that breaks it.
 
