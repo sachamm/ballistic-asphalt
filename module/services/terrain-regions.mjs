@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
@@ -33,6 +33,12 @@ export function terrainRegionSources(scene,token) {
     if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain}];
   });
+}
+
+// The ramp marker under a counter's centre, on its level and elevation.
+export function rampUnder(token,{tokenPose}) {
+  const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  return rampAtPoint(regions,shape.pose);
 }
 
 function noteText(step) {

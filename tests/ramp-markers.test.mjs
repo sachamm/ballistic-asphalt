@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// GM ramp markers: a Ramp terrain Region supplies the jump takeoff angle
+// (Classic pp. 15-16) when the GM enters none.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {terrainRegionData,rampAtPoint,terrainTagAdmission} from "../module/rules/terrain-scene.mjs";
+import {terrainFormData,terrainRegionFormView,describeTerrain} from "../module/sheets/terrain-region-form.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,RegionDocument} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function marker(name,terrain,shape=rect(-100,700,400,300),elevation=null) {
+  const region=new RegionDocument();region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes:[shape],flags:{"ballistic-asphalt":{terrain}}});
+  if(elevation)region.source.elevation=elevation;
+  scene.regions.push(region);return region;
+}
+async function car(speed=40) {
+  const pilot=driver("Pilot"),record=vehicle("Jumper",pilot);
+  game.actors.push(pilot,record);const counter=token(record,0,800,0);canvas.scene=scene;await command("start");
+  record.system.speed=speed;return {record,counter};
+}
+const square=[{x:0,y:0},{x:4,y:0},{x:4,y:4},{x:0,y:4}];
+
+test("a ramp tag keeps only its angle, from 0 to 90 degrees",()=>{
+  assert.deepEqual(terrainRegionData({kind:"ramp",angle:30,hasRamp:true}),{kind:"ramp",angle:30});
+  for(const angle of [undefined,-1,91,"30",Number.NaN])assert.throws(()=>terrainRegionData({kind:"ramp",angle}),/Ramp angle \(degrees\)/);
+});
+
+test("the ramp under a point is one angle; ramps of different angles there conflict",()=>{
+  const ramp=(id,angle,points=square)=>({id,name:id,kind:"ramp",angle,points});
+  assert.deepEqual(rampAtPoint([],{x:1,y:1}),{angle:null,conflict:false,regions:[]});
+  assert.equal(rampAtPoint([ramp("A",30)],{x:1,y:1}).angle,30);
+  assert.equal(rampAtPoint([ramp("A",30)],{x:9,y:9}).angle,null);
+  assert.deepEqual(rampAtPoint([ramp("A",30),ramp("B",30)],{x:1,y:1}),{angle:30,conflict:false,regions:[{id:"A",name:"A",angle:30},{id:"B",name:"B",angle:30}]});
+  const conflict=rampAtPoint([ramp("A",30),ramp("B",40)],{x:1,y:1});
+  assert.equal(conflict.angle,null);assert.equal(conflict.conflict,true);
+  // Other kinds are not ramps.
+  assert.equal(rampAtPoint([{id:"W",name:"W",kind:"water",depthFeet:1,points:square}],{x:1,y:1}).angle,null);
+});
+
+test("the GM form edits a ramp's angle and refuses one out of range",()=>{
+  assert.deepEqual(terrainFormData({kind:"ramp",angle:"35",depthFeet:"2"}),{kind:"ramp",angle:35});
+  assert.equal(describeTerrain({kind:"ramp",angle:35}),"Ramp, 35 degree incline");
+  const source={shapes:[rect(0,0,100,100)],flags:{}};
+  const view=terrainRegionFormView({source,isGM:true,values:{kind:"ramp",angle:"35"}});
+  assert.equal(view.show.ramp,true);assert.equal(view.show.ditch,false);assert.equal(view.values.angle,"35");assert.equal(view.problem,"");
+  assert.match(terrainRegionFormView({source,isGM:true,values:{kind:"ramp",angle:"95"}}).problem,/Terrain was not set: Ramp angle \(degrees\)/);
+  assert.match(terrainTagAdmission(source,{kind:"ramp"}).problem,/Ramp angle/);
+});
+
+test("with no angle entered, the takeoff uses the ramp marker under the counter and names it",async()=>{
+  marker("Kicker",{kind:"ramp",angle:30});
+  const {record}=await car();
+  const report=await command("jumpTakeoff",record,{});
+  assert.match(report,/takes off from a 30 degree ramp \(ramp marker Kicker\) at 40 mph for 30 ft \(2"\)/);
+  assert.equal(record.system.turnState.airborne.angle,30);
+});
+
+test("an entered angle is used as given, even on a ramp marker",async()=>{
+  marker("Kicker",{kind:"ramp",angle:30});
+  const {record}=await car();
+  const report=await command("jumpTakeoff",record,{angle:40});
+  assert.doesNotMatch(report,/ramp marker/);
+  assert.equal(record.system.turnState.airborne.angle,40);
+});
+
+test("without an entered angle or a usable ramp marker, the takeoff is refused and nothing is saved",async()=>{
+  marker("Far ramp",{kind:"ramp",angle:30},rect(2000,2000,100,100));
+  // On another elevation band, so not under this counter.
+  marker("Overpass ramp",{kind:"ramp",angle:30},rect(-100,700,400,300),{bottom:100,top:110,topInclusive:false});
+  const {record}=await car();
+  await assert.rejects(command("jumpTakeoff",record,{}),/Enter the takeoff ramp angle, or place the counter's centre on a ramp marker/);
+  await assert.rejects(command("jumpTakeoff",record,{angle:""}),/Enter the takeoff ramp angle/);
+  assert.equal(record.system.turnState.airborne??null,null);
+});
+
+test("ramp markers of different angles under the counter need an entered angle; matching ones do not",async()=>{
+  marker("North kicker",{kind:"ramp",angle:30});
+  const second=marker("South kicker",{kind:"ramp",angle:40});
+  const {record}=await car();
+  await assert.rejects(command("jumpTakeoff",record,{}),/ramp markers of different angles \(North kicker: 30 degrees, South kicker: 40 degrees\); enter the takeoff angle/);
+  assert.equal(record.system.turnState.airborne??null,null);
+  second.source.flags["ballistic-asphalt"].terrain.angle=30;
+  assert.match(await command("jumpTakeoff",record,{}),/ramp marker North kicker, South kicker/);
+});
+
+test("a ramp marker too steep to launch is refused by the jump rules",async()=>{
+  marker("Wall",{kind:"ramp",angle:60});
+  const {record}=await car();
+  await assert.rejects(command("jumpTakeoff",record,{}),/60 degree incline cannot launch a jump/);
+  assert.equal(record.system.turnState.airborne??null,null);
+});
+
+test("driving over a ramp marker has no terrain effect",async()=>{
+  marker("Kicker",{kind:"ramp",angle:30},rect(-100,500,400,500));
+  const {record,counter}=await car();
+  const report=await command("move",record,{tokenUuid:counter.uuid,kind:"straight",distance:1});
+  assert.doesNotMatch(report,/Kicker/);
+  assert.equal(record.system.turnState.airborne??null,null);
+});
