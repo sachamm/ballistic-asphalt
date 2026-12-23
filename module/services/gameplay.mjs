@@ -1,4 +1,4 @@
-import {counterChoiceBlocker} from "../rules/counter-choice.mjs";
+import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
@@ -74,7 +74,7 @@ import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.
 import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
-import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,encounterSceneId,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
+import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
 import {throwGrenade,throwOutGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
@@ -90,6 +90,7 @@ import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {recordedEncounterScene,encounterScene,encounterSceneId,sceneById} from "./encounter-scene.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
@@ -467,14 +468,14 @@ export function registerGameplay() {
   // the primary GM's client it also moves the encounter's scene (below).
   let departing=[];
   Hooks.on("canvasTearDown",()=>{departing=(canvas.scene?.tokens.contents??[]).map(token=>token.actor);});
-  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}encounterScene=encounterSceneId();refreshObstacleSheets([...everyone(),...departing]);departing=[];});
-  // The encounter's scene (encounterSceneId) moves when the primary GM views
-  // another scene, which Foundry reports by rerendering the scene navigation,
+  Hooks.on("canvasReady",()=>{try{lastStore=structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});}catch{lastStore=null;}shownScene=encounterSceneId(encounter());refreshObstacleSheets([...everyone(),...departing]);departing=[];});
+  // For an encounter saved without a recorded scene (#158), its scene
+  // (encounterSceneId) moves when the primary GM views another scene, which Foundry reports by rerendering the scene navigation,
   // or when another GM becomes primary: the characters on both scenes, and
   // every sheet's own character, are refreshed.
-  let encounterScene=null;
+  let shownScene=null;
   const encounterMoved=()=>{
-    const before=encounterScene,now=encounterSceneId();if(now===before)return;encounterScene=now;
+    const before=shownScene,now=encounterSceneId(encounter());if(now===before)return;shownScene=now;
     refreshObstacleSheets([...everyone(),...[before,now].flatMap(id=>id?sceneOf(id)?.tokens?.contents??[]:[]).map(token=>token.actor)]);
   };
   for(const event of ["renderSceneNavigation","userConnected","updateUser"])Hooks.on(event,encounterMoved);
@@ -521,8 +522,12 @@ function actorCounters(actor) {
 }
 // A request that names no counter acts through the actor's only one, which
 // is then resolved as if it had been named; several are refused.
+// While an encounter with a recorded scene runs, only counters on that scene are candidates when there are any (#158);
+// with none there, the refusal is the scene's, not a choice among counters that would be refused anyway.
 function singleCounter(actor) {
-  const counters=actorCounters(actor),blocked=counterChoiceBlocker(counters.map(token=>({scene:token.parent?.id})));
+  const bound=recordedEncounterScene(encounter()),all=actorCounters(actor);
+  if(bound&&all.length&&!all.some(token=>token.parent?.id===bound))return all[0].uuid;
+  const counters=encounterCandidates(all.map(token=>({scene:token.parent?.id,token})),bound).map(entry=>entry.token),blocked=counterChoiceBlocker(counters.map(token=>({scene:token.parent?.id})));
   if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
   return counters[0]?.uuid;
 }
@@ -532,7 +537,16 @@ async function tokenFor(actor, uuid, user) {
 }
 function ownedToken(actor, token, user) {
   if (!token || token.documentName !== "Token" || token.actor?.uuid !== actor.uuid || !token.testUserPermission(user,"OWNER")) throw new Error(`Select this ${actor.type==="driver"?"character":"vehicle"}'s owned scene token first.`);
+  // While an encounter runs, it acts only through counters on its recorded scene (#158).
+  const bound=recordedEncounterScene(encounter()),blocked=encounterSceneBlocker({encounterScene:bound,counterScene:token.parent?.id,sceneName:sceneById(bound)?.name});
+  if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
+  assertViewingEncounterScene(bound);
   return token;
+}
+// The resolving GM's client must view the recorded scene (gmViewBlocker).
+function assertViewingEncounterScene(bound) {
+  const blocked=gmViewBlocker({encounterScene:bound,viewedScene:canvas.scene?.id??null,sceneName:sceneById(bound)?.name});
+  if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
 }
 // An attack's Token and target, resolved before its synchronous checks (sceneDocs reads them with no await).
 async function resolveDocs(actor,payload) {
@@ -625,7 +639,8 @@ async function processPedestrianZones(actor,token,path,state) {
   return reports;
 }
 async function standOnOil(actor,state) {
-  const token=actor.getActiveTokens(false,true)[0];if(!token)return "";
+  // Read from the encounter's scene itself (#158): getActiveTokens sees only the GM's canvas.
+  const token=linkedFoot(actor,encounterScene(state));if(!token)return "";
   const kinds=pedestrianRoadKinds(token,state);if(!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing`;
   const check=await roll("2d6"),success=check.total>=7;
   if(!success)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary"});
@@ -1456,7 +1471,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       await holdLegacyHit(state,target,key,hit);
       // The non-secret started mark (the key), saved after the record and before any effect: a record lost after it stops the hit.
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
-      const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
+      const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
       summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
     } catch(error) {
@@ -1548,7 +1563,9 @@ async function startEncounter(user) {
   requireGM(user);
   const previous=encounter();
   if(previous.active) throw new Error("End the current encounter before starting another.");
-  const candidates=canvas.scene?canvas.scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
+  // The scene the participants come from is the encounter's scene (#158), read once so a scene switch during setup changes neither.
+  const startScene=canvas.scene??null;
+  const candidates=startScene?startScene.tokens.contents.filter(token=>token.actor?.type==="vehicle"||(token.actor?.type==="driver"&&token.actor.system.onFoot!==false)).map(token=>token.actor):game.actors.filter(actor=>actor.type==="vehicle");
   const actors=[...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
   if(!actors.length)throw new Error("Place at least one vehicle or pedestrian in the scene.");
   // No phase end is in progress in a new encounter; cleared before anything
@@ -1559,7 +1576,7 @@ async function startEncounter(user) {
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
   // hitRecords: hits use the GM-only store (a valid one is kept); stepHits: light and tire hits are steps (old flag markers unread).
-  const state = {active:true,id:foundry.utils.randomID(),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
+  const state = {active:true,id:foundry.utils.randomID(),...(startScene?.id?{scene:startScene.id}:{}),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
   // Setup resets actors before the encounter is saved. Authority and the saved
   // encounter are checked again before each actor, so a handoff or another
@@ -1572,7 +1589,7 @@ async function startEncounter(user) {
   const obstacleReports=await finishRecordedObstacleOperations(state,{reset:true,tokenPose,people:withObstacleMirrors([...game.actors,...actors])});
   for(const actor of actors) {
     stillStarting();
-    if(actor.type==="driver"){await startPedestrian(actor,state);const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
+    if(actor.type==="driver"){await startPedestrian(actor,state);const token=startScene?linkedFoot(actor,startScene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
@@ -1877,7 +1894,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=canvas.scene?linkedFoot(actor,canvas.scene):undefined;if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -1889,17 +1906,19 @@ async function advancePhase(user,payload) {
     if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
     if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
-  if(canvas.scene) {
-    const expired=canvas.scene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
-    if(expired.length)await canvas.scene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
-    for(const drawing of canvas.scene.drawings) {
+  // The encounter's scene: the one recorded at start, or the viewed scene for an encounter saved without one (#158).
+  const phaseScene=encounterScene(state);
+  if(phaseScene) {
+    const expired=phaseScene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
+    if(expired.length)await phaseScene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
+    for(const drawing of phaseScene.drawings) {
       const hazard=drawing.getFlag(ID,"hazard");if(!hazard)continue;
       const data=hazardState(hazard,state);
       if(data&&data.kind!==hazard.kind)await drawing.update({fillColor:data.kind==="burningOil"?"#d66b35":"#737b89",[`flags.${ID}.hazard`]:data});
     }
     for(const uuid of state.participants) {
       const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
-      const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene.id);
+      const token=linkedFoot(actor,phaseScene);
       // No ground contact in flight.
       if(token&&!counterInFlight(token))summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
@@ -1933,7 +1952,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     for(const person of game.actors.filter(timed))assertSupportedRecord(person);
     // Refuse a malformed flight record before the phase applies any effect.
     for(const grenade of current.grenades??[])grenadeFlightCounters(grenade.flightCounters,grenade);
-    for(const scene of scenes)for(const token of scene.tokens.contents)if(token.actor&&(scene.id===canvas.scene?.id||grenadeScenes.has(scene.id)||timed(token.actor)))assertSupportedRecord(token.actor);
+    for(const scene of scenes)for(const token of scene.tokens.contents)if(token.actor&&(scene.id===encounterSceneId(current)||grenadeScenes.has(scene.id)||timed(token.actor)))assertSupportedRecord(token.actor);
   }
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
   if(action==="start") return startEncounter(user);
