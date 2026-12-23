@@ -35,9 +35,9 @@ async function sameRefusal(f,payload,label,pattern) {
   const shown=f.preview(payload);
   assert.equal(shown.ready,false,`${label}: not ready`);
   if(pattern)assert.match(shown.text,pattern,label);
-  const before=JSON.stringify([f.car.system,saved.collisionContacts]);
+  const snapshot=()=>JSON.stringify([f.car.system,saved,f.target.source,f.counter.x,f.counter.y]),before=snapshot();
   await assert.rejects(f.run(payload),error=>{assert.equal(shown.text,`${error.message.replace(/\.$/,"")}.`,label);return true;});
-  assert.equal(JSON.stringify([f.car.system,saved.collisionContacts]),before,`${label}: the refused command wrote nothing`);
+  assert.equal(snapshot(),before,`${label}: the refused command wrote nothing`);
 }
 
 test("a ready obstacle selection previews the collision and its impact dice without rolling or writing",async()=>{
@@ -48,8 +48,20 @@ test("a ready obstacle selection previews the collision and its impact dice with
   assert.equal(shown.ready,true);
   assert.match(shown.text,/^Ready: head-on collision with Tree on the front facing at 40 mph; impact damage \d+d6[^,]*, rolled when resolved\.$/);
   assert.equal(dice,0);assert.equal(JSON.stringify([f.car.system,saved,f.target.source]),before);
-  assert.match(f.preview({type:"sideswipe",side:"left"}).text,/^Ready: sideswipe collision with Tree on the left facing/);
-  await f.run({type:"head-on",obstacleDm:"1"});
+  // The previewed dice are the ones the command rolls for the same selection.
+  const formula=text=>/impact damage (\S+), rolled when resolved/.exec(text)?.[1];
+  const rolled=report=>/impact (\S+) \[/.exec(report)?.[1];
+  assert.equal(formula(shown.text),rolled(await f.run({type:"head-on",obstacleDm:"1"})),"head-on dice");
+  resetGameplay();let g=await setup();
+  const swipe=g.preview({type:"sideswipe",side:"left"});
+  assert.match(swipe.text,/^Ready: sideswipe collision with Tree on the left facing at 40 mph/);
+  assert.equal(formula(swipe.text),rolled(await g.run({type:"sideswipe",side:"left"})),"sideswipe dice");
+  assert.notEqual(formula(swipe.text),formula(shown.text),"a sideswipe rolls for its swipe speed, not the full speed");
+  // A reversing vehicle strikes with its rear (the Region lies behind it).
+  resetGameplay();g=await setup({speed:-10,shape:rect(160,580,30,20)});
+  const reverse=g.preview({type:"head-on",obstacleDm:"1",side:"auto"});
+  assert.match(reverse.text,/^Ready: head-on collision with Tree on the rear facing at 10 mph/);
+  assert.equal(formula(reverse.text),rolled(await g.run({type:"head-on",obstacleDm:"1"})),"reverse dice");
 });
 
 test("obstacle refusals match the command's: DM, sideswipe facing, contact, stationary, missing Region",async()=>{
