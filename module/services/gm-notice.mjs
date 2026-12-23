@@ -40,11 +40,17 @@ export const reasonedError=(failure,text)=>Object.assign(new Error(text(failureT
 // leaks nor is dropped; returns the error to throw. `generic`, when given, is
 // the public text a failure without a public message starts from: on paths
 // where the failure may be a rejected write, the card then shows the context
-// but not the failure's own text. A rejection that is not an Error becomes one.
+// but not the failure's own text. A rejection that is not an Error, or an
+// Error that cannot be changed (frozen, or a read-only message), is replaced
+// by a new Error with both texts, its own properties and the original as cause.
 export function amendError(error,edit,generic) {
   if(!(error instanceof Error))return Object.assign(new Error(edit(failureText(error))),{publicMessage:edit(generic??"The action stopped (the GM has the reason)."),cause:error});
-  if(typeof error.publicMessage==="string")error.publicMessage=edit(error.publicMessage);
-  else if(generic)error.publicMessage=edit(generic);
-  error.message=edit(error.message);
-  return error;
+  const message=edit(error.message),publicMessage=typeof error.publicMessage==="string"?edit(error.publicMessage):generic?edit(generic):undefined;
+  try {
+    if(publicMessage!==undefined)error.publicMessage=publicMessage;
+    error.message=message;
+    if(error.message===message&&error.publicMessage===publicMessage)return error;
+  } catch {}
+  const own=Object.fromEntries(Object.entries(error).filter(([key])=>!["message","publicMessage","stack"].includes(key)));
+  return Object.assign(new Error(message,{cause:error}),own,publicMessage===undefined?{}:{publicMessage});
 }

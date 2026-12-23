@@ -11,7 +11,7 @@ import {counterCorners} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
-import {privateFailure} from "./gm-notice.mjs";
+import {privateFailure,failureText} from "./gm-notice.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -160,7 +160,7 @@ async function loadLauncher(actor,payload,state,user,deps) {
         // A refund whose ledger entry persisted before the call rejected is already credited.
         const refund=actor.system.campaign?.ledger?.[`${payment.txId}-refund`];
         if(refund?.delta===plan.addedCost&&refund?.kind==="personalAmmunitionRefund")throw error;
-        const unrefunded=incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${refundError.message}`);
+        const unrefunded=incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${failureText(refundError)}`);
         // The refund's own failure text stays in the GM's error notice (issue #190).
         throw Object.assign(unrefunded,{txId:payment.txId,publicMessage:incomplete({message:error.publicMessage??error.message},[`the refund of payment ${payment.txId}`]," Refund failure: the GM has the reason.").message});
       }
@@ -248,10 +248,12 @@ async function fireLauncher(actor,payload,state,user,deps) {
   catch(error) {
     // Without a readable encounter, rolling back could refund a grenade that is in flight.
     const unread=reason=>`${reason} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`;
-    throw Object.assign(new Error(unread((saveError??error).message),{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"],publicMessage:unread("The grenade's encounter save could not be confirmed (the GM has the reason).")});
+    throw Object.assign(new Error(unread(failureText(saveError??error)),{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"],publicMessage:unread("The grenade's encounter save could not be confirmed (the GM has the reason).")});
   }
   // A save the encounter store could not confirm reads the same as one that did not persist.
-  if(!saved)await recover(saveError&&saveError.code!=="encounter-unconfirmed"?(saveError.code?saveError:privateFailure(saveError,"The launched grenade's encounter save failed")):new Error("The launched grenade was not confirmed saved in the encounter."),steps);
+  // Only the encounter store's own conflict refusal is passed on as it is; any
+  // other failure's text goes to the GM's notice (issue #190).
+  if(!saved)await recover(saveError?.code==="encounter-conflict"?saveError:saveError&&saveError.code!=="encounter-unconfirmed"?privateFailure(saveError,"The launched grenade's encounter save failed"):new Error("The launched grenade was not confirmed saved in the encounter."),steps);
   if(!recorded(state))state.grenades=[...(state.grenades??[]),grenade];
   return `${actor.name}, ${item.name}: launched ${shot.round} grenade${grenadeLightNote(shot.lit)} (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }

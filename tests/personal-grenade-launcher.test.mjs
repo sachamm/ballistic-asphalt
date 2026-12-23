@@ -209,17 +209,19 @@ test("a cancelled firing-action write restores the consumed round",async()=>{
   assert.equal(saved.grenades?.length??0,0);
 });
 
-test("an unconfirmed restoration after a failed encounter write is reported for both documents",async()=>{
+for(const coded of [false,true])test(`an unconfirmed restoration after a failed${coded?" coded":""} encounter write is reported for both documents`,async()=>{
   const {p,item}=await grenadier();
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
   await command("start");
   const set=game.settings.set.bind(game.settings);
-  game.settings.set=async(...args)=>{if(args[1]==="encounter"&&args[2]?.grenades?.length)throw new Error("encounter write failed");return set(...args);};
+  game.settings.set=async(...args)=>{if(args[1]==="encounter"&&args[2]?.grenades?.length)throw Object.assign(new Error("encounter write failed"),coded?{code:"storage-unavailable"}:{});return set(...args);};
   cancelNext(item,changes=>changes["system.lastFired"]==="");
   cancelNext(p,changes=>changes["system.lastFired"]==="");
   try {
     await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
       assert.match(error.message,/^The launched grenade's encounter save failed \(the GM has the reason\) Recovery incomplete for the launcher's rounds and the character's firing action/);
+      // A coded rejection is not the encounter store's own refusal, so its text stays private too (issue #190).
+      assert.doesNotMatch(error.message,/encounter write failed/);
       assert.deepEqual(error.unrestored,["the launcher's rounds","the character's firing action"]);return true;
     });
   } finally {game.settings.set=set;}

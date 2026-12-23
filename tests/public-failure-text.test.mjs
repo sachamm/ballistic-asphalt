@@ -40,7 +40,12 @@ test("a reasoned error keeps the reason in its message only; amendments reach bo
   assert.equal(wrapped.publicMessage,"The action stopped (the GM has the reason); nothing was fired.");
   // A generic start replaces an unknown failure's own text on the card.
   const generic=amendError(new Error("record locked"),text=>`${text} Retry.`,"The collision stopped (the GM has the reason).");
-  assert.equal(generic.message,"record locked Retry.");assert.equal(generic.publicMessage,"The collision stopped (the GM has the reason). Retry.");
+  assert.equal(generic.message,"record locked Retry.");
+  // An Error that cannot be changed is replaced, keeping its properties and cause.
+  const frozen=Object.freeze(Object.assign(new Error("locked"),{code:"x"})),replaced=amendError(frozen,text=>`${text} Retry.`,"Stopped (the GM has the reason).");
+  assert.notEqual(replaced,frozen);assert.equal(replaced.message,"locked Retry.");assert.equal(replaced.publicMessage,"Stopped (the GM has the reason). Retry.");assert.equal(replaced.code,"x");assert.equal(replaced.cause,frozen);
+  const readOnly=new Error("read only");Object.defineProperty(readOnly,"message",{value:"read only",writable:false});
+  const swapped=amendError(readOnly,text=>`${text}!`);assert.equal(swapped.message,"read only!");assert.equal(swapped.cause,readOnly);assert.equal(swapped.publicMessage,undefined);assert.equal(generic.publicMessage,"The collision stopped (the GM has the reason). Retry.");
 });
 
 test("a boarding action whose door write fails is cancelled publicly without the write's reason",async()=>{
