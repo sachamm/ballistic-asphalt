@@ -1392,3 +1392,72 @@ test("a delivered part with an installation saved or an item installed from it i
   await assert.rejects(c.transfer(),/has an installation saved or an item installed from it/);
   assert.ok(c.a.system.service.salvaged[0].outgoing);
 });
+
+test("a completion log alone releases nothing while the source entry it names is still there, or names another vehicle",async()=>{
+  const c=await twoCars();
+  // Source writes: the outgoing mark, the completion log, then the removal, cancelled.
+  interceptUpdates(c.a,"apply","apply","cancel");
+  await assert.rejects(c.transfer(),/Transfer it again/);
+  // The outgoing mark is lost, the entry stays: the completion log doesn't make the delivered copy usable.
+  c.a.system.service.salvaged=c.a.system.service.salvaged.map(({outgoing:_,...rest})=>rest);
+  await assert.rejects(install(c.b,c.p,"stock:spare"),/transfer from Car is not finished/);
+  assert.equal(weapons(c.b),0);
+  resetGameplay();const d=await twoCars();
+  interceptUpdates(d.b,"apply","apply","apply","cancel");
+  await d.transfer();
+  d.a.system.service.log=d.a.system.service.log.map(record=>record.operation==="transferOut"?{...record,destinationUuid:"Actor.elsewhere"}:record);
+  await assert.rejects(install(d.b,d.p,"stock:spare"),/not finished/);
+});
+
+test("an arrival claim added while the claims are checked stops installation and onward transfer, and is kept",async()=>{
+  for(const use of ["install","onward"]) {
+    resetGameplay();
+    const c=await twoCars(),third=vehicle("Third car",c.p);game.actors.push(third);await command("build",third);
+    interceptUpdates(c.b,"apply","apply","apply","cancel");
+    await c.transfer();
+    const intruder={token:"intruder",inventoryId:"spare",sourceUuid:third.uuid},find=globalThis.fromUuid;
+    globalThis.fromUuid=async uuid=>{if(uuid===c.a.uuid&&!c.b.system.service.pendingArrivals.some(record=>record.token==="intruder"))c.b.system.service.pendingArrivals=[...c.b.system.service.pendingArrivals,intruder];return find(uuid);};
+    const run=use==="install"?()=>install(c.b,c.p,"stock:spare"):()=>command("service",c.b,{operation:"transferStock",target:"stock:spare",destinationUuid:third.uuid});
+    try{await assert.rejects(run(),/transfer records changed while they were checked/,use);}finally{globalThis.fromUuid=find;}
+    assert.ok(c.b.system.service.pendingArrivals.some(record=>record.token==="intruder"),use);
+    assert.equal(weapons(c.b),0,use);assert.equal(c.b.system.service.salvaged[0].outgoing,undefined,use);
+  }
+});
+
+test("a delivered entry lost while the source is removed keeps its pending arrival and stops for the GM",async()=>{
+  const c=await twoCars();
+  interceptUpdates(c.a,"apply","apply",{before:async()=>{c.b.system.service.salvaged=[];}});
+  await assert.rejects(c.transfer(),/delivered entry on Second car is gone or changed; its pending arrival there and the copy in Car's transfer log are kept/);
+  assert.equal(c.b.system.service.pendingArrivals.length,1);
+  assert.ok(c.a.system.service.log.some(record=>record.operation==="transferOut"&&record.part?.name));
+});
+
+test("a purchased part returning home is checked against its payment there, before delivery and before its holder releases it",async()=>{
+  for(const when of ["away","during"]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p),BaseRoll=globalThis.Roll;game.actors.push(b);await command("build",b);
+    globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+    try{await command("purchaseWeapon",a,order(p)).catch(error=>error.message);}finally{globalThis.Roll=BaseRoll;}
+    const [{inventoryId:id,txId}]=a.system.service.salvaged;
+    await command("service",a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:b.uuid});
+    const drop=()=>{const {[txId]:_,...rest}=a.system.service.ledger;a.system.service.ledger=rest;};
+    const back=()=>command("service",b,{operation:"transferStock",target:`stock:${id}`,destinationUuid:a.uuid});
+    if(when==="away"){drop();await assert.rejects(back(),/paid for this part, but its payment or purchase record there no longer holds; nothing was moved/,when);}
+    else {
+      // A's writes on the way back: the pending arrival, then the delivery, after which the payment is lost.
+      const update=a.update;let writes=0;a.update=async function(changes){const result=await update.call(this,changes);if(++writes===2)drop();return result;};
+      try{await assert.rejects(back(),/paid for this part, but its payment or purchase record there no longer holds; nothing more was applied/,when);}finally{a.update=update;}
+    }
+    assert.equal(b.system.service.salvaged.length,1,when);
+    if(when==="during")assert.ok(b.system.service.salvaged[0].outgoing,"the holder keeps it, marked outgoing");
+  }
+});
+
+test("an incoming part with an id shaped as a legacy selector is renamed, so a stale legacy selection picks nothing",async()=>{
+  const c=await twoCars();
+  c.a.system.service.salvaged=[gunPart("legacy-0")];c.b.system.service.salvaged=[gunPart()];
+  await command("service",c.a,{operation:"transferStock",target:"stock:legacy-0",destinationUuid:c.b.uuid});
+  assert.equal(c.b.system.service.salvaged.length,2);assert.ok(c.b.system.service.salvaged.every(entry=>entry.inventoryId&&entry.inventoryId!=="legacy-0"));
+  await assert.rejects(install(c.b,c.p,"stock:legacy-0"),/has changed; select it again/);
+  assert.equal(weapons(c.b),0);
+});
