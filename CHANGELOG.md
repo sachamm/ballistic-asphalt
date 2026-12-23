@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- During an encounter, a character's on-foot controls (Set pace, steps,
+  Finish movement here, Drop prone and Stand up) explain why the command
+  would be refused, and link that sentence to the control for screen readers.
 - GMs can mark ramps on the scene: a `ramp` terrain Region records its
   incline. A jump takeoff with no angle entered uses the ramp under the
   counter.
