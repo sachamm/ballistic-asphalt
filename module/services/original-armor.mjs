@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {confirmedWrite} from "./evening-out.mjs";
+import {sameFacts} from "./component-hits.mjs";
 
 // Whether a stored value holds every intended one: objects merge on update,
-// so extra or reordered keys are allowed; arrays match position by position.
+// so extra or reordered keys are allowed; arrays are replaced on update, so
+// they must match whole (every element exactly, nothing added).
 export function storedHolds(stored,intended) {
   if(intended===null||typeof intended!=="object")return stored===intended;
-  if(Array.isArray(intended))return Array.isArray(stored)&&stored.length===intended.length&&intended.every((value,index)=>storedHolds(stored[index],value));
+  if(Array.isArray(intended))return Array.isArray(stored)&&sameFacts(stored,intended);
   return Boolean(stored)&&typeof stored==="object"&&Object.keys(intended).every(key=>storedHolds(stored[key],intended[key]));
 }
 

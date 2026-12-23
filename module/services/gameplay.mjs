@@ -1408,12 +1408,14 @@ async function buildVehicle(actor,state) {
     if(!fresh)plantData.system.durability.value=0;
     // A power unit saved despite an error completes the build.
     // What the build expects is copied before the submitted data, so a wrapper editing it in place changes only the copy.
-    const expected=foundry.utils.deepClone(plantData.system.durability);
+    const expected=foundry.utils.deepClone(plantData);
     try{await actor.createEmbeddedDocuments("Item",[foundry.utils.deepClone(plantData)]);}catch(error){failure=error;}
     // The created power unit is read back with its durability, as the existing one is.
     const created=actor.items.find(item=>item.system.kind==="plant");
     if(!created)throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
-    if(created.system.durability.max!==expected.max||created.system.durability.value!==expected.value)throw await leaveUninitialized(new Error("The power unit was created with other durability than the build gives it; correct it"));
+    // Every planned field (name, type and all of its system data, durability included) is checked, not only durability.
+    const differs=["name","type","system"].filter(key=>!storedHolds(JSON.parse(JSON.stringify(created[key]??null)),expected[key]));
+    if(differs.length)throw await leaveUninitialized(new Error(`The power unit was created with other ${differs.join(", ")} than the build gives it; correct it`));
   }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;

@@ -464,14 +464,14 @@ test("a fully installed batch restored under another stock id can't install agai
 test("a first build whose new power unit a hook altered is left uninitialized",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p),create=a.createEmbeddedDocuments;game.actors.push(p,a);
   a.createEmbeddedDocuments=async(type,items)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,system:{...item.system,durability:{value:1,max:1}}})));};
-  await assert.rejects(command("build",a),/power unit was created with other durability.*left uninitialized/);
+  await assert.rejects(command("build",a),/power unit was created with other system.*left uninitialized/);
   assert.equal(a.system.initialized,false);
 });
 
 test("a wrapper editing the submitted power unit in place can't hide other durability",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p),create=a.createEmbeddedDocuments;game.actors.push(p,a);
   a.createEmbeddedDocuments=async(type,items)=>{a.createEmbeddedDocuments=create;for(const item of items)item.system.durability={value:1,max:1};return create.call(a,type,items);};
-  await assert.rejects(command("build",a),/power unit was created with other durability.*left uninitialized/);
+  await assert.rejects(command("build",a),/power unit was created with other system.*left uninitialized/);
 });
 
 test("the sheet's armor quote refuses an order the design can't carry with the armor already in stock",async()=>{
@@ -525,13 +525,24 @@ test("a creation that is cancelled or throws first keeps the saved roll, and ins
   }
 });
 
-test("a creation that saves and then throws, or drops the item's flags, is found by the token's id",async()=>{
-  for(const behaviour of ["throw-after","drop-flags"]) {
+test("a creation that saves and then throws is found by the token's id",async()=>{
+  const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+  a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;await create.call(a,type,items,options);throw new Error("Creation reported an error.");};
+  assert.match(await command("purchaseWeapon",a,order(p)),/succeeded/);
+  assert.equal(weapons(a),1);assert.equal(a.system.service.salvaged.length,0);
+});
+
+test("an item created other than planned (flags, mount, type or durability) releases no stock, now and on retry",async()=>{
+  const alterations={flags:item=>({...item,flags:{}}),mount:item=>({...item,system:{...item.system,mount:"back"}}),type:item=>({...item,type:"component"}),durability:item=>({...item,system:{...item.system,durability:{value:1,max:1}}})};
+  for(const [name,alter] of Object.entries(alterations)) {
     resetGameplay();
-    const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
-    a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;if(behaviour==="drop-flags")return create.call(a,type,items.map(item=>({...item,flags:{}})),options);await create.call(a,type,items,options);throw new Error("Creation reported an error.");};
-    assert.match(await command("purchaseWeapon",a,order(p)),/succeeded/,behaviour);
-    assert.equal(weapons(a),1,behaviour);assert.equal(a.system.service.salvaged.length,0,behaviour);
+    const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;a.system.service.salvaged=[gunPart("spare")];
+    a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(alter),options);};
+    await assert.rejects(install(a,p,"stock:spare"),/installed item does not match the part.*GM checks/,name);
+    assert.equal(a.system.service.salvaged.length,1,name);assert.ok(a.system.service.salvaged[0].installation,name);
+    const restore=noRoll();
+    try{await assert.rejects(install(a,p,"stock:spare"),/installed item does not match the part.*GM checks/,name);}finally{restore();}
+    assert.equal(a.system.service.salvaged.length,1,name);assert.equal(a.items.length,a.items.filter(item=>item.id!==a.system.service.salvaged[0].installation.token).length+1,name);
   }
 });
 
@@ -575,7 +586,7 @@ test("a commit a hook saved only in part stops for the GM, and a retry never cou
 test("a part changed while its roll was saved, or during the roll, installs nothing",async()=>{
   const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[gunPart("spare")];
   interceptUpdates(a,{mutate:update=>{update["system.service.salvaged"][0].system.durability={value:1,max:3};return update;}});
-  await assert.rejects(install(a,p,"stock:spare"),/could not begin/);
+  await assert.rejects(install(a,p,"stock:spare"),/could not begin.*GM checks/);
   assert.equal(weapons(a),0);
   resetGameplay();
   // A legacy tire removed during the roll: the entry that moves into its place is untouched.
@@ -725,5 +736,57 @@ test("a transferred part takes a fresh id when the destination already uses its 
     const moved=b.system.service.salvaged.at(-1).inventoryId;
     assert.notEqual(moved,"spare",clash);
     const items=weapons(b);await install(b,p,`stock:${moved}`);assert.equal(weapons(b),items+1,clash);
+  }
+});
+
+test("a saved roll altered after it was saved is never replayed",async()=>{
+  const {p,a}=await builtCar({funds:5000,mechanic:0});a.system.service.salvaged=[gunPart("spare")];
+  // The fixture rolls 6 on 2d6, a failure for an untrained hand at this job; a hook saves it as 12.
+  interceptUpdates(a,{mutate:update=>{for(const die of update["system.service.salvaged"][0].installation.dice)if(die.formula==="2d6")die.total=12;return update;}});
+  await assert.rejects(install(a,p,"stock:spare"),/could not begin.*GM checks/);
+  assert.equal(a.system.service.salvaged[0].installation.dice.at(-1).total,12);
+  const restore=noRoll();
+  try{await assert.rejects(install(a,p,"stock:spare"),/saved record was altered.*GM checks/);}finally{restore();}
+  assert.equal(weapons(a),0);assert.equal(a.system.service.salvaged.length,1);
+  // The token is sealed too.
+  resetGameplay();
+  const second=await builtCar({funds:5000});second.a.system.service.salvaged=[gunPart("spare")];
+  interceptUpdates(second.a,"apply","cancel");
+  await assert.rejects(install(second.a,second.p,"stock:spare"),/not saved/);
+  second.a.system.service.salvaged[0].installation.token="forged";
+  const again=noRoll();
+  try{await assert.rejects(install(second.a,second.p,"stock:spare"),/saved record was altered.*GM checks/);}finally{again();}
+  // Its item was created before the cancelled commit; the forged record installs nothing more.
+  assert.equal(weapons(second.a),1);assert.equal(second.a.system.service.salvaged.length,1);
+});
+
+test("a step record write is compared over the whole parts inventory, so a dropped neighbour stops for the GM",async()=>{
+  const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[gunPart("spare"),gunPart("other")];
+  interceptUpdates(a,{mutate:update=>({...update,"system.service.salvaged":update["system.service.salvaged"].slice(0,1)})});
+  await assert.rejects(install(a,p,"stock:spare"),/saved otherwise than its roll was written.*GM checks/);
+  assert.equal(weapons(a),0);
+});
+
+test("an entry whose id is null is keyed, installed and transferred like one stored without an id",async()=>{
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
+  a.system.service.salvaged=[{...gunPart(),inventoryId:null},{...gunPart(),inventoryId:null}];
+  await install(a,p,"stock:legacy-0");
+  assert.equal(weapons(a),1);assert.equal(a.system.service.salvaged.length,1);assert.match(a.system.service.salvaged[0].inventoryId,/-part$/);
+  a.system.service.salvaged=[{...gunPart(),inventoryId:null}];
+  await command("service",a,{operation:"transferStock",target:"stock:legacy-0",destinationUuid:b.uuid});
+  assert.equal(a.system.service.salvaged.length,0);const moved=b.system.service.salvaged.at(-1);
+  assert.match(moved.inventoryId,/-part$/);
+  await install(b,p,`stock:${moved.inventoryId}`);assert.equal(weapons(b),1);
+});
+
+test("both transfer writes are read back: an unsaved source moves nothing, a lost destination write points the GM at the log",async()=>{
+  for(const [where,behaviour,message] of [["source","cancel",/transfer was not saved; nothing was moved/],["source",{strip:["system.service.log"]},/saved only in part, and nothing was added/],["destination","cancel",/removed from Car, but Second car's parts inventory and log were not saved.*transfer entry/],["destination",{mutate:update=>({...update,"system.service.salvaged":[]})},/saved only in part.*transfer entry/]]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
+    a.system.service.salvaged=[gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
+    interceptUpdates(where==="source"?a:b,behaviour);
+    await assert.rejects(command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid}),message,where);
+    if(behaviour==="cancel"&&where==="source")assert.equal(a.system.service.salvaged.length,1);
+    if(where==="destination")assert.equal(a.system.service.log.at(-1).part.inventoryId,"spare");
   }
 });
