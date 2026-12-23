@@ -3,6 +3,7 @@
 // No Foundry globals: callers pass plain source objects and the scene scale.
 import {TERRAIN_REGION_KINDS,ditchCrossingResult,waterTravelResult,pointInPolygon,polygonsOverlapInterior} from "./terrain.mjs";
 import {choice,finite} from "./validation.mjs";
+import {launchAngleProblem} from "./jumping.mjs";
 import {sweptPoses,normalizeAngle,counterCorners} from "./geometry.mjs";
 
 const positive=(value,name)=>{if(!Number.isFinite(value)||value<=0)throw new RangeError(`${name} must be a positive number.`);return value;};
@@ -18,6 +19,9 @@ export function terrainRegionData(raw) {
     return {kind,widthFeet:positive(raw.widthFeet,"Ditch width (feet)"),hasRamp:raw.hasRamp===true};
   }
   // A GM-placed ramp marker (Classic pp. 15-16 launch from a ramp's incline).
+  // Reading keeps the full 0-90 range, so a marker saved before #207 with an
+  // incline that cannot launch is still read, and refused at takeoff; saving
+  // a new tag (terrainTagAdmission) admits only a launch angle.
   if(kind==="ramp")return {kind,angle:finite(raw.angle,"Ramp angle (degrees)",{min:0,max:90})};
   if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
@@ -95,7 +99,11 @@ export function waterTurnDeceleration({speed,depths,suspension="standard"}) {
 // service both word a refusal with terrainTagRefusal.
 export function terrainTagAdmission(source,raw) {
   try {
+    // A numeric ramp angle is held to the launch range first, so 100 degrees
+    // gets the same message as 60.
+    if(raw?.kind==="ramp"&&Number.isFinite(raw.angle)&&launchAngleProblem(raw.angle))return {terrain:null,problem:launchAngleProblem(raw.angle)};
     const terrain=terrainRegionData(raw);
+    if(terrain.kind==="ramp"){const problem=launchAngleProblem(terrain.angle);if(problem)return {terrain:null,problem};}
     const [bad]=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,terrain}],1).unsupported;
     return bad?{terrain:null,problem:bad.reason}:{terrain,problem:null};
   } catch(error) {
