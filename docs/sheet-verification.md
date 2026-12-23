@@ -1046,11 +1046,9 @@ Collision tools already explain refusals in advance:
 - **Resolve collision with target** has a live plan-or-refusal preview from
   the command's own planner, described by `aria-describedby`.
 - **Fixed obstacle collision** and **Ditch fall** disable their buttons with
-  a status sentence when there is nothing to choose.
-
-Refusals that depend on the chosen obstacle or ditch (contact, ditch speed, a
-ramplate at the contact face, earlier contact) are still reported only when
-the command is sent.
+  a status sentence when there is nothing to choose. Once one is chosen, a
+  live preview gives the command's refusal for that choice (see
+  [Fixed-obstacle and ditch previews](#fixed-obstacle-and-ditch-previews)).
 
 `tests/grenade-readiness.test.mjs` sends the real grenade commands through the
 gameplay fixture for each explained state and asserts that the refusal equals
