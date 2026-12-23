@@ -419,3 +419,17 @@ test("a vetoed cloud from a pure cloud payload does not claim blast hits were wi
   await assert.rejects(resolveGrenades(state, deps), error => /smoke grenade cloud was not created; the grenade remains pending/.test(error.message) && !/blast hits/.test(error.message));
   await assert.rejects(resolveGrenades(setup({payload: "smokeFire", tokens: [], createDrawing: async () => []}).state, deps), /no blast hits were queued and the grenade remains pending/);
 });
+
+test("a flechette blast on one level reaches no exposed riders of a cycle on another (#206)", async () => {
+  const cycle = cycleActor("Actor.cycle");
+  const upper = Object.assign(token("Scene.s1.Token.c", cycle, {x: 6, y: 5}), {level: "upperLevel000000"});
+  const {state, deps, grenade} = setup({tokens: [upper]});
+  grenade.level = "defaultLevel0000";
+  await resolveGrenades(state, deps);
+  assert.deepEqual(state.pending, []);
+  // On the blast's level, the same riders are hit.
+  const same = setup({tokens: [Object.assign(token("Scene.s1.Token.c", cycleActor("Actor.cycle"), {x: 6, y: 5}), {level: "defaultLevel0000"})]});
+  same.grenade.level = "defaultLevel0000";
+  await resolveGrenades(same.state, same.deps);
+  assert.equal(same.state.pending.length, 2);
+});

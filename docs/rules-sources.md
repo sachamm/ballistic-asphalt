@@ -85,8 +85,9 @@ reinforced), spikes, oil, burning oil, smoke and paint.
 - A field saved before levels were recorded has an empty `levels` set and
   keeps affecting every level, as Foundry itself treats a Drawing with no
   levels. The rule is `fieldReachesLevel` in `module/rules/field-levels.mjs`.
-- Grenade clouds and blasts, terrain Regions and obstacles are outside this
-  decision: grenade clouds record no level and reach every level.
+- Grenade clouds and blasts follow the same rule under Issue #206 (see Grenade
+  blast levels). Terrain Regions and obstacles met by movement are outside this
+  decision.
 
 Tests: `tests/road-field-levels.test.mjs`.
 
@@ -1189,7 +1190,7 @@ constant already applies it to jumps.
   counter is a fresh contact, ignoring occupancy recorded before takeoff.
   Terrain Regions there (debris, obstacle, water, ditch, rubble, fixed
   obstacle) apply their entry effects. The source has no rule for landing in
-  terrain; this conservative reading awaits Sacha. The landing hazard reads
+  terrain; Sacha confirmed this reading on December 23, 2026 (Issue #206). The landing hazard reads
   the pre-takeoff road surface; oil under the landing spot counts.
 - Crash travel in flight counts toward the jump distance, stops at its end,
   and keeps the speed. Its writes are confirmed like a flight move.
@@ -2288,8 +2289,8 @@ vehicle, or fired from its launcher, takes the blinded −10 when that vehicle's
 occupants are blinded this turn. A launcher fired from the lamp car is not
 blinded by its own light, and on-foot throwers and hand-held launchers are
 never blinded, as above. The throw or launch report names either adjustment.
-Counter levels are not compared, because grenades do not yet model scene
-levels.
+Counter levels are not compared for this aim check; the blast itself reaches
+only its own level (see Grenade blast levels).
 
 A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
 blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
@@ -3385,6 +3386,33 @@ module has deterministic source-based expectations and no production importer,
 presets or world writes. Gas history, scene/occupant classification and automatic
 payload adoption remain unimplemented; this does not certify a Classic profile.
 
+## Grenade blast levels
+
+Sacha decided on December 23, 2026 (Issue #206) that a grenade blast affects
+only targets on the scene level it goes off on, the same rule as road fields
+(Issue #204). It replaces the earlier reading that elevation is ignored.
+
+- Each grenade records the level of the counter it was thrown or fired from:
+  the on-foot thrower, the vehicle it was thrown from or thrown out of, the
+  vehicle carrying the launcher, or the hand-held launcher's firer. Flight does
+  not change level, so the grenade bursts on that level.
+- Its blast reaches only vehicles, pedestrians and exposed cycle riders whose
+  counters are on that level, and only fixed obstacles (terrain Regions) whose
+  levels include it. A Region on every level (an empty level set) is always
+  reached.
+- Only walls and vehicle counters on that level shield targets or deflect the
+  grenade in flight, and only those are recorded for its flight.
+- Its smoke, paint or burning-oil cloud records the level, so it affects
+  counters on that level only, like a road field.
+- A grenade recorded before levels were tracked has none and still reaches every
+  level, as do walls on every level.
+- A grenade that goes off inside a vehicle affects that vehicle's occupants and
+  interior as before.
+
+The rule is `blastLevels` and `levelsMeet` (with `fieldReachesLevel` for
+counters) in `module/rules/field-levels.mjs`. Tests:
+`tests/grenade-levels.test.mjs` and `tests/grenade-rider-blasts.test.mjs`.
+
 ## Grenade blasts against fixed obstacles
 
 Issue #18 connects the destructible-object helper to the scene. When a
@@ -3396,17 +3424,21 @@ obstacles. The code is `module/rules/grenade-obstacles.mjs` (reach) and
 `module/services/grenade-obstacles.mjs` (the Region write), tested in
 `tests/grenade-obstacles.test.mjs`.
 
-Interpretations for Sacha to confirm:
+Readings Sacha confirmed on December 23, 2026 (Issues #196 and #206):
 
-- Fixed obstacles accumulate damage, as other destructible objects do and as the
-  fixed-obstacle collision code already does. The building rule (a single hit
+- Fixed obstacles accumulate grenade damage, sharing one total with collision
+  damage, as other destructible objects do. The building rule (a single hit
   must meet the wall's DP) is not applied to them.
 - Reach is measured to the Region's nearest point, not its centre. A blast inside
   the Region always reaches it.
 - Walls and vehicle counters between the burst and that nearest point shield the
   obstacle, as they shield people and vehicles.
-- Fire from thermal and smoke/fire grenades does not affect Regions, and
-  elevation is ignored.
+- Fire from thermal and smoke/fire grenades does nothing to obstacles.
+- A blast reaches only obstacles on its own scene level (see Grenade blast
+  levels); this replaces "elevation is ignored".
+
+Interpretation for confirmation:
+
 - At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
   collision that breaks it.
 
