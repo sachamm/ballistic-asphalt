@@ -84,3 +84,25 @@ export function cloudDistance(start,end,polygons) {
   for(const interval of intervals){if(interval[0]>previous[1]){total+=previous[1]-previous[0];previous=interval;}else previous[1]=Math.max(previous[1],interval[1]);}
   return (total+previous[1]-previous[0])*length;
 }
+
+// The key a detonated mine field is recorded under in the encounter: the
+// drawing's UUID, which stays distinct across scenes that share drawing ids.
+export function mineFieldKey(scene,drawing) {
+  return drawing?.uuid??`Scene.${scene?.id}.Drawing.${drawing?.id}`;
+}
+
+// The flag a gone-off mine counter carries on its drawing, so a counter whose
+// removal failed stays spent in any later encounter.
+export const SPENT_MINE_FLAG="spentMine";
+// Whether a mine field has gone off: its drawing is flagged spent, or this
+// encounter records its key as gone off.
+export function mineGoneOff(scene,drawing,state={}) {
+  return drawing?.getFlag?.("ballistic-asphalt",SPENT_MINE_FLAG)===true||(state?.detonatedMines??[]).includes(mineFieldKey(scene,drawing));
+}
+
+// Whether a recorded remote-mine deployment is the given field: same field
+// key, laying vehicle, mine kind and trigger. Used by the detonation command
+// and the sheet's field list alike.
+export function matchesRemoteDeployment(entry,{key,layer,kind,trigger}) {
+  return Boolean(entry)&&entry.key===key&&entry.layer===layer&&entry.kind===kind&&entry.trigger===trigger;
+}

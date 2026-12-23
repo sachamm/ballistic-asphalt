@@ -16,6 +16,7 @@ export const BLOCKED_STATUS_GRENADES = Object.freeze([
 export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   standardFire: "Direct-fire weapon attack resolution",
   dropHazard: "Dropped road-hazard or cloud deployment",
+  detonateMines: "Remote detonation of the vehicle's own remote or dual mine field",
   projectSpikes: "Aimed ground or pedestrian projected-spike attack",
   loadGrenadeLauncher: "Exact FIFO mixed grenade loading for supported payloads",
   fireGrenadeLauncher: "Vehicle grenade launcher firing for supported payloads",
@@ -83,7 +84,7 @@ function classifyPreset(presetId, preset) {
     if (DIRECT_WEAPON_KINDS.has(kind)) {
       readyActions = ["standardFire"];
     } else if (DROPPED_WEAPON_KINDS.has(kind)) {
-      readyActions = ["dropHazard"];
+      readyActions = ["remote", "dual"].includes(preset.system.mineTrigger) ? ["dropHazard", "detonateMines"] : ["dropHazard"];
     } else if (kind === "projectedSpikes") {
       readyActions = ["projectSpikes"];
     } else if (kind === "grenadeLauncher") {
