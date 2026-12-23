@@ -199,3 +199,34 @@ test("a new encounter keeps a corner recorded over an edge, with handling at -6"
   assert.equal(car.system.handling,-6);
   assert.equal(car.system.handlingClass,hc);
 });
+
+test("a corner that goes over in the same step another comes back is a fresh drop",()=>{
+  // Two edges: the rear-left corner returns over one as the front-right goes over the other.
+  const make=(id,c)=>edgeFromWall({id,c,dir:2,move:0,sight:0,light:0,sound:0,flag:1},100);
+  const front=make("f",[40,750,100,750]),rear=make("r",[-100,850,10,850]);
+  const flipped=traceEdgeSupport({poses:[{x:0.25,y:8.5,rotation:0},{x:0.25,y:7.4,rotation:0}],length:1,width:0.5,edges:[{...front,id:"f"},{...rear,normal:{x:0,y:1},id:"r"}],off:{"rear-left":"r"}});
+  assert.deepEqual(flipped.returned,["rear-left"]);
+  assert.deepEqual(flipped.dropped,[{corner:"front-right",edge:"f",alone:true}]);
+  assert.deepEqual(flipped.off,{"front-right":"f"});
+});
+
+test("a recorded corner and a second corner over make an end drop left to the GM, the record kept",async()=>{
+  const {car,counter}=await rig();const wall=shortLedge();
+  await command("move",car,north(counter));settle(car);await command("next");
+  edgeWall([30,700,200,700]);
+  const report=await command("move",car,north(counter));
+  assert.match(report,/went over the edge front end first \(Wall w1, 1"; Wall w2, 1"\)/);
+  assert.deepEqual(car.system.turnState.edgeCorner,{corner:"front-left",edge:wall.id,scene:"scene"});
+});
+
+test("the GM clears an edge-corner record outside an encounter, and an unsupported one without touching HC",async()=>{
+  const {car,counter}=await rig();shortLedge();
+  await command("move",car,north(counter));settle(car);
+  await command("end");
+  const restored=car.system.handlingClass+2;
+  assert.match(await execute({action:"edgeCornerClear",actorUuid:car.uuid,payload:{}},(await import("./support/gameplay-fixture.mjs")).gm),new RegExp(`HC ${restored}`));
+  car.system.turnState.edgeCorner={corner:7};
+  const hc=car.system.handlingClass;
+  assert.match(await execute({action:"edgeCornerClear",actorUuid:car.uuid,payload:{}},(await import("./support/gameplay-fixture.mjs")).gm),/unsupported edge-corner record is removed; HC is left at/);
+  assert.equal(car.system.handlingClass,hc);assert.equal(car.system.turnState.edgeCorner,null);
+});

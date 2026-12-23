@@ -16,7 +16,8 @@ export function edgeFieldsetHTML(height) {
     +`<p class="hint">Leave empty for an ordinary wall. An edge drops 0.25 to 4 inches (the fall table's rows). Give it a one-way direction whose arrow points to the drop side, and set every restriction to none.</p></div></fieldset>`;
 }
 
-// renderWallConfig: adds the fieldset (once) above the form's footer.
+// renderWallConfig: adds the fieldset (once) at the end of the form's body
+// part (Foundry's `.standard-form` div), so it sits above the footer part.
 export function addEdgeWallFields(app,element) {
   if(!globalThis.game?.user?.isGM)return;
   const root=element instanceof HTMLElement?element:element?.[0];

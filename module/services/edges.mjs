@@ -72,8 +72,10 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,haza
   // The HC penalty follows the record: taken when a corner is first recorded,
   // given back when none is.
   const handlingClass=actor.system.handlingClass+(record&&!next?2:0)+(!record&&next?-2:0);
-  const update={"system.turnState.edgeCorner":next,"system.handlingClass":handlingClass,...(outcome?{"system.handling":outcome.handlingStatus}:{})};
-  const result=await confirmedWrite(()=>actor.update(update),()=>sameFacts(readEdgeCorner(actor.system.turnState?.edgeCorner),next)&&actor.system.handlingClass===handlingClass&&(!outcome||actor.system.handling===outcome.handlingStatus));
+  // Handling drops to -6; one already worse stays as it is.
+  const handling=outcome?Math.min(actor.system.handling,outcome.handlingStatus):null;
+  const update={"system.turnState.edgeCorner":next,"system.handlingClass":handlingClass,...(outcome?{"system.handling":handling}:{})};
+  const result=await confirmedWrite(()=>actor.update(update),()=>sameFacts(readEdgeCorner(actor.system.turnState?.edgeCorner),next)&&actor.system.handlingClass===handlingClass&&(!outcome||actor.system.handling===handling));
   if(!result.saved) {
     if(result.error)gmNotice(`${actor.name}: the edge-corner change was not saved (${failureText(result.error)}).`);
     return [...reports,`${actor.name}: the edge-corner change was not saved (${result.error?"the GM has the reason":"it did not read back as written"}); GM applies it`];
@@ -89,12 +91,14 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,haza
 // The GM clears a stale single-corner record (the edge was removed, the
 // counter was placed by hand): HC gets its 2 back.
 export async function clearEdgeCorner(actor) {
-  const record=readEdgeCorner(actor.system.turnState?.edgeCorner);
-  if(!record)throw new Error("No corner is recorded over an edge.");
-  const handlingClass=actor.system.handlingClass+2;
+  const value=actor.system.turnState?.edgeCorner;
+  if(value==null)throw new Error("No corner is recorded over an edge.");
+  let record=null;try{record=readEdgeCorner(value);}catch{}
+  // An unsupported record is removed without guessing at its HC penalty.
+  const handlingClass=actor.system.handlingClass+(record?2:0);
   const result=await confirmedWrite(()=>actor.update({"system.turnState.edgeCorner":null,"system.handlingClass":handlingClass}),()=>actor.system.turnState?.edgeCorner==null&&actor.system.handlingClass===handlingClass);
   if(!result.saved){if(result.error)gmNotice(`${actor.name}: the edge-corner record was not cleared (${failureText(result.error)}).`);throw new Error("The edge-corner record was not cleared (the GM has the reason); try again.");}
-  return `${actor.name}: the ${record.corner} corner is no longer recorded over an edge; HC ${handlingClass}.`;
+  return record?`${actor.name}: the ${record.corner} corner is no longer recorded over an edge; HC ${handlingClass}.`:`${actor.name}: the unsupported edge-corner record is removed; HC is left at ${handlingClass}, so the GM checks it.`;
 }
 
 // Classic p. 16 as decided: while a corner is over an edge, handling does not

@@ -2003,6 +2003,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
+  // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
+  if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
@@ -2043,7 +2045,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","edgeCornerClear","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2060,7 +2062,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Reject these existing scalar/permission failures before derived handling
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")hazardRequest(payload);
-  if(["skipMovement","jumpTakeoff","jumpLanding","fallStart","fallImpact","edgeCornerClear"].includes(action))requireGM(user);
+  if(["skipMovement","jumpTakeoff","jumpLanding","fallStart","fallImpact"].includes(action))requireGM(user);
   if(action==="fallStart")planFallStart(actor,payload,state);
   if(action==="fallImpact")planFallImpact(actor,payload,state);
   if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
@@ -2116,7 +2118,6 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return recordJumpTakeoff(actor,payload,local,state,counter,ramp);}
   if(action==="fallStart")return recordFallStart(actor,payload,state);
   if(action==="fallImpact")return resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,travelHeading:headingOfTravel(actor,local.heading)});
-  if(action==="edgeCornerClear")return clearEdgeCorner(actor);
   if(action==="jumpLanding") {
     // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;

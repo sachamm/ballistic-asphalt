@@ -102,6 +102,7 @@ export function traceEdgeSupport({poses,length,width,family="car",reversed=false
   let previous=supportPoints(poses[0],length,width,{family,reversed});
   for(let index=1;index<poses.length;index++) {
     const points=supportPoints(poses[index],length,width,{family,reversed});
+    const step=[];
     for(const corner of Object.keys(points)) {
       if(now[corner]!=null) {
         const edge=edges.find(entry=>entry.id===now[corner]);
@@ -109,8 +110,10 @@ export function traceEdgeSupport({poses,length,width,family="car",reversed=false
         continue;
       }
       const edge=edges.find(entry=>edgeCrossing(entry,previous[corner],points[corner])===1);
-      if(edge){now[corner]=edge.id;dropped.push({corner,edge:edge.id,alone:Object.keys(now).length===1});}
+      if(edge){now[corner]=edge.id;step.push({corner,edge:edge.id});}
     }
+    // Whether a corner went over alone is judged once the whole step is done.
+    for(const entry of step)dropped.push({...entry,alone:Object.keys(now).length===1});
     const outcome=classifyEdgeDrop({family,reversed,off:Object.keys(now)});
     if(!["none","singleCorner"].includes(outcome.kind))return {off:now,dropped,returned,drop:{...outcome,index,edges:[...new Set(Object.values(now))]}};
     previous=points;
