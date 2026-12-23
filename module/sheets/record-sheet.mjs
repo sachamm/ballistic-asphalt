@@ -25,6 +25,7 @@ const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Sta
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {grenadeRowHelp} from "./grenade-availability.mjs";
+import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
@@ -181,7 +182,8 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
     // Only controls the row shows are explained: a grenade's when it is ready,
     // the launcher's Fire when it is ready and loaded. Otherwise the row says
     // Unavailable and the item's own state explains it.
-    return {...row,...grenadeRowHelp({sheetId:id,person:document,item,state,actors,shown:{grenade:Boolean(row.grenade&&row.ready),launcher:Boolean(row.launcher&&row.ready&&row.launcherFireable)}})};
+    return {...row,...grenadeRowHelp({sheetId:id,person:document,item,state,actors,shown:{grenade:Boolean(row.grenade&&row.ready),launcher:Boolean(row.launcher&&row.ready&&row.launcherFireable)}}),
+      ...gearRowHelp({sheetId:id,person:document,item,state,actors,destinations:row.packable?[["","Carried and ready"],...row.packs.map(pack=>[pack.value,pack.label])]:[]})};
   });
 }
 

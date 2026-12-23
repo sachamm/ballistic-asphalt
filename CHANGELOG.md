@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- During an encounter, a character's vest, backpack, face-equipment and Move
+  equipment controls explain why the command would be refused, and link that
+  sentence to the control for screen readers.
 - During an encounter, a character's on-foot controls (Set pace, steps,
   Finish movement here, Drop prone and Stand up) explain why the command
   would be refused, and link that sentence to the control for screen readers.

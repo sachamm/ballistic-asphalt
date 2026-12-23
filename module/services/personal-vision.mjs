@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {wornVision,builtinMask,visionConflict} from "../rules/personal-vision.mjs";
+import {wornVision,builtinMask} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
+import {visionItemRefusal,visionPositionRefusal} from "../rules/gear-readiness.mjs";
 export async function markPersonalPaint(actor) {
   const items=[...wornVision(actor),...(builtinMask(actor)?[actor.items.get(actor.system.wornArmor)].filter(Boolean):[])].filter(item=>!item.system.painted);
   for(const item of items)await item.update({"system.painted":true});
@@ -19,10 +20,8 @@ export async function personalVisionAction(actor,action,payload,state,user,deps)
     if(!user.isGM||state.active||!String(payload.note??"").trim())throw new Error("The GM records cleaning between encounters with a reason.");
     await item.update({"system.painted":false});await actor.update({"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"faceEquipmentCleaned",name:item.name,note:payload.note}]});return `${actor.name}: ${item.name} cleaning recorded: ${payload.note}.`;
   }
-  const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true),worn=payload.mode==="worn";
-  if(!["carried","worn"].includes(payload.mode)||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available individual face-equipment item and worn/carried position.");
-  if(worn&&visionConflict(actor,item))throw new Error("Remove overlapping mask or goggles before wearing this equipment.");
-  if(item.system.wearMode===payload.mode)throw new Error("This equipment is already in that position.");
+  const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true);
+  const refusal=visionPositionRefusal(actor,item,payload.mode);if(refusal)throw new Error(refusal);
   await item.update({"system.wearMode":payload.mode});
   if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
   return `${actor.name}: ${item.name} now ${payload.mode}; paint state retained${state.active?"; firing action used":""}.`;
