@@ -6,7 +6,6 @@ import {FACINGS,originalConstruction} from "../rules/construction.mjs";
 import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {assertMechanicAble,itemInputs,mechanicInputs,plainCopy} from "./job-inputs.mjs";
-import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -61,18 +60,32 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part]);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
-  maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
+  assertMechanicAble(person,difficulty,tools);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
-  part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;
-  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
+  // The part carries its payment's ledger id, and the purchase record names the entry: one receipt backs one entry.
+  const txId=nextTransactionId();part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;part.txId=txId;
+  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
-  // The payment's ledger entry is written in the same update as the stock.
-  await applyFundsTransaction(actor,{delta:-quote.total,kind:"purchase",label:part.name,insufficient},{"system.service":service,...extraUpdate});
-  const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
-  return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
+  const warning=await confirmedUpdate(actor,{"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate},{
+    unsaved:`The purchase of ${part.name} was not saved, so nothing was charged.`,
+    partial:`The purchase of ${part.name} was only partly saved.`,
+    check:"service funds, purchased parts inventory and service log"
+  },{txId,delta:-quote.total,kind:"purchase",label:part.name,insufficient});
+  const head=`Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
+  // Paid: an installation problem is reported with the receipt, not thrown.
+  try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
+  catch(error) {
+    // Read back: the entry, and an item made from it (by its saved token or its installedFrom mark).
+    const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
+    // A stop for the GM is reported as that, never as installed or to retry.
+    if(error.reconcile)return `${head} The installation stopped for the GM: ${error.message}`;
+    const installed=Boolean(entry?.installation&&actor.items.get(entry.installation.token))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
+    if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry keeps the saved attempt: install it again to finish recording it, without another roll or a second item.":"Refresh the vehicle before play."}`;
+    return `${head} Installation was not completed: ${reason}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
+  }
 }
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
