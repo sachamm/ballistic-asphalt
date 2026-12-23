@@ -76,10 +76,11 @@ import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,encounterSceneId,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
-import {throwGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {throwGrenade,throwOutGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
+import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
@@ -1245,7 +1246,27 @@ async function hazardOnce(actor,progress,due,run,hazard=false) {
   return "";
 }
 
+// A grenade gone off inside the vehicle (Sacha, 2026-12-23): every interior
+// component takes the full roll in one step; armor is not involved, and the
+// occupants take their own queued personal hits.
+async function damageInterior(actor,hit,progress) {
+  const amount=finite(hit.amount,"Damage",{min:1,max:6,integer:true});
+  if(stepDone(actor,progress,"interior")!==undefined) {
+    const kept=stepResult(progress,"interior");
+    if(!plain(kept)||!Array.isArray(kept.items))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    return `${actor.name}: the interior blast damage was already recorded (${kept.items.length} component${kept.items.length===1?"":"s"}).`;
+  }
+  const plan=interiorComponentDamage(interiorComponents(actor.items.contents),amount);
+  const paths=entry=>({"system.durability.value":entry.to.durability,...(entry.to.rockets!==undefined?{"system.rockets":entry.to.rockets}:{})});
+  // Its inputs are the components it reaches and their DP and rockets, read again before the write.
+  const reached=target=>interiorComponents(target.items.contents).map(item=>[item.id,item.system.durability.value,item.system.rockets??0]);
+  await stepUpdate(actor,progress,"interior",plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{},`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
+  await refreshHandlingEquipment(actor);
+  const parts=plan.map(entry=>`${entry.name} DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
+  return `${actor.name}: ${amount} interior blast damage to every interior component${parts.length?`; ${parts.join("; ")}`:"; no interior component with DP left"}.`;
+}
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
+  if (hit.interior === true) return damageInterior(actor, hit, progress);
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
   if (hit.searchlight) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
@@ -1687,7 +1708,7 @@ const stopNote=async(key,name,error)=>{
   }).catch(noteError=>{error.message+=` (Its stop note could not be saved: ${noteError.message}.)`;});
 };
 // The steps a queued hit on this target can take, each tokened when the record is made (an unforeseen step gets one before it writes).
-const hitSteps=target=>["damage","aero","hazard","light","tire","tireCrash","sidecar","trikeWheel","cycle",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
+const hitSteps=target=>["damage","interior","aero","hazard","light","tire","tireCrash","sidecar","trikeWheel","cycle",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
 // Phase ends run one at a time on the GM's client (Foundry's FIFO semaphore), so two advances never resolve one queue head; the later finds the phase changed.
 let phaseEndLock;
 // Each checks the active GM again when its turn comes (a handoff meanwhile).
@@ -1920,6 +1941,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
+  if(action==="throwOutGrenade")return throwOutGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter});
   if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
   if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,saveEncounter,readEncounter:encounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
@@ -2912,7 +2934,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
-  const struck=hit.personalBurst?"burst":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
+  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);

@@ -1032,6 +1032,11 @@ says Unavailable.
   shows no Fire button, so it is not explained.
   A launcher record or carried load that can't be read is left to the
   service, which reports it when the command is sent.
+- Throw grenade out (issue #17): a seated character's sheet lists each live
+  grenade lying inside the vehicle they occupy, with a **Throw grenade out**
+  button aimed by the grenade target fields. Its sentence is the weapon-use
+  refusal, then the seated throwing checks above. A character not seated in
+  that vehicle sees no row.
 
 `module/rules/grenade-readiness.mjs` holds these checks in the services'
 order. The throw, timer and launcher services and `personalEquipmentContext`

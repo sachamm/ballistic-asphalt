@@ -9,7 +9,7 @@
 import {weaponUseRefusal} from "../rules/weapon-use.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
-import {equipmentContextRefusal,grenadeItemRefusal,vehicleThrowRefusal,vehicleTimerRefusal,launcherFiringRefusal,LAUNCHER_ON_FOOT} from "../rules/grenade-readiness.mjs";
+import {equipmentContextRefusal,grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal,launcherFiringRefusal,LAUNCHER_ON_FOOT} from "../rules/grenade-readiness.mjs";
 
 const NO_CONTROLS="This character cannot operate weapon controls.";
 const LAUNCHER_FIRED="This launcher has already fired this turn.";
@@ -48,4 +48,15 @@ export function grenadeRowHelp({sheetId,person,item,state,actors=[],shown={grena
   }
   if(item.system?.kind==="personalGrenadeLauncher"&&shown.launcher)help.launcherFireUnavailable=quietly(()=>launcherRefusal(person,item,state));
   return help;
+}
+
+// Live grenades lying inside the vehicle this character occupies (a natural 2
+// or 3 on a throw from it), each with Throw grenade out's explanation: the
+// dispatcher's weapon check, then the vehicle throw checks the service makes.
+export function insideGrenadeRows({sheetId,person,state,actors=[]}) {
+  if(!state?.active||person?.type!=="driver"||representedOnFoot(person.system,Boolean(state.participants?.includes(person.uuid))))return [];
+  const carrier=quietly(()=>occupiedVehicleRefusal(person,state,actors,"throwing a grenade out of it").carrier);
+  if(!carrier?.uuid)return [];
+  return (state.grenades??[]).filter(grenade=>grenade.insideVehicle&&grenade.insideVehicle===carrier.uuid).map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade inside ${carrier.name}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`,
+    helpId:`${sheetId}-grenade-out-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable:quietly(()=>weaponUseRefusal(person.system)??vehicleThrowRefusal(person,state,actors))}));
 }

@@ -46,14 +46,16 @@ test("the throwing vehicle's own counter does not deflect its grenade, and an ex
   assert.doesNotMatch(saved.grenadeHistory[0].landingReport,/solid-object/);assert.equal(scene.drawings.length,1);
 });
 
-for(const pair of [[1,1],[1,2]])test(`a natural ${pair[0]+pair[1]} from a vehicle drops the grenade inside it and leaves interior effects to the GM`,async()=>{
+for(const pair of [[1,1],[1,2]])test(`a natural ${pair[0]+pair[1]} from a vehicle drops the grenade inside it, where an impact fuse sets it off at once`,async()=>{
   const {p,a,item}=await seatedGrenadier("blastGrenade",{impactFuse:true});await command("start");landingDice(...pair);
   const before=structuredClone(a.system.armor);
   await command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left",modifier:10});await phases(5);
   const record=saved.grenadeHistory[0];
   assert.equal(record.insideVehicle,a.uuid);assert.deepEqual(record.position,{x:4.25,y:4.5});assert.match(record.landingReport,/dropped inside the throwing vehicle/);
-  assert.equal(record.blastRoll,undefined);assert.equal(scene.drawings.length,0);
-  assert.equal(saved.pending.filter(hit=>hit.cause==="grenade blast").length,0);assert.deepEqual(a.system.armor,before);
+  // Inside, no outside blast: the occupant and the interior take it (tests/grenade-inside-vehicle.test.mjs).
+  assert.equal(record.blastRoll,3);assert.equal(scene.drawings.length,0);
+  assert.equal(saved.pending.filter(hit=>hit.cause==="grenade blast").length,0);
+  assert.deepEqual(saved.pending.map(hit=>[hit.actorUuid,hit.cause]),[[p.uuid,"grenade blast inside the vehicle"],[a.uuid,"grenade blast inside the vehicle"]]);assert.deepEqual(a.system.armor,before);
 });
 
 test("a natural 4 from a vehicle is an ordinary miss, not a mishap",async()=>{
