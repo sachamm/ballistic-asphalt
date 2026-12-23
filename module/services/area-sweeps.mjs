@@ -9,6 +9,7 @@ import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudDistance} from "../rules/hazards.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
+import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 
@@ -160,7 +161,7 @@ export async function areaSweep(actor, payload, state, user, {
       sustained: 0,
       target: "pedestrian",
       visibility: personalImpairment(gunner.system).penalty + lit.night + lit.blinded + vision.paint - Math.ceil(entry.obscured / 0.5),
-      other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
+      other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
     });
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
   }

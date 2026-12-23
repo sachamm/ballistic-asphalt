@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GM-adjudicated jump landing (Classic pp. 15-16). The GM positions the
-// counter at the landing point; this service applies the sourced landing
-// consequences: one 1d6 check per eligible tire, then the landing hazard.
-import {jumpLaunch,jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
+// GM-adjudicated jumps (Classic pp. 15-16). The GM records the takeoff when
+// the counter reaches the ramp's edge; the vehicle then flies straight for the
+// jump distance, and the GM resolves the landing: one 1d6 check per eligible
+// tire, then the landing hazard. Without a recorded takeoff, the GM can still
+// position the counter at the landing point and resolve the landing directly.
+// A landing is worked out whole from the facts it reads and its dice, saved
+// with them in the flight record, then applied in one update that also
+// removes the record (the record's removal marks the landing done).
+import {jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
+import {airborneRemaining,flightComplete,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
 import {finite,choice} from "../rules/validation.mjs";
+// The shared write-then-read-back helper (also used by evening-out).
+import {confirmedWrite,sameSnapshot} from "./evening-out.mjs";
+import {sameFacts} from "./component-hits.mjs";
 
 // Read-only admission, safe to run before any derived handling refresh.
 export function jumpLandingInputs(payload={}) {
@@ -12,40 +21,217 @@ export function jumpLandingInputs(payload={}) {
   return {angle,slope};
 }
 
-// The takeoff speed is the vehicle's current speed: an airborne vehicle cannot
+// Read-only takeoff admission. Movement still left in the takeoff phase
+// begins the flight.
+export function planJumpTakeoff(actor,payload,local,state) {
+  if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in flight; it cannot start another jump.");
+  if(local.special||local.crash)throw new Error("Resolve the pending special maneuver or crash before recording a takeoff.");
+  const angle=finite(payload.angle,"Takeoff ramp angle",{min:0,max:90});
+  return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0});
+}
+
+// The tires as the landing checks them, from the facts it read.
+const tireEntries=facts=>facts.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid:facts.tire==="solid",wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
+
+// With a recorded flight, the landing uses the saved takeoff angle and speed
+// and waits until the full jump distance has been moved. Without one, the
+// takeoff speed is the vehicle's current speed: an airborne vehicle cannot
 // accelerate or decelerate, so it lands at the speed it launched.
+// A flight's unique id; records saved before ids existed fall back to the takeoff phase.
+export const flightKey=record=>record?.id??(record?.takeoff?`${record.takeoff.turn}:${record.takeoff.phase}`:null);
 export function planJumpLanding(actor,payload) {
+  const airborne=readAirborne(actor.system.turnState?.airborne);
+  // A request made for a recorded flight names it, so a repeated request
+  // after that flight has landed never runs the unrecorded shortcut.
+  if(payload.flight!==undefined&&payload.flight!==null&&(!airborne||flightKey(airborne)!==payload.flight))throw new Error("This landing request is for a flight that has already landed or been replaced; refresh the sheet.");
+  if(airborne) {
+    if(!flightComplete(airborne))throw new Error(`The vehicle is still in flight: ${airborneRemaining(airborne)}" of its ${airborne.inches}" jump remain.`);
+    // A landing already rolled keeps its slope.
+    const slope=airborne.landing?.slope??choice(payload.slope??"level",LANDING_SLOPES,"landing slope");
+    const launch=requireLaunch({speed:airborne.speed,angle:airborne.angle});
+    return {angle:airborne.angle,slope,speed:airborne.speed,launch,airborne};
+  }
   const {angle,slope}=jumpLandingInputs(payload);
   const speed=Math.abs(actor.system.speed);
-  const launch=jumpLaunch({speed,angle});
-  if(!launch.launches)throw new Error(launch.angleBand==="none"
-    ?`A ${angle} degree incline cannot launch a jump; ramps must be 15 to 45 degrees.`
-    :`At ${speed} mph the vehicle does not leave the ramp; a jump needs more than 20 mph.`);
-  const solid=actor.system.design?.tire==="solid";
-  const tires=actor.system.tires.map((tire,index)=>({id:index,corner:tire.corner??null,value:tire.value,solid,wheelLost:Boolean(tire.wheelLost),missing:Boolean(tire.missing)}));
-  return {angle,slope,speed,launch,tires};
+  const launch=requireLaunch({speed,angle});
+  return {angle,slope,speed,launch,airborne:null};
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
 
-export async function resolveJumpLanding(actor,payload,state,{roll,updateTires,applyControl,heading}) {
-  const plan=planJumpLanding(actor,payload);
+// A flight-record write is judged by reading the record back. A write that
+// saved and then threw counts as saved (so a retry never repeats what it
+// recorded); a rejected or unsaved write reports the message, which says what
+// was already applied.
+export async function writeFlight(actor,update,saved,message) {
+  const result=await confirmedWrite(()=>actor.update(update),()=>saved(actor.system.turnState?.airborne));
+  if(!result.saved)throw new Error(result.error?`${message} (${result.error?.message??result.error})`:message);
+  if(result.error)console.warn("ballistic-asphalt | flight record saved with an error",result.error);
+}
+
+// One write: the flight record, confirmed. Nothing else changes at takeoff.
+// counter: the uuid of the counter taking off; its moves alone fly this flight.
+export async function recordJumpTakeoff(actor,payload,local,state,counter=null) {
+  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID(),...(counter?{counter}:{})},expected=JSON.parse(JSON.stringify(record));
+  try{await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameFacts(saved??null,expected),"The takeoff was not saved; the vehicle is not in flight. Try again.");}
+  catch(error) {
+    // A record saved other than requested is removed, or reported.
+    if(actor.system.turnState?.airborne==null)throw error;
+    try{await actor.update({"system.turnState.airborne":null});}catch{}
+    if(actor.system.turnState?.airborne==null)throw new Error("The takeoff was saved other than requested and has been removed again; the vehicle is not in flight. Try again.");
+    throw new Error("A takeoff record other than the one requested is saved and could not be removed; the GM reviews this vehicle's flight before anything moves.");
+  }
+  const landing=expected.expectedLanding;
+  return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
+}
+
+// A flight move writes the new progress, confirms it, then moves the counter.
+// Whether or not the counter update throws, the counter's saved position then
+// decides the outcome:
+// - at the intended position: the move succeeded
+// - still at the original position: the previous progress is restored and
+//   confirmed, so a retry is not granted extra movement
+// - anywhere else (an adjusted or partial position): the progress keeps the
+//   full move, so a retry is not granted extra movement either, and the
+//   command fails with the saved position for the GM to reconcile
+export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,moveToken,readToken,original,intended,progressSaved}) {
+  // The restore must bring back both the flight record and the movement spent.
+  const restorable=turnState=>({airborne:turnState?.airborne,spent:turnState?.spent,phase:turnState?.phase});
+  const prior=structuredClone(restorable(actor.system.turnState));
+  // The caller confirms the whole progress write (flight distance, movement
+  // spent and phase); by default only the flight distance.
+  // The whole intended record (launch data and id too), compared with a copy taken before the write.
+  const intendedFlight=JSON.parse(JSON.stringify(airborne));
+  const progressed=record=>sameFacts(record??null,intendedFlight)&&(!progressSaved||progressSaved(actor.system.turnState));
+  // Judged by read-back: progress saved before the write threw still counts,
+  // and the counter then moves to match it.
+  const progress=await confirmedWrite(saveProgress,()=>progressed(actor.system.turnState?.airborne));
+  if(!progress.saved) {
+    const reason=progress.error?` (${progress.error?.message??progress.error})`:"";
+    // A partial write (some fields saved, others not) is put back first.
+    if(!sameFacts(restorable(actor.system.turnState),prior)) {
+      try{await restoreProgress();}catch{}
+      if(!sameFacts(restorable(actor.system.turnState),prior))throw new Error(`The flight progress was only partly saved${reason} and could not be restored; the counter was not moved. Review this vehicle's flight before continuing.`);
+    }
+    throw new Error(`The flight progress was not saved; the counter was not moved. Try again.${reason}`);
+  }
+  if(progress.error)console.warn("ballistic-asphalt | flight progress saved with an error",progress.error);
+  let failure=null;
+  try {await moveToken();}
+  catch(error) {failure=error?.message??String(error);}
+  const at=readToken();
+  // Whole snapshots, as evening-out compares them.
+  const same=sameSnapshot;
+  if(same(at,intended))return;
+  const reason=failure??"the counter update was not saved as requested";
+  if(!same(at,original))throw Object.assign(new Error(`The counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The flight progress counts the full move; the GM should reconcile the counter's position before continuing.`),{adjusted:true});
+  try {await restoreProgress();}catch {}
+  if(!sameFacts(restorable(actor.system.turnState),prior))throw new Error(`The counter did not move (${reason}), and the flight progress could not be restored. Review this vehicle's flight before continuing.`);
+  throw new Error(`The counter did not move (${reason}); the flight progress was restored. Try the move again.`);
+}
+
+const CHANGED="The vehicle changed since this landing was rolled; nothing was applied. The GM reviews the vehicle (tires, handling, crash, speed, driver and conditions) against the saved landing before resolving it again.";
+
+// The landing's dice in rolling order: replayed from the saved landing on a
+// retry (other dice stop it), otherwise rolled and kept for saving.
+function landingDice(saved,roll) {
+  const dice=saved?structuredClone(saved):[];let next=0;
+  const recorded=async formula=>{
+    if(next<dice.length){const kept=dice[next++];if(kept.formula!==formula)throw new Error(CHANGED);return {total:kept.total,dice:[...kept.dice]};}
+    if(saved)throw new Error(CHANGED);
+    const result=await roll(formula);dice.push({formula,total:result.total,dice:[...result.dice]});next++;return result;
+  };
+  recorded.kept=()=>{if(next!==dice.length)throw new Error(CHANGED);return dice;};
+  return recorded;
+}
+
+// The whole landing from the facts and dice, without writing: each tire's
+// 1d6, the tire damage and what losing a tire causes (Classic tire rules),
+// then the landing hazard on Crash Table 2 (Classic p. 10) at the recorded
+// takeoff speed. Each step reads the handling and crash the previous one left.
+async function landingOutcome(actor,plan,facts,dice,rules) {
   const rolled=[];
-  for(const tire of plan.tires)rolled.push(eligible(tire)?{...tire,roll:(await roll("1d6")).total}:tire);
-  const landing=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
-  const lines=[`${actor.name}: jump landing from a ${plan.angle} degree ramp at ${plan.speed} mph, ${plan.launch.feet} ft (${plan.launch.inches}") of flight, ${plan.slope} landing`];
-  const checks=landing.tireChecks.map(check=>{
-    const label=actor.system.tires[check.id].label??`Tire ${check.id+1}`;
-    return check.eligible?`${label} 1d6 ${check.roll}${check.damage?", 1 damage":", no damage"}`:`${label} exempt (${check.exemptReason})`;
+  for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
+  const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
+  // The landing uses the takeoff speed; the facts keep the current one.
+  const update={},lines=[],now={...facts,speed:plan.speed};
+  const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
+  const checks=result.tireChecks.map((check,index)=>{
+    const label=facts.tires[index]?.label??`Tire ${index+1}`;
+    return check.eligible?`${label} 1d6 ${check.roll}${check.damage?", 1 damage":", no damage"}`:`${label} exempt (${check.exemptReason??"not eligible"})`;
   });
   if(checks.length)lines.push(`tire checks: ${checks.join(", ")}`);
-  if(landing.totalTireDamage) {
-    const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
-    for(const check of landing.tireChecks)if(check.damage)tires[check.id].value=Math.max(0,tires[check.id].value-check.damage);
-    lines.push(...await updateTires(actor,tires,state,heading));
+  if(result.totalTireDamage) {
+    const tires=facts.tires.map((tire,index)=>({...tire,value:Math.max(0,tire.value-result.tireChecks[index].damage)}));
+    const events=rules.tireEvents(actor,tires,facts);
+    apply({"system.tires":tires,"system.handlingClass":facts.handlingClass+events.classChange,...(events.handlingLost?{"system.handling":-6}:{})});
+    if(events.classChange||events.handlingLost)lines.push(`HC ${facts.handlingClass+events.classChange}; handling ${now.handling}`);
+    // As for any tire loss, a crash or tire hazards apply to an encounter participant.
+    if(facts.participant&&events.forcedCrash) {
+      const crash=await rules.wheelLoss(now,dice);apply(crash.update,crash.saved);
+      lines.push(`wheel-loss crash 2d6 ${crash.crashRoll.total}, modified ${crash.crash.total}; next movement ${(crash.saved??now.crash).kind}`);
+    } else if(facts.participant)for(const hazard of events.hazards){const control=await rules.control(now,hazard.difficulty,dice);apply(control.update,control.crash);lines.push(`${hazard.corner}: ${control.summary}`);}
   }
-  // Hazards use Crash Table 2 (Classic p. 10). A slope-reduced D0 landing is
-  // still checked like the existing GM hazard command, without adding difficulty.
-  lines.push(`landing hazard D${landing.difficulty}: ${await applyControl(actor,landing.difficulty,2,state,heading)}`);
+  const hazard=await rules.control({...now,speed:plan.speed},result.difficulty,dice);apply(hazard.update,hazard.crash);
+  lines.push(`landing hazard D${result.difficulty}: ${hazard.summary}`);
+  // What each written path should read afterwards (the crash as saved, not its replacement wrapper).
+  const expected={...update,...(update["system.turnState.crash"]?{"system.turnState.crash":now.crash}:{})};
+  return {update,expected,lines};
+}
+
+const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
+
+// A recorded landing: the facts it reads and every die are saved in the
+// flight record first, then the whole landing is one update that also
+// removes the record. A retry replays the saved dice and stops for the GM if
+// the facts changed; a removed record means the landing is done. A landing
+// without a recorded takeoff is the same update without the record.
+export async function resolveJumpLanding(actor,payload,state,rules) {
+  const plan=planJumpLanding(actor,payload),saved=plan.airborne?.landing??null,recorded=Boolean(plan.airborne);
+  // The flight this landing is for (none for the shortcut), checked again before each write.
+  const flightNow=()=>{const value=actor.system.turnState?.airborne;if(value==null)return null;const {landing:_,...rest}=value;return JSON.parse(JSON.stringify(rest));};
+  const flight=flightNow(),sameFlight=()=>{if(!sameFacts(flightNow(),flight))throw new Error("The flight changed during the landing (it was replaced, landed or removed); nothing was applied. Refresh the sheet.");};
+  await rules.refresh(actor);
+  const facts=rules.facts(actor);
+  if(saved&&!sameFacts(saved.facts,facts))throw new Error(CHANGED);
+  const dice=landingDice(saved?.dice,rules.roll),outcome=await landingOutcome(actor,plan,facts,dice,rules),kept=dice.kept();
+  sameFlight();
+  // Another request may have saved rolls for this flight meanwhile: they are never overwritten.
+  if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??null))throw new Error("Another request saved this flight's landing meanwhile; nothing was applied. Resolve the landing again.");
+  // Checked before the rolls are saved, too.
+  if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
+  if(recorded&&!saved) {
+    // Compared with a copy taken before the write.
+    const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));
+    try{await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameFacts(record?.landing??null,expected),"The landing rolls were not saved; no landing effect was applied. Try again.");}
+    catch(error) {
+      // Rolls saved other than rolled are removed, so a retry never replays them.
+      if(actor.system.turnState?.airborne?.landing===undefined)throw error;
+      try{await actor.update({"system.turnState.airborne":new foundry.data.operators.ForcedReplacement(JSON.parse(JSON.stringify(flight)))});}catch{}
+      if(actor.system.turnState?.airborne?.landing===undefined&&sameFacts(flightNow(),flight))throw new Error("The landing rolls were saved other than rolled and have been removed again; no landing effect was applied. Try again.");
+      throw new Error("Landing rolls other than those rolled are saved and could not be removed; no landing effect was applied. The GM reviews this vehicle's saved landing rolls before the landing is resolved, since a retry replays them.");
+    }
+  }
+  // Read again after any wait: the landing applies only to the vehicle it was worked out for.
+  if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
+  sameFlight();
+  if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??{slope:plan.slope,dice:kept,facts}))throw new Error("The saved landing changed during the landing; nothing was applied. Refresh the sheet.");
+  const expected=JSON.parse(JSON.stringify(outcome.expected)),written=()=>Object.entries(expected).every(([path,value])=>sameFacts(readPath(actor,path)??null,value??null));
+  const update={...outcome.update,...(recorded?{"system.turnState.airborne":null}:{})};
+  // Every written path's value before the write: unchanged everywhere means nothing was applied.
+  const before=Object.fromEntries(Object.keys(update).map(path=>[path,JSON.parse(JSON.stringify(readPath(actor,path)??null))])),unchanged=()=>Object.entries(before).every(([path,value])=>sameFacts(readPath(actor,path)??null,value));
+  let error=null;
+  // A no-op unrecorded landing is not written (Foundry reads it as cancelled).
+  if(recorded||!written()){try{await actor.update(update);}catch(caught){error=caught;}}
+  const reason=error?` (${error?.message??error})`:"";
+  const landed=written()&&(!recorded||actor.system.turnState?.airborne==null);
+  if(!landed) {
+    if(recorded&&actor.system.turnState?.airborne==null)throw new Error(`The flight record was removed, but the landing effects were not all saved${reason}; review the tires, handling and any crash.`);
+    if(unchanged())throw new Error(`The landing was not saved${reason}; nothing was applied. ${recorded?"Resolve the landing again; it uses the saved rolls.":"Resolve the landing again."}`);
+    throw new Error(`The landing was only partly saved${reason}; review the tires, handling and any crash.${recorded?" The flight record keeps its saved rolls; resolving again stops until the vehicle matches them.":""}`);
+  }
+  if(error)console.warn("ballistic-asphalt | landing saved with an error",error);
+  const lines=[`${actor.name}: ${saved?"resuming the ":""}jump landing from a ${plan.angle} degree ramp at ${plan.speed} mph, ${plan.launch.feet} ft (${plan.launch.inches}") of flight, ${plan.slope} landing`,...outcome.lines];
+  try{await rules.refresh(actor);}catch(caught){lines.push(`the landing is saved, but refreshing handling equipment failed (${caught?.message??caught}); refresh the vehicle before play`);}
   return lines.join("; ");
 }

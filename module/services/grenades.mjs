@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
@@ -286,7 +287,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     computer,
     maneuver:-(local.maneuver??0),
     visibility:personalImpairment(gunner.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),
-    other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)
+    // A vehicle weapon: airborne -2.
+    other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+(local.paintedUntil>=state.turn?-2:0)
   };
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
   const grenade={

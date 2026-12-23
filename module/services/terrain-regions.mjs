@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
-import {detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
+import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
@@ -56,14 +56,15 @@ function noteText(step) {
 
 // Read-only pass: this move's terrain candidates in path order and a resolver
 // that settles each one as processZones reaches it among the road-field events.
-export function planTerrainRegions(actor,token,path,state,{tokenPose}) {
+// arrival: a jump landing; Regions under it are fresh entries.
+export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=false}) {
   const none={reports:[],candidates:[],resolver:null,phase:null,stop:null};
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
   const geometry=tokenPose(token);
   const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
   if(!regions.length)return {...none,reports};
-  const contacts=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions);
+  const detected=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions),contacts=arrival?arrivalContacts(detected):detected;
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
   const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,regions};
   // Terrain stops depend only on geometry, speed and suspension, never on dice,

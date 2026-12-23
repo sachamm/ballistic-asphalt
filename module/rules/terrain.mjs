@@ -358,6 +358,18 @@ function findEarliestContact(start, end, length, width, polygon) {
   return search(0, 1, footStart, footEnd, 0);
 }
 
+// Contacts for a counter arriving from the air (a jump landing): every Region
+// under the landing footprint is a fresh entry at the landing pose, not a
+// region the counter was already inside, so its entry effects apply.
+export function arrivalContacts(contacts) {
+  return contacts.map(contact => contact.startedInside ? {
+    ...contact, startedInside: false, persistedFromStart: false, entered: true,
+    entries: Math.max(1, contact.entries ?? 0),
+    entryPoints: [{ index: 0, pose: contact.firstContactPose }, ...(contact.entryPoints ?? [])],
+    firstContactIndex: 0
+  } : contact);
+}
+
 export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.05 } = {}, regions = []) {
   if (!Array.isArray(path) || path.length === 0) throw new RangeError("Movement path requires at least one pose.");
   if (!Array.isArray(regions)) throw new RangeError("Regions must be an array.");

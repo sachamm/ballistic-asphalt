@@ -339,12 +339,16 @@ Scenes without surface Regions keep the surface the GM sets by hand. A tagged
 Region that cannot be read is named in the move result and ignored. Other
 terrain still needs adjudication.
 
-When a vehicle jumps from a ramp, the GM moves its counter to the landing
-point, then enters the ramp angle and landing slope on the vehicle sheet and
-selects **Resolve jump landing**. The current speed is the takeoff speed,
-because an airborne vehicle cannot change speed. The command checks each
-non-solid tire and then applies the landing hazard. Flight timing, falls and
-edge drops still need GM adjudication.
+When a vehicle reaches a ramp's edge, the GM enters the ramp angle on the
+vehicle sheet and selects **Record jump takeoff**. The sheet then shows the
+flight. Until the landing, the vehicle moves only straight, at most the jump
+distance, and cannot change speed or jump again. Its weapon fire takes −2.
+Once the full distance has been moved, the GM picks the landing slope and
+selects **Resolve jump landing**. It uses the recorded ramp angle and takeoff
+speed, checks each non-solid tire and then applies the landing hazard.
+Without a recorded takeoff, the GM can still move the counter to the landing
+point and resolve the landing directly from the current speed. Falls and edge
+drops still need GM adjudication.
 
 Gameplay state is stored in Actor/Item documents and a world encounter setting.
 Commands appear in chat with pending, completed or failed status. Ownership is
