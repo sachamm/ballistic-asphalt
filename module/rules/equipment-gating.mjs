@@ -16,6 +16,7 @@ export const BLOCKED_STATUS_GRENADES = Object.freeze([
 export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   standardFire: "Direct-fire weapon attack resolution",
   dropHazard: "Dropped road-hazard or cloud deployment",
+  detonateMines: "Remote detonation of the vehicle's own remote or dual mine field",
   projectSpikes: "Aimed ground or pedestrian projected-spike attack",
   loadGrenadeLauncher: "Exact FIFO mixed grenade loading for supported payloads",
   fireGrenadeLauncher: "Vehicle grenade launcher firing for supported payloads",
@@ -26,6 +27,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureLink: "Explicit ordinary or smart weapon trigger link configuration",
   configureSeat: "Restrained impact seat occupant and harness configuration",
   jettisonSidecar: "Cycle sidecar jettison release",
+  operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
   passive: "Passive construction, handling, protection, or turn-end component effect"
 });
 
@@ -64,7 +66,11 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "ramplate",
   "decoyRamplate",
   "bumperSpikes",
-  "cycleBlades"
+  "brushcutter",
+  "portableShopCase",
+  "cycleBlades",
+  "bodyBlades",
+  "fakeBlades"
 ]);
 
 function classifyPreset(presetId, preset) {
@@ -78,7 +84,7 @@ function classifyPreset(presetId, preset) {
     if (DIRECT_WEAPON_KINDS.has(kind)) {
       readyActions = ["standardFire"];
     } else if (DROPPED_WEAPON_KINDS.has(kind)) {
-      readyActions = ["dropHazard"];
+      readyActions = ["remote", "dual"].includes(preset.system.mineTrigger) ? ["dropHazard", "detonateMines"] : ["dropHazard"];
     } else if (kind === "projectedSpikes") {
       readyActions = ["projectSpikes"];
     } else if (kind === "grenadeLauncher") {
@@ -106,6 +112,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["configureLink"];
     } else if (kind === "jettisonJoining") {
       readyActions = ["jettisonSidecar"];
+    } else if (kind === "searchlight") {
+      readyActions = ["operateSearchlight"];
     }
   }
 

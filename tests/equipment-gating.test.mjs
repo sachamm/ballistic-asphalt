@@ -33,6 +33,8 @@ test("special-action readiness allows implemented equipment actions and fails cl
     ["infraredHeavyLaser", "standardFire"],
     ["flame", "standardFire"],
     ["improvedMine", "dropHazard"],
+    ["remoteMine", "detonateMines"],
+    ["dualImprovedMine", "detonateMines"],
     ["spikeProjector", "projectSpikes"],
     ["grenadeLauncher", "loadGrenadeLauncher"],
     ["grenadeLauncher", "fireGrenadeLauncher"],
@@ -140,7 +142,7 @@ test("searchReadyEquipment filters installable equipment by ready special action
   assert.equal(searchReadyEquipment().length, searchEquipment().length);
   assert.deepEqual(
     searchReadyEquipment("", "component", {action: "toggleConcealedTurret"}).map(entry => entry.value).sort(),
-    ["popup1", "popup2", "popup3"]
+    ["popup1", "popup2", "popup3", "universalPopup1", "universalPopup2", "universalPopup3"]
   );
   assert.deepEqual(
     searchReadyEquipment("", "component", {action: "jettisonSidecar"}).map(entry => entry.value),

@@ -21,9 +21,9 @@ const snapshot=({a,p})=>JSON.stringify({actor:a.toObject(),items:a.items.map(i=>
 const pending=item=>item.system[item.system.kind==="turret"?"turretOperation":"guardOperation"];
 const action=({a,payload},extra={})=>command("deployEquipmentLink",a,{...payload,...extra});
 
-test("linked guard pairs use one embedded batch and one crew action, completing at the fifth phase",async()=>{
- const f=await setup(),batches=[],personWrites=[],originalBatch=f.a.updateEmbeddedDocuments.bind(f.a),originalPerson=f.p.update.bind(f.p);
- f.a.updateEmbeddedDocuments=async(type,updates)=>{batches.push(structuredClone(updates));return originalBatch(type,updates);};f.p.update=async patch=>{personWrites.push(patch);return originalPerson(patch);};
+test("linked guard pairs use one vehicle update and one crew action, completing at the fifth phase",async()=>{
+ const f=await setup(),batches=[],personWrites=[],originalUpdate=f.a.update.bind(f.a),originalPerson=f.p.update.bind(f.p);
+ f.a.update=async(patch,...rest)=>{if(patch.items)batches.push(patch.items);return originalUpdate(patch,...rest);};f.p.update=async patch=>{personWrites.push(patch);return originalPerson(patch);};
  const report=await action(f);assert.match(report,/five phases|5 phases/);assert.equal(batches.length,1);assert.equal(batches[0].length,2);assert.equal(personWrites.length,1);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
  assert(f.mechanisms.every(i=>pending(i).at===5&&pending(i).raised===false));assert(f.guards.every(i=>i.system.guardRaised));
  await phases(4);assert(f.guards.every(i=>i.system.guardRaised));await command("next");assert(f.guards.every(i=>!i.system.guardRaised));assert(f.mechanisms.every(i=>Object.keys(pending(i)).length===0));assert.equal(f.a.system.handlingClass,3);
@@ -99,13 +99,22 @@ test("caller mutation during refresh cannot reverse a valid admitted direction",
  f.a.update=async patch=>{await original(patch);if("system.equipmentHandling" in patch){request.payload.raised=true;request.payload.itemId="changed";request.payload.person="changed";request.payload.phase="changed";}return f.a;};
  await execute(request,gm);assert(f.mechanisms.every(i=>pending(i).raised===false));assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
-for(const mode of ["batch throws","partial batch throws","batch resolves unsaved","crew throws","crew resolves unsaved"])test(mode+" exposes actual intermediate state without rollback",async()=>{
- const f=await setup(),original=f.a.updateEmbeddedDocuments.bind(f.a);
- if(mode==="batch throws")f.a.updateEmbeddedDocuments=async()=>{throw Error("Injected batch failure");};
- if(mode==="partial batch throws")f.a.updateEmbeddedDocuments=async(type,updates)=>{await original(type,updates.slice(0,1));throw Error("Injected partial batch failure");};
- if(mode==="batch resolves unsaved")f.a.updateEmbeddedDocuments=async()=>[];
+test("a mechanism update that saves and then rejects counts as started",async()=>{
+ const f=await setup(),original=f.a.update.bind(f.a);
+ f.a.update=async(patch,...rest)=>{const result=await original(patch,...rest);if(patch.items)throw Error("disconnected");return result;};
+ try{assert.match(await action(f),/started together/);}finally{f.a.update=original;}
+ assert(f.mechanisms.every(i=>pending(i).encounter===saved.id));
+});
+// The mechanisms start in one vehicle update: all of them or none.
+for(const mode of ["batch throws","batch cancelled","crew throws","crew resolves unsaved"])test(mode+" starts no mechanism",async()=>{
+ const f=await setup(),original=f.a.update.bind(f.a);
+ if(mode==="batch throws")f.a.update=async(patch,...rest)=>{if(patch.items)throw Error("Injected batch failure");return original(patch,...rest);};
+ if(mode==="batch cancelled")f.a.update=async(patch,...rest)=>patch.items?undefined:original(patch,...rest);
  if(mode==="crew throws")f.p.update=async()=>{throw Error("Injected crew failure");};
  if(mode==="crew resolves unsaved")f.p.update=async()=>f.p;
- await assert.rejects(action(f));const expected=mode==="partial batch throws"?1:mode.startsWith("crew")?2:0;
- assert.equal(f.mechanisms.filter(i=>pending(i).encounter===saved.id).length,expected);assert.equal(f.p.system.lastFired,"");
+ await assert.rejects(action(f),mode.startsWith("batch")?/no mechanism was started\. This firing action is used\.$/:undefined);
+ assert.equal(f.mechanisms.filter(i=>pending(i).encounter===saved.id).length,0);
+ // The firing action is recorded first: a crew failure starts nothing, and a
+ // batch failure after it leaves the action used.
+ assert.equal(f.p.system.lastFired,mode.startsWith("crew")?"":`${saved.id}:1`);
 });

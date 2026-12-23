@@ -42,9 +42,485 @@ Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
 non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
 (`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
-Foundry scene-region adapters, gameplay command wiring in
-`module/services/gameplay.mjs`, scene/sheet controls and live Foundry v14
-verification remain deferred to subsequent slices under issue #13.
+
+### Scene Region wiring, December 20, 2026
+
+`module/rules/terrain-scene.mjs` converts saved Foundry v14 Region source data
+into rule regions. It reads one shape per Region: an unrotated, top-left-anchored,
+pixel-sized rectangle or an absolute-point polygon. The shape model was checked
+against the installed 14.371 `common/data/data.mjs`. Rotated, anchored,
+grid-based, hole, multi-shape, ellipse and other shapes are reported rather than
+approximated. `terrainEventCandidates` turns contacts into ordered terrain event
+candidates and `terrainEventResolver` settles each one as it is reached;
+`processZones` resolves them with road-field events after vehicle movement
+through `module/services/terrain-regions.mjs` (tests: `tests/terrain-regions.test.mjs`). The
+following are automated from the same Classic pp. 22–24 text:
+
+- Debris (p. 22): every tire takes `1d6 − 3` and the hit is a D1 hazard. A
+  vehicle is hit at most once per phase, recorded as
+  `turnState.terrainDebrisPhase`. Starting on debris does not hit it.
+- Obstacles (p. 23): the same tire damage and a D3 hazard for each obstacle
+  entered.
+- Water (p. 24): a D2 hazard when the vehicle hits water deeper than 1/2 ft.
+- Ditches (p. 24): the crossing hazard by width and speed.
+
+Regions are skipped when their saved elevation range (matching the 14.371
+`RegionDocument._testElevation` bounds) or scene levels exclude the token's
+saved elevation and level.
+
+**Chronological zone resolution.** `processZones` resolves every zone event of
+a move in one path-ordered loop. Events are terrain Region entries, re-entries
+included, rubble or fixed-obstacle touches, and contacts with the system's
+Drawing road fields (mines, spikes, oil, smoke, paint).
+
+- **Positions:** each event has an exact entry position, a fractional index into
+  the 0.05 in sampled path (`sampleMovementPath`). Terrain entries and
+  re-entries come from `detectTerrainRegions`' earliest-contact search
+  (`entryPoints`). Road-field contacts come from `firstContact`, which scans
+  between samples and bisects to the boundary. Neither is rounded to a sample.
+- **Ordering:** events resolve strictly by position, one at a time. Terrain
+  state changes only when the loop reaches an event: debris counts once per
+  phase from the first debris hit actually resolved, so debris beyond a stop
+  neither suppresses earlier events nor is dropped from the report.
+- **Tie rule (confirmed ruling, Sacha, 2026-12-20; recorded on #13):** at the
+  same position, terrain events resolve before road fields. Terrain events
+  then keep scene Region order, and road fields keep scene Drawing order.
+  Positions within 0.004 samples (0.0002 in) of each other count as the same
+  position. That is inside the precision of both contact searches, so a
+  Region and a road field that share an edge always tie. One helper applies
+  it everywhere: ordering events, ordering terrain on its own, and deciding
+  whether a spikes or mine proximity contact comes before a stop. A proximity
+  edge tied with a terrain stop is therefore not reached. This is a settled
+  project ruling, not an open interpretation. Change it only on new source
+  evidence.
+- **Spikes and mines:** direct contact is preferred over a proximity (1/4 in)
+  contact, but only where the vehicle actually gets that far. Terrain stops
+  depend only on geometry, speed and suspension, so the first one is known
+  before anything resolves. A field reached by proximity before it, with its
+  direct contact at or beyond it, is an adjacent contact at its proximity
+  position and resolves in path order like any other event. A loss of control
+  cannot be known in advance. When one cuts off a direct contact, fields
+  already reached by proximity resolve as adjacent contacts just after the
+  event that cost control, in path order, up to the first one that also costs
+  control; the rest are reported and not applied. Moving past a blocker never removes
+  an effect met before it.
+- **Stops:** the move stops being automated at the first event that stops or
+  could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
+  result other than a crossing, or any repeat entry into water or a ditch.
+  Re-entering water or a ditch could drown out the vehicle or drop it into the
+  ditch. Automation also stops once an event costs the vehicle control: a
+  failed or forced control check, or a forced wheel-loss crash. That crash
+  result begins at that point. Every later event, terrain or road field, is
+  reported for the GM and not applied, so mines are not set off and nothing
+  changes. A road field at exactly the stop's position comes after it under
+  the tie policy.
+- **Where effects are read:** each event's effects, including direct hazards,
+  tire damage and the tire-loss hazards that follow, underbody hazards and
+  crash headings, resolve at that event's own entry pose. `applyControl` reads
+  oil at the supplied `at` pose, never the saved final pose. A mine detonates
+  at its entry pose, which is also where its 1 in tire check is measured. The
+  vehicle's selected road conditions are actor settings, not a position, and
+  still apply. Field occupancy is recorded where automation stopped (the
+  terrain stop or the loss-of-control event), or at the end of the move.
+- **Repeat entries:** later entries into an obstacle are reported, and debris
+  stays once per phase. An earlier note about re-entering debris the vehicle
+  started on is withdrawn only when a later debris hit is actually resolved.
+  After a stop, each Region is listed once, and debris that can no longer hit
+  this phase is not listed. A road field the vehicle already
+  occupied is not an event, unless burning oil is due to burn again.
+
+Hazards use the ordinary control workflow, so road conditions still modify them
+(Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
+unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle collisions are reported
+for the GM, not applied. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
+the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
+the vehicle started on, is reported because it remains an unresolved contract.
+Pedestrian terrain effects and live Foundry v14 verification remain open under
+issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
+whose admission (`terrainTagAdmission`) is the same conversion the movement
+engine applies, so the form cannot store a tag movement would ignore.
+
+### Surface Regions, December 21, 2026
+
+Classic p. 15 lists the road conditions that modify maneuvers and hazards.
+Gravel adds D1 to both, and off-road adds D1 to maneuvers. Classic p. 23 gives
+the off-road handling-class reduction by vehicle family (cycle −2, trike −1,
+car −3; none with off-road suspension) and the off-road crash-table modifier.
+`module/rules/conditions.mjs` already implemented these for a surface the GM
+chooses. Surface Regions now choose it from the scene:
+
+- `surfaceAtPoint` (`module/rules/terrain-scene.mjs`) returns the surface
+  under a point, and `conditionsChange` (`module/rules/conditions.mjs`)
+  returns the record change. Handling class and handling status move by the
+  off-road difference, and handling status keeps its −6 floor. The GM
+  conditions action uses the same helper.
+- `settleSurfaceRegion` (`module/services/terrain-regions.mjs`) runs after a
+  vehicle move, a crash movement and a bootlegger or T-stop step. It writes
+  through `writeRoadConditions`. That function takes one snapshot of every
+  field the change derives from (conditions, handling class and status, and
+  the design fields the off-road rule reads), compares it immediately before
+  the write. Afterwards it reads the whole record back, which must equal the
+  snapshot with only the written fields changed. A rejected write counts as
+  unconfirmed, so the already-committed move still finishes. If any check
+  fails, the GM action refuses with the same explanation as the move result.
+  The surface is reported as unchanged only when the read-back record still
+  equals the snapshot. A partial write, or a field changed by someone else
+  during the write, is reported as needing review, never as unchanged. The
+  read-back decides, whatever the update call returned or threw. An unreadable
+  record, or any other unexpected settlement failure, becomes a note for the
+  GM instead of interrupting the committed move. A failed equipment-handling
+  refresh after a saved surface is also reported rather than thrown. The
+  surface is read under the saved counter, and it is left unchanged when that
+  counter is more than 0.01 in from where the move (or a roll or vault crash
+  step) should have ended.
+- Terrain Regions' saved shapes and flags are part of the movement scene read
+  set, so a Region edit during move preparation refuses the move.
+
+Interpretations, flagged for Sacha on #13:
+- **Centre point.** A vehicle is on the surface under its counter's centre. The
+  rules don't say how much of a counter must be off-road.
+- **Surface after the maneuver.** The new surface is recorded after the move's
+  maneuver control check. That maneuver uses the surface it started on, so
+  off-road handling applies from the next maneuver or hazard. Hazards met
+  during the move also use the surface recorded at its start.
+- **Kept when unsure.** The surface is not changed, and the GM is told, if
+  automation stopped earlier in the move, if surface Regions of different
+  kinds overlap under the centre, or if the vehicle left a surface Region for
+  ground no surface Region covers. Scenes without surface Regions keep the
+  GM's manual surface.
+
+Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
+`tests/movement-scene-inputs.test.mjs`.
+
+### Pedestrians in rubble, December 21, 2026 (Issue #13, slice d)
+
+Classic p. 37 lets pedestrians move through rubble at one square per second
+(one turn), moving only in phase 1. The pedestrian step command now applies
+this to rubble Regions:
+
+- A step counts as rubble movement when the pedestrian's quarter-inch square
+  overlaps a rubble Region's interior at the start, during or at the end of the
+  step. "During" is checked continuously with the terrain detector's swept
+  footprint, so a diagonal step that clips a Region's corner counts. Touching the
+  Region's edge does not count.
+- A rubble step is allowed only in phase 1, and only if the pedestrian has not
+  moved, or finished moving, yet that turn. Finishing movement records an
+  explicit marker for the turn, so a crawler that declines in phase 1 (where its
+  schedule gives it nothing) has still given up the square. It is the pedestrian's whole
+  movement for the turn, so no open-ground step follows it.
+- The square replaces the pace's phase schedule. Any pace that can move
+  (running, sprinting, or crawling while prone) may take it. Standing still,
+  resting, standing up and having fired this turn still prevent it.
+- A rubble Region whose shape cannot be read is named in the step report.
+- The rubble square is the whole turn's movement, so it is recorded as the
+  turn's full movement budget. Turn-wide limits then treat it as a full move:
+  melee, which needs no more than half the turn's movement, is refused after it.
+
+Interpretations for confirmation:
+- **Leaving rubble.** Stepping out of rubble is also moving through rubble, so
+  it takes the turn's phase-1 square.
+- **Earlier movement.** A pedestrian who has already moved this turn on open
+  ground cannot enter rubble until the next turn's phase 1.
+- **Crawling.** Crawlers normally move only in phases 2 and 4. Here they take
+  their rubble square in phase 1 like everyone else.
+
+Limits: a pedestrian standing in rubble in phases 2-5 still shows its ordinary
+unspent movement, which may make slower movers wait. "Finish movement here"
+declines it. Building collapse does not create rubble Regions; the GM draws
+them. Rubble's attack modifiers are applied separately (below).
+
+Tests: `tests/pedestrian-rubble.test.mjs`.
+
+### Pedestrians fighting in rubble, December 21, 2026 (Issue #13, slice i)
+
+Classic p. 37 says fire at a pedestrian in rubble is at -4 (also listed in the
+to-hit table as a target in a rubble area), and that a pedestrian in rubble
+fires as though the rubble were not there and counts as braced, taking the
+to-hit table's +1 for a pedestrian braced against a solid object. P. 38 gives
+-5 for a pedestrian prone in rubble, which was already applied.
+
+- **In rubble** (`pedestrianInRubble`, `module/services/terrain-regions.mjs`):
+  the pedestrian's quarter-inch square overlaps a rubble Region's interior,
+  on its level and elevation, as rubble movement reads it. The GM's existing
+  rubble cover choice also counts, with or without a Region.
+- **Target** (`pedestrianTarget`, `module/rules/pedestrians.mjs`): -4
+  standing, -5 prone. Applied to vehicle weapons, hand weapons, tripod
+  weapons, area-effect sweeps and searchlight aiming, through
+  `pedestrianPosture`; it is part of the attack's `other` modifier, like
+  the other cover penalties. Standing rubble cover used to add nothing, which
+  contradicted p. 37.
+- **Firer**: a pedestrian on foot in rubble firing a hand or tripod weapon
+  gets `braced: +1`.
+
+Interpretations, flagged for Sacha on #13:
+- **The GM's other cover wins.** A pedestrian the GM marked peeking from, or
+  completely behind, solid cover keeps that effect (-2, or untargetable) even
+  when its square is in a rubble Region; rubble applies only with open or
+  rubble cover.
+- **Melee is not fire.** The -4 is for being fired on, so a standing target
+  in rubble takes no melee penalty. Prone in rubble is -5 in melee too, now
+  also when the rubble is a Region rather than the GM's cover choice.
+- **Searchlight aiming** uses the to-hit table, so its rubble entry applies.
+- **Braced elsewhere.** Bracing against other solid objects (the to-hit
+  table's general +1) is not detected; the GM adds it as a modifier.
+- **Line of sight.** Rubble still blocks sight as the building did (p. 37);
+  that, and seeing over it from an elevated position, are left to the scene's
+  walls and the GM.
+
+Tests: `tests/pedestrian-rubble-combat.test.mjs`.
+
+### Water travel, December 21, 2026
+
+Classic p. 24 says that radical maneuvers are impossible in water: no maneuver
+whose original, unmodified difficulty is over D3 can be made. It also says
+that water slows a vehicle by 5 mph per turn for each half foot of depth (for
+off-road suspension, each half foot over 1.5 ft). Classic p. 8 calls braking
+of 20 mph or more a maneuver (D2, D3, D5 and so on), so the cap covers braking
+too.
+
+- `waterUnder`, `waterManeuverLimit`, `waterManeuverRefusal` and
+  `waterTurnDeceleration` (`module/rules/terrain-scene.mjs`) find the water
+  under a counter, word the cap and compute the per-turn loss.
+- `planVehicleMove` refuses a maneuver over D3 if any pose of its path
+  overlaps a water Region. It reads the terrain Regions in the movement scene
+  read set (added in PR #147), so the preview refuses it too. For a
+  bootlegger or T-stop, the later stages are checked before it starts, along
+  the path the continuation will take on the saved travel heading: the
+  bootlegger's second stage, or the rest of the T-stop's slide after its first
+  1 in step (the T-stop loses 20 mph per inch, p. 13). If water is added or
+  moved onto a stage's path after the maneuver began, the stage still
+  resolves (refusing it would strand the vehicle mid-maneuver) and its report
+  asks the GM to rule on it. A speed change
+  refuses braking over D3 while the vehicle's counter is in water. Outside a
+  move command, that counter is the token actor's own token or the vehicle's
+  single linked counter across all scenes. Unlinked copies are ignored. Two
+  or more linked counters, in any scenes, are refused as ambiguous when any
+  of them is in water; when none is, no water rule applies either way. Water
+  contact along a path is tested on the sampled counter poses the movement
+  preview already uses, not on a continuous sweep.
+- `settleWaterDeceleration` (`module/services/terrain-regions.mjs`) runs in
+  the end-of-turn vehicle pass, after the existing engine-out and crash
+  slowdowns. It takes one snapshot (speed, suspension and counter),
+  compares it before the write and reads the saved speed back. The snapshot
+  also covers which counter it is, its elevation and the water it is in, so a
+  change to any of them during the write is flagged for the GM.
+  A loss that brings the vehicle to rest is an ordinary stop. It records the
+  stop time, so the vehicle can reverse after a full stationary turn, and it
+  ends a pending bootlegger or T-stop, whose continuation would need movement
+  the stopped vehicle no longer has. Each field of that write is read back
+  separately, so a stop record saved without its speed, or a speed saved
+  without the whole stop record, is reported as such. A failure
+  becomes a GM note, and the turn still ends.
+- The vehicle sheet shows the first sentence of the service's refusal while the
+  counter is in water, linked to the maneuver select and the speed button.
+
+Interpretations, flagged for Sacha on #13:
+- **Original difficulty.** It is the maneuver's own chart difficulty, so it
+  includes a controlled skid's distance. The reverse +D1, road, weather, oil
+  and blinding modifiers are left out. For a bootlegger it is D7, and for a
+  T-stop it is the speed divided by 10, rounded up.
+- **In water, for maneuvers.** A maneuver counts as in water if any part of its
+  path overlaps a water Region (interior overlap, as for terrain entry). For
+  braking, the saved counter must be in the water.
+- **Per-turn loss.** The loss applies at the end of each turn to a vehicle
+  whose counter is in water then. The deepest water Region it overlaps
+  applies. No control roll is made, because the rule gives no hazard for it.
+- **Unstated depths.** For depths that aren't half-foot multiples, the GM sets
+  the loss. Depths past the vehicle's limit are noted for drowning out, which
+  stays a GM step until the next slice.
+
+Tests: `tests/water-travel.test.mjs`.
+
+### Water and off-road combat effects, December 21, 2026
+
+Classic p. 24 also covers fighting in water and rolling off-road. The pure
+functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
+(`module/rules/terrain.mjs`, December 14) are now applied, together with
+`submergedTireRefusal`, `waterPortFlooded`/`WATER_PORT_DAMAGE` and
+`offroadRollDamage`:
+
+- **Tire targets.** `tireWaterTargeting` (`module/services/terrain-regions.mjs`)
+  is checked by vehicle weapon attacks, hand-weapon attacks and tripod fire
+  when a tire is the target. Over 6 in of water gives -2 (shown as `water` in
+  the attack's modifiers); over a foot refuses the shot before anything is spent.
+- **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
+  disperses, so no field is placed, but the shot is used. Mines and spikes are
+  placed as hidden drawings, and the report says only that they were dropped
+  in water, not where they lie. Smoke and paint, which p. 24 doesn't mention, are
+  placed as usual. Every use in water rolls 1d; on 1 or 2 the weapon takes
+  1d-3 durability damage (never less than 0), in the same update as the shot.
+- **Off-road rolls** (`resolveCrash`): a rolling vehicle whose road surface is
+  off-road takes 1d-2 on each side that hits the ground, and 1d-2 to each
+  tire when the underbody lands. Tire damage from any formula is now floored
+  at 0, so a negative roll never repairs a tire.
+
+Interpretations, flagged for Sacha on #13:
+- **Which water.** A tire is in the deepest water Region its vehicle's counter
+  overlaps; all tires count as equally deep. A dropped weapon is "used in
+  water" when the dropping vehicle's counter overlaps any water Region, at any
+  depth, wherever the field itself lands.
+- **Hidden mines and spikes** are Foundry-hidden drawings (seen by the GM, not
+  by players); they trigger as usual.
+- **Off-road** means the vehicle's road-conditions surface is off-road (set by
+  hand or by a surface Region) when each roll step resolves.
+
+Tests: `tests/water-offroad-combat.test.mjs`.
+
+### Debris and obstacle production, December 21, 2026
+
+Classic pp. 22–23: a car that takes 10 or more points of damage in one phase
+leaves a debris counter next to it at the point hit, and debris from top or
+underbody damage goes behind it. Losing a wheel (not only a tire), taking 20 or
+more points in a phase or losing any metal armor leaves an obstacle instead.
+An exploding car scatters five debris counters. The pure rule
+`debrisOrObstacleGenerated` (December 14) is now applied, with
+`phaseDamageTaken` and `producedCounterCorners` (`module/rules/terrain.mjs`)
+and the service `module/services/debris-production.mjs`:
+
+- **Phase damage.** The encounter keeps each vehicle's damage points as the
+  phase began (`damageBaseline`, set when the encounter starts and at each
+  phase end). At the phase end, after pending hits and end-of-turn fire, the
+  vehicle is compared with that record.
+- **Placement.** A debris or obstacle terrain Region (a polygon) is created
+  touching the middle of the side hit, its long edge along that side. Its name
+  gives the vehicle, turn and phase. It goes on the scene of the vehicle's
+  counter, whichever scene the GM is viewing, and covers only that counter's
+  level and exactly its elevation, so a road above or below is unaffected. A
+  vehicle whose counter cannot be found is reported for the GM to place by
+  hand, and so is a Region that could not be created or read back (its kind,
+  source, placement, polygon (not a subtractive hole) and floor are all
+  checked). The phase still ends.
+- **Saved once per phase end.** Steps after the debris (the next phase's
+  grenades, for example) can damage vehicles before the phase advance is
+  saved. So straight after the debris step, the new phase-start records and
+  the reports are saved in their own GM setting (`phaseDebris`), marked with
+  the encounter, turn and phase and confirmed by read-back. A retry after a
+  failed advance repeats those reports and takes those records, so damage
+  dealt after the debris step counts toward the next phase. If that save
+  fails, the phase end stops before the grenades without giving the
+  reports (a counter placed by hand then would have no source record, and the
+  retry would place another); the GM advances again, and the retry runs the
+  debris step again as below. At the end of phase 5, the end-of-turn
+  effects (handling recovery, fire, speed losses, deceleration and the rest)
+  are marked begun in the same record before any is applied, and saved as
+  done (with their reports) before the debris step, so a retry repeats their
+  reports instead of applying them again. An attempt that stopped after
+  they began is not run again on its own: the advance stops, and the GM
+  checks the vehicles and either confirms them applied or discards and
+  re-runs them (undoing by hand any already applied). The debris step is
+  marked begun too; running it again is safe. Only these steps are
+  checkpointed: general resumable phase ends remain #149/#164's scope. While
+  a step is marked begun or saved and waits on the advance, or the record is
+  damaged, every actor command is refused ("Finish advancing
+  the phase first"), so play in the old phase cannot change what was
+  recorded; the GM encounter controls still work. Starting an encounter
+  clears the record. When several Regions record the same counter, the
+  report says so and asks the GM to keep one. Limit: a record reset to empty by hand is
+  taken as no record, so the next advance works the debris out again and
+  may count damage dealt after the debris step toward this phase; wiping the
+  GM-only setting is a deliberate GM action. The record's digest covers its phase mark,
+  records, reports and placements, and is checked before the mark is trusted.
+  A record that fails its check, or one that cannot be read, stops the
+  advance before any phase-end effect (and again at the debris step), with a
+  note: working the
+  debris out again could count later damage toward this phase. The GM checks
+  the table and discards it (GM-only command `discardPhaseDebris`, a sheet
+  button shown only then), and the next advance works the debris out again.
+  A repeated report checks that each Region it says is in place (by the id
+  it was found under) is still there as placed; one that is not gets a note to check it. Limit: the
+  other steps before the debris (and the end-of-turn effects when the GM
+  discards and re-runs them) are not resumable, so a
+  retry runs them again, and damage they deal on the retry counts toward the
+  next phase (resumable phase ends are #149/#164's scope). A damaged record
+  also refuses actor commands until it is discarded. The records
+  hold the same values as the vehicles' own data, which every client
+  already receives. (The encounter itself can't take a separate save
+  before the advance, because the store refuses a phase change made over a
+  save it did not read.)
+- **Retries of the debris step.** Each Region records the encounter, turn, phase and vehicle it
+  came from, and its id is derived from that source, so a phase end that is
+  retried after a failed save finds it (by id only when its record was lost:
+  a Region recording another source is never taken for it; Foundry also
+  refuses a second Region with the same id) instead of creating it again. The Region found is checked like a fresh read-back (record,
+  polygon, elevation including its inclusive top, and level); one that does
+  not match is reported for the GM to fix. Each phase end goes through every
+  scene's Regions once (the scene recorded for each counter at the phase
+  start and the counters' current scenes included), but reads in full only
+  candidates: a Region with one of this phase end's derived ids, or whose
+  flags name one of its sources (flags that cannot be read make the check
+  inconclusive). It indexes them by source. The scan runs at every phase
+  end, even when no vehicle reached 10 damage, because a retry whose damage
+  was lowered or restored must still find the Region an earlier attempt
+  placed. If the retry calls for another kind or
+  side (more damage since), the report asks the GM to change it. A retry whose
+  damage no longer produces anything (lowered or restored after the failed
+  save) reports the Region to remove. When a Region may exist but could not be
+  confirmed, the report asks the GM to check before placing one by hand; an
+  unreadable Region gives one note that the check was inconclusive, and no
+  counter is placed while it might duplicate one. Tires are assumed to have
+  distinct corners, as the vehicle's wheel positions give them. Tires are matched by position, or by a corner only one tire has, so
+  a reordered tire list neither adds nor hides damage. Limit: a produced
+  obstacle picked up before its phase end is retried loses its source record,
+  so the retry places another; the GM removes it.
+- **Explosions.** The phase-end report tells the GM to drop the five debris
+  counters (the one-foot drop is done at the table, not simulated), once per
+  vehicle per encounter. When a vehicle's first explosion is rolled, a
+  pending note (`explosionPending`) is saved before its effects. The vehicle
+  update that destroys it also marks the vehicle with this encounter, turn
+  and phase (`turnState.explosion`). Once that update is confirmed, one save
+  turns the note into the five-counter reminder (`explosionReminders`) and
+  records the vehicle in `exploded`, so the reminder and the record cannot
+  diverge, and a wreck that rolls another explosion adds no more. A retry
+  that finds a pending note and the vehicle's mark for this phase end
+  completes that save, even if it rolls no explosion; a vehicle marked in
+  this encounter never gives a second instruction. Every attempt at that phase
+  end repeats both kinds of note, and they are cleared in the save that
+  advances the phase. If the effects were interrupted and the retry rolls no
+  explosion, the report says a possible incomplete explosion needs checking
+  instead of asking for counters. A retry after the end-of-turn effects were
+  saved does not roll fire again; one after they began but were not saved
+  waits for the GM (see Saved once per phase end). Discarding and re-running
+  them also removes this phase end's explosion records and vehicle marks, so
+  the re-run decides afresh; explosions of earlier phases stay recorded.
+  After a discard, play stays refused until the phase is advanced. The discard
+  saves its list of vehicles first, so an interrupted discard is finished
+  from that list; the list holds every vehicle with explosion provenance from
+  this phase end (a pending note, a five-counter reminder or its mark), and a mark that cannot be cleared
+  leaves the discard to be finished. A pedestrian whose record of this encounter a failed advance already moved
+  on to the next phase counts as having finished this phase's
+  movement and cannot move again in it. With a damaged or discarded record,
+  movement and casualty selection (what the advance needs first) stay
+  possible; other play waits for the advance.
+
+Interpretations, flagged for Sacha on #13:
+- **What counts as damage.** Plastic and metal armor (sidecar armor and
+  wheelguard armor included; a wheelguard's metal counts as lost metal armor,
+  and its loss is placed at its wheel's side), every other item's DP except
+  personal gear stowed in the vehicle (any item marked personal, tripod gear included), and tire DP. A wheelguard's own DP is a
+  marker that stays 1 while its armor lasts, so it is not counted. Only
+  losses count, value by value: a part added or a value raised in the phase
+  does not offset damage elsewhere. Occupant injuries are not vehicle damage.
+- **Known limit.** The phase end compares values with the phase start, not
+  each write, value by value: no gain offsets a loss elsewhere. A single
+  value that is raised and then damaged in the same phase counts only its
+  net loss. No command raises a vehicle value during an encounter (magazine
+  hardware, repairs and parts are fitted between encounters), so only a GM
+  edit can do this; Classic has no repairs within a phase.
+- **The point hit** is the side whose armor (a sidecar's sides count as the
+  vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
+  at the front or back for a centre wheel). Component damage has no side. A
+  wheel lost with no armor or tire loss on any side (its tire was already at
+  0 DP) puts the counter at that wheel's side. Otherwise, with
+  no armor or tire loss, or a tie, the counter goes behind the vehicle and the
+  report says the point is unclear so the GM can move it.
+- **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules
+  pick a random counter whose drawing may fill one or two squares; one size is
+  used. The obstacle counter's size is not given, so the same size is used.
+- **Explosion damage** also counts as phase damage, so an exploding car gets
+  its own counter at the point hit as well as the five scattered ones.
+
+Tests: `tests/debris-production.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 
@@ -76,9 +552,268 @@ conventions rather than printed publisher formulas:
   reporting.
 
 No new source-approved collision damage, speed-table, or involuntary-spin
-formula is introduced. Wiring these helpers into `module/services/gameplay.mjs`,
-fixed-object/barrier and chained-collision geometry, sheet/canvas previews, and
-live Foundry v14 verification remain open under Issue #22.
+formula is introduced.
+
+### Collision command geometry and continuing contact, December 20, 2026
+
+`module/rules/collision-contact.mjs` connects the GM collision command in
+`module/services/gameplay.mjs` to these helpers. Checked against Classic 2014
+(PDF SHA-256 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`):
+
+- p. 18: every collision is one of the four types, and the type is decided with
+  common sense when "front" or "side" is unclear. The command accepts "auto" for
+  the type and for each facing. It then uses the classification from the saved
+  token poses and signed speeds above. That classification is an implementation
+  convention; it is not a reproduction of the Figure 9 arcs.
+- p. 20: when a collision sits on the border between two types, the defender
+  decides. An explicit GM selection therefore always wins over geometry, and
+  the report lists any field where the GM selection and the geometry differ,
+  including the sideswipe direction.
+- pp. 20–21: in Rear-End and T-Bone collisions, V1 is the ramming vehicle, and
+  `collisionResult` treats the commanding vehicle as V1. For either type,
+  whether geometry or the GM chose it, the command rejects the request before
+  rolling when the geometry identifies the target as the rammer. It asks for the
+  collision to be resolved from the rammer's record. It does not swap roles silently.
+  On a border case the GM can instead confirm that the commanding vehicle rammed.
+  The report always lists that confirmation as an override of the geometric rammer.
+- p. 21: Figures 9d and 9e separate same-direction from opposite-direction
+  sideswipes. When the GM leaves the direction unset, it comes from the travel
+  headings (more than 90 degrees apart counts as opposite). The sheet now offers
+  this choice. Before, it never sent one, so every sheet sideswipe counted as
+  same-direction.
+- A vehicle that loses control after a collision crashes along its direction of
+  travel: backwards, opposite its facing, when it was reversing.
+- p. 20: later phases in which the same vehicles remain in contact are not new
+  collisions. A resolved collision records the vehicle pair and its tokens in
+  the encounter state. A repeat collision command for that pair is rejected
+  before dice or writes while the record stands. Each phase end drops records whose counters no longer touch, or whose tokens
+  are missing, fail to resolve, no longer represent the recorded vehicles, or are
+  on different scenes. The references are resolved before any phase-end effect
+  is applied. At most 64 pairs are recorded. A full list rejects a new pair
+  before any dice instead of evicting a contact that may still be active.
+  The record is saved after damage is prepared and before the first effect is
+  applied, marked as applying. It is marked as applied only after every effect
+  has been saved. If the first save fails, nothing is applied. If a later effect
+  fails, the report says the collision is interrupted and may be partly applied,
+  with the signed final speeds, and a repeated command is refused so nothing
+  applies twice. The GM adjudicates the remaining effects. Duplicate pairs and
+  overlong saved lists stop mutation for GM review.
+- Limit: the command does not tell a genuine second impact between vehicles
+  that are still touching apart from continued contact. Classic p. 20 treats a
+  vehicle hitting "something else" as a new collision, but a same-pair second
+  impact during contact, or a separation and fresh contact within one phase,
+  needs its own design. That is deferred to a later, separately designed slice.
+  Until then the GM adjudicates it with the damage tools.
+
+Not implemented, and still open under Issue #22:
+
+- Conforming movement (pp. 19–20). The conforming vehicle pivots on a corner that
+  its driver selects from Figure 10 until regular movement ends the contact. The
+  extracted text gives no corner choices because Figure 10 is an image, so the
+  pivot is not automated. The `conformCollisionPoses` deflection helpers stay
+  unwired and the GM positions counters.
+- Collisions that involve more than two vehicles at once. Classic pp. 18–21
+  define only two-party collisions, and p. 20 treats hitting something else
+  during contact as a new pairwise collision. No source procedure was found for
+  simultaneous multi-vehicle impacts, so this needs a design decision.
+- Live Foundry v14 verification, including the canvas preview's rendering. The
+  sheet and canvas previews are described below.
+
+
+### Sheet collision preview (issue #22)
+
+The vehicle collision control previews the collision with the targeted counter
+before any dice. It adds no rule and no interpretation. `planVehicleCollision`
+(`module/services/gameplay.mjs`) holds the command's admission and plan, and both
+the command and the preview call it. The preview therefore gives the command's own
+refusal, or the plan from `collisionResult` with no roll: the type and facings
+(pp. 18-21), the impact speed and ram dice (p. 21), each vehicle's damage factors
+(the other vehicle's DM, a ramplate doubling or halving (p. 57) and a bumper-spike
+die at the contact facing (p. 57)), the speeds after and the control hazards. The
+damage itself depends on the roll and is shown as a formula.
+
+The canvas preview draws that same plan for the GM's client only: a PIXI graphic on
+the controls layer (`module/sheets/collision-overlay.mjs`), drawn from the pure
+`collisionOverlay` geometry (each facing's counter edge, the `obbContact` contact
+point and an outcome label, in scene pixels). This vehicle's face is a wide stroke under
+the other's narrow one, each inset by half its width, so both stay visible at any
+contact or overlap. It writes no document. It is shown only
+while the GM adjudication panel is open on the source counter's scene. It is redrawn or
+removed with each preview refresh, and removed when the sheet closes.
+
+## Fixed-object collisions, December 20, 2026 (Issue #22)
+
+`module/rules/fixed-obstacle-collision.mjs`, the GM `obstacleCollision` command
+in `module/services/gameplay.mjs` and `tests/fixed-obstacle-collision.test.mjs`
+implement Classic 2014 printed p. 22 (Fixed Objects). It uses the Head-On and
+Sideswipe procedures on pp. 20–21 that p. 22 refers to. The obstacle is a scene
+Region tagged `fixedObstacle` with a DP value, as added for Issue #13.
+
+Sourced outcomes:
+- The vehicle's ram damage (the p. 19 speed-table roll plus any bumper-spike
+  die per p. 57, times its own DM, as for vehicle collisions) is dealt to the
+  object. The object deals exactly
+  the damage it takes back to the vehicle, never more than its remaining DP.
+  Damage equal to the DP destroys it. Both p. 22 worked examples are tests.
+- The GM classifies the collision as Head-On or Sideswipe. An unbroken obstacle
+  stops a Head-On. A destroyed one leaves the vehicle at its Temporary Speed
+  (p. 21 TST). A Sideswipe never changes speed (p. 21, step 7), and the vehicle
+  slides along an unbroken obstacle.
+- Hazards: one step per 10 mph of speed change for a Head-On and per 10 mph of
+  Swipe-Speed for a Sideswipe, at least D1 (pp. 20–21). The control roll is made
+  at the original speed through the same path as vehicle collisions.
+- Later phases still in contact are not new collisions (p. 20, which names
+  sliding along a building as an example). The contact is recorded with the
+  vehicle collision contacts and cleared at a phase end once the counter is
+  clear of the Region, or the Region is gone or no longer a fixed obstacle.
+- Contact (implementation choice): a counter touches the obstacle when their
+  areas overlap or their outlines are within √½ pixel, converted to inches at
+  the scene scale. Foundry v14 saves token x and y as whole pixels, so a counter
+  stopped exactly at the boundary may be saved up to that far away. A margin of
+  a millionth of an inch keeps a gap of exactly √½ pixel from being lost to
+  floating-point error. The allowance is far below the ¼-inch movement step,
+  and terrain zones use the same saved poses.
+- A reversing vehicle that loses control crashes backwards along its direction
+  of travel.
+
+Interpretations for confirmation:
+- **Obstacle DM.** The TST is cross-indexed with the opposing vehicle's or
+  obstacle's DM, but p. 22 gives no DM for fixed objects. The GM enters a printed DM for
+  every Head-On, before any dice; it is used only if the obstacle is destroyed.
+- **Collision speed.** A Head-On uses the vehicle's own speed, which matches the
+  p. 22 examples. A Sideswipe uses a net speed equal to the vehicle's speed
+  (the object is stationary), divided by 4 and rounded up to 5 mph.
+- **Remaining DP.** The Region's `dp` is read as the object's current DP and is
+  lowered after each collision. A destroyed object's `fixedObstacle` tag is
+  removed.
+- **Impact facing.** A Head-On strikes with the leading face (front, or rear
+  when reversing) unless the GM names front or rear. A Sideswipe needs the GM
+  to name left or right.
+- **Not automated.** A stationary vehicle is refused, since there is no
+  collision speed. A front ramplate impact is refused, because p. 57 defines
+  ramplate damage only against another vehicle. Building and wall double breaches
+  (p. 22 note, p. 36), the optional concussion rule and the fishtail direction
+  stay with the GM, as they do for vehicle collisions.
+
+### Ditch falls, December 21, 2026 (Issue #13, slice b)
+
+Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
+20 mph falls in and hits the far wall at full speed, taking full damage for its
+speed. The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
+fixed-obstacle collision path) resolves it for a ditch Region the counter
+touches. The pure rule is `ditchFallCollision` in
+`module/rules/fixed-obstacle-collision.mjs`, and the tests are in `tests/ditch-fall.test.mjs`.
+
+- Eligibility comes from the existing ditch crossing rule. Any other outcome is
+  refused before dice with the rule's reason: a crossing, the unstated speed
+  intervals, a ditch too wide without a ramp, or a ramp jump. A stationary
+  vehicle is refused.
+- The fall is a Head-On at the vehicle's speed with its leading face (front, or
+  rear when reversing). The ram dice are those for that speed (p. 20), times
+  the vehicle's DM.
+- The vehicle stops (final speed 0) and records its stop time. The control
+  hazard is the Head-On speed change: one step per 10 mph, at least D1 (pp.
+  20–21). The contact is recorded like a fixed-obstacle contact and kept while
+  the counter touches the ditch, so a fall is not repeated in place.
+
+Interpretations for Sacha to confirm:
+- **The far wall does not break.** p. 24 gives no DP for it and says the
+  vehicle takes "full damage for its speed". Here the wall is a fixed object
+  (p. 22) with no DP limit, so the vehicle takes all the ram damage it gives and
+  the ditch Region is not changed.
+- **No bumper spikes.** Spikes add to the damage a vehicle gives, as in the
+  fixed-obstacle collision.
+  Against a wall that cannot be damaged they would only increase the vehicle's
+  own damage, which the "full damage for its speed" wording does not suggest,
+  so they are not rolled.
+- **The GM triggers the fall.** Movement still stops at the ditch and reports
+  the fall; the GM then resolves it from the record sheet. Where the counter
+  rests in the ditch, and how the vehicle gets out, stay with the GM, since
+  p. 24 does not say.
+
+Limits: the command uses the vehicle's speed when the GM resolves the fall,
+which is the speed movement reported unless the GM changed it in between. A
+contact record names the Region, not its terrain kind: if the GM retags a
+Region from fixed obstacle to ditch (or back) while a counter still touches it,
+the earlier record stands until a phase end finds the counter clear.
+
+
+## Evening-out, December 21, 2026 (Issue #12)
+
+Classic p. 14: after a maneuver that leaves the counter parallel to the grid
+lines, the owner may move it a fraction of a square in any direction so that
+it sits exactly on the grid lines. This is a D0 maneuver and changes neither
+speed nor handling. The `evenOut` encounter command and the sheet's "Even out
+onto the grid" control apply it:
+
+- The counter must face a multiple of 90 degrees, and its length and width
+  must be whole quarter-inch squares.
+- For each axis that is off the grid, the owner chooses which grid line to
+  move to. The near edge (left or top) lands on that quarter-inch line, so the
+  move on each axis is under one square. An axis already on the grid takes no
+  direction.
+- There is no control roll. Speed, handling and the phase's movement are
+  unchanged.
+
+Interpretations for confirmation:
+- **When.** Evening-out is allowed in the phase of a maneuver move (any kind
+  other than straight), once per phase, after the maneuver. It doesn't use up
+  the phase's one maneuver, since it is part of coming out of one. Only the
+  counter that made the maneuver may even out, and only while it is still
+  where the maneuver left it (not after it has moved, turned or changed scene
+  level, or been resized). Its landing snapshot (saved position, size,
+  rotation, scene level and elevation) is read as it lands, before road
+  effects, along with the token's last modification time. Every pose
+  confirmation compares that whole snapshot. Any later
+  change to the token, even a move away and back, changes that time and ends
+  eligibility. A token without a modification time cannot even out, so the
+  check fails closed, including after unrelated edits to the token. Braking and special-maneuver continuations don't qualify. It
+  is refused while a crash or special maneuver is pending.
+- **Grid.** Grid lines are every quarter inch from the canvas's upper-left
+  corner (including any blank border), the origin the movement preview reports. Saved token positions are whole
+  pixels, so a counter within half a pixel of a line counts as on it and keeps
+  its saved coordinate on that axis, and the
+  contact check below uses the whole-pixel position the token will be saved at.
+- **Contact.** Nowhere in the area it sweeps may the move bring the counter
+  into contact with anything it was not already touching: terrain Regions (including surface Regions),
+  road fields such as oil or mines, and other vehicle or pedestrian counters
+  on the same scene level. Evening-out is a tidy-up, not travel, so it
+  triggers no hazards or zone effects. Only the GM's refusal names what would
+  be touched, since a player may not be able to see it.
+  Ending exactly edge to edge with something (a road field included) is not
+  contact, as for movement and terrain elsewhere. Road fields are checked on
+  every scene level, as ordinary movement treats them; terrain Regions follow
+  the counter's level. The counter's centre also may not pass over or end on a
+  different road surface anywhere along its path (the surface Regions under
+  the centre decide it, as for movement), because evening-out settles no road
+  conditions. Walls and
+  scene bounds are checked with the same native endpoint check as ordinary
+  movement, and a move they would shorten is refused.
+- **Recording.** A maneuver move allows evening-out only when the counter is
+  saved at the maneuver's end. The record is written after the move's road
+  effects, so a failure there is reported and the move still completes.
+  The record is confirmed by reading back all of it, the whole snapshot
+  included.
+  The phase's use is the source of truth. Evening-out runs every check, then
+  spends the use with a confirmed write before the counter moves. It then
+  repeats the same checks against the scene as it now stands, with no await
+  before the counter update. If that second check refuses, nothing moved and
+  the use is refunded through a guarded write; the report then says separately
+  whether the counter can still even out, since an edit in between may have
+  ended its eligibility. If the refund cannot be saved, the use stays spent. Every write is judged by reading it back, whether or not
+  the call threw. A spend that is saved but reports an error is refunded
+  (nothing has moved); if that refund cannot be confirmed, the outcome is
+  reported as uncertain for the GM. A counter update that is saved but reports
+  an error counts as done. A landing whose token has no modification time
+  records no eligibility, and the move result says evening-out is unavailable.
+  Once the counter update has been attempted, the use
+  stays spent: a refused update leaves it spent, and an update that puts the
+  counter anywhere but the checked snapshot (position, size, rotation, level
+  or elevation) is reported to the GM for
+  review. Moving the counter back to where the maneuver left it never regains
+  the use.
+
+Tests: `tests/evening-out.test.mjs`.
 
 ## Jumping, falling, and edge drops, December 14, 2026
 
@@ -154,13 +889,151 @@ Implementation policies (not settled source contracts):
   matching the existing GM hazard command. Road-condition difficulty applies
   as it does for other hazards.
 
-Not yet wired: airborne-state persistence (blocking speed changes, maneuvers
-and new jumps, and the −2 fire modifier during flight), phase-accurate flight
-and fall timing, fall impact damage, edge-drop outcomes and scene ramp/cliff
-markers. P. 16 does not name the armor location for a plain fall
+Not yet wired: fall timing, fall impact damage, edge-drop outcomes and scene
+cliff markers (ramp markers: see below). P. 16 does not name the armor location for a plain fall
 ("collision damage assessed to the vehicle"), and it does not say whether the
 collision damage modifier applies. Fall impact therefore needs a source
 decision before it is automated.
+
+### Ramp markers, December 22, 2026
+
+A GM can tag a scene Region as `ramp` with its incline `angle` (0–90
+degrees). `rampAtPoint` in `module/rules/terrain-scene.mjs` reads it, and
+`tests/ramp-markers.test.mjs` covers it. The source is the same Classic 2014,
+pp. 15–16: the ramp angle decides the jump distance. Implementation policies
+(not settled source contracts):
+- A takeoff with no angle entered uses the ramp Region under the counter's
+  centre, on the counter's level and elevation, as surfaces are read. Ramps of
+  different angles there, or none, need an entered angle. An entered angle is
+  used as given, without comparison with a marker.
+- Any angle from 0 to 90 may be saved. The jump rules refuse a takeoff outside
+  15–45 degrees, as for an entered angle.
+- A ramp is passive: driving over it has no terrain effect, and the GM still
+  records the takeoff at the ramp's edge. Upward-slope landings, cliff markers
+  and drop-offs are not inferred from ramp Regions.
+
+### Recorded jump flight, December 20, 2026
+
+`module/rules/airborne.mjs` keeps a saved flight record in the vehicle's
+`turnState.airborne`. The GM-only `jumpTakeoff` command
+(`module/services/jumping.mjs`) creates it. Tests are in
+`tests/airborne.test.mjs` and `tests/airborne-workflow.test.mjs`. The source
+is Classic 2014, pp. 15–16. Vehicles in flight cannot accelerate, decelerate,
+maneuver or jump, and their weapon fire is allowed at −2. The printed
+sentence sits in the Falling text, and the existing `AIRBORNE_RESTRICTIONS`
+constant already applies it to jumps.
+
+- Speed changes, non-straight moves (including special maneuvers) and a second
+  takeoff are rejected while the record exists.
+- Vehicle weapon fire adds −2 to the other modifier in the aimed, automatic
+  and area-sweep paths. The penalty still applies when a record is present but
+  unreadable, so it is never silently removed.
+- When a recorded flight lands, the landing uses the takeoff angle and speed
+  from the record, not the sheet input or the current speed. The landing
+  follows the same pattern as queued hits (work out, save, then one write):
+  1. Read the facts the outcome depends on: tires, handling and handling
+     class, any pending crash, speed, driver and skill, conditions, oil under
+     the counter, working brake control, the tire options and whether the
+     vehicle is an encounter participant.
+  2. Roll every die and work out the whole landing without writing: each
+     tire check, the tire damage and its tire-loss consequences (handling
+     class, the wheel-loss crash or each tire hazard for a participant), then
+     the landing hazard at the recorded takeoff speed. Each step reads the
+     handling and crash the previous one left.
+  3. Save the slope, the dice in order and the facts in the flight record,
+     confirmed by reading it back.
+  4. Apply everything in one vehicle update that also removes the flight
+     record. The removed record marks the landing done.
+
+  The update is judged by reading the vehicle back, whether or not it threw.
+  Every value written and the removed record mean the landing is done. An
+  unchanged vehicle means nothing was applied: the record and its in-flight
+  restrictions remain, and a retry replays the saved dice. Anything else is
+  reported as partly saved for the GM to review. A retry whose facts differ
+  from the saved ones, or that asks for other dice, stops without writing.
+  The unrecorded shortcut runs only when no flight record exists. It uses
+  the same single update, without a record. A sheet request names the
+  recorded flight by its unique id (records saved before ids existed fall
+  back to the takeoff turn and phase), so a repeated request after that
+  flight has landed, or a request for an earlier flight, is refused.
+- A saved landing record is admitted only if the jump distance matches the
+  recorded speed and ramp, the slope is a landing slope, each saved die is a
+  well-formed 1d6 or 2d6 result and the facts include the tires.
+- Another vehicle's flight record is read before a counter moves past it: a
+  valid record lets the counter pass over or under it, and an unreadable one
+  refuses the move and asks the GM to review it, instead of skipping the
+  contact check.
+- Water under a vehicle still in flight at the end of the turn does not slow
+  it; the water deceleration applies only to vehicles on the surface.
+- The takeoff write is confirmed by reading it back. A cancelled or rejected
+  takeoff reports that the vehicle is not in flight.
+- A move in flight saves its progress, confirms it by read-back (flight
+  distance, movement spent and phase; progress saved before its write threw
+  counts, and a partly saved write is put back), then moves the counter and confirms
+  its whole saved snapshot: position, size, rotation, level and elevation. If the counter does not move, the previous
+  progress is restored and confirmed. If that restore also fails, the GM is
+  told to review the flight. Grounded moves keep their existing write order.
+  The counter's saved position decides the outcome, whether or not its
+  update throws:
+  - At the intended position, the move succeeded.
+  - At the original position, the previous progress and movement spent are
+    restored and confirmed.
+  - Anywhere else (an adjusted or partial position), the progress keeps the
+    full move, so a retry is not granted extra movement. Movement is recorded
+    as started for the phase, and the command then reports that position for
+    the GM to reconcile. Like every flight move, it touches no ground.
+- Landing progress is accepted only after the whole jump distance is flown.
+- Contact is symmetric. A counter in flight passes over ground counters, and
+  grounded movement, special-maneuver continuation and crash movement pass
+  under a counter in flight until it lands. Line-of-fire obstruction is
+  unchanged in both directions. The GM collision command is unchanged.
+- Only the counter that took off is in flight. The vehicle's other counters
+  stay grounded, keep blocking, and are refused flight-restricted actions
+  (moves and crashes).
+- A flight touches no ground: road fields, terrain and surface under its path
+  are skipped, phase ends included. After the landing, the ground under the
+  counter is a fresh contact, ignoring occupancy recorded before takeoff.
+  Terrain Regions there (debris, obstacle, water, ditch, rubble, fixed
+  obstacle) apply their entry effects. The source has no rule for landing in
+  terrain; this conservative reading awaits Sacha. The landing hazard reads
+  the pre-takeoff road surface; oil under the landing spot counts.
+- Crash travel in flight counts toward the jump distance, stops at its end,
+  and keeps the speed. Its writes are confirmed like a flight move.
+- No evening-out in flight. Landing rolls that read back other than rolled are
+  removed, so a retry rolls afresh.
+
+Implementation policies (not settled source contracts):
+- Flight timing. Pp. 15–16 give jump distance but no jump flight time; the
+  fall table times falls only. The flight is therefore treated as ordinary
+  movement at the takeoff speed. It starts with any movement left in the
+  takeoff phase, and moves may not carry the counter past the jump distance.
+  When less than the quarter-inch minimum move remains, one quarter-inch move
+  completes the flight. The record's expected landing turn and phase are
+  derived from the movement schedule and shown for reference. Movement
+  enforces the distance.
+- The GM records the takeoff when the counter reaches the ramp edge. A pending
+  crash or special maneuver must be resolved first.
+- The −2 applies to every vehicle weapon fired from the airborne vehicle:
+  aimed and automatic fire, area sweeps and grenade launchers. The source
+  states no exception for automatic fire. Dropped weapons have no to-hit roll
+  and are unchanged. Personal weapons, hand-thrown grenades and tripod weapons
+  are personal fire, not vehicle weapons, and are unchanged.
+- Starting an encounter resets turn state, which clears a saved flight.
+- "Cannot decelerate" also covers passive slowing. While the record exists,
+  end-of-turn coasting and crash slowing (including a skid's slowdown when the
+  skid is resolved in flight) are skipped, and a scheduled
+  deceleration waits until after the landing. The flight therefore keeps its
+  takeoff speed across a turn end. Turn-start off-road wear is also skipped
+  while the vehicle is in flight, because its tires are off the ground.
+- Flight moves pass over other counters on the path. The GM uses the
+  collision tools for a landing on another counter.
+
+Known gaps, left for GM adjudication: a collision that
+changes the speed of a vehicle in flight is not specially handled; at 0 mph
+the flight cannot be completed by movement. Jumps that end
+without ground still need the fall-impact decision above. Landing without a
+recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
+current speed.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 
@@ -642,6 +1515,20 @@ replacement remains recorded across failed installation attempts. Mixed grenade
 loads remain a separate, explicit TODO until their individual effects are ready.
 `tests/ammunition.test.mjs` and saved gameplay tests cover these relationships.
 
+The p. 57 magazine switch entry also says a weapon on automatic fires all of one
+magazine before moving to the next feed the player programmed before combat.
+During an encounter the selector therefore refuses to change the feed of a
+weapon on automatic; taking it off automatic (p. 31, a firing action) makes the
+selector available again. Programming the order stays a between-encounter
+action. The page does not say what happens when a firer selects an empty feed,
+or what a weapon without a selector does when its feed runs dry. The existing
+behaviour is kept and recorded as an interpretation: the shot comes from the
+first loaded feed in the programmed order, then in record order, and that feed
+becomes the selected one. No weapon draws more than one round from a magazine
+feed per firing (rocket pods are single-use with no extra magazines), so a burst
+split across two feeds cannot arise and is not modelled.
+`tests/ramplate-magazine.test.mjs` covers these cases.
+
 The campaign maintenance procedure uses Classic (2014), p. 41, in
 `module/rules/maintenance.mjs`: dedicated repair thresholds, tools, time,
 three-point armor work, one-point component work, one-time jury-rigging and
@@ -652,6 +1539,37 @@ not substituted for that chart. Unsupported component repairs are rejected.
 attempt time, authority, salvage transfer and avoiding repeated jury rigs.
 Recalculating a design preserves existing damage and consumables. Reference
 records and campaign histories remain distinct from free-form GM resource edits.
+
+The portable shop uses rendered Classic p. 59 with the p. 41 tool modifier, in
+`module/rules/portable-shop.mjs`. The p. 59 entry lists four separate cases of
+2 DP with $1,000, 75 lb and one space. The page leaves it unclear whether the
+price, weight and space are per case or for the whole shop. This project reads
+them per case, as the 1985 Deluxe Edition rules state outright and as
+the procedure inventory already records, so a full shop costs $4,000, weighs
+300 lb and fills four spaces. Each case is one separately recorded vehicle item
+("Field workshop case"), fitted or stowed as cargo; construction refuses grouped
+case records and more than four cases. Cases take ordinary component damage and
+keep working until their second DP is gone.
+
+The +1 "Portable workshop" service tool is no longer an unchecked GM
+declaration. It needs at least one working case on the vehicle being serviced,
+and that check runs before any roll, payment or write, including campaign
+purchases with installation. With all four cases working, the mechanic gets +1
+with no search. With one to three, a 1d100 roll at or below 25% per working
+case finds the part; otherwise the shop is no use for that attempt and the
+mechanic falls back to the tools they carry (a tool kit at +0, a compact kit
+at -1, or improvised tools at -2). The page states a percentage, so this is the
+only non-d6 roll the gameplay roller accepts. Each attempt searches again,
+reading "the particular repair attempted" as the single attempt. The search is
+rolled on the GM client and saved only in that attempt's service-log entry, in
+the same update as the attempt; a search result in the request is ignored, and
+malformed case records block the shop rather than raising its chance.
+
+Not implemented: a shop carried in a different vehicle from the one being
+repaired, cases carried by pedestrians, and campaign retrofit purchases of
+cases, which stay refused because no installation roll is verified. Interpretations
+to confirm: per-case pricing; the search is repeated for every attempt; a
+damaged (1 DP) case still counts; and a missing part leaves carried tools in use.
 
 Sacha requested all classic sourcebook data on December 2, 2026, using neutral
 AI-assisted naming and original wording. The [active TODO list](todo.md) and
@@ -768,7 +1686,17 @@ trikes use Cyclist, while reversed trikes use Driver. Untrained penalties are
 three and two handling-class points respectively, without repeatedly accumulating
 across encounter starts. The selected skill affects reflexes, crash modifiers and
 handling recovery, including wounded-crew penalties. Cycles reject powered
-reverse; pedestrian pushing remains separate.
+reverse. Classic p. 14 instead lets the rider push a cycle backward at 2.5 mph:
+the speed command accepts −2.5 mph for a cycle and refuses any other reverse
+speed. The push needs no running engine, fuel or acceleration, and the
+unpowered end-of-turn slowdown doesn't stop it; only a missing or incapacitated
+rider does. It is
+reached from a stop through the ordinary full-turn stop before reversing
+direction, which p. 14 applies to all reverse travel. Reverse maneuvers stay
+one difficulty class higher. Interpretations for confirmation: the push needs
+a rider aboard (the cycle's driver, as for any speed change), and it is a
+speed of exactly 2.5 mph rather than "up to". A pedestrian walking a cycle
+beside it has no Classic procedure and is not supported.
 
 Classic pp. 53-54 govern the shared cycle tire specifications for trikes, the
 reversed-trike three-point HC maximum, front-pair wheel placement, regular-trike
@@ -862,6 +1790,33 @@ The controlled-skid distance continuation above is an explicit interpretation
 for declared controlled skids, not a change to the p. 17 half-move limit for
 uncontrolled table skids.
 
+Crash Table 1 (p. 17) moves a skidding or spinning vehicle along the direction
+it was travelling before the maneuver or hazard that caused the crash, which may
+differ from where it points. Every crash heading is therefore its direction of
+travel: the counter's facing, or the opposite direction while it reverses. This
+covers maneuvers, controlled skids, speed-change and GM hazards, road zones,
+jump landings, tire and wheel loss, bootleggers, cycle blades, sidecar jettison
+and queued hits (gunfire, grenade blasts, melee and personal fire), as well as
+collisions. Maneuvers keep the pre-maneuver direction, and queued hits use the
+target's speed when the hit is queued. A control roll given no heading (sidecar
+jettison, area-sweep and mine-burst hits) reads the counter's current facing and
+speed; it used to default to 0 degrees. GM hazards, braking and jump landings
+also read the counter's current facing rather than the facing recorded at the
+last move, because crash movement such as a fishtail can turn the counter
+without recording a move.
+A crash that replaces one under way, or pending from an earlier phase, keeps the
+recorded heading, since the vehicle is still moving that way. Later replacements
+in the same phase keep it too (the record marks the heading as inherited). A crash recorded
+earlier in the same phase has not moved the vehicle yet, so a worse one replacing
+it (for example a maneuver's crash after a road hazard on the same move) uses its
+own heading. After a skid's slide, the rest of
+the phase's move is ordinary travel, so a reversing vehicle continues backwards.
+A road zone met while a crash moves the counter takes the crash's heading on the
+slide itself and ordinary travel on the rest of a skid's move, including in the
+crash's final phase after its record is cleared. A crash from a contact on that
+ordinary-travel part takes the ordinary heading even when a follow-up skid is
+already pending.
+
 Classic p. 32 checks mines/spikes when a vehicle crosses a counter or its adjacent
 area. Merely advancing a phase with a stationary counter is not a crossing.
 Solid road fields therefore check movement paths, while burning-oil exposure
@@ -937,16 +1892,25 @@ plastic material multipliers. A front facing carrying only metal armor uses
 metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
 uses the plastic material, as an explicit interpretation because the page does
 not address layered fronts. A decoy has no collision effect and uses no space.
-Like a real face it mounts only at the front, and front-armor depletion destroys
+Like a real face it mounts only at the front (construction and campaign
+retrofits refuse any other mount for both; p. 57 sets no per-vehicle count, so
+none is enforced), and front-armor depletion destroys
 it through the same dependency as the real plate. Cargo spares neither operate
 nor follow that dependency. The p. 57 ram-face family list (cars, trucks, boats
 and reversed trikes) is now enforced in construction for cycles as well as
-ordinary trikes, matching the campaign purchase check. The decoy's concealment
-from opponents and the close-inspection procedure are not implemented: anyone
-permitted to view the vehicle sheet sees the decoy's name. Campaign retrofits
-reject the decoy rather than quote a price. Bumper spikes are implemented below;
-the brush cutter, which also follows armor destruction on p. 57, remains
-unimplemented.
+ordinary trikes, matching the campaign purchase check. Page 58 says a fake
+plate cannot be told from a real one without a close inspection. A viewer who
+is neither the vehicle's owner nor the GM therefore sees every real or decoy
+face the vehicle carries under the neutral name "Ram face" on the vehicle
+sheet, with no link to its record, and that ram face's own record does not open
+for them; an open one closes if an ownership change (including one an unlinked
+token inherits) or losing the GM role removes their right to inspect it. The owner and GM keep the true names. This is presentation only:
+Foundry still sends the full Item data to any client that may view the Actor,
+so it does not hide the decoy from someone reading document data directly.
+Page 58 defines no close-inspection procedure, so revealing a decoy remains a
+GM ruling and has no automation. Campaign retrofits reject the decoy rather
+than quote a price. Bumper spikes and the brush cutter,
+which also follow armor destruction on p. 57, are implemented below.
 
 Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
 weighs five armor points of the vehicle's material at the body's armor rates
@@ -972,9 +1936,36 @@ impact dice so the collision is never repeated. Depleting all plastic and metal
 armor on a facing destroys the spikes there; cargo spares neither operate nor
 follow that dependency. Not implemented: the doubled damage to pedestrians,
 because vehicle-pedestrian impacts are not modelled here and the page does not
-fix how the doubling interacts with the damage modifier; brush-cutter exclusion
-until that accessory exists; campaign retrofit pricing, which is refused like
+fix how the doubling interacts with the damage modifier; campaign retrofit pricing, which is refused like
 the decoy face because no installation roll is verified for spikes.
+
+Body blades implement the rendered Classic p. 57 entry, which defines them by
+reference to the p. 53 cycle blades. A set costs and weighs three points of
+plastic armor at the body's rate (p. 49), whatever armor the vehicle carries,
+because the page says they need not match its armor. Construction admits one
+installed set on the main body of a car or trike. Cycles are refused because
+they have their own cycle blades; trikes are admitted because p. 54 lets them
+use car or cycle accessories. The adjacent-pass action used for cycle blades now
+also serves a car or trike with working body blades: the same 1d6 (hit on 1–3),
+one point per full 20 mph and D2 hazard for the striking vehicle, queued for phase
+end. Adjacency for body blades uses the existing adjacent-square test against the
+vehicle's counter (the melee rule), since the cycle's 0.75-inch centre distance
+assumes a cycle-sized counter; the cycle test is unchanged. As for cycle blades,
+adjacency is checked at the counter's position when the action is taken, not along
+the path moved during the phase. A roll destroys body
+blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
+pp. 53 and 57) are one record for both families with no effect, and survive a
+roll because neither page destroys them. Not implemented: the +2 damage to a
+pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
+not modelled; campaign retrofits, which quote the plastic-armor price but are
+refused because no installation roll is verified; a sheet control for the pass,
+which, like the cycle-blade pass, is reached only as a command.
+
+Vehicle communications was rechecked for this slice. Classic 2014 has no
+vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
+walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
+computer leaves "data communications" programs to the referee, so
+`equipment.vehicle-communications` stays open and no radio action is added.
 
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
@@ -986,6 +1977,32 @@ Weapons, plants, occupants and cargo inside the armor receive that protection;
 tires and exterior armor do not. Ordinary weapon hits and vault landing impacts
 are distinct causes and receive no cage reduction. The frame's one-point saved
 durability is an installed/disabled marker, not a new damage-point rating.
+
+The front brush blade implements the brushcutter entry on rendered Classic
+p. 57: $100, 20 lb and no space, whatever the body or armor material. It mounts
+only at the front of the main vehicle (not a sidecar), one per vehicle, and
+construction rejects it alongside bumper spikes at either end, which also
+covers the bumper-spike entry's exclusion of this accessory. As with spikes,
+"not with bumper spikes" is applied to the whole vehicle. The page gives no
+family restriction, so cars, cycles and trikes may carry it. It also does not
+state that the front must be armored, but because the blade is destroyed with
+the front armor, construction requires front armor (plastic or metal) rather
+than treat an unarmored front as already destroyed. The ramplate pairing is not
+addressed on p. 57 and is left unrestricted. Depleting all front plastic and
+metal armor destroys an installed blade; cargo spares are unaffected.
+
+The tree clearance uses p. 23, which rates small trees as D2 or D3 hazards.
+Trees are not map features, so the hazard command takes an explicit small-tree
+flag that is accepted only with D2 or D3. A working installed front blade then
+mows the tree down with no control roll and no document write. Without one,
+the flagged request is the ordinary hazard. Only forward travel uses the
+blade; a reversing vehicle takes the hazard. The flag is for frontal travel
+through a small tree; the GM adjudicates side contacts and larger trees
+(fixed barriers) as before. The blade's lack of effect on rocks and vehicles
+needs no code: it has no collision or debris effect. Not implemented: the two
+extra damage to a pedestrian struck by the front of the vehicle, because
+vehicle-pedestrian impacts are not modelled. Campaign retrofits quote the
+listed price but cannot be bought, because no installation roll is verified.
 
 Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
 cycles and future sidecars cannot install them. Between encounters each seat
@@ -999,6 +2016,341 @@ sequence to their respective internal and individual shares. Seat durability is
 an installed/disabled marker. Timed boarding/exit (five/three turns harnessed,
 one turn without a harness) remains part of the pedestrian workflow; the current
 assignment control sets crew already seated before encounter start.
+
+Searchlights implement rendered Classic p. 59 with the p. 27 to-hit entries
+that name them. The plain light is $200, 50 lb, one space and 1 DP; the armored
+light is $500, 75 lb, one space and 5 DP and otherwise behaves the same. Page 59
+gives no mounting, facing, family or count restriction, so construction only
+counts price, weight and space. Night is the existing encounter night-combat
+setting (see the personal optics section below); with it off, the operate
+command is refused and no recorded light has any effect.
+
+During an encounter a crew member other than a passenger operates the light
+against a vehicle or on-foot participant token. It is a to-hit roll: 2d6 plus
+range, stationary, speed, target-size (cycle/trike and pedestrian), the
+operator's gunnery skill, maneuver and crash penalties, smoke/paint distance,
+a paint coating on the operator's vehicle, the operator's own impairment and
+paint, any searchlight blinding the operator's own vehicle, posture and an
+explicit extra modifier. Like aimed fire, it is refused after a crash that
+prevents aimed fire, and while a bootlegger reversal or sideways stop keeps
+the vehicle moving. The darkness entry is left out, as p. 59 directs. Aiming
+computers and sustained fire are left out because they belong to weapons. A natural 2 misses. A total of 3 or
+more tracks the target. On a blinding attempt (vehicles only), 6 or more also
+blinds the occupants of the target vehicle. Blinding is refused when any
+smoke cloud lies between the light and the target. Interpretations:
+
+- A missed blinding attempt records no lesser tracking effect.
+- Each light rolls once per encounter turn, and its result lasts until that
+  turn ends. This reads "only as long as the searchlight hits him" as the
+  turn's roll.
+- Operating the light does not use up the operator's weapon fire for the turn.
+  Page 59 requires a crewman but does not say whether operating counts as his
+  action.
+- The page gives no arc or range for the light. Only walls and vehicles
+  between the light and the target block it, as they block a firing line.
+
+The roll result is saved as one replacement of the light's own
+`searchlightState` record, which carries a digest of its written fields. One
+validity rule decides the record's effect, the once-per-turn limit and the
+command's report: the record must belong to the current turn, match its
+digest, and show an outcome consistent with its roll. The command reads the
+record back after saving:
+
+- A cancelled update, or a record whose written fields a hook changed, is
+  reported as not recorded. It has no effect, and the light may roll again.
+- Extra fields a hook adds are ignored, so the record still counts.
+- If a hook replaces it with a different but valid record, the report gives
+  that saved outcome, which is the one that applies.
+- An error raised after the matching record was saved is reported as recorded,
+  with the error shown.
+
+On the read side, an attack against a target that a working light tracked this
+turn takes no night penalty. That includes the reduced −1 for night optics,
+since the entry is "no penalty for darkness". Vehicle weapon fire (aimed,
+linked and fixed automatic), hand-weapon fire, area sweeps, tripod weapons and
+melee read searchlight state. An area sweep checks each pedestrian in its
+cluster separately, so only the tracked ones lose the night entry.
+
+Grenades (thrown on foot or from a vehicle, vehicle grenade launchers and the
+hand-held launcher) read searchlight state too. A grenade is aimed at a point
+(p. 35), not at an object. Interpretation: it attacks a tracked object when the
+aimed point lies on that object's counter, edges included, so it then takes no
+night penalty. A point off every tracked counter keeps the night entry, even if
+the blast would reach a tracked object. A grenade placed in an adjacent square
+makes no landing roll, so no modifier applies to it. A grenade thrown from a
+vehicle, or fired from its launcher, takes the blinded −10 when that vehicle's
+occupants are blinded this turn. A launcher fired from the lamp car is not
+blinded by its own light, and on-foot throwers and hand-held launchers are
+never blinded, as above. The throw or launch report names either adjustment.
+Counter levels are not compared, because grenades do not yet model scene
+levels.
+
+A firer whose vehicle's occupants are blinded this turn takes the p. 27 "firer
+blinded by searchlight" −10. This applies to vehicle weapon fire, hand weapons
+fired from the vehicle, area sweeps and tripods fired by a tripod gunner inside
+the vehicle. Page 59 states no exemption: "A blinded character can still fire,
+but with a −10 modifier". Fixed automatic fire is exempt, consistent with its
+exemption from personal impairment, because no character aims it (an
+interpretation). Area sweeps and tripods are never automatic, so the −10 always
+applies to them. Page 59 blinds "the driver and crew of another vehicle", and a
+blinding attempt at a pedestrian is refused. An on-foot tripod gunner and a
+melee attacker, who is always on foot, are therefore never blinded by a light.
+Melee takes only the tracking effect. A destroyed or packed light stops having
+any effect at once.
+
+A blinded driver's maneuvers are "at +D3" (p. 59). Classic writes maneuver
+difficulty in this D-notation, as in the p. 8 controlled skid's "+D3
+difficulty", so this is a flat +3 difficulty, not a die roll. The movement plan
+adds it to every maneuver, special maneuvers included, after road, weather,
+bank and aerodynamic adjustments and alongside the oil +D2. A braking
+deceleration that is itself a maneuver (D1 or more, p. 8) also takes +D3.
+Straight movement and hazards are not maneuvers and take nothing. The vehicle's
+driver counts as blinded when its occupants are. The higher difficulty decides
+the control roll, and it is recorded as the phase's maneuver difficulty, as
+weather and oil already are. That record also sets the existing fire penalty
+for maneuvering, an interpretation to confirm. The move and speed reports say
+when the +D3 applied.
+
+Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
+checks like a turret. The sheet's target searchlight number counts the
+target's installed lights in item order, and the chosen one must be working.
+A light on a detached sidecar can't be operated or targeted and has no effect.
+At phase end the hit reduces the
+light's DP. Page 59 does not route excess
+damage, so it is reported and not applied (an interpretation to confirm). The
+write is a step of the queued hit (below): if it was cancelled or refused, the
+command raises an error, the hit stays pending and the phase does not
+advance, so the GM can review it. Once the damage is recorded, the target
+vehicle takes the usual enemy-fire hazard for the full incoming damage (p. 15
+rates it by the hits the vehicle takes, with no exception for components), as
+turret hits already do.
+
+Hand weapons can also target a light. Page 59 says lights "can be targeted at
+−3" without limiting the weapon, and p. 34 applies every vehicular-weapon
+modifier to hand weapons except computer aiming, so the personal attack takes
+the same −3 and chooses the light by the same number. Like a turret, the light
+is exempt from the armor-facing checks and the off-facing −2. A light is
+treated as a non-tire vehicle component: p. 34 gives hand weapons full effect
+on tires only, and otherwise affects components through the weapon's p. 47
+vehicle profile. A weapon with no vehicle effect therefore does nothing to a
+light, except the p. 45 point-blank hit on a stationary vehicle, which does 1
+point. Half-effect weapons do half, rounded down, and full-effect weapons do
+full damage. That is the profile that turret and body hits already use. A hit
+that does damage is queued like a vehicle weapon's hit on the light. At phase
+end it goes through the same DP write and the same control check,
+with no second write path. The light is chosen before the roll and before any
+write, and the hit is queued against the target token's own actor, so an
+unlinked token's light is the one damaged. A pedestrian has no light to target.
+
+Queued (phase-end) hits are made retry-safe; this is bookkeeping, not a rule.
+What the phase end resolves before its queue (automatic fire, a grenade's
+landing and detonation, and the hits they queue) is saved before any hit's
+record or write, so a stopped hit is in the saved queue and a retry never
+rolls a landing again.
+Each pending hit gets a key from the encounter id and the count of hits
+resolved so far, which is saved with the queue shift.
+
+Records: before its first effect, the queue head gets a record in a GM-only
+store: a flag on a hidden journal entry with default ownership none. This
+hides it from view, as Foundry hides concealed equipment; it is not a security
+boundary (Foundry v14 sends every world document, flags included, to every
+user). The encounter setting keeps only the entry's id. The record holds a random hit id, a random token per step, the queued hit
+itself (a retry of a hit whose amount, target or another field changed since
+stops for the GM) and,
+for an armor or turret hit, the inputs its damage reads (struck and opposite
+faces, door, items, crew gear, turn) and every die rolled (door, layer picks,
+location, interception). Damage is a pure function of these (Classic pp. 41,
+48–49). A record that cannot give a plan stops the hit before any effect. Once the record exists the
+encounter marks the head started (`hitStarted`, the key alone, cleared when it
+settles or is discarded); a started head whose record is missing stops for
+the GM. The store holds only the queue head's record, written only by the
+active GM. A store that is gone or player-readable stops a started head for
+the GM to discard; with no head started (between two hits of an encounter) a
+new store replaces it. A duplicate made by another GM session is deleted.
+
+Steps: each effect is one update of one document, writing absolute values from
+the record and, in the same update, the step's marker
+(`flags.ballistic-asphalt.hits.<step token>`). The tokens are kept only in the
+store, so a marker shown on an owner's sheet reveals neither the hit id nor
+any other step's token (this guards what the UI shows, not the client's data). A marker is only a completion token: an owner can edit it, so
+it carries no data. What a step works out that a retry needs (a tire step's
+interception and tire-loss events, a sidecar's passenger share, a trike's
+location roll, a light's DP, an injury's protection and dice) is kept in the
+GM-only record before the step writes. So are every step's dice (a control
+check's control, crash, direction and vault dice, a wheel-loss crash's roll,
+direction and vault dice, a
+wheelguard's interception die, a sidecar's picks): kept once before the first
+write, in the same record write as the step's outcome (a sidecar's passenger
+protection included), and replayed on every later attempt, whether or not the step's marker
+saved, so a cancelled or failed write is retried with the dice it rolled, and
+the step's values are worked out again from those dice and what is saved. The
+marker only says whether the step landed. A step that rolled no dice keeps
+an empty list. A retry that calls for other dice than were kept, more or
+fewer (the target changed meanwhile), stops for the GM, and kept dice their
+formula cannot give make the record malformed. The first plan saved wins: a
+retry that works out another outcome for a step (a sidecar whose passenger
+has left, a light or tire changed meanwhile; every step saves, before it writes, each value it writes with the
+value it found there, items by id, so any change to them is caught) stops for the GM instead of
+rewriting it. The values found are those the write was worked out from: a snapshot of the
+document taken before the step's first wait (dice or a store write), for the
+control check, tire, wheel-loss crash, injury and sidecar steps (damage, airfoil
+and light steps work out their write with no wait before it). Each step also
+reads its inputs, every other fact its outcome depends on, with that snapshot:
+a control check or wheel-loss crash the speed, handling, conditions, the
+crash it may replace, the driver's eligibility and skill, whether a sidecar
+is attached (the design has one and it is attached), the effective travel heading (the hit's, else the counter's), working brake
+control and the oil under the vehicle; the damage step every fact its plan read (items, mounts, crew and
+their protection, cage, doors); an injury the protection worn, a pedestrian's
+pose, on-foot state and encounter and a sidecar passenger's seat; a tire step the tires, HC, design, active suspension and
+working shrouds (armor and armor type); a light step the light's kind and DP;
+the airfoil step its changes; a sidecar step the sidecar, its armor type,
+attachment and items (DP, rocket pod and rockets), its passenger aboard and
+their protection (a recorded passenger share other than the penetration left after the items, a
+missing injury when the saved inputs show a passenger aboard and penetration left,
+or an injury otherwise, is malformed; a retry compares the step's mechanical outcome, never its report text). A control check or crash works out its outcome from these facts as
+read before its dice. The inputs save with the plan in the same store write and
+are read again right before the step writes, so a change to any of them stops
+the hit with nothing more applied. A first plan the document no longer matches
+when it would be saved (changed during the step's dice) is never saved: only
+the dice (or a protection snapshot) are, with the values and inputs the step
+was worked out from (raw values by path, never derived fields), so every retry
+stops until the GM restores them, and then applies with the same dice. A
+saved step plan whose dice are missing is malformed, as is a saved injury plan whose protection record is missing; they, and an injury's protection (crew
+or pedestrian), are read again after the last store write, with no wait before
+the step writes; a pedestrian's protection and dice save with the injury's plan
+in one store write; a plan already saved is not
+written again. A damage hazard whose dice saved but never applied, and that is
+no longer due (its driver changed), stops for the GM; a hazard skipped because
+the driver was unable is recorded skipped (only while it has no dice, plan or
+base; with any, it stops for the GM), so a retry after the driver
+recovers or is replaced skips it too; the driver is checked again after the
+handling refresh, right before the hazard's write. Tire corners added after a
+hit began never make its record malformed. A cancelled handling refresh stops the
+hit instead of settling it on stale HC; a step's base saved without its dice is
+malformed. A vehicle hit's armor faces,
+fire effect and damaged items are one update of the vehicle; each crew injury,
+with the person's worn gear (shield, kit, vest, fire suit, worn armor), is one
+update of that person; the airfoils, the damage hazard, a wheel-loss crash and
+each tire-loss hazard are one update each. A light hit saves the light's DP
+through its vehicle's update. A tire hit saves the wheelguard's interception (a recorded shroud change exactly when its saved inputs and die give one),
+the tire, HC and handling in one update; its interception and tire-loss
+events drive the steps after it (a replay refreshes handling equipment too).
+A sidecar hit saves the sidecar's armor, fire and items in one update (its
+plan names the face and each item struck, with their values before and after),
+with the passenger's share, protection and interception dice recorded before it
+(a retry of a sidecar step that never saved still checks that protection, and a
+saved one without that protection is malformed); a hit that had begun on a
+sidecar since removed stops for the GM instead of dropping what is left; the
+passenger's injury and the damage hazard are steps of their own. A trike hit
+on its exposed-wheel side keeps its location roll and the route it chose (the
+wheel at its corner, or the body), so a retry goes the same way; a recorded
+wheel that is gone stops for the GM. A passenger whose protection changed
+after a cancelled sidecar write stops the hit with none of the sidecar hit
+applied, and the GM applies every effect of it by hand. A cycle hit is not
+yet split into steps: a queued one marks its start, and a retry after that
+stops for the GM. A retry checks the route the hit began on (cycle, trike
+roll, body) first, so a design changed meanwhile (body, reversal) stops for
+the GM; a trike's route is worked out from its design and whether its exposed
+wheel is present, as read before the location roll, and both are read again
+after the roll and route save, before any damage (a wheel added or removed
+meanwhile stops for the GM); the route's inputs (for any trike hit routed by facing, its design and reversal) stay inputs of every later step of the hit, read again right before each writes. A cycle's design is read again after its start
+marker saves, before any damage. A sidecar's attachment is compared with the one its damage
+recorded after the dependents and handling refresh, right before its hazard. A queued sidecar injury applies only to the passenger still in the
+sidecar; one who left or moved seats after it applied (by its marker) goes on
+to the hazard, and a passenger's protection change stops with the injury and
+hazard for the GM. Right before the sidecar write, the sidecar's presence, attachment and passenger, and the struck passenger's protection, are read again; any change stops the hit with nothing of the sidecar hit applied. The sidecar outcome records whether the sidecar was attached, so a retry after a detach stops before the hazard rather than dropping it. A direct (unqueued) sidecar hit whose passenger is gone after the sidecar writes reports that injury unapplied and stops before the hazard. A recorded trike route must be exactly the one its roll and recorded wheel presence give (wheel, corner and body alike), and a route missing or
+contradicted by later steps' records is malformed (never rolled again). The
+sidecar seat, and that the sidecar is still there, are checked again right before the passenger's injury writes and before the hazard. Destroyed dependents and handling
+equipment are worked out again from what is saved. On retry a step whose
+marker is present is skipped; one whose marker is absent is applied. Markers
+under any other key are ignored, and the markers of settled hits drop off
+when a later step writes. A crew member who no
+longer exists, or whose protection (worn kit, vest, armor and fire suit,
+health, body armor) changed since the hit struck, stops the hit for the GM, so an injury is never worked out against other
+protection or with dice the hit did not roll; the same change, or a missing crew member, found before the damage step (after a cancelled damage write) stops the hit with nothing applied, since the penetration was worked out with that protection; the damage step checks the crew again right before its write, after its plan saves. Every such stop gives the GM one recovery instruction: apply by hand every effect of the hit not yet applied (remaining crew injuries, airfoil damage, the damage hazard, tire or light effects), then discard it. A sidecar stop lists the sidecar hit's own effects instead. Right before the damage write, the hit's inputs are read again from the vehicle and compared with the recorded ones (all but the turn). If an item was moved, remounted, added or removed, a rocket pod's status changed, or the cage, doors or crew differ, the hit stops with nothing applied. A pedestrian target and a
+sidecar passenger get the same safeguard: their protection (with an active
+tripod gunshield, by item and DP) and interception dice are recorded before the injury, a
+retry uses those dice, and a protection change stops the hit (checked again
+after the record saves, just before the injury applies the recorded protection). Likewise an armor step not yet
+applied first compares the struck and opposite faces, and each item it
+damages (DP and rockets), with the values the hit found; if any changed or
+the item is gone, it stops with nothing applied rather than writing its
+absolute values over the change, so a weapon destroyed meanwhile is never
+restored. A stored record missing a token it was made with is malformed,
+since a new token would hide the saved marker; so is one whose inputs lack
+the item facts (rocket pod or not, rockets) of any item they name, so a pod
+never loses DP without its rockets; a record made by the earlier
+damage-only version lacks the later steps' tokens, so its hit stops for the
+GM to discard.
+
+Foundry facts this relies on (v14): a document and its embedded items in one
+update are one database batch (common/data/fields.mjs,
+EmbeddedCollectionField), so a marker saves exactly with its values. A
+cancelled update resolves to undefined (common/abstract/document.mjs); every
+step writes a new marker, so undefined means cancelled and the hit stays
+pending with a GM note. Phase ends (with discards and acknowledgments) and store writes each run one
+at a time on the active GM's client (common/utils/semaphore.mjs), each checking
+the active GM again when its turn comes; an identical stop reason already stored
+counts as stored; a queue save that landed but could not be confirmed is read
+again, and a hit no longer at the head is reported settled (nothing to discard) and the store is cleared of its record; a GM handoff
+or changed encounter writes no note and publishes only that the hit stopped. A saved plan is never replaced. The store is made
+only when the phase end has queued hits. Limits: steps on different documents
+are not atomic together; a hook that strips values but keeps a marker is taken
+as applied; an owner can forge markers only on documents they can edit anyway.
+
+Upgrade: an encounter started before hit records (no `hitRecords` mark) saves
+(on GM load or its next command) which hit is at the queue's head, the only one
+the earlier version could have left interrupted (taken only once the hit count
+is well formed; a saved cutoff that cannot be read stops the head as
+malformed). That version kept no record for armor or turret hits, so such a
+head may be partly applied: it waits on a stored GM note (with its own warning and Release button) until the GM has undone
+any part already applied and acknowledged it, then applies in full. A light or
+tire head waits the same way, but only the queue head present at the upgrade
+(recorded as `legacyStepHead` on the GM's load, or before the first advance or
+discard; hits queued after it are never held this way), in an encounter started before light steps (no `stepHits` mark), whatever its documents show: an earlier version could save the damage with its marker (`componentHit`) stripped by a hook and then fail the hazard, and one that absorbed nothing wrote neither DP nor marker, so no document tells whether it applied. A light or tire record from part one under such a
+marker stops as malformed (discard it) before any hold note. An encounter saved by the earlier record version kept its records in
+the encounter (`hitProgress`), which every client reads; they are deleted (from
+an ended encounter too; kept while the queue head cannot be named), and a
+queue head they name waits on the same note; an acknowledgment of that note
+given before the upgrade is dropped, so it releases nothing. If a grenade bursts at the phase end
+the upgrade finds (whatever is queued, then or later), the earlier version may have applied its
+hits before its first queue save, so the phase end waits on a note
+(`legacyGrenadeHold`, with the same warning and Release button) until the GM
+releases it, even when the hit counter is malformed (the hit cutoff then waits for it to be repaired). The cutoff that takes it runs before any advance or discard. A hold is released only by the
+GM's recorded acknowledgment of its own note (acknowledging every note at once
+releases none; a note lost without one is saved again). Any error that stops a
+queued hit leaves one note for it, replaced on each stop; a participant that
+cannot be read leaves one only when it is the hit's own target (any other
+fails the advance without a note, since discarding the hit would not fix it),
+and a delayed stop reason of a hit no longer at the queue head is not saved. The note, in the
+encounter every client reads, says only that the hit stopped; its reason
+(which may name crew, damage or concealed equipment) is kept in the GM-only
+store (until the hit settles), shown on the GM's record sheet and in the
+GM's own error notice; the public command message says only that the hit
+stopped, or for an upgrade hold the hold's generic note; an upgrade hold's note names no target either; a hold waits on its
+own note. A gone target whose hit has a record or a hold, or was started, stops for the GM; the
+sheet leaves out an earlier reason when a stop's own could not be stored. A
+held or stopped head is never stuck: the GM may discard it (a Discard button on
+the note, GM-only), which drops it unapplied; any part already applied stays.
+Every phase-advance report repeats the open notes until the GM acknowledges
+them; they carry into the next encounter. Not covered: direct GM damage
+commands, which keep no record (a cycle body hit stops for the GM once started,
+as above).
+
+Relative target speed (p. 27) treats two vehicles as moving toward each other
+when their headings differ by more than 90°, measured the short way round.
+Before this change the comparison didn't wrap, so headings of 0° and 10°
+counted as approaching while 0° and 350° did not. The fix applies to vehicle
+weapons, hand weapons, tripods, area sweeps and searchlights.
+
+Not implemented:
+
+- The table convention that a blinded player turns away from the board.
+- Tracking's removal of the darkness penalty, and the −10 for blinded
+  characters, for thrown or launched grenades. PRs #108 and #110 own those
+  paths.
+- Campaign retrofits, which quote the listed price but cannot be bought
+  because no installation roll is verified.
 
 The anti-lock brake controller uses rendered Classic p. 59 ($1,000, no weight
 or space). A working installed controller prevents tire wear from rapid braking.
@@ -1177,8 +2529,32 @@ original accessory plan at first build, or a labeled `legacy-current` plan for
 older records. A replacement for an original fitting that is still vacant pays
 no retrofit premium. Inventory installation of any stored part now uses this
 same installation procedure. Stored links install with empty members and must
-be configured again. Paid armor-facing purchases are not wired to services or
-sheets yet.
+be configured again.
+
+Issue #23 paid armor (Classic 2014 p. 41 for the Medium armor job and three
+points per successful roll, p. 49 for per-body armor prices and the metal
+multipliers, and p. 52 for the ten-percent retrofit charge). The GM can now buy
+armor points for one facing and layer of the main vehicle body between
+encounters. The purchase is checked first: the mechanic must be able to attempt
+a Medium job, the vehicle must have the funds, and the design must stay valid
+with the new points and any armor still waiting in stock. The charge and the
+paid stock are then saved in one vehicle update, and the installation roll
+follows. Each successful roll adds up to three points to both the facing's
+installed and current armor. Points still in stock after a failed roll can be
+installed later from the sheet with no further charge. Plastic additions must
+match the vehicle's armor material. Vehicles record an original armor profile
+at first build, or a labeled `legacy-current` profile from the armor installed
+at the time for older records. Points that refill a vacant original facing pay
+no retrofit charge, and points already in stock count as fitted, so two
+purchases cannot both claim that waiver. Paid stock that no longer fits a changed
+body or armor material blocks further armor quotes and purchases until resolved.
+The connected GM resolves both steps, one request at a time (see the trust
+boundary in docs/architecture.md). The purchase saves the charge, the stock and
+the original profile in one update; a cancelled or rejected save charges
+nothing. Installation reads the stock and the vehicle again after its roll and
+saves the result in one update; a cancelled save changes nothing and the paid
+armor stays in stock. Armor keeps no saved roll, so a retry rolls again.
+Sidecar armor and power plant replacement purchases are not wired yet.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
@@ -1223,6 +2599,76 @@ vertical damage still follows p. 29. Installed operational hardware is required
 for turret fire; a cargo spare cannot operate weapons. Classic p. 31 excludes
 turrets from automatic fire, including legacy saved flags on dropped weapons.
 Those flags can be switched off without being allowed to fire automatically.
+
+Universal turrets implement the rendered Classic p. 58 entry: any turret,
+including a concealed one, can be upgraded for an extra $1,000 with no added
+weight or space. Ordinary turrets are limited to 45 degrees of elevation, while a
+universal turret can fire straight up. Each of the six turret presets has a
+universal variant with the surcharge included and a saved `universal` flag;
+body capacity, the one-turret limit and concealment work as for the base turret.
+Construction refuses the flag on any installed component other than a turret.
+Campaign purchase plans add a universal marker to the turret's design key only
+when the flag is set, so keys recorded for ordinary turrets are unchanged. The
+p. 37 building rule supplies what the elevation limit decides: each building level
+is ten feet high, and a target on a third-story rooftop or the fourth floor and
+above cannot be hit by regular vehicle weapons at street level unless the vehicle
+is farther away than the target is high; universal turrets and hand weapons are
+the exceptions. `streetLevelElevationCheck` implements that test, reading "third-story
+rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
+greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
+because p. 37 states the specific test; p. 58's general "no higher than 45°" would
+admit it, so this boundary is an interpretation to confirm. The item sheet shows
+each turret's elevation reach. Not implemented: scenes have no building or target
+elevation, so the check is not yet applied to attack commands and the elevation
+limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
+height difference for thrown weapons, and searchlights stay open.
+
+Weapon declaration implements the rendered Classic p. 55 rule: a vehicle's
+description to other players gives only the class and location of each weapon's
+firing port. The exact weapon stays unknown until it fires, and a multi-fire
+rocket pod counts as a single rocket. The classes are the eight pp. 55–56 weapon
+headings: small-bore projectile (autocannon, machine gun, recoilless rifle, Vulcan
+machine gun), large-bore projectile (anti-tank gun, grenade launcher, spike gun),
+rocket (every rocket, the micromissile and rocket launchers and the pod), laser
+(including infrared), flamethrower, and dropped solid, liquid and gas.
+`weaponDeclarationClass` assigns non-projectile kinds by kind and rockets by their
+rocket repair class. The plain projectile kind covers both bore classes, so it
+uses an exact match with a catalogue preset's weapon signature. An edited record
+that matches no preset is reported as an unclassified weapon instead of being
+guessed into a class. `weaponDeclaration` counts installed vehicle weapons by
+class and location, with sidecar locations kept separate. It leaves out packed
+and personal weapons, records with a zero quantity, and turret weapons on a hull
+(main vehicle or sidecar) whose installed turrets are all lowered concealed
+turrets. That omission
+follows p. 58, which says the pop-up turret hides inside the vehicle so an
+opponent may think it lightly armed; it is an interpretation to confirm. A
+missing mount takes the schema's front default; an unknown mount is reported as
+an unrecorded location. The vehicle sheet shows the declaration as read-only
+text and writes nothing. Fired single-shot rockets and destroyed weapons stay
+declared until their records are removed.
+
+Weapon concealment applies the same p. 55 rule to the rest of the vehicle sheet.
+It uses the decoy ram face's inspection check (p. 58): only the vehicle's owner
+or the GM may inspect it. Any other viewer, at observer or limited permission,
+gets no weapon rows in the equipment list. They see the vehicle's weapons only
+as the declared ports above, with a note saying so. A weapon link's member list
+names each linked weapon by its declared port and leaves out a weapon with no
+declared port (packed, or in a lowered pop-up turret). The note appears only
+when the vehicle declares at least one weapon, so a vehicle whose weapons are all
+hidden looks unarmed, as p. 58 intends. The link's controls, aimed-weapon
+choices, aiming notes and command explanations are left out, and so is an
+aiming aid's weapon choice. The automatic
+projected-spike distance list is also left out. A vehicle weapon's own record
+doesn't open for these viewers. An open one closes if an ownership change, or
+losing the GM role, removes the right to inspect it, as with the decoy. The owner
+and the GM see every weapon as before. This is presentation only: Foundry still
+sends the full Item data to any client that may view the Actor, so it doesn't
+hide weapons from someone reading document data directly. Chat reports of
+attacks, construction totals and validation messages in the vehicle designer
+aren't changed. Not implemented: revealing a weapon once it has fired. Page 55
+says the exact weapon stays unknown until it fires, but not how long it stays
+known after that, for example whether to the end of the encounter or for good,
+so no reveal is recorded.
 
 ## Bootlegger reversals and T-stops
 
@@ -1358,7 +2804,7 @@ explicit center coordinates can select another legal square. Reservations do
 not add free construction space or occupants to other vehicles. Exit placement
 is checked again at completion. Unavailable people/vehicles, missing seats,
 closed doors and new encounters cancel unfinished operations without completing
-the move. Moving exits, opposed boarding and automatic handling of doors on
+the move. Moving exits other than the jump below, opposed boarding and automatic handling of doors on
 additional body facings remain unsupported.
 
 Open doors remain open until closed. For burst/area-effect hits on that side,
@@ -1374,6 +2820,64 @@ models a parked vehicle. Existing prepared vehicles default to running, preservi
 saved behavior rather than inventing an earlier shutdown. An interrupted start
 does not turn the engine on when another encounter begins. With ignition off,
 normal unpowered coasting and braking still apply.
+
+### Jumping from moving vehicles
+
+Rendered Classic p. 45 lets a driver or passenger jump from a moving vehicle.
+The jumper is injured as though struck by a damage-modifier-1 vehicle moving
+10 mph slower, then lands in an adjacent square and may move or fire from the
+next turn. Classic p. 25 also lets occupants jump from a rolling vehicle at any
+time. This profile rolls the shared collision ram dice for the reduced speed
+(reverse speed uses its magnitude; 10 mph or less rolls nothing), clamps a
+negative modified roll at zero and applies the result at once as physical-impact
+injury. Classic p. 46 therefore applies: ordinary and improved body armor do not
+absorb it, while intact impact armor halves it before absorbing it.
+
+Explicit profile choices, because the page does not address them: the jumper
+leaves through the selected left/right side. The jump rule names no door step,
+so it needs no separate door action (the timed door procedure applies to stopped
+vehicles) and leaves the saved door state unchanged; an engaged impact-seat harness
+must be released through the ordinary timed exit; the jump does not use the
+firing action, but it sets the turn's firing/movement marker so the jumper
+neither moves nor fires again until the next turn. The landing square reuses
+the automatic or explicit exit-square placement. The vehicle continues without
+that occupant; an abandoned driver's seat leaves the vehicle driverless under
+the existing controls. Crew-position reservations are retained.
+
+A landing square counts as a square the pedestrian enters (Classic p. 44). After
+the jump or a completed ordinary exit is saved, the landing runs the existing
+on-foot road effects once: spikes roll their entry check, and oil starts a
+fresh consecutive-square count with its footing roll. A jump applies its own
+injury before those checks.
+
+Write order (an implementation safeguard, not a rule): a jump first saves the
+occupant's encounter membership, then places the landing counter, then saves the
+on-foot state. Each write is confirmed by reading it back, because an update can
+resolve without applying. Before the on-foot state is saved, a failure restores
+the counter and leaves the occupant seated, so the jump can be retried; the
+restored counter is read back, and any part not restored is reported for the GM. After it,
+the jump is never repeated, and an injury or landing-effect failure is reported
+for the GM to resolve. A stopped exit uses the same placement, and its on-foot
+write also clears the exit record, so no state exists in which the person is
+outside with the exit still pending. Harness release and landing effects follow
+once. A leftover record for someone already outside is cleared, not replayed.
+Counter pixel positions use the first whole-pixel rounding, away from the
+vehicle first, whose final pixel rect stays inside the scene rectangle (token
+coordinates include scene padding) and clears the vehicle and every neighbouring
+counter; a square with no such rounding is refused, so a landing never overlaps
+the vehicle. The saved counter is checked again. Explicit exit squares sit on the
+quarter-inch grid. Pedestrian steps are relative to the counter, so automatic
+placement may also use a position flush with the door side when a diagonal
+vehicle leaves no clear quarter-inch square inside the door band. If the
+on-foot write fails while the person is still seated, the counter and the seat,
+phase and pedestrian records are restored, and anything not restored is
+reported for the GM.
+
+Classic p. 24 gives off-road jumps a different sideswipe-based figure without
+stating the striking vehicle's damage modifier or which sideswipe case applies.
+That case is not inferred. A jump from a vehicle whose saved surface is open
+country is rejected, and the GM records the adjudicated injury with the existing
+impact-injury control.
 
 ## Pedestrian targets and projectile bursts
 
@@ -1674,6 +3178,58 @@ timing inputs; unknown or out-of-domain conditions do not imply immunity. The
 module has deterministic source-based expectations and no production importer,
 presets or world writes. Gas history, scene/occupant classification and automatic
 payload adoption remain unimplemented; this does not certify a Classic profile.
+
+## Grenade blasts against fixed obstacles
+
+Issue #18 connects the destructible-object helper to the scene. When a
+fragmentation, thermal or smoke/fire grenade bursts, each Region tagged as a
+fixed obstacle with DP left takes the blast's structural damage if any part of
+the Region is within half an inch (Classic 2014 pp. 22, 28, 35–36; the same
+vehicle-scale d6 the blast uses for vehicles). Needle grenades never damage
+obstacles. The code is `module/rules/grenade-obstacles.mjs` (reach) and
+`module/services/grenade-obstacles.mjs` (the Region write), tested in
+`tests/grenade-obstacles.test.mjs`.
+
+Interpretations for Sacha to confirm:
+
+- Fixed obstacles accumulate damage, as other destructible objects do and as the
+  fixed-obstacle collision code already does. The building rule (a single hit
+  must meet the wall's DP) is not applied to them.
+- Reach is measured to the Region's nearest point, not its centre. A blast inside
+  the Region always reaches it.
+- Walls and vehicle counters between the burst and that nearest point shield the
+  obstacle, as they shield people and vehicles.
+- Fire from thermal and smoke/fire grenades does not affect Regions, and
+  elevation is ignored.
+- At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
+  collision that breaks it.
+
+Each damaged Region records the blast in the same update as its DP: the
+grenade's id, its d6, the reported result, where it burst and which obstacles
+it reached. A phase end retried after a
+failed save therefore never applies one blast twice. Every target reuses the
+recorded roll, a thrown grenade still recorded as in flight bursts at the
+recorded landing instead of rolling it again, only the obstacles the first
+attempt reached are damaged (even if a shielding vehicle has since moved, and one whose
+shape has changed since is left to the GM), and obstacles the blast destroyed are still reported, because
+they keep the record after losing their tag. Only records of grenades still
+unresolved in the encounter are kept, since a retry re-resolves exactly those.
+
+Every terrain write the system makes (the GM form, fixed-obstacle collisions
+and grenade blasts) waits its turn in one queue on the GM's client. A blast's
+damage is decided inside that queue, against the obstacle's DP at that moment,
+so a GM edit saved first is damaged rather than overwritten. A form edit
+decided against a view older than a queued blast is refused and asks the GM to
+review it. Reach and damage share one boundary test, so an obstacle measured a hair over
+half an inch by floating-point error is both reached and damaged. An obstacle whose shape changed meanwhile is not damaged, and the
+report asks the GM to apply the damage. Raw Region edits made outside these
+services are not queued, because Foundry has no conditional update; #197
+tracks them. A fixed obstacle whose shape cannot be converted (rotated, or not a
+rectangle) is not skipped: the public report says only that some obstacles could not be
+checked, and the GM gets each name and reason to judge, since the obstacle may
+be somewhere the players have not seen. Any other failed or unconfirmed write is reported publicly
+without its reason, and the GM gets the reason and checks the DP. Buildings
+(breaches and collapse) still need scene geometry and remain open.
 
 ## Grenade blast and fire payloads
 
@@ -2088,11 +3644,86 @@ The application retains its exact phase-stamp-plus-five endpoint convention.
 Ordinary links now support installed guard actuators and concealed turrets under
 one requested direction, preserving their separate timers and individual controls.
 Nesting, deduplication, grouped-quantity refusal, shared-guard refusal and whole
-preflight policy are explicit application integrity choices. Smart/mixed weapon
-and mechanism groups remain unsupported here, not source-forbidden. The
+preflight policy are explicit application integrity choices. Smart links with
+mechanisms remain unsupported here, not source-forbidden; mixed ordinary links
+are covered under "Design-time link validation". The
 [verification record](nonweapon-link-verification.md) separates real timed starts
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
+
+The crew firing action is recorded first; the mechanisms then start in one
+vehicle update. "All or none" is the preflight: every mechanism is checked
+before that update, and one that can't move starts none. The update itself is
+read back, and a partial save is reported for the GM to complete. If that
+update fails, the action stays used.
+This is an application choice.
+
+## Design-time link validation
+
+Classic (2014), pp. 33, 54, 57 and 58 (original PDF in the external library).
+`module/rules/link-validation.mjs` checks a saved link against its current
+members before an encounter. It reuses the fire-time weapon checks rather than
+adding new outcomes. Page 33 lets the firer choose which direct-fire type a link
+aims, so each distinct type is checked as a candidate. An ordinary link stays
+usable while at least one candidate passes. Candidates that fail are shown on
+the record sheet. These include identical weapons in different locations, which
+need the p. 58 smart link. A link with no passing candidate shows its reason and
+no fire control. All-dropped links have no aimed candidate (p. 33). The p. 54
+trike common-front-arc case is noted on the sheet because it depends on where
+the target is.
+
+Saving a link's members also checks every link that contains it, directly or
+through nesting. Before this, reconfiguring a nested link could leave a parent
+link that only failed when fired. A save is refused if a containing link that
+fired as saved before would no longer do so. This includes the case where only
+the parent's saved aimed weapon stops passing or stops being a member. The
+parent is never rewritten; the message asks for that link to be reconfigured
+first. Containing links that already failed are left for their own
+reconfiguration. When a save names no aimed weapon, the saved choice is kept
+while it still passes; otherwise the first passing type is stored. This is
+application integrity policy, not a source rule.
+
+Page 57 lets one link join any two or more pieces of equipment so that a single
+firing action activates them, including weapons together with other equipment.
+An ordinary link mixing weapons with raise/lower mechanisms is fired with one
+chosen direction for its mechanisms, using the crew member's firing action:
+- Its weapons follow every ordinary link rule; mechanisms take no part in the
+  volley. The mechanisms start the five-phase operation of p. 58 and never
+  move on their own.
+- An attack is prepared, rolls every die, then commits once in one vehicle
+  update. A synchronous check just before the write must reach the same plan
+  (shots, targets, burst bystanders), or no vehicle value is written. The crew stamp
+  is written first; once it saves, any later refusal or failure leaves the
+  firing action used. Damage and fields follow the commit; a failure reports
+  what to apply by hand.
+- Every vehicle update is read back by its planned leaf values, so fields
+  Foundry adds don't count. All present: saved, even if the update rejected.
+  A rejection with none present saved nothing. Anything else is reported as
+  saved only in part: nothing is queued; a weapon whose ammunition, rockets or
+  power saved counts as fired, and the GM gets its damage, its field and any
+  other field to set. A rejected damage-queue save is confirmed by each hit's
+  id in the queue. A field creation that rejects is looked up in the scene by its
+  placement id before it is reported unplaced.
+- Scheduled automatic fire is planned again after its dice. If the encounter,
+  turn, phase or active GM changed meanwhile, the phase's automatic fire stops
+  and nothing more is spent.
+- A request to fire and move mechanisms is refused once its link no longer
+  holds mechanisms, and a link refused because of its mechanisms (a smart link
+  holding one, or a grouped quantity) gives that reason, not a weapon error.
+- Limits: follow-ups aren't atomic with the commit, and a change saved on the
+  server after the local check is not detected.
+
+These ordering and refusal choices are application policy, not source rules.
+The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
+smart link that itself holds a mechanism stays refused; a weapon-only smart
+sublink beside a mechanism fires as an ordinary smart link.
+
+Classic does not define a link that moves some members up and others down at the
+same time. A link activates its equipment with one firing action, and p. 58 gives
+each concealed turret or retractable guard a single raise or lower operation. The
+application therefore keeps one requested direction for every member of a
+deployment link. It does not implement per-member opposite directions, and it
+uses individual controls or separate links instead.
 
 ## Tripod weapons and gunshields
 
@@ -2139,6 +3770,86 @@ chassis load limits before persisting. Each fired round pops the next recorded
 payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
 totals, schema fields and saved encounter workflows; sheet UI and live Foundry
 verification remain separate.
+
+## Hand-held grenade launcher
+
+The Classic (2014) p. 47 hand-weapon table supplies the personal launcher row:
+2 GE, to hit 7, $300 and five shots, with damage and per-shot cost set by grenade
+type and a pointer to the grenade rules on pp. 34-36. Those pages say launched
+grenades activate when fired, take one second (five phases) to land and make
+their to-hit roll on landing; p. 34 caps other hand weapons at 20 inches and
+applies the ordinary vehicular-weapon modifiers with Handgunner skill.
+
+`grenadeLauncher` in `module/data/personal-equipment.mjs` is sold empty for
+$300. `module/rules/personal-grenade-launcher.mjs` reuses the vehicle launcher's
+payload list, per-type costs and `:impact` surcharge, and keeps one ordered
+five-round load whose count must match the saved rounds. Setup loading may
+replace or append; a setup replacement can also unload the launcher or repair a
+mismatched record. A purchase always appends and debits campaign funds for the
+added rounds only. Loading happens between encounters. The p. 47 row gives no
+spare magazine and Classic gives no field-reload time for this weapon, so neither
+is offered, and the clip, refill and ordinary firearm actions reject it.
+
+`module/services/personal-grenade-launcher.mjs` fires the next round from an
+on-foot participant. It uses the throw's on-foot guards and carry limit, the
+shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
+four inches), Handgunner skill with the wound penalty, and the throw's vision and
+cloud penalties. The record goes into the existing grenade lifecycle with
+the effective landing roll from the item (7 for the preset). Following the vehicle launcher, the timer delay is chosen when
+the grenade is fired, and impact-fused rounds detonate on landing. There is no
+adjacent placement. A document write counts only when Foundry returns the document
+and a re-read shows the saved fields, so a hook-cancelled update is treated as a
+failure. A shot is committed when its grenade ID is found in the re-read encounter,
+even if the save call itself reported an error; if the encounter cannot be re-read,
+nothing is refunded and the error says so. After a failed write, only writes this
+command attempted are rolled back, and only while the document still holds what it
+wrote. A document changed elsewhere in between is reported, not overwritten, and a
+write is refused when its document no longer matches the state the command planned
+against. The token is resolved once and every firing check, and the pose, is taken again
+after it, just before the snapshots. A hook-cancelled write (which persists nothing) is
+never rolled back, and a document found at the written state after its write rejected
+is reported and left as found rather than reverted, since another editor could have
+saved the same values (a purchase then keeps its payment). A purchase is refused, and
+refunded, if an encounter started or the launcher became unusable while it was paid,
+and any load is undone if an encounter started while the launcher write was pending.
+Only a ledger entry this attempt created stands in for a lost payment response. A shot
+is recorded only while both the launcher and the firing action still show it, and
+while every firing check (on foot, controls, carrying limit, an available launcher
+with a valid record) still passes. Each tracked document is also fingerprinted apart from the
+fields the command writes, so any other edit to the launcher or character (range,
+to-hit, storage, durability, magazines, wounds, skills and so on; only funds, ledger and
+campaign log are left to the funds service) while a command runs is a conflict, and the
+token must still be the character's, in the scene, where the shot was planned from. The
+landing roll is planned again from the latest encounter, scene and equipment, and a
+changed plan (smoke, lighting, vision gear) refuses the shot. Rounds are sold only
+for a launcher whose firing limits are valid. Encounter
+and campaign-log persistence are shared with the other grenade and funds services,
+whose writes are serialized by the primary GM's command queue. A queued command still carries its requested phase, which
+is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
+by re-reading the document or ledger. A setup
+load never writes campaign data. The original error is always kept.
+
+A purchase pays first through the keyed funds ledger (#141): one entry under the
+command's transaction id, with the planned load in the campaign log of the same
+update, so resolving the same command again is refused rather than charged. The
+launcher write follows, and is refused if the load changed while the payment was
+recorded (rounds, count or capacity). If the payment call fails after its ledger
+entry persisted, the entry is found by transaction id and the load continues as
+paid, so it is charged once. If the launcher write fails and the launcher is confirmed at its earlier
+load, a compensating credit keyed to the payment (`<id>-refund`) refunds it. If the
+launcher may already hold the rounds, the payment is kept and the error names it.
+Launcher commands run one at a time and plan against fresh state, a write
+that would change nothing is skipped, and a shot appends its grenade to the
+encounter as re-read just before saving, within the same phase. The sheet shows
+the rule-computed landing roll and maximum range, and offers Fire only for a
+launcher with a valid, nonempty load; the timer input is checked only when the next
+round is timer-fused.
+
+Not yet covered: firing a hand-held launcher from inside a vehicle (the p. 34
+hand-weapon vehicle penalties and the p. 35 thrown-grenade mishap are not assumed
+to transfer), status payloads (#19), and live Foundry verification.
+`tests/personal-grenade-launcher.test.mjs` covers the rules, saved workflows,
+sheet input grouping and failed-write recovery.
 
 ## Mine pedestrian bursts and multi-person area sweeps
 
@@ -2223,6 +3934,188 @@ rules and floor/sprint interactions; scene stair-square map geometry, saved
 Foundry stair commands, sheet UI, and live Foundry verification remain
 separate.
 
+## Carrying obstacles
+
+Classic (2014), p. 23, lets a pedestrian move any movable obstacle. Picking it
+up takes one turn, the carrier moves one square per turn and cannot use a
+weapon, and putting it down takes one turn. Fixed hazards such as potholes
+cannot be moved. `module/rules/obstacle-carrying.mjs` holds the pure rules,
+tested in `tests/obstacle-carrying-rules.test.mjs`.
+`module/services/obstacle-carrying.mjs` runs the pick-up and put-down
+commands, tested through the real command path in
+`tests/obstacle-carrying.test.mjs`.
+
+- Movable obstacles are `obstacle` terrain Regions (PR #106). The GM marks a
+  pothole with `immovable: true`. Debris, rubble and fixed obstacles are not
+  carried.
+- A carried obstacle is recorded on the carrier as an id and a name
+  (`carriedObstacle`); the movement and weapon limits read that record.
+- One square per turn is applied as the 2.5 mph pedestrian pace (p. 44:
+  multiply mph by four for the movement-chart row), so the carrier moves one
+  quarter inch once a turn. The one-square limit also applies when the pace is
+  set to crawling by gas or a fall rather than by choice. Stairs are also
+  limited to one square per turn. Choosing to sprint or crawl is refused.
+- A carried copy of the Region keeps only the name, display settings,
+  movement restriction settings (copied whole), one supported shape,
+  elevation, levels and the movable-obstacle terrain flag. Admission is a
+  positive allowlist: every key of the Region must either be kept unchanged
+  by the copy, or sit at its inert value (no behaviors, no token attachment,
+  no shape constraints). Anything else, such as another module's flags,
+  terrain data beyond the supported fields, elevation fields other than the
+  bounds, more than 64 levels, shape settings beyond the supported fields,
+  invalid obstacle data, or a setting the copy can't keep, refuses the
+  pick-up rather than being stripped.
+- A placed Region is compared with the copy field by field, point for point
+  in the same type, count and order: to a pixel for coordinates and sizes (a polygon's bounding box included), exactly for
+  anchors and rotation, ignoring field order and inert native defaults. A
+  copy that omits locking or visibility can't gain them. It may gain no active movement restriction
+  the copy lacks, gains nothing a pick-up would refuse (behaviors, a token
+  attachment, other flags), and keeps the copy's display, restriction,
+  elevation bounds (zero is not an open bound), levels and terrain settings. A placement made from another floor keeps the copy's
+  elevation span and open bounds and is on at most one level. A placement that
+  may have moved is accepted only if the translation of its first point
+  brings every other point within that pixel.
+
+Commands and records:
+- In an encounter, pick-up and put-down are five-phase personal operations
+  (like backpack access); between encounters they complete at once. A new
+  encounter cancels an unfinished one.
+- GM-only records: a world setting (`carriedObstacles`, GM-writable,
+  player-readable) holds each carried copy, keyed by a record id and naming
+  the carrier's UUID, and each authorised operation under
+  `operation:<carrier UUID>`. The carrier's `carriedObstacle` and
+  `personalOperation` only mirror them for display: editing, forging or
+  clearing a mirror can't create, speed up, complete or cancel anything, and a
+  mirror with no GM record is cleared. Other personal operations keep the
+  owner-trusted model pending a project decision. The store is written only
+  by the primary GM's serialised command queue.
+- Each write is read back; a write that throws after saving counts as saved,
+  and a failed later write undoes earlier ones as far as they persisted. An
+  operation is saved uncommitted and committed once the mirror saves, and its
+  record is removed before it runs, so it runs at most once a phase; if that
+  removal fails, it is tried again next phase. Cleanup failures are reported,
+  never thrown. A put-down operation names its carried record and is
+  cancelled if the carrier then holds a different one.
+- A put-down first saves its destination (a new Region id, the scene and the
+  exact Region data) with the copy, creates the Region under that id, checks
+  it against the copy (see above; anything else is removed and the copy
+  kept), then consumes the copy and clears the mirror. A put-down interrupted
+  after placing is finished, not repeated, only if the Region at the saved
+  destination matches it exactly; it is found by id even without its transfer
+  marker, and can't be picked up meanwhile. Completion reads what is carried
+  from the GM's store, not the mirror. A pick-up interrupted before the Region was
+  removed is finished by picking it up again; nobody else can take that Region
+  meanwhile. A Region edited during the pick-up's final writes is left in
+  place.
+- GM corrections, by stored entry: set down for a carrier who can't act or
+  lies prone; take over a reservation, or give a copy whose carrier no longer
+  exists to another character (a recreated unlinked counter included); cancel
+  an interrupted pick-up (the Region stays); finish an orphaned put-down whose
+  placement matches; clear a record no copy backs; repair a character's record
+  that misses the stored copy it holds. A failed adoption puts the stored copy
+  back first; the record it wrote once the copy no longer names the character,
+  and its cleared pending action only once every stored key reads back as
+  before; its message comes from reading every restored field back, and says
+  it was undone only when all are.
+  While the stored copy still names the character, nothing on it is restored;
+  the adoption is said to stand only when nothing blocks it (a returned source
+  or placed Region, a copy picked up meanwhile, the former carrier's pending
+  action back in the store or the carrier back, or a recipient no longer able
+  to carry it).
+  A record the adoption didn't write is reported, never overwritten, by the
+  rollback or by settling.
+  A message that leaves a character's record naming a copy whose carrier is
+  gone names the correction the sheet offers for that copy, or asks the GM to
+  check it when none is offered. It never advises a GM put-down, which would
+  act on that copy rather than clear the record.
+- During an encounter, three kinds of put-down complete at once instead of
+  being scheduled: a GM release, a put-down through a recreated carrier, and
+  one whose copy already has a placement to recover. Any other put-down,
+  including a GM's, is scheduled like a player's. A release
+  (`putDownObstacle` with `{release:true}`, GM only) sets the obstacle down
+  for a carrier on foot who can't act or lies prone; it ends
+  the pending operation it checked and stops if the carrier can act again,
+  stands up or leaves foot before the copy is consumed. A put-down through a
+  recreated carrier (its stored copy's carrier no longer exists) is the GM's
+  only; it ends the departed carrier's pending operation and its matching
+  mirror, and stops if that carrier returns or its operation changes. Every
+  put-down decides on the stored copy and the character's record as read
+  before its counter is found, is refused if either changed meanwhile, and
+  stops before consuming the copy if the record changes or the carrier leaves
+  foot.
+- A transfer's writes also need the carrier to hold no other stored obstacle.
+- The carrying weapon condition is registered with the shared weapon-use
+  guard (#151), so every command in `WEAPON_ACTIONS` is refused while
+  carrying. Switching automatic fire off, turrets and wheelguards stay
+  allowed. Boarding isn't refused: the obstacle stays on the person's record
+  (p. 23 implies it can be carried aboard); its weight isn't added.
+
+Interpretations for confirmation:
+- "In or beside": the Region must overlap the carrier's square or one of the
+  eight adjacent squares.
+- The obstacle is put down with an interior point of its shape on the centre
+  of the carrier's square (for a rectangle, its centre), keeping its saved
+  shape and tabletop size. A concave shape therefore always lands partly
+  under the carrier. A shape that would collapse at the new scene's scale
+  (a side or edge under one pixel before rounding, an outline that touches
+  itself, or a drop point that isn't strictly inside the rounded shape) is
+  refused. Scaled offsets are taken from the shape's first corner, so the
+  result doesn't depend on where it sat. A pick-up first runs the same
+  placement at the carrier's own centre and scale (`putDownRefusal`), so an
+  admitted obstacle can always be put down where it was picked up.
+- "Cannot use a weapon" refuses every weapon command, on foot and aboard a
+  vehicle, because both hands hold the obstacle (`carryingWeaponRefusal`,
+  which the obstacle commands register with the shared weapon-use guard).
+- A carrier who becomes unable to act keeps the obstacle until it is set
+  down. Page 23 doesn't say whether an injured carrier drops it.
+
+## Graded Climbing checks
+
+Classic (2014), p. 40, gives everyone Climbing at base level and grades the
+task: a tree is −1, a fence −2 and some buildings −3 to −5. The roll itself is
+the ordinary skill check from p. 39: 2d6 plus skill and modifiers, succeeding
+on 7 or more, and a natural 2 always fails. `CLIMBING_TASKS` and
+`climbingTask` in `module/rules/characters.mjs` hold the five grades. The
+existing `skillCheck` command takes an optional `climbingTask`, adds its
+modifier on top of the free additional modifier, the wounded −2 and the
+character's Climbing level, and names the task in the report. A task sent
+with any other skill is refused before rolling. The sheet's skill controls
+offer the grades and send one only with a Climbing check.
+
+Interpretations for confirmation: the building grade is chosen from the
+sheet like the free modifier, so the GM's p. 40 call is applied by whoever
+rolls rather than enforced as GM-only. Page 40 doesn't give a climbing
+duration, height per check or the result of a failed climb, so the check
+reports only success or failure. Moving the counter, timing and any fall
+injury stay with the GM (see "Explicit GM personal-fall amount").
+`tests/climbing-check.test.mjs` drives the command path.
+
+## Contests of skill
+
+Classic (2014), p. 39, lets the referee set two characters against each other
+in a contest of skills. In an ordinary contest each side makes the usual skill
+check with whatever modifiers the referee sets. One success against one
+failure wins. Two failures are inconclusive, and so are two successes unless
+one side succeeds by 5 or more than the other. A quick contest is a single
+roll each with modifiers, and the higher score wins; a tie is inconclusive.
+`CONTEST_KINDS` and `skillContest` in `module/rules/characters.mjs` decide
+the result from both sides' rolls on the existing `skillCheck` rule. The
+GM-only `skillContest` command rolls 2d6 for this character and for another
+conscious world character. Each side has its own skill and whole-number modifier, plus
+its own wounded −2, untrained −4 and Paramedic equipment bonus, and passes the
+same readiness checks as a single skill check. Nothing is saved: the report
+names the winner, or says the contest was inconclusive and may go on. The GM
+section of the sheet's skill controls picks the opponent, their skill and
+modifier, and the kind of contest.
+
+Interpretations for confirmation: both sides need 7, so "succeeds by 5 or
+more" compares modified totals. A quick contest compares scores only, so a
+natural 2 is just a low score there rather than an automatic loss. The
+opponent is a world character, as for first-aid helpers; an unlinked counter's
+own copy isn't offered. Whether an inconclusive contest continues is left to
+the GM, who rolls it again.
+`tests/skill-contests.test.mjs` drives the command path.
+
 ## Moving-vehicle grenade throws, in-flight obstacle history and retrieval helpers
 
 Classic (2014), pp. 7–8 and 34–35, supplies the sourced rules underlying the
@@ -2300,8 +4193,162 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   a report and must resolve interior effects. No automatic blast, cloud or
   damage is invented. Retrieving such a grenade from inside the vehicle is not
   implemented.
-- Not yet covered: setting a timer while seated during combat (a timer can still
-  be set between encounters), velocity carry, live in-flight obstacle history,
-  ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
+- Not yet covered: velocity carry (live in-flight obstacle history is described
+  below), ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
+
+### Setting a grenade timer while seated
+
+The `setGrenadeTimer` command now accepts a seated gunner, passenger or
+attached-sidecar passenger in an active encounter. Sources and choices:
+
+- Classic p. 34 says setting or changing a grenade's delay takes one second, and
+  that any occupant may use a hand weapon in a turn they do not fire a vehicle
+  weapon. The seated setting therefore uses the same five-phase operation as the
+  on-foot one and spends the shared crew firing action for the turn it starts.
+  The grenade is not activated, the previous delay stays until the operation
+  completes, and an interruption or a new encounter cancels it.
+- While the operation runs, the occupant is busy with personal equipment, so
+  they cannot fire vehicle weapons, throw or take other crew actions. A moving
+  vehicle must finish the phase's movement first, as for a throw.
+- Interpretation: drivers are refused during combat. The existing busy-crew rule
+  would leave the vehicle without an available driver for five phases, and
+  Classic does not say what happens to the vehicle meanwhile. A driver can still
+  set a timer between encounters and throw a pre-set grenade.
+- The operation and the firing action are recorded in one actor update, which is
+  re-read; an update cancelled by a hook is reported and nothing is claimed.
+- `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay
+  fixture. It has not been verified live in Foundry v14.
+
+### Vehicles crossing a grenade's flight
+
+Classic p. 35 says a grenade that hits a large solid object, such as a building
+or a car, while in flight bounces `1d - 1` squares, and an impact-fused grenade
+goes off at the point of impact. Classic pp. 34–35 give a one-second (five-phase)
+flight with the landing roll at touchdown. The saved workflow now tracks vehicle
+counters across that second instead of only where they stand at touchdown:
+
+- At the end of each phase a grenade is in the air (after that phase's movement
+  is final), the encounter records where every other vehicle counter stands
+  (`recordGrenadeFlightCounters`). The record for the end of the throw phase
+  covers the first fifth of the flight, and so on, so the fifth share uses the
+  positions at touchdown. The thrower's own counter is left out, as before.
+- At touchdown the landing roll fixes the actual path from the thrower to the
+  landing square. Each fifth of that path is checked only against the counters
+  recorded for its phase (`grenadeFlightImpacts`, using the existing
+  `recordGrenadeFlightObstacles` helper). Walls do not move and are checked along
+  the whole path. The earliest contact along the path wins
+  (`resolveGrenadeFlightHistory`), and the existing bounce, impact-fuse and
+  never-behind-the-thrower handling applies to it.
+- Interpretation: Classic does not say how the grenade's position is divided
+  across the second. Equal fifths of a straight path, sampled at the end of each
+  phase, are an implementation convention. A placed grenade has no flight and is
+  checked against counters as they stand when it is placed.
+- Gap, not invented: a counter is detected only when one of its edges crosses
+  that phase's share of the path. A counter that covers a whole share without an
+  edge crossing it in that phase's record does not deflect the grenade, because
+  Classic gives no rule for where or how such a grenade would bounce.
+- A grenade saved before this change, or one whose scene was unavailable at an
+  end of phase, has no record for some shares. Those shares use the counters at
+  touchdown (the earlier behaviour), and the landing report lists them.
+- Records are validated strictly. A malformed record stops the phase advance
+  before anything is applied, and an end of phase that repeats never replaces an
+  earlier record for the same share.
+- `tests/grenade-flight-obstacles.test.mjs` covers the helpers and the saved
+  workflow in the gameplay fixture. It has not been verified live in Foundry v14.
+
+## Remote-controlled mines, December 22, 2026 (Issue #9)
+
+Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
+cable. Doing so is a firing action, and the mines go off when the controller
+chooses. Mines that go off either by remote control or when run over cost
+double. The p. 32 blast itself is unchanged: each tire within 1" of any edge of
+the mine counter takes the mine's tire damage, the vehicle over the mines takes
+the underbody damage, and the counter is removed.
+
+- **Layers.** The mine and reinforced mine layers each have a remote-only
+  variant and a dual-trigger variant (`remoteMine`, `dualMine`,
+  `remoteImprovedMine`, `dualImprovedMine`). The weapon records its
+  `mineTrigger`.
+- **Laying.** A field laid by one of these layers records its trigger and the
+  laying vehicle. Placing it works as for any dropped weapon: one vehicle
+  update charges the ammunition and firing action, then the counter is placed.
+  Once the counter is placed, the encounter records the deployment (field
+  UUID, layer, kind and trigger), confirmed by read-back. If that record does
+  not save, the GM is told that the field cannot be set off by remote control.
+  Only a field matching a recorded deployment can be set off remotely, so
+  hazard flags on a hand-made drawing are not enough.
+- **Contact.** Crossing a remote-only field never sets it off. Dual fields keep
+  the ordinary p. 32 crossing check. Any mine set off by contact (ordinary or dual) rolls all its damage first.
+  One save then does three things: it records the field as gone off, puts its
+  vehicle hits (each struck tire, and the crossing vehicle's underbody) at the
+  head of the queued hits, and queues its burst. The vehicle hits then resolve
+  at once, as recorded steps. The crossing vehicle's tire-loss and underbody
+  hazards are read at the contact pose.
+  - The counter is flagged spent before that save. If the save fails, the
+    stored encounter is read back, giving one of three outcomes:
+    - Record absent: nothing applies, the flag is cleared and the field
+      stays live.
+    - Record landed: its hits resolve at phase end and the counter is removed.
+    - Record unreadable: the field stays inert until the GM checks the
+      encounter. The GM then either lets the queued hits resolve or re-arms
+      the counter. An unreadable record is never taken as not saved.
+    Remote detonation follows the same rules.
+  - Reports and chat never carry a failure's raw text. A removal or
+    registration failure gives the reason in the GM's notice only.
+  - An interrupted hit, and those after it, resume at phase end, so nothing
+    applies twice. The counter is still removed, and the public message keeps
+    the GM-only reason out of chat.
+  - The field never goes off again, even if its counter cannot be removed (a
+    removal that does not read back is reported for the GM). Before removal
+    the counter is flagged spent on the drawing itself, so a surviving counter
+    stays spent in later encounters too (remote fields as well).
+  - Mines set off over a queued hit that has already started stop with nothing
+    applied, until the GM resolves that hit. No field recorded as
+  gone off goes off again, by contact or by remote control, even if its
+  counter is still on the scene.
+- **Setting off.** The `detonateMines` command, also on the record sheet, lets
+  a crew member of the laying vehicle who is not a passenger set off one of its
+  recorded fields on the vehicle's scene, after movement is complete. It runs
+  in this order:
+  1. Every die is rolled.
+  2. The crew member's firing action for the turn is recorded, judged by
+     read-back.
+  3. One encounter save queues the hits and records the field, by its
+     scene-qualified drawing UUID, as gone off. If that save does not land,
+     the firing action is given back and the mines stay live.
+  4. The counter is removed. If removal fails, the GM is told to remove it.
+- **Who the blast reaches.**
+  - Each vehicle is hit once, however many of its tokens are in the blast.
+  - Its hits carry the heading of its first token that the blast reaches.
+  - As for contact mines, the tire damage is wheel damage that wheelguards do
+    not intercept, and it brings only tire-loss hazards, not the weapon-hit
+    hazard.
+  - Pedestrians in the burst radius take the ordinary mine burst, and a vehicle
+    over the mines does not shield them.
+- **Resolution.** The queued hits resolve at phase end like any other queued
+  hit, as recorded steps (component-hits.mjs). A cancelled or failed write
+  retries without applying anything twice, and a mine tire hit's record calls
+  for no wheelguard die.
+
+Interpretations for confirmation:
+
+- "Double the cost" means the mines, which are the layer's ammunition; the
+  layer costs the same. Remote-only mines cost the same as ordinary ones.
+- The underbody damage, which p. 32 gives to the vehicle that set the mines
+  off, goes to every vehicle whose counter overlaps the mine counter at
+  detonation. Vehicles merely within 1" take only tire damage.
+- The page gives no range for the control, so none is applied, and the
+  controlling vehicle need not still have its layer. A destroyed vehicle
+  cannot set off its mines.
+- Setting mines off is a firing action, so its damage resolves at phase end
+  with weapon fire. Mines that are run over still take effect at once.
+- Like contact detonation, the blast reaches counters on every scene level,
+  because road fields carry no level.
+
+Not implemented: choosing radio or cable (p. 32 gives them no different
+effect), cutting a control cable, and remote control of fields laid before the
+encounter or outside it.
+
+Tests: `tests/remote-mines.test.mjs`.

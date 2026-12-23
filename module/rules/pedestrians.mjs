@@ -6,18 +6,34 @@ import {phaseStamp} from "./hazards.mjs";
 import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {personalSpeedPenalty} from "./personal-armor.mjs";
 import {stairsBlockingFloor} from "./pedestrian-stairs.mjs";
+import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
 export const representedOnFoot=(system,participating=false)=>system.onFoot!==false&&(participating||Boolean(system.pedestrian?.encounter));
-export function pedestrianTarget(system) {
-  const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover");
-  return {blocked:cover==="safe",modifier:cover==="peeking"?-2:data.prone?(cover==="rubble"?-5:-1):0};
+// A pedestrian is in rubble when the GM set rubble cover, or when its square
+// is in a rubble Region (`inRubble`) and the GM set no other cover; peeking
+// and complete cover keep their own effect.
+const inRubbleCover=(data,inRubble)=>{const cover=data.cover??"open";return cover==="rubble"||(cover==="open"&&inRubble);};
+// Classic p. 37 and the to-hit table: fire at a pedestrian in rubble is at -4;
+// prone in rubble, -5 (p. 38); prone in the open, -1. Melee is not fire
+// (`fire: false`), so the standing -4 is left out there.
+export function pedestrianTarget(system,{inRubble=false,fire=true}={}) {
+  const data=system.pedestrian??{},cover=choice(data.cover??"open",["open","rubble","peeking","safe"],"pedestrian cover"),rubble=inRubbleCover(data,inRubble);
+  return {blocked:cover==="safe",rubble,modifier:cover==="peeking"?-2:data.prone?(rubble?-5:-1):rubble&&fire?-4:0};
 }
+// Classic p. 37: a pedestrian firing from rubble is braced (+1, the to-hit
+// table's bonus for a pedestrian braced against a solid object).
+export const rubbleBraced=(system,{inRubble=false}={})=>inRubbleCover(system.pedestrian??{},inRubble)?1:0;
 export const restRequired=data=>Math.ceil((data.sprintPhases??0)/2);
 export const resting=data=>(data.pace==="rest"&&(data.restPhases??0)<restRequired(data));
 export const normalRunningSpeed=system=>Math.max(0,Math.min(25,12.5+2.5*Math.max(0,characterSkill(system,"running"))))-personalSpeedPenalty(system);
+// Classic p. 23: a pedestrian carrying an obstacle moves one square per turn.
 export function pedestrianSpeed(system) {
+  const speed=uncappedSpeed(system);
+  return carryingObstacle(system)?Math.min(speed,OBSTACLE_CARRY_SPEED):speed;
+}
+function uncappedSpeed(system) {
   const data=system.pedestrian??{},base=normalRunningSpeed(system);
   if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data)||["stationary","rest"].includes(data.pace))return 0;
   if(data.pace==="crawl")return data.prone?(personalImpairment(system).crawlOnly?7.5:5):0;
@@ -26,8 +42,28 @@ export function pedestrianSpeed(system) {
   return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
 }
 export function pedestrianAllowance(system,state) {
+  // Classic p. 37: a step through rubble is the whole turn's movement.
+  if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
+  const allowance=uncappedAllowance(system,state);
+  if(!carryingObstacle(system))return allowance;
+  const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
+  return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
+}
+// Conditions that stop all pedestrian movement this phase, whatever the pace.
+function movementStopped(system,state) {
   const data=system.pedestrian??{};
-  if(!conscious(system)||system.onFoot===false||system.personalOperation?.encounter||system.boarding?.encounter||stairsBlockingFloor(data,state)||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`)return 0;
+  return !conscious(system)||system.onFoot===false||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`;
+}
+// Whether the pedestrian may take a step at its own pace this turn, ignoring
+// the phase schedule (used for the fixed one-square rubble rate, p. 37).
+export function pedestrianCanMove(system,state) {
+  if(movementStopped(system,state))return false;
+  if(system.pedestrian?.pace==="crawl"&&!system.pedestrian?.prone)return false;
+  return pedestrianSpeed(system)>0;
+}
+function uncappedAllowance(system,state) {
+  const data=system.pedestrian??{};
+  if(movementStopped(system,state))return 0;
   if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(30)[state.phase-1]/4:[2,4].includes(state.phase)?0.25:0;}
   return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
 }
@@ -40,6 +76,7 @@ export function choosePace(system,{pace,speed},state) {
   if(resting(data)&&pace!=="rest")throw new Error("Finish the required rest before acting again.");
   if(data.prone&&["run","sprint"].includes(pace))throw new Error("Stand up before running.");
   if(pace==="crawl"&&!data.prone)throw new Error("Drop prone before crawling.");
+  if(carryingObstacle(system)&&["sprint","crawl"].includes(pace))throw new Error("A pedestrian carrying an obstacle can't sprint or crawl; put it down first.");
   if(pace==="sprint"&&stairsBlockingFloor(data,state))throw new Error("Sprinting cannot be used on stairs.");
   if(pace==="sprint"&&((data.sprintPhases??0)>=50||(data.runAfterSprint??0)>0))throw new Error("Rest before starting another sprint.");
   const base=normalRunningSpeed(system);
@@ -63,3 +100,27 @@ export function pedestrianStep({x,y},dx,dy) {
 export function pedestrianSize(gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});return {width:3.75/gridDistance,height:3.75/gridDistance};
 }
+
+// The refusals the pedestrian service raises from the character and the
+// encounter alone, in its order: the shared checks for every on-foot action
+// except GM cover, then dropProne's and standUp's own. Null when none applies.
+// `participant` says the character is in the running encounter. The service
+// and the sheet's explanations both use it, so their wording is the same.
+export function pedestrianActionRefusal(system,action,state,{participant}) {
+  if(!state?.active||!participant||system.onFoot===false)return "Start an encounter including this pedestrian first.";
+  if(!conscious(system))return "This character cannot act.";
+  if(system.boarding?.encounter)return "Finish the pending door or boarding action first.";
+  if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
+  const data=system.pedestrian??{};
+  if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
+  if(action==="standUp") {
+    if(personalImpairment(system).crawlOnly)return "Irritant exposure permits only crawling or remaining prone.";
+    if(!data.prone)return "This character is already standing.";
+    if(resting(data))return "Finish resting before standing up.";
+    if(data.standingUntil)return "This character is already standing up.";
+  }
+  return null;
+}
+// A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.
+export const NO_STEP_LEFT="No quarter-inch step remains this phase.";
+export const stepExhausted=(system,state)=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state)+1e-8;

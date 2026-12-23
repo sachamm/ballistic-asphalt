@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic (2014) p. 24 combat effects of water and off-road ground (#13):
+// tires in water are harder or impossible to target, dropped weapons used in
+// water lose effect or are hidden and risk a flooded port, and an off-road
+// roll does 1d-2 instead of 1d. Recorded in docs/rules-sources.md.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {submergedTireRefusal,waterPortFlooded,offroadRollDamage} from "../module/rules/terrain.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gun,RegionDocument} from "./support/gameplay-fixture.mjs";
+
+beforeEach(resetGameplay);
+
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function water(name,depthFeet,shape) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"water",depthFeet}}}});
+  scene.regions.push(region);return region;
+}
+// Dice in order for the next rolls; others use the fixture's fixed 3s.
+function dice(...queue) {
+  const Fixed=globalThis.Roll;
+  globalThis.Roll=class extends Fixed {
+    async evaluate() {
+      const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);
+      if(!match||!queue.length)return super.evaluate();
+      const values=Array.from({length:Number(match[1])},()=>queue.shift()??3);
+      this.total=values.reduce((a,b)=>a+b,0)+Number(match[3]??0);this.dice=[{results:values.map(result=>({result,active:true}))}];return this;
+    }
+  };
+}
+// The target's counter is centred at (0.25, 0.5) in; the firer's at (0.25, 4.5) in.
+const AT_TARGET=rect(0,0,100,200);
+async function duel() {
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  const ta=token(a,0,400,0),tb=token(b,0,0,180),weapon=await gun(a);canvas.scene=scene;
+  await command("start");
+  const fire=payload=>command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,person:p.id,side:"front",...payload});
+  return {a,b,weapon,fire,ta,tb};
+}
+
+test("the rules: refusal text, port flooding on 1-2, and 1d-2 only for an off-road roll",()=>{
+  assert.equal(submergedTireRefusal(["Creek","Ford"],1.5),"Tires in over a foot of water cannot be targeted (Creek, Ford: 1.5 ft).");
+  assert.deepEqual([1,2,3,4,5,6].map(waterPortFlooded),[true,true,false,false,false,false]);
+  assert.throws(()=>waterPortFlooded(0),/Port roll/);
+  assert.equal(offroadRollDamage("1d6",true),"1d6-2");
+  assert.equal(offroadRollDamage("1d6",false),"1d6");
+});
+
+test("a vehicle weapon aimed at a tire in over 6 in of water takes -2, and over a foot is refused before any shot",async()=>{
+  const {weapon,fire}=await duel();
+  const creek=water("Creek",1,AT_TARGET);
+  assert.match(await fire({targetType:"tire",tire:0}),/"water":-2/);
+  assert.equal(weapon.system.ammunition.value,19);
+  creek.source.flags["ballistic-asphalt"].terrain.depthFeet=0.5;saved.turn=2;
+  assert.doesNotMatch(await fire({targetType:"tire",tire:0}),/"water"/);
+  creek.source.flags["ballistic-asphalt"].terrain.depthFeet=1.5;saved.turn=3;
+  await assert.rejects(fire({targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Creek"],1.5));
+  assert.equal(weapon.system.ammunition.value,18,"nothing is spent on a refused shot");
+  // The body is still a target in deep water.
+  assert.doesNotMatch(await fire({targetType:"body"}),/"water"/);
+});
+
+test("the deepest water under the target's counter decides, and water elsewhere does not count",async()=>{
+  const {fire}=await duel();
+  water("Shallows",0.5,AT_TARGET);water("Channel",2,rect(0,50,100,30));
+  await assert.rejects(fire({targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Shallows","Channel"],2));
+  const {fire:other}=await (async()=>{resetGameplay();return duel();})();
+  water("Far pond",3,rect(1000,1000,100,100));
+  assert.doesNotMatch(await other({targetType:"tire",tire:0}),/"water"/);
+});
+
+test("a hand weapon aimed at a tire in water follows the same rule",async()=>{
+  const p=driver("Walker"),q=driver("B"),b=vehicle("B",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
+  token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"antiVehicleRifle"});const weapon=p.items.at(-1);
+  await command("start");
+  const creek=water("Creek",1,AT_TARGET);
+  assert.match(await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire:0}),/"water":-2/);
+  creek.source.flags["ballistic-asphalt"].terrain.depthFeet=2;saved.turn=2;
+  await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Creek"],2));
+});
+
+async function dropper(preset) {
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("preset",a,{preset});const weapon=a.items.at(-1);await command("start");
+  return {a,p,t,weapon,drop:()=>command("attack",a,{tokenUuid:t.uuid,itemId:weapon.id,person:p.id})};
+}
+const AT_DROPPER=rect(0,300,100,300);
+
+test("oil dropped from a vehicle in water has no effect but is used up; the port roll is reported",async()=>{
+  const {weapon,drop}=await dropper("oil");
+  water("Creek",1,AT_DROPPER);
+  const ammunition=weapon.system.ammunition.value;
+  assert.match(await drop(),/^A: oil dropped in water \(Creek\) spreads and has no effect; port roll 3: no water backs up; ammunition /);
+  assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
+  assert.equal(weapon.system.durability.value,weapon.system.durability.max);
+});
+
+test("mines dropped in water are placed hidden; a port roll of 1 or 2 damages the weapon by 1d-3",async()=>{
+  const {weapon,drop}=await dropper("mine");
+  water("Creek",1,AT_DROPPER);
+  const durability=weapon.system.durability.value;
+  dice(2,6);
+  assert.match(await drop(),/placed mines field, hidden \(dropped in water: Creek\); port roll 2: water backs up, 1d6-3 \[6\] = 3, 3 damage to the weapon; ammunition/);
+  assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].hidden,true);
+  assert.equal(scene.drawings[0].flags["ballistic-asphalt"].hazard.kind,"mine");
+  assert.equal(weapon.system.durability.value,Math.max(0,durability-3));
+});
+
+test("a drop whose ammunition saves but whose port damage a hook strips is reported with its field",async()=>{
+  const {a,weapon,drop}=await dropper("mine");water("Creek",1,AT_DROPPER);dice(2,6);
+  const original=a.update.bind(a);a.update=async(patch,...rest)=>original(patch.items?{...patch,items:patch.items.map(({system:{durability,...system},...item})=>({...item,system}))}:patch,...rest);
+  let message;try{await drop().catch(error=>{message=error.message;});}finally{a.update=original;}
+  const port=weapon.system.durability.value,left=Math.max(0,port-3);
+  assert.match(message,new RegExp(`saved in part; nothing was queued\\. ${weapon.name} \\(${weapon.id}\\) fired; place the mines field at \\([\\d.-]+, [\\d.-]+\\), hidden by hand; repair ${weapon.name} \\(${weapon.id}\\) system\\.durability\\.value: was ${port}, planned ${left}, now ${port}; set it to ${left}\\.$`));
+});
+
+test("a flooded port's 1d-3 never repairs the weapon, and smoke from water is placed visibly",async()=>{
+  const {weapon,drop}=await dropper("smoke");
+  water("Creek",1,AT_DROPPER);
+  const durability=weapon.system.durability.value;
+  dice(1,1);
+  assert.match(await drop(),/placed smoke field from water \(Creek\); port roll 1: water backs up, 1d6-3 \[1\] = [-0-9]+, 0 damage to the weapon/);
+  assert.equal(weapon.system.durability.value,durability);assert.equal(scene.drawings[0].hidden,undefined);
+});
+
+test("dropped weapons out of water are unchanged",async()=>{
+  const {drop}=await dropper("oil");
+  water("Pond",1,rect(1000,1000,100,100));
+  assert.match(await drop(),/^A: placed oil field; ammunition/);
+  assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].hidden,undefined);
+});
+
+async function rolling(surface) {
+  const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+  await command("build",a);await command("start");a.system.speed=10;
+  a.system.conditions={...a.system.conditions,surface};
+  return {a,t};
+}
+
+test("a roll off-road does 1d-2 to the side that hits the ground, never less than 0",async()=>{
+  for(const [surface,face,expected] of [["offroad",4,2],["offroad",1,0],["paved",4,4]]) {
+    resetGameplay();
+    const {a,t}=await rolling(surface);
+    const armor=a.system.armor.right.value;
+    a.system.turnState.crash={kind:"roll",total:11,direction:1,travelHeading:0,damage:"1d6",firePenalty:null};
+    dice(face);
+    await command("crash",a,{tokenUuid:t.uuid});
+    assert.equal(armor-a.system.armor.right.value,expected,`${surface}, die ${face}`);
+  }
+});
+
+test("an off-road roll onto the underbody does 1d-2 to each tire, never healing one",async()=>{
+  const {a,t}=await rolling("offroad");
+  const tires=a.system.tires.map(tire=>tire.value);
+  a.system.turnState.crash={kind:"roll",total:11,direction:1,travelHeading:0,damage:"1d6",firePenalty:null,started:true};
+  a.system.turnState.rollSide=3;
+  dice(4,1,6,2);
+  await command("crash",a,{tokenUuid:t.uuid});
+  assert.deepEqual(a.system.tires.map(tire=>tire.value),tires.map((value,index)=>value-[2,0,4,0][index]));
+});
+
+test("burning oil dropped in water ignites but disperses: no field, and the shot is used",async()=>{
+  const {weapon,drop}=await dropper("burningOil");
+  water("Creek",1,AT_DROPPER);
+  const ammunition=weapon.system.ammunition.value;
+  assert.match(await drop(),/^A: burning oil dropped in water \(Creek\) ignites but disperses and has no effect; port roll 3/);
+  assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
+});

@@ -13,7 +13,8 @@ export const TERRAIN_REGION_KINDS = [
   "debris",
   "obstacle",
   "rubble",
-  "fixedObstacle"
+  "fixedObstacle",
+  "ramp"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];
@@ -358,6 +359,18 @@ function findEarliestContact(start, end, length, width, polygon) {
   return search(0, 1, footStart, footEnd, 0);
 }
 
+// Contacts for a counter arriving from the air (a jump landing): every Region
+// under the landing footprint is a fresh entry at the landing pose, not a
+// region the counter was already inside, so its entry effects apply.
+export function arrivalContacts(contacts) {
+  return contacts.map(contact => contact.startedInside ? {
+    ...contact, startedInside: false, persistedFromStart: false, entered: true,
+    entries: Math.max(1, contact.entries ?? 0),
+    entryPoints: [{ index: 0, pose: contact.firstContactPose }, ...(contact.entryPoints ?? [])],
+    firstContactIndex: 0
+  } : contact);
+}
+
 export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.05 } = {}, regions = []) {
   if (!Array.isArray(path) || path.length === 0) throw new RangeError("Movement path requires at least one pose.");
   if (!Array.isArray(regions)) throw new RangeError("Regions must be an array.");
@@ -383,20 +396,27 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
     const startedInside = startHit;
     let endedInside = startHit;
     let contactAfterStart = false;
+    // Still in contact at the first sample after the start (it did not leave first).
+    let persistedFromStart = false;
     let firstContactIndex = startHit ? 0 : -1;
     let firstContactPose = startHit ? samples[0] : null;
     let entries = 0;
+    // Every entry from outside, at its earliest-contact position along the
+    // sampled path (fractional sample index), including later re-entries.
+    const entryPoints = [];
     let previousHit = startHit;
 
     for (let sampleIndex = 1; sampleIndex < footprints.length; sampleIndex++) {
       const endHit = polygonsOverlapInterior(footprints[sampleIndex], polygon);
       if (endHit) contactAfterStart = true;
+      if (sampleIndex === 1 && startHit && endHit) persistedFromStart = true;
       if (sampleIndex === footprints.length - 1) endedInside = endHit;
       if (!previousHit) {
         const earliestT = findEarliestContact(samples[sampleIndex - 1], samples[sampleIndex], length, width, polygon);
         if (earliestT !== null) {
           contactAfterStart = true;
           entries++;
+          entryPoints.push({ index: (sampleIndex - 1) + earliestT, pose: interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT) });
           if (firstContactIndex === -1) {
             firstContactIndex = (sampleIndex - 1) + earliestT;
             firstContactPose = interpolatePose(samples[sampleIndex - 1], samples[sampleIndex], earliestT);
@@ -420,8 +440,10 @@ export function detectTerrainRegions(path, { length = 1, width = 0.5, step = 0.0
         startedInside,
         endedInside,
         contactAfterStart,
+        persistedFromStart,
         entered: entries > 0,
         entries,
+        entryPoints,
         firstContactIndex,
         firstContactPose
       });
@@ -462,6 +484,95 @@ export function obstacleContactResult({ tireRolls = [], startedOnObstacle = fals
     hazard: 3,
     tireDamage: tireRolls.map(debrisTireDamage)
   };
+}
+
+// The damage a vehicle took during one phase, compared between two records
+// of its damage points (see vehicleDamageRecord in the service). Classic
+// pp. 22-23 count the points a car takes in a phase. Interpretation: armor
+// (plastic and metal, sidecar armor included), component DP and tire DP all
+// count, and only decreases do, value by value: a part added or a value
+// raised during the phase does not offset damage elsewhere (a value damaged
+// and raised again in the same phase shows only its net loss). Occupant
+// injuries are not vehicle damage. The point hit is the side whose armor
+// (sidecar armor included) and tires lost the most (top and underbody count
+// as behind, as their debris goes behind); component damage has no side. With no armor or
+// tire loss, or a tie between sides, the point is unclear (`located: false`)
+// and the counter goes behind the vehicle for the GM to move.
+const DAMAGE_PLACEMENTS = ["front", "rear", "left", "right"];
+const loss = (before, after) => Math.max(0, (Number(before) || 0) - (Number(after) || 0));
+const tirePlacement = corner => {
+  const text = String(corner ?? "");
+  return text.includes("left") ? "left" : text.includes("right") ? "right" : text.includes("front") ? "front" : "rear";
+};
+export function phaseDamageTaken(before, after) {
+  for (const [record, label] of [[before, "Earlier damage record"], [after, "Current damage record"]]) {
+    if (!record || typeof record !== "object" || !record.armor || typeof record.armor !== "object") throw new RangeError(`${label} must list armor.`);
+  }
+  const bySide = Object.fromEntries(DAMAGE_PLACEMENTS.map(side => [side, 0]));
+  let phaseDamage = 0, metalArmorLost = 0, wholeWheelLost = false;
+  for (const key of ["armor", "sidecarArmor"]) {
+    for (const side of HIT_LOCATIONS) {
+      const was = before[key]?.[side], now = after[key]?.[side];
+      if (!was || !now) continue;
+      const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
+      phaseDamage += plastic + metal; metalArmorLost += metal;
+      // A sidecar faces the same way as its cycle, so its sides are the vehicle's.
+      bySide[side === "top" || side === "underbody" ? "rear" : side] += plastic + metal;
+    }
+  }
+  for (const [id, dp] of Object.entries(before.components ?? {})) {
+    if (Object.hasOwn(after.components ?? {}, id)) phaseDamage += loss(dp, after.components[id]);
+  }
+  // Wheelguard armor counts as armor (metal included) at its wheel's side.
+  for (const [id, was] of Object.entries(before.wheelguards ?? {})) {
+    const now = after.wheelguards?.[id];
+    if (!was || !now) continue;
+    const plastic = loss(was.plastic, now.plastic), metal = loss(was.metal, now.metal);
+    phaseDamage += plastic + metal; metalArmorLost += metal;
+    bySide[tirePlacement(now.corner)] += plastic + metal;
+  }
+  // Tires (an array or an object keyed by index) are matched by position when
+  // the corner there is unchanged, otherwise by a corner that only one tire
+  // has in each record, so a reordered list neither adds nor hides damage.
+  const tireList = tires => Object.entries(tires ?? {}).filter(([, tire]) => tire).map(([index, tire]) => ({ index, tire, corner: String(tire.corner ?? "") }));
+  const earlierTires = tireList(before.tires), laterTires = tireList(after.tires), lostWheelSides = new Set();
+  const single = (list, corner) => { const found = list.filter(entry => entry.corner === corner); return found.length === 1 ? found[0] : null; };
+  for (const { index, tire: was, corner } of earlierTires) {
+    const same = laterTires.find(entry => entry.index === index && entry.corner === corner);
+    const now = (same ?? (single(earlierTires, corner) && single(laterTires, corner)))?.tire;
+    if (!now) continue;
+    const tireLoss = loss(was.value, now.value);
+    phaseDamage += tireLoss;
+    bySide[tirePlacement(now.corner)] += tireLoss;
+    if (!was.wheelLost && now.wheelLost) { wholeWheelLost = true; lostWheelSides.add(tirePlacement(now.corner)); }
+  }
+  const most = Math.max(...Object.values(bySide));
+  const sides = DAMAGE_PLACEMENTS.filter(side => bySide[side] === most);
+  // With no armor or tire loss on any side (a wheel lost whose tire was
+  // already at 0 DP), the lost wheel's side is the point hit.
+  if (most <= 0 && lostWheelSides.size === 1) { const [side] = lostWheelSides; return { phaseDamage, metalArmorLost, wholeWheelLost, hitLocation: side, located: true }; }
+  const located = most > 0 && sides.length === 1;
+  return { phaseDamage, metalArmorLost, wholeWheelLost, hitLocation: located ? sides[0] : "rear", located };
+}
+
+// Where a produced debris or obstacle counter goes: a 1/2" by 1/4" counter
+// (Classic p. 22, the debris counter size; the obstacle size is not given, so
+// the same counter is used) touching the middle of the vehicle's side, its
+// long edge along that side. Pose and sizes in inches; returns the counter's
+// corners in inches.
+export const PRODUCED_COUNTER = Object.freeze({ long: 0.5, short: 0.25 });
+export function producedCounterCorners(pose, placement, { length = 1, width = 0.5 } = {}) {
+  const at = validPose(pose, "Vehicle pose");
+  choice(placement, DAMAGE_PLACEMENTS, "counter placement");
+  finite(length, "Length", { min: Number.EPSILON }); finite(width, "Width", { min: Number.EPSILON });
+  const { long, short } = PRODUCED_COUNTER;
+  const forward = placement === "front" ? 1 : placement === "rear" ? -1 : 0, right = placement === "right" ? 1 : placement === "left" ? -1 : 0;
+  const angle = at.rotation * Math.PI / 180;
+  const ahead = { x: Math.sin(angle), y: -Math.cos(angle) }, aside = { x: Math.cos(angle), y: Math.sin(angle) };
+  const reach = forward ? length / 2 + short / 2 : width / 2 + short / 2;
+  const center = { x: at.x + ahead.x * forward * reach + aside.x * right * reach, y: at.y + ahead.y * forward * reach + aside.y * right * reach, rotation: at.rotation };
+  // Across the car at the front or rear, along it at the sides.
+  return forward ? counterCorners(center, short, long) : counterCorners(center, long, short);
 }
 
 // Classic pp. 22-23: debris (10+ phase damage) vs obstacle (20+ damage, whole wheel lost, or metal armor lost).
@@ -596,6 +707,25 @@ export function submergedTireTargeting(depthFeet) {
   if (depthFeet > 1) return { targetable: false, toHitModifier: null };
   if (depthFeet > 0.5) return { targetable: true, toHitModifier: -2 };
   return { targetable: true, toHitModifier: 0 };
+}
+
+// Classic p. 24: the refusal for a tire target in over a foot of water.
+export function submergedTireRefusal(names, depthFeet) {
+  return `Tires in over a foot of water cannot be targeted (${names.join(", ")}: ${depthFeet} ft).`;
+}
+
+// Classic p. 24: each use of a dropped weapon in water rolls 1d; on 1 or 2
+// water backs up through the open port and the weapon takes 1d-3 damage.
+export const WATER_PORT_DAMAGE = "1d6-3";
+export function waterPortFlooded(die) {
+  finite(die, "Port roll", { min: 1, max: 6, integer: true });
+  return die <= 2;
+}
+
+// Classic p. 24: a roll off-road does 1d-2 to each side that hits the ground,
+// and to the tires, instead of 1d.
+export function offroadRollDamage(damage, offroad) {
+  return offroad && damage === "1d6" ? "1d6-2" : damage;
 }
 
 // Classic p. 24: oil/burning oil ineffective in water; mines and spikes remain active and hidden.

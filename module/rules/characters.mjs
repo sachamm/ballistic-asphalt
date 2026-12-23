@@ -52,6 +52,44 @@ export function skillCheck({dice,level=-1,modifier=0}) {
   return {dice,total,success:dice!==2&&total>=7};
 }
 
+// Classic p. 39 Contests of Skill. The referee calls the contest, picks each
+// side's skill and modifiers, and decides whether an inconclusive contest goes
+// on. In an ordinary contest each side makes a normal skill check: a success
+// beats a failure, two failures are inconclusive, and two successes are won
+// only by a side that succeeds by five or more than the other. Both sides need
+// 7, so comparing margins is comparing totals. A quick contest is one roll each
+// with the higher score winning and a tie inconclusive; it compares scores
+// only, so a natural two is just a low score there (our reading: p. 39 gives
+// the natural-two failure for checks, and a quick contest has no success test).
+export const CONTEST_KINDS=Object.freeze({ordinary:"Contest of skills",quick:"Quick contest of skills"});
+export function skillContest({kind,sides}) {
+  choice(kind,Object.keys(CONTEST_KINDS),"contest kind");
+  if(!Array.isArray(sides)||sides.length!==2)throw new Error("A contest of skills has exactly two sides.");
+  const [a,b]=sides.map(side=>skillCheck(side));
+  if(kind==="quick") {
+    const winner=a.total===b.total?null:a.total>b.total?0:1;
+    return {kind,results:[a,b],winner,reason:winner===null?"tie":"higher score"};
+  }
+  if(a.success!==b.success)return {kind,results:[a,b],winner:a.success?0:1,reason:"only success"};
+  if(!a.success)return {kind,results:[a,b],winner:null,reason:"both failed"};
+  const difference=a.total-b.total;
+  return Math.abs(difference)>=5?{kind,results:[a,b],winner:difference>0?0:1,reason:"succeeded by 5 or more"}:{kind,results:[a,b],winner:null,reason:"both succeeded by less than 5 apart"};
+}
+
+// Classic p. 40: everyone has base-level Climbing. A tree is -1, a fence -2 and
+// some buildings -3 to -5; the referee grades the building. Climbing time,
+// distance and fall injury are not given there and stay with the GM.
+export const CLIMBING_TASKS=Object.freeze({
+  tree:Object.freeze({label:"Tree",modifier:-1}),
+  fence:Object.freeze({label:"Fence",modifier:-2}),
+  building3:Object.freeze({label:"Building, GM grade",modifier:-3}),
+  building4:Object.freeze({label:"Building, GM grade",modifier:-4}),
+  building5:Object.freeze({label:"Building, GM grade",modifier:-5})
+});
+export function climbingTask(task) {
+  return CLIMBING_TASKS[choice(task,Object.keys(CLIMBING_TASKS),"climbing task")];
+}
+
 export function campaignTransaction({kind,amount,prestige=0,funds=0,personalUse=false}) {
   choice(kind,["arenaPrize","newVehicle","repairBill","ammunition","upkeep"],"transaction type");
   finite(amount,"Amount",{min:0});finite(prestige,"Prestige",{integer:true});finite(funds,"Funds",{min:0});

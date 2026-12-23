@@ -3,6 +3,7 @@ import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelgu
 import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {itemChange} from "./component-hits.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -58,15 +59,15 @@ export async function removeEquipment(actor,itemId,state) {
   return `${item.name} removed from ${actor.name}.`;
 }
 
+// The shroud's interception of a tire hit; it writes nothing, as the caller saves the shroud's change with the tire's in one update, so a retry never rolls or damages it twice.
 export async function interceptWheelguard(actor,index,hit,roll) {
-  const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===actor.system.tires[index].corner);
+  const corner=actor.system.tires[index].corner;
+  const guard=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===corner);
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),dice:hit.dice??[],burst:hit.burst});
-  await guard.update({"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0});
-  await refreshHandlingEquipment(actor);
-  return {amount:result.remaining,summary:`shroud intercepted (${dice}), absorbed ${result.absorbed}`};
+  return {amount:result.remaining,summary:`shroud intercepted (${dice}), absorbed ${result.absorbed}`,guard:itemChange(guard.id,{"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
 
 export async function burnWheelguards(actor) {

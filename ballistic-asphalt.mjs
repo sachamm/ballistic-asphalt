@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
-import { BallisticActorSheet, BallisticItemSheet } from "./module/sheets/record-sheet.mjs";
-import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor } from "./module/services/gameplay.mjs";
+import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged } from "./module/sheets/record-sheet.mjs";
+import { registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {CampaignReview} from "./module/sheets/campaign-review.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
+import {configureTerrainRegion} from "./module/services/terrain-regions.mjs";
+import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
@@ -24,7 +26,11 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready",()=>{
-  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor};
+  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion,openTerrainRegion:region=>TerrainRegionConfig.open(region)};
+  migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
 });
 Hooks.on("preCreateActor",initializeActorCounter);
+Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
 Hooks.on("preCreateToken",normalizeCounter);
+Hooks.on("updateActor",(actor,changes)=>{if(inspectionRightsChanged.actor(actor,changes))closeConcealedRecords();});
+Hooks.on("updateUser",(user,changes)=>{if(inspectionRightsChanged.user(user,changes))closeConcealedRecords();});

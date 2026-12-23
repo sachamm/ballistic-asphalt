@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious} from "../rules/personal-effects.mjs";
-import {armoredVestCompatible} from "../rules/personal-vests.mjs";
-import {backpackItem,vestItem,storageMove} from "../rules/personal-storage.mjs";
+import {backpackItem,storageMove} from "../rules/personal-storage.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
-import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {privately} from "./gm-notice.mjs";
+import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
@@ -20,16 +21,10 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
     const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  const ped=actor.system.pedestrian??{},foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
-  if(!conscious(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace))throw new Error("Finish the pending action, sprint, crawl, standing or rest before changing backpack equipment.");
-  if(checkAction&&actor.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
-  if(!foot&&allowSeated) {
-    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
-    if(vehicles.length!==1||vehicles[0].system.destroyed)throw new Error("Record an available occupied vehicle before using a vest.");
-    if(checkAction)await assertMovementComplete(state);return {};
-  }
-  if(!foot)throw new Error("This backpack workflow requires an on-foot participant; arrange vehicle-floor storage between encounters.");
-  if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter.");
+  const participant=state.participants.includes(actor.uuid),foot=representedOnFoot(actor.system,participant);
+  const refusal=gearContextRefusal(actor,state,game.actors,{checkAction,allowSeated});
+  if(refusal)throw new Error(refusal);
+  if(!foot&&allowSeated){if(checkAction)await assertMovementComplete(state);return {};}
   if(checkAction)await assertMovementComplete(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
   return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
@@ -42,22 +37,16 @@ function reach(pack,pose) {
 }
 export async function changeBackpack(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps),pack=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn","laidDown"],"backpack position");
-  if(!pack||!backpackItem(pack)||(pack.system.quantity??1)!==1||pack.system.durability.value<=0)throw new Error("Choose an available individual backpack.");
-  if(pack.system.wearMode===mode)throw new Error("This backpack is already in that position.");
+  const refusal=backpackPositionRefusal(pack,mode);if(refusal)throw new Error(refusal);
   if(pack.system.wearMode==="laidDown")reach(pack,pose);
-  if(mode==="worn"&&actor.items.some(other=>other.id!==pack.id&&backpackItem(other)&&other.system.wearMode==="worn"))throw new Error("This profile permits one worn backpack.");
-  fits(actor,actor.items.map(item=>item.id===pack.id?{id:item.id,system:{...item.system,wearMode:mode}}:item));
+  const load=backpackLoadRefusal(actor.system,actor.items.contents,pack,mode);if(load)throw new Error(load);
   await pack.update({"system.wearMode":mode,"system.ge":mode==="carried"?5:0,"system.storagePose":replace(mode==="laidDown"?pose:{})});
   if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   return `${actor.name}: ${pack.name} now ${mode}; contents and ammunition unchanged${state.active?"; firing action used":""}.`;
 }
 export async function changeVest(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
-  if(!vest||!vestItem(vest)||(vest.system.quantity??1)!==1||!vest.system.vestArmored&&vest.system.durability.value<=0)throw new Error("Choose an available individual vest.");
-  if(mode==="worn"&&vest.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
-  if(vest.system.wearMode===mode)throw new Error("This vest is already in that position.");
-  if(mode==="worn"&&actor.items.some(other=>other.id!==vest.id&&vestItem(other)&&other.system.wearMode==="worn"))throw new Error("This profile permits one worn vest.");
-  fits(actor,actor.items.map(item=>item.id===vest.id?{id:item.id,system:{...item.system,wearMode:mode}}:item));
+  const refusal=vestPositionRefusal(actor.system,actor.items.contents,vest,mode);if(refusal)throw new Error(refusal);
   await vest.update({"system.wearMode":mode,"system.ge":mode==="worn"?3:6});
   if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
   return `${actor.name}: ${vest.name} now ${mode}; contents unchanged${state.active?"; firing action used":""}.`;
@@ -90,7 +79,7 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");
     const shape=tokenPose(token),pose={...operation.pose,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
     for(const pack of [parts.old,parts.pack].filter(item=>item&&backpackItem(item)))reach(pack,pose);
-    fits(actor,parts.proposed);await parts.item.update({"system.storedIn":operation.pack});
+    fits(actor,parts.proposed);await privately("the item's new storage position could not be confirmed saved",()=>parts.item.update({"system.storedIn":operation.pack}));
     report=`${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the backpack"}; condition and ammunition unchanged.`;
   }catch(error){report=`${actor.name}: backpack access cancelled; ${error.message}.`;}
   await actor.update({"system.personalOperation":replace({})});return report;

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {execute,encounter,phaseKey} from "../../module/services/gameplay.mjs";
-export const documents=new Map();export let saved;export let scene;export let hooks;let sequence=0;
+export const documents=new Map();export let saved;let carried={},phaseDebris={};export let scene;export let hooks;let sequence=0;
 export function setSaved(value){saved=structuredClone(value);}
 export const gm={id:"gm",isGM:true};export const owner={id:"owner",isGM:false};export const observer={id:"observer",isGM:false};
+// Collects the executing client's GM notices (reasons kept out of public reports) until the next reset.
+export const gmNotices=()=>{const list=[];ui.notifications.warn=text=>list.push(text);return list;};
 export class ForcedReplacement {constructor(value){this.value=value;}}
+// Foundry's operator that removes a key in an update.
+export class ForcedDeletion {}
 export function mergeValue(current,value){
   if(value instanceof ForcedReplacement)return structuredClone(value.value);
   if(value&&typeof value==="object"&&!Array.isArray(value)){
@@ -14,7 +18,7 @@ export function mergeValue(current,value){
   return structuredClone(value);
 }
 export function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
-export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);target[key]=mergeValue(target[key],value);}
+export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);if(value instanceof ForcedDeletion){delete target[key];return;}target[key]=mergeValue(target[key],value);}
 export class Collection extends Array {
   get contents(){return [...this];} get size(){return this.length;} get(id){return this.find(item=>item.id===id);}
 }
@@ -35,6 +39,9 @@ class TokenDocument {static schema={getField:key=>positionFields[key]};}
 export class RegionDocument {
   constructor({hidden=false}={}){this.id=`r${++sequence}`;this.parent=scene;this.hidden=hidden;this.behaviors=new Collection();this.attachment={token:null};this.restriction={enabled:false};this.source={behaviors:[],attachment:{token:null},restriction:{enabled:false},_shapeConstraints:null};}
   toObject(){return structuredClone(this.source);}
+  // As a Foundry document, its flags are read from its source.
+  get flags(){return this.source?.flags;}
+  set flags(value){this.source={...this.source,flags:value};}
   includedInLevel(){return true;}
   async _handleEvent(){}
 }
@@ -50,16 +57,18 @@ class Token {
 export class Document {
   constructor(type,name,system){this.id=`d${++sequence}`;this.uuid=`Actor.${this.id}`;this.type=type;this.name=name;this.documentName="Actor";this.system=structuredClone(system);this.items=new Collection();this.apps={};documents.set(this.uuid,this);}
   testUserPermission(user,level){return user.isGM||user.id==="owner"||level==="OBSERVER";}
-  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
+  // Foundry's batch: every embedded change is checked before any applies.
+  async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)for(const [path,value]of Object.entries(change))mergePath(item,path,value);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
-  async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
+  async createEmbeddedDocuments(type,items,options={}){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
   async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
-  getActiveTokens(){return [...documents.values()].filter(value=>value.documentName==="Token"&&value.actor===this);}
+  async getTokenDocument(data={}){const actor=this;return {toObject:()=>({...structuredClone(data),actorId:actor.id,fixtureActor:actor})};}
+  getActiveTokens(linked=false){return [...documents.values()].filter(value=>value.documentName==="Token"&&value.actor===this&&(!linked||value.actorLink!==false));}
 }
 export function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
 export function vehicle(name,person){return new Document("vehicle",name,{design:{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",armorType:"plastic",wheels:4,budget:0},speed:0,handling:3,handlingClass:3,reflex:0,acceleration:5,topSpeed:100,power:{value:250,max:250},crew:[{actorId:person.id,role:"driver"}],tires:[{label:"Tire 1",corner:"front-left",value:9,max:9}],armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:20,max:20,metal:0,metalMax:0}])),turnState:{},burning:false,destroyed:false});}
-export function token(actor,x,y,rotation){const data={constructor:TokenDocument,id:`t${++sequence}`,documentName:"Token",actor,parent:scene,x:positionFields.x.clean(x),y:positionFields.y.clean(y),rotation:positionFields.rotation.clean(rotation),width:0.5,height:1,elevation:0,depth:1,shape:4,level:"defaultLevel0000",_movementHistory:[],attachments:{regions:new Set()},rendered:true,movementAction:"walk",movement:{state:"completed",pending:{waypoints:[]}},toObject(){return Object.fromEntries(["x","y","rotation","width","height","elevation","depth","shape","level","_movementHistory"].map(key=>[key,structuredClone(this[key])]));},testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,positionFields[path]?.clean(value)??value);return this;}};data.object=new Token(data);data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
+export function token(actor,x,y,rotation){const data={constructor:TokenDocument,id:`t${++sequence}`,documentName:"Token",actorLink:true,actor,parent:scene,x:positionFields.x.clean(x),y:positionFields.y.clean(y),rotation:positionFields.rotation.clean(rotation),width:0.5,height:1,elevation:0,depth:1,shape:4,level:"defaultLevel0000",_stats:{modifiedTime:1},_movementHistory:[],attachments:{regions:new Set()},rendered:true,movementAction:"walk",movement:{state:"completed",pending:{waypoints:[]}},toObject(){return Object.fromEntries(["x","y","rotation","width","height","elevation","depth","shape","level","_movementHistory"].map(key=>[key,structuredClone(this[key])]));},testUserPermission:user=>actor.testUserPermission(user,"OWNER"),async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,positionFields[path]?.clean(value)??value);this._stats.modifiedTime+=1;return this;}};data.object=new Token(data);data.uuid=`Scene.scene.Token.${data.id}`;documents.set(data.uuid,data);scene.tokens.push(data);return data;}
 export async function gun(actor){await actor.createEmbeddedDocuments("Item",[{name:"Test gun",type:"weapon",system:{kind:"projectile",mount:"front",location:"equipment",weight:150,cost:1000,spaces:1,quantity:1,durability:{value:3,max:3},ammunition:{value:20,max:20},ammoCost:25,ammoWeight:2.5,toHit:7,damage:"1d6",maxRange:100,energyCost:0,fireModifier:0,burnDuration:0,automatic:false,burst:false,lastFired:"",lastTarget:"",sustained:0}}]);return actor.items[0];}
 export function command(action,actor,payload={}){
   // The native movement adapter requires its synthetic scene to be viewed.
@@ -76,6 +85,20 @@ export async function retractableGuards(actor,{raised=true}={}) {
   await command("configureGuardPair",actor,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised});
   return {guards,actuator};
 }
+// A gunner's car whose link joins its weapons, dropper and mechanisms, facing a target car.
+export async function mixedLinkCar(name,{guns=1,turret=false,turretRaised=false,guardsRaised=true,oil=false,projector=false}={}) {
+  const p=driver(`${name} gunner`),a=vehicle(`${name} car`,p),q=driver(`${name} target pilot`),b=vehicle(`${name} target`,q);
+  p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a,q,b);
+  const {guards,actuator}=await retractableGuards(a,{raised:guardsRaised});
+  let popup=null;if(turret){await command("preset",a,{preset:"popup1"});popup=a.items.at(-1);await command("configureTurret",a,{itemId:popup.id,raised:turretRaised});}
+  const weapons=[];for(let i=0;i<guns;i++){await gun(a);weapons.push(a.items.at(-1));}
+  if(projector){await command("preset",a,{preset:"spikeProjector"});weapons.push(a.items.at(-1));}
+  let dropper=null;if(oil){await command("preset",a,{preset:"oil"});dropper=a.items.at(-1);}
+  await command("preset",a,{preset:"weaponLink"});const link=a.items.at(-1);await command("configureLink",a,{itemId:link.id,members:[...weapons.map(w=>w.id),...(dropper?[dropper.id]:[]),actuator.id,...(popup?[popup.id]:[])]});
+  await command("build",a);
+  const source=token(a,0,400,0),target=token(b,0,0,180);canvas.scene=scene;await command("start");
+  return {a,p,b,link,weapon:weapons[0],weapons,dropper,actuator,popup,guards,source,target};
+}
 export async function boardingFixture({harness=true}={}) {
   const p=driver("Boarding crew"),a=vehicle("Car",p);p.system.pedestrian={pace:"stationary"};game.actors.push(p,a);
   const car=token(a,400,400,0),foot=token(p,375,425,0);canvas.scene=scene;
@@ -91,16 +114,39 @@ export function roadDrawing(data) {
   scene.drawings.push(drawing);return drawing;
 }
 
+const lookupHooks=new Map();
+// Runs `hook` (awaited) once, the next time the command path looks up `uuid`.
+export function beforeLookup(uuid,hook){lookupHooks.set(uuid,hook);}
+// A journal entry as GM-only storage reads it: flags, and ownership by level.
+export class JournalDocument {
+  constructor(data){Object.assign(this,structuredClone(data));this.id=`j${++sequence}`;this.flags??={};}
+  getFlag(scope,key){return this.flags[scope]?.[key];}
+  async update(update){for(const [path,value]of Object.entries(update))mergePath(this,path,value);return this;}
+  async delete(){const index=game.journal.indexOf(this);if(index>=0)game.journal.splice(index,1);return this;}
+}
+// Foundry's FIFO semaphore (common/utils/semaphore.mjs): add(fn) runs fn after the ones before it.
+class Semaphore {
+  constructor(max=1){this.max=max;this.queue=Promise.resolve();}
+  add(fn,...args){const run=this.queue.then(()=>fn(...args));this.queue=run.catch(()=>{});return run;}
+}
+let hitIds=0;
 export function resetGameplay(){
-  documents.clear();sequence=0;saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
+  documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
-  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,randomID:()=>"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
-  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:()=>saved,set:async(scope,key,value)=>{saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{}};
-  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]])};
-  scene.createEmbeddedDocuments=async(type,records)=>records.map(roadDrawing);
-  scene.deleteEmbeddedDocuments=async(type,ids)=>{for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);};
-  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
-  globalThis.fromUuid=async uuid=>documents.get(uuid);
+  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
+  globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else if(key==="phaseDebris")phaseDebris=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
+  globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
+  scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
+  scene.createEmbeddedDocuments=async(type,records,options={})=>type==="Region"?records.map(record=>{const region=new RegionDocument();if(record._id&&options.keepId)region.id=record._id;region.documentName="Region";region.name=record.name;region.source=structuredClone(record);scene.regions.push(region);return region;}):type==="Token"?records.map(({fixtureActor,x,y,width,height,hidden,actorLink,rotation=0})=>Object.assign(token(fixtureActor,x,y,rotation),{width,height,hidden,actorLink})):records.map(roadDrawing);
+  scene.deleteEmbeddedDocuments=async(type,ids)=>{
+    if(type==="Region"){for(const id of ids){const found=scene.regions.find(region=>region.id===id);if(found)scene.regions.splice(scene.regions.indexOf(found),1);}return;}
+    if(type==="Token"){for(const id of ids){const found=scene.tokens.find(token=>token.id===id);if(found){documents.delete(found.uuid);scene.tokens.splice(scene.tokens.indexOf(found),1);}}return;}
+    for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);
+  };
+  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={queries:{},Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
+  lookupHooks.clear();
+  // A test can run one async step before a document is next looked up (beforeLookup).
+  globalThis.fromUuid=async uuid=>{const hook=lookupHooks.get(uuid);if(hook){lookupHooks.delete(uuid);await hook();}return documents.get(uuid);};
   hooks={};globalThis.Hooks={on:(name,callback)=>{hooks[name]=callback;}};
   globalThis.ui={notifications:{error:()=>{}}};
   globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const match=/^(\d+)d(\d+)([+-]\d+)?$/.exec(this.formula);const values=match?Array(Number(match[1])).fill(Math.min(3,Number(match[2]))):[];this.total=match?values.reduce((a,b)=>a+b,0)+Number(match[3]??0):Number(this.formula);this.dice=values.length?[{results:values.map(result=>({result,active:true}))}]:[];return this;}};

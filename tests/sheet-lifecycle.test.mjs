@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {movementInputView} from "../module/sheets/movement-inputs.mjs";
 import {attackNumberGroup,attackNumberKeys,personalInjuryKindView,PERSONAL_INJURY_KINDS} from "../module/sheets/attack-inputs.mjs";
 import {PERSONAL_INJURY_INPUT_CASES,PERSONAL_INJURY_KIND_READOUT_CASES,PERSONAL_INJURY_KIND_LABELS} from "./fixtures/personal-injury-inputs.mjs";
@@ -593,6 +594,15 @@ for(const change of ["choice","controlled","hidden","unowned","multiple","scene"
 test("a chosen source UUID is captured before save and sent unchanged when it remains eligible",()=>withSourceEnvironment(async({requests,errors})=>{
   const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));await sheet._command("move");assert.deepEqual(errors,[]);assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);assert.notEqual(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,a.document.uuid);
 }));
+test("searchlight operation requires and sends the chosen source counter like other map actions",()=>withSourceEnvironment(async({requests,errors})=>{
+  const {sheet,a,b,select}=sourceFixture();await sheet._onRender({},{});
+  assert.equal(sheet._usesSceneSource("operateSearchlight"),true);
+  a.controlled=true;b.controlled=true;await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});
+  assert.equal(requests.length,0);assert.match(sheet._sourceError,/counter/i);
+  a.controlled=false;b.controlled=false;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));
+  await sheet._command("operateSearchlight",{itemId:"lamp",mode:"track"});assert.deepEqual(errors,[]);
+  assert.equal(requests.length,1);assert.equal(requests[0].flags["ballistic-asphalt"].command.payload.tokenUuid,b.document.uuid);
+}));
 test("source changes are local, bypass autosave and preserve the pending named draft",()=>withSourceEnvironment(async({requests})=>{
   const {sheet,input,b,select}=sourceFixture();await sheet._onRender({},{});input.value="Keep this draft";input.dispatchEvent(new Event("input"));let remembered=0;sheet._rememberControls=()=>{remembered++;};select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet._onChangeForm({}, {target:{matches:()=>true}});
   assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(remembered,0);assert.equal(requests.length,0);assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Keep this draft");
@@ -601,12 +611,12 @@ test("a source choice entered during delayed base rendering survives the normal 
   const {sheet,b,select}=sourceFixture();let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));release();await rendering;assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(select.value,b.document.uuid);
 }));
 test("source hooks bind once, coalesce refreshes and detach after closing",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,11);
+  const {sheet,b,select}=sourceFixture();let refreshes=0;const refresh=sheet._refreshSceneSources.bind(sheet);sheet._refreshSceneSources=()=>{refreshes++;return refresh();};for(let i=0;i<8;i++)await sheet._onRender({},{});assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");
   let before=refreshes;select.value=b.document.uuid;select.dispatchEvent(new Event("change"));assert.equal(refreshes,before+1);before=refreshes;const callbacks=[...hooks.values()].map(h=>h.callback);callbacks.slice(0,4).forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before+1);
   sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);assert.equal(sheet._sourceChoice,undefined);before=refreshes;callbacks.forEach(f=>f());await Promise.resolve();assert.equal(refreshes,before);
 }));
 test("a failed close restores source hooks and preserves the explicit choice",()=>withSourceEnvironment(async({hooks})=>{
-  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,11);sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
+  const {sheet,b,select}=sourceFixture();await sheet._onRender({},{});select.value=b.document.uuid;select.dispatchEvent(new Event("change"));sheet.submit=async()=>{throw Error("Original held save failure");};await assert.rejects(sheet.close(),/held save failure/);assert.equal(sheet.rendered,true);assert.equal(sheet._sourceChoice,b.document.uuid);assert.equal(hooks.size,15,"14 source hooks (counter, scene and Region changes) and one driver refresh");sheet.isEditable=false;await sheet.close();assert.equal(hooks.size,0);
 }));
 for(const unsupported of [false,true])test(`${unsupported?"unsupported":"observer"} source selection remains disabled after base rendering`,()=>withSourceEnvironment(async()=>{
   const {sheet,select,status,a,b}=sourceFixture();if(unsupported)sheet._rulesSupported=false;else sheet.isEditable=false;
@@ -1001,4 +1011,503 @@ for(const edit of ["typing","selection only"])test(`unnamed text ${edit} during 
 });
 for(const userFocus of [false,true,"same"])test(`deferred unnamed selection ${userFocus?"yields to newer focus "+userFocus:"restores after late BODY focus recovery"}`,async()=>{
   const {sheet,input,details}=renderFixture(),body={isConnected:true},dom={body,activeElement:body};let value="fresh";Object.assign(input,{dataset:{input:"equipmentSearch"},type:"text",id:"late-equipment-search",isConnected:true,parentElement:details,selectionStart:0,selectionEnd:0,focus(){dom.activeElement=input;},setSelectionRange(start,end,direction){this.selectionStart=start;this.selectionEnd=end;this.selectionDirection=direction;}});details.parentElement=sheet.element;Object.defineProperty(input,"value",{get:()=>value,set:next=>{value=String(next);input.selectionStart=input.selectionEnd=value.length;}});sheet.element.ownerDocument=dom;sheet.element.querySelector=selector=>selector==="#late-equipment-search"?input:null;sheet._controlValues=new Map([["equipmentSearch","Cached query"]]);sheet._detailsState=new Map([["Movement",true]]);sheet._recordSelection={selector:"#late-equipment-search",start:2,end:6,direction:"backward"};sheet._recordFocus={selector:"#late-equipment-search",expected:body};let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(details.open,true);assert(sheet._recordSelection);const other={isConnected:true};if(userFocus)dom.activeElement=other;if(userFocus==="same"){dom.activeElement=input;input.setSelectionRange(4,9,"forward");}release();await rendering;assert.equal(sheet._recordSelection,null);if(userFocus==="same"){assert.equal(dom.activeElement,input);assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[4,9,"forward"]);}else if(userFocus){assert.equal(dom.activeElement,other);assert.deepEqual([input.selectionStart,input.selectionEnd],[12,12]);}else{assert.equal(dom.activeElement,input);assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[2,6,"backward"]);}
+});
+
+test("the collision control maps sideswipe direction and the rammer confirmation to the command payload",()=>{
+  const previousUser=game.user;game.user={targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
+  try {
+    for(const [direction,opposite]of [["auto","auto"],["same",false],["opposite",true],["","auto"]]) for(const checked of [false,true]) {
+      const values={collision:"auto",collisionSideA:"auto",collisionSideB:"left",collisionDirection:direction},boxes={collisionRammerConfirmed:{checked}};
+      const sheet=new BallisticActorSheet(),calls=[];sheet._controlValues=new Map([["collisionRammerConfirmed",checked]]);
+      sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return boxes[key]??(key in values?{value:values[key]}:null);}};
+      sheet._command=(...args)=>calls.push(args);
+      sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet);
+      // No new-impact override exists; the rammer confirmation applies to one submission.
+      assert.deepEqual(calls,[["collision",{targetUuid:"Scene.s.Token.target",type:"auto",sideA:"auto",sideB:"left",opposite,rammerConfirmed:checked}]]);
+      assert.equal(boxes.collisionRammerConfirmed.checked,false);assert.equal(sheet._controlValues.get("collisionRammerConfirmed"),false,"a cached render cannot re-tick it");
+      assert.equal(typeof calls[0][1].opposite==="boolean",direction==="same"||direction==="opposite");
+    }
+  } finally {game.user=previousUser;}
+});
+
+test("the collision preview shows the command's plan or refusal for the current selection and follows its changes",async()=>{
+  const {collisionPreview}=await import("../module/services/gameplay.mjs");
+  const previousUser=game.user;game.user={...previousUser,targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
+  try {
+    const values={collision:"t-bone",collisionSideA:"front",collisionSideB:"left",collisionDirection:"same"},box={checked:true},preview={textContent:""},listeners=[];
+    const group={addEventListener:(type,listener,options)=>listeners.push([type,listener,options])};
+    const sheet=new BallisticActorSheet();sheet.document={name:"Preview car",type:"vehicle",uuid:"Actor.preview",items:{contents:[]},system:{speed:0}};sheet._tokenUuid=()=>"Scene.s.Token.source";
+    sheet.element={querySelector:selector=>selector==="[data-collision-preview]"?preview:selector==="[data-collision-group]"?group:selector==='[data-input="collisionRammerConfirmed"]'?box:(key=>key in values?{value:values[key]}:null)(/data-input="([^"]+)"/.exec(selector)?.[1])};
+    assert.deepEqual(sheet._collisionSelection(),{targetUuid:"Scene.s.Token.target",type:"t-bone",sideA:"front",sideB:"left",opposite:false});
+    const signal=new AbortController().signal;sheet._bindCollisionPreview({signal});
+    const expected=()=>collisionPreview(sheet.document,{tokenUuid:"Scene.s.Token.source",...sheet._collisionSelection(),rammerConfirmed:box.checked}).text;
+    assert.ok(preview.textContent);assert.equal(preview.textContent,expected());
+    // A change anywhere in the collision group refreshes it; previewing never ticks the rammer box off.
+    assert.deepEqual(listeners.map(([type,,options])=>[type,options.signal]),[["change",signal]]);
+    preview.textContent="stale";values.collisionDirection="opposite";listeners[0][1]();
+    assert.equal(preview.textContent,expected());assert.equal(box.checked,true);
+    // Target, source and counter changes reach it through the scene refreshes; resolving clears the rammer box and refreshes it even if refused.
+    const refreshed=[];sheet._refreshCollisionPreview=()=>refreshed.push(box.checked);
+    sheet.element.querySelector=(base=>selector=>selector==="[data-scene-target]"||selector==="[data-scene-source]"?null:base(selector))(sheet.element.querySelector);
+    for(const method of ["_refreshSceneTargets","_refreshSceneSources"]){const body=BallisticActorSheet.prototype[method].toString();assert.match(body,/this\._refreshCollisionPreview\(\);\s*\}$/,`${method} refreshes the preview`);}
+    sheet._controlValues=new Map();sheet._command=async()=>{throw new Error("refused");};
+    await assert.rejects(sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet),/refused/);
+    assert.deepEqual(refreshed,[false],"refreshed once, after the rammer box was cleared");
+  } finally {game.user=previousUser;}
+});
+
+test("a planned collision is drawn on the canvas while the GM panel is open and removed when it closes or the sheet closes",async()=>{
+  const {clearCollisionOverlay}=await import("../module/sheets/collision-overlay.mjs");
+  const previous={canvas:globalThis.canvas,PIXI:globalThis.PIXI,Hooks:globalThis.Hooks,user:game.user};game.user={targets:{first:()=>undefined}};
+  const graphics=[],controls={children:[],addChild(child){child.parent=this;this.children.push(child);}};
+  globalThis.PIXI={Graphics:class{constructor(){this.destroyed=false;this.children=[];graphics.push(this);}lineStyle(){}moveTo(){}lineTo(){}beginFill(){}drawCircle(){}endFill(){}addChild(child){this.children.push(child);}destroy(){this.destroyed=true;controls.children.splice(controls.children.indexOf(this),1);this.parent=null;}},Text:class{constructor(text){this.text=text;this.position={set(){}};}}};
+  globalThis.canvas={ready:true,scene:{id:"s"},controls};globalThis.Hooks={on:()=>0,off(){}};
+  try {
+    const overlay={sceneId:"s",faces:[{vehicle:"A",side:"front",closed:false,points:[{x:0,y:0},{x:50,y:0}]},{vehicle:"B",side:"right",closed:false,points:[{x:0,y:0},{x:50,y:0}]}],contact:{x:25,y:0},label:"t-bone"};
+    const details={open:true,listeners:[],addEventListener(type,listener){this.listeners.push([type,listener]);}},preview={textContent:"",closest:selector=>selector==="details"?details:null};
+    const group={closest:selector=>selector==="details"?details:null,addEventListener(){}};
+    const sheet=new BallisticActorSheet();sheet.document={name:"Preview car",type:"vehicle",uuid:"Actor.preview"};sheet._tokenUuid=()=>"Scene.s.Token.source";
+    let plan={ready:true,text:"Planned t-bone.",overlay};sheet._collisionPreview=()=>plan;
+    sheet.element={querySelector:selector=>selector==="[data-collision-preview]"?preview:selector==="[data-collision-group]"?group:null,querySelectorAll:()=>[]};
+    sheet._bindCollisionPreview({});
+    assert.equal(preview.textContent,"Planned t-bone.");assert.equal(controls.children.length,1,"drawn while the panel is open");
+    assert.deepEqual(details.listeners.map(([type])=>type),["toggle"]);
+    // Closing the panel removes it; opening it again draws it.
+    details.open=false;details.listeners[0][1]();assert.equal(controls.children.length,0);
+    details.open=true;details.listeners[0][1]();assert.equal(controls.children.length,1);
+    // A refusal (the selection or target changed) removes it.
+    plan={ready:false,text:"Position the counters at actual contact."};sheet._refreshCollisionPreview();assert.equal(controls.children.length,0);
+    plan={ready:true,text:"Planned t-bone.",overlay};sheet._refreshCollisionPreview();assert.equal(controls.children.length,1);
+    // Closing the sheet removes it.
+    sheet.isEditable=false;await sheet.close();assert.equal(controls.children.length,0);assert.ok(graphics.every(graphic=>graphic.destroyed));
+  } finally {clearCollisionOverlay();globalThis.canvas=previous.canvas;globalThis.PIXI=previous.PIXI;globalThis.Hooks=previous.Hooks;game.user=previous.user;}
+});
+
+test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
+  const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  for(const [values,expected]of [
+    [{obstacleRegion:"r1",obstacleType:"head-on",obstacleSide:"auto",obstacleDm:"2/3"},{regionId:"r1",type:"head-on",side:"auto",obstacleDm:"2/3"}],
+    [{obstacleRegion:"r1",obstacleType:"sideswipe",obstacleSide:"left",obstacleDm:""},{regionId:"r1",type:"sideswipe",side:"left",obstacleDm:undefined}]
+  ]) {
+    const sheet=new BallisticActorSheet(),calls=[];
+    sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return key in values?{value:values[key]}:null;}};
+    sheet._command=(...args)=>calls.push(args);
+    sheet.constructor.DEFAULT_OPTIONS.actions.obstacleCollision.call(sheet);
+    assert.deepEqual(calls,[["obstacleCollision",expected]]);
+  }
+  const sheet=new BallisticActorSheet();sheet.id="sheet";
+  const scene={regions:{contents:[]}},counter={parent:scene,toObject:()=>({elevation:0})};
+  sheet.document={system:{speed:0},items:{contents:[]}};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._tokenUuid=()=>undefined;
+    assert.match(sheet._fixedObstacleView().status,/Choose your counter on this scene/);
+    sheet._tokenUuid=()=>"Scene.s.Token.t";
+    let view=sheet._fixedObstacleView();
+    assert.deepEqual([view.available,view.options,view.status],[false,[],NO_FIXED_OBSTACLE],"the command's exact refusal");
+    assert.deepEqual(view.notes,[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`,STATIONARY_VEHICLE]);
+    const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+    scene.regions.contents.push(region);sheet.document.system.speed=30;
+    view=sheet._fixedObstacleView();
+    assert.deepEqual([view.available,view.options,view.notes.length],[true,[{value:"r1",label:"Tree (20 DP)"}],2]);
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("choosing a source counter refreshes the fixed-obstacle controls without a render",async()=>{
+  const {NO_FIXED_OBSTACLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
+  let listener;
+  const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
+  let obstacleChange;const obstacle=node({addEventListener:(type,handler)=>{if(type==="change")obstacleChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_FIXED_OBSTACLE}),help=node(),dmSelect=node();
+  const group=node({querySelector:selector=>selector==='[data-input="obstacleRegion"]'?obstacle:selector==='[data-action="obstacleCollision"]'?button:selector==="[data-obstacle-status]"?status:selector==="[data-obstacle-help]"?help:selector==='[data-input="obstacleDm"]'?dmSelect:null});
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
+  sheet.element={querySelector:selector=>selector==="[data-scene-source]"?source:selector==="[data-scene-source-status]"?sourceStatus:selector==="[data-obstacle-group]"?group:selector==='[data-obstacle-group] [data-input="obstacleRegion"]'?obstacle:null};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
+  let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map([["obstacleRegion","r1"]]);
+  sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
+  sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._bindSceneSources({});
+    assert.equal(button.disabled,true,"no unique source counter yet");assert.match(status.textContent,/Choose your counter/);
+    chosen="Scene.s.Token.t";source.value=chosen;
+    listener();
+    assert.equal(button.disabled,false);assert.equal(obstacle.disabled,false);
+    assert.deepEqual(obstacle.children.map(option=>[option.value,option.textContent]),[["","Choose an obstacle"],["r1","Tree (20 DP)"]]);
+    assert.equal(obstacle.value,"","no obstacle is chosen for the GM");
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");assert.equal(help.children.length,2);
+    // A chosen obstacle that disappears is not replaced by another one.
+    obstacle.value="r1";obstacleChange();dmSelect.value="3";
+    obstacle.value="";obstacleChange();assert.equal(dmSelect.value,"","switching obstacles clears the obstacle DM");
+    dmSelect.value="3";obstacle.value="r1";obstacleChange();assert.equal(dmSelect.value,"");assert.equal(sheet._controlValues.get("obstacleDm"),"");
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","choosing an obstacle updates the status");
+    const bush={...region,id:"r2",toObject:()=>({name:"Bush",shapes:[{type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:5}}}})};
+    counter.parent.regions.contents.splice(0,1,bush);sheet._refreshFixedObstacles();
+    assert.equal(obstacle.value,"");assert.deepEqual(obstacle.children.map(option=>option.value),["","r2"]);
+    assert.equal(status.textContent,"The chosen obstacle is no longer available. 1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
+    obstacle.value="r2";obstacleChange();assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level.","the lost-selection warning clears");
+    // The same Region id on another scene is another obstacle: the choice and DM clear.
+    dmSelect.value="3";const otherScene={id:"other",regions:{contents:[{...region,id:"r2"}]}},home=counter.parent;
+    counter.parent=otherScene;sheet._refreshFixedObstacles();
+    assert.equal(obstacle.value,"");assert.equal(dmSelect.value,"");
+    counter.parent=home;obstacle.value="r2";obstacleChange();
+    // An emptied list resets the warning before a new obstacle appears, and
+    // focus on the now-disabled select moves to the explaining status.
+    // A browser blurs a control as it is disabled; the stub does the same.
+    status.focus=function(){dom.activeElement=this;};dom.activeElement=obstacle;
+    let disabled=false;Object.defineProperty(obstacle,"disabled",{get:()=>disabled,set:value=>{disabled=value;if(value&&dom.activeElement===obstacle)dom.activeElement=null;},configurable:true});
+    counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();assert.equal(button.disabled,true);
+    assert.equal(dom.activeElement,status);assert.equal(status.textContent,NO_FIXED_OBSTACLE);
+    assert.equal(sheet._controlValues.get("obstacleRegion"),"","the cached choice is cleared");
+    counter.parent.regions.contents.push({...region,id:"r3"});sheet._refreshFixedObstacles();
+    assert.equal(status.textContent,"1 fixed obstacle on this counter's scene and level. Choose a fixed-obstacle Region on this counter's scene and level.");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("choosing a source counter refreshes the ditch-fall controls without a render, and the command sends the chosen ditch",async()=>{
+  const {NO_DITCH}=await import("../module/rules/fixed-obstacle-collision.mjs");
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},setAttribute(){},removeAttribute(){},focus(){},...extra});
+  let listener,ditchChange;
+  const source=node({addEventListener:(type,handler)=>{if(type==="change")listener=handler;}}),sourceStatus=node();
+  const ditch=node({addEventListener:(type,handler)=>{if(type==="change")ditchChange=handler;}}),button=node({disabled:true}),status=node({textContent:NO_DITCH}),help=node();
+  const group=node({querySelector:selector=>({'[data-input="ditchRegion"]':ditch,'[data-action="ditchFall"]':button,"[data-ditch-status]":status,"[data-ditch-help]":help})[selector]??null});
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet._sceneSourceHooks=[];
+  sheet.element={querySelector:selector=>({"[data-scene-source]":source,"[data-scene-source-status]":sourceStatus,"[data-ditch-group]":group,'[data-ditch-group] [data-input="ditchRegion"]':ditch})[selector]??null};
+  const shape={type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const trench={id:"d1",name:"Trench",toObject:()=>({name:"Trench",shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"ditch",widthFeet:3}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[trench]}},toObject:()=>({elevation:0})};
+  sheet.document={uuid:"Actor.a",system:{speed:10},items:{contents:[]}};
+  let chosen;sheet._tokenUuid=()=>chosen;sheet._controlValues=new Map();
+  sheet._sourcePresentation=()=>({options:[],value:chosen??"",uuid:chosen,disabled:false,status:"",invalid:false});
+  sheet._sceneSourceState=()=>({});sheet._refreshMovementPreview=()=>{};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    sheet._bindSceneSources({});
+    assert.equal(button.disabled,true,"no unique source counter yet");assert.match(status.textContent,/Choose your counter on this scene to list its ditches/);
+    chosen="Scene.home.Token.t";source.value=chosen;listener();
+    assert.equal(button.disabled,false);assert.equal(ditch.disabled,false);
+    assert.deepEqual(ditch.children.map(option=>[option.value,option.textContent]),[["","Choose a ditch"],["d1","Trench (3 ft)"]]);
+    assert.equal(status.textContent,"1 ditch on this counter's scene and level. Choose a ditch Region on this counter's scene and level.");
+    ditch.value="d1";ditchChange();assert.equal(status.textContent,"1 ditch on this counter's scene and level.");
+    const calls=[];sheet._command=(...args)=>calls.push(args);
+    const element=sheet.element;sheet.element={querySelector:selector=>selector==='[data-input="ditchRegion"]'?ditch:element.querySelector(selector)};
+    sheet.constructor.DEFAULT_OPTIONS.actions.ditchFall.call(sheet);
+    assert.deepEqual(calls,[["ditchFall",{regionId:"d1"}]]);sheet.element=element;
+    // A chosen ditch that disappears is not replaced, and the list empties to the refusal.
+    counter.parent.regions.contents.splice(0,1);sheet._refreshFixedObstacles();
+    assert.equal(ditch.value,"");assert.equal(button.disabled,true);assert.equal(status.textContent,NO_DITCH);
+    assert.equal(sheet._controlValues.get("ditchRegion"),"");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("a full render keeps a valid obstacle choice and its DM",async()=>{
+  const dom={activeElement:null,createElement:tag=>({tag,value:"",textContent:""})};
+  const node=(extra={})=>({ownerDocument:dom,disabled:false,value:"",textContent:"",children:[],replaceChildren(...children){this.children=children;},addEventListener(){},focus(){},...extra});
+  const shape={type:"rectangle",x:0,y:0,width:10,height:10,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false};
+  const region={id:"r1",name:"Tree",toObject:()=>({name:"Tree",shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:20}}}}),includedInLevel:()=>true};
+  const counter={parent:{id:"home",regions:{contents:[region]}},toObject:()=>({elevation:0})};
+  const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document={uuid:"Actor.a",system:{speed:30},items:{contents:[]}};
+  sheet._tokenUuid=()=>"Scene.home.Token.t";sheet._controlValues=new Map();
+  const mount=()=>{const parts={obstacle:node(),dm:node(),button:node(),status:node(),help:node()};const group=node({querySelector:selector=>({'[data-input="obstacleRegion"]':parts.obstacle,'[data-input="obstacleDm"]':parts.dm,'[data-action="obstacleCollision"]':parts.button,"[data-obstacle-status]":parts.status,"[data-obstacle-help]":parts.help})[selector]??null});sheet.element={querySelector:selector=>selector==="[data-obstacle-group]"?group:null};return parts;};
+  const previous=foundry.utils.fromUuidSync;foundry.utils.fromUuidSync=()=>counter;
+  try {
+    let parts=mount();sheet._refreshFixedObstacles();
+    parts.obstacle.value="r1";sheet._controlValues.set("obstacleRegion","r1");sheet._refreshFixedObstacles();
+    parts.dm.value="2";sheet._controlValues.set("obstacleDm","2");
+    // The sheet replaces its DOM; the new controls come up on their defaults.
+    parts=mount();parts.dm.value="2";sheet._refreshFixedObstacles();
+    assert.equal(parts.obstacle.value,"r1");assert.equal(parts.dm.value,"2");assert.equal(sheet._controlValues.get("obstacleDm"),"2");
+  } finally {foundry.utils.fromUuidSync=previous;}
+});
+
+test("a character sheet names its selected or only counter, and none when several are unselected",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const choose=document=>sheet(document)._characterCounter();
+  const person=(counters,token=null)=>{const document={type:"driver",uuid:"Actor.person",token,getActiveTokens:()=>counters.map(make=>make(document))};return document;};
+  const counter=(uuid,controlled=false)=>document=>({uuid,actor:document,object:{controlled}});
+  const copy=(uuid,controlled=false)=>()=>({uuid,actor:{uuid:`Scene.s.Token.${uuid}.Actor.person`},object:{controlled}});
+  assert.equal(choose(person([counter("only")])),"only");
+  assert.equal(choose(person([counter("a"),counter("b",true)])),"b","the selected counter");
+  assert.equal(choose(person([counter("a"),counter("b")])),undefined,"several unselected: the command asks for a choice");
+  assert.equal(choose(person([counter("a",true),counter("b",true)])),undefined,"several selected: the command asks");
+  assert.equal(choose(person([counter("b",true),counter("a",true)])),undefined,"in either order");
+  assert.equal(choose(person([])),undefined);
+  assert.equal(choose(person([counter("linked"),copy("unlinked")])),"linked","an unlinked copy isn't this character");
+  assert.equal(choose(person([counter("linked"),copy("unlinked",true)])),"linked","nor is a selected copy");
+  assert.equal(choose(person([counter("a"),counter("b")],{uuid:"own"})),"own","an unlinked character's own counter");
+});
+
+test("a character sheet offers obstacles around the counter its commands act through",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const person=(counters,token=null)=>{const document={type:"driver",uuid:"Actor.person",token,getActiveTokens:()=>counters.map(make=>make(document))};return document;};
+  const counter=(uuid,controlled=false)=>document=>({uuid,actor:document,object:{controlled}});
+  const copy=(uuid,controlled=false)=>()=>({uuid,actor:{uuid:`Scene.s.Token.${uuid}.Actor.person`},object:{controlled}});
+  // A selected unlinked copy is another actor: the linked counter is used, as by the command.
+  assert.equal(sheet(person([counter("linked"),copy("unlinked",true)]))._characterToken()?.uuid,"linked");
+  assert.equal(sheet(person([counter("a"),counter("b")]))._characterToken(),null);
+  const own={uuid:"own"};assert.equal(sheet(person([counter("a")],own))._characterToken(),own);
+});
+
+// A strict stand-in for the Handlebars forms the obstacle controls use:
+// {{#if}}, {{#unless}} and {{#each}} blocks (each with an optional {{else}})
+// and HTML-escaped {{path}} values. Lookup follows Handlebars: a bare path
+// reads only the current context (inside #each, the item), and `this`, `../`,
+// `@root` and #each's @index/@first/@last reach the rest. Any other mustache,
+// and an unclosed, stray or mismatched block, throws.
+function renderHandlebars(source,context) {
+  const tokens=source.split(/({{[^}]*}})/),path="((?:\\.\\.\\/)*[\\w@.]+)";let at=0;
+  const parse=open=>{
+    const yes=[],no=[];let current=yes,otherwise=false,match;
+    while(at<tokens.length){
+      const token=tokens[at++];
+      if(!token.startsWith("{{"))current.push(token);
+      else if((match=token.match(new RegExp(`^{{#(if|unless|each) ${path}}}$`)))){const [inner,alternative]=parse(match[1]);current.push({kind:match[1],path:match[2],yes:inner,no:alternative});}
+      else if((match=token.match(/^{{\/(\w+)}}$/))){if(match[1]!==open)throw new Error(`${token} closes ${open?`{{#${open}}}`:"no block"}`);return [yes,no];}
+      else if(token==="{{else}}"){if(!open||otherwise)throw new Error("stray {{else}}");otherwise=true;current=no;}
+      else if((match=token.match(new RegExp(`^{{${path}}}$`))))current.push({kind:"value",path:match[1]});
+      else throw new Error(`unsupported ${token}`);
+    }
+    if(open)throw new Error(`unclosed {{#${open}}}`);
+    return [yes,no];
+  };
+  const lookup=(frames,name)=>{
+    let depth=frames.length-1,rest=name;
+    if(rest==="@root"||rest.startsWith("@root.")){depth=0;rest=rest.slice(6);}
+    while(rest.startsWith("../")){depth--;rest=rest.slice(3);}
+    if(depth<0)throw new Error(`${name} climbs above the root context`);
+    if(rest.startsWith("@"))return frames[depth].data?.[rest.slice(1)];
+    const keys=rest===""||rest==="this"?[]:rest.replace(/^this\./,"").split(".");
+    return keys.reduce((found,key)=>found?.[key],frames[depth].context);
+  };
+  const truthy=found=>Array.isArray(found)?found.length>0:Boolean(found);
+  const escape=found=>String(found??"").replace(/[&<>"'`=]/g,character=>`&#${character.charCodeAt(0)};`);
+  const run=(nodes,frames)=>nodes.map(node=>{
+    if(typeof node==="string")return node;
+    const found=lookup(frames,node.path);
+    if(node.kind==="value")return escape(found);
+    if(node.kind!=="each")return truthy(found)===(node.kind==="if")?run(node.yes,frames):run(node.no,frames);
+    if(!truthy(found))return run(node.no,frames);
+    if(!Array.isArray(found))throw new Error(`{{#each ${node.path}}} needs a list`);
+    return found.map((item,index)=>run(node.yes,[...frames,{context:item,data:{index,first:index===0,last:index===found.length-1}}])).join("");
+  }).join("");
+  return run(parse(null)[0],[{context}]);
+}
+
+test("the Handlebars stand-in follows Handlebars lookup and rejects malformed blocks",()=>{
+  assert.equal(renderHandlebars(`{{#each list}}[{{name}}|{{../name}}|{{@root.name}}|{{this.name}}|{{@index}}]{{else}}none{{/each}}{{#unless list.length}}empty{{/unless}}`,{name:"Outer",list:[{},{name:"<In>"}]}),"[|Outer|Outer||0][&#60;In&#62;|Outer|Outer|&#60;In&#62;|1]");
+  assert.equal(renderHandlebars(`{{#each list}}x{{else}}none{{/each}}`,{list:[]}),"none");
+  for(const [source,message] of [["{{#if a}}x{{/each}}",/closes \{\{#if\}\}/],["{{#if a}}x",/unclosed/],["x{{/if}}",/closes no block/],["{{else}}",/stray/],["{{#if a}}{{else}}{{else}}{{/if}}",/stray/],["{{lookup a b}}",/unsupported/],["{{../a}}",/climbs above/]])
+    assert.throws(()=>renderHandlebars(source,{a:true}),message);
+});
+
+test("the rendered obstacle controls send the selected obstacle and each correction's entry id",async()=>{
+  const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
+  const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
+  const corrections=[{entryId:"s.cancel",name:"Crate",mode:"cancel"},{entryId:"s.adopt",name:"Barrel",mode:"adopt"},{entryId:"s.placed",name:"Cone",mode:"reconcile"}];
+  const context=obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[{id:"r1",name:"Crate",sceneId:"s"},{id:"r2",name:"Drum",sceneId:"s"}],corrections,gm:true});
+  const html=renderHandlebars(section,context);
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+)"/g)].map(match=>match[1]),["s/r1","s/r2"]);
+  // Choose the second obstacle, then press every rendered button through the sheet's own actions.
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:person,element:{querySelector:selector=>selector==='[data-input="obstacleRegion"]'?{value:"s/r2"}:null}});
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  const press=rendered=>{sent.length=0;for(const [,attributes] of rendered.matchAll(/<button([^>]*)>/g)){
+    const action=attributes.match(/data-action="(\w+)"/)[1],entryId=attributes.match(/data-entry-id="([^"]*)"/)?.[1];
+    BallisticActorSheet.DEFAULT_OPTIONS.actions[action].call(sheet,null,{dataset:entryId===undefined?{}:{entryId}});
+  }return sent;};
+  press(html);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"s"}],["cancelObstaclePickUp",{entryId:"s.cancel"}],["adoptCarriedObstacle",{entryId:"s.adopt"}],["reconcileObstaclePutDown",{entryId:"s.placed"}]]);
+  // A carried obstacle offers Put down, and the GM's release once the carrier can't act or lies prone.
+  const carrier={...person,system:{...person.system,health:{value:0,max:3}}},entry={id:"s.held",name:"Crate"};
+  assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person:carrier,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined],["putDownObstacle",{release:true}]]);
+  const prone={...person,system:{...person.system,pedestrian:{...person.system.pedestrian,prone:true}}};
+  assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person:prone,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined],["putDownObstacle",{release:true}]]);
+  assert.deepEqual(press(renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[],entry,gm:true}))),[["putDownObstacle",undefined]],"a carrier who can act and stands gets no release");
+  // A player's sheet renders no correction buttons.
+  const player=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[],corrections,gm:false}));
+  assert.doesNotMatch(player,/data-entry-id/);
+});
+
+test("two obstacles with one name get distinct labels, matching aria-labels, and their own entry ids",async()=>{
+  const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
+  const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
+  const at=(x,y)=>({x,y});
+  const choices=[{id:"r1",name:"Crate",sceneId:"s",scene:"Yard",square:at(1,1)},{id:"r2",name:"Crate",sceneId:"s",scene:"Yard",square:at(4,2)}];
+  const corrections=[{entryId:"s.r1.aaaaaa1",name:"Crate",mode:"cancel",scene:"Yard",square:at(1,1),record:"aaaaaa"},{entryId:"s.r1.bbbbbb2",name:"Crate",mode:"cancel",scene:"Yard",square:at(1,1),record:"bbbbbb"},{entryId:"s.r2.cccccc3",name:"Crate",mode:"adopt",scene:"",square:null,record:"cccccc"}];
+  const html=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices,corrections,gm:true}));
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)].map(match=>[match[1],match[2]]),[["s/r1","Crate (Yard, square 1, 1)"],["s/r2","Crate (Yard, square 4, 2)"]]);
+  const buttons=[...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)].filter(([,attributes])=>/data-entry-id/.test(attributes)).map(([,attributes,text])=>({entryId:attributes.match(/data-entry-id="([^"]*)"/)[1],action:attributes.match(/data-action="(\w+)"/)[1],aria:attributes.match(/aria-label="([^"]*)"/)?.[1],text}));
+  assert.deepEqual(buttons.map(button=>button.text),["Cancel interrupted pick-up of Crate (Yard, square 1, 1, record aaaaaa)","Cancel interrupted pick-up of Crate (Yard, square 1, 1, record bbbbbb)","Give orphaned Crate (record cccccc) to this character"]);
+  for(const button of buttons)assert.equal(button.aria,button.text);
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:person});
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload.entryId]);
+  for(const button of buttons)BallisticActorSheet.DEFAULT_OPTIONS.actions[button.action].call(sheet,null,{dataset:{entryId:button.entryId}});
+  assert.deepEqual(sent,[["cancelObstaclePickUp","s.r1.aaaaaa1"],["cancelObstaclePickUp","s.r1.bbbbbb2"],["adoptCarriedObstacle","s.r2.cccccc3"]]);
+  // Unique names stay plain.
+  const plain=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[choices[0],{id:"r3",name:"Drum",sceneId:"s",scene:"Yard",square:at(2,2)}],gm:false}));
+  assert.match(plain,/<option value="s\/r1" selected>Crate<\/option><option value="s\/r3">Drum<\/option>/);
+});
+
+test("a refreshed sheet keeps the chosen obstacle, and clears a choice no longer offered instead of sending another",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0],matches:()=>false});return input;};
+  const sheet=new BallisticActorSheet();let input=select(["r1","r2"]);
+  sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:selector=>selector==='[data-input="obstacleRegion"]'?input:null};
+  await sheet._onRender({},{});
+  input.value="r2";input.dispatchEvent(new Event("input"));
+  // A refresh renders a new select with the first obstacle chosen.
+  input=select(["r1","r2","r3"]);await sheet._onRender({},{});assert.equal(input.value,"r2");
+  // Once it is no longer offered, the choice is cleared, not moved to r1.
+  input=select(["r1","r3"]);await sheet._onRender({},{});assert.equal(input.value,"");
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:""}]]);
+  input=select(["r1","r2"]);await sheet._onRender({},{});assert.equal(input.value,"","a cleared choice stays cleared until the player picks again");
+  // The sheet refuses an empty choice before saving or sending anything.
+  delete sheet._command;
+  const {sheet:named}=namedFixture(),errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
+  const query=named.element.querySelector;named.element.querySelector=selector=>selector==='[data-input="obstacleRegion"][data-clear-missing]'?input:query(selector);
+  // Choosing the empty option by hand gets a neutral prompt; a choice that
+  // stopped being offered is named as such, until the player chooses again.
+  try{await named._command("pickUpObstacle",{regionId:""});assert.equal(sheet._obstacleLost,true);named._obstacleLost=true;await named._command("pickUpObstacle",{regionId:""});}finally{globalThis.ui=prior;}
+  assert.deepEqual(errors,["Obstacle: choose an obstacle in reach first.","Obstacle: choose an obstacle in reach first; the one chosen is no longer offered."]);assert.deepEqual(named.events??[],[]);
+  // With no obstacle ever offered, the sheet's availability explanation is
+  // shown instead, or the service's when the sheet shows none.
+  const empty=select([]),note={textContent:"Pick up obstacle unavailable now: This character cannot act."};let shown=note;errors.length=0;
+  named.element.querySelector=selector=>selector==='[data-input="obstacleRegion"][data-clear-missing]'?empty:selector==='[data-obstacle-unavailable="pickUp"]'?shown:query(selector);
+  globalThis.ui={notifications:{error:message=>errors.push(message)}};
+  try{await named._command("pickUpObstacle",{regionId:""});shown=null;await named._command("pickUpObstacle",{regionId:""});}finally{globalThis.ui=prior;named.element.querySelector=query;}
+  assert.deepEqual(errors,["Obstacle: This character cannot act.","Obstacle: No movable obstacle is within reach of this character."]);assert.deepEqual(named.events??[],[]);
+});
+
+test("an obstacle choice follows the sheet from none in reach to one, and through carrying and putting it down",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0]??"",matches:()=>false});return input;};
+  const sheet=new BallisticActorSheet();sheet.document={type:"driver"};let input=select([]);
+  const mount=next=>{input=next;sheet.element={querySelectorAll:selector=>selector==="[data-input]"&&input?[input]:[],querySelector:selector=>selector==='[data-input="obstacleRegion"]'?input:null};};
+  // Re-rendered as the character steps next to an obstacle: its default stays chosen.
+  mount(select([]));await sheet._onRender({},{});sheet._rememberControls();
+  mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"s/r1");assert.notEqual(sheet._obstacleLost,true);
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r1",sceneId:"s"}]]);
+  // Carrying, no choice is shown; once put down, the new Region is chosen and nothing is called lost.
+  sheet._rememberControls();mount(null);await sheet._onRender({},{});sheet._rememberControls();
+  assert.equal(sheet._controlValues.has("obstacleRegion"),false);
+  mount(select(["s/r9"]));await sheet._onRender({},{});assert.equal(input.value,"s/r9");assert.equal(sheet._obstacleLost,false);
+  // A choice no longer offered is cleared and named lost, until the player chooses by hand, even the empty option.
+  input.value="s/r9";input.dispatchEvent(new Event("input"));
+  mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"");assert.equal(sheet._obstacleLost,true);
+  sheet._rememberControls();mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"","it stays cleared across a rerender");assert.equal(sheet._obstacleLost,true);
+  input.value="";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleLost,false);
+  // That empty choice was the player's: it stays empty across rerenders, unlike none in reach.
+  sheet._rememberControls();mount(select(["s/r1"]));await sheet._onRender({},{});assert.equal(input.value,"","an explicit empty choice is kept");
+  sheet._rememberControls();mount(select(["s/r1","s/r2"]));await sheet._onRender({},{});assert.equal(input.value,"","and kept again");
+  // Choosing an obstacle by hand ends it: that obstacle is kept instead.
+  input.value="s/r2";input.dispatchEvent(new Event("input"));assert.equal(sheet._obstacleChosen,true);
+  sheet._rememberControls();mount(select(["s/r1","s/r2"]));await sheet._onRender({},{});assert.equal(input.value,"s/r2");
+});
+
+test("an obstacle choice is remembered only when the player chose it, so walking past one into open ground keeps the next default",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0]??"",matches:()=>false});return input;};
+  const fresh=()=>{const sheet=new BallisticActorSheet();sheet.document={type:"driver"};let input=null;
+    const step=async options=>{sheet._rememberControls();input=select(options);sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:selector=>selector==='[data-input="obstacleRegion"]'?input:null};await sheet._onRender({},{});return input;};
+    return {sheet,step};};
+  // Untouched default: next to r1, open ground, then next to r2 picks r2, nothing lost.
+  {const {sheet,step}=fresh();await step(["s/r1"]);await step([]);await step([]);const input=await step(["s/r2"]);
+    assert.equal(input.value,"s/r2");assert.notEqual(sheet._obstacleLost,true);
+    const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+    assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"s"}]]);}
+  // Untouched default r1 replaced directly by r2: the new default, not "lost".
+  {const {sheet,step}=fresh();await step(["s/r1"]);const input=await step(["s/r2"]);assert.equal(input.value,"s/r2");assert.notEqual(sheet._obstacleLost,true);}
+  // A hand-chosen r1 that disappears is lost and cleared.
+  {const {sheet,step}=fresh();let input=await step(["s/r1","s/r3"]);input.value="s/r1";input.dispatchEvent(new Event("input"));
+    input=await step(["s/r2"]);assert.equal(input.value,"");assert.equal(sheet._obstacleLost,true);
+    // Nothing in reach then forgets it: the next obstacle is the default again.
+    await step([]);assert.equal(sheet._obstacleLost,false);assert.equal(sheet._controlValues.has("obstacleRegion"),false);
+    input=await step(["s/r4"]);assert.equal(input.value,"s/r4");assert.equal(sheet._obstacleLost,false);}
+  // A hand-chosen empty option stays empty while obstacles stay in reach.
+  {const {sheet,step}=fresh();let input=await step(["s/r1"]);input.value="";input.dispatchEvent(new Event("input"));
+    input=await step(["s/r1","s/r2"]);assert.equal(input.value,"");assert.notEqual(sheet._obstacleLost,true);
+    input=await step(["s/r2"]);assert.equal(input.value,"");}
+});
+
+test("a chosen obstacle isn't carried over to another scene's Region with the same id",async()=>{
+  const select=options=>{const input=new EventTarget();Object.assign(input,{dataset:{input:"obstacleRegion",clearMissing:""},type:"select-one",tagName:"SELECT",options:["",...options].map(value=>({value})),value:options[0],matches:()=>false});return input;};
+  const sheet=new BallisticActorSheet();let input=select(["a/r1","a/r2"]);
+  sheet.element={querySelectorAll:selector=>selector==="[data-input]"?[input]:[],querySelector:()=>null};
+  await sheet._onRender({},{});input.value="a/r2";input.dispatchEvent(new Event("input"));
+  input=select(["b/r1","b/r2"]);await sheet._onRender({},{});assert.equal(input.value,"");
+});
+
+test("a stale obstacle choice clicked before the sheet rerenders sends its own scene, for the command to check",()=>{
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{document:{type:"driver"},element:{querySelector:selector=>selector==='[data-input="obstacleRegion"]'?{value:"old/r2"}:null}});
+  const sent=[];sheet._command=(action,payload)=>sent.push([action,payload]);
+  BallisticActorSheet.DEFAULT_OPTIONS.actions.pickUpObstacle.call(sheet);
+  assert.deepEqual(sent,[["pickUpObstacle",{regionId:"r2",sceneId:"old"}]]);
+});
+
+test("the obstacle choice offers an empty option yet selects the first obstacle by default",async()=>{
+  const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
+  const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
+  const html=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[{id:"r1",name:"Crate",sceneId:"s"},{id:"r2",name:"Drum",sceneId:"s"}]}));
+  assert.match(html,/<select data-input="obstacleRegion" data-clear-missing><option value="">Choose an obstacle<\/option><option value="s\/r1" selected>Crate<\/option><option value="s\/r2">Drum<\/option><\/select>/);
+});
+
+test("a seated character's sheet names its vehicle's selected or only counter",()=>{
+  const sheet=document=>Object.assign(Object.create(BallisticActorSheet.prototype),{document});
+  const car=(uuid,counters,system={})=>{const document={type:"vehicle",uuid,system:{crew:[{actorId:"p",role:"gunner"}],...system},getActiveTokens:()=>counters.map(([id,controlled])=>({uuid:id,actor:document,object:{controlled}}))};return document;};
+  const person=(seat="Actor.car")=>({id:"p",type:"driver",uuid:"Actor.p",system:{seatedVehicle:seat}});
+  const previous=game.actors,settings=game.settings;
+  let participants=["Actor.car","Actor.other"];
+  game.settings={get:()=>({active:true,participants})};
+  try{
+    game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person())._carrierCounter(),"one");
+    game.actors=[car("Actor.car",[["a",false],["b",true]])];assert.equal(sheet(person())._carrierCounter(),"b","the selected counter");
+    game.actors=[car("Actor.car",[["a",false],["b",false]])];assert.equal(sheet(person())._carrierCounter(),undefined,"several: the command asks");
+    game.actors=[car("Actor.car",[["a",false]]),car("Actor.other",[["c",false]])];assert.equal(sheet(person())._carrierCounter(),"a","only the seated vehicle");
+    // No recorded seat: only the encounter's vehicle counts, not a spare one the character also crews.
+    game.actors=[car("Actor.car",[["a",false],["b",true]]),car("Actor.spare",[["s",false]])];assert.equal(sheet(person(""))._carrierCounter(),"b","the spare vehicle isn't a candidate");
+    // An attached sidecar's rider counts, by the services' own rule.
+    game.actors=[car("Actor.car",[["side",false]],{crew:[],design:{sidecar:true},sidecar:{attached:true,passengerId:"p"}})];assert.equal(sheet(person(""))._carrierCounter(),"side");
+    participants=[];game.actors=[car("Actor.car",[["one",false]])];assert.equal(sheet(person())._carrierCounter(),undefined,"outside the encounter none is named");
+    game.actors=[];participants=["Actor.car"];assert.equal(sheet(person())._carrierCounter(),undefined);
+  }finally{game.actors=previous;game.settings=settings;}
+});
+
+test("the acting and carrier counters are the ones chosen before a delayed save",async()=>{
+  const previous={users:game.users,settings:game.settings,chat:globalThis.ChatMessage,ui:globalThis.ui,escape:foundry.utils.escapeHTML,clone:foundry.utils.deepClone,resolve:foundry.utils.fromUuidSync};
+  const person={uuid:"Actor.p"},car={uuid:"Actor.car"},tokens=new Map([["own",{actor:person}],["other",{actor:person}],["carA",{actor:car}],["carB",{actor:car}]]);
+  try{
+    game.users={activeGM:{id:"gm"}};game.settings={get:()=>({id:"test",turn:1,phase:2})};foundry.utils.escapeHTML=value=>value;foundry.utils.deepClone=structuredClone;
+    foundry.utils.fromUuidSync=uuid=>tokens.get(uuid)??null;
+    for(const outcome of ["kept","removed"]) {
+      const messages=[],errors=[];globalThis.ChatMessage={create:async value=>{messages.push(value);return value;}};globalThis.ui={notifications:{error:value=>errors.push(value)}};
+      const {sheet}=namedFixture();await sheet._onRender({},{});Object.assign(sheet.document,{uuid:"Actor.p",type:"driver"});
+      const chosen={own:"own",car:"carA"};sheet._characterCounter=()=>chosen.own;sheet._carrierChoice=()=>({vehicle:"Actor.car",counter:chosen.car});
+      let release;const gate=new Promise(resolve=>{release=resolve;});sheet.submit=async()=>{await gate;};
+      const action=sheet._command("skip",{note:"test"});await Promise.resolve();
+      // The selection moves to other counters while the record saves.
+      chosen.own="other";chosen.car="carB";if(outcome==="removed")tokens.delete("carA");
+      release();await action;
+      if(outcome==="kept"){assert.deepEqual(errors,[]);const {payload}=messages[0].flags["ballistic-asphalt"].command;assert.equal(payload.tokenUuid,"own");assert.equal(payload.carrierTokenUuid,"carA");}
+      else{assert.equal(messages.length,0,"nothing is sent");assert.match(errors[0],/The counter chosen for this action is no longer available; select it again\./);}
+    }
+  }finally{game.users=previous.users;game.settings=previous.settings;globalThis.ChatMessage=previous.chat;globalThis.ui=previous.ui;foundry.utils.escapeHTML=previous.escape;foundry.utils.deepClone=previous.clone;foundry.utils.fromUuidSync=previous.resolve;}
+});
+
+test("a mixed link's fire buttons send their direction, and other fire buttons send none",()=>{
+  const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{_input:()=>undefined});
+  const sent=[];sheet._command=(action,payload)=>sent.push(payload);
+  const target=raised=>({dataset:{itemId:"root",...(raised===undefined?{}:{raised})},closest:()=>({querySelector:()=>null})});
+  const prior=game.user;game.user={...prior,targets:{first:()=>undefined}};
+  try{for(const raised of ["true","false",undefined])BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},target(raised));}finally{game.user=prior;}
+  assert.deepEqual(sent.map(payload=>payload.raised),[true,false,undefined]);assert.equal("raised" in sent[2],false);
 });

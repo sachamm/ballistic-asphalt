@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Applies GM-defined terrain Regions to a completed vehicle movement segment.
+// Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
+import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
+import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
+import {pedestrianTarget} from "../rules/pedestrians.mjs";
+import {gmNotice,failureText} from "./gm-notice.mjs";
+
+const ID="ballistic-asphalt";
+const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
+
+// Classic p. 37: whether a pedestrian token's quarter-inch square overlaps a
+// rubble Region's interior (on its level and elevation), as rubble movement
+// reads it. Anything other than a pedestrian token is not in rubble.
+export function pedestrianInRubble(token,{tokenPose}) {
+  if(token?.documentName!=="Token"||!token.parent||token.actor?.type!=="driver")return false;
+  const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  return rubbleUnder(regions,[shape.pose]).length>0;
+}
+// A targeted pedestrian's cover and rubble modifier (see pedestrianTarget;
+// `fire: false` for melee).
+export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire});
+
+// Saved Region source data only: shapes and flags as persisted, not the
+// prepared client geometry. With a token, Regions whose elevation range or
+// scene levels exclude that token's saved elevation and level are left out.
+export function terrainRegionSources(scene,token) {
+  const position=token?.toObject(true);
+  return (scene?.regions?.contents??[]).flatMap(region=>{
+    const source=region.toObject(true);
+    if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
+    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain}];
+  });
+}
+
+// The ramp marker under a counter's centre, on its level and elevation.
+export function rampUnder(token,{tokenPose}) {
+  const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  return rampAtPoint(regions,shape.pose);
+}
+
+function noteText(step) {
+  const label=`${step.name} (${KIND_NAMES[step.kind]})`;
+  switch(step.code) {
+  case "reentry":return `${label}: entered again during this move; not applied, GM resolves the repeat entry`;
+  case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
+  case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
+  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`}`;}
+  case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out and stops working until dried out (GM records this)`;
+  case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
+  case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
+  case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
+  case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
+  case "rubble-blocked":return `${label}: vehicles cannot enter rubble; GM repositions the vehicle`;
+  case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
+  case "fixed-obstacle":return `${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
+  default:throw new Error(`Unknown terrain note: ${step.code}`);
+  }
+}
+
+// Read-only pass: this move's terrain candidates in path order and a resolver
+// that settles each one as processZones reaches it among the road-field events.
+// arrival: a jump landing; Regions under it are fresh entries.
+export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=false}) {
+  const none={reports:[],candidates:[],resolver:null,phase:null,stop:null};
+  if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
+  const geometry=tokenPose(token);
+  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
+  if(!regions.length)return {...none,reports};
+  const detected=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions),contacts=arrival?arrivalContacts(detected):detected;
+  const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
+  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,regions};
+  // Terrain stops depend only on geometry, speed and suspension, never on dice,
+  // so the first one (`stop`) is known before anything resolves.
+  const {stop}=terrainMovementPlan(contacts,options);
+  return {reports,candidates:terrainEventCandidates(contacts,regions),resolver:terrainEventResolver(options),phase,stop};
+}
+
+// Resolves one terrain event. Every automated step happens at its own contact
+// pose: the caller supplies `hazardAt(difficulty, pose)` and
+// `tiresAt(tires, pose)`, which must resolve control, tire-loss hazards and
+// crash headings at that pose; this module never reaches a lookup that
+// defaults to the token's saved final position.
+export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,hazardAt,tiresAt}) {
+  const reports=[];
+  if(event.debrisHit)await actor.update({"system.turnState.terrainDebrisPhase":phase});
+  for(const step of event.steps) {
+    if(step.type!=="note"&&!step.pose)throw new Error("Terrain effects need their contact position.");
+    const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
+    if(step.type==="tires") {
+      const tires=[],lines=[];let damaged=false;
+      for(const [index,tire]of actor.system.tires.entries()) {
+        const copy={...(tire.toObject?.()??tire)};
+        if(!tire.missing&&tire.value>0) {
+          const result=await roll("1d6"),damage=debrisTireDamage(result.total);
+          copy.value=Math.max(0,tire.value-damage);damaged||=copy.value<tire.value;
+          lines.push(`tire ${index+1} ${rollReport("1d6",result)} - 3: ${tire.value-copy.value} damage`);
+        }
+        tires.push(copy);
+      }
+      reports.push(`${label}: ${lines.length?lines.join(", "):"no intact tires"}`);
+      if(damaged)reports.push(...await tiresAt(tires,step.pose));
+    } else if(step.type==="hazard") {
+      reports.push(`${label}: D${step.difficulty} hazard; ${await hazardAt(step.difficulty,step.pose)}`);
+    } else reports.push(`${actor.name}, ${noteText(step)}`);
+  }
+  return reports;
+}
+
+// Every field a road-conditions change is derived from or writes: the saved
+// conditions, handling class and status, and the design fields that the
+// off-road handling rule reads.
+const CONDITION_DESIGN=["body","suspension","radial","reversed","offroad"];
+export function conditionsRecord(actor) {
+  const {conditions,handlingClass,handling,design={}}=actor.system;
+  return JSON.stringify({conditions:roadConditions(conditions),handlingClass,handling,design:CONDITION_DESIGN.map(key=>design[key]??null)});
+}
+// Saved counters within 0.01 in (one pixel at 100 px per inch) of the planned
+// end are where the move ended.
+const SAME_PLACE=0.01+1e-9;
+export const CONDITIONS_CHANGED="The vehicle's road conditions or handling changed; refresh and try again.";
+export const CONDITIONS_UNCONFIRMED="Road conditions were not confirmed saved. Review the vehicle's road conditions and handling class before trying again.";
+export const EQUIPMENT_UNREFRESHED="Review the vehicle's handling class and active suspension, then set its road conditions again to refresh them.";
+export const CONDITIONS_INCONSISTENT="The saved record matches neither the old road conditions nor the intended change, so the surface and its handling change may be only partly saved. Review the vehicle's road conditions and handling class; correct the handling class by hand, or use Initialize / update design between encounters.";
+
+// Writes new road conditions together with the handling change they cause.
+// `snapshot` (conditionsRecord, taken when the change was decided) is compared
+// once, immediately before the write. Afterwards the whole record is read back
+// and must equal the snapshot with only the written fields changed, so a
+// design input changed during the write is caught too. A rejected write is
+// unconfirmed, not an error: the caller's movement is already committed.
+// The read-back decides, whatever the update call returned or threw: the
+// intended record is saved; an untouched record
+// (equal to the snapshot) is "unconfirmed" and truly unchanged; any other
+// record (a partial write, or a field changed by someone else meanwhile) is
+// "inconsistent" and needs the GM, so it is never reported as unchanged.
+// Returns {saved, reason: null | "changed" | "unconfirmed" | "inconsistent", change}.
+export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(actor)}={}) {
+  if(conditionsRecord(actor)!==snapshot)return {saved:false,reason:"changed",change:null};
+  const change=conditionsChange(actor.system.design,actor.system,next);
+  const expected=JSON.stringify({...JSON.parse(snapshot),...change});
+  try{await actor.update({"system.conditions":change.conditions,"system.handlingClass":change.handlingClass,"system.handling":change.handling});}
+  catch(error){console.warn("ballistic-asphalt | road conditions write rejected",error);}
+  // An unreadable record after the write is indeterminate: the GM reviews it.
+  let record;
+  try{record=conditionsRecord(actor);}
+  catch(error){console.warn("ballistic-asphalt | road conditions read-back failed",error);return {saved:false,reason:"inconsistent",change};}
+  if(record===expected)return {saved:true,reason:null,change};
+  return {saved:false,reason:record===snapshot?"unconfirmed":"inconsistent",change};
+}
+
+// After a vehicle movement segment: the surface Region under the centre of the
+// saved counter becomes the vehicle's road surface, with its handling change
+// (Classic pp. 15, 23). The surface is not changed, and the GM is told why,
+// when automation stopped earlier in the move (`halted`), when the saved
+// counter is not where the move should have ended (`to`), when the centre
+// lies in surface Regions that disagree, or when the vehicle left a surface
+// Region (centre at `from`) for ground that no surface Region covers. Scenes
+// without surface Regions are unaffected.
+// `refresh(actor)` re-derives equipment handling after a confirmed change.
+export async function settleSurfaceRegion(actor,token,options) {
+  if(actor?.type!=="vehicle"||!token)return [];
+  // The move is already committed: anything unexpected becomes a GM note.
+  try{return await settleSurface(actor,token,options);}
+  catch(error){console.warn("ballistic-asphalt | surface settlement failed",error);gmNotice(`${actor.name}: road surface not settled: ${failureText(error)}.`);return [`${actor.name}: road surface not settled (the GM has the reason); GM sets it`];}
+}
+async function settleSurface(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
+  const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  if(!regions.some(region=>SURFACE_KINDS.includes(region.kind)))return [];
+  const current=roadConditions(actor.system.conditions).surface,kept=`road surface left as ${SURFACES[current]}`;
+  if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`];
+  const at=geometry.pose;
+  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>SAME_PLACE)return [`${actor.name}: the counter is not where this move ended; ${kept}, GM sets it`];
+  const end=surfaceAtPoint(regions,at);
+  if(end.conflict)return [`${actor.name}: the counter's centre is in surface Regions that disagree (${end.regions.map(region=>`${region.name}: ${SURFACES[region.kind]}`).join(", ")}); ${kept}, GM sets it`];
+  if(!end.surface) {
+    const start=from?surfaceAtPoint(regions,from):null;
+    return start?.regions.length?[`${actor.name}: left ${start.regions.map(region=>region.name).join(", ")} for ground no surface Region covers; ${kept}, GM sets it`]:[];
+  }
+  if(end.surface===current)return [];
+  const names=end.regions.map(region=>region.name).join(", ");
+  const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
+  if(result.reason==="inconsistent")return [`${actor.name}, ${names}: road surface change to ${SURFACES[end.surface]} needs review. ${CONDITIONS_INCONSISTENT}`];
+  if(!result.saved)return [`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`];
+  // The move is already committed: a failed refresh is reported, not thrown.
+  try{await refresh(actor);}
+  catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`];}
+  return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`];
+}
+
+// Water Regions the saved counter is in.
+export function vehicleWater(token,{tokenPose}) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  return waterUnder(regions,[geometry.pose],geometry);
+}
+
+// Classic p. 24: the to-hit modifier for targeting a tire of the vehicle on
+// `token`: -2 in over 6 in of water, and a refusal in over a foot.
+// Interpretation: the deepest water Region its saved counter overlaps applies
+// to every tire. Returns {modifier, names, depthFeet}.
+export function tireWaterTargeting(token,{tokenPose}) {
+  const water=vehicleWater(token,{tokenPose});
+  if(!water.length)return {modifier:0,names:[],depthFeet:0};
+  const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
+  const result=submergedTireTargeting(depthFeet);
+  if(!result.targetable)throw new Error(submergedTireRefusal(names,depthFeet));
+  return {modifier:result.toHitModifier,names,depthFeet};
+}
+
+// Water Regions a path of counter poses crosses (interior overlap).
+export function waterAlong(token,poses,{tokenPose}) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  return waterUnder(regions,poses,geometry);
+}
+
+// End of turn (Classic p. 24): a vehicle whose saved counter is in water loses
+// 5 mph per half foot of the deepest water it is in (per half foot over 1.5 ft
+// with off-road suspension). One snapshot (speed, suspension, counter pose)
+// is compared immediately before the write, and the saved speed is read back.
+// `counter()` may throw (an ambiguous counter); that is a GM note too.
+// Depths the rules don't give, drowned-out depths and every failure become GM
+// notes; the turn's other bookkeeping always continues.
+// `counter()` resolves the vehicle's counter (null when it has none) inside
+// the same protection. A loss that brings the vehicle to rest is a stop like
+// any other: it records the stop time (state.turn and phase), so a full
+// stationary turn later allows reversing, and it ends a pending bootlegger or
+// T-stop, whose continuation needs movement the stopped vehicle no longer has.
+export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
+  if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
+  try {
+    // Everything the loss derives from: speed, suspension, which counter it
+    // is, where it is (pose and elevation) and the water it is in.
+    const read=()=>{const token=counter();return {token,record:JSON.stringify({speed:actor.system.speed,special:actor.system.turnState?.special??null,suspension:actor.system.design?.suspension??null,counter:token?.uuid??null,pose:token?tokenPose(token).pose:null,elevation:token?.elevation??null,water:token?vehicleWater(token,{tokenPose}):[]})};};
+    const first=read(),token=first.token;if(!token)return [];
+    const snapshot=first.record,record=()=>read().record,water=vehicleWater(token,{tokenPose});
+    if(!water.length)return [];
+    const names=water.map(region=>region.name).join(", ");
+    const result=waterTurnDeceleration({speed:actor.system.speed,depths:water.map(region=>region.depthFeet),suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"});
+    if(result.stalled)return [`${actor.name}, ${names}: ${result.depthFeet} ft of water is past its depth limit; it drowns out (GM records this), so no water speed loss is applied`];
+    if(result.loss===null)return [`${actor.name}, ${names}: GM sets the speed loss for ${result.depthFeet} ft of water`];
+    if(result.loss===0||result.speed===actor.system.speed)return [];
+    if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];
+    const before=actor.system.speed,prior=JSON.parse(JSON.stringify(actor.system.turnState??{})),special=prior.special??null,stopped=result.speed===0;
+    const stopStamp=state.turn*5+state.phase-1;
+    const patch={"system.speed":result.speed,...(stopped?{"system.turnState.stopStamp":stopStamp,"system.turnState.stoppedTurn":false}:{}),...(stopped&&special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
+    try{await actor.update(patch);}
+    catch(error){console.warn("ballistic-asphalt | water speed loss write rejected",error);}
+    // Each field of the patch is checked on its own: a speed that did not save
+    // with stop fields that did is reported as inconsistent, not as unsaved.
+    const local=actor.system.turnState??{},value=(key,from)=>key==="special"?(from.special??null):from[key];
+    const stopFields=Object.keys(patch).filter(key=>key!=="system.speed").map(key=>key.slice("system.turnState.".length));
+    const unsaved=stopFields.filter(key=>value(key,local)!==(key==="special"?null:patch[`system.turnState.${key}`]));
+    const moved=stopFields.filter(key=>JSON.stringify(value(key,local)??null)!==JSON.stringify(value(key,prior)??null));
+    if(actor.system.speed!==result.speed)return [moved.length?`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved, but part of the stop record (${moved.join(", ")}) was; GM checks the vehicle's speed, stop time and pending maneuver`:`${actor.name}, ${names}: water speed loss of ${result.loss} mph was not confirmed saved; GM checks the vehicle's speed`];
+    if(unsaved.length)return [`${actor.name}, ${names}: speed ${before} to 0 mph saved, but the stop record${special?" and the end of the pending maneuver were":" was"} not confirmed; GM checks the vehicle's stop time${special?" and pending maneuver":""}`];
+    // The loss was computed for the snapshot's counter, water and suspension.
+    // The speed is saved from here on, so no failure may ask for it again.
+    const changed=`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`;
+    let after;
+    try{after=record();}
+    catch(error){console.warn("ballistic-asphalt | water speed loss read-back failed",error);gmNotice(`${actor.name}: the vehicle's counter could not be read back after the water speed loss: ${failureText(error)}.`);return [`${changed} (the vehicle's counter could not be read back; the GM has the reason)`];}
+    if(after!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed,special:stopped?null:special}))return [changed];
+    const ended=stopped&&special?`; the pending ${special.kind==="bootlegger"?"bootlegger reversal":"T-stop"} ends with the vehicle at rest`:"";
+    return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph${ended}`];
+  } catch(error) {
+    console.warn("ballistic-asphalt | water speed loss failed",error);
+    gmNotice(`${actor.name}: water speed loss not settled: ${failureText(error)}.`);
+    return [`${actor.name}: water speed loss not settled (the GM has the reason); GM applies it`];
+  }
+}
+
+export const TERRAIN_GM_ONLY="Only a GM can configure terrain regions.";
+export const TERRAIN_NOT_REGION="Choose a scene Region.";
+export const TERRAIN_CHANGED="The Region's shape or terrain changed while this was being saved; review it and save again.";
+export const TERRAIN_OVERLAPPED="Another user changed this Region while the terrain was being saved, so it may not hold what was saved here; review it and save again if needed.";
+export const TERRAIN_UNCONFIRMED="The terrain tag was not confirmed saved. Review the Region's terrain before trying again.";
+// The saved shapes and terrain flag a tag decision depends on.
+// Key order is not meaningful in saved data, so records sort their keys.
+const canonical=value=>JSON.stringify(value,(key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
+export const terrainTagRecord=region=>{const source=region.toObject(true);return canonical({shapes:source.shapes??null,terrain:source.flags?.[ID]?.terrain??null});};
+
+// Validate and store (or clear, with null) the terrain flag on a scene Region.
+// Used by the GM configuration form and by macros or the console. Admission is
+// terrainTagAdmission, the engine's own conversion. One snapshot of the
+// Region's shapes and flag, taken when the tag is decided (`snapshot`, or
+// now), is compared immediately before the write. A rejected write throws its
+// own error; one that resolves is read back unless the caller confirms the
+// saved flag itself (`confirm: false`, as the fixed-obstacle collision does,
+// to word its own recovery). Refusals throw the same texts the form shows.
+// `operation` is passed to the Region update, so a caller can recognise its
+// own write in the updateRegion hook (removal then uses a ForcedDeletion
+// update rather than unsetFlag, which takes no options). `also` adds other
+// changes to the same update (a grenade blast records its id there, so a
+// phase-end retry never applies it twice); removal then also uses an update.
+//
+// Every terrain write this system makes (the form, collisions, grenade blasts)
+// waits its turn in one queue on this client, and its check, write and
+// read-back run with no other of these writes in between. A write decided
+// against an older view than the queue left fails as TERRAIN_CHANGED rather
+// than overwriting it. A revision (`data` a function) is instead decided
+// inside the queue: it receives the terrain flag and Region as they now stand
+// and returns the tag to write (null removes it; undefined writes nothing), so
+// a blast queued behind a GM edit damages the edited obstacle. Only the
+// shapes are then held to the snapshot. `also` may likewise be a function of
+// the Region. Edits made outside these services (another GM's raw Region
+// edit) are not queued; Foundry has no conditional update (issue #197).
+let terrainQueue=null;
+export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null,also=null}={}) {
+  if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);
+  if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
+  const before=snapshot??terrainTagRecord(region);
+  terrainQueue??=new foundry.utils.Semaphore(1);
+  return terrainQueue.add(()=>writeTerrainRegion(region,data,{before,confirm,operation,also}));
+}
+async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
+  if(typeof data==="function") {
+    if(canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
+    const current=region.toObject(true).flags?.[ID]?.terrain??null;
+    data=data(current===null?null:structuredClone(current),region);
+    if(data===undefined)return null;
+    before=terrainTagRecord(region);
+  }
+  if(typeof also==="function")also=also(region);
+  let terrain=null;
+  if(data!==null) {
+    const admission=terrainTagAdmission(region.toObject(true),data);
+    // A RangeError, as terrainRegionData has always thrown for invalid data.
+    if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
+    terrain=admission.terrain;
+  }
+  if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
+  // Replace the whole flag: a merging update would keep another kind's values.
+  const path=`flags.${ID}.terrain`;
+  const extra=also??{},options=operation?[operation]:[];
+  const result=terrain!==null?await region.update({[path]:new foundry.data.operators.ForcedReplacement(terrain),...extra},...options)
+    :operation||also?await region.update({[path]:new foundry.data.operators.ForcedDeletion(),...extra},...options):await region.unsetFlag(ID,"terrain");
+  // The flag is confirmed against the Region as saved: a shape changed during
+  // the write is a conflict, even if the flag itself saved.
+  if(confirm&&canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
+  if(confirm&&canonical(region.toObject(true).flags?.[ID]?.terrain??null)!==canonical(terrain))throw new Error(TERRAIN_UNCONFIRMED);
+  return result??region;
+}

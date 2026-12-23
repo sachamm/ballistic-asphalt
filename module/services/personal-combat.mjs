@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
-import {pedestrianSpeed,pedestrianTarget,representedOnFoot,resting} from "../rules/pedestrians.mjs";
+import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
 import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
+import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
+import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
+import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
@@ -26,8 +30,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter first.");
     if(["sprint","crawl"].includes(ped.pace))throw new Error("Sprinting or crawling characters cannot fire.");
   } else {
-    const inSidecar=other=>Boolean(other.system.design?.sidecar&&other.system.sidecar?.attached&&other.system.sidecar?.passengerId===actor.id);
-    const vehicles=game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&(other.system.crew.some(member=>member.actorId===actor.id)||inSidecar(other))&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
+    const vehicles=personalFiringVehicles(actor,state,game.actors);
     if(vehicles.length!==1)throw new Error("Record this character's occupied vehicle before firing a hand weapon from it.");
     carrier=vehicles[0];role=carrier.system.crew.find(member=>member.actorId===actor.id)?.role??"sidecarPassenger";
     if(carrier.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
@@ -46,15 +49,17 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(energy&&!data.personalBeam&&!pack)throw new Error("This magnetic weapon requires a carried power pack as well as ammunition.");
   const availablePower=energy?(pack?Math.floor(pack.system.power.value/data.powerPerShot):data.personalBeam?data.personalPower?.value??0:0):Infinity;
   if(availablePower<1)throw new Error("Insufficient personal weapon power.");
-  spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:`${state.id}:${state.turn}`,durability:data.durability.value});
+  spendShot({ammunition:data.personalBeam?availablePower:data.ammunition.value,lastFired:data.lastFired,crewLastFired:actor.system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
   if(!data.personalBeam&&data.ammunition.value<barrels)throw new Error("There are not enough shells for both barrels.");
   await assertMovementComplete(state);
-  const source=await tokenFor(carrier??actor,carrier?undefined:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
+  const source=await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user),target=await fromUuid(payload.targetUuid);
   if(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||target.actor.uuid===actor.uuid)throw new Error("Target another vehicle or pedestrian in this scene.");
-  const person=target.actor.type==="driver",posture=person?pedestrianTarget(target.actor.system):{blocked:false,modifier:0};
+  const person=target.actor.type==="driver",posture=person?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(person&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))throw new Error("Target an on-foot encounter participant.");
   if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
-  const part=choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret"],"target part");
+  const part=choice(payload.targetType??"body",person?["body","pedestrian"]:["body","tire","turret","searchlight"],"target part");
+  // Turrets and searchlights are separate target parts, exempt from armor-facing checks.
+  const component=["turret","searchlight"].includes(part);
   const first=tokenPose(source).pose,second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
   if(range>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
   if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(first,second,choice(payload.firingSide??"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
@@ -66,19 +71,29 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
     if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the firing line.`);
   }
   const side=person?"front":choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
-  if(!person&&part!=="turret"&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90)throw new Error("The requested armor facing is hidden.");
+  if(!person&&!component&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90)throw new Error("The requested armor facing is hidden.");
   const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
+  const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose}).modifier;
   if(part==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
+  // Classic p. 59 lets a light be targeted at -3 with no weapon restriction. It is
+  // chosen before the roll and any write. p. 34 makes it a non-tire component, so
+  // the weapon's vehicle-damage profile below decides what it takes.
+  const lightTarget=part==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
   const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
-  const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:Math.abs((first.rotation-second.rotation+360)%360)>90});
+  const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const local=carrier?localState(carrier,state):{};
   if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
   const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   if(data.personalBeam&&cloudDistance(first,second,clouds)>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const vision=personalVision(actor,{night:state.nightCombat});
+  const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
-  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+vision.night+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&part!=="turret"&&!inArc(second,first,side)?-2:0)});
+  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
+  if(waterTire)modifiers.water=waterTire;
+  // Classic p. 37: a pedestrian firing from rubble is braced.
+  const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):0;
+  if(braced)modifiers.braced=braced;
   const automaticHit=!person&&range<1&&targetSpeed===0;
   const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range,maxRange:20});
   let amount=0,damage;
@@ -88,10 +103,10 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   if(result.hit&&amount>0){
     let hitSidecar=false;
-    if(!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&part!=="turret"&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
+    if(!person&&isCycleBody(target.actor.system.design.body)&&target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached&&tire===undefined&&!component&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first))) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    state.pending.push({actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:target.rotation});await saveEncounter(state);
+    state.pending.push({actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(target,target.actor.system.speed)});await saveEncounter(state);
   }
   return `${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`}; modifiers ${JSON.stringify(modifiers)}; ${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${amount} damage queued for phase end.`;
 }

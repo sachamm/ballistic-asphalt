@@ -3,16 +3,18 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
+import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
+import {privately} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function available(person,state) {
   if(person?.type!=="driver"||!controlsAvailable(person.system))throw new Error("Choose a conscious character.");
   const ped=person.system.pedestrian??{};
   if(person.system.personalOperation?.encounter||person.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state))throw new Error("Finish the pending action, standing or rest before reloading.");
-  if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This character has already used this turn's firing action.");
+  if(person.system.lastFired===personalTurnKey(state))throw new Error("This character has already used this turn's firing action.");
 }
 function occupiedVehicle(person,state) {
   if(representedOnFoot(person.system,state.participants.includes(person.uuid)))return null;
-  const vehicles=game.actors.filter(actor=>actor.type==="vehicle"&&state.participants.includes(actor.uuid)&&actor.system.crew.some(member=>member.actorId===person.id)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
+  const vehicles=personalReloadVehicles(person,state,game.actors);
   if(vehicles.length!==1)throw new Error("Record the occupied vehicle before reloading.");return vehicles[0];
 }
 function canHelp(person,helper,state,tokenPose) {
@@ -60,11 +62,11 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     if(helper&&(helper.system.personalOperation?.owner!==person.uuid||!canHelp(person,helper,state,tokenPose)))throw new Error("the helper is no longer available");
     const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
-    await weapon.update({"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk});
-    if(shell)await person.deleteEmbeddedDocuments("Item",[clip.id]);
+    await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update({"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk}));
+    if(shell)await privately("the spare shell could not be confirmed removed",()=>person.deleteEmbeddedDocuments("Item",[clip.id]));
     else {
       const removed=personalClip(weapon.system.personalProfile,oldType);
-      await clip.update({name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost});
+      await privately("the removed clip could not be confirmed saved",()=>clip.update({name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost}));
     }
     report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?"; spare shell consumed":`; removed clip retains ${oldRounds} rounds`}.`;
   } catch(error){report=`${person.name}: reload cancelled; ${error.message}.`;}

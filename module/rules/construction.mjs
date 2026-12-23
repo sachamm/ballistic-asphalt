@@ -103,6 +103,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // their own facing; a metal-only facing uses metal's factors.
     const spikes=data.kind==="bumperSpikes",spikeSide=data.mount??"front",spikeFactors=spikes&&!(armor[spikeSide]??0)&&(metal[spikeSide]??0)>0?[2.5,5]:[costFactor,weightFactor];
     const spikeWeight=spikes?5*armorWeight*spikeFactors[1]:0,spikeCost=spikes?5*armorCost*spikeFactors[0]:0;
+    // Body blades (p. 57) price as three plastic armor points of the body,
+    // whatever armor the vehicle carries.
+    const bladeWeight=data.kind==="bodyBlades"?3*armorWeight*ARMOR.plastic[1]:0,bladeCost=data.kind==="bodyBlades"?3*armorCost*ARMOR.plastic[0]:0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
@@ -115,8 +118,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
-    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
+    weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
@@ -145,6 +148,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (!cycle && items.some(item => (item.system ?? item).kind === "cycleBlades" && (item.system ?? item).location !== "cargo")) {
     errors.push("Cycle blades can only be installed on cycles.");
   }
+  const bladeSets=items.filter(item=>(item.system??item).kind==="bodyBlades"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
+  if(cycle&&bladeSets.length)errors.push("Cycles use cycle blades rather than body blades.");
+  if(bladeSets.some(data=>data.onSidecar))errors.push("Mount body blades on the main vehicle, not a sidecar.");
+  if(bladeSets.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one set of body blades.");
   if ((!cycle || !sidecar) && items.some(item => (item.system ?? item).kind === "jettisonJoining" && (item.system ?? item).location !== "cargo")) {
     errors.push("A sidecar jettison joining requires a cycle with an attached sidecar.");
   }
@@ -167,6 +174,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
   if(trike&&!reversed&&ramFaces.length)errors.push("Only reversed trikes can carry a real or decoy ram face.");
+  // Classic p. 57: a ramplate mounts only on the front; the page states no count.
+  if(ramFaces.some(data=>data.kind==="ramplate"&&(data.mount??"front")!=="front"))errors.push("A reinforced ram face mounts only at the front.");
   if(ramFaces.some(data=>data.kind==="decoyRamplate"&&(data.mount??"front")!=="front"))errors.push("A decoy ram face mounts only at the front.");
   const spikeSets=items.filter(item=>(item.system??item).kind==="bumperSpikes"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(spikeSets.some(data=>data.onSidecar))errors.push("Mount bumper spikes on the main vehicle, not a sidecar.");
@@ -174,6 +183,17 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   for(const side of BUMPER_SPIKE_FACINGS)if(spikeSets.filter(data=>(data.mount??"front")===side).reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push(`Install only one set of bumper spikes at the ${side}.`);
   if(spikeSets.some(data=>BUMPER_SPIKE_FACINGS.includes(data.mount??"front")&&(armor[data.mount??"front"]??0)+(metal[data.mount??"front"]??0)<=0))errors.push("Bumper spikes need armor on their facing.");
   if(spikeSets.length&&ramFaces.some(data=>data.kind==="ramplate"))errors.push("Bumper spikes cannot be combined with a reinforced ram face.");
+  // Classic p. 57: one front brush blade, never alongside bumper spikes, and lost with the front armor.
+  const cutters=items.filter(item=>(item.system??item).kind==="brushcutter"&&(item.system??item).location!=="cargo").map(item=>item.system??item);
+  if(cutters.some(data=>data.onSidecar))errors.push("Mount a brush blade on the main vehicle, not a sidecar.");
+  if(cutters.some(data=>(data.mount??"front")!=="front"))errors.push("A brush blade mounts only at the front.");
+  if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brush blade.");
+  if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brush blade needs front armor.");
+  if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
+  // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
+  const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
+  if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
+  if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
   if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
@@ -187,6 +207,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const turrets=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo");
   if(turrets.reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("This body profile supports one installed turret.");
   const turret = turrets[0];
+  if(items.some(item=>(item.system??item).universal===true&&(item.system??item).kind!=="turret"&&(item.system??item).location!=="cargo"))errors.push("Only a turret can be built as a universal turret.");
   const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
   if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);

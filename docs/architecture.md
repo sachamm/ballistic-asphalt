@@ -41,6 +41,25 @@ updates and the world encounter setting provide persistence; multiple document
 updates are not a single database transaction. Pending/running/failed chat states
 make incomplete actions visible rather than silently replaying them.
 
+A command's result and error cards are shown to every player. The text of a
+caught failure, such as a rejected document write or a failed read, can carry
+GM-only diagnostics, so it stays out of them (issues #188, #190). Services use
+`module/services/gm-notice.mjs`:
+
+- A report says "the GM has the reason". The reason goes to the executing GM
+  client's notice (`gmNotice`, `privateFailure`, `privately`).
+- A thrown error keeps the reason in its message, which that client's error
+  notice shows. It also carries a generic `publicMessage` for the card
+  (`reasonedError`).
+- Wrappers that add context use `amendError`, so the context reaches both texts.
+  Where the wrapped failure may be a rejected write, as in collision recovery,
+  the card starts from a generic text instead of the failure's own.
+
+The system's own rule and validation messages stay public. Foundry still sends
+world data to every client, so this decides what the UI shows. It does not make
+the reasons confidential. A foreign error that is rethrown unchanged, without
+our code adding its text to a message, still reaches the card as its message.
+
 Movement uses counter centers in tabletop inches, north at rotation zero and
 clockwise-positive angles. Scene coordinates are converted using 15 feet per
 inch. Configure scene grid distance in feet. The shared Token geometry reader uses
@@ -56,7 +75,9 @@ service persists them through Foundry document APIs.
 Attack results are queued until phase end. All declared attacks can resolve even
 if an earlier queued hit disables the attacker. Construction, crew changes and
 refilling are restricted to time between encounters. A GM can explicitly waive
-movement or apply adjudicated damage. Collision counter positioning remains GM-led.
+movement or apply adjudicated damage. Collision type, facings and sideswipe direction can come from the touching
+counters, and the encounter records each pair's contact until a phase end finds
+them apart. Collision counter positioning and conforming movement remain GM-led.
 
 Pocket Box and Deluxe variations require explicit profiles rather than silently
 changing Classic mechanics. Publisher references remain outside Git and packages.
@@ -71,3 +92,190 @@ API references:
 
 Minimum Foundry version is 14. Verification metadata is added only after a live
 smoke test on the stated build, not from passing isolated core/rules checks.
+
+## Trust boundary
+
+Foundry hooks, installed modules and world scripts run with full trust: the
+system does not defend against them rewriting its writes. A write a hook
+cancels is detected from Foundry's return value (`undefined`, or no created
+document under the id the system chose with `keepId`), and nothing beyond that
+is read back. Inputs from the request and the stored records are still
+validated before anything is written.
+
+Writes that must not interleave go to the active GM: paid armor through a user
+query (`CONFIG.queries`, `User#query`) and other shared commands through chat
+requests. The GM resolves both on one `foundry.utils.Semaphore` queue, so each
+operation reads its inputs and writes its result without another routed write
+in between. The requester is the authenticated user Foundry reports, checked by
+the same rules as before. With no active GM the request is refused. Operations
+that write several documents keep a minimal marker so an interrupted run can be
+recovered.
+
+## Keyed funds ledger
+
+Vehicle service funds (`system.service`) and character campaign funds
+(`system.campaign`) are stored as an opening `fundsBase` plus a `ledger` object
+keyed by transaction id, with `ledgerVersion` marking the format (issue #141).
+No stored field holds the balance. `fundsBalance` in
+`module/rules/funds-ledger.mjs` derives it as the base plus the sum of the
+entries' `delta` values, and every reader, affordability check, refusal and
+sheet display uses it. The #36 readiness explanations therefore still return
+the service's exact refusal.
+
+Every funds change goes through `applyFundsTransaction` in
+`module/services/funds.mjs`. It writes one entry,
+`system.<service|campaign>.ledger.<txId> = {delta, kind, label, at}`, in the
+same actor update as the actor-level effect it pays for (the service record,
+campaign log, tires, armor), then reads the entry back and reports an
+unconfirmed write. It never rewrites a shared total, and it refuses effects
+that touch funds fields. Foundry's `ObjectField` update merges keys, so two
+overlapping transactions with different ids both survive. A transaction id
+given explicitly and already present is a no-op, so a retry with that id
+charges once; a reused id with a different amount or kind is refused. While
+the GM resolves a shared command, ids derive from the command's chat message
+id and their order within it, and these scopes are queued so two never
+overlap. Inside a command, unpaid steps record a zero-delta marker entry.
+`execute` refuses a command whose actor already holds an entry from the same
+message before it rolls or writes anything, so resolving a message again
+cannot charge twice, repeat unpaid time, log entries or points, or deliver a
+second item. Services do not resume an interrupted command: the GM reviews
+the record and submits a new command. Elsewhere ids are random.
+
+All funds writes on one client run one at a time, so each plans against the
+balance its predecessor left and two debits cannot both pass the same
+affordability check. Writes from a second GM client are not ordered with
+these, so an overdraft remains possible there; keep one responding GM client,
+as for the command gate above.
+
+The ledger uses `RawLedgerField`: a malformed stored ledger (an array, string,
+number or null) is kept as stored rather than cast to `{}`, which would drop
+its history and expose the base as spendable. Migration keeps it too. A
+malformed ledger refuses paid work with the same text in the service and its
+readiness explanation, is never merged into or replaced by an update, and
+unpaid work proceeds without a marker. Item changes the payment covers follow the payment, so an
+interruption leaves paid work rather than free work; unpaid work keeps its
+previous order. The GM changes vehicle service funds with the
+`adjustServiceFunds` command (amount and reason), which replaces the old
+direct form field.
+
+Migration is version-gated and idempotent. `VehicleData`/`DriverData`
+`migrateData` moves a stored legacy `funds` total into `fundsBase`, leaving the
+balance unchanged, and sets `ledgerVersion`. Foundry also runs `migrateData`
+on partial update diffs, so only full sources are migrated; an update never
+resets the base. Records not yet migrated read their legacy total as the base.
+`scripts/check-foundry.mjs` checks this against the installed core.
+
+Limits: the ledger makes the funds amount safe, but whole arrays such as the
+service and campaign logs are still replaced by each writer, so overlapping
+writers can lose a log line. The ledger entry itself records each change.
+Changes to separate documents (embedded Items) are not one transaction, and
+an interrupted command is not resumed: a paid item step that failed (a
+reload, repair or new item) needs GM review. A paid vehicle purchase whose
+installation failed keeps its part in stock for the normal install service.
+Campaign-state `resources.fundsDollars` (the paused campaign review store and
+Mechanic settlement) is a separate decimal-text record with its own write
+path and revision checks; it does not share this path and is out of scope.
+
+## Encounter writer
+
+The encounter is one world setting. Every write goes through
+`module/services/encounter-store.mjs`; a test fails if any other module writes
+the setting directly. The test scans call forms (`settings.set`, `?.set`,
+`["set"]`, keys bound to a constant); it is a guard, not a parser, and an
+aliased `set` function would pass it.
+
+- `mutateEncounter(change)` runs only on the active GM. Changes on that client
+  are queued and run one at a time. Each reads the saved encounter, applies
+  `change` to a copy and saves it with the next `revision` and a new
+  `writeId`. Authority and the base are checked again just before the write,
+  and the saved value is read back before the change counts.
+- Commands still read a snapshot with `encounter()` and save it with
+  `saveEncounter(state)`. The snapshot keeps the `writeId` it was read at. If
+  no other save has landed since, the snapshot is saved as it is. Otherwise its
+  changes are **re-applied against the fresh state**, not saved over it:
+  - only values the command changed since its read are carried over; a value
+    only the other save changed keeps the other save's value;
+  - records with a string `key` or `id` (contact records, grenades) are
+    matched by it and merged field by field; a record one save removed and
+    the other changed, or a record both saves added, is a conflict;
+  - other list entries (pending hits, for example) have no identity: the
+    command's additions are appended in its order, so two equal entries added
+    independently are both kept, but a stale save that removes one is refused,
+    since it cannot be told apart from an equal entry queued since;
+    deleting a keyed record counts as removing the entries in its lists;
+  - a collection that was missing or `null` merges as if it were empty;
+  - the order of records already in a list follows the latest save: a stale
+    snapshot can add and change records, but not reorder existing ones;
+  - a snapshot read before the encounter moved to another turn or phase,
+    ended, or was replaced (a different `id`) is refused, since its action was
+    decided against a state that no longer holds;
+  - a phase change, ending or new encounter saved from a stale snapshot is
+    refused: it must be decided against the latest state;
+  - a missing value and an explicit `null` are different values;
+  - if both saves changed the same value differently, the save is refused with
+    an `EncounterConflict` and nothing is written.
+
+  A snapshot save takes its place in the queue when called and reads the
+  snapshot when its turn comes. A successful save updates the snapshot in
+  place, keeping any edit made to it while the write was in progress, so the
+  command can keep using and saving it. A write that persisted and then
+  reported an error counts as saved. A snapshot is retired, so its next save is
+  refused rather than replaying or duplicating what it holds, when:
+  - its last write has an uncertain outcome, including a failed confirmation
+    read;
+  - edits made during the write cannot be carried onto what was saved;
+  - it was rebased and edits made during the write change the phase or
+    remove an entry without identity.
+
+  A new encounter (`start`) replaces whatever is saved when its turn in the
+  queue comes, unless another encounter has started meanwhile. Setup resets
+  actors before that save and rechecks authority and the saved encounter
+  before each actor, so a second start or an active-GM handoff during setup
+  stops it at the next actor. Actors already set up keep their reset; the GM
+  then ends or restarts the encounter. Off-road wear after the save makes the same
+  check before each vehicle.
+
+  A fixed-obstacle collision writes its contact record with `mutateEncounter`
+  and makes the admission and the applied mark only if, inside the queue, the
+  saved encounter is still exactly the one it last saw; otherwise it refuses
+  rather than merging, since its outcome was decided against that encounter.
+- Recent writes are kept in memory as merge bases, by write id, so two
+  different states that share a revision are never confused. A legacy state
+  without a write id is identified by its content. A snapshot whose base is no
+  longer known is refused rather than guessed.
+- Foundry has no conditional write. Only the active GM writes, so all writes
+  normally pass through one queue. A save from a second client (for example
+  while the active GM changes) can still race between the check and the
+  write, or arrive after the read-back, and one of the two writes can then be
+  lost without being detected. As for funds, keep one responding GM client.
+
+## Queued hit progress
+
+Phase-end hits are resolved by the active GM from the encounter's queue
+(`module/services/component-hits.mjs`, `module/services/hit-store.mjs`). Rules
+outcomes and their retry behaviour are in docs/rules-sources.md.
+
+- The queue head's record (a random hit id, a random token per step and, for an armor hit, the inputs
+  and dice its damage is computed from) is saved before its first effect in a
+  flag on a hidden journal entry with default ownership none, so it stays off
+  players' screens. This hides it from view, as Foundry hides concealed
+  equipment; it is not a security boundary (Foundry v14 sends every world
+  document, flags included, to every user, so a player who inspects their
+  client's data can read it). The encounter keeps only the entry's id. Store
+  writes go one at a time through `foundry.utils.Semaphore`
+  (common/utils/semaphore.mjs), and the active GM, encounter and queue head
+  are checked once as each hit starts.
+- Each effect step is one `document.update`, writing absolute values and the
+  marker `flags.ballistic-asphalt.hits.<stepToken>` (tokens only in the
+  store). Foundry v14 saves an
+  actor and its embedded items from one update in one database batch
+  (common/data/fields.mjs, EmbeddedCollectionField), so the marker saves
+  exactly with the step. Only `updateActor` fires for such an update, not
+  `updateItem`.
+- The update's result is trusted: a throw or `undefined` (cancelled by a hook
+  or the server, common/abstract/document.mjs; a new marker means the diff is
+  never empty) leaves the hit pending; a returned document means the step
+  landed. Nothing is read back.
+- Limits: no atomicity across documents, no compare-and-swap, a hook that
+  strips a step's values but keeps its marker, and an owner deleting a marker
+  on their own document.

@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The shared weapon-use guard: every weapon command goes through it.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import {WEAPON_ACTIONS,assertMayUseWeapons,weaponUseRefusal,weaponUser} from "../module/rules/weapon-use.mjs";
+
+// Dispatcher actions that don't use a weapon.
+const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustServiceFunds","adoptCarriedObstacle","applyPersonalExposure","attachBayonet","board","build","buyArmorSpikes","buyPersonal","buyPersonalClip","buyTripod","buyTripodMagazine","campaignTransaction","cancelObstaclePickUp","changeBackpack","changePortableKit","changeTripod","changeVest","cleanPersonalVision","collision","conditions","configureGuardPair","configureLink","configureSeat","configureTurret","configureWheelguard","confirmPhaseEnd","continueSpecial","crash","crew","cycleBladePass","damage","deployEquipmentLink","deployGuardPair","deployTurret","discardPhaseDebris","disembark","ditchFall","door","dropProne","elapsePersonalEffects","end","endResponsiveness","evenOut","finishPedestrianMove","firstAid","hazard","improveSkill","injurePerson","installArmor","installPart","jettisonSidecar","jumpFromVehicle","jumpLanding","loadGrenadeLauncher","loadPersonalGrenadeLauncher","magazine","move","movePedestrian","movePersonalStorage","next","obstacleCollision","operateSearchlight","pedestrianPace","personalCover","pickUp","pickUpObstacle","practice","preset","purchaseAccessory","purchaseArmor","purchaseWeapon","putDownObstacle","reconcileObstaclePutDown","recordCampaign","recordPersonalCharge","recordPersonalPaint","recordTripMass","recoverPerson","refillPersonal","refillPortableExtinguisher","reload","reloadPersonal","reloadTripod","removeCrew","removeEquipment","removePersonal","repair","replaceDisposable","replaceTire","salvage","salvageTire","selectSweepCasualties","service","setNightCombat","setupArmorSpikes","setupPersonal","setupPersonalClip","setupTripod","setupTripodMagazine","skillCheck","skillContest","skipMovement","speed","standUp","start","startVehicle","startingSkills","stopVehicle","string","transferStock","usePortableExtinguisher","wearFireSuit","wearPersonalArmor","wearPersonalVision","wheel"]);
+// The GM records a jump takeoff (#12).
+NOT_WEAPON_USE.add("jumpTakeoff");
+// The GM's hit-recovery commands (#164).
+for(const name of ["acknowledgeReconciliation","discardPendingHit"])NOT_WEAPON_USE.add(name);
+
+test("every dispatcher action is classified as weapon use or not",()=>{
+  const services=new URL("../module/services/",import.meta.url);
+  const names=new Set();
+  for(const file of readdirSync(services).filter(name=>name.endsWith(".mjs"))) {
+    const source=readFileSync(new URL(file,services),"utf8");
+    for(const match of source.matchAll(/action\s*===?\s*["']([A-Za-z]+)["']/g))names.add(match[1]);
+    for(const match of source.matchAll(/\[\s*((?:["'][A-Za-z]+["']\s*,?\s*)+)\]\.includes\(\s*action\s*\)/g))for(const name of match[1].matchAll(/["']([A-Za-z]+)["']/g))names.add(name[1]);
+    // Only switch statements over the action itself name actions.
+    for(const block of source.matchAll(/switch\s*\(\s*action\s*\)\s*\{([\s\S]*?)\n\s*\}/g))for(const match of block[1].matchAll(/case\s+["']([A-Za-z]+)["']\s*:/g))names.add(match[1]);
+  }
+  assert.ok(names.has("attack")&&names.has("next"),"the scan finds dispatcher actions");
+  const unclassified=[...names].filter(name=>!WEAPON_ACTIONS.includes(name)&&!NOT_WEAPON_USE.has(name));
+  assert.deepEqual(unclassified,[],"classify new dispatcher actions as weapon use or not");
+  for(const name of WEAPON_ACTIONS)assert.equal(NOT_WEAPON_USE.has(name),false,name);
+});
+
+test("the dispatcher runs the guard before any command",()=>{
+  const source=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8");
+  const body=source.slice(source.indexOf("export async function execute("));
+  const guard=body.indexOf("assertMayUseWeapons(actor,action,payload");
+  assert.ok(guard>0,"execute calls the guard");
+  // Every weapon command is dispatched after the guard.
+  for(const action of WEAPON_ACTIONS) {
+    const dispatch=[...body.matchAll(new RegExp(`["']${action}["']`,"g"))].map(match=>match.index);
+    assert.ok(dispatch.length&&dispatch.every(index=>index>guard),`${action} is dispatched after the guard`);
+  }
+});
+
+test("the guard refuses weapon commands for the person whose hands use the weapon",()=>{
+  const person={type:"driver",id:"p",system:{blocked:true}},free={type:"driver",id:"q",system:{}};
+  const actors=new Map([["p",person],["q",free]]);
+  const refusal=system=>system.blocked?"No weapons now.":null;
+  const car={type:"vehicle",system:{crew:[{role:"driver",actorId:"p"},{role:"gunner",actorId:"q"}]},items:new Map([["gun",{system:{automatic:true}}],["off",{system:{automatic:false}}]])};
+  const check=(actor,action,payload={})=>assertMayUseWeapons(actor,action,payload,{actors,refusal});
+  for(const action of WEAPON_ACTIONS)assert.throws(()=>check(person,action),/No weapons now\./,action);
+  // Aboard a vehicle: the selected crew member, else the driver.
+  assert.throws(()=>check(car,"attack"),/No weapons now\./);
+  assert.doesNotThrow(()=>check(car,"attack",{person:"q"}));
+  assert.throws(()=>check(car,"attack",{person:"p"}),/No weapons now\./);
+  assert.equal(weaponUser(car,{},actors),person);assert.equal(weaponUser(person,{},actors),person);
+  // Switching automatic fire off isn't weapon use; switching it on is.
+  assert.doesNotThrow(()=>check(car,"automatic",{itemId:"gun"}));
+  assert.throws(()=>check(car,"automatic",{itemId:"off"}),/No weapons now\./);
+  // Other commands and unblocked people pass.
+  assert.doesNotThrow(()=>check(person,"movePedestrian"));
+  assert.doesNotThrow(()=>check(free,"attack"));
+  // The registered conditions: carrying an obstacle (Classic p. 23).
+  assert.equal(weaponUseRefusal(person.system),null);
+  assert.equal(weaponUseRefusal({carriedObstacle:{id:"scene.crate",name:"Crate"}}),"Put the carried obstacle down before using a weapon.");
+  assert.equal(weaponUseRefusal({},[()=>null,()=>"second",()=>"third"]),"second");
+});

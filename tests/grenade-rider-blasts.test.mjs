@@ -391,3 +391,31 @@ test("an unlinked on-foot copy of a crew actor is an independent pedestrian whil
     assert.deepEqual(await run(order), expected, order.join(","));
   }
 });
+
+test("an unlinked vehicle token's inherited crew, or a crew entry seated elsewhere, never shields that actor's linked on-foot token", async () => {
+  const run = (vehicleToken, seatedVehicle) => {
+    const car = {uuid: vehicleToken.actorLink ? "Actor.car" : "Scene.s1.Token.v.Actor.car", name: "Car", type: "vehicle", system: {design: {body: "midsize"}, crew: [{actorId: "crewman", role: "driver"}], tires: []}};
+    const {state, deps} = setup({tokens: []});
+    // Not participating on foot, so only a vehicle it is actually aboard may treat it as aboard.
+    const crewman = {id: "crewman", uuid: "Actor.crewman", name: "crewman", type: "driver", system: {onFoot: true, seatedVehicle, pedestrian: {}}};
+    const actors = game.actors;
+    game.actors = {get: id => (id === "crewman" ? crewman : actors.get(id))};
+    game.scenes.get("s1").tokens.contents = [
+      token("Scene.s1.Token.v", car, {x: 40, y: 40, actorLink: vehicleToken.actorLink}),
+      token("Scene.s1.Token.p", crewman, {x: 5.25, y: 5})
+    ];
+    return resolveGrenades(state, deps).then(() => state.pending.map(hit => [hit.actorUuid, hit.amount]));
+  };
+  // The unlinked copy's crew is inherited from the world vehicle; the person is unseated.
+  assert.deepEqual(await run({actorLink: false}, ""), [["Actor.crewman", 4]]);
+  // A stale crew entry on the linked vehicle names a person seated in another vehicle.
+  assert.deepEqual(await run({actorLink: true}, "Actor.otherCar"), [["Actor.crewman", 4]]);
+  // Unseated crew of the linked vehicle is still aboard it.
+  assert.deepEqual(await run({actorLink: true}, ""), []);
+});
+
+test("a vetoed cloud from a pure cloud payload does not claim blast hits were withheld", async () => {
+  const {state, deps} = setup({payload: "smoke", tokens: [], createDrawing: async () => []});
+  await assert.rejects(resolveGrenades(state, deps), error => /smoke grenade cloud was not created; the grenade remains pending/.test(error.message) && !/blast hits/.test(error.message));
+  await assert.rejects(resolveGrenades(setup({payload: "smokeFire", tokens: [], createDrawing: async () => []}).state, deps), /no blast hits were queued and the grenade remains pending/);
+});

@@ -618,6 +618,806 @@ parity, higher-order effects, dense-scene performance, localization, browser zoo
 forced colors, human/AT evidence, full cockpit and durable P2 acceptance remain
 open. The rules profile and existing conformance limitations remain unchanged.
 
+## Movement and hazard command explanations
+
+A #36 slice explains why a vehicle's movement or hazard command would be
+refused. During an encounter, the record sheet shows a sentence beside the
+control when a vehicle-, driver- or phase-level rule blocks it. The sentence
+gives the service's own refusal and, where one exists, a generic statement of
+the rule that applies. Remedies never predict a later phase, distance or speed
+outcome; the reason is always the service's exact refusal. The control's `aria-describedby` points at it. Ready controls
+get no extra text.
+
+- Change speed: destroyed vehicle, pending special maneuver, missing wheels,
+  movement already started this phase, an absent or unavailable driver, and a
+  speed change already made this turn. When only acceleration is blocked (no
+  running, fueled, operational power unit) a separate sentence says so and
+  notes that braking or holding speed is still allowed.
+- Commit movement: destroyed vehicle, pending special maneuver, a crash due
+  this phase, and no movement left this phase.
+- Maneuver choice (shown only when straight movement is still possible):
+  missing wheels, a pending crash, no able driver at the controls, a driver
+  busy at a door or seat, a maneuver already made this phase, and less than a
+  whole inch left. A 5 mph vehicle that can still pivot is not reported.
+- Resolve hazard and Small tree: a destroyed vehicle only. The typed difficulty
+  is checked when sent.
+
+`module/rules/movement-readiness.mjs` runs the same checks and leaf rules as the
+speed command, the move planner and the hazard command, in the same order:
+`changeSpeed` for holding the current speed, `consumeMovement` for a
+quarter-inch straight move and a one-inch or pivot maneuver, and the same tire,
+power-unit and driver predicates. Nothing is gated client-side and the service
+is unchanged; it checks everything again when a command is sent. Movement order
+against other participants, typed values, the scene counter and contacts are
+not predicted. Unreadable records produce no sentence and are left to the
+service.
+
+The assigned driver is a separate Actor. An open vehicle sheet listens for
+`updateActor` on that driver and re-renders only when the update changes an
+explanation, so recovery or incapacitation is reflected without a vehicle
+update. The hook is removed when the sheet closes.
+Encounter changes, such as another participant starting movement or the next
+phase, re-render open sheets through the existing encounter setting refresh.
+
+`tests/movement-readiness.test.mjs` runs the real speed, move and hazard
+commands through the gameplay fixture for each explained state and asserts the
+refusal message equals the explanation's reason. It also checks remedies, the
+pivot and movement-order boundaries, that records are not mutated, stable
+sheet-unique description ids, template wiring and escaping. No live Foundry
+render, screen-reader announcement or human/AT check was done. Personal combat,
+pedestrian movement, linked groups and other commands do not yet explain
+refusals in advance.
+
+## Pending-movement command explanations
+
+A second movement slice of #36 covers the commands that finish movement already
+under way. During an encounter, when one would be refused, the record sheet
+shows the service's exact refusal beside the control, linked through
+`aria-describedby`. A remedy follows only as a statement of the rule that
+produced the refusal; none predicts a later phase, distance or speed.
+
+- Continue special maneuver (shown while a bootlegger or sideways stop is
+  pending): destroyed vehicle, a pending crash (resolving a crash ends the
+  maneuver), a continuation already made or begun this phase, and no movement
+  left this phase.
+- Resolve next crash movement (shown while a crash is pending): destroyed
+  vehicle, a crash recorded this phase or already moved this phase, a skid
+  already made this phase, and no movement left this phase. A legacy vault
+  takes the same checks before its early dispatch.
+- Waive remaining movement (GM only): destroyed vehicle. The service otherwise
+  accepts it, so a ready vehicle gets no sentence.
+
+`module/rules/maneuver-readiness.mjs` runs the checks of `continueSpecial`,
+`resolveCrash` and the `skipMovement` branch in the same order, using the
+same phase record, phase stamp and movement chart. The sheet data sits under
+its own `maneuverCommandHelp` key. There are no document writes and no
+client-side gating, and the services are unchanged. The scene counter, contacts
+with other counters and movement order against other participants are not
+predicted; the service reports them when the command is sent. Unreadable
+records produce no sentence.
+
+`tests/maneuver-readiness.test.mjs` sends the real `continueSpecial`,
+`crash` and `skipMovement` commands for each explained state, including a
+bootlegger walked phase by phase and a non-GM waive, and asserts the refusal
+equals the explanation's reason. It also checks that remedies make no
+prediction, that records are not mutated, the sheet-unique description ids,
+template wiring and escaping. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
+## Practice setup request state
+
+The practice-duel dialog (#36) sends one GM command that creates two drivers,
+two vehicles and an arena. Before this slice the button stayed live while that
+request was in flight, so a second activation could post a second command and
+duplicate the records. A failed send only produced a transient notification and
+left focus wherever the browser put it.
+
+The dialog now keeps its request state on the application instance rather than in
+the DOM. While a request is pending, the button is disabled, the wrapper around the
+intro and button carries `aria-busy` and a polite atomic status says the request
+is being sent; a second activation returns without sending. The status and alert
+sit outside the busy wrapper, since live regions inside a busy subtree may not be
+announced. A module-level flag also stops a second dialog instance from sending
+while another request is in flight; that dialog shows a status and stays usable. A failed send re-enables the button, puts the
+error text, or fixed fallback text, in a persistent `role="alert"` paragraph that the
+button names through `aria-describedby`, and returns focus to the button unless the
+user moved focus outside the dialog in the meantime. A successful send closes the
+dialog as before. If closing fails after the send, the button stays disabled with a
+status that the request went out, because a retry would post a duplicate. Closing
+a settled dialog clears its state, so a later deliberate practice duel stays
+possible; a request still in flight keeps its guard. A failure that arrives after
+the dialog closed, or after a newer instance replaced its element, goes to a
+Foundry error notification, as before this slice; a replaced dialog is not closed
+on success. A second dialog's "already being sent" status stays until its next
+activation or rerender. A rerender restores the same
+state from the application. The section reuses the record-body button palette,
+disabled styling and dual focus ring instead of an inline style, and empty live
+regions stay rendered so later text can be announced.
+
+`tests/practice-setup.test.mjs` covers the double-activation guard, failure text
+and fallback, focus return and focus retention, close failure after send, rerender,
+close/reset with and without a pending request, a late failure after close and its
+notification, a replaced dialog, the registered create action, the cross-dialog guard, the template's accessible names and live
+region placement, and the class lifecycle wiring. An alert repeating identical
+text after an immediate retry failure may not be re-announced. These are Node tests
+with DOM-shaped fixtures. No live Foundry run, real-browser render, contrast
+measurement of the new error border, screen-reader announcement or human/AT check
+was done; those remain open gates for this dialog.
+
+## Forced-colors and zoom styling
+
+This CSS-only slice (#36) covers forced colors, browser-zoom reflow and the error
+border that #109 added to the practice dialog. No handler, template, schema or
+rule outcome changed.
+
+Forced colors. In Windows High Contrast and other forced-colors modes the browser
+replaces author colors and drops `box-shadow`. Before this slice, only the custom
+checkboxes had forced-colors rules. The dual-band focus ring lost its inner band,
+and disabled buttons, error text and the banner relied on hue. A single
+`@media (forced-colors: active)` block now sits at the end of the stylesheet, so
+it wins on source order. It uses system colors only. Buttons get a `ButtonText`
+border. Disabled buttons, inputs and selects use `GrayText` and keep their dashed
+border. Every focus target gets a 3px `Highlight` outline with no shadow,
+including the campaign-review heading. Fields with `aria-invalid="true"` get a
+3px double border. Non-empty practice/review alerts, block-level `.ba-danger`
+and `.ba-error` messages and save errors keep a 3px `CanvasText` inline-start edge. The banner
+keeps a frame. No element opts out with `forced-color-adjust`.
+
+Error border. The #109 alert border used `currentColor`. In the dark theme that
+was `#e26755` text on whatever surface Foundry drew, which could not be measured.
+Practice and campaign-review field alerts now sit on an opaque per-theme surface
+from new `--ba-error-*` tokens: `#ffb4a8` on `#202936` (8.62:1) dark and
+`#a02a21` on `#faf2de` (6.61:1) light. Text and edge share that color.
+
+Zoom and reflow. Record sheets, the practice dialog and campaign review are
+clamped to `calc(100vw - 1rem)`, which campaign review alone had before. Their
+default widths are 720, 440 and 680px. Minimized windows are excluded so their
+title bars keep core sizing. Read-only label/value pairs stack in record
+bodies narrower than 20rem. Action-button flex bases use rem instead of 150px, so
+they follow text size.
+
+`tests/stylesheet-accessibility.test.mjs` parses the stylesheet without a browser
+and checks the following:
+
+- Both theme palettes define the same opaque tokens.
+- Button text is at least 7:1 on normal, hover and pressed backgrounds. Disabled
+  text and error text are at least 4.5:1, and button, disabled and error edges at
+  least 3:1.
+- The banner, kicker, banner warning and dual focus bands keep their ratios.
+- The forced-colors block is unique and last, and uses only system color keywords.
+- Forced colors cover borders, every focus selector, disabled controls,
+  invalid fields and error edges.
+- Every box-shadow focus band has a forced-colors outline.
+- No width, flex basis or grid track is fixed above 24px, and heights stay
+  flexible.
+- The narrow-container stacking rules exist.
+
+Against the previous stylesheet, 9 of these 11 tests fail.
+
+These are source-level checks. The ratios compare token pairs, not rendered
+pixels against Foundry's surrounding chrome. No real forced-colors or High
+Contrast theme, browser zoom, 320px reflow, live Foundry render, screen reader or
+human/AT check was done. That clamp limited width only; the next section adds
+a height cap. The other checks remain open gates.
+
+## Link command explanations
+
+A #36 slice explains why a configured link's encounter command would be
+refused. During an encounter that includes the vehicle, the record sheet shows
+a sentence before the Fire link button, and before the Raise all and Lower all
+linked mechanisms buttons, when a vehicle-, link- or member-level rule blocks
+the command. The sentence gives the service's own refusal, names the affected
+linked weapon when one member is the cause and, where one exists, says what
+would make the command legal. Each button's `aria-describedby` points at it;
+the deployment buttons keep their existing link description as well. Ready
+buttons get no extra text.
+
+- Fire link: destroyed vehicle, a disabled link, a disabled nested link, then
+  the volley's first pass over every member (power unit, turret mount, one
+  shot: destroyed, empty or already fired this turn), the combined beam power,
+  and then each member's own checks. Aimed and dropped members reuse
+  `vehicleWeaponFireBlocker` from `weapon-readiness.mjs`; members of another
+  direct-fire type repeat the fixed-line shot's checks, including the
+  rotating-mount refusal.
+- Raise/Lower all linked mechanisms: destroyed vehicle and a linked mechanism
+  on a detached sidecar.
+
+`module/rules/link-readiness.mjs` runs the volley and linked-deployment
+services' checks in the same order with the same leaf rules (`linkedWeapons`,
+`planLinkedDeployment`, `spendShot`, `requireWeaponMount`,
+`installedWorking`). Nothing is gated client-side and the services are
+unchanged; they check everything again when a command is sent.
+
+Design-time problems are not repeated: the link report from #121 already shows
+invalid, mixed and unaimable links, and the deployment link view already shows
+why the deployment plan refuses raising or lowering. Fire link is explained for
+the link's saved aimed choice, which is the aimed-type list's default; picking
+another type is checked when sent. The selected Firer (absent, unable to act,
+on foot, a passenger or already acted this turn), the source counter, the
+target, the trike common front arc, range, line of fire and unfinished
+movement are not predicted. Unreadable records produce no sentence. The legacy
+Fire linked group button on weapon rows is covered in the next section.
+
+`tests/link-readiness.test.mjs` runs the real `attack` and
+`deployEquipmentLink` commands through the gameplay fixture for each explained
+state. It asserts that the refusal equals the explanation's reason, that the
+crew action is not spent and, for member refusals, which member is named. It
+also checks check order, remedies, stable sheet-unique description ids,
+template wiring and escaping, and that the services still raise each
+explained refusal. No live Foundry render, screen-reader announcement or
+human/AT check was done.
+
+## GM encounter-control explanations
+
+For the GM, the character and vehicle sheets explain a refused **Start scene
+encounter**, **Resolve damage & next phase** or **End encounter** before the
+command is sent. The sentence below the buttons gives the service's own
+refusal, and the button's `aria-describedby` points at it. Ready controls get
+no extra text and the buttons stay enabled.
+
+- Start: an encounter already running (remedy: End encounter), and no vehicle
+  or pedestrian that would join. That remedy states exactly which records join:
+  on the viewed scene, vehicle tokens that are not destroyed and characters
+  whose token represents a pedestrian; with no viewed scene, every vehicle
+  that is not destroyed.
+- Resolve damage & next phase: no active encounter, a pending area-sweep
+  casualty selection (generic remedy), and the first participant that is not
+  destroyed and still owes movement this phase. That refusal already names the
+  service's remedy (decline the remaining steps, or the GM waives it), so no
+  remedy is added. Movement owed uses the same `movementSchedule`,
+  `pedestrianAllowance` and `pedestrianSpent` rules as the phase advance.
+- End encounter: a pending area-sweep casualty selection (generic remedy),
+  pending phase damage (remedy: the phase advance applies every queued hit),
+  and active grenade flights or timers (remedy: they resolve as phases advance;
+  how many phases is not predicted).
+
+`module/rules/encounter-readiness.mjs` runs the checks `startEncounter`,
+`advancePhase` and the end-encounter branch make before any roll or write, in
+the same order. `module/sheets/gm-encounter-availability.mjs` mirrors the
+dispatcher's record admission (the saved encounter profile, each participant's
+rules records and, for the phase advance, the supported-record and grenade
+flight checks); any refusal there produces no sentence and is left to the
+service, as are stale phase keys and unreadable records. Other participants
+can change without rendering the sheet, so the panel re-checks every
+sentence when one of its controls gains focus or the pointer. The sentences
+sit below the buttons, so showing or hiding one never moves a button. Nothing is gated client-side and the services are
+unchanged. **Set encounter lighting** is not explained: its only refusals are
+a stale phase and a non-boolean choice, which the checkbox cannot send.
+
+`tests/encounter-readiness.test.mjs` sends the real `start`, `next` and `end`
+commands through the gameplay fixture for each explained state. It asserts
+that the refusal message equals the explanation's reason, that the sheet text
+carries it, and that the refused command changes neither the encounter nor any
+actor. It also checks the check order, destroyed participants, that the phase
+advance clears pending damage and a waiver clears owed movement, silence on
+malformed participant, crew, timed-character and grenade-flight records,
+GM-only context
+with sheet-unique ids, and the template wiring on both panels. No live Foundry
+render, screen-reader announcement or human/AT check was done.
+
+## Fire linked group explanations
+
+A later #36 slice gives a weapon row's older Fire linked group button (shown
+when the weapon has a Linked fire group name) the same kind of sentence, linked
+by `aria-describedby` and shown only during an encounter that includes the
+vehicle. The volley service gathers every weapon with the same group name into
+a temporary ordinary link aimed at the row weapon's type, then runs the Fire
+link checks. `legacyLinkFireBlocker` in `link-readiness.mjs` builds the same
+group, aims the row weapon and reuses the Fire link volley checks; the sheet
+helper reuses `link-availability.mjs`'s sentence.
+
+Unlike a configured link, nothing else reports a linked fire group's
+configuration, so its refusals are explained here with their exact service
+text and a generic remedy: a group of only one weapon, a packed member (named),
+a dropped row weapon in a group with direct-fire weapons, and aimed weapons at
+different locations. A cycle and sidecar mix gives the reason only.
+
+The same limits as Fire link apply: the selected Firer, the source counter, the
+target, the trike common front arc, range, line of fire and unfinished
+movement are not predicted, and unreadable records produce no sentence.
+`tests/legacy-link-readiness.test.mjs` runs the real `attack` command without
+`single` for each explained state and asserts that the refusal equals the
+explanation's reason, that the crew action is not spent and which member is
+named. It also checks sheet-unique ids, template wiring and escaping, and that
+the service still gathers the group the same way. No live Foundry render,
+screen-reader announcement or human/AT check was done.
+
+## Weapon command explanations and window height
+
+A follow-up #36 slice explains why a vehicle weapon command would be refused.
+During an encounter, each weapon's Fire weapon and Start auto buttons get a
+visible sentence when a vehicle- or weapon-level rule blocks them. The sentence
+gives the reason and, where one exists, what would make the command legal. The
+button's `aria-describedby` points at it. Ready commands get no extra text.
+
+`module/rules/weapon-readiness.mjs` runs the same leaf rules as the fire command,
+in the same order: `spendShot`, `rocketPodSize`, `ammunitionSupply`,
+`requireWeaponMount` and `installedWorking`. It also repeats the fire command's
+own checks for location, grouping, grenade launchers, detached sidecars,
+automatic weapons, maneuver and crash aim limits. The automatic-fire toggle
+explains the rotating-mount refusal. The fire service and the explanations
+share one turn key. The service is unchanged otherwise.
+
+The buttons stay enabled, and nothing is gated client-side. The service checks
+everything again when a command is sent, including checks that depend on the
+gunner, target, arc, range, line of fire and other vehicles' movement. The sheet
+does not predict those. Encounter changes and record updates already re-render
+open sheets, so the sentences follow the current turn.
+
+Window height. The viewport clamp now also sets `max-height: calc(100dvh - 1rem)`
+for record sheets, the practice dialog and campaign review. Their window
+content gets `min-height: 0` and vertical scrolling, so a capped window scrolls
+rather than clipping. Minimized windows are still excluded.
+
+`tests/weapon-readiness.test.mjs` covers each explained refusal, the
+reason/remedy text and the turn boundary. It also checks that records are not
+mutated and that description ids are stable and unique per sheet. Source-level
+checks cover the template wiring, escaping and the service still raising each
+explained refusal. `tests/stylesheet-accessibility.test.mjs` checks the height
+cap. No live Foundry render, real browser zoom, screen-reader announcement or
+human/AT check was done. Other sheet commands, such as movement, hazards,
+personal combat and linked groups, do not yet explain refusals in advance.
+
+## Personal combat command explanations
+
+A follow-up #36 slice covers the character sheet. During an encounter, Fire
+personal weapon and Start reload show a sentence beside the button when a
+character- or weapon-level rule blocks them. Roll skill check does the same
+whenever the character service would refuse it, in or out of an encounter. The
+sentence is the service's own refusal followed, where one exists, by what would
+make the command legal. The button's `aria-describedby` points at it. Ready
+commands get no extra text.
+
+- Fire personal weapon: a character who cannot act, a pending equipment
+  action, boarding, standing or resting, an overloaded or invalid loadout, an
+  on-foot character outside the encounter, sprinting or crawling, an unrecorded
+  or destroyed occupied vehicle, tripod weapons, blades, backpack storage,
+  grouped records, an invalid damage formula, missing magnetic or beam power,
+  a destroyed or empty weapon, and a weapon or character that already fired
+  this turn.
+- Start reload: an unavailable character, a pending action, standing or rest,
+  a firing action already used this turn, an unrecorded vehicle seat, backpack
+  storage, a destroyed weapon and an anti-armor tube that is already loaded.
+- Roll skill check: a pending equipment or boarding action, resting or standing
+  during an encounter, and unconsciousness.
+
+`module/rules/personal-readiness.mjs` runs the personal fire, reload and
+skill-check services' checks in the same order, using the same leaf rules
+(`controlsAvailable`, `conscious`, `personalLoad`, `representedOnFoot`,
+`resting` and `spendShot`). The fire and reload services now use its turn key
+and occupied-vehicle lookups, so both sides find the same seats. The services
+are unchanged otherwise.
+
+The buttons stay enabled, and nothing is gated client-side. Choices made in
+other inputs are checked when the command is sent: the target, range, arc and
+line of fire, the chosen power pack, spare and helper, the skill (vehicle and
+weapon skills need usable controls) and other vehicles' movement. Power is
+explained only when no carried pack could supply a shot. A missing spare is
+still reported by the sheet's existing spare check after Start reload is
+pressed.
+
+`tests/personal-readiness.test.mjs` sets up each explained state in the
+gameplay fixture, runs the real command and asserts that the explanation's
+reason equals the service's refusal. It also covers ready states that succeed,
+remedy text, the seat lookups, stable unique description ids, no record
+mutation and the template wiring. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
+## Grenade command explanations
+
+A #36 slice explains why a character's grenade controls would be refused
+during an encounter: **Set grenade timer** and **Throw / place grenade** on
+each grenade, and **Fire grenade launcher** on a hand-held launcher. A
+sentence in the item's row gives the service's own refusal, and the
+control's `aria-describedby` points at it. Ready controls get no text. Only
+controls the row shows are explained: a grenade's when it is ready (retrieved,
+undamaged and unspent), the launcher's Fire when it is usable and loaded. An
+expended, stored, destroyed or (for a launcher) stacked item hides its controls and the row already
+says Unavailable.
+
+- Every grenade control: the shared weapon-use refusal (carrying an
+  obstacle) the dispatcher raises first.
+- On foot, the personal-equipment encounter checks the services share
+  (pending action, sprinting, crawling, standing up or resting, the turn's
+  firing action spent, not in the encounter), weapon controls unavailable
+  (for example, stunned), and a grenade that is stacked or of an unsupported
+  payload.
+- Seated, throwing: weapon controls unavailable, a pending action, the
+  firing action spent, no single recorded occupied vehicle or a destroyed
+  one, and a maneuver or crash that stops aimed fire. Setting a timer: the
+  same checks with resting, and a driver's refusal (set it between
+  encounters).
+- Launcher: a seated character, the encounter checks, an overloaded
+  carried load, and a launcher already fired this turn. A stacked launcher
+  shows no Fire button, so it is not explained.
+  A launcher record or carried load that can't be read is left to the
+  service, which reports it when the command is sent.
+
+`module/rules/grenade-readiness.mjs` holds these checks in the services'
+order. The throw, timer and launcher services and `personalEquipmentContext`
+now raise their refusals through it, with unchanged wording, so the
+explanations can't drift. A carrier's crash and maneuver limits are read
+from its saved turn state, which the service's per-phase copy carries
+unchanged. Not explained: the phase key, unfinished movement,
+the token and its scene, the target square, range, arc and placement, and the
+chosen delay. The services stay authoritative.
+
+Collision tools already explain refusals in advance:
+- **Resolve collision with target** has a live plan-or-refusal preview from
+  the command's own planner, described by `aria-describedby`.
+- **Fixed obstacle collision** and **Ditch fall** disable their buttons with
+  a status sentence when there is nothing to choose. Once one is chosen, a
+  live preview gives the command's refusal for that choice (see
+  [Fixed-obstacle and ditch previews](#fixed-obstacle-and-ditch-previews)).
+
+`tests/grenade-readiness.test.mjs` sends the real grenade commands through the
+gameplay fixture for each explained state and asserts that the refusal equals
+the explanation. It also builds the sheet's own equipment rows to check that hidden controls
+get no text, and covers a crash saved in an earlier phase, the ready states, silence outside an
+encounter and on other items, and the template wiring and escaping. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
+## Melee and first-aid command explanations
+
+A #36 slice covers the character sheet's Adjacent melee and first-aid
+controls. During an encounter, Strike adjacent target shows a sentence beside
+the button when a character-level rule blocks it. Attempt first aid, which only
+the GM sees, re-checks the selected First-aid helper and the Helper has reached
+casualty box whenever either changes or the button gains focus, in or out of an
+encounter. Each sentence is the service's own refusal followed, where one
+exists, by what would make the command legal, and the button's
+`aria-describedby` points at it. Ready commands get no extra text.
+
+- Strike adjacent target: a non-owner, a character outside the encounter, a
+  character who cannot act or is boarding, finishing an equipment action,
+  standing or resting, sprinting or crawling, a firing action already used this
+  turn, no melee attacks left this turn, and more than half the turn's movement
+  already spent. The strike-count remedy names the number of attacks the
+  character's Martial Arts level allows, using the same `martialArts` rule.
+- Attempt first aid: no helper chosen, the casualty chosen as helper, an
+  unconscious helper, a helper boarding, finishing an equipment action, or
+  resting or standing in the encounter, contact not confirmed, and every
+  casualty refusal from `firstAidEligibility`: not unconscious or fatally
+  injured, dead, already responsive, already stabilized, rescue already
+  attempted, no current rescue clock and an expired twenty-turn deadline. Only
+  the missing-clock case gets a remedy, pointing at the Historical injury
+  ruling; the others already say what is wrong.
+
+`module/rules/melee-aid-readiness.mjs` runs the melee and first-aid services'
+checks in the same order, using the same leaf rules (`controlsAvailable`,
+`conscious`, `resting`, `martialArts`, `normalRunningSpeed` and
+`firstAidEligibility`). `module/sheets/melee-aid-availability.mjs` adds the
+dispatcher's admission step: the selected helper's unsupported-record refusal
+is explained with the same message, while an unsupported casualty or striker
+and malformed records produce no sentence and are left to the service. Nothing
+is gated client-side and the services are unchanged.
+
+Choices that only the sent command carries are not predicted: the melee target,
+its adjacency, walls and cover, the chosen melee method and held item, the GM's
+heavy-object confirmation and other participants' unfinished movement. The
+sheet still requires a selected target before sending a strike. A helper
+changed elsewhere is re-read only when a first-aid control changes or the
+button gains focus. The 2d6 first-aid roll is not predicted.
+
+`tests/melee-aid-readiness.test.mjs` sets up each explained state in the
+gameplay fixture, runs the real `meleeAttack` and `firstAid` commands and
+asserts that the explanation's reason equals the service's refusal and that
+the refused command writes nothing. It also covers ready states that succeed,
+the Martial Arts strike counts, remedies, the sheet adapters, the dispatcher's
+helper admission and the template and `aria-describedby` wiring. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
+## Crew mechanism command explanations
+
+A #36 slice explains why a crew-operated mechanism command would be refused.
+Raising or concealing a concealed turret, and raising or retracting a
+retractable wheelguard pair, each use a crew member's firing action. During an
+encounter that includes the vehicle, the record sheet shows a sentence before
+these buttons when a vehicle- or mechanism-level rule blocks one. The sentence
+gives the service's own refusal and, where one exists, what would make the
+command legal. The button's `aria-describedby` points at it. Ready buttons get
+no extra text.
+
+- Raise turret / Conceal turret: destroyed vehicle, a disabled turret, a
+  turret already moving, and the turret already in the chosen position.
+- Raise wheelguards / Retract wheelguards: destroyed vehicle, a pair that no
+  longer forms a valid axle pair (`wheelguardPair`), disabled actuators, a
+  destroyed wheelguard, a pair already moving, and both guards already in the
+  chosen position.
+
+`module/rules/crew-readiness.mjs` runs the same checks as the turret and
+wheelguard services, in the same order, and calls the same `wheelguardPair`
+rule. Nothing is gated client-side and the services are unchanged; they check
+everything again when a command is sent. The crew member chosen in the Firer
+list is not predicted: being absent, unable to act, on foot, in another
+vehicle, busy, a passenger or having already acted this turn is still reported
+only after sending, and those refusals come before the mechanism's own.
+Unreadable records produce no sentence and are left to the service. A
+mechanism that is already moving hides its buttons, so that refusal is covered
+for parity but not shown. Crew
+assignment, seat and aiming-aid controls are offered only between encounters,
+so they have no encounter explanation.
+
+`tests/crew-readiness.test.mjs` runs the real `deployTurret` and
+`deployGuardPair` commands through the gameplay fixture for each explained
+state. It asserts that the refusal message equals the explanation's reason and
+that the crew action is not spent. It also checks remedies, check order, stable
+sheet-unique description ids, template wiring and escaping, and that the
+services still raise each explained refusal. No live Foundry render,
+screen-reader announcement or human/AT check was done.
+
+## Campaign service explanations
+
+A #36 slice explains why the GM's Campaign service form would refuse its
+current selection. Between encounters the vehicle record sheet re-checks the
+selected mechanic, target, operation, tools, destination tire and transfer
+destination whenever one of them changes or Attempt service gains focus. When
+a check would refuse, a sentence appears above the service controls giving
+the service's own refusal and the Attempt service button's `aria-describedby` points at it. A
+legal selection shows no sentence and no description.
+
+A remedy is added only where the service's rules compute it exactly:
+
+- a funds shortfall (repair parts, reloads, launcher replacement, new tires)
+  names the exact dollars to add to this vehicle's service funds;
+- a job beyond the mechanic's level names the lowest Mechanic level the repair
+  table allows for that job's difficulty;
+- portable-shop tools without a working case suggest other tools or a working
+  case.
+
+Other refusals, such as an undamaged or destroyed component, armor jury-rigs, a
+full magazine, tire state, stale or destroyed stored parts and a missing
+transfer destination, already say what is wrong and get no added remedy.
+
+`module/rules/service-readiness.mjs` runs the checks `performService`,
+`inventoryService` and `transferInventory` make before any roll or write, in
+the same order and with the same leaf rules (`serviceDifficulty`,
+`restoreDurability`, `repairPartsCost`, `maintenanceRequirements`,
+`portableShopCases`, `installationProcedure` and the design check). Nothing is
+gated client-side and the services are unchanged. The command dispatcher
+admits the selected mechanic and transfer destination for every operation,
+because the sheet always sends both, and then requires an owned vehicle; those
+refusals are explained with the same messages. An unsupported vehicle, crew
+member or sidecar passenger is admitted in a different order, so it produces no
+sentence and is left to the service, as are unreadable records. The portable-shop part search and the 2d6 attempt are not predicted.
+A mechanic changed elsewhere is re-read only when a service control changes or
+the button gains focus. Campaign purchases are not covered.
+
+`tests/service-readiness.test.mjs` sends the real `service` command through the
+gameplay fixture for each explained state. It asserts that the refusal message
+equals the explanation's reason and that the refused attempt changes no service
+time, funds or log. It checks the exact shortfall and Mechanic-level remedies,
+that meeting them clears the explanation, the sheet adapter's text, its
+explained admission and ownership refusals, its silence on unsupported vehicle
+records, and the template and `aria-describedby` wiring. No
+live Foundry render, screen-reader announcement or human/AT check was done.
+
+## Utility command explanations
+
+A #36 slice explains three encounter-time utility commands before they are
+sent. During an encounter, the record sheet shows a sentence before the
+button when the service would refuse it. The sentence gives the service's own
+refusal and, where its rules compute one, a necessary condition. Remedies
+never promise legality, because a later check may still refuse.
+The button's `aria-describedby` points at it. Ready buttons get no extra text.
+
+- Select feed (vehicle weapon rows, for viewers who may inspect the weapons):
+  the sentence describes choosing any magazine other than the current one,
+  because every other feed meets the same checks and reselecting the current
+  feed is always accepted; a destroyed vehicle or weapon refuses every feed,
+  and the sentence then says so. It covers a destroyed vehicle or weapon, a missing
+  current feed, a weapon on automatic (#127) and a nonempty feed without a
+  magazine selector. Remedies come from `ammunitionSupply` (an automatic
+  weapon moves on to the next loaded feed when its magazine empties) and
+  `selectMagazine` (an empty current feed may be changed; selectors are
+  installed between encounters). Program next feed is offered only between
+  encounters, so it has no encounter explanation.
+- Use extinguisher on target (character sheet): a character who is
+  incapacitated or busy, the turn's firing action already used, an
+  unavailable or grouped extinguisher record, and an empty extinguisher, with
+  the $20 refill between encounters as its remedy.
+- Start / Switch off targeted vehicle (character sheet): the sentence names
+  the one encounter vehicle this seated character occupies, when the viewer
+  owns it, and describes targeting that vehicle. It covers an unconscious,
+  stunned or busy character, a moving or destroyed vehicle, a seat other than
+  the driver's, a vehicle already running or starting, and a missing working
+  power unit or fuel. An open character sheet re-renders when an update to
+  that vehicle, one that seats the character, or one of their items changes
+  the ignition explanation, and removes those hooks on close
+  (`tests/utility-help-refresh.test.mjs`).
+
+`module/rules/utility-readiness.mjs` runs the same checks as
+`configureMagazines`/`selectMagazine`, `usePortableExtinguisher` and the
+ignition branch of `boardingAction`, in the same order, and calls the same
+leaf rules. Nothing is gated client-side and the services are unchanged; they
+check everything again when a command is sent. The targeted token, the fire
+source, reach, walls and unfinished movement are not predicted. A character
+on foot, or holding seats in several encounter vehicles without a recorded
+seat, gets no ignition sentence, because the service checks the target and
+door position first. Ownership of the character is not predicted. Unreadable records
+produce no sentence and are left to the service.
+
+`tests/utility-readiness.test.mjs` sends the real `magazine`,
+`usePortableExtinguisher`, `startVehicle` and `stopVehicle` commands
+through the gameplay fixture for each explained state. It asserts that the
+refusal message equals the explanation's reason and that the refused command
+writes none of the checked state. It also checks remedies, check order,
+legal states, stable sheet-unique description ids, template wiring and
+escaping. No live Foundry render, screen-reader announcement or human/AT
+check was done.
+
+## Campaign purchase explanations
+
+A #36 slice explains why the GM's campaign **Buy weapon & attempt
+installation** and **Buy accessory & attempt installation** buttons would
+refuse the current selection. The vehicle record sheet re-checks the selected
+preset, weapon mount, wheelguard position, mechanic and tools whenever one of
+them or the equipment search changes, or a Buy button gains focus. When the
+purchase would be refused, a sentence above the purchase controls gives the
+service's own refusal and that button's `aria-describedby` points at it. Only
+the button matching the selected preset is explained, because the sheet already
+disables the other one. A legal selection shows no sentence and no description.
+
+A remedy is added only where the purchase rules compute it exactly:
+
+- a funds shortfall names the exact dollars to add to this vehicle's service
+  funds (purchase price, ammunition and retrofit surcharge together);
+- an installation beyond the mechanic's level names the lowest Mechanic level
+  the repair table allows for that installation's difficulty;
+- portable-shop tools without a working case suggest other tools or a working
+  case;
+- during an encounter the generic remedy says purchases resume once it ends.
+
+Other refusals, such as an incomplete or changed original design, an
+unsupported preset or mount, an accessory without a verified installation
+roll, a roll frame, a decoy face, an occupied or unknown wheel position and
+design limits such as turret capacity, already say what is wrong and get no
+added remedy.
+
+`module/rules/purchase-readiness.mjs` runs the checks `purchaseWeapon` and
+`purchaseAccessory` make before they debit funds or write anything, in the same
+order and with the same leaf rules (`originalConstruction`,
+`mechanicToolChoice`, the portable-shop case check, `weaponPlan`,
+`weaponPurchaseQuote`, the design check, `installationProcedure` and
+`maintenanceRequirements`). Accessory parts and quotes come from the service's
+own `accessoryPurchasePart` and `accessoryPurchaseQuote`. The funds, Mechanic
+level and portable-shop helpers are shared with the Campaign service
+explanation. Nothing is gated client-side and the services are unchanged. The
+dispatcher admits the selected mechanic and then requires an owned vehicle;
+those refusals are explained with the same messages. An unsupported vehicle,
+crew member, sidecar passenger or encounter participant produces no sentence
+and is left to the service, as are unreadable records. The installation attempt
+that follows a successful purchase, and its 2d6 roll, are not predicted. A
+mechanic changed elsewhere is re-read only when a purchase control changes or a
+Buy button gains focus. Paid armor purchases (#112) are not covered.
+
+`tests/purchase-readiness.test.mjs` sends the real `purchaseWeapon` and
+`purchaseAccessory` commands through the gameplay fixture for each explained
+state. It asserts that the refusal message equals the explanation's reason and
+that the refused purchase changes no service funds, time, log, stock, items or
+original-equipment plans. It checks the exact shortfall and Mechanic-level
+remedies, that meeting them clears the explanation, the sheet adapter's text
+and preset matching, its explained admission and ownership refusals, its
+silence on unsupported records, and the template and `aria-describedby`
+wiring. No live Foundry render, screen-reader announcement or human/AT check
+was done.
+
+## On-foot pedestrian command explanations
+
+A #36 slice explains why a character's on-foot controls would be refused
+during an encounter: **Set pace**, the eight **Step** buttons, **Finish
+movement here**, **Drop prone** and **Stand up**. A sentence beside the
+controls gives the pedestrian service's own refusal, and each control's
+`aria-describedby` points at it. Ready controls get no extra text. A standing
+character's Stand up is explained as already standing.
+
+- Every control: not in the running encounter, unable to act, a pending door
+  or boarding action, and a pending personal equipment action.
+- Drop prone: resting.
+- Stand up: irritant exposure, already standing, resting, and already getting
+  up.
+- Set pace: explained only when every pace the sheet offers would be refused,
+  from `choosePace` with the saved running speed (for example, after moving
+  this phase, or while getting up). One shared refusal is given as it is.
+  Different ones are listed by pace. Nothing is said while any offered pace
+  would be accepted.
+- Steps: no quarter-inch step left this phase. This is not explained on a
+  scene with a rubble Region, one whose Regions can't be read, or when the
+  character has no counter on a scene, because a
+  rubble step follows its own limit (Classic p. 37) and depends on the square
+  entered.
+
+`pedestrianActionRefusal` and `stepExhausted` in `module/rules/pedestrians.mjs`
+are the checks the service makes from the character and encounter alone, in
+its order. The service now raises its refusals through them, with unchanged
+wording, so the explanations cannot drift. Not explained: the phase-key check,
+a phase end in progress or a pedestrian already moved on to the next phase
+(dispatcher state), the chosen pace and running speed beyond the offered set,
+the step's target square (scene edge, another counter, rubble), and other
+participants' faster movement. The services stay authoritative.
+
+`tests/pedestrian-readiness.test.mjs` sends the real pedestrian commands
+through the gameplay fixture for each explained state and asserts that the
+refusal equals the explanation. It covers the ready state, the listed pace
+refusals, the rubble exception and the sheet's rubble lookup, silence outside an encounter or when seated,
+and the template wiring and escaping. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
+## Gear position command explanations
+
+A #36 slice explains why a character's gear-position controls would be
+refused during an encounter: **Wear vest** and **Carry vest by hand**, **Wear
+backpack**, **Lay backpack down** and **Carry backpack by hand**, **Wear face
+equipment** and **Remove face equipment**, and **Move equipment**. A sentence
+in the equipment row gives the service's own refusal, and each control's
+`aria-describedby` points at it. Controls with the same refusal share one
+sentence ("Wear vest and Carry vest by hand unavailable now: …"). Ready
+controls get no extra text, and nothing is explained between encounters.
+
+- Every control: the encounter checks of `personalEquipmentContext`. These are
+  a pending action, sprint, crawl, standing up or rest; a firing action
+  already used (not for vest-only storage moves); a character neither on foot
+  nor seated where the control allows it; and not being a participant.
+- Vest and face equipment, seated: no single recorded, undestroyed encounter
+  vehicle.
+- Vest: an unavailable vest, an armored vest over heavy or impact armor, the
+  position it already has, a second worn vest and the carried load.
+- Backpack: an unavailable backpack, the position it already has, a second
+  worn backpack and the carried load. For a laid-down backpack, only the
+  checks before reaching it are explained, because reaching it depends on
+  where the counter stands.
+- Face equipment: an unavailable item, overlapping worn masks or goggles, and
+  the position it already has.
+- Move equipment: explained only when every offered destination would be
+  refused, including the item's current position. One shared refusal is given
+  as it is; different ones are listed by destination. A move into or out of a
+  backpack is never predicted refused past the encounter checks.
+
+`module/rules/gear-readiness.mjs` holds the checks the services make from
+the character, its items, the encounter and the recorded seats alone, in
+their order. `personal-storage.mjs` and `personal-vision.mjs` now raise their
+refusals through it, with unchanged wording, so the explanations cannot
+drift. Not explained: ownership, the phase key and other dispatcher state,
+unfinished movement, the counter, reaching a laid-down backpack, and
+malformed records. The services stay authoritative.
+
+`tests/gear-readiness.test.mjs` sends the real vest, backpack, storage and
+face-equipment commands through the gameplay fixture for each explained state
+and asserts that the refusal equals the explanation. It covers the ready
+state, the setup silence, the laid-down backpack boundary, the per-destination
+Move equipment listing, seated characters, and the template wiring. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
+## Fixed-obstacle and ditch previews
+
+A #36 slice previews the GM's **Resolve collision with fixed obstacle** and
+**Resolve a fall into the ditch** controls once a Region is chosen. A
+paragraph below each status (`aria-live="polite"`) gives either the planned
+collision, with its facing, speed and impact dice formula, or the command's
+own refusal for the chosen selection. Each button's `aria-describedby` now
+names the status, the preview and the notes. Nothing is previewed until a
+Region is chosen: the status already says what to choose. The preview follows
+the Region, type, facing and obstacle DM choices, the source counter and the
+scene's token and Region hooks, without a full render.
+
+`fixedObstaclePreview` in `module/services/gameplay.mjs` runs
+`planFixedObstacleCollision`, the planning the command itself now uses,
+before any dice: the tagged Region, the chosen Region, actual contact,
+continued or interrupted earlier contact, the contact capacity, the ditch
+speed and width (Classic p. 24), the type, facing and DM selection, and the
+ramplate at the contact face. It then computes the initial collision only for
+its dice formula. Nothing is rolled or written. The command repeats every check,
+and the dispatcher's own checks (GM only, phase key, a phase end in progress)
+are not previewed.
+
+`tests/obstacle-preview.test.mjs` sends the real `obstacleCollision` and
+`ditchFall` commands through the gameplay fixture for each previewed refusal
+and asserts that the refusal equals the preview and that the refused command
+wrote nothing. It also covers the ready previews (with no dice rolled), the
+missing or foreign counter, the sheet's preview refresh and shared selection,
+and the template wiring. No live Foundry render, screen-reader announcement
+or human/AT check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

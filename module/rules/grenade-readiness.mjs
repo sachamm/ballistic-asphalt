@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The checks the grenade throw, timer and hand-held launcher services make
+// from the character, its items, the encounter and the recorded vehicle
+// seats alone, in the services' order. The services raise their refusals
+// through these, and the character sheet explains the same refusals in
+// advance. The target, range, arc, chosen delay, token and unfinished
+// movement are checked only when a command is sent.
+import {conscious,controlsAvailable} from "./personal-effects.mjs";
+import {representedOnFoot,resting} from "./pedestrians.mjs";
+import {phaseStamp} from "./hazards.mjs";
+import {GRENADE_BLASTS} from "./grenade-payloads.mjs";
+import {personalLoad} from "./personal-equipment.mjs";
+import {personalCarryLimit} from "./personal-armor.mjs";
+import {personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
+import {personalFiringVehicles} from "./personal-readiness.mjs";
+
+export const GRENADE_PAYLOADS=Object.freeze(["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS)]);
+const turnKey=state=>`${state.id}:${state.turn}`;
+
+// The encounter checks shared by on-foot personal equipment actions
+// (personalEquipmentContext), after ownership and the phase key. With
+// `allowSeated`, a seated character's vehicle is checked by the caller.
+export function equipmentContextRefusal(system,state,{participant,checkAction=true,allowSeated=false}) {
+  const ped=system.pedestrian??{};
+  if(!conscious(system)||system.boarding?.encounter||system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||["sprint","crawl"].includes(ped.pace))return "Finish the pending action, sprint, crawl, standing or rest before changing backpack equipment.";
+  if(checkAction&&system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
+  if(!representedOnFoot(system,participant))return allowSeated?null:"This backpack workflow requires an on-foot participant; arrange vehicle-floor storage between encounters.";
+  if(!participant)return "Include this pedestrian in the encounter.";
+  return null;
+}
+
+// A grenade that can be thrown or have its timer set.
+export function grenadeItemRefusal(item) {
+  const data=item?.system;
+  if(data?.kind!=="personalGrenade"||!GRENADE_PAYLOADS.includes(data.grenadeType)||data.storedIn||data.charges.value!==1||data.durability.value<=0||(data.quantity??1)!==1)return "Choose an available individual retrieved grenade with a supported payload.";
+  return null;
+}
+
+// The one encounter vehicle a seated character occupies, or the refusal.
+export function occupiedVehicleRefusal(person,state,actors,purpose) {
+  const vehicles=personalFiringVehicles(person,state,actors);
+  if(vehicles.length!==1)return {refusal:`Record this character's occupied vehicle before ${purpose}.`};
+  const carrier=vehicles[0];
+  if(carrier.system.destroyed)return {refusal:"Resolve escape from the destroyed vehicle first."};
+  return {refusal:null,carrier,role:carrier.system.crew.find(member=>member.actorId===person.id)?.role??"sidecarPassenger"};
+}
+
+// Throwing from an occupied vehicle (Classic p. 35), up to the chosen grenade.
+// `local` is the carrier's turn state.
+export function vehicleThrowRefusal(person,state,actors,localOf=carrier=>carrier.system.turnState??{}) {
+  const system=person.system;
+  if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
+  if(system.personalOperation?.encounter||system.boarding?.encounter)return "Finish the pending action before throwing a grenade.";
+  if(system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
+  const {refusal,carrier}=occupiedVehicleRefusal(person,state,actors,"throwing a grenade from it");
+  if(refusal)return refusal;
+  const local=localOf(carrier)??{};
+  if(local.specialAimBlocked&&carrier.system.speed!==0)return "This maneuver prevents aimed fire until the vehicle stops.";
+  if(local.firePenalty===null)return "The crash prevents aimed fire this turn.";
+  return null;
+}
+
+// Setting a timer in an occupied vehicle (Classic p. 34), up to the chosen grenade.
+export function vehicleTimerRefusal(person,state,actors) {
+  const system=person.system;
+  if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
+  if(system.personalOperation?.encounter||system.boarding?.encounter||resting(system.pedestrian??{}))return "Finish the pending action or rest before setting a grenade timer.";
+  if(system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
+  const {refusal,role}=occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it");
+  if(refusal)return refusal;
+  if(role==="driver")return "A driver cannot set a grenade timer during combat; set it between encounters.";
+  return null;
+}
+
+export const LAUNCHER_ON_FOOT="Hand-held grenade launchers currently fire only from on-foot participants.";
+// A hand-held grenade launcher item that can be loaded or fired.
+export function launcherItemRefusal(item) {
+  if(!personalLauncherItem(item)||item.type!=="weapon")return "Choose a hand-held grenade launcher.";
+  if(item.system.storedIn)return "Retrieve this launcher from its container first.";
+  if((item.system.quantity??1)!==1)return "Use individual launcher records.";
+  if(item.system.durability.value<=0)return "The launcher is destroyed.";
+  return null;
+}
+// The launcher's own firing checks after the encounter checks. A load that
+// cannot be read and the record limits and rounds checks throw their own errors.
+export function launcherFiringRefusal(system,items,item) {
+  if(system.onFoot===false)return LAUNCHER_ON_FOOT;
+  if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
+  const limit=personalCarryLimit(system);
+  if(personalLoad(items,limit)>limit)return `Reduce this loadout to ${limit} GE before firing.`;
+  const refusal=launcherItemRefusal(item);if(refusal)return refusal;
+  personalLauncherLimits(item.system);personalLauncherRounds(item.system);
+  return null;
+}

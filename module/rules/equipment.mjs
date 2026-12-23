@@ -9,12 +9,30 @@ export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","s
 export const AERO_KINDS=["spoiler","airdam"];
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
+// Classic p. 58: a fake ramplate cannot be told from the real thing without a
+// close inspection. A viewer who may not inspect the vehicle (neither its owner
+// nor the GM) sees every ram face, real or decoy, under one neutral name, so the
+// Item's chosen name and kind do not give the decoy away.
+export const CONCEALED_RAM_FACE_NAME="Ram face";
+export const canInspectEquipment=(vehicle,user)=>Boolean(user&&(user.isGM||vehicle?.testUserPermission?.(user,"OWNER")));
+// Concealment concerns equipment on vehicles; other records show their Items as they are.
+export const equipmentInspector=(actor,user)=>actor?.type!=="vehicle"||canInspectEquipment(actor,user);
+export const concealedRamFace=(item,{inspector=false}={})=>!inspector&&RAM_FACE_KINDS.includes(item?.system?.kind);
+export const equipmentDisplayName=(item,{inspector=false}={})=>concealedRamFace(item,{inspector})?CONCEALED_RAM_FACE_NAME:item?.name??"";
+// An Item installed on (or carried by) a vehicle Actor is concealed from a viewer
+// who cannot inspect that vehicle. Unowned world Items are not on any vehicle.
+export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.parent?.documentName==="Actor"&&item.parent.type==="vehicle"&&concealedRamFace(item,{inspector:canInspectEquipment(item.parent,user)});
 // Bumper spikes sit at the front or rear only and follow that facing's armor (Classic p. 57).
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","wheelguard","guardActuator","jettisonJoining","cycleBlades"];
+// Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
+export const BLADE_KINDS=["cycleBlades","bodyBlades"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0);
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
+// A working front brush blade lets the vehicle mow down a small tree with no
+// ill effects (Classic p. 57). Trees are not map features, so the caller states it.
+export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(item=>item.system.mount==="front"),"brushcutter");
 export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
 // A facing has lost all its armor when neither plastic nor metal points remain.
 export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});
@@ -40,7 +58,7 @@ export function protectedCrew(items,personId) {
 export const crewPosition=member=>member?.role==="driver"?"driver":member?.role==="gunner"?`gunner:${member.actorId}`:"";
 
 export function weaponType(data) {
-  return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),Boolean(data.disposable)]);
+  return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),Boolean(data.disposable),...(data.mineTrigger&&data.mineTrigger!=="contact"?[data.mineTrigger]:[])]);
 }
 
 export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false}) {
@@ -89,23 +107,33 @@ export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
-  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&RAM_FACE_KINDS.includes(item.system.kind))||spikesLost(item))).map(item=>itemId(item));
+  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
 
-export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true}={}) {
-  const byId=new Map(items.map(item=>[item.id??item._id,item]));
+// A raise/lower mechanism a link can start (Classic p. 58): a retractable
+// wheelguard actuator or a concealed turret.
+export const deploymentMechanism=item=>item.type==="component"&&(item.system.kind==="guardActuator"||(item.system.kind==="turret"&&item.system.popUp===true));
+// `withMechanisms`: a mixed link (Classic p. 57) also starts deployment
+// mechanisms; they take no part in its volley, so they are skipped here.
+export function linkedWeapons(items,rootId,{trike=false,operational=false,aimedWeaponId,checkLocations=true,withMechanisms=false}={}) {
+  // Each link is collected once (`done`): links that share sublinks stay linear.
+  const byId=new Map(items.map(item=>[item.id??item._id,item])),done=new Map();
   const collect=(id,stack=[])=>{
+    if(done.has(id))return done.get(id);
     const item=byId.get(id);if(!item)throw new Error("A linked item is missing; configure the link again.");
     if(item.system.location==="cargo")throw new Error("Install linked equipment before firing it.");
     if(item.type==="weapon")return {item,weapons:[item],children:[]};
+    if(withMechanisms&&deploymentMechanism(item))return {item,weapons:[],children:[]};
     if(!LINK_KINDS.includes(item.system.kind))throw new Error("Links can contain weapons or other weapon links only.");
     if(operational&&item.system.durability.value<=0)throw new Error("A nested weapon link is disabled.");
     if(stack.includes(id))throw new Error("Weapon links cannot contain a cycle.");
     const members=[...new Set(item.system.linkMembers??[])];
     if(members.length<2)throw new Error("Choose at least two distinct link members.");
-    const children=members.map(member=>collect(member,[...stack,id]));
+    // A member that holds no weapon (a mechanism, or a link of mechanisms)
+    // sets no aimed location.
+    const children=members.map(member=>collect(member,[...stack,id])).filter(child=>child.weapons.length);
     const weapons=[...new Map(children.flatMap(child=>child.weapons).map(weapon=>[weapon.id??weapon._id,weapon])).values()];
-    return {item,weapons,children};
+    done.set(id,{item,weapons,children});return done.get(id);
   };
   const tree=collect(rootId),direct=tree.weapons.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind));
   if(!cycleSidecarLinkAllowed(tree.weapons))throw new Error("A cycle weapon cannot be linked to a sidecar weapon unless both are dropped weapons.");

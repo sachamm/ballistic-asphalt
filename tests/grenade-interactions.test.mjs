@@ -327,3 +327,11 @@ test("grenade interaction helpers reject malformed inputs even before short-circ
   assert.throws(() => destructibleObjectGrenadeDamage({payload: "fragmentation", distance: 0.5, dp: 5, maxDp: 3}), RangeError);
   assert.throws(() => destructibleObjectGrenadeDamage({payload: "needles", distance: 2, dp: 4, roll: 7}), RangeError);
 });
+
+test("blast reach and structural damage share one boundary tolerance", async () => {
+  const {withinBlastReach, BLAST_REACH_TOLERANCE, destructibleObjectGrenadeDamage: damage} = await import("../module/rules/grenade-interactions.mjs");
+  assert.equal(withinBlastReach(0.5 + BLAST_REACH_TOLERANCE / 2, 0.5), true);
+  assert.equal(withinBlastReach(0.5 + BLAST_REACH_TOLERANCE * 2, 0.5), false);
+  assert.equal(damage({payload: "fragmentation", distance: 0.5000000000000001, dp: 10, roll: 4}).damage, 4);
+  assert.equal(damage({payload: "fragmentation", distance: 0.5001, dp: 10, roll: 4}).damage, 0);
+});

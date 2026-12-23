@@ -1,25 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,campaignTransaction} from "../rules/characters.mjs";
+import {SKILLS,characterSkill,startingSkills,advancementPlan,skillCheck,skillContest,CONTEST_KINDS,climbingTask,campaignTransaction} from "../rules/characters.mjs";
 import {resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
+import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction} from "./funds.mjs";
+const settle=value=>Math.round(value*1e6)/1e6;
+
+// The readiness every skill check needs, for one character.
+function checkReady(person,skill,state) {
+  if(person.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before a skill check.");
+  if(person.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
+  if(state.active&&state.participants.includes(person.uuid)&&(resting(person.system.pedestrian??{})||person.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
+  if(!conscious(person.system))throw new Error("An unconscious character cannot attempt this check.");
+  if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(person.system))throw new Error("This character cannot operate vehicle or weapon controls.");
+}
+// The character's own terms for a check: skill level, medical equipment for
+// Paramedic, and -2 while wounded to 2 DP.
+function checkTerms(person,skill) {
+  const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(person.items.contents):0;
+  return {level:characterSkill(person.system,skill),equipmentBonus,adjustment:equipmentBonus-(person.system.health.value===2?2:0)};
+}
+const checkText=(result,modifier,equipmentBonus)=>`2d6 ${result.dice}, additional modifier ${modifier}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}`;
 
 export async function characterAction(actor,action,payload,state,user,roll) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own the character record to perform this action.");
-  const campaign=foundry.utils.deepClone(actor.system.campaign??{general:0,funds:0,months:0,skillPoints:[],skills:[],log:[]});
+  // Funds live in the keyed ledger (issue #141): read the derived balance and
+  // change it only through applyFundsTransaction, never via this copy.
+  const campaign=withoutFunds(foundry.utils.deepClone(actor.system.campaign??{general:0,months:0,skillPoints:[],skills:[],log:[]}));
+  const funds=()=>fundsBalance(actor.system.campaign);
   campaign.prestige??=0;
   if(action==="skillCheck") {
-    if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before a skill check.");
-    if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
-    if(state.active&&state.participants.includes(actor.uuid)&&(resting(actor.system.pedestrian??{})||actor.system.pedestrian?.standingUntil>phaseStamp(state)))throw new Error("Finish resting or standing before attempting another action.");
-    if(!conscious(actor.system))throw new Error("An unconscious character cannot attempt this check.");
     const skill=choice(payload.skill,Object.keys(SKILLS),"skill");
-    if(["driving","gunnery","handgunner","cyclist"].includes(skill)&&!controlsAvailable(actor.system))throw new Error("This character cannot operate vehicle or weapon controls.");
-    const equipmentBonus=skill==="paramedic"?medicalEquipmentBonus(actor.items.contents):0;
-    const result=skillCheck({dice:(await roll("2d6")).total,level:characterSkill(actor.system,skill),modifier:finite(payload.modifier??0,"Skill modifier")+equipmentBonus-(actor.system.health.value===2?2:0)});
-    return `${actor.name}, ${SKILLS[skill]}: 2d6 ${result.dice}, additional modifier ${payload.modifier??0}${equipmentBonus?`, equipment +${equipmentBonus}`:""}, total ${result.total}; ${result.success?"success":"failure"}.`;
+    checkReady(actor,skill,state);
+    const modifier=finite(payload.modifier??0,"Skill modifier");
+    // Classic p. 40 task difficulty; an empty choice is an ungraded check.
+    const taskKey=payload.climbingTask,graded=taskKey!==undefined&&taskKey!==null&&taskKey!=="";
+    if(graded&&skill!=="climbing")throw new Error("A climbing task applies only to Climbing checks.");
+    const task=graded?climbingTask(taskKey):null;
+    const {level,equipmentBonus,adjustment}=checkTerms(actor,skill);
+    const result=skillCheck({dice:(await roll("2d6")).total,level,modifier:modifier+(task?.modifier??0)+adjustment});
+    return `${actor.name}, ${SKILLS[skill]}${task?` (${task.label}, ${task.modifier})`:""}: ${checkText(result,modifier,equipmentBonus)}; ${result.success?"success":"failure"}.`;
+  }
+  if(action==="skillContest") {
+    // Classic p. 39: the referee calls a contest between two characters and
+    // chooses each side's skill and modifiers. Nothing is saved; the GM applies
+    // the outcome and may call the contest again when it is inconclusive.
+    if(!user.isGM)throw new Error("Only the GM calls a contest of skills.");
+    const kind=choice(payload.kind,Object.keys(CONTEST_KINDS),"contest kind");
+    const opponent=game.actors.get(payload.opponent);
+    if(opponent?.type!=="driver")throw new Error("Choose the opposing character.");
+    if(opponent.id===actor.id)throw new Error("A character cannot contest against themselves.");
+    const sides=[[actor,payload.skill,payload.modifier],[opponent,payload.opponentSkill,payload.opponentModifier]].map(([person,key,value])=>({person,skill:choice(key,Object.keys(SKILLS),"skill"),modifier:finite(value??0,"Skill modifier",{integer:true})}));
+    // Name the side that can't take part, since either may be refused.
+    for(const side of sides)try{checkReady(side.person,side.skill,state);}catch(error){throw new Error(`${side.person.name}: ${error.message}`);}
+    const terms=sides.map(side=>checkTerms(side.person,side.skill)),dice=[];
+    for(let i=0;i<2;i++)dice.push((await roll("2d6")).total);
+    const contest=skillContest({kind,sides:sides.map((side,i)=>({dice:dice[i],level:terms[i].level,modifier:side.modifier+terms[i].adjustment}))});
+    const lines=sides.map((side,i)=>`${side.person.name}, ${SKILLS[side.skill]}: ${checkText(contest.results[i],side.modifier,terms[i].equipmentBonus)}${kind==="ordinary"?`, ${contest.results[i].success?"success":"failure"}`:""}`);
+    const outcome=contest.winner===null?`Inconclusive (${contest.reason}); the GM may continue the contest`:`${sides[contest.winner].person.name} wins (${contest.reason})`;
+    return `${CONTEST_KINDS[kind]}: ${lines.join("; ")}. ${outcome}.`;
   }
   if(state.active)throw new Error("Resolve campaign advancement between encounters.");
   if(action==="startingSkills") {
@@ -36,9 +78,11 @@ export async function characterAction(actor,action,payload,state,user,roll) {
   }
   if(action==="campaignTransaction") {
     if(!user.isGM)throw new Error("Only the GM records campaign transactions.");
-    const result=campaignTransaction({kind:payload.kind,amount:payload.amount,prestige:campaign.prestige,funds:campaign.funds,personalUse:payload.personalUse===true});
-    campaign.funds=result.funds;campaign.log.push({action,kind:payload.kind,amount:payload.amount,...result});
-    await actor.update({"system.campaign":campaign});return `${actor.name}: $${result.delta} recorded; balance $${result.funds}.`;
+    const balance=funds(),result=campaignTransaction({kind:payload.kind,amount:payload.amount,prestige:campaign.prestige,funds:balance,personalUse:payload.personalUse===true});
+    campaign.log.push({action,kind:payload.kind,amount:payload.amount,...result});
+    // The ledger change is the rules' rounded new balance less the current one.
+    await applyFundsTransaction(actor,{delta:settle(result.funds-balance),kind:`campaign-${payload.kind}`,label:payload.kind,insufficient:"Insufficient campaign funds."},{"system.campaign":campaign});
+    return `${actor.name}: $${result.delta} recorded; balance $${result.funds}.`;
   }
   if(action==="recordCampaign") {
     if(!user.isGM)throw new Error("Only the GM records campaign awards and transactions.");
@@ -51,18 +95,21 @@ export async function characterAction(actor,action,payload,state,user,roll) {
       const entry=campaign.skillPoints.find(entry=>entry.key===key)??{key,points:0};
       if(entry.points+amount<0)throw new Error("The skill-point balance cannot be negative.");
       if(!campaign.skillPoints.includes(entry))campaign.skillPoints.push(entry);entry.points+=amount;
-    } else {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
+    } else if(kind!=="funds") {if(kind!=="prestige"&&campaign[kind]+amount<0)throw new Error("The campaign balance cannot be negative.");campaign[kind]+=amount;}
+    // A funds entry is a ledger change; applyFundsTransaction refuses a negative balance.
     campaign.log.push({action,kind,amount,skill:payload.skill??null,note});
-    await actor.update({"system.campaign":campaign});return `${actor.name}: campaign entry recorded.`;
+    await applyFundsTransaction(actor,{delta:kind==="funds"?amount:0,kind:"campaign-entry",label:note,insufficient:"The campaign balance cannot be negative."},{"system.campaign":campaign});
+    return `${actor.name}: campaign entry recorded.`;
   }
   if(action!=="improveSkill")throw new Error("Unknown character action.");
   const key=choice(payload.skill,Object.keys(SKILLS),"skill"),specific=campaign.skillPoints.find(entry=>entry.key===key);
-  const plan=advancementPlan({skill:key,level:characterSkill(actor.system,key),general:campaign.general,specific:specific?.points??0,funds:campaign.funds,months:campaign.months});
-  Object.assign(campaign,{general:plan.general,funds:plan.funds,months:plan.months});
+  const balance=funds(),plan=advancementPlan({skill:key,level:characterSkill(actor.system,key),general:campaign.general,specific:specific?.points??0,funds:balance,months:campaign.months});
+  Object.assign(campaign,{general:plan.general,months:plan.months});
   if(specific)specific.points=plan.specific;
   const update={"system.campaign":campaign};
   if(["driving","gunnery","mechanic"].includes(key))update[`system.${key}`]=plan.level;
   else {const existing=campaign.skills.find(entry=>entry.key===key);if(existing)existing.level=plan.level;else campaign.skills.push({key,level:plan.level});}
-  campaign.log.push({action,skill:key,...plan});await actor.update(update);
+  campaign.log.push({action,skill:key,...plan});
+  await applyFundsTransaction(actor,{delta:settle(plan.funds-balance),kind:"skillAdvancement",label:key,insufficient:`Learning this skill requires $${plan.cost}.`},update);
   return `${actor.name}: ${SKILLS[key]} improved to ${plan.level}; ${plan.pointsSpent} points, ${plan.monthsUsed} training months.`;
 }
