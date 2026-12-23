@@ -1379,7 +1379,7 @@ function recordSheet(Base) {
       const quote=()=>{
         try {
           const {quote:price}=armorPurchaseRequest(this.document,{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)},undefined,(armor,sidecarArmor)=>designFor(this.document,undefined,{armor,sidecarArmor}));
-          output.textContent=`$${price.total}: armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
+          output.textContent=`$${price.total}: ${price.section==="sidecar"?"sidecar ":""}armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
         } catch(error) {output.textContent=error.message;}
       };
       for(const key of ["armorSection","armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);

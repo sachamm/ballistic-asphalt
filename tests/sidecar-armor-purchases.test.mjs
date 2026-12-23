@@ -96,13 +96,21 @@ test("an older vehicle records its sidecar's current armor as a labeled legacy p
   assert.equal(a.system.originalSidecarArmor.origin,"legacy-current");
 });
 
-test("body armor orders on a sidecar cycle still go to the body, and the sheet quote names the sidecar",()=>{
+test("body armor orders on a sidecar cycle still go to the body, and sidecar quotes carry the sidecar section",()=>{
   return builtCycle().then(async({a,payload})=>{
     const body=armorPurchaseRequest(a,{...payload,section:"body",facing:"front"},undefined,(armor,sidecarArmor)=>designFor(a,undefined,{armor,sidecarArmor}));
     assert.equal(body.section,"body");assert.equal(body.quote.section,undefined);assert.equal(body.quote.unitCost,12);
     const side=armorPurchaseRequest(a,payload,undefined,(armor,sidecarArmor)=>designFor(a,undefined,{armor,sidecarArmor}));
     assert.deepEqual({section:side.section,unit:side.quote.unitCost,weight:side.quote.weight,total:side.quote.total},{section:"sidecar",unit:5,weight:24,total:22});
   });
+});
+
+test("sidecar stock with an unknown section is refused before any charge",async()=>{
+  const {a,payload}=await builtCycle({mechanic:0});
+  await command("purchaseArmor",a,payload);
+  a.system.service.armorStock[0].section="turret";
+  await assert.rejects(command("purchaseArmor",a,payload),/armor section/);
+  assert.equal(fundsBalance(a.system.service),478);
 });
 
 test("the sidecar armor rule prices by frame and material and treats another frame as not original",()=>{

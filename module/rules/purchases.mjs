@@ -452,7 +452,7 @@ export function createPaidModificationStock(quote,item=null) {
   if(quote.category==="armor") {
     const stockBody=quote.body===undefined?undefined:choice(quote.body,Object.keys(BODIES),"body");
     choice(quote.facing,FACINGS,"armor facing");
-    const sidecar=quote.section==="sidecar";
+    const sidecar=choice(quote.section??"body",["body","sidecar"],"armor section")==="sidecar";
     const stockFrame=sidecar?choice(quote.frame,Object.keys(SIDECAR_FRAMES),"sidecar frame"):null;
     if(!sidecar&&stockBody?.startsWith("cycle")&&!["front","rear"].includes(quote.facing))throw new Error("Cycles use front and rear armor facings only.");
     choice(quote.layer,["plastic","metal"],"armor layer");

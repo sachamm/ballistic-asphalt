@@ -104,7 +104,7 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
 // A sidecar's armor (p. 52) is bought and installed the same way; its stock entries carry section "sidecar".
 const ARMOR_LAYER_FIELDS={plastic:["value","max"],metal:["metal","metalMax"]};
 const ARMOR_SECTIONS={body:"armor",sidecar:"sidecarArmor"};
-const sectionOf=entry=>entry?.section==="sidecar"?"sidecar":"body";
+const sectionOf=entry=>choice(entry?.section??"body",Object.keys(ARMOR_SECTIONS),"armor section");
 
 export function originalArmorPlan(actor) {
   return actor.system.originalArmor?.recorded?foundry.utils.deepClone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:true});
