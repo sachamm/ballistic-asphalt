@@ -3,7 +3,8 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {polygonDistance,fixedObstacleBlastReach} from "../module/rules/grenade-obstacles.mjs";
-import {blastFixedObstacles} from "../module/services/grenade-obstacles.mjs";
+import {blastFixedObstacles,recordedBlastRoll} from "../module/services/grenade-obstacles.mjs";
+import {resolveGrenades} from "../module/services/grenades.mjs";
 import {resetGameplay,driver,token,command,scene,saved,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
 
 const square=(x,y,size=0.25)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
@@ -82,7 +83,8 @@ test("a blast resolved again (a phase end retried) is applied to an obstacle onl
   assert.equal(flagsOf(block).terrain.dp,6);
   // Another grenade still counts.
   assert.deepEqual(await blastFixedObstacles({...grenade,id:"g2"},scene,4,{scale:100}),["Wall: 4 structural damage, DP 6 to 2"]);
-  assert.deepEqual(flagsOf(block).grenadeBlasts,["g1","g2"]);
+  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4]},{id:"g2",total:4,dice:[4]}]);
+  assert.deepEqual(recordedBlastRoll(scene,"g1"),{total:4,dice:[4]});assert.equal(recordedBlastRoll(scene,"g3"),null);
 });
 
 test("a failed obstacle write is reported generically, with the reason for the GM",async()=>{
@@ -122,11 +124,27 @@ test("blast records keep only the encounter's unresolved grenades, so a retry ne
   assert.equal(flagsOf(block).terrain.dp,75);
   // Once those grenades are resolved and saved, the next blast drops their ids.
   await blastFixedObstacles({id:"next",type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live:new Set(["next"])});
-  assert.deepEqual(flagsOf(block).grenadeBlasts,["next"]);
+  assert.deepEqual(flagsOf(block).grenadeBlasts.map(entry=>entry.id),["next"]);
 });
 
 test("the gameplay blast records only grenades still unresolved in the encounter",async()=>{
-  const {block}=await thrown("blastGrenade",10,undefined,["long-resolved"]);
+  const {block}=await thrown("blastGrenade",10,undefined,[{id:"long-resolved",total:2,dice:[2]}]);
   assert.equal(flagsOf(block).terrain.dp,7);
-  assert.equal(flagsOf(block).grenadeBlasts.length,1);assert.notEqual(flagsOf(block).grenadeBlasts[0],"long-resolved");
+  assert.equal(flagsOf(block).grenadeBlasts.length,1);assert.notEqual(flagsOf(block).grenadeBlasts[0].id,"long-resolved");
+});
+
+test("a detonation resolved again after a failed save reuses the recorded roll for every target",async()=>{
+  await thrown("blastGrenade",10);
+  // The saved encounter as it stood before the failed save: the grenade still unresolved.
+  const {completedAt,...grenade}=structuredClone(saved.grenadeHistory.at(-1));
+  scene.tokens.length=0;let rolled=0;
+  const reports=await resolveGrenades({...structuredClone(saved),grenades:[grenade],pending:[]},{roll:async()=>{rolled++;return {total:6,dice:[6]};},tokenPose:()=>{throw new Error("no counters");}});
+  assert.equal(rolled,0);assert.match(reports.join(" "),/1d6 \[3\] = 3; Concrete block: this blast was already applied/);
+});
+
+test("needle grenades never read obstacle terrain",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));block.source.shapes=[{type:"bogus"}];
+  const gm=gmNotices();
+  assert.deepEqual(await blastFixedObstacles({id:"g1",type:"needles",position:{x:1.25,y:1.25}},scene,6,{scale:100}),[]);
+  assert.deepEqual(gm,[]);
 });
