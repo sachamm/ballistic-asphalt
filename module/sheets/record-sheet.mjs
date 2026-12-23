@@ -71,6 +71,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
+import {edgeCornerSummary} from "./edge-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
@@ -315,6 +316,7 @@ function recordSheet(Base) {
         fallStart: function() {return this._command("fallStart",{height:this._input("fallHeight",true)});},
         // Name the recorded fall, so a repeated request after its impact is refused.
         fallImpact: function() {return this._command("fallImpact",{fall:this.document.system.turnState?.falling?.id??null});},
+        edgeCornerClear: function() {return this._command("edgeCornerClear",{});},
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
@@ -1634,6 +1636,7 @@ function recordSheet(Base) {
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
+        edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),

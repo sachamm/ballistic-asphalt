@@ -344,6 +344,25 @@ Scenes without surface Regions keep the surface the GM sets by hand. A tagged
 Region that cannot be read is named in the move result and ignored. Other
 terrain still needs adjudication.
 
+### Scene edges
+
+To mark a drop-off, draw a Wall along it and open its configuration. Enter the
+**Drop height** in inches (0.25 to 4, in quarter steps). Give the Wall a one-way
+direction whose arrow points down the drop. Set its movement, sight, light and
+sound restrictions to none. Use the Wall's levels to say which level the edge is
+on. The save is refused otherwise.
+
+After each move, special-maneuver stage or crash slide, every wheel position
+(four for cars, three for trikes, two for cycles) is checked against the edges
+on the vehicle's level:
+- **One corner over** (a trike's single wheel included): HC -2, handling to -6
+  and one D6 hazard. Handling stays at -6 or below while the corner is over.
+  Both clear when the corner crosses back. The sheet shows the record, and the
+  GM can clear a stale one with **Clear edge corner**.
+- **Two or more corners over, or a cycle wheel:** the result names the side,
+  end or full drop and the edge's height. The GM resolves it and places the
+  counter; these drops are not automated yet.
+
 When a vehicle reaches a ramp's edge, the GM selects **Record jump takeoff**
 on the vehicle sheet. With the angle left blank, the takeoff uses the `ramp`
 Region under the counter's centre and names it in the result. An entered angle
@@ -359,8 +378,8 @@ selects **Resolve jump landing**. It uses the recorded ramp angle and takeoff
 speed, checks each non-solid tire and then applies the landing hazard.
 
 Without a recorded takeoff, the GM can still move the counter to the landing
-point and resolve the landing directly from the current speed. Edge drops still
-need GM adjudication.
+point and resolve the landing directly from the current speed. Side, end and
+full drops over a scene edge still need GM adjudication (see Scene edges).
 
 For a vehicle that falls wheels down (not from a jump in progress), the GM enters
 the fall height (0.25 to 4 inches in quarter-inch steps) and selects **Record
