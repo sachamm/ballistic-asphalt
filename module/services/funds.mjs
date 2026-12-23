@@ -57,6 +57,12 @@ export function assertScopeFree(actor) {
   const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix)&&/^[1-9]\d*$/.test(key.slice(prefix.length))&&Number(key.slice(prefix.length))>scope.next);
   if(seen)throw replayed(seen);
 }
+// The current command's id, written into the log entry a service saves with its effects; and the refusal of a command
+// whose log entry for this operation is already saved. A stripped ledger marker can't hide a resolved command then.
+export const commandId=()=>scope?.id||null;
+export function assertUnlogged(log,operation) {
+  if(scope?.id&&(Array.isArray(log)?log:[]).some(entry=>entry?.operation===operation&&entry.command===scope.id))throw new FundsRefusal(`This command was already resolved: its ${operation} is in the service log. Review the record before submitting it again.`,"funds-replayed");
+}
 const plainObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const replayed=txId=>new FundsRefusal(`Funds transaction ${txId} is already recorded: this command was already resolved. Review the record before submitting it again.`,"funds-replayed");
 

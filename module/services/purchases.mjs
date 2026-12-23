@@ -4,7 +4,9 @@ import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
 import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {assertMechanicAble,inventoryService,itemInputs,mechanicInputs,plainCopy} from "./inventory-service.mjs";
+import {inventoryService} from "./inventory-service.mjs";
+import {assertMechanicAble,itemInputs,mechanicInputs,plainCopy} from "./job-inputs.mjs";
+import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -13,7 +15,7 @@ import {distrustOriginalArmor} from "./original-armor.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,FundsRefusal} from "../rules/funds-ledger.mjs";
-import {applyFundsTransaction,assertScopeFree,inFundsScope,nextTransactionId} from "./funds.mjs";
+import {applyFundsTransaction,assertScopeFree,assertUnlogged,commandId,inFundsScope,nextTransactionId} from "./funds.mjs";
 
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
@@ -59,32 +61,18 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part]);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
-  assertMechanicAble(person,difficulty,tools);
+  maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
-  // The part carries its payment's ledger id, and the purchase record names the entry: one receipt backs one entry.
-  const txId=nextTransactionId();part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;part.txId=txId;
-  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
+  part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;
+  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
-  const warning=await confirmedUpdate(actor,{"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate},{
-    unsaved:`The purchase of ${part.name} was not saved, so nothing was charged.`,
-    partial:`The purchase of ${part.name} was only partly saved.`,
-    check:"service funds, purchased parts inventory and service log"
-  },{txId,delta:-quote.total,kind:"purchase",label:part.name,insufficient});
-  const head=`Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
-  // Paid: an installation problem is reported with the receipt, not thrown.
-  try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
-  catch(error) {
-    // Read back: the entry, and an item made from it (by its saved token or its installedFrom mark).
-    const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
-    // A stop for the GM is reported as that, never as installed or to retry.
-    if(error.reconcile)return `${head} The installation stopped for the GM: ${error.message}`;
-    const installed=Boolean(entry?.installation&&actor.items.get(entry.installation.token))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
-    if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry keeps the saved attempt: install it again to finish recording it, without another roll or a second item.":"Refresh the vehicle before play."}`;
-    return `${head} Installation was not completed: ${reason}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
-  }
+  // The payment's ledger entry is written in the same update as the stock.
+  await applyFundsTransaction(actor,{delta:-quote.total,kind:"purchase",label:part.name,insufficient},{"system.service":service,...extraUpdate});
+  const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
+  return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
 }
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
@@ -222,6 +210,8 @@ export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor),d
 
 export async function purchaseArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
+  // A replay is refused by the command id its log entry saved with the stock, even if a hook stripped its ledger entry.
+  assertUnlogged(actor.system.service?.log,"purchase");
   const stock=validatedStock(actor),log=serviceLog(actor),funds=fundsBalance(actor.system.service);
   // The whole purchase must fit the design together with any armor still in stock.
   const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock,designForArmor);
@@ -232,7 +222,7 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   for(let suffix=0;stock.some(entry=>entry.stockId===stockId);suffix++)stockId=`armor-${foundry.utils.randomID()}-${log.length}-${suffix}`;
   const txId=nextTransactionId(),purchased={...createPaidModificationStock(quote),stockId,txId};
   stock.push(purchased);
-  log.push({operation:"purchase",stockId,txId,target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
+  log.push({operation:"purchase",...(commandId()?{command:commandId()}:{}),stockId,txId,target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Only a legacy snapshot is saved here; a recorded profile other than the one priced from is then distrusted.
   const recorded=Boolean(actor.system.originalArmor?.recorded);
   let warning;
@@ -267,6 +257,7 @@ function installPlan(actor,stockId,designForArmor,installing=null) {
 
 export async function installArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
+  assertUnlogged(actor.system.service?.log,"installArmor");
   const before=installPlan(actor,payload.stock,designForArmor).entry;
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   // The inputs this attempt reads (stock entry, design, armor, items, mechanic, tools), compared after the roll, after
@@ -289,7 +280,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   let marking="";
   if(result.success) {
     // Nothing is marked for a mechanic no longer able to do the job.
-    assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);
+    assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);assertUnlogged(actor.system.service?.log,"installArmor");
     marking=await confirmedUpdate(actor,{"system.service.armorStock":stock.map((item,at)=>at===index?{...item,installing:true}:item)},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});
     // Checked again after the mark; the write below is built from the vehicle as it is now.
     let now;
@@ -300,7 +291,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     ({stock,index}=now);
   }
   const log=serviceLog(actor);
-  log.push({operation:"installArmor",stockId:entry.stockId,txId:entry.txId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
+  log.push({operation:"installArmor",...(commandId()?{command:commandId()}:{}),stockId:entry.stockId,txId:entry.txId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
   const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
   if(result.success) {
     const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
@@ -311,7 +302,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   }
   let warning;
   // The commit is built from the inputs as planned: checked synchronously here, with no wait before the write starts.
-  try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);}catch(error){throw result.success?await clearMark(error):error;}
+  try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);assertUnlogged(actor.system.service?.log,"installArmor");}catch(error){throw result.success?await clearMark(error):error;}
   if(!unchanged())throw result.success?await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.")):new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.");
   // As applyFundsTransaction does for unpaid work: a zero-change ledger entry (a replay marker) only inside a command
   // scope with a well-formed ledger.
@@ -321,7 +312,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     partial:"The armor installation was only partly saved."
   },marker?{delta:0,kind:"service-installArmor",label:armorLabel(entry)}:null);warning=marking+warning;}
   catch(error){
-    // Nothing saved: the mark is cleared again for a retry.
+    // Nothing saved: the mark is cleared again for a retry. Armor keeps no saved roll, so a retry rolls again.
     if(result.success&&!(error instanceof PartialArmorWrite))throw await clearMark(error);
     throw error;
   }
