@@ -136,6 +136,18 @@ test("a grenade thrown out late in its timer comes down and goes off when the ti
   assert.equal(g.system.health.value,3);assert.equal(a.items.at(-1).system.durability.value,3);
 });
 
+test("a grenade thrown out can drop inside again on a natural 2 or 3 and then goes off there",async()=>{
+  const {p,g,a,item,weapon}=await grenadeCar("blastGrenade",{delay:2});
+  await command("start");landingDice(1,1);
+  await command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"});await phases(5);
+  const timer=saved.grenades[0].detonatesAt;
+  await command("throwOutGrenade",g,{grenadeId:saved.grenades[0].id,x:2.25,y:4.5,firingSide:"left"});
+  await phases(5);
+  assert.equal(saved.grenades[0].insideVehicle,a.uuid);assert.equal(saved.grenades[0].detonatesAt,timer);assert.equal(weapon.system.durability.value,3);
+  await phases(timer-now()+1);
+  assert.equal(saved.grenades.length,0);assert.equal(weapon.system.durability.value,0);assert.equal(g.system.health.value,0);
+});
+
 test("the sheet lists a live grenade inside the occupied vehicle with Throw grenade out's explanation",async()=>{
   const {p,g,a,item}=await grenadeCar("blastGrenade",{delay:2});
   const q=driver("Outsider"),b=vehicle("Other car",q);q.system.onFoot=false;q.system.seatedVehicle=b.uuid;game.actors.push(q,b);token(b,1200,400,0);
