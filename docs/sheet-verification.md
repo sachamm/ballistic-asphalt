@@ -1289,6 +1289,36 @@ refusals, the rubble exception and the sheet's rubble lookup, silence outside an
 and the template wiring and escaping. No live Foundry render, screen-reader
 announcement or human/AT check was done.
 
+## Fixed-obstacle and ditch previews
+
+A #36 slice previews the GM's **Resolve collision with fixed obstacle** and
+**Resolve a fall into the ditch** controls once a Region is chosen. A
+paragraph below each status (`aria-live="polite"`) gives either the planned
+collision, with its facing, speed and impact dice formula, or the command's
+own refusal for the chosen selection. Each button's `aria-describedby` now
+names the status, the preview and the notes. Nothing is previewed until a
+Region is chosen: the status already says what to choose. The preview follows
+the Region, type, facing and obstacle DM choices, the source counter and the
+scene's token and Region hooks, without a full render.
+
+`fixedObstaclePreview` in `module/services/gameplay.mjs` runs
+`planFixedObstacleCollision`, the planning the command itself now uses,
+before any dice: the tagged Region, the chosen Region, actual contact,
+continued or interrupted earlier contact, the contact capacity, the ditch
+speed and width (Classic p. 24), the type, facing and DM selection, and the
+ramplate at the contact face. It then computes the initial collision only for
+its dice formula. Nothing is rolled or written. The command repeats every check,
+and the dispatcher's own checks (GM only, phase key, a phase end in progress)
+are not previewed.
+
+`tests/obstacle-preview.test.mjs` sends the real `obstacleCollision` and
+`ditchFall` commands through the gameplay fixture for each previewed refusal
+and asserts that the refusal equals the preview and that the refused command
+wrote nothing. It also covers the ready previews (with no dice rolled), the
+missing or foreign counter, the sheet's preview refresh and shared selection,
+and the template wiring. No live Foundry render, screen-reader announcement
+or human/AT check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,
