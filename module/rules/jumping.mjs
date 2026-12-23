@@ -99,6 +99,15 @@ export function vehicleCorners({ family = "car", reversed = false } = {}) {
   return ["front-left", "front-right", "rear-left", "rear-right"];
 }
 
+// The inclines that can launch a jump (Classic pp. 15-16, below). A ramp
+// marker must be saved with one of them (Sacha, 2026-12-23, issue #207).
+export const LAUNCH_ANGLES = Object.freeze({ min: 15, max: 45 });
+export function launchAngleProblem(angle) {
+  return Number.isFinite(angle) && angle >= LAUNCH_ANGLES.min && angle <= LAUNCH_ANGLES.max
+    ? null
+    : `A ramp marker's angle must be ${LAUNCH_ANGLES.min} to ${LAUNCH_ANGLES.max} degrees, the inclines that can launch a jump; ${angle} degrees cannot.`;
+}
+
 // Classic pp. 15-16: 20-40 deg ramps yield 15 ft per 10 mph above 20 mph;
 // 15-19 deg and 41-45 deg halve that distance; other slopes do not launch.
 export function jumpLaunch({ speed, angle }) {

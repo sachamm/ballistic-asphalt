@@ -872,6 +872,13 @@ function encounterCounter(actor) {
 export function vehicleWaterNames(token) {
   try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
 }
+// The takeoff form's default angle: the ramp marker under the counter's
+// centre, read as the takeoff reads it, or "" with none, markers of different
+// angles, or an unreadable scene (Sacha, 2026-12-23, issue #207). The GM may
+// edit it; the takeoff uses the value sent.
+export function takeoffMarkerAngle(token) {
+  try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
+}
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.

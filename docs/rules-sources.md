@@ -954,17 +954,36 @@ Implementation policies (not settled source contracts):
 
 ### Ramp markers, December 22, 2026
 
-A GM can tag a scene Region as `ramp` with its incline `angle` (0–90
-degrees). `rampAtPoint` in `module/rules/terrain-scene.mjs` reads it, and
+A GM can tag a scene Region as `ramp` with its incline `angle`.
+`rampAtPoint` in `module/rules/terrain-scene.mjs` reads it, and
 `tests/ramp-markers.test.mjs` covers it. The source is the same Classic 2014,
-pp. 15–16: the ramp angle decides the jump distance. Implementation policies
-(not settled source contracts):
+pp. 15–16: the ramp angle decides the jump distance.
+
+Decisions by Sacha, December 23, 2026 (issue #207):
+- **A marker must be valid when it is drawn.** Saving a ramp tag, through the
+  GM's Region form or `configureTerrainRegion` (`terrainTagAdmission`),
+  refuses an angle outside the launch range, 15–45 degrees
+  (`LAUNCH_ANGLES` and `launchAngleProblem` in `module/rules/jumping.mjs`).
+  Markers saved before this change may hold another angle from 0 to 90. They
+  are still read, so the scene's other terrain keeps working, and the jump
+  rules refuse a takeoff from them, as before.
+- **The marker's angle is the default wherever the GM chooses a launch
+  angle.** The vehicle sheet's takeoff angle field starts with the angle of
+  the ramp marker under the counter's centre, and follows the counter and
+  its markers until the GM types their own value (choosing another source
+  counter makes it follow that counter's marker again). The value in the field is
+  the one sent and used as entered, still subject to the launch-range check.
+  With no marker, or markers of different angles, the field starts blank, and
+  a blank field still uses the marker under the counter, or asks for an angle,
+  as before. A takeoff sent with an angle (the prefilled one included) does
+  not name the marker in its report.
+
+Confirmed as built: the ramp is read under the centre of the counter.
+
+Implementation policies (not settled source contracts):
 - A takeoff with no angle entered uses the ramp Region under the counter's
   centre, on the counter's level and elevation, as surfaces are read. Ramps of
-  different angles there, or none, need an entered angle. An entered angle is
-  used as given, without comparison with a marker.
-- Any angle from 0 to 90 may be saved. The jump rules refuse a takeoff outside
-  15–45 degrees, as for an entered angle.
+  different angles there, or none, need an entered angle.
 - A ramp is passive: driving over it has no terrain effect, and the GM still
   records the takeoff at the ramp's edge. Upward-slope landings, cliff markers
   and drop-offs are not inferred from ramp Regions.
