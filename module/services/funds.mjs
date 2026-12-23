@@ -31,8 +31,6 @@ export function withFundsScope(scopeId,task) {
   queue=run.catch(()=>{});
   return run;
 }
-// Whether a command scope is open: inside one, a zero change still records a ledger marker.
-export const inFundsScope=()=>Boolean(scope?.id);
 export function nextTransactionId() {
   if(scope?.id)return validTransactionId(`${scope.id}-${++scope.next}`);
   return validTransactionId(`${foundry.utils.randomID(16)}-${(++fallback).toString(36)}`);
@@ -47,21 +45,6 @@ export function assertCommandFresh(actor) {
   if(!plainObject(ledger))return;
   const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix)&&/^[1-9]\d*$/.test(key.slice(prefix.length)));
   if(seen)throw replayed(seen);
-}
-// The ids this command takes next must still be free: a key of its scope past the ones it took means the command
-// was resolved meanwhile. Services check it synchronously right before each write after execute's first check.
-export function assertScopeFree(actor) {
-  if(!scope?.id||!ROOT[actor?.type])return;
-  const ledger=actor.system?.[ROOT[actor.type]]?.ledger;
-  if(!plainObject(ledger))return;
-  const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix)&&/^[1-9]\d*$/.test(key.slice(prefix.length))&&Number(key.slice(prefix.length))>scope.next);
-  if(seen)throw replayed(seen);
-}
-// The current command's id, written into the log entry a service saves with its effects; and the refusal of a command
-// whose log entry for this operation is already saved. A stripped ledger marker can't hide a resolved command then.
-export const commandId=()=>scope?.id||null;
-export function assertUnlogged(log,operation) {
-  if(scope?.id&&(Array.isArray(log)?log:[]).some(entry=>entry?.operation===operation&&entry.command===scope.id))throw new FundsRefusal(`This command was already resolved: its ${operation} is in the service log. Review the record before submitting it again.`,"funds-replayed");
 }
 const plainObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const replayed=txId=>new FundsRefusal(`Funds transaction ${txId} is already recorded: this command was already resolved. Review the record before submitting it again.`,"funds-replayed");
@@ -86,8 +69,7 @@ const serialized=task=>{const run=writes.then(task);writes=run.catch(()=>{});ret
 // replay of unpaid work is detected too. Outside a scope it writes the effects
 // alone. A malformed ledger is never written: unpaid work then proceeds
 // without a marker, and paid work is refused.
-// at: the entry's time, fixed by a caller that reads the entry back (Date.now() otherwise).
-export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient,at},effects={}) {
+export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insufficient},effects={}) {
   // inScope is fixed now: the scope may change while this write waits its turn.
   const root=fundsRoot(actor),path=`system.${root}`,auto=txId===undefined,inScope=auto&&Boolean(scope?.id);
   txId??=nextTransactionId();
@@ -112,7 +94,7 @@ export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insu
         return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
       }
     }
-    const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:at??Date.now()},insufficient);
+    const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:Date.now()},insufficient);
     if(plan.duplicate)return plan;
     update[`${path}.ledger.${plan.txId}`]=plan.entry;
     await actor.update(update);

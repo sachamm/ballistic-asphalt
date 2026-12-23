@@ -2494,17 +2494,12 @@ at the time for older records. Points that refill a vacant original facing pay
 no retrofit charge, and points already in stock count as fitted, so two
 purchases cannot both claim that waiver. Paid stock that no longer fits a changed
 body or armor material blocks further armor quotes and purchases until resolved.
-Each step writes only the fields it changes and checks each one afterwards. A
-write that Foundry does not apply, including one cancelled by a hook, changes
-nothing and can be retried. If a hook keeps only some fields, the step is
-reported as partly saved, with the fields that changed, and must be checked
-before anything is repeated. The intended fields are copied before the write, so
-a wrapper that edits the submitted update cannot change what is checked. A write
-that saves every field and then reports an error counts as saved, and the error
-is shown. Installation re-checks the selected stock and the vehicle after the
-roll, so a change made meanwhile is never overwritten. A message says that paid
-armor is still in stock only after re-reading that entry and finding it
-unchanged.
+The connected GM resolves both steps, one request at a time (see the trust
+boundary in docs/architecture.md). The purchase saves the charge, the stock and
+the original profile in one update; a cancelled or rejected save charges
+nothing. Installation reads the stock and the vehicle again after its roll and
+saves the result in one update; a cancelled save changes nothing and the paid
+armor stays in stock. Armor keeps no saved roll, so a retry rolls again.
 Sidecar armor and power plant replacement purchases are not wired yet.
 
 Successful stored-part installation and campaign component removal now refresh
