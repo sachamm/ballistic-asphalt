@@ -12,8 +12,22 @@ const ARMOR_ACCESSORY_KINDS=["wheelguard","ramplate","spoiler","airdam"];
 const TRIVIAL_INSTALL_KINDS=["tire","magazine","ammunition"];
 const HARD_INSTALL_KINDS=["plant","radio"];
 // Classic p. 41 lists replacing a weapon link as an Easy job; installation uses
-// the same roll. Coordinated (smart) links and computers are not covered there.
+// the same roll.
 const EASY_INSTALL_KINDS=["weaponLink"];
+// Whether that Easy link job covers coordinated (smart) links (p. 58) awaits
+// Sacha's decision, so they still need the GM's adjudication.
+const ADJUDICATED_INSTALL_KINDS=["smartLink"];
+
+// Sacha, 2026-12-23 (Classic p. 41): a component with no repair difficulty
+// installs at its salvage difficulty. That is Medium for a computer (its
+// "impossible" repair is read as repairing a damaged one only) and Easy for
+// anything the salvage list does not name. A component with a repair
+// difficulty keeps it.
+export function componentInstallDifficulty(data={}) {
+  const spec={type:"component",kind:data.kind??"accessory",repairClass:data.repairClass??"standard"};
+  try{return serviceDifficulty({action:"repair",...spec});}
+  catch{return serviceDifficulty({action:"salvage",...spec});}
+}
 
 function armorFacingPoints(armor,metal,facing,layer) {
   const entry=armor?.[facing];
@@ -197,7 +211,8 @@ function resolveInstallationProcedure(target) {
     if(EASY_INSTALL_KINDS.includes(kind))return {difficulty:"easy",batchSize:1};
     if(ARMOR_ACCESSORY_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",kind:"armor"}),batchSize:1};
     if(HARD_INSTALL_KINDS.includes(kind))return {difficulty:serviceDifficulty({action:"repair",type:"component",kind,repairClass:data.repairClass}),batchSize:1};
-    return null;
+    if(ADJUDICATED_INSTALL_KINDS.includes(kind))return null;
+    return {difficulty:componentInstallDifficulty(data),batchSize:1};
   }
   throw new Error("Choose a supported modification target.");
 }
