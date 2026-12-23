@@ -3,7 +3,7 @@
 // runs commands act only through counters on that scene. Through the real commands.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {encounterCandidates,encounterSceneBlocker} from "../module/rules/counter-choice.mjs";
+import {encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../module/rules/counter-choice.mjs";
 import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,Collection,documents,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(()=>resetGameplay());
 
@@ -30,6 +30,8 @@ test("the rule: candidates on the encounter's scene count first; a counter off i
   assert.deepEqual(encounterCandidates(counters,null),counters);
   assert.equal(encounterSceneBlocker({encounterScene:null,counterScene:"b"}),null);
   assert.equal(encounterSceneBlocker({encounterScene:"a",counterScene:"a"}),null);
+  assert.equal(gmViewBlocker({encounterScene:"a",viewedScene:"a"}),null);assert.equal(gmViewBlocker({encounterScene:null,viewedScene:"b"}),null);
+  assert.match(gmViewBlocker({encounterScene:"a",viewedScene:"b",sceneName:"Arena"}).reason,/^The GM isn.t viewing the encounter.s scene \(Arena\)/);
   assert.deepEqual(encounterSceneBlocker({encounterScene:"a",counterScene:"b",sceneName:"Arena"}),{reason:"The encounter is running on another scene (Arena), and this counter isn't on it.",remedy:"Act through this record's counter on the encounter's scene, or end the encounter first."});
 });
 
@@ -94,4 +96,25 @@ test("phase end processes the encounter's recorded scene even while the GM views
   canvas.scene=scene;
   assert.equal(scene.drawings.length,0,"the expired field on the encounter's scene was removed");
   assert.equal(elsewhere.drawings.length,1,"the viewed scene was not processed");
+});
+
+test("phase-end road-field contact reaches a vehicle on the recorded scene while the GM views another",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[]}}}});
+  await command("start");
+  // As in Foundry, getActiveTokens sees only the counters on the GM's canvas.
+  const all=a.getActiveTokens.bind(a);a.getActiveTokens=(...args)=>all(...args).filter(counter=>counter.parent===canvas.scene);
+  const bystander=driver("Bystander");bystander.system.pedestrian={pace:"stationary"};canvas.scene=toOtherScene(token(bystander,800,800,0));
+  await command("next");
+  assert.equal(a.system.armor.underbody.value,19,"the burning oil under the vehicle burned it");
+});
+
+test("a command waits while the GM views another scene, with the reason and remedy",async()=>{
+  const p=runner(),here=token(p,0,400,0);await command("start");
+  const bystander=driver("Bystander");canvas.scene=toOtherScene(token(bystander,800,800,0));
+  const [before]=at([here]);
+  await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}),/^Error: The GM isn't viewing the encounter's scene, and walls, counters and movement there are checked on the GM's view\. Once the GM views the encounter's scene, send the command again\.$/);
+  assert.deepEqual(at([here])[0],before);
+  canvas.scene=scene;await command("movePedestrian",p,{dx:1,dy:0});
+  assert.notDeepEqual(at([here])[0],before);
 });

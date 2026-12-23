@@ -32,3 +32,13 @@ export function encounterSceneBlocker({encounterScene,counterScene,sceneName}) {
     remedy:"Act through this record's counter on the encounter's scene, or end the encounter first."
   };
 }
+// Null, or {reason, remedy} when the resolving GM's client views another scene
+// than the encounter's: Foundry checks walls, sight, active counters and token
+// movement on that client's canvas, so nothing is resolved from the wrong scene.
+export function gmViewBlocker({encounterScene,viewedScene,sceneName}) {
+  if(!encounterScene||viewedScene===encounterScene)return null;
+  return {
+    reason:`The GM isn't viewing the encounter's scene${sceneName?` (${sceneName})`:""}, and walls, counters and movement there are checked on the GM's view.`,
+    remedy:"Once the GM views the encounter's scene, send the command again."
+  };
+}

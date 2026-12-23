@@ -1284,18 +1284,22 @@ test("the GM clears a duplicate's copied record without touching the live carrie
   assert.equal(carriedEntry(p).name,"Crate");assert.equal(carryingObstacle(p.system),true);
 });
 
-test("obstacles are handled through the counter on the encounter's recorded scene, whatever scene the GM views",async()=>{
+test("obstacles are handled through the counter on the encounter's recorded scene, and finish at phase end whatever scene the GM views",async()=>{
   const {p}=walker(),obstacle=crate(),here=scene.tokens[0];
   const there=token(p,100,100,0);scene.tokens.splice(scene.tokens.indexOf(there),1);
   const other={id:"other",name:"Elsewhere",grid:scene.grid,tokens:new Collection(there),drawings:new Collection(),regions:new Collection(),levels:scene.levels};
   there.parent=other;there.uuid=`Scene.other.Token.${there.id}`;documents.set(there.uuid,there);
   game.scenes={contents:[scene,other],get:id=>[scene,other].find(candidate=>candidate.id===id)};
   await command("start");assert.equal(saved.scene,scene.id);Object.assign(here,{x:100,y:100,width:0.25,height:0.25});
-  // The GM now views the other scene; the encounter stays on the one it started on.
-  canvas.scene=other;
   await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:there.uuid}),/^Error: The encounter is running on another scene, and this counter isn't on it\. Act through this record's counter on the encounter's scene, or end the encounter first\.$/);
+  // While the GM views another scene, the command waits for the GM's view, where walls and counters are checked.
+  canvas.scene=other;
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:here.uuid}),/^Error: The GM isn't viewing the encounter's scene, and walls, counters and movement there are checked on the GM's view\. Once the GM views the encounter's scene, send the command again\.$/);
   assert.equal(obstacleOperation(p),null);
+  canvas.scene=scene;
   await command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:here.uuid});
+  // The phase ends while the GM views the other scene; the encounter stays on the one it started on.
+  canvas.scene=other;
   await phases(4);
   assert.match(await command("next"),/picked up Crate/);
   canvas.scene=scene;

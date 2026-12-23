@@ -262,23 +262,30 @@ Sacha's decision of 2026-12-23).
   command is refused with a reason and a remedy (`encounterSceneBlocker` in
   `module/rules/counter-choice.mjs`) before anything is spent. A request that
   names no counter uses the actor's counter on the encounter's scene when it
-  has one there (`encounterCandidates`); several there are still refused.
-- **Phase processing** reads the recorded scene: road-field expiry and contact
-  at phase end, pedestrian oil, the records checked before a phase ends, and a
-  weapon hit's pedestrian pose. The GM may view another scene meanwhile.
-  Moving a counter still needs the GM's client to view its scene, as Foundry's
-  native token movement does.
+  has one there (`encounterCandidates`); several there are still refused, and
+  with none there the scene refusal is given.
+- **The GM's view.** Foundry checks walls and sight, lists active counters
+  (`getActiveTokens`) and moves tokens on the canvas of the GM client that
+  resolves the command. So a command through a counter is also refused, with
+  the reason and a remedy (`gmViewBlocker`), while that client views another
+  scene, instead of being resolved against the wrong scene's walls or counters.
+- **Phase processing** resolves while the GM views any scene, as debris
+  placement already did. It reads the recorded scene's documents directly:
+  road-field expiry and contact at phase end, pedestrian paint and oil, the
+  records checked before a phase ends, and a weapon hit's pedestrian pose.
+  Wall checks inside phase processing (a mine burst's cover, for example)
+  still read the GM's canvas, as before this change.
 - **Obstacles.** The obstacle guard from #145 uses the same scene. Pick-up and
   put-down are bound like any command, and an operation still pending at phase
-  end completes only on the encounter's scene. The sheet's availability reads
+  end completes on the encounter's scene, whatever scene the GM then views. The sheet's availability reads
   it the same way on every client.
 - **Grenades** take their scene from the thrower's counter, which is bound, and
   each grenade record keeps resolving on the scene it names.
 - **Saved encounters.** An encounter saved before scenes were recorded has no
   `scene`. It keeps the earlier behaviour until it is ended and started again:
-  commands are not bound to a scene, an unnamed counter is chosen among all the
-  actor's counters, and phase processing and obstacle handling use the primary
-  GM's viewed scene.
+  commands are not bound to a scene or to the GM's view, an unnamed counter is
+  chosen among all the actor's counters, and phase processing and obstacle
+  handling use the primary GM's viewed scene.
 
 ## Queued hit progress
 

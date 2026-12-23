@@ -1,4 +1,4 @@
-import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker} from "../rules/counter-choice.mjs";
+import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
@@ -518,9 +518,12 @@ function actorCounters(actor) {
 }
 // A request that names no counter acts through the actor's only one, which
 // is then resolved as if it had been named; several are refused.
-// While an encounter with a recorded scene runs, only counters on that scene are candidates when there are any (#158).
+// While an encounter with a recorded scene runs, only counters on that scene are candidates when there are any (#158);
+// with none there, the refusal is the scene's, not a choice among counters that would be refused anyway.
 function singleCounter(actor) {
-  const counters=encounterCandidates(actorCounters(actor).map(token=>({scene:token.parent?.id,token})),recordedEncounterScene(encounter())).map(entry=>entry.token),blocked=counterChoiceBlocker(counters.map(token=>({scene:token.parent?.id})));
+  const bound=recordedEncounterScene(encounter()),all=actorCounters(actor);
+  if(bound&&all.length&&!all.some(token=>token.parent?.id===bound))return all[0].uuid;
+  const counters=encounterCandidates(all.map(token=>({scene:token.parent?.id,token})),bound).map(entry=>entry.token),blocked=counterChoiceBlocker(counters.map(token=>({scene:token.parent?.id})));
   if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
   return counters[0]?.uuid;
 }
@@ -533,7 +536,13 @@ function ownedToken(actor, token, user) {
   // While an encounter runs, it acts only through counters on its recorded scene (#158).
   const bound=recordedEncounterScene(encounter()),blocked=encounterSceneBlocker({encounterScene:bound,counterScene:token.parent?.id,sceneName:sceneById(bound)?.name});
   if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
+  assertViewingEncounterScene(bound);
   return token;
+}
+// The resolving GM's client must view the recorded scene (gmViewBlocker).
+function assertViewingEncounterScene(bound) {
+  const blocked=gmViewBlocker({encounterScene:bound,viewedScene:canvas.scene?.id??null,sceneName:sceneById(bound)?.name});
+  if(blocked)throw new Error(`${blocked.reason} ${blocked.remedy}`);
 }
 // An attack's Token and target, resolved before its synchronous checks (sceneDocs reads them with no await).
 async function resolveDocs(actor,payload) {
@@ -626,7 +635,8 @@ async function processPedestrianZones(actor,token,path,state) {
   return reports;
 }
 async function standOnOil(actor,state) {
-  const token=actor.getActiveTokens(false,true)[0];if(!token)return "";
+  // Read from the encounter's scene itself (#158): getActiveTokens sees only the GM's canvas.
+  const token=linkedFoot(actor,encounterScene(state));if(!token)return "";
   const kinds=pedestrianRoadKinds(token,state);if(!kinds.has("oil")&&!kinds.has("burningOil"))return `${actor.name}: standing`;
   const check=await roll("2d6"),success=check.total>=7;
   if(!success)await actor.update({"system.pedestrian.prone":true,"system.pedestrian.pace":"stationary"});
@@ -1430,7 +1440,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       await holdLegacyHit(state,target,key,hit);
       // The non-secret started mark (the key), saved after the record and before any effect: a record lost after it stops the hit.
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
-      const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=activeTokens.find(t=>t.parent.id===encounterSceneId(state))??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
+      const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
       summaries.push(target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
     } catch(error) {
@@ -1861,7 +1871,7 @@ async function advancePhase(user,payload) {
     }
     for(const uuid of state.participants) {
       const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
-      const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===phaseScene.id);
+      const token=linkedFoot(actor,phaseScene);
       // No ground contact in flight.
       if(token&&!counterInFlight(token))summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
