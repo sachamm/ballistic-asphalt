@@ -1067,8 +1067,9 @@ Implementation (`module/rules/edge-drops.mjs`, `module/services/edges.mjs`,
 `module/services/falls.mjs`; tested in `tests/edge-drops.test.mjs`).
 Implementation policies (not settled source contracts):
 - When the trace finds a drop, the fall is recorded at once from the edge's
-  height, departing in the current phase at the current speed. The record
-  carries the drop. A full drop (every wheel over in one step) is a plain
+  height, departing in the current phase. It leaves at the speed the step
+  began with, before any slowing from a crash or special-maneuver stage. The
+  record carries the drop. A full drop (every wheel over in one step) is a plain
   wheels-down fall.
 - The side drop's control roll is made as the vehicle goes over, and the
   handling it leaves is saved with the fall.
@@ -1096,7 +1097,9 @@ Implementation policies (not settled source contracts):
   `edgeDropOutcome`'s `stopsOnLanding` reads. A lost one leaves it rolling,
   and the GM resolves the roll.
 - The slide takes 30 mph off at each turn's end, after other end-of-turn
-  slowing, until the vehicle stops; then the slide record is removed.
+  slowing, until the vehicle stops; then the slide record is removed. It
+  waits while the vehicle is falling or in a jump flight, and a new drop over
+  an edge ends it: that fall's landing decides any new slide.
 - The upside-down mark stays until the GM clears it with **Clear edge landing**
   on the sheet. No rule reads it yet. It and the slide are kept across a new
   encounter's start.

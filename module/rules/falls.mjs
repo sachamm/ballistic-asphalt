@@ -83,7 +83,7 @@ export function readFalling(value) {
   let expected;
   try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id,drop:value.drop});}
   catch{throw invalid();}
-  if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt,...(value.drop!=null?{drop:value.drop}:{})}))throw invalid();
+  if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt,...(expected.drop?{drop:expected.drop}:{})}))throw invalid();
   return expected;
 }
 

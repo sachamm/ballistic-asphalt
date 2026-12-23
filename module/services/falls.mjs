@@ -93,7 +93,7 @@ async function dropOutcome(actor,record,total,deps,hit,lines) {
     after["system.handling"]=-6;
     const check=landingControl({speed:record.speed,roll:(await deps.roll("1d6")).total});
     if(check.success)after["system.speed"]=0;
-    lines.push(`handling -6; control check at ${record.speed} mph, target ${check.target}: ${check.success?"held, it stops":"lost, it keeps rolling (the GM resolves the roll)"}`);
+    lines.push(`handling -6; control check at ${record.speed} mph, ${check.target===0?"no roll needed":check.target===7?"unavoidable loss":`target ${check.target}`}: ${check.success?"held, it stops":"lost, it keeps rolling (the GM resolves the roll)"}`);
   }
   if(landing.fire) {
     const roll=(await deps.roll("1d6")).total,fire=dropFire(roll);

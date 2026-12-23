@@ -42,7 +42,7 @@ export async function settleEdges(actor,token,options) {
   catch(error){console.warn("ballistic-asphalt | edge check failed",error);gmNotice(`${actor.name}: scene edges not checked: ${failureText(error)}.`);return [`${actor.name}: scene edges not checked (the GM has the reason); GM checks them`];}
 }
 
-async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll,hazard,tumbling=false}) {
+async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll,hazard,tumbling=false,dropSpeed=actor.system.speed}) {
   const geometry=tokenPose(token),{edges,unusable}=levelEdges(token,geometry.scale);
   const reports=unusable.map(entry=>{gmNotice(`${actor.name}: edge Wall ${entry.id} is not used: ${entry.reason}`);return `${actor.name}: edge Wall ${entry.id} is not usable (the GM has the reason); GM checks it`;});
   const record=readEdgeCorner(actor.system.turnState?.edgeCorner);
@@ -60,7 +60,7 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll
   const family=vehicleFamily(actor.system.design.body),reversed=Boolean(actor.system.design.reversed);
   const off=record?{[record.corner]:record.edge}:{};
   const trace=traceEdgeSupport({poses:path,length:geometry.length,width:geometry.width,family,reversed,edges,off});
-  if(trace.drop)return [...reports,await startDrop(actor,trace.drop,edges,record,{state,roll})];
+  if(trace.drop)return [...reports,await startDrop(actor,trace.drop,edges,record,{state,roll,speed:dropSpeed})];
   const fresh=trace.dropped.filter(entry=>entry.alone);
   const [corner]=Object.keys(trace.off),next=corner?{corner,edge:trace.off[corner],scene:token.parent.id}:null;
   if(!fresh.length&&sameFacts(next,record))return reports;
@@ -95,7 +95,7 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll
 // handling the roll leaves and the removal of any single-corner record (with
 // its HC back) are one write. The GM resolves the impact when it is due, and
 // places the counter where it went over.
-async function startDrop(actor,drop,edges,record,{state,roll}) {
+async function startDrop(actor,drop,edges,record,{state,roll,speed}) {
   const over=drop.edges.map(id=>edges.find(edge=>edge.id===id)),walls=over.map(edge=>`Wall ${edge.id}, ${inches(edge.height)}`).join("; ");
   const text=`${actor.name}: went over the edge ${dropText(drop)} (${walls})`;
   const heights=[...new Set(over.map(edge=>edge.height))];
@@ -107,12 +107,13 @@ async function startDrop(actor,drop,edges,record,{state,roll}) {
   if(present)return gm("a fall or flight is already recorded");
   const lines=[];let side=null,handling=null;
   if(drop.kind==="side") {
-    const check=sideDropControl({speed:actor.system.speed,handling:actor.system.handling,roll:(await roll("1d6")).total});
+    const check=sideDropControl({speed,handling:actor.system.handling,roll:(await roll("1d6")).total});
     side={kind:"side",side:drop.side,controlled:check.success};handling=check.handling;
     lines.push(`control roll at D3: handling ${check.handling}, ${check.target===0?"no roll needed":check.target===7?"unavoidable loss":`target ${check.target}`}, ${check.success?"held: it lands on its tires":"lost: it rolls"}`);
   }
-  const fall=fallStartRecord({heightInches:heights[0],speed:actor.system.speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID(),drop:side??(drop.kind==="full"?null:{kind:drop.kind})});
-  const also={...(handling!==null?{"system.handling":handling}:{}),...(record?{"system.turnState.edgeCorner":null,"system.handlingClass":actor.system.handlingClass+2}:{})};
+  const fall=fallStartRecord({heightInches:heights[0],speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID(),drop:side??(drop.kind==="full"?null:{kind:drop.kind})});
+  // An earlier drop's slide ends: this fall's landing decides any new one.
+  const also={"system.turnState.edgeSlide":null,...(handling!==null?{"system.handling":handling}:{}),...(record?{"system.turnState.edgeCorner":null,"system.handlingClass":actor.system.handlingClass+2}:{})};
   try{await writeFalling(actor,fall,"the drop was not recorded",also);}
   catch(error){return gm(error.message);}
   if(record)lines.push(`the ${record.corner} corner record is cleared, HC ${actor.system.handlingClass}`);

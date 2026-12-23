@@ -64,7 +64,7 @@ export const dropFire=roll=>die(roll)>=4;
 // end until the vehicle stops.
 export function readEdgeSlide(value) {
   if(value==null)return null;
-  if(typeof value!=="object"||value.perTurn!==SLIDE_PER_TURN||typeof value.roof!=="boolean")throw new Error("The saved edge slide is unsupported; the GM reviews this vehicle's turn state.");
+  if(typeof value!=="object"||Array.isArray(value)||Object.keys(value).length!==2||value.perTurn!==SLIDE_PER_TURN||typeof value.roof!=="boolean")throw new Error("The saved edge slide is unsupported; the GM reviews this vehicle's turn state.");
   return {perTurn:value.perTurn,roof:value.roof};
 }
 export const slideSpeed=(speed,slide)=>{const remaining=Math.max(0,Math.abs(speed)-slide.perTurn);return remaining?Math.sign(speed)*remaining:0;};

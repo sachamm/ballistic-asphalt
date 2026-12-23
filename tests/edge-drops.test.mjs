@@ -176,3 +176,38 @@ test("a new encounter keeps the upside-down mark and the slide",async()=>{
   assert.deepEqual(car.system.turnState.edgeSlide,{perTurn:30,roof:true});
   assert.equal(phaseKey(saved).length>0,true);
 });
+
+test("a crash slide over an edge drops at the speed the slide began, not the slowed one",async()=>{
+  const {car,counter}=await rig();edgeWall([-100,750,200,750],{height:0.5});
+  car.system.turnState.crash={kind:"skid",total:0,distance:1,deceleration:20,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1,controlled:true};
+  assert.match(await command("crash",car,{tokenUuid:counter.uuid}),/front end first \(Wall w1, 0\.5"\); falls 0\.5"/);
+  assert.equal(car.system.speed,20);
+  assert.equal(car.system.turnState.falling.speed,40);
+});
+
+test("a slide waits while the vehicle is falling, and a new drop ends an earlier slide",async()=>{
+  const {car,counter}=await rig();edgeWall([-100,750,200,750],{height:4});
+  car.system.turnState.edgeSlide={perTurn:30,roof:false};
+  await command("move",car,move(counter));
+  assert.equal(car.system.turnState.edgeSlide,null);
+  car.system.turnState.edgeSlide={perTurn:30,roof:false};
+  const reports=[],turn=saved.turn;while(saved.turn===turn){await command("skipMovement",car).catch(()=>{});reports.push(await command("next"));}
+  assert.doesNotMatch(reports.join(" "),/slides/);
+  assert.deepEqual(car.system.turnState.edgeSlide,{perTurn:30,roof:false});
+  assert.ok(car.system.turnState.falling);
+});
+
+test("a landing whose write failed is applied as rolled when the impact is resolved again",async()=>{
+  const {car}=await rig({handling:-3});
+  car.system.turnState.falling=fallStartRecord({heightInches:0.5,speed:40,at:{turn:1,phase:1},id:"again",drop:{kind:"side",side:"right",controlled:false}});
+  await untilImpact(car);highDice();
+  const update=car.update.bind(car);let failed=false;
+  car.update=async changes=>{if(!failed&&"system.turnState.falling" in changes){failed=true;throw new Error("refused");}return update(changes);};
+  await assert.rejects(command("fallImpact",car),/record could not be removed and the landing was not applied/);
+  assert.equal(car.system.burning,false);
+  // Ordinary dice now: the saved landing (held check, fire) is applied, not rerolled.
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=1;this.dice=[{results:[{result:1,active:true}]}];return this;}};
+  assert.match(await command("fallImpact",car),/already queued; only its record remains to be cleared, with the landing as rolled \(.*held, it stops; fire 1d6 6: it catches fire; queued for phase end\)/);
+  assert.equal(car.system.burning,true);assert.equal(car.system.speed,0);
+  assert.equal(fallHits().length,1);
+});
