@@ -779,14 +779,80 @@ test("an entry whose id is null is keyed, installed and transferred like one sto
   await install(b,p,`stock:${moved.inventoryId}`);assert.equal(weapons(b),1);
 });
 
-test("both transfer writes are read back: an unsaved source moves nothing, a lost destination write points the GM at the log",async()=>{
-  for(const [where,behaviour,message] of [["source","cancel",/transfer was not saved; nothing was moved/],["source",{strip:["system.service.log"]},/saved only in part, and nothing was added/],["destination","cancel",/removed from Car, but Second car's parts inventory and log were not saved.*transfer entry/],["destination",{mutate:update=>({...update,"system.service.salvaged":[]})},/saved only in part.*transfer entry/]]) {
-    resetGameplay();
-    const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
-    a.system.service.salvaged=[gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
-    interceptUpdates(where==="source"?a:b,behaviour);
-    await assert.rejects(command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid}),message,where);
-    if(behaviour==="cancel"&&where==="source")assert.equal(a.system.service.salvaged.length,1);
-    if(where==="destination")assert.equal(a.system.service.log.at(-1).part.inventoryId,"spare");
-  }
+// A transfer is a saga keyed by a token: (a) mark the source entry outgoing with a full copy, (b) add to the
+// destination read live, (c) remove the source entry by its token. A retry resumes; no step loses the only copy.
+async function twoCars() {
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
+  a.system.service.salvaged=[gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
+  return {p,a,b,transfer:()=>command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid})};
+}
+const arrivedOnce=(a,b)=>{assert.equal(a.system.service.salvaged.length,0);assert.equal(b.system.service.salvaged.length,1);assert.equal(b.system.service.log.filter(entry=>entry.operation==="transferIn").length,1);assert.equal(a.system.service.log.filter(entry=>entry.operation==="transferOut").length,1);};
+
+test("a transfer interrupted at any step resumes from it, and the part is never on neither vehicle nor added twice",async()=>{
+  // (a) not saved: nothing moved, nothing marked.
+  let c=await twoCars();
+  interceptUpdates(c.a,"cancel");
+  await assert.rejects(c.transfer(),/transfer was not saved; nothing was moved/);
+  assert.equal(c.a.system.service.salvaged[0].outgoing,undefined);assert.equal(c.b.system.service.salvaged.length,0);
+  // (b) not saved: the part stays on the source, marked outgoing with its full copy; transferring again finishes.
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.b,"cancel");
+  await assert.rejects(c.transfer(),/stays on Car, marked outgoing.*Transfer it again/);
+  assert.equal(c.a.system.service.salvaged[0].outgoing.part.name,gunPart().name);assert.equal(c.b.system.service.salvaged.length,0);
+  await assert.rejects(install(c.a,c.p,"stock:spare"),/being transferred/);
+  await c.transfer();arrivedOnce(c.a,c.b);
+  // (c) not saved: the part is on the destination and still listed on the source; transferring again skips (b).
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.a,"apply","cancel");
+  await assert.rejects(c.transfer(),/added to Second car, but Car's parts inventory was not saved.*Transfer it again/);
+  assert.equal(c.b.system.service.salvaged.length,1);
+  await c.transfer();arrivedOnce(c.a,c.b);
+  // A part installed on the destination before the source was finished is not added again.
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.a,"apply","cancel");
+  await assert.rejects(c.transfer(),/Transfer it again/);
+  await install(c.b,c.p,`stock:${c.b.system.service.salvaged[0].inventoryId}`);assert.equal(weapons(c.b),1);
+  await c.transfer();assert.equal(c.b.system.service.salvaged.length,0);assert.equal(c.a.system.service.salvaged.length,0);assert.equal(weapons(c.b),1);
+});
+
+test("a transfer reads the destination live and keeps what was written there meanwhile",async()=>{
+  const c=await twoCars();
+  interceptUpdates(c.a,{before:async()=>{c.b.system.service.salvaged=[...c.b.system.service.salvaged,gunPart("spare")];c.b.system.service.log=[...c.b.system.service.log,{operation:"repair",target:"Other work"}];}});
+  await c.transfer();
+  const ids=c.b.system.service.salvaged.map(entry=>entry.inventoryId);
+  assert.equal(ids.length,2);assert.equal(ids[0],"spare");assert.notEqual(ids[1],"spare","the moved part's id is recomputed against the live destination");
+  assert.ok(c.b.system.service.log.some(entry=>entry.target==="Other work"));
+});
+
+test("a transfer write saved only in part stops for the GM with the full part still on one vehicle",async()=>{
+  // The source's removal saved without its log: the full part is on the destination.
+  let c=await twoCars();
+  interceptUpdates(c.a,"apply",{strip:["system.service.log"]});
+  await assert.rejects(c.transfer(),/saved only in part.*GM checks both vehicles/);
+  const arrived=c.b.system.service.salvaged[0];
+  assert.deepEqual(arrived.system,gunPart().system);assert.equal(arrived.name,gunPart().name);
+  // The destination saved otherwise than written: the full part is still on the source, marked outgoing.
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.b,{mutate:update=>({...update,"system.service.salvaged":[]})});
+  await assert.rejects(c.transfer(),/saved only in part.*GM checks both vehicles/);
+  assert.deepEqual(c.a.system.service.salvaged[0].outgoing.part.system,gunPart().system);
+});
+
+test("a blank inventory id is keyed like a missing one, so the part after it is never removed in its place",async()=>{
+  const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[{...gunPart(),inventoryId:""},{...gunPart("other"),name:"Other gun"}];
+  await install(a,p,"stock:legacy-0");
+  assert.equal(weapons(a),1);assert.deepEqual(a.system.service.salvaged.map(entry=>entry.inventoryId),["other"]);
+  assert.equal(a.system.service.salvaged[0].name,"Other gun");
+  await assert.rejects(install(a,p,"stock:"),/has changed; select it again/);
+});
+
+test("an armor installation whose mechanic's skill changes during the roll saves nothing",async()=>{
+  const {p,a}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,{facing:"front",layer:"plastic",points:5,person:p.id,tools:"basic"});
+  p.system.mechanic=3;
+  const stock=a.system.service.armorStock[0].stockId,armor=structuredClone(a.system.armor.front),BaseRoll=globalThis.Roll;
+  let once=true;
+  globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;p.system.mechanic=0;}return super.evaluate();}};
+  try{await assert.rejects(command("installArmor",a,{stock,person:p.id,tools:"basic"}),/mechanic.*changed during the installation roll/);}finally{globalThis.Roll=BaseRoll;}
+  assert.deepEqual(a.system.armor.front,armor);assert.equal(a.system.service.armorStock[0].installing,undefined);
 });

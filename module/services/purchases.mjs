@@ -5,7 +5,8 @@ import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
 import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
-import {inventoryService} from "./inventory-service.mjs";
+import {inventoryService,itemInputs,mechanicInputs} from "./inventory-service.mjs";
+import {sameFacts} from "./component-hits.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
@@ -293,6 +294,11 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const {person,tools}=purchaseContext(actor,payload,state,user);
   const before=installPlan(actor,payload.stock,designForArmor).entry;
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
+  // The inputs this attempt reads, snapshotted before the roll and compared after it, after the mark and synchronously
+  // just before the commit: the stock entry, the design and armor, the vehicle's items (portable shop cases), the
+  // mechanic's skill, wounds and items, and the tools. Service minutes and log are re-read, so work saved meanwhile is kept.
+  const inputs=()=>{const found=(actor.system.service?.armorStock??[]).find(item=>item?.stockId===before.stockId);const {installing:_,...entry}=found??{};return {entry:found?entry:null,design:actor.system.design,armor:actor.system.armor,items:itemInputs(actor),mechanic:mechanicInputs(person),tools};};
+  const planned=JSON.parse(JSON.stringify(inputs())),unchanged=()=>sameFacts(inputs(),planned);
   // Refuse a job the mechanic cannot attempt before rolling or spending time.
   maintenanceRequirements({skill,difficulty:installationProcedure({category:"armor"}).difficulty,tools,wounded});
   // A partial portable shop searches for the part first (1d100); a missing
@@ -302,6 +308,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   // Nothing has been written yet, so these refusals leave the record untouched.
   let {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
   if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll, so this attempt saved nothing. Select it again.");
+  if(!unchanged())throw new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation roll, so this attempt saved nothing. Select it again.");
   const result=resolvePaidModificationInstall({stock:entry,skill,tools:used,wounded,dice,design:actor.system.design});
   // A successful attempt marks the entry installing first; only the write that lands the stock clears the mark,
   // so armor saved without its stock and log leaves the entry refused until reconciled.
@@ -313,6 +320,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     let now;
     try{now=installPlan(actor,payload.stock,designForArmor,entry.stockId);}catch(error){throw await clearMark(new Error(`The vehicle changed while the installation began (${error.message.replace(/\.$/,"")}), so this attempt saved nothing.`));}
     if(!sameValue(now.entry,{...entry,installing:true}))throw await clearMark(new Error("The paid armor stock changed while the installation began, so this attempt saved nothing. Select it again."));
+    if(!unchanged())throw await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed while the installation began, so this attempt saved nothing. Select it again."));
     ({stock,index}=now);
   }
   const log=serviceLog(actor);
@@ -326,6 +334,8 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     update[`system.armor.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
   }
   let warning;
+  // The commit is built from the inputs as planned: checked synchronously here, with no wait before the write starts.
+  if(!unchanged())throw result.success?await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.")):new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.");
   // A zero-change ledger entry under this command's transaction id is written with the attempt, so the same
   // command resolved again is refused (assertCommandFresh) instead of rolling another installation.
   try{warning=await confirmedUpdate(actor,update,{
