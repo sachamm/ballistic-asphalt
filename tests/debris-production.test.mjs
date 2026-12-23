@@ -584,8 +584,9 @@ test("a failed reminder save stops the phase end before the explosion changes an
 
 test("the first placement uses the counter's own scene, even while the GM views another with a different grid",async()=>{
   const {b,fire}=await duel();
-  const other={...otherScene(),grid:{size:50,distance:5}};game.scenes={contents:[other,scene]};canvas.scene=other;
-  await fire("4d6");
+  const other={...otherScene(),grid:{size:50,distance:5}};game.scenes={contents:[other,scene]};
+  // The shot is resolved on the encounter's scene (#158); the GM then views the other scene for the phase end.
+  await fire("4d6");canvas.scene=other;
   assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed in front of it/);
   assert.equal(other.regions.length,0);
   assert.deepEqual(bounds(produced()[0]),[0,100,50,125],"in the counter's scene's own pixels");
