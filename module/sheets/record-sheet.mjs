@@ -70,7 +70,7 @@ import {reflexEvidence} from "./reflex-evidence.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
-import {airborneSummary} from "./airborne-status.mjs";
+import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
 import {edgeCornerSummary} from "./edge-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
@@ -313,6 +313,9 @@ function recordSheet(Base) {
           const airborne=this.document.system.turnState?.airborne,takeoff=airborne?.takeoff;
           return this._command("jumpLanding",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
         },
+        fallStart: function() {return this._command("fallStart",{height:this._input("fallHeight",true)});},
+        // Name the recorded fall, so a repeated request after its impact is refused.
+        fallImpact: function() {return this._command("fallImpact",{fall:this.document.system.turnState?.falling?.id??null});},
         edgeCornerClear: function() {return this._command("edgeCornerClear",{});},
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
@@ -1612,6 +1615,7 @@ function recordSheet(Base) {
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
         airborne:vehicle?airborneSummary(document.system.turnState.airborne):null,
+        falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,
