@@ -45,11 +45,9 @@ export function inspectEquipmentLink(items,rootId,options={}) {
  };
  visit(rootId);
  if(!mechanisms.length)return options.validateWeapons===false?{mode:"weapons",weapons}:{mode:"weapons",...linkedWeapons(items,rootId,options)};
- // Only a smart link that itself starts a mechanism is refused; a weapon-only
- // smart sublink beside a mechanism fires as an ordinary smart link.
- // Memoised per item: links that share sublinks are each read once.
- const starts=new Map(),startsMechanism=item=>{const id=identity(item);if(!starts.has(id))starts.set(id,deploymentMechanism(item)||(item.type==="component"&&LINK_KINDS.includes(item.system.kind)&&item.system.linkMembers.some(member=>startsMechanism(byId.get(member)))));return starts.get(id);};
- if(links.some(item=>item.system.kind!=="weaponLink"&&startsMechanism(item)))throw classificationError("Deployment mechanisms currently require ordinary links; smart mechanism links are unsupported.");
+ // A smart link (p. 58) may hold mechanisms under the same rules as an
+ // ordinary link (Sacha, 2026-12-23): only its weapons' location rule differs,
+ // and linkedWeapons applies that by link kind.
  if([...links,...mechanisms].some(item=>item.system.quantity!==undefined&&item.system.quantity!==1))throw classificationError("Each deployment link and mechanism must represent one piece; split grouped quantities first.");
  // A mixed link's weapons keep every ordinary aiming rule; its mechanisms only add a deployment.
  if(weapons.length)return options.validateWeapons===false?{mode:"mixed",links,weapons,mechanisms}:{mode:"mixed",links,mechanisms,...linkedWeapons(items,rootId,{...options,withMechanisms:true})};

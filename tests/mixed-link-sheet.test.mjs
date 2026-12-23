@@ -86,3 +86,13 @@ test("Lower all linked mechanisms on a mixed link is refused by the service and 
  await assert.rejects(press(false,"deployEquipmentLink"),/also fires weapons/);
  assert.deepEqual(f.actuator.system.guardOperation,{});assert.equal(f.p.system.lastFired,"");
 });
+
+// Issue #219: a smart link holding a mechanism fires from the same sheet button.
+test("a smart link holding a mechanism fires from the sheet and starts its guards",async()=>{
+ const f=await setup({linkPreset:"smartLink"}),ammo=f.weapons[0].system.ammunition.value,{press}=sheetFor(f);
+ assert.equal(f.link.system.kind,"smartLink");
+ const report=await press(false);
+ assert.match(report,/1 linked mechanism started lowering with this firing action/);
+ assert.equal(f.weapons[0].system.ammunition.value,ammo-1);
+ await phases(5);assert(f.guards.every(guard=>guard.system.guardRaised===false));
+});
