@@ -2841,7 +2841,7 @@ async function collide(actor,payload,state,user) {
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
       error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
-      amendError(error,text=>`${error.details.actorName}: ${text} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`);
+      throw amendError(error,text=>`${error.details.actorName}: ${text} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`);
     }
     throw error;
   }
@@ -3007,7 +3007,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
       // Everything the GM needs to finish by hand without rolling again.
       const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
       error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
-      amendError(error,text=>`${error.details.actorName}: ${text} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${objectState}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`);
+      throw amendError(error,text=>`${error.details.actorName}: ${text} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${objectState}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`);
     }
     throw error;
   }

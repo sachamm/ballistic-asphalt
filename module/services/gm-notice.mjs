@@ -11,10 +11,13 @@
 // The executing (active GM's) client's notice: a reason kept out of public reports.
 export const gmNotice=text=>{ui.notifications?.warn?.(text,{permanent:true});console.warn(`Ballistic Asphalt: ${text}`);};
 
-// The text of a caught error or rejection, without a closing full stop.
+// The text of a caught error or rejection, without a closing full stop. It
+// never throws: a value that cannot be turned into text reads "unknown error".
 export const failureText=failure=>{
-  const message=failure instanceof Error?failure.message||String(failure):typeof failure?.message==="string"&&failure.message?failure.message:failure;
-  return String(message??"unknown error").replace(/\.$/,"");
+  try {
+    const message=failure instanceof Error?failure.message||String(failure):typeof failure?.message==="string"&&failure.message?failure.message:failure;
+    return String(message??"unknown error").replace(/\.$/,"");
+  } catch {return "unknown error";}
 };
 
 // A failed write or read's own text goes to the GM's notice; the error passed

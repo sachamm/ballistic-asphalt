@@ -159,7 +159,13 @@ function leftOnCharacter(actor,recordId,pendingOf) {
 // mirrors it, so editing that mirror can't create, shorten or complete an
 // operation. (Other personal operations keep the owner-trusted model.)
 const OPERATION="operation:";
-const rawStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+// Every read of the setting comes through here, including each write's read-back:
+// a failed read's own text goes to the GM's notice (issue #190).
+const rawStore=()=>{
+  let store;
+  try{store=game.settings.get(ID,CARRIED_OBSTACLES);}catch(error){throw privateFailure(error,"The GM's carried-obstacle records could not be read");}
+  return structuredClone(store??{});
+};
 const carriedStore=()=>Object.fromEntries(Object.entries(rawStore()).filter(([key])=>!key.startsWith(OPERATION)));
 // Writes several keys in one setting update, then reads all of them back.
 // A guard tracking one of these keys then expects the written value.

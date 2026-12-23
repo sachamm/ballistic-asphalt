@@ -514,6 +514,17 @@ test("a retried pick-up finishes an interrupted one instead of copying the Regio
   assert.deepEqual([carriedEntry(p).from.elevation,carriedEntry(p).from.scale],[12,200]);
 });
 
+// Issue #190: a failed read-back of the GM's store after a write keeps its own text for the GM.
+test("a failed store read after a pick-up write reaches only the GM's notice",async()=>{
+  const {p}=walker(),obstacle=crate(),set=game.settings.set,get=game.settings.get;let armed=false;
+  game.settings.set=async(...args)=>{const result=await set(...args);if(args[1]==="carriedObstacles")armed=true;return result;};
+  game.settings.get=function(...args){if(armed&&args[1]==="carriedObstacles"){armed=false;throw new Error("disk read fault");}return get.apply(this,args);};
+  const gm=gmNotices();
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),error=>!/disk read fault/.test(error.message)&&/the GM has the reason/.test(error.message));}
+  finally{game.settings.set=set;game.settings.get=get;}
+  assert.ok(gm.includes("The GM's carried-obstacle records could not be read: disk read fault."),gm.join("\n"));
+});
+
 test("a pick-up rollback says which records the GM must clear",async()=>{
   const {p}=walker(),obstacle=crate(),update=p.update.bind(p),remove=scene.deleteEmbeddedDocuments;
   scene.deleteEmbeddedDocuments=async()=>{};

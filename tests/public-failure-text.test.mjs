@@ -23,6 +23,7 @@ test("a private failure names only what was not done; its reason goes to the GM'
   } finally {console.warn=warn;}
   assert.equal(failureText(new Error("")),"Error");assert.equal(failureText(undefined),"unknown error");
   assert.equal(failureText({message:"storage unavailable."}),"storage unavailable");assert.equal(failureText({message:""}),"[object Object]");
+  assert.equal(failureText(Object.create(null)),"unknown error");assert.equal(failureText({message:"",toString(){throw new Error("no");}}),"unknown error");
 });
 
 test("a reasoned error keeps the reason in its message only; amendments reach both texts",()=>{
