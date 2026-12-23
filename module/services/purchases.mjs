@@ -5,7 +5,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
 import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
-import {inventoryService,itemInputs,mechanicInputs} from "./inventory-service.mjs";
+import {assertMechanicAble,inventoryService,itemInputs,mechanicInputs} from "./inventory-service.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -84,6 +84,9 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
     // Read back: an item made from this entry (installedFrom) and the entry itself.
     // The item is found by the installation token saved on the entry (its id), or by its installedFrom mark.
     const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
+    // A refusal that stops for the GM (an item created otherwise than planned, a partial save) is reported as that,
+    // never as installed or as something to retry.
+    if(error.reconcile)return `${head} The installation stopped for the GM: ${error.message}`;
     const installed=Boolean(entry?.installation&&actor.items.get(entry.installation.token))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
     if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry keeps the saved attempt: install it again to finish recording it, without another roll or a second item.":"Refresh the vehicle before play."}`;
     return `${head} Installation was not completed: ${reason}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
@@ -321,6 +324,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     try{now=installPlan(actor,payload.stock,designForArmor,entry.stockId);}catch(error){throw await clearMark(new Error(`The vehicle changed while the installation began (${error.message.replace(/\.$/,"")}), so this attempt saved nothing.`));}
     if(!sameValue(now.entry,{...entry,installing:true}))throw await clearMark(new Error("The paid armor stock changed while the installation began, so this attempt saved nothing. Select it again."));
     if(!unchanged())throw await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed while the installation began, so this attempt saved nothing. Select it again."));
+    try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);}catch(error){throw await clearMark(error);}
     ({stock,index}=now);
   }
   const log=serviceLog(actor);
@@ -335,6 +339,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   }
   let warning;
   // The commit is built from the inputs as planned: checked synchronously here, with no wait before the write starts.
+  try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);}catch(error){throw result.success?await clearMark(error):error;}
   if(!unchanged())throw result.success?await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.")):new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.");
   // A zero-change ledger entry under this command's transaction id is written with the attempt, so the same
   // command resolved again is refused (assertCommandFresh) instead of rolling another installation.

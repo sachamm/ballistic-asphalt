@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
-import {maintenanceAttempt} from "../rules/maintenance.mjs";
+import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {conscious} from "../rules/personal-effects.mjs";
 import {installationProcedure} from "../rules/purchases.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
@@ -33,6 +34,14 @@ const ID="ballistic-asphalt";
 //    before is nothing applied (retry), anything else stops for the GM.
 const RECONCILE_INSTALL="The GM checks the vehicle's equipment, service minutes, service log and parts inventory, applies by hand whatever of this installation is missing, then removes the entry's saved installation or the entry.";
 const MARKER="lastInstallation";
+// An error that stops for the GM: no caller reports it as installed or advises a retry.
+export const reconcile=message=>Object.assign(new Error(message),{reconcile:true});
+// The mechanic still able to do this job, checked synchronously before an installation writes: conscious and alive,
+// with the skill, tools and wounds the job allows.
+export function assertMechanicAble(person,difficulty,tools) {
+  if(person?.type!=="driver"||!conscious(person.system))throw new Error("The mechanic is no longer conscious and able to work; nothing more was applied. Select the job again.");
+  maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
+}
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
   // Step 0, before anything is read for the plan.
@@ -47,7 +56,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
     ({stock}=selectEntry(actor.system.service?.salvaged??[],selector));
     if(stock.outgoing!==undefined)throw new Error("This part is being transferred to another vehicle; transfer it again to finish, or the GM resolves it.");
-    if(stock.installation!==undefined&&!stepRecord(stock.installation))throw new Error(`This part's saved installation is unreadable; nothing was applied. ${RECONCILE_INSTALL}`);
+    if(stock.installation!==undefined&&!stepRecord(stock.installation))throw reconcile(`This part's saved installation is unreadable; nothing was applied. ${RECONCILE_INSTALL}`);
     step=stock.installation??null;
     validateRulesContext(stock.system.rules);
     if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
@@ -104,8 +113,8 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   // The step record's seal binds the snapshot to the token and every saved die: a record altered after it was saved
   // (a die changed, say) fails the seal like changed inputs do, and nothing is replayed from it.
   const planned=snapshot(),seal=(token,dice)=>hashOf({inputs:planned,token,dice});
-  if(step&&actor.flags?.[ID]?.[MARKER]===step.token)throw new Error(`This installation's commit was saved only in part (its marker is saved, but the entry still holds the attempt); nothing more was applied. ${RECONCILE_INSTALL}`);
-  if(step&&step.inputs!==seal(step.token,step.dice))throw new Error(`The part, the vehicle, its equipment, the service record, the payment, the mechanic or the tools changed since this installation was rolled, or its saved record was altered; nothing more was applied. ${RECONCILE_INSTALL}`);
+  if(step&&actor.flags?.[ID]?.[MARKER]===step.token)throw reconcile(`This installation's commit was saved only in part (its marker is saved, but the entry still holds the attempt); nothing more was applied. ${RECONCILE_INSTALL}`);
+  if(step&&step.inputs!==seal(step.token,step.dice))throw reconcile(`The part, the vehicle, its equipment, the service record, the payment, the mechanic or the tools changed since this installation was rolled, or its saved record was altered; nothing more was applied. ${RECONCILE_INSTALL}`);
   const dice=stepRolls(step?.dice,roll);
   const shop=await resolvePortableShop(actor,person,payload.tools,dice),portableShop=shop.portableShop;
   const attempt=maintenanceAttempt({skill:planned.mechanic.skill,difficulty,tools:shop.tools,dice:(await dice("2d6")).total,wounded:planned.mechanic.wounded});
@@ -119,7 +128,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     // The whole parts inventory written is compared with an independent copy of it, not only this entry.
     const {outcome}=await confirmedPaths(actor,{"system.service.salvaged":entries});
     if(outcome==="unchanged")throw new Error("The installation could not begin (its roll was not saved), so nothing was applied. Select it again.");
-    if(outcome==="partial")throw new Error(`The installation could not begin: the parts inventory was saved otherwise than its roll was written. Nothing was installed. ${RECONCILE_INSTALL}`);
+    if(outcome==="partial")throw reconcile(`The installation could not begin: the parts inventory was saved otherwise than its roll was written. Nothing was installed. ${RECONCILE_INSTALL}`);
     step=plainCopy(record);
   } else if(step)dice.kept();
   // The service record, tire changes and payment are one actor update with the keyed ledger entry.
@@ -141,12 +150,13 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   // The data it is created from is planned from the entry; an independent copy is what the item is checked against.
   const data=item?installationData(stock,token,entryId):null,intendedItem=plainCopy(data);
   if(item&&!actor.items.get(token)) {
-    if(installedFrom(actor,entryId))throw new Error(`${stock.name}: an item from this entry exists under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
+    if(installedFrom(actor,entryId))throw reconcile(`${stock.name}: an item from this entry exists under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
     if(!unchanged())throw new Error("The part, the vehicle, its equipment or the service record changed during the installation; nothing was installed. Install it again to use the saved roll, once the GM has checked what changed.");
+    assertMechanicAble(person,difficulty,shop.tools);
     let failure=null;
     try{await actor.createEmbeddedDocuments("Item",[data],{keepId:true});}catch(error){failure=error;}
     if(!actor.items.get(token)) {
-      if(installedFrom(actor,entryId))throw new Error(`${stock.name}: the item was created under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
+      if(installedFrom(actor,entryId))throw reconcile(`${stock.name}: the item was created under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
       throw new Error(`${stock.name}: the installed item was not created (${failure?.message??"its creation was cancelled"}); nothing was installed. The part stays in the parts inventory with this attempt saved: install it again to finish without another roll.`);
     }
   }
@@ -155,10 +165,13 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   // the entry is released. Fields the item's schema adds are allowed; arrays are compared whole.
   if(item) {
     const created=actor.items.get(token),differs=["name","type","system","flags"].filter(key=>!storedHolds(plainCopy(created[key]),intendedItem[key]));
-    if(differs.length)throw new Error(`${stock.name}: the installed item does not match the part (${differs.join(", ")} differ); the part stays in the parts inventory and nothing more was applied. ${RECONCILE_INSTALL}`);
+    if(differs.length)throw reconcile(`${stock.name}: the installed item does not match the part (${differs.join(", ")} differ); the part stays in the parts inventory and nothing more was applied. ${RECONCILE_INSTALL}`);
   }
   // The commit, built from the snapshot after a synchronous check that nothing changed since it was taken.
   if(!unchanged())throw new Error(`The part, the vehicle, its equipment or the service record changed during the installation; nothing more was applied.${item?" The item is installed, and the entry keeps its saved attempt: install it again to finish recording it, without another roll or a second item.":" Install it again to use the saved roll."}`);
+  assertMechanicAble(person,difficulty,shop.tools);
+  // Every log append is idempotent by its token: an attempt already in the log is never recorded again.
+  if(token&&(actor.system.service?.log??[]).some(entry=>entry?.attempt===token))throw reconcile(`${stock.name}: this installation is already in the service log; nothing more was applied. ${RECONCILE_INSTALL}`);
   const entries=[...(actor.system.service?.salvaged??[])],at=stock?located():-1;
   if(stock&&attempt.success)entries.splice(at,1);else if(stock)entries[at]=(({installation:_,...rest})=>rest)(entries[at]);
   if(added)entries.push(added);
@@ -180,7 +193,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(!writes.every(({keys,intended})=>sameFacts(valueAt(actor,keys),intended))) {
     const reason=failure?` (${failure.message})`:"";
     if(writes.every(({keys,before})=>sameFacts(valueAt(actor,keys),before)))throw new Error(`${label}: the service record was not saved${reason}; nothing of it was applied.${token?` Install it again to finish without another roll${item?" or a second item":""}.`:""}`);
-    throw new Error(`${label}: the service record was only partly saved${reason}. ${RECONCILE_INSTALL}`);
+    throw reconcile(`${label}: the service record was only partly saved${reason}. ${RECONCILE_INSTALL}`);
   }
   if(failure)console.warn("ballistic-asphalt | service record saved with an error",failure);
   if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
@@ -192,7 +205,10 @@ const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(val
 // entry as its provenance (installedFrom). Link members start empty.
 function installationData(stock,token,entryId) {
   const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.installation;
-  delete data.transferIn;data._id=token;data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:entryId}};
+  // An entry that arrived by transfer passes its transfer token to the item, the transfer's evidence of consumption.
+  const transferIn=typeof data.transferIn==="string"?data.transferIn:null;delete data.transferIn;
+  const {transferIn:_,...own}=data.flags?.[ID]??{};
+  data._id=token;data.flags={...data.flags,[ID]:{...own,installedFrom:entryId,...(transferIn?{transferIn}:{})}};
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
@@ -209,8 +225,9 @@ async function confirmedPaths(document,update) {
 }
 // The inputs a job reads from items (equipment, portable shop cases, carried tools), for a snapshot compared later.
 export const itemInputs=(owner,skip=null)=>owner.items.contents.filter(item=>item.id!==skip).map(item=>({id:item.id,type:item.type,system:plainCopy(item.system),installedFrom:item.flags?.[ID]?.installedFrom??null})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-// The mechanic's inputs: skill, wounds and items.
-export const mechanicInputs=person=>({id:person.id,skill:characterSkill(person.system,"mechanic"),wounded:person.system.health.value===2,items:itemInputs(person)});
+// The mechanic's inputs: their whole record but their campaign funds (skills, health, wounds, impairments such as
+// unconsciousness or stunning, and any other condition), and their items.
+export const mechanicInputs=person=>{const {campaign:_,...system}=plainCopy(person.system);return {id:person.id,skill:characterSkill(person.system,"mechanic"),wounded:person.system.health.value===2,system,items:itemInputs(person)};};
 // A fingerprint of a snapshot (53-bit, of its canonical JSON): saved in the step record instead of the snapshot.
 function hashOf(value) {
   const text=canonical(value)??"";let h1=0xdeadbeef,h2=0x41c6ce57;
@@ -254,7 +271,7 @@ const stepRecord=value=>Boolean(value)&&typeof value==="object"&&typeof value.to
 // The attempt's dice in order: replayed from the step record (other dice stop it), otherwise rolled and kept.
 function stepRolls(saved,roll) {
   const dice=saved?structuredClone(saved):[];let next=0;
-  const changed=()=>new Error(`This installation asked for other dice than it saved; nothing more was applied. ${RECONCILE_INSTALL}`);
+  const changed=()=>reconcile(`This installation asked for other dice than it saved; nothing more was applied. ${RECONCILE_INSTALL}`);
   const recorded=async formula=>{
     if(next<dice.length){const kept=dice[next++];if(kept.formula!==formula)throw changed();recorded.replayed=true;return {total:kept.total,dice:[...kept.dice]};}
     if(saved)throw changed();
@@ -298,7 +315,7 @@ export async function transferInventory(actor,payload,user) {
   const reason=result=>result.failure?` (${result.failure.message})`:"";
   let outgoing=entry.outgoing;
   if(outgoing!==undefined) {
-    if(!outgoing||typeof outgoing.token!=="string"||!outgoing.part||typeof outgoing.part!=="object")throw new Error(`This part's saved transfer is unreadable; nothing was moved. ${RECONCILE_TRANSFER}`);
+    if(!outgoing||typeof outgoing.token!=="string"||!outgoing.part||typeof outgoing.part!=="object")throw reconcile(`This part's saved transfer is unreadable; nothing was moved. ${RECONCILE_TRANSFER}`);
     if(outgoing.destinationUuid!==destination.uuid)throw new Error("This part is being transferred to another vehicle; transfer it there to finish, or the GM resolves it.");
   } else {
     // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
@@ -317,26 +334,34 @@ export async function transferInventory(actor,payload,user) {
     outgoing=plainCopy(outgoing);
   }
   const {token}=outgoing;
-  // (b) The destination as it is now: its entries and log written meanwhile are kept. A destination that already
-  // holds the token, as an entry or in its log (the part may have been installed there since), is not added to again.
-  const arrived=(destination.system.service?.salvaged??[]).some(item=>item?.transferIn===token)||(destination.system.service?.log??[]).some(item=>item?.operation==="transferIn"&&item.transfer===token);
-  if(!arrived) {
+  // (b) Delivery is proven only by a destination entry carrying the token that matches the outgoing copy, or by an
+  // item installed there from it (its transferIn flag): consumption, so nothing is delivered twice. A log entry alone
+  // proves nothing, and (b) is done again from the outgoing copy. Anything else stops for the GM.
+  const bare=part=>{const {inventoryId:_,transferIn:__,installation:___,...rest}=part;return plainCopy(rest);};
+  const held=(destination.system.service?.salvaged??[]).filter(item=>item?.transferIn===token),consumed=destination.items.some(item=>item.flags?.[ID]?.transferIn===token);
+  if(held.length>1||held.length&&consumed)throw reconcile(`${entry.name}: ${destination.name} holds this transfer more than once; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  if(held.length&&!sameFacts(bare(held[0]),bare(outgoing.part)))throw reconcile(`${entry.name}: the part on ${destination.name} differs from the copy sent; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  if(!held.length&&!consumed) {
     const salvaged=keyEntries(foundry.utils.deepClone(destination.system.service?.salvaged??[]),destination),log=foundry.utils.deepClone(destination.system.service?.log??[]);
     const part={...foundry.utils.deepClone(outgoing.part),transferIn:token};
     // An id already used on the destination, by an entry there or by an item installed there from one, is replaced.
     if(missingId(part.inventoryId)||takenId(part.inventoryId,salvaged,destination))part.inventoryId=lastingId(salvaged,destination);
-    salvaged.push(part);log.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid,transfer:token});
+    salvaged.push(part);
+    // The arrival is logged once per token, also when (b) is done again after only its log was saved.
+    if(!log.some(item=>item?.operation==="transferIn"&&item.transfer===token))log.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid,transfer:token});
     const added=await confirmedPaths(destination,{"system.service.salvaged":salvaged,"system.service.log":log});
     if(added.outcome==="unchanged")throw new Error(`${entry.name}: ${destination.name}'s parts inventory was not saved${reason(added)}; the part stays on ${actor.name}, marked outgoing. Transfer it again to finish.`);
-    if(added.outcome==="partial")throw new Error(`${entry.name}: ${destination.name}'s parts inventory and log were saved only in part${reason(added)}. ${RECONCILE_TRANSFER}`);
+    if(added.outcome==="partial")throw reconcile(`${entry.name}: ${destination.name}'s parts inventory and log were saved only in part${reason(added)}. ${RECONCILE_TRANSFER}`);
   }
   // (c) The source entry, found again by its token, is removed with a transfer log entry holding the part.
   const entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),at=entryIndex(entries,entryId);
-  if(entries[at]?.outgoing?.token!==token)throw new Error(`${entry.name}: the source entry no longer holds this transfer; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  if(entries[at]?.outgoing?.token!==token)throw reconcile(`${entry.name}: the source entry no longer holds this transfer; nothing more was applied. ${RECONCILE_TRANSFER}`);
   entries.splice(at,1);
-  const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"transferOut",target:entry.name,destinationUuid:destination.uuid,transfer:token,part:foundry.utils.deepClone(outgoing.part)}];
+  // The completion is logged once per token, also when only an earlier completion's log was saved.
+  const log=foundry.utils.deepClone(actor.system.service?.log??[]);
+  if(!log.some(item=>item?.operation==="transferOut"&&item.transfer===token))log.push({operation:"transferOut",target:entry.name,destinationUuid:destination.uuid,transfer:token,part:foundry.utils.deepClone(outgoing.part)});
   const removed=await confirmedPaths(actor,{"system.service.salvaged":entries,"system.service.log":log});
   if(removed.outcome==="unchanged")throw new Error(`${entry.name}: added to ${destination.name}, but ${actor.name}'s parts inventory was not saved${reason(removed)}; the part is still listed there, marked outgoing. Transfer it again to finish.`);
-  if(removed.outcome==="partial")throw new Error(`${entry.name}: added to ${destination.name}, but ${actor.name}'s parts inventory and log were saved only in part${reason(removed)}. ${RECONCILE_TRANSFER}`);
+  if(removed.outcome==="partial")throw reconcile(`${entry.name}: added to ${destination.name}, but ${actor.name}'s parts inventory and log were saved only in part${reason(removed)}. ${RECONCILE_TRANSFER}`);
   return `${entry.name}: transferred from ${actor.name} to ${destination.name}.`;
 }

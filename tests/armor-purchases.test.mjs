@@ -856,3 +856,55 @@ test("an armor installation whose mechanic's skill changes during the roll saves
   try{await assert.rejects(command("installArmor",a,{stock,person:p.id,tools:"basic"}),/mechanic.*changed during the installation roll/);}finally{globalThis.Roll=BaseRoll;}
   assert.deepEqual(a.system.armor.front,armor);assert.equal(a.system.service.armorStock[0].installing,undefined);
 });
+
+test("a transfer counts only the part itself as delivered, never its log, and logs each step once per token",async()=>{
+  // Only the destination's log saved: transferring again delivers the part from the outgoing copy, logged once.
+  let c=await twoCars();
+  interceptUpdates(c.b,{strip:["system.service.salvaged"]});
+  await assert.rejects(c.transfer(),/saved only in part.*GM checks both vehicles/);
+  assert.equal(c.b.system.service.salvaged.length,0);assert.equal(c.a.system.service.salvaged[0].outgoing.part.name,gunPart().name);
+  await c.transfer();arrivedOnce(c.a,c.b);
+  // Only the source's completion log saved: transferring again finishes without a second completion entry.
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.a,"apply",{strip:["system.service.salvaged"]});
+  await assert.rejects(c.transfer(),/saved only in part.*GM checks both vehicles/);
+  await c.transfer();arrivedOnce(c.a,c.b);
+  // A part on the destination that differs from the copy sent stops for the GM; the source keeps its copy.
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.a,"apply","cancel");
+  await assert.rejects(c.transfer(),/Transfer it again/);
+  c.b.system.service.salvaged[0].system.durability={value:1,max:3};
+  await assert.rejects(c.transfer(),/differs from the copy sent.*GM checks both vehicles/);
+  assert.ok(c.a.system.service.salvaged[0].outgoing);
+  // Stock delivered and then installed is consumption: the source is released and nothing is delivered twice.
+  resetGameplay();c=await twoCars();
+  interceptUpdates(c.a,"apply","cancel");
+  await assert.rejects(c.transfer(),/Transfer it again/);
+  await install(c.b,c.p,`stock:${c.b.system.service.salvaged[0].inventoryId}`);
+  const item=c.b.items.find(entry=>entry.type==="weapon");assert.equal(item.flags["ballistic-asphalt"].transferIn,c.a.system.service.salvaged[0].outgoing.token);
+  c.b.system.service.log=c.b.system.service.log.filter(entry=>entry.operation!=="transferIn");
+  await c.transfer();assert.equal(c.a.system.service.salvaged.length,0);assert.equal(c.b.system.service.salvaged.length,0);assert.equal(weapons(c.b),1);
+});
+
+test("a mechanic who falls unconscious during the roll installs nothing, armor or part",async()=>{
+  const BaseRoll=globalThis.Roll;
+  const knockOut=p=>{let once=true;globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;p.system.health.value=1;}return super.evaluate();}};};
+  const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[gunPart("spare")];
+  knockOut(p);
+  try{await assert.rejects(install(a,p,"stock:spare"),/changed during the roll|no longer conscious/);}finally{globalThis.Roll=BaseRoll;}
+  assert.equal(weapons(a),0);
+  resetGameplay();
+  const second=await builtCar({mechanic:0});
+  await command("purchaseArmor",second.a,{facing:"front",layer:"plastic",points:5,person:second.p.id,tools:"basic"});
+  second.p.system.mechanic=3;const stock=second.a.system.service.armorStock[0].stockId,armor=structuredClone(second.a.system.armor.front);
+  knockOut(second.p);
+  try{await assert.rejects(command("installArmor",second.a,{stock,person:second.p.id,tools:"basic"}),/changed during the installation roll|no longer conscious/);}finally{globalThis.Roll=BaseRoll;}
+  assert.deepEqual(second.a.system.armor.front,armor);
+});
+
+test("a purchase whose created item a hook altered reports the GM's reconciliation, never an installation to retry",async()=>{
+  const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+  a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,system:{...item.system,mount:"back"}})),options);};
+  const report=await command("purchaseWeapon",a,order(p));
+  assert.match(report,/stopped for the GM.*does not match the part.*GM checks/);assert.doesNotMatch(report,/was installed|install it again/i);
+});
