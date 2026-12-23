@@ -1184,13 +1184,16 @@ function recordSheet(Base) {
       }
       return view;
     }
-    // The occupied vehicle's updates can change the ignition explanations and
-    // the grenade ones (a crash stopping aimed fire, a maneuver), so both are
-    // compared before re-rendering.
+    // The occupied vehicle's updates can change the character's command
+    // explanations: ignition and extinguishers (the utility view), and every
+    // personal equipment row's (personal weapon fire and reload, grenades,
+    // gear positions). All of them are compared before re-rendering. A row
+    // explanation is any `…Unavailable` field or the gear help list, so a new
+    // one joins the comparison by following that naming.
     _occupiedVehicleHelpSignature(view,state=encounter()) {
-      let grenades=[];
-      try{grenades=personalEquipmentRows(this.document,{id:this.id,state,actors:game.actors}).filter(row=>row.grenade||row.launcher).map(row=>[row.id,row.throwUnavailable,row.timerUnavailable,row.launcherFireUnavailable]);}catch{grenades=[];}
-      return JSON.stringify({ignition:view.ignition,grenades});
+      let rows=[];
+      try{rows=personalEquipmentRows(this.document,{id:this.id,state,actors:game.actors}).map(row=>[row.id,Object.fromEntries(Object.entries(row).filter(([key])=>key.endsWith("Unavailable")||key==="gearHelp").sort(([x],[y])=>x<y?-1:x>y?1:0))]);}catch{rows=[];}
+      return JSON.stringify({utility:view,rows});
     }
     _namesCharacter(actor) {
       if(actor?.type!=="vehicle")return false;
