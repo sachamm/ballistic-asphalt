@@ -3,7 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview } from "../services/gameplay.mjs";
+import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
@@ -353,8 +353,8 @@ function recordSheet(Base) {
           // The cleared box changes the plan even if the command is refused.
           this._refreshCollisionPreview();
           return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
-        ditchFall: function() {return this._command("ditchFall",{regionId:this._input("ditchRegion")});},
-        obstacleCollision: function() {return this._command("obstacleCollision",{regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined});},
+        ditchFall: function() {return this._command("ditchFall",this._ditchSelection());},
+        obstacleCollision: function() {return this._command("obstacleCollision",this._obstacleSelection());},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }
     };
@@ -775,7 +775,7 @@ function recordSheet(Base) {
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
     _fixedObstacleView() {
-      const ids={helpId:`${this.id}-obstacle-help`,statusId:`${this.id}-obstacle-status`};
+      const ids={helpId:`${this.id}-obstacle-help`,statusId:`${this.id}-obstacle-status`,previewId:`${this.id}-obstacle-preview`};
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
@@ -789,7 +789,7 @@ function recordSheet(Base) {
     // Ditch Regions the selected counter could fall into (Classic p. 24). The
     // command gives the reason when this speed and width do not make a fall.
     _ditchFallView() {
-      const ids={helpId:`${this.id}-ditch-help`,statusId:`${this.id}-ditch-status`};
+      const ids={helpId:`${this.id}-ditch-help`,statusId:`${this.id}-ditch-status`,previewId:`${this.id}-ditch-preview`};
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its ditches."};
@@ -933,7 +933,25 @@ function recordSheet(Base) {
         // The obstacle DM belongs to one obstacle: a different choice clears it.
         changed:group=>{const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";this._controlValues?.set("obstacleDm","");}});
       this._refreshRegionGroup({key:"ditch",group:"[data-ditch-group]",input:"ditchRegion",action:"ditchFall",view:()=>this._ditchFallView(),placeholder:"Choose a ditch",choose:CHOOSE_DITCH,lost:"The chosen ditch is no longer available. "});
+      this._refreshObstaclePreviews();
     }
+    // The fixed-obstacle and ditch selections, as the commands read them.
+    _obstacleSelection() {
+      return {regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined};
+    }
+    _ditchSelection() {return {regionId:this._input("ditchRegion")};}
+    // The command's own plan or refusal for the chosen obstacle or ditch, before
+    // any dice. Nothing is shown until a Region is chosen: the status says why.
+    _refreshObstaclePreviews() {
+      for(const [mode,groupSelector,key,select] of [["obstacle","[data-obstacle-group]","obstacle",()=>this._obstacleSelection()],["ditch","[data-ditch-group]","ditch",()=>this._ditchSelection()]]) {
+        const node=this.element?.querySelector?.(`${groupSelector} [data-${key}-preview]`);if(!node)continue;
+        let text="";
+        try{const selection=select();if(selection.regionId)text=this._obstaclePreview({tokenUuid:this._tokenUuid(),mode,...selection}).text;}
+        catch(error){text=`The ${mode==="ditch"?"ditch fall":"collision"} could not be previewed: ${error?.message??error}`;}
+        if(node.textContent!==text)node.textContent=text;
+      }
+    }
+    _obstaclePreview(request) {return fixedObstaclePreview(this.document,request);}
     _refreshRegionGroup({key,group:groupSelector,input,action,view:read,placeholder,choose,lost,changed}) {
       const group=this.element?.querySelector?.(groupSelector);if(!group)return;
       this._regionScenes??={};this._regionIdentities??={};
@@ -978,6 +996,10 @@ function recordSheet(Base) {
       // The obstacle select's status follows the GM's own choice too.
       this.element?.querySelector?.('[data-obstacle-group] [data-input="obstacleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       this.element?.querySelector?.('[data-ditch-group] [data-input="ditchRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
+      // The type, facing and DM choices change only the preview; a Region
+      // change has already refreshed it above.
+      const regionInputs=new Set(["obstacleRegion","ditchRegion"]);
+      for(const group of ["[data-obstacle-group]","[data-ditch-group]"])this.element?.querySelector?.(group)?.addEventListener?.("change",event=>{if(!regionInputs.has(event?.target?.dataset?.input))this._refreshObstaclePreviews();},options);
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
