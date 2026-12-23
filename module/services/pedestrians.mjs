@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {conscious,personalImpairment} from "../rules/personal-effects.mjs";
-import {choosePace,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian,resting} from "../rules/pedestrians.mjs";
+import {choosePace,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
@@ -28,15 +27,15 @@ export async function advancePedestrian(actor,state) {
 }
 export async function pedestrianAction(actor,action,payload,state,user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove=async()=>[]}={}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to perform the action.");
-  if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false)throw new Error("Start an encounter including this pedestrian first.");
+  const participant=Boolean(state.active&&state.participants.includes(actor.uuid));
+  if(!participant||actor.system.onFoot===false)throw new Error(pedestrianActionRefusal(actor.system,action,state,{participant}));
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("The phase has changed; refresh before acting.");
   if(action==="personalCover") {
     if(!user.isGM)throw new Error("The GM records scene cover.");
     const cover=choice(payload.cover,["open","rubble","peeking","safe"],"cover");await actor.update({"system.pedestrian.cover":cover});return `${actor.name}: ${cover} cover recorded.`;
   }
-  if(!conscious(actor.system))throw new Error("This character cannot act.");
-  if(actor.system.boarding?.encounter)throw new Error("Finish the pending door or boarding action first.");
-  if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action first.");
+  const refusal=pedestrianActionRefusal(actor.system,action,state,{participant});
+  if(refusal)throw new Error(refusal);
   const data=foundry.utils.deepClone(actor.system.pedestrian??{});
   if(action==="pedestrianPace") {
     await actor.update({"system.pedestrian":replace(choosePace(actor.system,payload,state))});return `${actor.name}: ${payload.pace}, ${pedestrianSpeed(actor.system)} mph.`;
@@ -45,14 +44,9 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
     await actor.update({"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.spent":pedestrianAllowance(actor.system,state),"system.pedestrian.declinedTurn":`${state.id}:${state.turn}`});return `${actor.name}: remaining movement declined.`;
   }
   if(action==="dropProne") {
-    if(resting(data))throw new Error("Finish resting before another action.");
     await actor.update({"system.pedestrian":replace({...data,prone:true,pace:"stationary",standingUntil:null})});return `${actor.name}: prone.`;
   }
   if(action==="standUp") {
-    if(personalImpairment(actor.system).crawlOnly)throw new Error("Irritant exposure permits only crawling or remaining prone.");
-    if(!data.prone)throw new Error("This character is already standing.");
-    if(resting(data))throw new Error("Finish resting before standing up.");
-    if(data.standingUntil)throw new Error("This character is already standing up.");
     await actor.update({"system.pedestrian":replace({...data,standingUntil:phaseStamp(state)+5,pace:"stationary"})});return `${actor.name}: standing up; completes in five phases.`;
   }
   if(action!=="movePedestrian")throw new Error("Unknown pedestrian action.");
@@ -73,7 +67,7 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(rubble.length) {
     const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
-  } else if(spent+0.25>allowance+1e-8)throw new Error("No quarter-inch step remains this phase.");
+  } else if(stepExhausted(actor.system,state))throw new Error(NO_STEP_LEFT);
   for(const uuid of state.participants) {
     const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
     const speed=other.type==="driver"?pedestrianSpeed(other.system):Math.abs(other.system.speed);
