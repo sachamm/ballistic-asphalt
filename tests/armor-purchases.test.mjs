@@ -605,7 +605,7 @@ test("a legacy entry gets a lasting id with its saved roll, and transfers leave 
   a.system.service.salvaged=[gunPart(),gunPart("legacy-0")];
   // Two entries answer to legacy-0: neither is guessed.
   await assert.rejects(install(a,p,"stock:legacy-0"),/answer to this selection/);
-  a.system.service.salvaged=[gunPart("legacy-0")];b.system.service={minutes:0,log:[],salvaged:[gunPart()],replacements:[]};
+  a.system.service.salvaged=[gunPart()];b.system.service={minutes:0,log:[],salvaged:[gunPart()],replacements:[]};
   await command("service",a,{operation:"transferStock",target:"stock:legacy-0",destinationUuid:b.uuid});
   const ids=b.system.service.salvaged.map(entry=>entry.inventoryId);
   assert.ok(ids.every(Boolean));assert.equal(new Set(ids).size,2);
@@ -724,18 +724,17 @@ test("legacy entries all get lasting ids before one is removed, so a repeated le
   assert.equal(weapons(second.a),0);assert.equal(second.a.system.service.salvaged[0].inventoryId,undefined);
 });
 
-test("a transferred part takes a fresh id when the destination already uses its id, for stock or an installed item",async()=>{
+test("a transfer is refused when the destination already uses the part's id, for stock or an installed item",async()=>{
   for(const clash of ["stock","installed"]) {
     resetGameplay();
     const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
     a.system.service.salvaged=[gunPart(),gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:clash==="stock"?[gunPart("spare")]:[],replacements:[]};
     if(clash==="installed")await b.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.gun),flags:{"ballistic-asphalt":{installedFrom:"spare"}}}]);
-    await command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid});
-    // The source's legacy entry got a lasting id before the move.
+    // A retry after a lost write meets the same refusal, so it never makes another copy.
+    await assert.rejects(command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid}),/already uses this part's inventory id.*nothing was transferred/,clash);
+    // The source's legacy entry got a lasting id first; nothing moved.
     assert.match(a.system.service.salvaged[0].inventoryId,/-part$/,clash);
-    const moved=b.system.service.salvaged.at(-1).inventoryId;
-    assert.notEqual(moved,"spare",clash);
-    const items=weapons(b);await install(b,p,`stock:${moved}`);assert.equal(weapons(b),items+1,clash);
+    assert.equal(a.system.service.salvaged.length,2,clash);assert.equal(b.system.service.salvaged.length,clash==="stock"?1:0,clash);
   }
 });
 
@@ -779,27 +778,6 @@ test("an entry whose id is null is keyed, installed and transferred like one sto
   await install(b,p,`stock:${moved.inventoryId}`);assert.equal(weapons(b),1);
 });
 
-// A transfer adds the part to the destination, then removes it from the source, each read live.
-async function twoCars() {
-  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p);game.actors.push(b);await command("build",b);
-  a.system.service.salvaged=[gunPart("spare")];b.system.service={minutes:0,log:[],salvaged:[],replacements:[]};
-  return {p,a,b,transfer:()=>command("service",a,{operation:"transferStock",target:"stock:spare",destinationUuid:b.uuid})};
-}
-// Every copy of the part: the source's entry and the destination's copy tagged with it.
-const copies=c=>c.a.system.service.salvaged.filter(entry=>entry.inventoryId==="spare").length+c.b.system.service.salvaged.filter(entry=>entry.transferredFrom?.entryId==="spare").length;
-
-test("a transfer reads both vehicles live and keeps what was written on either meanwhile",async()=>{
-  const c=await twoCars();c.b.system.service.salvaged=[gunPart("spare")];
-  // During the destination write, the source gains an entry and a log line; its removal write keeps them.
-  interceptUpdates(c.b,{mutate:update=>{c.a.system.service.salvaged=[...c.a.system.service.salvaged,gunPart("other")];c.a.system.service.log=[...c.a.system.service.log,{operation:"repair",target:"Other work"}];return update;}});
-  await c.transfer();
-  const ids=c.b.system.service.salvaged.map(entry=>entry.inventoryId);
-  assert.equal(ids.length,2);assert.equal(ids[0],"spare");assert.notEqual(ids[1],"spare","the moved part's id is recomputed against the live destination");
-  assert.deepEqual(c.b.system.service.salvaged[1].transferredFrom,{sourceUuid:c.a.uuid,entryId:"spare"});
-  assert.deepEqual(c.a.system.service.salvaged.map(entry=>entry.inventoryId),["other"]);
-  assert.ok(c.a.system.service.log.some(entry=>entry.target==="Other work"));assert.equal(c.a.system.service.log.at(-1).operation,"transferOut");
-});
-
 test("a blank inventory id is keyed like a missing one, so the part after it is never removed in its place",async()=>{
   const {p,a}=await builtCar({funds:5000});a.system.service.salvaged=[{...gunPart(),inventoryId:""},{...gunPart("other"),name:"Other gun"}];
   await install(a,p,"stock:legacy-0");
@@ -840,25 +818,6 @@ test("a purchase whose created item a hook altered reports the GM's reconciliati
   a.createEmbeddedDocuments=async(type,items,options)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,system:{...item.system,mount:"back"}})),options);};
   const report=await command("purchaseWeapon",a,order(p));
   assert.match(report,/stopped for the GM.*does not match the part.*GM checks/);assert.doesNotMatch(report,/was installed|install it again/i);
-});
-
-test("a transfer failure leaves the part somewhere and says which of the part and the log landed on each side",async()=>{
-  const keep=update=>({...update,"system.service.salvaged":[gunPart("spare")]});
-  for(const [where,behaviour,message,both] of [
-    ["destination","cancel",/transfer was not saved; nothing was moved/,false],
-    // Only the destination's log is stripped: the part is there and still on the source, never re-added by hand.
-    ["destination",{strip:["system.service.log"]},/the part was added there, its arrival was not logged\); Car still holds it\. The part is on both vehicles: the GM deletes Car's entry spare or Second car's copy tagged with it, and logs the arrival/,true],
-    ["destination",{mutate:update=>({...update,"system.service.salvaged":[]})},/the part was not added there, its arrival was logged\).*deletes Second car's transferIn line/,false],
-    ["source","cancel",/added to Second car, but Car's parts inventory and log were not saved.*on both vehicles/,true],
-    ["source",{strip:["system.service.log"]},/the entry was removed, the transfer was not logged\)\. The part moved; only Car's log lacks the transfer/,false],
-    ["source",{mutate:keep},/the entry was not removed, the transfer was logged\)\. Car's log records the transfer but Car still holds entry spare/,true]]) {
-    resetGameplay();
-    const c=await twoCars();
-    interceptUpdates(where==="source"?c.a:c.b,behaviour);
-    const error=await c.transfer().then(()=>null,error=>error);
-    assert.match(error?.message??"",message,`${where} ${JSON.stringify(behaviour)}`);assert.doesNotMatch(error.message,/add(s)? the part/);
-    assert.equal(copies(c),both?2:1,"the part is never lost");
-  }
 });
 
 test("an installation whose saved attempt is replaced while its item is created commits nothing",async()=>{
@@ -933,4 +892,31 @@ test("a funds change during a part's roll doesn't stop the installation, and sto
   try{assert.match(await install(a,p,"stock:spare"),/succeeded/);}finally{globalThis.Roll=BaseRoll;}
   const {storedHolds}=await import("../module/services/original-armor.mjs");
   assert.equal(storedHolds([],{}),false);assert.equal(storedHolds(["a"],{0:"a"}),false);assert.equal(storedHolds({0:"a",b:1},{0:"a"}),true);
+});
+
+test("a purchased entry that lost its receipt stops for the GM; salvage with no purchase record stays usable",async()=>{
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p),BaseRoll=globalThis.Roll;game.actors.push(b);await command("build",b);
+  globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+  try{await command("purchaseWeapon",a,order(p)).catch(error=>error.message);}finally{globalThis.Roll=BaseRoll;}
+  const [entry]=a.system.service.salvaged,{txId:_,...unpaid}=entry;
+  a.system.service.salvaged=[unpaid];a.system.service.ledger={};
+  await assert.rejects(install(a,p,`stock:${entry.inventoryId}`),/a purchase recorded this entry, but it no longer names its payment.*GM checks/);
+  await assert.rejects(command("service",a,{operation:"transferStock",target:`stock:${entry.inventoryId}`,destinationUuid:b.uuid}),/no longer names its payment/);
+  assert.equal(weapons(a),0);
+  a.system.service.salvaged=[gunPart("spare")];await install(a,p,"stock:spare");assert.equal(weapons(a),1);
+});
+
+test("an installation record saved on the entry during the roll is never overwritten",async()=>{
+  const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll,other={token:"other",dice:[],inputs:"0"};a.system.service.salvaged=[gunPart("spare")];
+  globalThis.Roll=class extends BaseRoll{async evaluate(){if(this.formula==="2d6")a.system.service.salvaged=[{...a.system.service.salvaged[0],installation:other}];return super.evaluate();}};
+  try{await assert.rejects(install(a,p,"stock:spare"),/Another installation of this part was saved during the roll; nothing was applied/);}finally{globalThis.Roll=BaseRoll;}
+  assert.deepEqual(a.system.service.salvaged[0].installation,other);assert.equal(weapons(a),0);
+});
+
+test("inputs changed after the item is created stop for the GM, never a retry the seal would refuse",async()=>{
+  const {p,a}=await builtCar({funds:5000}),create=a.createEmbeddedDocuments;
+  a.createEmbeddedDocuments=async(...args)=>{a.createEmbeddedDocuments=create;const result=await create.apply(a,args);a.system.service.log=[...a.system.service.log,{operation:"repair",target:"Other work"}];return result;};
+  const report=await command("purchaseWeapon",a,order(p));
+  assert.match(report,/stopped for the GM.*changed since this installation was rolled.*The item is installed.*GM checks/);assert.doesNotMatch(report,/install it again/i);
+  assert.equal(weapons(a),1);
 });
