@@ -31,6 +31,8 @@ export const tokenStamp=token=>{const value=token?._stats?.modifiedTime;return N
 // movement state and `phase` the current phase key.
 export function evenOutRefusal(local,phase,tokenUuid=local.maneuverToken) {
   if(local.crash)return "A vehicle with a pending crash cannot even out.";
+  // A vehicle in flight moves only straight (Classic p. 15).
+  if(local.airborne!==undefined&&local.airborne!==null)return "A vehicle in flight cannot even out; it moves only straight until it lands.";
   if(local.special)return "Finish the special maneuver before evening out.";
   if(local.maneuverPhase!==phase)return "Evening-out follows a maneuver made this phase.";
   if(local.maneuverToken!==tokenUuid)return "Only the counter that made this phase's maneuver can even out.";

@@ -953,14 +953,28 @@ constant already applies it to jumps.
     restored and confirmed.
   - Anywhere else (an adjusted or partial position), the progress keeps the
     full move, so a retry is not granted extra movement. Movement is recorded
-    as started for the phase, road effects are resolved along the straight
-    line to the saved position, and the command then reports that position
-    for the GM to reconcile.
+    as started for the phase, and the command then reports that position for
+    the GM to reconcile. Like every flight move, it touches no ground.
 - Landing progress is accepted only after the whole jump distance is flown.
 - Contact is symmetric. A counter in flight passes over ground counters, and
   grounded movement, special-maneuver continuation and crash movement pass
   under a counter in flight until it lands. Line-of-fire obstruction is
   unchanged in both directions. The GM collision command is unchanged.
+- Only the counter bound to the flight (the one that took off) is in flight.
+  A vehicle's other counters stay grounded and keep blocking, in ordinary
+  movement, special-maneuver continuation and crash movement alike.
+- A vehicle in flight touches no ground. Road fields, mines, terrain and the
+  road surface under the flight path, including at each phase end, are not
+  applied. Once the GM resolves the landing, the ground under the counter is
+  resolved as a contact. Mines and spikes there are touched as if driven onto.
+- Crash movement in flight counts toward the jump distance and cannot carry
+  the counter past its end. Once the distance is flown, the GM resolves the
+  landing before the crash continues.
+- A vehicle in flight cannot even out after a maneuver made before takeoff,
+  because it moves only straight.
+- Landing rolls that read back other than rolled are removed again. A retry
+  then rolls afresh and never replays dice this request did not roll. If they
+  cannot be removed, the GM reviews them before resolving the landing.
 
 Implementation policies (not settled source contracts):
 - Flight timing. Pp. 15–16 give jump distance but no jump flight time; the
@@ -973,9 +987,11 @@ Implementation policies (not settled source contracts):
   enforces the distance.
 - The GM records the takeoff when the counter reaches the ramp edge. A pending
   crash or special maneuver must be resolved first.
-- The −2 applies to every vehicle weapon fired from the airborne vehicle. The
-  source states no exception for automatic fire. Dropped weapons have no
-  to-hit roll and are unchanged.
+- The −2 applies to every vehicle weapon fired from the airborne vehicle:
+  aimed and automatic fire, area sweeps and grenade launchers. The source
+  states no exception for automatic fire. Dropped weapons have no to-hit roll
+  and are unchanged. Personal weapons, hand-thrown grenades and tripod weapons
+  are personal fire, not vehicle weapons, and are unchanged.
 - Starting an encounter resets turn state, which clears a saved flight.
 - "Cannot decelerate" also covers passive slowing. While the record exists,
   end-of-turn coasting and crash slowing are skipped, and a scheduled
@@ -985,12 +1001,9 @@ Implementation policies (not settled source contracts):
 - Flight moves pass over other counters on the path. The GM uses the
   collision tools for a landing on another counter.
 
-Known gaps, left for GM adjudication: road hazards and mines under the flight
-path still trigger, because the existing zone processing has no height. Crash
-movement during flight is not counted as flight distance. A collision that
+Known gaps, left for GM adjudication: a collision that
 changes the speed of a vehicle in flight is not specially handled; at 0 mph
-the flight cannot be completed by movement. Personal weapons, grenades and
-pedestrian fire from an airborne vehicle do not get the −2. Jumps that end
+the flight cannot be completed by movement. Jumps that end
 without ground still need the fall-impact decision above. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
 current speed.

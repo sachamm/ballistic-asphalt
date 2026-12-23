@@ -202,7 +202,15 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   if(recorded&&!saved) {
     // Compared with a copy taken before the write, so a wrapper editing the submitted record in place can't change what is expected.
     const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));
-    await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameFacts(record?.landing??null,expected),"The landing rolls were not saved; no landing effect was applied. Try again.");
+    try{await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameFacts(record?.landing??null,expected),"The landing rolls were not saved; no landing effect was applied. Try again.");}
+    catch(error) {
+      // Landing rolls saved other than rolled are removed again (the flight is put back without them, whole), so a retry never replays
+      // dice this request did not roll; if they cannot be removed, the GM reviews them before the landing is resolved.
+      if(actor.system.turnState?.airborne?.landing===undefined)throw error;
+      try{await actor.update({"system.turnState.airborne":new foundry.data.operators.ForcedReplacement(JSON.parse(JSON.stringify(flight)))});}catch{}
+      if(actor.system.turnState?.airborne?.landing===undefined&&sameFacts(flightNow(),flight))throw new Error("The landing rolls were saved other than rolled and have been removed again; no landing effect was applied. Try again.");
+      throw new Error("Landing rolls other than those rolled are saved and could not be removed; no landing effect was applied. The GM reviews this vehicle's saved landing rolls before the landing is resolved, since a retry replays them.");
+    }
   }
   // Read again after any wait: the landing applies only to the vehicle it was worked out for.
   if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
