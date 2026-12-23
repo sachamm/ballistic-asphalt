@@ -90,6 +90,11 @@ test("a part bought on an unlinked Token's vehicle installs elsewhere against th
   // The paying vehicle is a synthetic actor: reachable by UUID, not in the world's actors.
   game.actors.splice(game.actors.indexOf(f.a),1);assert.ok(!game.actors.some(actor=>actor.uuid===f.a.uuid));
   f.p.system.mechanic=3;
+  // The reachable payer's own ledger decides, not the copy sent with the part: a mismatched entry there is refused.
+  const ledger=f.a.system.service.ledger,recorded=ledger[bought.txId];
+  ledger[bought.txId]={...recorded,delta:-1};
+  await assert.rejects(f.install(f.b,moved.inventoryId),/no matching purchase payment/);
+  ledger[bought.txId]=recorded;
   assert.match(await f.install(f.b,moved.inventoryId),/installPart succeeded/);
   assert.equal(weapons(f.b).length,1);
 });
@@ -190,7 +195,7 @@ test("a transfer whose destination was deleted after passing the part on is refu
   // Only the GM clears the marker, on purpose.
   await assert.rejects(execute({action:"clearStuckTransfer",actorUuid:f.a.uuid,payload:{target:`stock:${id}`}},owner),/Only the GM clears a stuck transfer/);
   assert.match(await command("clearStuckTransfer",f.a,{target:`stock:${id}`}),/stuck transfer cleared/);
-  assert.equal(f.a.system.service.salvaged[0].transfer,undefined);assert.equal(f.a.system.service.log.at(-1).operation,"clearTransfer");
+  assert.equal(f.a.system.service.salvaged[0].transfer,undefined);assert.equal(f.a.system.service.log.at(-1).operation,"clearTransfer");assert.equal(f.a.system.service.log.at(-1).success,true);
 });
 
 test("a stuck transfer the destination already received can't be cleared, only finished",async()=>{
@@ -212,4 +217,24 @@ test("a saved installation whose item was created and then salvaged is not creat
   const notices=gmNotices();
   await assert.rejects(f.install(f.a,id),error=>/already created and later salvaged/.test(error.message)&&/the GM has the reason/.test(error.publicMessage));
   assert.match(notices.join(" "),/later salvaged/);assert.equal(weapons(f.a).length,0);
+});
+
+test("a purchased part returned to the vehicle that paid for it keeps its payment copy, which stands in for a pruned ledger entry",async()=>{
+  const f=await setup({mechanic:0});
+  await command("purchaseWeapon",f.a,{preset:"gun",mount:"front",person:f.p.id,tools:"basic"});
+  const [bought]=f.a.system.service.salvaged;
+  await command("service",f.a,{operation:"transferStock",target:`stock:${bought.inventoryId}`,destinationUuid:f.b.uuid});
+  // The paying vehicle's ledger entry is pruned while the part is away.
+  delete f.a.system.service.ledger[bought.txId];
+  await command("service",f.b,{operation:"transferStock",target:`stock:${f.b.system.service.salvaged[0].inventoryId}`,destinationUuid:f.a.uuid});
+  const [back]=f.a.system.service.salvaged;assert.equal(back.txId,bought.txId);assert.equal(back.payment.delta,-1600);assert.equal(back.paidOn,undefined);
+  f.p.system.mechanic=3;
+  assert.match(await f.install(f.a,back.inventoryId),/installPart succeeded/);
+  assert.equal(weapons(f.a).length,1);assert.equal(weapons(f.a)[0].system.payment,undefined);
+});
+
+test("transfer log entries record a completed step with no service time",async()=>{
+  const f=await setup(),id=await salvaged(f);
+  await command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid});
+  for(const record of [f.a.system.service.log.at(-1),f.b.system.service.log.at(-1)]){assert.equal(record.success,true);assert.equal(record.minutes,0);}
 });

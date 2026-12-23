@@ -24,18 +24,18 @@ import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 // A purchased part's receipt: its payment's ledger entry, on this vehicle (txId) or on the vehicle that paid for it
 // before a transfer (paidOn, found by UUID so an unlinked Token's vehicle counts). Parts bought before receipts carry none.
 // When the paying vehicle or its entry is gone (deleted, token removed, ledger pruned), the payment as it was when the
-// part was sent (paidOn.payment) stands for it.
+// part was sent stands for it: paidOn.payment, or payment on a part back on the vehicle that paid for it.
 async function assertPaid(actor,stock) {
   if(stock.txId==null&&stock.paidOn==null)return;
   const payer=stock.txId!=null?actor:typeof stock.paidOn?.vehicleUuid==="string"?await fromUuid(stock.paidOn.vehicleUuid):null;
-  const paid=(payer?.type==="vehicle"?payer.system.service?.ledger?.[stock.txId??stock.paidOn.txId]:undefined)??(stock.txId==null?stock.paidOn.payment:undefined);
+  const paid=(payer?.type==="vehicle"?payer.system.service?.ledger?.[stock.txId??stock.paidOn.txId]:undefined)??(stock.txId==null?stock.paidOn.payment:stock.payment);
   if(paid?.kind!=="purchase"||paid.delta!==-stock.purchaseCost)throw new Error(`${stock.name} has no matching purchase payment in its paying vehicle's funds ledger; resolve it before installing it.`);
 }
 
 // The item an inventory entry becomes, without its inventory bookkeeping.
 function installedItem(stock) {
   const data=foundry.utils.deepClone(stock);
-  for(const key of ["_id","id","inventoryId","originActorUuid","purchaseCost","txId","paidOn","installing","transfer"])delete data[key];
+  for(const key of ["_id","id","inventoryId","originActorUuid","purchaseCost","txId","paidOn","payment","installing","transfer"])delete data[key];
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
@@ -161,8 +161,9 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
 function sentPart(entry,source,destination) {
   const part=foundry.utils.deepClone(entry);delete part.transfer;
   part.originActorUuid??=source.uuid;
-  if(part.txId!=null){const paid=source.system.service?.ledger?.[part.txId];part.paidOn={vehicleUuid:source.uuid,txId:part.txId,payment:paid?{kind:paid.kind,delta:paid.delta,label:paid.label,at:paid.at}:null};delete part.txId;}
-  if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;delete part.paidOn;}
+  if(part.txId!=null){const paid=source.system.service?.ledger?.[part.txId];part.paidOn={vehicleUuid:source.uuid,txId:part.txId,payment:paid?{kind:paid.kind,delta:paid.delta,label:paid.label,at:paid.at}:part.payment??null};delete part.txId;delete part.payment;}
+  // Back on the paying vehicle, the receipt is local again and keeps the payment copy.
+  if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;if(part.paidOn.payment)part.payment=part.paidOn.payment;delete part.paidOn;}
   return part;
 }
 const serviceCopy=actor=>{const service=withoutFunds(foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]}));service.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});return service;};
@@ -199,14 +200,14 @@ export async function transferInventory(actor,payload,user) {
     let key=part.inventoryId;
     for(let suffix=0;target.salvaged.some(other=>other.inventoryId===key);suffix++)key=`${foundry.utils.randomID()}-${target.log.length}-${suffix}`;
     part.inventoryId=key;
-    delivered={operation:"transferIn",transferId,inventoryId:key,target:part.name,sourceUuid:actor.uuid};
+    delivered={operation:"transferIn",success:true,minutes:0,transferId,inventoryId:key,target:part.name,sourceUuid:actor.uuid};
     target.salvaged.push(part);target.log.push(delivered);
     const again=`it stays marked for this transfer here: transfer it again to finish`;
     const saved=await privately(`${entry.name} was not delivered to ${destination.name}; ${again}`,()=>destination.update({"system.service":target}));
     if(!saved)throw new Error(`Delivering ${entry.name} to ${destination.name} was cancelled; ${again}.`);
   }
   source.salvaged.splice(index,1);
-  source.log.push({operation:"transferOut",transferId,target:entry.name,destinationUuid:destination.uuid,part:{...sentPart(entry,actor,destination),inventoryId:delivered.inventoryId}});
+  source.log.push({operation:"transferOut",success:true,minutes:0,transferId,target:entry.name,destinationUuid:destination.uuid,part:{...sentPart(entry,actor,destination),inventoryId:delivered.inventoryId}});
   const released=await privately(`${entry.name} was delivered to ${destination.name}, but its entry here was not released; transfer it again to finish`,()=>actor.update({"system.service":source}));
   if(!released)throw new Error(`${entry.name} was delivered to ${destination.name}, but releasing its entry here was cancelled. Transfer it again to finish.`);
   return `${entry.name}: transferred from ${actor.name} to ${destination.name}.`;
@@ -221,7 +222,7 @@ export async function clearStuckTransfer(actor,payload,user) {
   if(!entry?.transfer)throw new Error("This inventory entry has no transfer to clear.");
   const {transfer,...kept}=entry,destination=await fromUuid(transfer.destinationUuid);
   if((destination?.system?.service?.log??[]).some(record=>record?.operation==="transferIn"&&record.transferId===transfer.id))throw new Error(`${entry.name} was already delivered to ${destination.name}; transfer it again to finish instead.`);
-  source.salvaged[index]=kept;source.log.push({operation:"clearTransfer",transferId:transfer.id,target:entry.name,destinationUuid:transfer.destinationUuid});
+  source.salvaged[index]=kept;source.log.push({operation:"clearTransfer",success:true,minutes:0,transferId:transfer.id,target:entry.name,destinationUuid:transfer.destinationUuid});
   const saved=await privately(`The stuck transfer of ${entry.name} was not cleared`,()=>actor.update({"system.service":source}));
   if(!saved)throw new Error(`Clearing the stuck transfer of ${entry.name} was cancelled.`);
   return `${entry.name}: stuck transfer cleared; the part stays in ${actor.name}'s parts inventory.`;
