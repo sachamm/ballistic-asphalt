@@ -35,7 +35,9 @@ function visionRefusal(person,item,mode,state,actors) {
 // past the encounter checks.
 function moveRefusal(person,items,item,destination,state,actors) {
   let parts;
-  try{parts=storageMove(items,item.id,destination||undefined);}catch(error){return error.message;}
+  // storageMove's refusals are plain Errors; anything else is a malformed
+  // record, which the service reports when the command is sent.
+  try{parts=storageMove(items,item.id,destination||undefined);}catch(error){if(error?.constructor!==Error)throw error;return error.message;}
   const backpacks=[parts.old,parts.pack].filter(pack=>pack&&backpackItem(pack)),timed=backpacks.length>0;
   const refusal=gearContextRefusal(person,state,actors,{checkAction:timed,allowSeated:!timed});
   if(refusal||timed)return refusal;

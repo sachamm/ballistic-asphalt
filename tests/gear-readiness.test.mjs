@@ -95,14 +95,23 @@ test("a laid-down backpack: checks after reaching it are not predicted",async()=
   const view=row(p,pack);
   assert.equal(view.gearHelpFor.worn,undefined,"one worn backpack is checked after reaching the backpack, so it is not explained");
   await sameRefusal(view,"laidDown",packMode(p,pack,"laidDown"),"already laid down");
-  // A backpack carried by hand: one worn backpack is predicted.
-  const carried=row(p,other);
-  await sameRefusal(carried,"worn",packMode(p,other,"worn"),"already worn");
+  await sameRefusal(row(p,other),"worn",packMode(p,other,"worn"),"already worn");
+});
+
+test("a second backpack carried by hand: one worn backpack is explained",async()=>{
+  const {p,items:[,second]}=await walker(["backpack","backpack"]);await command("start");
+  assert.equal(second.system.wearMode,"carried");
+  await sameRefusal(row(p,second),"worn",packMode(p,second,"worn"),"one worn backpack");
+  assert.equal(explained(row(p,second),"worn"),"This profile permits one worn backpack.");
 });
 
 test("Move equipment is explained only when every destination is refused, by destination when they differ",async()=>{
   let {p,items:[vest,pistol]}=await walker(["vest","heavyPistol"]);await command("start");
   assert.equal(row(p,pistol).gearHelpFor.move,undefined,"storing it in the worn vest is legal");
+  // A vest-only move uses no firing action, so a spent one refuses nothing.
+  p.system.lastFired=`${saved.id}:${saved.turn}`;
+  assert.equal(row(p,pistol).gearHelpFor.move,undefined,"a spent firing action does not stop a vest move");
+  await move(p,pistol,vest.id)();await move(p,pistol,"")();
   p.system.pedestrian.pace="sprint";
   const view=row(p,pistol);
   // Carried and ready (its current position) and the vest are both refused.
@@ -123,13 +132,18 @@ test("Move equipment is explained only when every destination is refused, by des
 test("seated, vest and face-equipment changes need a recorded vehicle; the backpack needs an on-foot participant",async()=>{
   const p=driver("Seated wearer"),a=vehicle("Car",p);p.system.onFoot=false;p.system.seatedVehicle=a.uuid;game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"backpack"});const pack=p.items.at(-1);await command("changeBackpack",p,{itemId:pack.id,mode:"worn"});
-  await command("setupPersonal",p,{preset:"vest"});const vest=p.items.at(-1);
+  await command("setupPersonal",p,{preset:"vest"});const vest=p.items.at(-1);await command("changeVest",p,{itemId:vest.id,mode:"worn"});
+  await command("setupPersonal",p,{preset:"gasMask"});const mask=p.items.at(-1);
   await command("start");
-  assert.equal(row(p,vest).gearHelpFor.worn,undefined,"a seated character may wear the vest");
+  // Seated, the vest gets as far as the carried-load check.
+  assert.equal(explained(row(p,vest),"carried"),"Make room in the carried load before moving this equipment.","a seated character passes the vest's encounter checks");
+  await sameRefusal(row(p,vest),"carried",vestMode(p,vest,"carried"),"seated load");
+  assert.equal(row(p,mask).gearHelpFor.worn,undefined,"and the face equipment");
   await sameRefusal(row(p,pack),"laidDown",packMode(p,pack,"laidDown"),"seated backpack");
   a.system.crew=a.system.crew.filter(member=>member.actorId!==p.id);p.system.seatedVehicle="";
-  await sameRefusal(row(p,vest),"worn",vestMode(p,vest,"worn"),"no recorded vehicle");
-  assert.match(explained(row(p,vest),"worn"),/Record an available occupied vehicle before using a vest/);
+  await sameRefusal(row(p,vest),"carried",vestMode(p,vest,"carried"),"no recorded vehicle");
+  await sameRefusal(row(p,mask),"worn",visionMode(p,mask,"worn"),"no recorded vehicle: face equipment");
+  assert.match(explained(row(p,vest),"carried"),/Record an available occupied vehicle before using a vest/);
 });
 
 test("the template links each gear control to its explanation and escapes it",()=>{

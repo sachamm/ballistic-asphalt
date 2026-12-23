@@ -15,7 +15,9 @@ export async function personalVisionAction(actor,action,payload,state,user,deps)
     return await markPersonalPaint(actor)||`${actor.name}: no unpainted worn face equipment.`;
   }
   const item=actor.items.get(payload.itemId);
-  if((!item?.system.personalVision&&!(action==="cleanPersonalVision"&&item?.system.kind==="personalArmor"&&item.system.armorProtection==="improved"))||!item.system.personal)throw new Error("Choose personal mask or night-vision equipment.");
+  // Cleaning also covers improved armor's built-in mask.
+  const itemRefusal=action==="cleanPersonalVision"&&item?.system.kind==="personalArmor"&&item.system.armorProtection==="improved"&&item.system.personal?null:visionItemRefusal(item);
+  if(itemRefusal)throw new Error(itemRefusal);
   if(action==="cleanPersonalVision") {
     if(!user.isGM||state.active||!String(payload.note??"").trim())throw new Error("The GM records cleaning between encounters with a reason.");
     await item.update({"system.painted":false});await actor.update({"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"faceEquipmentCleaned",name:item.name,note:payload.note}]});return `${actor.name}: ${item.name} cleaning recorded: ${payload.note}.`;
