@@ -1046,11 +1046,9 @@ Collision tools already explain refusals in advance:
 - **Resolve collision with target** has a live plan-or-refusal preview from
   the command's own planner, described by `aria-describedby`.
 - **Fixed obstacle collision** and **Ditch fall** disable their buttons with
-  a status sentence when there is nothing to choose.
-
-Refusals that depend on the chosen obstacle or ditch (contact, ditch speed, a
-ramplate at the contact face, earlier contact) are still reported only when
-the command is sent.
+  a status sentence when there is nothing to choose. Once one is chosen, a
+  live preview gives the command's refusal for that choice (see
+  [Fixed-obstacle and ditch previews](#fixed-obstacle-and-ditch-previews)).
 
 `tests/grenade-readiness.test.mjs` sends the real grenade commands through the
 gameplay fixture for each explained state and asserts that the refusal equals
@@ -1389,6 +1387,36 @@ and asserts that the refusal equals the explanation. It covers the ready
 state, the setup silence, the laid-down backpack boundary, the per-destination
 Move equipment listing, seated characters, and the template wiring. No live
 Foundry render, screen-reader announcement or human/AT check was done.
+
+## Fixed-obstacle and ditch previews
+
+A #36 slice previews the GM's **Resolve collision with fixed obstacle** and
+**Resolve a fall into the ditch** controls once a Region is chosen. A
+paragraph below each status (`aria-live="polite"`) gives either the planned
+collision, with its facing, speed and impact dice formula, or the command's
+own refusal for the chosen selection. Each button's `aria-describedby` now
+names the status, the preview and the notes. Nothing is previewed until a
+Region is chosen: the status already says what to choose. The preview follows
+the Region, type, facing and obstacle DM choices, the source counter and the
+scene's token and Region hooks, without a full render.
+
+`fixedObstaclePreview` in `module/services/gameplay.mjs` runs
+`planFixedObstacleCollision`, the planning the command itself now uses,
+before any dice: the tagged Region, the chosen Region, actual contact,
+continued or interrupted earlier contact, the contact capacity, the ditch
+speed and width (Classic p. 24), the type, facing and DM selection, and the
+ramplate at the contact face. It then computes the initial collision only for
+its dice formula. Nothing is rolled or written. The command repeats every check,
+and the dispatcher's own checks (GM only, phase key, a phase end in progress)
+are not previewed.
+
+`tests/obstacle-preview.test.mjs` sends the real `obstacleCollision` and
+`ditchFall` commands through the gameplay fixture for each previewed refusal
+and asserts that the refusal equals the preview and that the refused command
+wrote nothing. It also covers the ready previews (with no dice rolled), the
+missing or foreign counter, the sheet's preview refresh and shared selection,
+and the template wiring. No live Foundry render, screen-reader announcement
+or human/AT check was done.
 
 ## Remaining acceptance boundaries
 

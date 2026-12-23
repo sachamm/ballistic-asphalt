@@ -3037,25 +3037,20 @@ function fixedObstacleRegion(token,regionId,kind="fixedObstacle") {
 // the same path as a Head-On with a fixed object that does not break: the
 // vehicle takes the full ram damage for its speed and stops; the ditch Region
 // is not written.
-async function collideFixedObstacle(actor,payload,state,user,mode="obstacle") {
-  const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
-  try{return await resolveFixedObstacle(actor,payload,state,user,watch,mode);}
-  finally{editWatches.delete(watch);}
-}
-async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
-  requireGM(user);
-  const ditch=mode==="ditch";
-  // The encounter this command was validated against; the live setting must
-  // still match it when the collision starts writing.
-  const loaded=JSON.parse(JSON.stringify(state));
-  const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
+// The fixed-obstacle or ditch collision's refusals that come before any
+// fingerprint, roll or write, in the command's order, from the source
+// counter's saved state: the Region chosen, actual contact, earlier contact
+// with it, the ditch-fall speed and width, the collision selection and a
+// ramplate at the contact face. The command and the sheet's live preview
+// (fixedObstaclePreview) both run it, so the two cannot drift apart.
+function planFixedObstacleCollision(actor,source,payload,state,ditch) {
+  const scene=source.parent;
   const choices=(ditch?ditchFallChoices:fixedObstacleChoices)(terrainRegionSources(scene,source));
   if(!choices.tagged)throw new Error(ditch?NO_DITCH:NO_FIXED_OBSTACLE);
   const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId,ditch?"ditch":"fixedObstacle"):null;
   // Same availability text as the sheet when only unusable obstacles exist.
   if(!obstacle)throw new Error(choices.available?(ditch?CHOOSE_DITCH:CHOOSE_OBSTACLE):choices.status);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
-  watch.region=document?.uuid;
   const shape=tokenPose(source);
   if(!counterTouchesPolygon(shape,obstacle.points,{tolerance:savedPositionTolerance(shape.scale)}))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
   // Classic p. 20: sliding along an object is not a new collision.
@@ -3070,6 +3065,39 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   if(ditch)assertDitchFall({speed:Math.abs(actor.system.speed),widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)});
   const selected=ditch?{type:"head-on",side:actor.system.speed<0?"rear":"front",derived:["side"],obstacleDm:null,obstacleDmLabel:null}:selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
+  return {scene,choices,obstacle,document,reference,shape,prior,selected};
+}
+// The fixed-obstacle (mode "obstacle") or ditch-fall ("ditch") command's
+// refusal for the counter, chosen Region and selection, or its plan before any
+// dice: planFixedObstacleCollision and the impact the command would roll for.
+// Contact is read from the counter's saved position, as the command reads it.
+export function fixedObstaclePreview(actor,{tokenUuid,mode="obstacle",...selection}={}) {
+  try {
+    const state=encounter(),ditch=mode==="ditch";
+    requireEncounter(actor,state);
+    const source=tokenUuid?foundry.utils.fromUuidSync(tokenUuid):null;
+    if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)return {ready:false,text:`Choose your counter on this scene to preview a ${ditch?"ditch fall":"collision"}.`};
+    const {obstacle,selected}=planFixedObstacleCollision(actor,source,selection,state,ditch);
+    const speed=Math.abs(actor.system.speed),design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight);
+    const initial=ditch?ditchFallCollision({speed,weight:mass.mass,widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)}):fixedObstacleCollision({type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm});
+    const dice=`impact damage ${ramFormula(initial.dice)}, rolled when resolved`;
+    return {ready:true,text:ditch?`Ready: falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on with the ${selected.side} facing at ${speed} mph; ${dice}.`:`Ready: ${selected.type} collision with ${obstacle.name} on the ${selected.side} facing at ${speed} mph; ${dice}.`};
+  } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
+}
+async function collideFixedObstacle(actor,payload,state,user,mode="obstacle") {
+  const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
+  try{return await resolveFixedObstacle(actor,payload,state,user,watch,mode);}
+  finally{editWatches.delete(watch);}
+}
+async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
+  requireGM(user);
+  const ditch=mode==="ditch";
+  // The encounter this command was validated against; the live setting must
+  // still match it when the collision starts writing.
+  const loaded=JSON.parse(JSON.stringify(state));
+  const source=await tokenFor(actor,payload.tokenUuid,user);
+  const {scene,obstacle,document,reference,shape,prior,selected}=planFixedObstacleCollision(actor,source,payload,state,ditch);
+  watch.region=document?.uuid;
   // One guard for every write. The fingerprint covers every input the outcome
   // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
   // level), the Region (identity, terrain, shape, elevation), the scene (grid
