@@ -1152,13 +1152,21 @@ function recordSheet(Base) {
       const document=this.document;
       const view=document?.documentName==="Actor"?utilityCommandHelp({sheetId:this.id,document,state,actors:game.actors?.contents??[...(game.actors??[])],user:game.user,inspector}):utilityCommandHelp({});
       if(document?.type==="driver") {
-        this._utilityHelpSignature=JSON.stringify(view.ignition);
+        this._utilityHelpSignature=this._occupiedVehicleHelpSignature(view,state);
         this._utilityVehicleId=state?.active?occupiedVehicleId({person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):"";
         // Every vehicle that seated this character at the last check: removing
         // the character from one of several can make another the occupied one.
         this._utilityCandidateIds=new Set((game.actors?.contents??[...(game.actors??[])]).filter(actor=>this._namesCharacter(actor)).map(actor=>actor.id));
       }
       return view;
+    }
+    // The occupied vehicle's updates can change the ignition explanations and
+    // the grenade ones (a crash stopping aimed fire, a maneuver), so both are
+    // compared before re-rendering.
+    _occupiedVehicleHelpSignature(view,state=encounter()) {
+      let grenades=[];
+      try{grenades=personalEquipmentRows(this.document,{id:this.id,state,actors:game.actors}).filter(row=>row.grenade||row.launcher).map(row=>[row.id,row.throwUnavailable,row.timerUnavailable,row.launcherFireUnavailable]);}catch{grenades=[];}
+      return JSON.stringify({ignition:view.ignition,grenades});
     }
     _namesCharacter(actor) {
       if(actor?.type!=="vehicle")return false;
@@ -1175,7 +1183,7 @@ function recordSheet(Base) {
         queueMicrotask(()=>{
           this._utilityHelpQueued=false;if(this._closing||!this.rendered)return;
           const before=this._utilityHelpSignature;
-          if(JSON.stringify(this._utilityHelpView().ignition)!==before)this.render();
+          this._utilityHelpView();if(this._utilityHelpSignature!==before)this.render();
         });
       };
       const itemRefresh=item=>refresh(item?.parent);
