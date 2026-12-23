@@ -1038,11 +1038,30 @@ test("a purchased part sent away and back takes its receipt back and installs on
   try{await command("purchaseWeapon",a,order(p)).catch(error=>error.message);}finally{globalThis.Roll=BaseRoll;}
   const [{inventoryId:id,txId}]=a.system.service.salvaged,balance=fundsBalance(a.system.service);
   await command("service",a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:b.uuid});
-  assert.equal(b.system.service.salvaged[0].txId,undefined);assert.deepEqual(b.system.service.salvaged[0].paidOn,{vehicleUuid:a.uuid,txId});
+  assert.equal(b.system.service.salvaged[0].txId,undefined);assert.deepEqual(b.system.service.salvaged[0].paidOn,{vehicleUuid:a.uuid,txId,inventoryId:id});
   await command("service",b,{operation:"transferStock",target:`stock:${id}`,destinationUuid:a.uuid});
   assert.equal(a.system.service.salvaged[0].txId,txId);assert.equal(a.system.service.salvaged[0].paidOn,undefined);
   await install(a,p,`stock:${id}`);
   assert.equal(weapons(a),1);assert.equal(fundsBalance(a.system.service),balance,"no second charge");
+});
+
+test("a purchased part renamed on another vehicle takes back the id its purchase record names, and no other part takes that id",async()=>{
+  const {p,a}=await builtCar({funds:5000}),b=vehicle("Second car",p),BaseRoll=globalThis.Roll;game.actors.push(b);await command("build",b);
+  globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+  try{await command("purchaseWeapon",a,order(p)).catch(error=>error.message);}finally{globalThis.Roll=BaseRoll;}
+  const [{inventoryId:id,txId}]=a.system.service.salvaged;
+  b.system.service={minutes:0,log:[],salvaged:[gunPart(id)],replacements:[]};
+  await command("service",a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:b.uuid});
+  const moved=b.system.service.salvaged.find(entry=>entry.paidOn);
+  assert.notEqual(moved.inventoryId,id);assert.deepEqual(moved.paidOn,{vehicleUuid:a.uuid,txId,inventoryId:id});
+  // B's own part with that id, sent to the vehicle whose purchase record names it, is renamed there.
+  await command("service",b,{operation:"transferStock",target:`stock:${id}`,destinationUuid:a.uuid});
+  assert.equal(a.system.service.salvaged.length,1);assert.notEqual(a.system.service.salvaged[0].inventoryId,id);
+  await command("service",b,{operation:"transferStock",target:`stock:${moved.inventoryId}`,destinationUuid:a.uuid});
+  const back=a.system.service.salvaged.find(entry=>entry.txId!=null);
+  assert.equal(back.inventoryId,id);assert.equal(back.txId,txId);assert.equal(back.paidOn,undefined);
+  await install(a,p,`stock:${id}`);
+  assert.equal(weapons(a),1);
 });
 
 test("a command resolved during its own roll writes nothing more: no step record, item, installing mark or commit",async()=>{
@@ -1306,6 +1325,25 @@ test("a copy altered as it is delivered is found by its transfer marker and refu
   await assert.rejects(c.transfer(),/differs from the copy sent.*GM checks both vehicles/);
   assert.equal(c.b.system.service.salvaged.length,1);assert.ok(c.a.system.service.salvaged[0].outgoing);
   await assert.rejects(install(c.b,c.p,"stock:spare"),/transfer from Car is not finished/);
+});
+
+test("an onward transfer decides on the entry as it is after waiting for its arrival check",async()=>{
+  const c=await twoCars(),third=vehicle("Third car",c.p);game.actors.push(third);await command("build",third);
+  interceptUpdates(c.b,"apply","apply","apply","cancel");
+  await c.transfer();
+  const step={token:"saved-meanwhile",dice:[3,3],seal:"x"};
+  const find=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===c.a.uuid)c.b.system.service.salvaged=c.b.system.service.salvaged.map(entry=>({...entry,installation:step}));return find(uuid);};
+  try{await assert.rejects(command("service",c.b,{operation:"transferStock",target:"stock:spare",destinationUuid:third.uuid}),/installation is saved on this vehicle/);}finally{globalThis.fromUuid=find;}
+  assert.equal(c.b.system.service.salvaged[0].outgoing,undefined);assert.equal(third.system.service?.salvaged?.length??0,0);
+});
+
+test("installing a part whose arrival clearing was unsaved clears its finished pending record in the same commit",async()=>{
+  const c=await twoCars();
+  interceptUpdates(c.b,"apply","apply","apply","cancel");
+  await c.transfer();
+  assert.equal(c.b.system.service.pendingArrivals.length,1);
+  await install(c.b,c.p,"stock:spare");
+  assert.equal(weapons(c.b),1);assert.deepEqual(c.b.system.service.pendingArrivals,[]);
 });
 
 test("a pending arrival reserves its planned id: another transfer takes a fresh id and both finish",async()=>{
