@@ -90,9 +90,9 @@ import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
-import {moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
+import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
-import {pedestrianPosture,planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
@@ -948,12 +948,14 @@ function flightCounter(actor) {
   if(!token)throw new Error(`${actor.name}'s flight belongs to a counter that is no longer on the scene; the GM reviews the flight.`);
   return token;
 }
-// The counter taking off: the one named, else the vehicle's only active counter.
-function takeoffCounter(actor,payload) {
+// The counter taking off: the one named, else the vehicle's only active
+// counter. Without an entered angle, the ramp marker under it is read.
+function takeoffRequest(actor,payload) {
   const tokens=actor.getActiveTokens(false,true);
-  if(payload.tokenUuid){const token=tokens.find(entry=>entry.uuid===payload.tokenUuid);if(!token)throw new Error("Choose one of this vehicle's counters for the takeoff.");return token.uuid;}
-  if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
-  return tokens[0]?.uuid??null;
+  let token=tokens[0]??null;
+  if(payload.tokenUuid){token=tokens.find(entry=>entry.uuid===payload.tokenUuid);if(!token)throw new Error("Choose one of this vehicle's counters for the takeoff.");}
+  else if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
+  return {counter:token?.uuid??null,ramp:token&&!angleEntered(payload)?rampUnder(token,{tokenPose}):null};
 }
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
@@ -1991,7 +1993,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")hazardRequest(payload);
   if(["skipMovement","jumpTakeoff","jumpLanding"].includes(action))requireGM(user);
-  if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state);
+  if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
   if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
@@ -2041,7 +2043,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
-  if(action==="jumpTakeoff")return recordJumpTakeoff(actor,payload,local,state,takeoffCounter(actor,payload));
+  if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return recordJumpTakeoff(actor,payload,local,state,counter,ramp);}
   if(action==="jumpLanding") {
     // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;

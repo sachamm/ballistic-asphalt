@@ -21,12 +21,23 @@ export function jumpLandingInputs(payload={}) {
   return {angle,slope};
 }
 
+// The takeoff angle: the one the GM entered, else the ramp marker under the
+// counter (rampAtPoint). Ramps of different angles there, or none, need an
+// entered angle.
+export const angleEntered=payload=>payload.angle!==undefined&&payload.angle!==null&&payload.angle!=="";
+export function takeoffAngle(payload,ramp) {
+  if(angleEntered(payload))return {angle:finite(payload.angle,"Takeoff ramp angle",{min:0,max:90}),ramp:null};
+  if(ramp?.conflict)throw new Error(`The counter is on ramp markers of different angles (${ramp.regions.map(region=>`${region.name}: ${region.angle} degrees`).join(", ")}); enter the takeoff angle.`);
+  if(ramp?.angle==null)throw new Error("Enter the takeoff ramp angle, or place the counter's centre on a ramp marker (a terrain Region of kind Ramp).");
+  return {angle:ramp.angle,ramp:ramp.regions.map(region=>region.name).join(", ")};
+}
+
 // Read-only takeoff admission. Movement still left in the takeoff phase
 // begins the flight.
-export function planJumpTakeoff(actor,payload,local,state) {
+export function planJumpTakeoff(actor,payload,local,state,ramp=null) {
   if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in flight; it cannot start another jump.");
   if(local.special||local.crash)throw new Error("Resolve the pending special maneuver or crash before recording a takeoff.");
-  const angle=finite(payload.angle,"Takeoff ramp angle",{min:0,max:90});
+  const {angle}=takeoffAngle(payload,ramp);
   return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0});
 }
 
@@ -71,8 +82,10 @@ export async function writeFlight(actor,update,saved,message) {
 
 // One write: the flight record, confirmed. Nothing else changes at takeoff.
 // counter: the uuid of the counter taking off; its moves alone fly this flight.
-export async function recordJumpTakeoff(actor,payload,local,state,counter=null) {
-  const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID(),...(counter?{counter}:{})},expected=JSON.parse(JSON.stringify(record));
+// ramp: the ramp marker under the counter (rampAtPoint), read when no angle is entered.
+export async function recordJumpTakeoff(actor,payload,local,state,counter=null,ramp=null) {
+  const marker=takeoffAngle(payload,ramp).ramp;
+  const record={...planJumpTakeoff(actor,payload,local,state,ramp),id:foundry.utils.randomID(),...(counter?{counter}:{})},expected=JSON.parse(JSON.stringify(record));
   try{await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameFacts(saved??null,expected),"The takeoff was not saved; the vehicle is not in flight. Try again.");}
   catch(error) {
     // A record saved other than requested is removed, or reported.
@@ -82,7 +95,7 @@ export async function recordJumpTakeoff(actor,payload,local,state,counter=null) 
     throw new Error("A takeoff record other than the one requested is saved and could not be removed; the GM reviews this vehicle's flight before anything moves.");
   }
   const landing=expected.expectedLanding;
-  return `${actor.name}: takes off from a ${record.angle} degree ramp at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
+  return `${actor.name}: takes off from a ${record.angle} degree ramp${marker?` (ramp marker ${marker})`:""} at ${record.speed} mph for ${record.feet} ft (${record.inches}") of flight, ending in turn ${landing.turn}, phase ${landing.phase}. Until the GM resolves the landing it moves only straight, cannot change speed or jump again, and its weapon fire takes -2.`;
 }
 
 // A flight move writes the new progress, confirms it, then moves the counter.

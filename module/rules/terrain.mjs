@@ -13,7 +13,8 @@ export const TERRAIN_REGION_KINDS = [
   "debris",
   "obstacle",
   "rubble",
-  "fixedObstacle"
+  "fixedObstacle",
+  "ramp"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];

@@ -890,10 +890,27 @@ Implementation policies (not settled source contracts):
   as it does for other hazards.
 
 Not yet wired: fall timing, fall impact damage, edge-drop outcomes and scene
-ramp/cliff markers. P. 16 does not name the armor location for a plain fall
+cliff markers (ramp markers: see below). P. 16 does not name the armor location for a plain fall
 ("collision damage assessed to the vehicle"), and it does not say whether the
 collision damage modifier applies. Fall impact therefore needs a source
 decision before it is automated.
+
+### Ramp markers, December 22, 2026
+
+A GM can tag a scene Region as `ramp` with its incline `angle` (0–90
+degrees). `rampAtPoint` in `module/rules/terrain-scene.mjs` reads it, and
+`tests/ramp-markers.test.mjs` covers it. The source is the same Classic 2014,
+pp. 15–16: the ramp angle decides the jump distance. Implementation policies
+(not settled source contracts):
+- A takeoff with no angle entered uses the ramp Region under the counter's
+  centre, on the counter's level and elevation, as surfaces are read. Ramps of
+  different angles there, or none, need an entered angle. An entered angle is
+  used as given, without comparison with a marker.
+- Any angle from 0 to 90 may be saved. The jump rules refuse a takeoff outside
+  15–45 degrees, as for an entered angle.
+- A ramp is passive: driving over it has no terrain effect, and the GM still
+  records the takeoff at the ramp's edge. Upward-slope landings, cliff markers
+  and drop-offs are not inferred from ramp Regions.
 
 ### Recorded jump flight, December 20, 2026
 
