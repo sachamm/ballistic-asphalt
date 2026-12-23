@@ -105,10 +105,11 @@ test("the sheet's angle field: blank defers to the marker, unparseable text is r
   assert.equal(jumpAngleValue({value:"",validity:{badInput:false}}),undefined);
   assert.equal(jumpAngleValue({value:"  ",validity:{}}),undefined);
   assert.equal(jumpAngleValue({value:"35",validity:{badInput:false}}),35);
-  assert.ok(Number.isNaN(jumpAngleValue({value:"",validity:{badInput:true}})));
   marker("Kicker",{kind:"ramp",angle:30});
   const {record}=await car();
-  await assert.rejects(command("jumpTakeoff",record,{angle:jumpAngleValue({value:"",validity:{badInput:true}})}),/Takeoff ramp angle/);
+  // As the command transport carries it.
+  const payload=JSON.parse(JSON.stringify({angle:jumpAngleValue({value:"",validity:{badInput:true}})}));
+  await assert.rejects(command("jumpTakeoff",record,payload),/Takeoff ramp angle/);
   assert.equal(record.system.turnState.airborne??null,null);
 });
 
@@ -122,4 +123,16 @@ test("driving onto a ramp marker from outside has no terrain effect and no autom
   assert.doesNotMatch(report,/Kicker|hazard/);
   assert.equal(record.system.handling,handling);
   assert.equal(record.system.turnState.airborne??null,null);
+});
+
+test("with several counters, the ramp under the chosen counter supplies the angle",async()=>{
+  marker("Kicker",{kind:"ramp",angle:30});
+  const {record}=await car();
+  const other=token(record,2000,2000,0);
+  await assert.rejects(command("jumpTakeoff",record,{}),/several counters; choose the one taking off/);
+  await assert.rejects(command("jumpTakeoff",record,{tokenUuid:other.uuid}),/Enter the takeoff ramp angle/);
+  assert.equal(record.system.turnState.airborne??null,null);
+  const onRamp=record.getActiveTokens(false,true).find(entry=>entry!==other);
+  assert.match(await command("jumpTakeoff",record,{tokenUuid:onRamp.uuid}),/ramp marker Kicker/);
+  assert.equal(record.system.turnState.airborne.counter,onRamp.uuid);
 });
