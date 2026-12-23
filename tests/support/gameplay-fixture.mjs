@@ -60,7 +60,7 @@ export class Document {
   // Foundry's batch: every embedded change is checked before any applies.
   async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)for(const [path,value]of Object.entries(change))mergePath(item,path,value);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
-  async createEmbeddedDocuments(type,items){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
+  async createEmbeddedDocuments(type,items,options={}){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
   async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
   async getTokenDocument(data={}){const actor=this;return {toObject:()=>({...structuredClone(data),actorId:actor.id,fixtureActor:actor})};}
@@ -143,7 +143,7 @@ export function resetGameplay(){
     if(type==="Token"){for(const id of ids){const found=scene.tokens.find(token=>token.id===id);if(found){documents.delete(found.uuid);scene.tokens.splice(scene.tokens.indexOf(found),1);}}return;}
     for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);
   };
-  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
+  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={queries:{},Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
   lookupHooks.clear();
   // A test can run one async step before a document is next looked up (beforeLookup).
   globalThis.fromUuid=async uuid=>{const hook=lookupHooks.get(uuid);if(hook){lookupHooks.delete(uuid);await hook();}return documents.get(uuid);};

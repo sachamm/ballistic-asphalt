@@ -40,8 +40,8 @@ import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,f
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
-import {purchaseAccessory,purchaseWeapon} from "./purchases.mjs";
-import {accessoryPlan,weaponPlan} from "../rules/purchases.mjs";
+import {installArmor,purchaseAccessory,purchaseArmor,purchaseWeapon} from "./purchases.mjs";
+import {accessoryPlan,armorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
@@ -114,7 +114,6 @@ const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>{const seen=new Set((actor.system.crew??[]).map(member=>member.actorId));const scId=actor.system.design?.sidecar&&actor.system.sidecar?.attached!==false?actor.system.sidecar?.passengerId:"";const ids=[...seen,...(scId&&!seen.has(scId)?[scId]:[])];return [actor,...(actor.items?.contents??[]),...ids.flatMap(id=>{const person=game.actors.get(id);return person?[person,...person.items.contents]:[];})];};
-let commands = Promise.resolve();
 let previewGeneration=0;
 let previewFeedback=null;
 export function movementPreviewFeedback(actorUuid,{tokenUuid,origin}={}) {
@@ -125,7 +124,7 @@ function setPreviewFeedback(value) {
   Hooks.callAll?.("ballisticAsphaltMovementPreview",previewFeedback.actorUuid);
 }
 
-export function designFor(actor,items,{sidecarAttached}={}) {
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride}={}) {
   const crew = actor.system.crew;
   const hasSidecar = Boolean(actor.system.design.sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
@@ -134,8 +133,8 @@ export function designFor(actor,items,{sidecarAttached}={}) {
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
-    armor: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].max])),
-    metal: Object.fromEntries(FACINGS.map(face => [face,actor.system.armor[face].metalMax])),
+    armor: Object.fromEntries(FACINGS.map(face => [face,(armorOverride??actor.system.armor)[face].max])),
+    metal: Object.fromEntries(FACINGS.map(face => [face,(armorOverride??actor.system.armor)[face].metalMax])),
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
     sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
@@ -281,6 +280,48 @@ export function obstacleChoices(token,{gm=false}={}) {
   // valid put-down here) are not offered.
   try{return pickUpChoices(token,tokenPose,{gm}).map(region=>({id:region.id,name:region.name}));}catch{return [];}
 }
+// Writes that must not interleave (paid armor, its funds) go to the active GM as a user query
+// (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
+// a time on one queue; a GM requester runs the same handler locally through the same queue.
+export const GM_QUERY=`${ID}.command`;
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor"]);
+export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
+let gmQueue=null;
+export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
+// The query handler: the requester is the authenticated user Foundry names, authorized by the
+// same rules as a chat command. A reason kept from public reports goes to this GM's notice.
+export async function resolveGmQuery(data,{user}={}) {
+  const {action,actorUuid,payload}=data??{};
+  if(!usesGmQuery(action))throw new Error("This action is not resolved by GM query.");
+  const requester=game.users.get(user?.id);
+  if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+  return serialGM(async()=>{
+    try{return await execute({version:COMMAND_VERSION,action,actorUuid,payload:payload??{}},requester);}
+    catch(error){
+      if(typeof error?.publicMessage==="string"&&error.publicMessage!==error.message){gmNotice(error.message);throw new Error(error.publicMessage);}
+      throw error;
+    }
+  });
+}
+export async function requestGmQuery(action,actorUuid,payload={}) {
+  const gm=game.users.activeGM;
+  if(!gm)throw new Error("A connected GM is required to buy or install armor; nothing was changed.");
+  const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
+  return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
+}
+// The requester's own report card, already resolved, so the GM's command hook leaves it alone.
+export async function requestGmQueryReport(action,actorUuid,payload={}) {
+  let result,failure;
+  try{result=await requestGmQuery(action,actorUuid,payload);}catch(error){failure=error;}
+  const text=failure?(failure?.message??String(failure)):String(result);
+  const message=await ChatMessage.create({
+    content:failure?`<div class="ballistic-asphalt"><p class="ba-error">${escape(text)}</p></div>`:`<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(text)}</p></article>`,
+    flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":"complete"}}
+  });
+  if(failure)ui.notifications.error(text);
+  return message;
+}
+
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
   return ChatMessage.create({
@@ -321,6 +362,7 @@ function taggedDocument(document,id,overrides={}) {
 }
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
+  if(CONFIG.queries)CONFIG.queries[GM_QUERY]=resolveGmQuery;
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
   // Open sheets re-render when the encounter or its phase-end record changes
   // (the GM's recovery controls follow the record).
@@ -445,7 +487,7 @@ export function registerGameplay() {
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
-    commands = commands.then(()=>commandGate(message.id,async () => {
+    serialGM(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
       await message.setFlag(ID,"status","running");
       try {
@@ -1436,10 +1478,24 @@ async function buildVehicle(actor,state) {
     "system.sidecarArmor": emptySidecarArmor,
     "system.sidecar": {attached: false}
   };
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});
+  // The original armor profile is saved with the initialization itself; a vehicle built before profiles existed records
+  // its armor as it is, labelled legacy.
+  const originalArmor=actor.system.initialized&&actor.system.originalArmor?.recorded?clone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:!fresh});
+  const wasInitialized=Boolean(actor.system.initialized);
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
-  else {if(!fresh)plantData.system.durability.value=0;await actor.createEmbeddedDocuments("Item",[plantData]);}
+  else {
+    if(!fresh)plantData.system.durability.value=0;
+    // Created under an id chosen here, so only that document is looked for: a cancelled creation (no such document
+    // returned) leaves a first build uninitialized, to be built again.
+    const plantId=foundry.utils.randomID();let created=null,failure=null;
+    try{created=await actor.createEmbeddedDocuments("Item",[{...plantData,_id:plantId}],{keepId:true});}catch(error){failure=error;}
+    if(!created?.some(item=>item?.id===plantId)) {
+      if(!wasInitialized)await actor.update({"system.initialized":false});
+      throw new Error(`The power unit was not created (${failure?failure.message.replace(/\.$/,""):"its creation was cancelled"})${wasInitialized?"":"; the vehicle was left uninitialized"}. Build it again.`);
+    }
+  }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;
 }
@@ -1483,6 +1539,7 @@ async function startEncounter(user) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
+    if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await actor.update({"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})});
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
@@ -1937,6 +1994,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
+  if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);

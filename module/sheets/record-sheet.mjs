@@ -3,7 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
@@ -41,7 +41,7 @@ import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs"
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {accessoryPurchasePart,accessoryPurchaseQuote} from "../services/purchases.mjs";
+import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
@@ -329,6 +329,8 @@ function recordSheet(Base) {
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseArmor: function() {return this._command("purchaseArmor",{facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
@@ -1270,6 +1272,7 @@ function recordSheet(Base) {
       this._bindCollisionPreview(listenerOptions);
       this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
+      this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
       this._bindMovementAvailability();
       this._bindUtilityHelp();
@@ -1341,6 +1344,20 @@ function recordSheet(Base) {
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
+    }
+
+    // Quote paid armor with the same rules the GM purchase uses.
+    _bindArmorPurchase(listenerOptions) {
+      const output=this.element.querySelector('[data-armor-quote]');
+      if(!output)return;
+      const quote=()=>{
+        try {
+          const {quote:price}=armorPurchaseRequest(this.document,{facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true)},undefined,armor=>designFor(this.document,undefined,{armor}));
+          output.textContent=`$${price.total}: armor $${price.base}, retrofit $${price.surcharge} (${price.retrofitPoints} of ${price.points} points beyond the original facing); ${price.weight} lb; ${price.difficulty} installation, ${price.batchSize} points per successful roll. Failed installation keeps the paid armor in stock.`;
+        } catch(error) {output.textContent=error.message;}
+      };
+      for(const key of ["armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
+      quote();
     }
 
     _input(key,numeric=false) {
@@ -1430,7 +1447,7 @@ function recordSheet(Base) {
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
         request.stage="submitting";creating=true;
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
-        const message=await requestAction(action,this.document.uuid,commandPayload);
+        const message=await (usesGmQuery(action)?requestGmQueryReport:requestAction)(action,this.document.uuid,commandPayload);
         request.messageId=message?.id;request.stage="unconfirmed";
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }

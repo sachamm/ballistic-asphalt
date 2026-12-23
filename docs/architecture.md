@@ -93,6 +93,24 @@ API references:
 Minimum Foundry version is 14. Verification metadata is added only after a live
 smoke test on the stated build, not from passing isolated core/rules checks.
 
+## Trust boundary
+
+Foundry hooks, installed modules and world scripts run with full trust: the
+system does not defend against them rewriting its writes. A write a hook
+cancels is detected from Foundry's return value (`undefined`, or no created
+document under the id the system chose with `keepId`), and nothing beyond that
+is read back. Inputs from the request and the stored records are still
+validated before anything is written.
+
+Writes that must not interleave go to the active GM: paid armor through a user
+query (`CONFIG.queries`, `User#query`) and other shared commands through chat
+requests. The GM resolves both on one `foundry.utils.Semaphore` queue, so each
+operation reads its inputs and writes its result without another routed write
+in between. The requester is the authenticated user Foundry reports, checked by
+the same rules as before. With no active GM the request is refused. Operations
+that write several documents keep a minimal marker so an interrupted run can be
+recovered.
+
 ## Keyed funds ledger
 
 Vehicle service funds (`system.service`) and character campaign funds

@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
-import {choice} from "../rules/validation.mjs";
-import {originalConstruction} from "../rules/construction.mjs";
-import {accessoryPlan,installationProcedure,partPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {choice,finite} from "../rules/validation.mjs";
+import {FACINGS,originalConstruction} from "../rules/construction.mjs";
+import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
-import {assertPortableShop} from "./portable-shop.mjs";
+import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
+import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
-import {applyFundsTransaction} from "./funds.mjs";
+import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
+import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
@@ -87,4 +89,131 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
   const quote=accessoryPurchaseQuote(actor,part);
   if(!quote.installSupported)throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
+}
+
+// Paid armor points (Classic pp. 41, 49 and 52): bought per facing and layer, held as paid stock, installed three
+// points per successful Medium roll. The active GM resolves both steps on one queue (serialGM in gameplay.mjs), so
+// each step reads the vehicle and saves its result in one update, with no other routed write in between.
+const ARMOR_LAYER_FIELDS={plastic:["value","max"],metal:["metal","metalMax"]};
+
+export function originalArmorPlan(actor) {
+  return actor.system.originalArmor?.recorded?foundry.utils.deepClone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:true});
+}
+
+// Stock bought before the body or armor material changed cannot be fitted.
+function assertStockFits(design,stock) {
+  choice(stock?.facing,FACINGS,"armor facing");choice(stock.layer,Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
+  const total=finite(stock.totalPoints,"Purchased paid armor points",{min:1,integer:true});
+  finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,max:total,integer:true});
+  if(stock.batchSize!==undefined&&stock.batchSize!==installationProcedure({category:"armor"}).batchSize)throw new Error("Paid armor stock records a different installation batch; resolve it before buying or installing armor.");
+  if(!stock.body||design.body!==stock.body)throw new Error("Paid armor stock does not match the vehicle body; resolve it before buying or installing armor.");
+  if(design.body?.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
+  if(stock.layer==="plastic"&&stock.armorType!==(design.armorType??"plastic"))throw new Error("Paid plastic armor stock must match the vehicle's installed armor material; resolve it before buying or installing armor.");
+}
+
+// A batch's ledger label names its facing, layer and points.
+const armorLabel=({facing,layer,totalPoints})=>`${facing} ${layer} armor (${totalPoints} points)`;
+// Every pending entry must still fit: it counts toward the design's weight and the vacant original armor.
+function validatedStock(actor) {
+  const stock=foundry.utils.deepClone(actor.system.service?.armorStock??[]),ids=new Set();
+  for(const entry of stock) {
+    if(typeof entry?.stockId!=="string"||!entry.stockId||ids.has(entry.stockId))throw new Error("Paid armor stock has a missing or repeated stock id; resolve it before buying or installing armor.");
+    ids.add(entry.stockId);assertStockFits(actor.system.design,entry);
+  }
+  return stock;
+}
+
+// Paid points not yet installed count as fitted, so two purchases can't both claim one waiver.
+function pendingArmorPoints(stock,facing,layer) {
+  return stock.filter(entry=>entry.facing===facing&&entry.layer===layer).reduce((sum,entry)=>sum+entry.remainingPoints,0);
+}
+
+function armorWithAdded(actor,additions) {
+  const armor=foundry.utils.deepClone(actor.system.armor);
+  for(const {facing,layer,points}of additions) {
+    const [value,max]=ARMOR_LAYER_FIELDS[layer];
+    armor[facing][max]+=points;armor[facing][value]+=points;
+  }
+  return armor;
+}
+
+function assertArmorDesign(designForArmor,armor) {
+  const proposed=designForArmor(armor);
+  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+}
+
+// Refuses a mechanic who can't attempt the installation with these tools.
+const assertCanInstall=(person,tools)=>maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:installationProcedure({category:"armor"}).difficulty,tools,wounded:person.system.health.value===2});
+
+// With designForArmor, the order must fit the design together with any armor still in stock (the sheet's quote checks it too).
+export function armorPurchaseRequest(actor,payload,stock=validatedStock(actor),designForArmor=null) {
+  const facing=choice(payload.facing,FACINGS,"armor facing"),layer=choice(payload.layer??"plastic",Object.keys(ARMOR_LAYER_FIELDS),"armor layer");
+  const points=finite(Number(payload.points),"Armor modification points",{min:1,max:100,integer:true});
+  const original=originalArmorPlan(actor),[,max]=ARMOR_LAYER_FIELDS[layer];
+  const quote=armorPurchaseQuote({design:actor.system.design,facing,layer,points,currentArmor:(actor.system.armor[facing]?.[max]??0)+pendingArmorPoints(stock,facing,layer),originalArmor:original});
+  if(designForArmor)assertArmorDesign(designForArmor,armorWithAdded(actor,[...stock.map(entry=>({facing:entry.facing,layer:entry.layer,points:entry.remainingPoints})),{facing,layer,points}]));
+  return {facing,layer,points,original,quote};
+}
+
+export async function purchaseArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  const stock=validatedStock(actor),log=foundry.utils.deepClone(actor.system.service?.log??[]);
+  const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock,designForArmor);
+  assertCanInstall(context.person,context.tools);
+  const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
+  if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
+  const base=`armor-${foundry.utils.randomID()}`;let stockId=base;for(let n=1;stock.some(entry=>entry.stockId===stockId);n++)stockId=`${base}-${n}`;
+  const txId=nextTransactionId(),purchased={...createPaidModificationStock(quote),stockId,txId};
+  stock.push(purchased);
+  log.push({operation:"purchase",stockId,txId,target:armorLabel(purchased),mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
+  // Stock, log and the original profile it was priced from are saved with the payment's ledger entry, which
+  // applyFundsTransaction confirms: a cancelled or rejected save charges nothing and is reported.
+  await privately("The armor purchase was not saved, so nothing was charged",()=>applyFundsTransaction(actor,{txId,delta:-quote.total,kind:"purchase",label:armorLabel(purchased),insufficient},{"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original}));
+  const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.`;
+  // Paid: an installation that stops is reported, and the armor stays in stock.
+  try {return `${head} ${await installArmor(actor,{...payload,stock:stockId},state,user,roll,designForArmor,recalculate)}`;}
+  catch(error) {return `${head} Installation was not completed: ${error.message} The paid armor stays in stock for a later installation.`;}
+}
+
+// The selected stock checked against the vehicle as it is now.
+function installPlan(actor,stockId,designForArmor) {
+  const stock=validatedStock(actor),index=stock.findIndex(entry=>entry.stockId===stockId);
+  if(typeof stockId!=="string"||index<0)throw new Error("The paid armor stock entry is not on the vehicle; select it again.");
+  const entry=stock[index],batch=Math.min(entry.remainingPoints,installationProcedure({category:"armor"}).batchSize);
+  assertArmorDesign(designForArmor,armorWithAdded(actor,[{facing:entry.facing,layer:entry.layer,points:batch}]));
+  return {stock,index,entry};
+}
+
+export async function installArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
+  const {person,tools}=purchaseContext(actor,payload,state,user);
+  installPlan(actor,payload.stock,designForArmor);
+  // Refuse a job the mechanic can't do before rolling or spending time.
+  assertCanInstall(person,tools);
+  // A partial portable shop searches for the part first (1d100).
+  const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
+  const dice=(await roll("2d6")).total;
+  // Read again after the rolls; the update below is built from this read with no wait before it is saved.
+  const {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
+  const result=resolvePaidModificationInstall({stock:entry,skill:characterSkill(person.system,"mechanic"),tools:used,wounded:person.system.health.value===2,dice,design:actor.system.design});
+  const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"installArmor",stockId:entry.stockId,txId:entry.txId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes}];
+  const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
+  if(result.success) {
+    const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
+    if(result.remainingStock)stock[index]=result.remainingStock;else stock.splice(index,1);
+    update["system.service.armorStock"]=stock;
+    update[`system.armor.${entry.facing}.${maxField}`]=facing[maxField]+result.appliedPoints;
+    update[`system.armor.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
+  }
+  // The log always changes, so a save that returns nothing was cancelled by a hook. Armor keeps no saved roll:
+  // a retry rolls again.
+  const saved=await privately("The armor installation was not saved, so it changed nothing on the vehicle",()=>actor.update(update));
+  if(!saved)throw new Error("The armor installation was cancelled before it was saved, so it changed nothing on the vehicle.");
+  const shop=portableShopReport(portableShop);
+  if(!result.success)return `Armor installation failed (${result.total} against ${result.threshold}); ${result.minutes} service minutes${shop}. The paid armor (${entry.remainingPoints} points) stays in stock for a later installation.`;
+  const left=result.remainingStock?`; ${result.remainingStock.remainingPoints} paid points remain in stock`:"";
+  const report=`Installed ${result.appliedPoints} ${entry.layer} armor points on the ${entry.facing}${left}; ${result.minutes} service minutes${shop}.`;
+  // Saved: a refresh failure is only a warning, its reason kept to the GM's notice.
+  try {await recalculate?.();}
+  catch(error) {gmNotice(`Refreshing ${actor.name}'s speed and handling after an armor installation failed: ${failureText(error)}.`);return `${report} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
+  return report;
 }
