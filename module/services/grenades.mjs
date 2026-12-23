@@ -18,7 +18,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
 import {privately} from "./gm-notice.mjs";
-import {blastFixedObstacles,recordedBlastRoll} from "./grenade-obstacles.mjs";
+import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./grenade-obstacles.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const PAYLOADS=["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS)];
 function ready(actor,itemId) {
@@ -215,7 +215,11 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
     // End of phase: movement is final, so record where the other counters stand
     // for the next share of this grenade's flight.
     if(endPhase&&grenade.status==="flying"&&!phaseStatus.shouldLand){const sampled=recordGrenadeFlightCounters(grenade.flightCounters,grenade,phaseStatus.now,vehicleCounters(scene,deps.tokenPose,grenade.vehicle??grenade.actor));if(sampled.step!==null)grenade.flightCounters=sampled.snapshots;}
-    if(phaseStatus.shouldLand)reports.push(await land(grenade,scene,deps));
+    // A blast already recorded on an obstacle (a retry after a failed save)
+    // keeps the landing it burst at rather than rolling it again.
+    const recovered=phaseStatus.shouldLand?recordedBlastPosition(scene,grenade):null;
+    if(recovered){grenade.position=recovered.position;if(recovered.coverOrigin)grenade.coverOrigin=recovered.coverOrigin;else delete grenade.coverOrigin;grenade.status="landed";grenade.landingReport="landing restored from its recorded blast";reports.push(`${grenade.type} grenade: landing restored from its recorded blast; landed (${recovered.position.x.toFixed(3)}, ${recovered.position.y.toFixed(3)}).`);}
+    else if(phaseStatus.shouldLand)reports.push(await land(grenade,scene,deps));
     if(phaseStatus.shouldDetonate) {
       reports.push(await detonate(grenade,scene,state,deps));completed.add(grenade.id);state.grenadeHistory=[...(state.grenadeHistory??[]),{...grenade,completedAt:phaseStamp(state)}].slice(-50);
     }

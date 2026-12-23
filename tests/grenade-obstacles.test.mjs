@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {polygonDistance,fixedObstacleBlastReach} from "../module/rules/grenade-obstacles.mjs";
-import {blastFixedObstacles,recordedBlastRoll} from "../module/services/grenade-obstacles.mjs";
+import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "../module/services/grenade-obstacles.mjs";
 import {resolveGrenades} from "../module/services/grenades.mjs";
 import {configureTerrainRegion,terrainTagRecord,TERRAIN_CHANGED} from "../module/services/terrain-regions.mjs";
 import {resetGameplay,driver,token,command,scene,saved,gm,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
@@ -84,7 +84,7 @@ test("a blast resolved again (a phase end retried) is applied to an obstacle onl
   assert.equal(flagsOf(block).terrain.dp,6);
   // Another grenade still counts.
   assert.deepEqual(await blastFixedObstacles({...grenade,id:"g2"},scene,4,{scale:100}),["Wall: 4 structural damage, DP 6 to 2"]);
-  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4],result:"4 structural damage, DP 10 to 6"},{id:"g2",total:4,dice:[4],result:"4 structural damage, DP 6 to 2"}]);
+  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4],result:"4 structural damage, DP 10 to 6",position:{x:1.25,y:1.25}},{id:"g2",total:4,dice:[4],result:"4 structural damage, DP 6 to 2",position:{x:1.25,y:1.25}}]);
   assert.deepEqual(recordedBlastRoll(scene,grenade),{total:4,dice:[4]});assert.equal(recordedBlastRoll(scene,{...grenade,id:"g3"}),null);
   // Needles never look for a recorded roll.
   assert.equal(recordedBlastRoll(scene,{...grenade,type:"needles"}),null);
@@ -207,4 +207,26 @@ test("a blast retried through the real command path after a failed save applies 
   assert.equal(flagsOf(surviving).terrain.dp,7);assert.equal(saved.grenades.length,0);
   // The long-resolved grenade's record was dropped; this blast's remains.
   assert.deepEqual(flagsOf(surviving).grenadeBlasts.map(entry=>entry.id),[saved.grenadeHistory.at(-1).id]);
+});
+
+test("a thrown grenade resolved again after a failed save bursts where its recorded blast did, without a new landing roll",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(280,80,40,40));
+  const first={id:"g1",type:"fragmentation",position:{x:3,y:1},coverOrigin:{x:2.999,y:1}};
+  assert.deepEqual(await blastFixedObstacles(first,scene,3,{scale:100}),["Wall: 3 structural damage, DP 10 to 7"]);
+  assert.deepEqual(recordedBlastPosition(scene,first),{position:{x:3,y:1},coverOrigin:{x:2.999,y:1}});
+  // The saved encounter still holds the grenade in flight, aimed elsewhere.
+  const grenade={id:"g1",actor:"Actor.none",scene:scene.id,type:"fragmentation",fuse:"impact",origin:{x:1,y:1},target:{x:1,y:3},placed:false,modifiers:{},landsAt:0,detonatesAt:0,activatedAt:0,status:"flying"};
+  const reports=await resolveGrenades({active:true,id:"e",turn:1,phase:1,pending:[],participants:[],grenades:[grenade]},{roll:async formula=>{if(formula==="1d6")return {total:3,dice:[3]};throw new Error(`no new ${formula} roll`);},tokenPose:()=>{throw new Error("no counters");}});
+  assert.match(reports[0],/landing restored from its recorded blast; landed \(3\.000, 1\.000\)/);
+  assert.match(reports[1],/Wall: 3 structural damage, DP 10 to 7 \(this blast was already applied\)/);
+  assert.equal(flagsOf(block).terrain.dp,7);
+});
+
+test("a fixed obstacle whose shape cannot be checked is reported for the GM, not skipped",async()=>{
+  canvas.scene=scene;const block=obstacle("Leaning pillar",10,{...rect(100,100,50,50),rotation:30});
+  const gm=gmNotices();
+  const reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
+  assert.deepEqual(reports,["Leaning pillar: this fixed obstacle's shape could not be checked (the GM has the reason); the GM decides whether the blast damages it"]);
+  assert.ok(gm.some(text=>text.startsWith("Leaning pillar: a fragmentation grenade blast could not check this fixed obstacle:")),gm.join("\n"));
+  assert.equal(flagsOf(block).terrain.dp,10);
 });

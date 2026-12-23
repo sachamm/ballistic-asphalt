@@ -5,10 +5,11 @@
 // 1d6 and destructibleObjectGrenadeDamage; an obstacle brought to 0 DP is
 // destroyed and loses its fixed-obstacle tag, as a collision leaves it.
 //
-// Each Region records the blasts that damaged it ({id, total, dice, result})
+// Each Region records the blasts that damaged it ({id, total, dice, result,
+// position, coverOrigin})
 // in the same update as its DP. A phase end resolved again after a failed save
 // therefore never applies a blast twice, reuses its roll for every target
-// (recordedBlastRoll) and still reports obstacles it destroyed, which keep the
+// (recordedBlastRoll), bursts where it first did (recordedBlastPosition) and still reports obstacles it destroyed, which keep the
 // record after losing their tag. Only records of grenades still unresolved in
 // the encounter (`live`) are kept: a retry re-resolves exactly those, and any
 // other grenade's removal from the encounter was already saved.
@@ -30,6 +31,7 @@ const validRoll=roll=>Array.isArray(roll?.dice)&&roll.dice.length===1&&Number.is
 // Saved blast records; anything without an id is ignored.
 const blastsOf=region=>{const saved=region.toObject(true).flags?.[ID]?.[BLASTS];return Array.isArray(saved)?saved.filter(entry=>typeof entry?.id==="string"):[];};
 const recordOf=(region,id)=>{try{return blastsOf(region).find(entry=>entry.id===id)??null;}catch{return null;}};
+const point=value=>Number.isFinite(value?.x)&&Number.isFinite(value?.y);
 const describe=(outcome,dp)=>outcome.destroyed?`destroyed by ${outcome.damage} structural damage; its fixed-obstacle tag is removed`:`${outcome.damage} structural damage, DP ${dp} to ${outcome.remainingDp}`;
 
 // The roll already recorded for this structural grenade's blast on any Region
@@ -39,6 +41,17 @@ export function recordedBlastRoll(scene,grenade) {
   for(const region of scene.regions?.contents??[]) {
     const entry=recordOf(region,grenade.id);
     if(entry&&validRoll(entry))return {total:entry.total,dice:[...entry.dice]};
+  }
+  return null;
+}
+
+// Where this grenade's recorded blast burst ({position, coverOrigin}), so a
+// retried landing is not rolled again, or null.
+export function recordedBlastPosition(scene,grenade) {
+  if(!structural(grenade))return null;
+  for(const region of scene.regions?.contents??[]) {
+    const entry=recordOf(region,grenade.id);
+    if(entry&&point(entry.position))return {position:{x:entry.position.x,y:entry.position.y},coverOrigin:point(entry.coverOrigin)?{x:entry.coverOrigin.x,y:entry.coverOrigin.y}:null};
   }
   return null;
 }
@@ -57,7 +70,15 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
   }
   let reached;const snapshots=new Map();
   try {
-    const {regions}=sceneTerrainRegions(terrainRegionSources(scene),scale);
+    const sources=terrainRegionSources(scene),{regions,unsupported}=sceneTerrainRegions(sources,scale);
+    // A fixed obstacle whose shape cannot be converted (rotated, or not a
+    // rectangle) cannot be measured, so the GM decides whether it is reached.
+    for(const entry of unsupported) {
+      const terrain=sources.find(source=>source.id===entry.id)?.terrain;
+      if(terrain?.kind!=="fixedObstacle"||applied.has(entry.id))continue;
+      gmNotice(`${entry.name}: a ${grenade.type} grenade blast could not check this fixed obstacle: ${entry.reason}`);
+      reports.push(`${entry.name}: this fixed obstacle's shape could not be checked (the GM has the reason); the GM decides whether the blast damages it`);
+    }
     reached=fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position});
     for(const target of reached){const region=scene.regions?.get?.(target.id);if(region)snapshots.set(target.id,terrainTagRecord(region));}
   } catch(error) {
@@ -78,7 +99,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     };
     const record=latest=>{
       const kept=blastsOf(latest).filter(entry=>!live||live.has(entry.id));
-      return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result}])};
+      return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result,position:{...grenade.position},...(point(grenade.coverOrigin)?{coverOrigin:{...grenade.coverOrigin}}:{})}])};
     };
     try {
       await configureTerrainRegion(region,revise,user,{snapshot,also:latest=>skip?{}:record(latest)});
