@@ -934,6 +934,57 @@ pp. 15–16: the ramp angle decides the jump distance. Implementation policies
   records the takeoff at the ramp's edge. Upward-slope landings, cliff markers
   and drop-offs are not inferred from ramp Regions.
 
+### Scene edges and the single-corner drop, December 23, 2026
+
+Issue #209. Sacha decided these on 2026-12-23 (Classic 2014, pp. 15–16):
+- An edge is a Foundry Wall carrying `flags.ballistic-asphalt.edge`, the drop
+  height in inches. Its one-way direction marks the drop side, and its levels
+  say which scene level it is on. It must not block movement, sight, light or
+  sound. Checked against the installed Foundry 14.371 Wall schema.
+- The GM marks an edge on Foundry's Wall form, which gains a drop-height field.
+  A save is refused unless the height is one of the fall table's rows (0.25 to
+  4 inches), the direction is one-way and every restriction is none.
+- After each move, each support corner is checked against the edges on the
+  vehicle's level: four for cars, three for trikes, two for cycles.
+- One corner over an edge: HC -2, handling to -6 and a D6 hazard, rolled once
+  when the corner drops. While the corner stays over, handling stays at -6
+  with no further hazard. Both clear when the corner is back over ground.
+- A cycle with a wheel over an edge tumbles as an end drop: front wheel front
+  first, rear wheel rear first.
+- Trikes are treated like cars: a trike's single wheel over an edge takes the
+  single-corner penalty and does not tumble.
+
+Implementation (`module/rules/edges.mjs`, `module/services/edges.mjs`,
+`module/sheets/edge-wall-config.mjs`; tested in `tests/edges.test.mjs`).
+Implementation policies (not settled source contracts):
+- The drop side is the side Foundry's direction arrow points to. A corner goes
+  over when its path crosses an edge onto that side, and comes back when it
+  crosses the same edge back. A counter placed over an edge by hand, or a
+  corner driven up from the drop side, is not detected.
+- Corner wheels sit at the counter's corners; a single wheel at the middle of
+  its end.
+- The check runs on ordinary moves, special-maneuver stages and crash slides,
+  along the move's path. On a roll or vault there are no wheels down: crossing
+  an edge is reported for the GM to resolve. A move stopped part way, or a
+  counter not where the move ended, leaves the edges to the GM.
+- Two or more corners over (a side, end or full drop, or a set the rules do not
+  name) are reported with the edge height, and nothing is applied. The trace
+  stops where the vehicle goes over. Side, end and full drops are the next
+  slice of #209.
+- The HC penalty follows the saved record (`turnState.edgeCorner`). It is kept
+  across a new encounter's start, with handling at -6. The GM can clear a stale
+  record from the sheet, which gives the 2 back.
+- A corner whose tires are already gone goes over with the HC penalty only: no
+  handling loss and no hazard. This is `edgeDropOutcome`'s
+  `previouslySupported`.
+- At the end of the turn, handling recovers as usual but no higher than -6
+  while a corner is over.
+- The hazard uses Crash Table 2, like a tire-loss hazard, at the vehicle's
+  direction of travel.
+- A flagged Wall that cannot be an edge (one saved before the form check, or
+  edited outside it) is not used. The GM gets the reason, and the move result
+  notes it.
+
 ### Recorded jump flight, December 20, 2026
 
 `module/rules/airborne.mjs` keeps a saved flight record in the vehicle's
