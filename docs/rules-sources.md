@@ -1705,8 +1705,9 @@ the same update as the attempt; a search result in the request is ignored, and
 malformed case records block the shop rather than raising its chance.
 
 Not implemented: a shop carried in a different vehicle from the one being
-repaired, cases carried by pedestrians, and campaign retrofit purchases of
-cases, which stay refused because no installation roll is verified. Interpretations
+repaired and cases carried by pedestrians. Campaign retrofit purchases of cases
+install at Easy, the salvage difficulty for unnamed parts (Sacha, 2026-12-23;
+see Issue #23 accessory installation). Interpretations
 to confirm: per-case pricing; the search is repeated for every attempt; a
 damaged (1 DP) case still counts; and a missing part leaves carried tools in use.
 
@@ -2077,7 +2078,9 @@ armor on a facing destroys the spikes there; cargo spares neither operate nor
 follow that dependency. Not implemented: the doubled damage to pedestrians,
 because vehicle-pedestrian impacts are not modelled here and the page does not
 fix how the doubling interacts with the damage modifier; campaign retrofit pricing, which is refused like
-the decoy face because no installation roll is verified for spikes.
+the decoy face because the campaign quote has no price for spikes (their price
+follows the body and is computed only at construction). Their installation
+would be Easy (Issue #23 accessory installation).
 
 Body blades implement the rendered Classic p. 57 entry, which defines them by
 reference to the p. 53 cycle blades. A set costs and weighs three points of
@@ -2095,10 +2098,11 @@ adjacency is checked at the counter's position when the action is taken, not alo
 the path moved during the phase. A roll destroys body
 blades as it destroys cycle blades. Imitation blades ($20, no weight or space,
 pp. 53 and 57) are one record for both families with no effect, and survive a
-roll because neither page destroys them. Not implemented: the +2 damage to a
+roll because neither page destroys them. Campaign retrofits quote the
+plastic-armor price and install at Easy (Issue #23 accessory installation).
+Not implemented: the +2 damage to a
 pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
-not modelled; campaign retrofits, which quote the plastic-armor price but are
-refused because no installation roll is verified; a sheet control for the pass,
+not modelled; a sheet control for the pass,
 which, like the cycle-blade pass, is reached only as a command.
 
 Vehicle communications was rechecked for this slice. Classic 2014 has no
@@ -2142,7 +2146,7 @@ through a small tree; the GM adjudicates side contacts and larger trees
 needs no code: it has no collision or debris effect. Not implemented: the two
 extra damage to a pedestrian struck by the front of the vehicle, because
 vehicle-pedestrian impacts are not modelled. Campaign retrofits quote the
-listed price but cannot be bought, because no installation roll is verified.
+listed price and install at Easy (Issue #23 accessory installation).
 
 Restrained impact seats use rendered Classic p. 59: $500, 25 lb and no space;
 cycles and future sidecars cannot install them. Between encounters each seat
@@ -2489,8 +2493,6 @@ Not implemented:
 - Tracking's removal of the darkness penalty, and the −10 for blinded
   characters, for thrown or launched grenades. PRs #108 and #110 own those
   paths.
-- Campaign retrofits, which quote the listed price but cannot be bought
-  because no installation roll is verified.
 
 The anti-lock brake controller uses rendered Classic p. 59 ($1,000, no weight
 or space). A working installed controller prevents tire wear from rapid braking.
@@ -2641,27 +2643,52 @@ charge construction unit rates per facing layer and apply the ten-percent
 retrofit surcharge only to points exceeding the original facing count or using a
 changed armor material; paid armor installs in three-point Medium batches and
 retains remaining paid stock across failed attempts. Integral roll frames and
-personal gear remain rejected from vehicle retrofits. Accessories without a
-verified p. 41 installation difficulty still compute p. 52 quotes but report no
-supported installation procedure rather than inventing a threshold. Service/UI
-wiring and unverified accessory installation tiers remain open under issue #23.
+personal gear remain rejected from vehicle retrofits. Accessories with
+no p. 41 repair difficulty install at their salvage difficulty (see below).
 
 Issue #23 accessory installation verification (Classic 2014, p. 41; the
 Deluxe-era repair chart in the reference library gives the same categories):
 installing a part uses the same roll as repairing it. The chart names an Easy
 job for replacing a weapon link, so a purchased or stored trigger link
-(`weaponLink`) installs at Easy. Nothing else in the chart covers the remaining
-accessory kinds, so these stay gated and the GM must adjudicate them:
-coordinated (smart) links, which p. 58 says act as a regular link but also allow
-cross-location aiming, so it is unclear whether the Easy link job covers them
-(this needs a decision); aiming, single-weapon, neural and vehicular
-computers, because the chart makes computer repair impossible and would
-therefore make installation impossible too, which we do not assume was
-intended; and extinguishers, turrets, restraint seats, brake and suspension
-controls, guard actuators and cycle accessories. Campaign GM purchases of
+(`weaponLink`) installs at Easy.
+
+Sacha's decisions of 2026-12-23 (Classic 2014, p. 41) cover the accessories the
+repair chart does not name:
+
+- **An accessory with no repair difficulty installs at its salvage
+  difficulty.** That is Easy for anything the salvage list does not name
+  ("salvage other items"): extinguishers, turrets, restraint seats, brake and
+  suspension controls, guard actuators, searchlights, brush cutters, portable
+  shop cases, body and imitation blades and cycle accessories, for example. A
+  part the repair list does name keeps its repair difficulty (armor fittings
+  Medium, power units and radios Hard, weapons by their class).
+- **A computer installs at Medium**, its salvage difficulty: aiming,
+  type-limited, neural and utility processors. "Impossible" in the chart is
+  read as applying to repairing a damaged computer only, as tires cannot be
+  repaired but can be replaced. Computers were gated only for the missing
+  roll; the utility processor's non-aiming actions stay gated separately
+  until their procedures are implemented (equipment gating), which does not
+  affect installing it.
+- **Confirmed as built:** an older vehicle's original armor record is taken
+  from the armor installed when the record is first needed, with no GM tool.
+
+The lookup is `componentInstallDifficulty` in `module/rules/purchases.mjs`,
+used by the GM-queued purchase and the resumable installation alike; tests are
+in `tests/salvage-install-difficulty.test.mjs`. Still refused:
+
+- Coordinated (smart) links: p. 58 says they act as a regular link but also
+  allow cross-location aiming, so whether the Easy link job covers them awaits
+  Sacha's decision; they still need the GM's adjudication.
+- Integral roll frames, which cannot be retrofitted.
+- Decoy ram faces and bumper spikes, whose price follows the body and has no
+  campaign quote yet (their installation would be Easy).
+- Sidecar armor and power plant replacement purchases, which are separate
+  open work.
+
+Campaign GM purchases of
 component presets now share the weapon purchase path. They debit service funds,
 store the paid part, make the installation roll and leave the part in inventory
-if the roll fails. The service refuses gated kinds before spending anything.
+if the roll fails. The service refuses the kinds still left to the GM (smart links) before spending anything.
 Tires, ammunition and magazines keep their own replacement and reload services.
 Wheelguards take the chosen built wheel position and the vehicle's armor
 material, and refuse a position that already has a guard. Vehicles record an

@@ -48,15 +48,16 @@ test("body blades are one set on the main body of a car or trike, not a cycle",(
   assert.deepEqual(bladeErrors({body:"trikeMedium",plant:"cycle2",wheels:3},[blades()]),[]);
 });
 
-test("blade records are passive status equipment and campaign retrofits stay refused",()=>{
+test("blade records are passive status equipment and campaign retrofits install at Easy",()=>{
   assert.deepEqual(BLADE_KINDS,["cycleBlades","bodyBlades"]);
   for(const kind of ["bodyBlades","fakeBlades"])assert(STATUS_KINDS.includes(kind));
   for(const id of ["bodyBlades","fakeBlades"])assert.deepEqual(equipmentGateFor(id).readyActions,["passive"]);
   const design={body:"midsize",armorType:"plastic"},armor={front:10};
   const quote=partPurchaseQuote(structuredClone(PRESETS.bodyBlades),{design,armor});
-  assert.deepEqual([quote.base,quote.weight,quote.installSupported],[48,24,false]);
+  // Not on the repair list, so they install at the salvage difficulty for unnamed parts (Sacha, 2026-12-23).
+  assert.deepEqual([quote.base,quote.weight,quote.installSupported,quote.installDifficulty],[48,24,true,"easy"]);
   assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.bodyBlades),{design:{body:"cycleMedium"},armor}),/cycle blades rather than body blades/);
-  assert.equal(partPurchaseQuote(structuredClone(PRESETS.fakeBlades),{design,armor}).installSupported,false);
+  assert.equal(partPurchaseQuote(structuredClone(PRESETS.fakeBlades),{design,armor}).installDifficulty,"easy");
 });
 
 // Quarter-inch pedestrian squares are centred on 0.125 + 0.25k in.; the fixture

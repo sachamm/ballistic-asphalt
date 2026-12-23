@@ -2311,7 +2311,9 @@ test("replacing an original wheelguard in its vacant slot avoids the retrofit pr
 test("accessory purchase preflight rejects unverified installations, weapons, separate services, skill, funds and players without expenditure",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);a.system.service={funds:40,minutes:0,log:[],salvaged:[]};
   const payload={preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"};
-  for(const preset of ["extinguisher","smartLink","aimComputer","turret1","safetySeat"])await assert.rejects(command("purchaseAccessory",a,{...payload,preset}),/no verified installation difficulty/);
+  // Only smart links still need the GM's adjudication (#23); the others now reach the funds check.
+  await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"smartLink"}),/no verified installation difficulty/);
+  const skill=p.system.mechanic;p.system.mechanic=3;for(const preset of ["extinguisher","aimComputer","turret1","safetySeat"])await assert.rejects(command("purchaseAccessory",a,{...payload,preset}),/from the vehicle's service funds/);p.system.mechanic=skill;
   await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"gun"}),/accessory preset/);
   await assert.rejects(command("purchaseAccessory",a,{...payload,preset:"rollCage"}),/roll frame cannot be retrofitted/);
   await assert.rejects(command("purchaseAccessory",a,payload),/cannot be attempted/);p.system.mechanic=3;

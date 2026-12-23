@@ -22,9 +22,9 @@ test("both searchlights add their price, weight and one space, and differ only i
     assert.deepEqual(PRESETS[preset].system.durability,{value:dp,max:dp});
     assert.equal(PRESETS[preset].system.kind,"searchlight");
     assert.deepEqual(equipmentGateFor(preset).readyActions,["operateSearchlight"]);
-    // No verified installation roll, so campaign retrofits are quoted but refused.
+    // Not on the repair list: campaign retrofits install at Easy, the salvage difficulty for unnamed parts (Sacha, 2026-12-23).
     const quote=partPurchaseQuote(structuredClone(PRESETS[preset]),{design:{body:"midsize",armorType:"plastic"},armor:{front:10}});
-    assert.deepEqual([quote.base,quote.weight,quote.installSupported],[cost,weight,false]);
+    assert.deepEqual([quote.base,quote.weight,quote.installSupported,quote.installDifficulty],[cost,weight,true,"easy"]);
   }
 });
 
