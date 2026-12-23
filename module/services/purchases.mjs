@@ -57,6 +57,8 @@ export function accessoryPurchaseQuote(actor,part) {
 }
 
 async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,designFor,recalculate) {
+  // A replay is refused by the command id its purchase record saved with the stock.
+  assertUnlogged(actor.system.service?.log,"purchase");
   const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part]);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
@@ -66,7 +68,7 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
   // The part carries its payment's ledger id, and the purchase record names the entry: one receipt backs one entry.
   const txId=nextTransactionId();part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;part.txId=txId;
-  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
+  service.salvaged.push(part);service.log.push({operation:"purchase",...(commandId()?{command:commandId()}:{}),target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
   const warning=await confirmedUpdate(actor,{"system.service.salvaged":service.salvaged,"system.service.log":service.log,...extraUpdate},{

@@ -1051,3 +1051,41 @@ test("a command resolved during its own roll writes nothing more: no step record
   try{await assert.rejects(withFundsScope("replayed-msg",()=>execute({action:"service",actorUuid:a.uuid,payload:{operation:"installPart",target:"stock:spare",person:p.id,tools:"basic"}},gm)),/already resolved/);}finally{globalThis.Roll=BaseRoll;}
   assert.equal(a.system.service.salvaged[0].installation,undefined);assert.equal(weapons(a),0);
 });
+
+test("a part's receipt changed during the roll is caught: a replaced purchase record or another entry sharing it",async()=>{
+  for(const change of ["record","sharing"]) {
+    resetGameplay();
+    const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;
+    globalThis.Roll=class extends BaseRoll{async evaluate(){throw new Error("Dice server unavailable.");}};
+    try{await command("purchaseWeapon",a,order(p)).catch(error=>error.message);}finally{globalThis.Roll=BaseRoll;}
+    const [entry]=a.system.service.salvaged;let once=true;
+    globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;
+      // The log keeps its length: the purchase record now names another entry, or a second entry shares the receipt.
+      if(change==="record")a.system.service.log=a.system.service.log.map(record=>record.operation==="purchase"?{...record,inventoryId:"other"}:record);
+      else a.system.service.salvaged=[...a.system.service.salvaged,{...entry,inventoryId:"copy"}];}
+      return super.evaluate();}};
+    try{await assert.rejects(install(a,p,`stock:${entry.inventoryId}`),/changed during the roll|payment/,change);}finally{globalThis.Roll=BaseRoll;}
+    assert.equal(weapons(a),0,change);assert.equal(a.system.service.salvaged[0].installation,undefined,change);
+  }
+});
+
+test("a part command whose ledger marker alone a hook stripped is still refused on replay by its logged command id",async()=>{
+  const {p,a}=await builtCar({funds:5000,mechanic:0}),dropLedger=update=>Object.fromEntries(Object.entries(update).filter(([path])=>!path.startsWith("system.service.ledger")));
+  a.system.service.salvaged=[gunPart("spare")];
+  const run=()=>withFundsScope("part-message",()=>execute({action:"service",actorUuid:a.uuid,payload:{operation:"installPart",target:"stock:spare",person:p.id,tools:"basic"}},gm));
+  // The failed roll's commit (step record cleared, minutes and log) saved without its ledger marker.
+  interceptUpdates(a,"apply",{mutate:dropLedger});
+  await assert.rejects(run(),/only partly saved/);
+  const minutes=a.system.service.minutes,log=a.system.service.log.length;
+  await assert.rejects(run(),/already resolved/);
+  assert.equal(a.system.service.minutes,minutes);assert.equal(a.system.service.log.length,log);
+  // A weapon purchase whose payment alone was stripped.
+  resetGameplay();
+  const second=await builtCar({funds:5000});
+  const buy=()=>withFundsScope("buy-message",()=>execute({action:"purchaseWeapon",actorUuid:second.a.uuid,payload:order(second.p)},gm));
+  interceptUpdates(second.a,{mutate:dropLedger});
+  await assert.rejects(buy(),/only partly saved/);
+  const stock=second.a.system.service.salvaged.length;
+  await assert.rejects(buy(),/already resolved/);
+  assert.equal(second.a.system.service.salvaged.length,stock);
+});
