@@ -87,6 +87,7 @@ import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
+import {settleEdges,clearEdgeCorner,edgeHandlingCap} from "./edges.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
@@ -1592,7 +1593,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass+reflex),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState.edgeCorner!=null?{edgeCorner:clone(actor.system.turnState.edgeCorner)}:{})})});
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
@@ -1801,7 +1802,7 @@ async function advancePhase(user,payload) {
     if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
     const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
     if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
-    const update={"system.handling":recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0}),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
+    const update={"system.handling":edgeHandlingCap(actor,recoverHandling({handling:actor.system.handling,handlingClass:actor.system.handlingClass,skill,reflex:driver?.system.health.value>=2?actor.system.reflex:0})),"system.burning":fire.burning,"system.destroyed":actor.system.destroyed||fire.exploded,"system.turnState.fireEffects":effects.filter(effect=>effect.expires>state.turn),"system.turnState.stoppedTurn":actor.system.speed===0&&(actor.system.turnState.stoppedTurn||state.turn*5+5-(actor.system.turnState.stopStamp??state.turn*5+5)>=5),"system.turnState.firePenalty":actor.system.turnState.crash?actor.system.turnState.firePenalty:0};
     if(newExplosion)update["system.turnState.explosion"]=stamp;
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
@@ -2031,6 +2032,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
+  // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
+  if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
@@ -2213,6 +2216,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // The surface is settled after this move's maneuver control check, which
     // used the conditions at the maneuver's start.
     const surfaceReports=airborne?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
+    // Scene edges (#209), checked along the move's path once it is settled.
+    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelHeadingOf(geometry.pose,actor.system.speed))}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];
@@ -2454,6 +2459,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
   await refreshHandlingEquipment(actor);
   reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted}));
+  reports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,hazard:difficulty=>applyControl(actor,difficulty,2,state,operation.travelHeading??travelHeadingOf(preview,actor.system.speed))}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: ${operation.kind==="bootlegger"?"reversal":"sideways stop"} ${step.complete?"complete":"continues"}; ${step.speed} mph.${reports.length?` ${reports.join("; ")}.`:""}`;
 }
@@ -2545,6 +2551,7 @@ async function resolveCrash(actor,payload,state,user) {
   // Crash travel in flight touches no ground.
   const zoneOutcome={},road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
   if(!flying)road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
+  if(!flying)road.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }
