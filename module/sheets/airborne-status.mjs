@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sheet text for a vehicle's saved flight record.
 import {airborneRemaining,flightComplete,readAirborne} from "../rules/airborne.mjs";
+import {readFalling} from "../rules/falls.mjs";
+
+// Sheet text for a vehicle's saved fall record (issue #209).
+export function fallingSummary(value) {
+  let record;
+  try {record=readFalling(value);}
+  catch {return "Falling: the saved fall record is unsupported; the GM should review it.";}
+  if(!record)return null;
+  return `Falling ${record.heightInches}" (${record.damage} on impact): lands in turn ${record.landing.turn}, phase ${record.landing.phase}; the GM resolves the impact from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`;
+}
 
 export function airborneSummary(value) {
   let record;
