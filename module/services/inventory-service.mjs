@@ -98,7 +98,8 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const token=step?.token??(stock?foundry.utils.randomID(16):null);
   const snapshot=()=>{
     const {service={},...vehicle}=plainCopy(actor.system),{salvaged:_,log=[],...rest}=withoutFunds(service);
-    let balance=null;try{balance=fundsBalance(service);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
+    // The balance matters only to paid work (a new tire); a part's payment is sealed by its ledger entry.
+    let balance=null;if(cost)try{balance=fundsBalance(service);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
     return {operation,tireIndex,tools:payload.tools,vehicle,items:itemInputs(actor,token),entry:stock?content((service.salvaged??[])[locate()]):null,service:rest,log:log.length,payment:stock?.txId==null?null:plainCopy(service.ledger?.[stock.txId]??null),balance,mechanic:mechanicInputs(person)};
   };
   // The step record's seal binds the snapshot to the token and every saved die: a record altered after it was saved
@@ -106,12 +107,15 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const planned=snapshot(),seal=(token,dice)=>hashOf({inputs:planned,token,dice});
   if(step&&actor.flags?.[ID]?.[MARKER]===step.token)throw reconcile(`This installation's commit was saved only in part (its marker is saved, but the entry still holds the attempt); nothing more was applied. ${RECONCILE_INSTALL}`);
   if(step&&step.inputs!==seal(step.token,step.dice))throw reconcile(`The part, the vehicle, its equipment, the service record, the payment, the mechanic or the tools changed since this installation was rolled, or its saved record was altered; nothing more was applied. ${RECONCILE_INSTALL}`);
+  // Nothing is rolled or sealed for a mechanic who can't do the job (unconscious, untrained, wrong tools).
+  assertMechanicAble(person,difficulty,payload.tools);
   const dice=stepRolls(step?.dice,roll);
   const shop=await resolvePortableShop(actor,person,payload.tools,dice),portableShop=shop.portableShop;
   const attempt=maintenanceAttempt({skill:planned.mechanic.skill,difficulty,tools:shop.tools,dice:(await dice("2d6")).total,wounded:planned.mechanic.wounded});
   const logEntry={operation,target:stock?.name??tire.label,mechanicId:person.id,tools:shop.tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt,...(token?{attempt:token}:{})};
   const unchanged=()=>sameFacts(snapshot(),planned);
   if(stock&&!step) {
+    assertMechanicAble(person,difficulty,shop.tools);
     // The step record: the dice and the inputs, saved (read back) before anything is applied.
     if(!unchanged())throw new Error("The part, the vehicle, its equipment or the service record changed during the roll; nothing was applied. Select it again.");
     const kept=dice.kept(),record={token,dice:kept,inputs:seal(token,kept)},entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),at=located();
@@ -159,7 +163,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(differs.length)throw reconcile(`${stock.name}: the installed item does not match the part (${differs.join(", ")} differ); the part stays in the parts inventory and nothing more was applied. ${RECONCILE_INSTALL}`);
   }
   // The commit, built from the snapshot after a synchronous check that nothing changed since it was taken.
-  if(!unchanged())throw new Error(`The part, the vehicle, its equipment or the service record changed during the installation; nothing more was applied.${item?" The item is installed, and the entry keeps its saved attempt: install it again to finish recording it, without another roll or a second item.":" Install it again to use the saved roll."}`);
+  if(!unchanged())throw new Error(`The part, the vehicle, its equipment or the service record changed during the installation; nothing more was applied.${item?" The item is installed, and the entry keeps its saved attempt: install it again to finish recording it, without another roll or a second item.":token?" Install it again to use the saved roll.":" Nothing was recorded; do it again."}`);
   assertMechanicAble(person,difficulty,shop.tools);
   // Every log append is idempotent by its token: an attempt already in the log is never recorded again.
   if(token&&(actor.system.service?.log??[]).some(entry=>entry?.attempt===token))throw reconcile(`${stock.name}: this installation is already in the service log; nothing more was applied. ${RECONCILE_INSTALL}`);
@@ -187,11 +191,13 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     throw reconcile(`${label}: the service record was only partly saved${reason}. ${RECONCILE_INSTALL}`);
   }
   if(failure)console.warn("ballistic-asphalt | service record saved with an error",failure);
-  if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")await recalculate?.();
-  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}${step&&dice.replayed?" (resumed from its saved roll)":""}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
+  // The work is saved, so a failed refresh is a warning, not an unfinished installation.
+  let refresh="";
+  if(attempt.success&&operation==="installPart"&&stock.system.kind!=="tire")try{await recalculate?.();}catch(error){refresh=` Refreshing speed and handling failed (${error.message}); refresh the vehicle before play.`;}
+  return `${stock?.name??tire.label}: ${operation} ${attempt.success?"succeeded":"failed"}${step&&dice.replayed?" (resumed from its saved roll)":""}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.${refresh}`;
 }
 
-const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+export const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 // The Item an entry is installed as: the entry without its inventory bookkeeping, with the token as its id and the
 // entry as its provenance (installedFrom). Link members start empty.
 function installationData(stock,token,entryId) {

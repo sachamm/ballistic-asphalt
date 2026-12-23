@@ -848,3 +848,53 @@ test("both transfer writes are read back: an unsaved source moves nothing, a los
     if(where==="destination")assert.equal(a.system.service.log.at(-1).part.inventoryId,"spare");
   }
 });
+
+test("nothing is rolled or sealed for a mechanic knocked out during the purchase or keying write",async()=>{
+  // During the purchase write: the payment stands, the part stays in stock with no saved installation.
+  const {p,a}=await builtCar({funds:5000});
+  interceptUpdates(a,{before:async()=>{p.system.health.value=1;}});
+  const report=await command("purchaseWeapon",a,order(p));
+  assert.match(report,/Installation was not completed.*no longer conscious.*stays in the parts inventory/);
+  assert.equal(a.system.service.salvaged[0].installation,undefined);assert.equal(weapons(a),0);
+  p.system.health.value=3;await installAgain(a,p);assert.equal(weapons(a),1);
+  // During the keying write of a legacy entry.
+  resetGameplay();
+  const second=await builtCar({funds:5000});second.a.system.service.salvaged=[gunPart()];
+  interceptUpdates(second.a,{before:async()=>{second.p.system.health.value=1;}});
+  await assert.rejects(install(second.a,second.p,"stock:legacy-0"),/no longer conscious/);
+  assert.match(second.a.system.service.salvaged[0].inventoryId,/-part$/);assert.equal(second.a.system.service.salvaged[0].installation,undefined);
+  // An armor purchase whose mechanic is knocked out during its write installs nothing and marks nothing.
+  resetGameplay();
+  const third=await builtCar();
+  interceptUpdates(third.a,{before:async()=>{third.p.system.health.value=1;}});
+  assert.match(await command("purchaseArmor",third.a,third.payload),/Installation was not completed/);
+  assert.equal(third.a.system.service.armorStock[0].installing,undefined);assert.equal(third.a.system.armor.front.max,20);
+});
+
+test("a save that drops keys holding undefined, as Foundry's does, is still read back as saved",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=1;game.actors.push(p,a);await command("build",a);
+  // A log entry holding an undefined key is rewritten with the purchase; a JSON save drops that key.
+  a.system.service={funds:100,minutes:0,log:[{operation:"note",target:"Earlier work",detail:undefined}],salvaged:[]};
+  const save=a.update;a.update=function(update){return save.call(this,JSON.parse(JSON.stringify(update)));};
+  const report=await command("purchaseAccessory",a,{preset:"weaponLink",person:p.id,tools:"basic"});
+  assert.doesNotMatch(report,/partly saved|uncertain/);assert.match(report,/\$55/);
+});
+
+test("an armor installation outside a command scope writes no ledger marker, and inside one writes it",async()=>{
+  const {p,a}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,{facing:"front",layer:"plastic",points:5,person:p.id,tools:"basic"});
+  p.system.mechanic=3;const stock=a.system.service.armorStock[0].stockId,count=Object.keys(a.system.service.ledger).length;
+  await command("installArmor",a,{stock,person:p.id,tools:"basic"});
+  assert.equal(Object.keys(a.system.service.ledger).length,count);
+  await withFundsScope("install-scoped",()=>command("installArmor",a,{stock,person:p.id,tools:"basic"}));
+  assert.equal(Object.keys(a.system.service.ledger).length,count+1);
+});
+
+test("a funds change during a part's roll doesn't stop the installation, and stored arrays never stand for objects",async()=>{
+  const {p,a}=await builtCar({funds:5000}),BaseRoll=globalThis.Roll;a.system.service.salvaged=[gunPart("spare")];
+  let once=true;
+  globalThis.Roll=class extends BaseRoll{async evaluate(){if(once&&this.formula==="2d6"){once=false;a.system.service.funds+=10;}return super.evaluate();}};
+  try{assert.match(await install(a,p,"stock:spare"),/succeeded/);}finally{globalThis.Roll=BaseRoll;}
+  const {storedHolds}=await import("../module/services/original-armor.mjs");
+  assert.equal(storedHolds([],{}),false);assert.equal(storedHolds(["a"],{0:"a"}),false);assert.equal(storedHolds({0:"a",b:1},{0:"a"}),true);
+});

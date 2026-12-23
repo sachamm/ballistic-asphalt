@@ -8,7 +8,7 @@ import {sameFacts} from "./component-hits.mjs";
 export function storedHolds(stored,intended) {
   if(intended===null||typeof intended!=="object")return stored===intended;
   if(Array.isArray(intended))return Array.isArray(stored)&&sameFacts(stored,intended);
-  return Boolean(stored)&&typeof stored==="object"&&Object.keys(intended).every(key=>storedHolds(stored[key],intended[key]));
+  return Boolean(stored)&&typeof stored==="object"&&!Array.isArray(stored)&&Object.keys(intended).every(key=>storedHolds(stored[key],intended[key]));
 }
 
 // After a write that may have touched it, a recorded original armor profile

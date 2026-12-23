@@ -4,8 +4,7 @@ import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
 import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {maintenanceRequirements} from "../rules/maintenance.mjs";
-import {assertMechanicAble,inventoryService,itemInputs,mechanicInputs} from "./inventory-service.mjs";
+import {assertMechanicAble,inventoryService,itemInputs,mechanicInputs,plainCopy} from "./inventory-service.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -13,8 +12,8 @@ import {portableShopReport} from "../rules/portable-shop.mjs";
 import {distrustOriginalArmor} from "./original-armor.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
-import {fundsBalance} from "../rules/funds-ledger.mjs";
-import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
+import {fundsBalance,FundsRefusal} from "../rules/funds-ledger.mjs";
+import {applyFundsTransaction,inFundsScope,nextTransactionId} from "./funds.mjs";
 
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
@@ -60,7 +59,7 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part]);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
-  maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
+  assertMechanicAble(person,difficulty,tools);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
@@ -186,13 +185,6 @@ function assertArmorDesign(designForArmor,armor) {
 }
 
 const readPath=(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object);
-function sameValue(left,right) {
-  if(left===right)return true;
-  if(!left||!right||typeof left!=="object"||typeof right!=="object")return false;
-  if(Array.isArray(left)!==Array.isArray(right))return false;
-  const keys=Object.keys(left);
-  return keys.length===Object.keys(right).length&&keys.every(key=>sameValue(left[key],right[key]));
-}
 
 
 // Foundry resolves update() without applying it when a hook cancels the change,
@@ -207,20 +199,22 @@ export class PartialArmorWrite extends Error {}
 // A payment goes through the funds ledger (applyFundsTransaction) in the same
 // update, under a transaction id chosen here so its entry is read back too.
 async function confirmedUpdate(actor,update,{unsaved,partial,check="service funds, paid armor stock and armor"},payment=null) {
-  const intended=Object.entries(update).map(([path,value])=>[path,foundry.utils.deepClone(value)]);
-  const previous=new Map(intended.map(([path])=>[path,foundry.utils.deepClone(readPath(actor,path))]));
+  // Compared as JSON-plain copies (sameFacts), as every read-back in this PR is: keys holding undefined are dropped,
+  // as a save drops them, and only own keys count.
+  const intended=Object.entries(update).map(([path,value])=>[path,plainCopy(value)]);
+  const previous=new Map(intended.map(([path])=>[path,plainCopy(readPath(actor,path))]));
   const txId=payment?(payment.txId??nextTransactionId()):null,ledgerEntry=()=>txId?actor.system.service?.ledger?.[txId]:undefined;
-  const copy=()=>Object.fromEntries(intended.map(([path,value])=>[path,foundry.utils.deepClone(value)]));
+  const copy=()=>Object.fromEntries(intended.map(([path,value])=>[path,plainCopy(value)]));
   // The whole ledger entry is checked: amount, kind, label and its timestamp,
   // fixed here and passed to the ledger, so no hook can change what is expected.
   const at=Date.now(),expected=payment?{delta:payment.delta,kind:payment.kind,label:String(payment.label??""),at}:null;
   let failure;
   try {await (payment?applyFundsTransaction(actor,{...payment,txId,at},copy()):actor.update(copy()));} catch(error) {failure=error;}
   const reason=failure?` (${failure.message})`:"",entry=ledgerEntry();
-  const charged=!payment||Boolean(entry)&&typeof entry==="object"&&Object.keys(entry).length===4&&Object.entries(expected).every(([key,value])=>entry[key]===value);
-  if(charged&&intended.every(([path,value])=>sameValue(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
-  if(entry===undefined&&intended.every(([path])=>sameValue(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
-  const changed=[...intended.filter(([path])=>!sameValue(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,"")),...(entry===undefined?[]:[`funds ledger entry ${txId}`])];
+  const charged=!payment||sameFacts(entry,expected);
+  if(charged&&intended.every(([path,value])=>sameFacts(readPath(actor,path),value)))return failure?` Every change was saved, but the save then reported an error${reason}.`:"";
+  if(entry===undefined&&intended.every(([path])=>sameFacts(readPath(actor,path),previous.get(path))))throw new Error(`${unsaved}${reason}`);
+  const changed=[...intended.filter(([path])=>!sameFacts(readPath(actor,path),previous.get(path))).map(([path])=>path.replace(/^system\./,"")),...(entry===undefined?[]:[`funds ledger entry ${txId}`])];
   throw new PartialArmorWrite(`${partial} Only some fields were saved (${changed.join(", ")})${reason}. Check the vehicle's ${check} before doing anything else; do not repeat this step until the record is corrected.`);
 }
 
@@ -228,7 +222,7 @@ async function confirmedUpdate(actor,update,{unsaved,partial,check="service fund
 // claims the armor is still waiting unless the saved entry is unchanged.
 function stockStatus(actor,stockId,expected) {
   const saved=(actor.system.service?.armorStock??[]).find(entry=>entry.stockId===stockId);
-  if(saved&&sameValue(saved,expected))return `The paid armor (${saved.remainingPoints} points) stays in stock for a later installation.`;
+  if(saved&&sameFacts(saved,expected))return `The paid armor (${saved.remainingPoints} points) stays in stock for a later installation.`;
   return saved
     ?"The paid armor stock entry has changed since it was read; check the vehicle's paid armor stock before doing anything else."
     :"The paid armor stock entry is no longer on the vehicle; check the vehicle's paid armor stock and armor before doing anything else.";
@@ -249,7 +243,7 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   const stock=validatedStock(actor),log=serviceLog(actor),funds=fundsBalance(actor.system.service);
   // The whole purchase must fit the design together with any armor still in stock.
   const {facing,layer,points,original,quote}=armorPurchaseRequest(actor,payload,stock,designForArmor);
-  maintenanceRequirements({skill:characterSkill(context.person.system,"mechanic"),difficulty:quote.difficulty,tools:context.tools,wounded:context.person.system.health.value===2});
+  assertMechanicAble(context.person,quote.difficulty,context.tools);
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(funds<quote.total)throw new Error(insufficient);
   let stockId=`armor-${foundry.utils.randomID()}-${log.length}`;
@@ -301,16 +295,16 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   // just before the commit: the stock entry, the design and armor, the vehicle's items (portable shop cases), the
   // mechanic's skill, wounds and items, and the tools. Service minutes and log are re-read, so work saved meanwhile is kept.
   const inputs=()=>{const found=(actor.system.service?.armorStock??[]).find(item=>item?.stockId===before.stockId);const {installing:_,...entry}=found??{};return {entry:found?entry:null,design:actor.system.design,armor:actor.system.armor,items:itemInputs(actor),mechanic:mechanicInputs(person),tools};};
-  const planned=JSON.parse(JSON.stringify(inputs())),unchanged=()=>sameFacts(inputs(),planned);
-  // Refuse a job the mechanic cannot attempt before rolling or spending time.
-  maintenanceRequirements({skill,difficulty:installationProcedure({category:"armor"}).difficulty,tools,wounded});
+  const planned=plainCopy(inputs()),unchanged=()=>sameFacts(inputs(),planned);
+  // Refuse a job the mechanic can't do (unconscious, untrained, wrong tools) before rolling or spending time.
+  assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,tools);
   // A partial portable shop searches for the part first (1d100); a missing
   // part means the mechanic's carried tools are used instead.
   const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
   const dice=(await roll("2d6")).total;
   // Nothing has been written yet, so these refusals leave the record untouched.
   let {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
-  if(!sameValue(entry,before))throw new Error("The paid armor stock changed during the installation roll, so this attempt saved nothing. Select it again.");
+  if(!sameFacts(entry,before))throw new Error("The paid armor stock changed during the installation roll, so this attempt saved nothing. Select it again.");
   if(!unchanged())throw new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation roll, so this attempt saved nothing. Select it again.");
   const result=resolvePaidModificationInstall({stock:entry,skill,tools:used,wounded,dice,design:actor.system.design});
   // A successful attempt marks the entry installing first; only the write that lands the stock clears the mark,
@@ -318,11 +312,13 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const clearMark=async error=>{await confirmedUpdate(actor,{"system.service.armorStock":validatedStockRaw(actor).map(item=>{if(item?.stockId!==entry.stockId)return item;const {installing,...rest}=item;return rest;})},{unsaved:"",partial:""}).catch(()=>{error.message+=" Its installing mark could not be cleared; clear it before installing again.";});return error;};
   let marking="";
   if(result.success) {
+    // Nothing is marked for a mechanic no longer able to do the job.
+    assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);
     marking=await confirmedUpdate(actor,{"system.service.armorStock":stock.map((item,at)=>at===index?{...item,installing:true}:item)},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});
     // The vehicle may have changed while the mark was saved: it is checked again, and the write below is built from it as it is now.
     let now;
     try{now=installPlan(actor,payload.stock,designForArmor,entry.stockId);}catch(error){throw await clearMark(new Error(`The vehicle changed while the installation began (${error.message.replace(/\.$/,"")}), so this attempt saved nothing.`));}
-    if(!sameValue(now.entry,{...entry,installing:true}))throw await clearMark(new Error("The paid armor stock changed while the installation began, so this attempt saved nothing. Select it again."));
+    if(!sameFacts(now.entry,{...entry,installing:true}))throw await clearMark(new Error("The paid armor stock changed while the installation began, so this attempt saved nothing. Select it again."));
     if(!unchanged())throw await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed while the installation began, so this attempt saved nothing. Select it again."));
     try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);}catch(error){throw await clearMark(error);}
     ({stock,index}=now);
@@ -341,12 +337,14 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   // The commit is built from the inputs as planned: checked synchronously here, with no wait before the write starts.
   try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);}catch(error){throw result.success?await clearMark(error):error;}
   if(!unchanged())throw result.success?await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.")):new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.");
-  // A zero-change ledger entry under this command's transaction id is written with the attempt, so the same
-  // command resolved again is refused (assertCommandFresh) instead of rolling another installation.
+  // Inside a command scope with a well-formed ledger, a zero-change ledger entry under this command's transaction id
+  // is written with the attempt, so the same command resolved again is refused (assertCommandFresh). Elsewhere the
+  // attempt is written alone, as applyFundsTransaction does for unpaid work.
+  const marker=inFundsScope()&&(()=>{try{fundsBalance(actor.system.service);return true;}catch(error){if(error instanceof FundsRefusal)return false;throw error;}})();
   try{warning=await confirmedUpdate(actor,update,{
     unsaved:"The armor installation was not saved, so it changed nothing on the vehicle.",
     partial:"The armor installation was only partly saved."
-  },{delta:0,kind:"service-installArmor",label:armorLabel(entry)});warning=marking+warning;}
+  },marker?{delta:0,kind:"service-installArmor",label:armorLabel(entry)}:null);warning=marking+warning;}
   catch(error){
     // Nothing saved: the mark is cleared again for a retry.
     if(result.success&&!(error instanceof PartialArmorWrite))throw await clearMark(error);
