@@ -23,10 +23,12 @@ import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // A purchased part's receipt: its payment's ledger entry, on this vehicle (txId) or on the vehicle that paid for it
 // before a transfer (paidOn, found by UUID so an unlinked Token's vehicle counts). Parts bought before receipts carry none.
+// When the paying vehicle or its entry is gone (deleted, token removed, ledger pruned), the payment as it was when the
+// part was sent (paidOn.payment) stands for it.
 async function assertPaid(actor,stock) {
   if(stock.txId==null&&stock.paidOn==null)return;
   const payer=stock.txId!=null?actor:typeof stock.paidOn?.vehicleUuid==="string"?await fromUuid(stock.paidOn.vehicleUuid):null;
-  const paid=payer?.type==="vehicle"?payer.system.service?.ledger?.[stock.txId??stock.paidOn.txId]:undefined;
+  const paid=(payer?.type==="vehicle"?payer.system.service?.ledger?.[stock.txId??stock.paidOn.txId]:undefined)??(stock.txId==null?stock.paidOn.payment:undefined);
   if(paid?.kind!=="purchase"||paid.delta!==-stock.purchaseCost)throw new Error(`${stock.name} has no matching purchase payment in its paying vehicle's funds ledger; resolve it before installing it.`);
 }
 
@@ -56,6 +58,33 @@ async function completeInstallation(actor,inventoryId,recalculate) {
   return "";
 }
 
+// Whether a stored part can be installed on the vehicle as it is now.
+async function assertInstallable(actor,stock,stats,designFor) {
+  validateRulesContext(stock.system.rules);
+  if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
+  if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+  if(stock.system.kind==="tire")return;
+  if(stock.system.kind==="wheelguard"&&actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))throw new Error("This wheel position already has a shroud.");
+  if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
+  if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)throw new Error("The salvaged power unit does not match the design.");
+  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock]);
+  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+  await assertPaid(actor,stock);
+}
+
+// A saved successful roll is finished only if the part still fits the vehicle as it is now (another part may have
+// taken its place meanwhile); otherwise it stops for the GM. Once its item exists, only the release is left.
+async function resumeInstallation(actor,stock,stats,designFor,recalculate) {
+  if(!actor.items.get(stock.installing.itemId)) {
+    try{await assertInstallable(actor,stock,stats,designFor);}
+    catch(error) {
+      gmNotice(`${actor.name}: the saved installation of ${stock.name} can't be finished: ${failureText(error)}. Resolve it (for example, remove the entry or the conflicting part) before installing again.`);
+      throw Object.assign(new Error(`${stock.name}: its saved installation can't be finished: ${failureText(error)}.`),{publicMessage:`${stock.name}: its saved installation can't be finished (the GM has the reason).`,cause:error});
+    }
+  }
+  return `${stock.name}: installation finished from its saved successful roll.${await completeInstallation(actor,stock.inventoryId,recalculate)}`;
+}
+
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
@@ -72,25 +101,16 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
     stock=service.salvaged[index];
     if(stock.transfer)throw new Error(`${stock.name} is being transferred to another vehicle; transfer it again to finish before installing it.`);
-    if(stock.installing)return `${stock.name}: installation finished from its saved successful roll.${await completeInstallation(actor,stock.inventoryId,recalculate)}`;
-    validateRulesContext(stock.system.rules);
-    if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
-    if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
+    if(stock.installing)return resumeInstallation(actor,stock,stats,designFor,recalculate);
+    await assertInstallable(actor,stock,stats,designFor);
     if(stock.system.kind==="tire") {
       const target=finite(payload.tire,"Destination tire",{min:0,max:tires.length-1,integer:true});tire=tires[target];
       if(tire.wheelLost)throw new Error("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)throw new Error("Salvage the installed tire before replacing it.");
       if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))throw new Error("The salvaged tire must match the vehicle's tire specification.");
-    } else {
-      // Classic p. 41: installing a part uses the same roll as repairing it.
-      difficulty=installationProcedure(stock).difficulty;
-      if(stock.system.kind==="wheelguard"&&actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))throw new Error("This wheel position already has a shroud.");
-      if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
-      if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)throw new Error("The salvaged power unit does not match the design.");
-      const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock]);
-      if(!proposed.valid)throw new Error(proposed.errors.join(" "));
-      await assertPaid(actor,stock);
     }
+    // Classic p. 41: installing a part uses the same roll as repairing it.
+    else difficulty=installationProcedure(stock).difficulty;
   } else {
     if(!payload.target?.startsWith("tire:"))throw new Error("Choose a tire position.");
     index=finite(Number(payload.target.slice(5)),"Tire position",{min:0,max:tires.length-1,integer:true});tire=tires[index];
@@ -125,11 +145,10 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     }
   }
   const label=stock?.name??tire.label;
-  await privately(`${label}: the ${operation} attempt was not saved, so it changed nothing`,()=>applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects}));
+  const saved=await privately(`${label}: the ${operation} attempt was not saved, so it changed nothing`,()=>applyFundsTransaction(actor,{delta:attempt.success?-cost:0,kind:`service-${operation}`,label,insufficient:`A new matching tire requires $${cost}.`},{"system.service":service,...actorEffects}));
+  if(!saved||saved.cancelled)throw new Error(`${label}: the ${operation} attempt was cancelled before it was saved, so it changed nothing.`);
   const report=`${label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
   if(!itemId)return report;
-  // An unchanged-funds save goes through without a ledger entry, so a cancelled one shows only as a missing marker.
-  if((actor.system.service?.salvaged??[]).find(part=>part?.inventoryId===stock.inventoryId)?.installing?.itemId!==itemId)throw new Error(`${label}: the installation attempt was cancelled before it was saved, so it changed nothing.`);
   return report+await completeInstallation(actor,stock.inventoryId,recalculate);
 }
 
@@ -138,7 +157,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
 function sentPart(entry,source,destination) {
   const part=foundry.utils.deepClone(entry);delete part.transfer;
   part.originActorUuid??=source.uuid;
-  if(part.txId!=null){part.paidOn={vehicleUuid:source.uuid,txId:part.txId};delete part.txId;}
+  if(part.txId!=null){const paid=source.system.service?.ledger?.[part.txId];part.paidOn={vehicleUuid:source.uuid,txId:part.txId,payment:paid?{kind:paid.kind,delta:paid.delta,label:paid.label,at:paid.at}:null};delete part.txId;}
   if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;delete part.paidOn;}
   return part;
 }
@@ -149,7 +168,9 @@ const serviceCopy=actor=>{const service=withoutFunds(foundry.utils.deepClone(act
 export async function transferInventory(actor,payload,user) {
   // A marked entry resumes toward the destination its marker names.
   const source=serviceCopy(actor),index=payload.target?.startsWith("stock:")?source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6)):-1;
-  const entry=source.salvaged[index],resuming=entry?.transfer;
+  const entry=source.salvaged[index];
+  // A marked destination that no longer exists kept nothing delivered, so its marker no longer holds the entry.
+  let resuming=entry?.transfer;if(resuming&&!(await fromUuid(resuming.destinationUuid)))resuming=undefined;
   const destination=await fromUuid(resuming?.destinationUuid??payload.destinationUuid);
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
   assertSupportedRecord(actor);assertSupportedRecord(destination);

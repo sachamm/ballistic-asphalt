@@ -90,8 +90,9 @@ export async function applyFundsTransaction(actor,{txId,delta,kind,label="",insu
       let balance=null;try{balance=actorFunds(actor);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
       // A scoped zero change still records a marker so a replay is refused.
       if(!(inScope&&balance!==null)) {
-        if(Object.keys(update).length)await actor.update(update);
-        return {duplicate:false,txId:null,entry:null,before:balance,after:balance};
+        // No ledger entry confirms this save: a cancelled one is reported as cancelled.
+        const cancelled=Object.keys(update).length>0&&!(await actor.update(update));
+        return {duplicate:false,txId:null,entry:null,before:balance,after:balance,...(cancelled?{cancelled:true}:{})};
       }
     }
     const plan=planFundsTransaction(actor.system[root],{txId,delta,kind,label,at:Date.now()},insufficient);

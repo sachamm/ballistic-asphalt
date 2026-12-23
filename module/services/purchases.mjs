@@ -76,7 +76,7 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
   catch(error) {
     const waiting=(actor.system.service?.salvaged??[]).some(entry=>entry?.inventoryId===part.inventoryId&&!entry.installing);
-    return `${head} Installation was not completed: ${error.message}${waiting?" The part stays in the parts inventory for a later installation.":""}`;
+    return `${head} Installation was not completed: ${error.publicMessage??error.message}${waiting?" The part stays in the parts inventory for a later installation.":""}`;
   }
 }
 

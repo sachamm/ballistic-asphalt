@@ -85,7 +85,7 @@ test("a part bought on an unlinked Token's vehicle installs elsewhere against th
   await command("purchaseWeapon",f.a,{preset:"gun",mount:"front",person:f.p.id,tools:"basic"});
   const [bought]=f.a.system.service.salvaged;assert.ok(bought.txId);
   await command("service",f.a,{operation:"transferStock",target:`stock:${bought.inventoryId}`,destinationUuid:f.b.uuid});
-  const [moved]=f.b.system.service.salvaged;assert.deepEqual(moved.paidOn,{vehicleUuid:f.a.uuid,txId:bought.txId});
+  const [moved]=f.b.system.service.salvaged;assert.equal(moved.paidOn.vehicleUuid,f.a.uuid);assert.equal(moved.paidOn.txId,bought.txId);assert.equal(moved.paidOn.payment.delta,-1600);
   // The paying vehicle is a synthetic actor: reachable by UUID, not in the world's actors.
   game.actors.splice(game.actors.indexOf(f.a),1);assert.ok(!game.actors.some(actor=>actor.uuid===f.a.uuid));
   f.p.system.mechanic=3;
@@ -133,4 +133,53 @@ test("a part with a saved installation can't be transferred until it is finished
   await assert.rejects(f.install(f.a,id),/creation was cancelled/);
   await assert.rejects(command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid}),/saved installation; install it again to finish/);
   assert.deepEqual(f.b.system.service?.salvaged??[],[]);
+});
+
+// fromUuid no longer finds these documents (a deleted vehicle, a removed Token's actor).
+function gone(...documents) {
+  const lookup=globalThis.fromUuid,uuids=new Set(documents.map(document=>document.uuid));
+  globalThis.fromUuid=async uuid=>uuids.has(uuid)?null:lookup(uuid);
+  for(const document of documents){const at=game.actors.indexOf(document);if(at>=0)game.actors.splice(at,1);}
+}
+
+test("a saved installation whose place another part took meanwhile stops for the GM instead of finishing",async()=>{
+  const f=await setup(),plant=f.a.items.find(item=>item.system.kind==="plant");
+  await command("service",f.a,{operation:"salvage",target:plant.id,person:f.p.id,tools:"basic"});
+  const id=f.a.system.service.salvaged[0].inventoryId;
+  // A power unit is a harder job: this attempt rolls 12.
+  const Base=globalThis.Roll;globalThis.Roll=class extends Base{async evaluate(){const result=await super.evaluate();if(this.formula==="2d6")this.total=12;return result??this;}};
+  intercept(f.a,"createEmbeddedDocuments","cancel");
+  await assert.rejects(f.install(f.a,id),/creation was cancelled\); its successful roll is saved/);
+  // Another power unit is fitted meanwhile (the rebuild creates one).
+  await command("build",f.a);assert.equal(f.a.items.filter(item=>item.system.kind==="plant").length,1);
+  const notices=gmNotices();
+  await assert.rejects(f.install(f.a,id),error=>/saved installation can't be finished: Salvage the installed power unit first/.test(error.message)&&error.publicMessage==="Power unit: its saved installation can't be finished (the GM has the reason).");
+  assert.match(notices.join(" "),/Salvage the installed power unit first/);
+  assert.equal(f.a.items.filter(item=>item.system.kind==="plant").length,1);assert.ok(f.a.system.service.salvaged[0].installing);
+});
+
+test("a purchased part installs from its sent payment once the paying vehicle is gone",async()=>{
+  const f=await setup({mechanic:0});
+  await command("purchaseWeapon",f.a,{preset:"gun",mount:"front",person:f.p.id,tools:"basic"});
+  const [bought]=f.a.system.service.salvaged;
+  await command("service",f.a,{operation:"transferStock",target:`stock:${bought.inventoryId}`,destinationUuid:f.b.uuid});
+  gone(f.a);f.p.system.mechanic=3;
+  assert.match(await f.install(f.b,f.b.system.service.salvaged[0].inventoryId),/installPart succeeded/);
+  assert.equal(weapons(f.b).length,1);
+});
+
+test("a cancelled save of an unpaid service attempt is reported, not counted as done",async()=>{
+  const f=await setup(),before=structuredClone(f.a.system.service),tires=structuredClone(f.a.system.tires);
+  intercept(f.a,"update","cancel");
+  await assert.rejects(command("service",f.a,{operation:"salvageTire",target:"tire:0",person:f.p.id,tools:"basic"}),/salvageTire attempt was cancelled before it was saved, so it changed nothing/);
+  assert.deepEqual(f.a.system.service,before);assert.deepEqual(f.a.system.tires,tires);
+});
+
+test("an entry marked for a destination that no longer exists can be transferred elsewhere",async()=>{
+  const f=await setup(),id=await salvaged(f),third=vehicle("Third car",f.p);game.actors.push(third);
+  intercept(f.b,"update",{error:"Database write failed."});
+  await assert.rejects(command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid}),/not delivered/);
+  gone(f.b);
+  await command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:third.uuid});
+  assert.deepEqual(f.a.system.service.salvaged,[]);assert.equal(third.system.service.salvaged.length,1);assert.equal(third.system.service.salvaged[0].transfer,undefined);
 });
