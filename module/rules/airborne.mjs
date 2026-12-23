@@ -99,7 +99,7 @@ export function airborneMove(record,{kind,distance}) {
     :`Only ${remaining}" of flight remain; move that far, then the GM resolves the landing.`);
   return airborneTravel(record,distance);
 }
-// A flight record after the given travel, capped at the jump distance: a flight move or crash travel in flight.
+// A flight record after the given travel, capped at the jump distance.
 export const airborneTravel=(record,distance)=>({...record,flownInches:round(Math.min(record.inches,record.flownInches+Math.max(0,distance)))});
 
 // Weapon fire from a vehicle in flight. A present but unreadable record is

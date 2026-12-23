@@ -499,9 +499,12 @@ function tokenPose(token,source=readTokenGeometry(token)) {
   return { scale,offsetX:source.width*source.gridSize/2,offsetY:source.height*source.gridSize/2,length: source.height * source.gridSize / scale,width: source.width * source.gridSize / scale,
     pose: {x: (source.x + source.width * source.gridSize/2)/scale,y: (source.y + source.height * source.gridSize/2)/scale,rotation: source.rotation} };
 }
-async function updatePose(token, pose, scale) {
+function posePatch(token, pose, scale) {
   const source=token.toObject(true);
-  await token.update({x: pose.x * scale - source.width * token.parent.grid.size/2,y: pose.y * scale - source.height * token.parent.grid.size/2,rotation: pose.rotation},{animate: false});
+  return {x: pose.x * scale - source.width * token.parent.grid.size/2,y: pose.y * scale - source.height * token.parent.grid.size/2,rotation: pose.rotation};
+}
+async function updatePose(token, pose, scale) {
+  await token.update(posePatch(token,pose,scale),{animate: false});
 }
 function roadZones(scene,scale,state=encounter()) {
   return (scene.drawings?.contents??[]).flatMap(drawing=>{
@@ -596,7 +599,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
     // A field already checked this occupancy is a no-op unless burning oil repeats.
     const prior=zone.data.contacts?.[actor.uuid],repeat=zone.data.kind==="burningOil"&&(!prior||prior.kind!==zone.data.kind||stamp-prior.stamp>=5);
-    const noop=(zone.data.checked??[]).includes(actor.uuid)&&!repeat;
+    // Arrival ignores occupancy recorded before takeoff.
+    const noop=!arrival&&(zone.data.checked??[]).includes(actor.uuid)&&!repeat;
     const touches=padding=>pose=>mine?actor.system.tires.some(tire=>!tire.missing&&zoneContact([tirePoint(pose,tire.corner,geometry.length,geometry.width)],0,0,zone,padding)):zoneContact([pose],geometry.length,geometry.width,zone,padding);
     // Direct contact is preferred; a proximity contact reached earlier is
     // `near`, the fallback when automation stops before the direct contact.
@@ -912,8 +916,11 @@ function flightOf(actor) {
   try{return readAirborne(value);}
   catch{throw new Error(`${actor.name}'s saved flight record is unsupported; the GM reviews it before any counter moves past it.`);}
 }
-// Whether this counter is in flight: its vehicle's valid flight record is bound to it (a record saved before counters were bound
-// belongs to the vehicle's first active counter). Every contact check asks per counter, so a vehicle's other counters stay grounded.
+// Whether this counter is in flight (an unbound record belongs to the first active counter).
+// Flight-restricted actions only on the bound counter.
+function requireFlightCounter(actor,token) {
+  if(flightOf(actor)&&!counterInFlight(token))throw new Error("This flight belongs to another of this vehicle's counters; use that counter.");
+}
 function counterInFlight(token) {
   const actor=token?.actor;if(!actor)return false;
   const flight=flightOf(actor);if(!flight)return false;
@@ -922,14 +929,14 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:actor.system.conditions,crash:actor.system.turnState.crash??null,sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),able=driver?.system.health.value>=2;return {speed:actor.system.speed,handling:actor.system.handling,conditions:clone(actor.system.conditions),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:driver?.id??null,able,skill:able?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether oil (or burning oil) lies under the counter, at `at` or its saved pose.
 function oilAt(token,state,at=null) {
   if(!token)return false;
   const geometry=tokenPose(token);
   return roadZones(token.parent,geometry.scale,state).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));
 }
-// The counter a flight belongs to (its bound counter, else the vehicle's first active one); a bound counter no longer present stops the GM.
+// The flight's counter (bound, else the first active one); a missing bound counter stops the GM.
 function flightCounter(actor) {
   const bound=actor.system.turnState?.airborne?.counter,tokens=actor.getActiveTokens(false,true);
   if(!bound)return tokens[0];
@@ -944,12 +951,11 @@ function takeoffCounter(actor,payload) {
   if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
   return tokens[0]?.uuid??null;
 }
-// What a jump landing reads and works out before its one write (jumping.mjs): the control facts with oil under the counter and working brake control,
-// the tires and handling class, whether tire losses bring hazards (an encounter participant) and the tire options their consequences depend on.
+// What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=flightCounter(actor);return {...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))};},
-  // From the tires the landing was worked out for (checked against the vehicle before each write).
+  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
+  // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
@@ -977,7 +983,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   return outcome.summary;
 }
 
-// A control check's outcome from the facts it reads (seen) and its dice, without writing: the update, its summary and the crash it saves (if any).
+// A control check's outcome from its facts and dice, without writing.
 async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,onLoss=null,inherit=true}={}) {
   let environment=road&&difficulty>0?conditionDifficulty(seen.conditions):0;
   if(road&&difficulty>0&&seen.oil)environment+=2;
@@ -1618,7 +1624,7 @@ async function advancePhase(user,payload) {
   assertPhaseDebrisUsable(state);
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
-  // Every participant's flight record is read before any phase-end write: a malformed one stops the advance cleanly for the GM.
+  // Flight records are read before any phase-end write.
   for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&!actor.system.destroyed)flightOf(actor);}
   await assertMovementComplete(state);
   const generated=JSON.stringify(state);
@@ -1778,7 +1784,7 @@ async function advancePhase(user,payload) {
     for(const uuid of state.participants) {
       const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
       const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene.id);
-      // A counter in flight touches no ground; its ground contacts are resolved when it lands.
+      // No ground contact in flight.
       if(token&&!counterInFlight(token))summaries.push(...await processZones(actor,token,[tokenPose(token).pose],state));
     }
   }
@@ -2033,14 +2039,14 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="jumpTakeoff")return recordJumpTakeoff(actor,payload,local,state,takeoffCounter(actor,payload));
   if(action==="jumpLanding") {
-    // A recorded flight's counter, read before the landing removes the record: the ground under it is resolved once it has landed.
+    // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;
     const report=await resolveJumpLanding(actor,payload,state,landingRules(state,headingOfTravel(actor,local.heading)));
     if(!counter||flightOf(actor))return report;
     let ground;
     try {
       const at=tokenPose(counter).pose,zoneOutcome={};
-      // Arriving from the air is a contact: mines and spikes under the landing pose are touched as by movement.
+      // Arriving from the air is a contact, as by movement.
       ground=[...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
     } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
     return ground.length?`${report}; ${ground.join("; ")}`:report;
@@ -2065,13 +2071,13 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     verifyMovementScene(token,geometry,sceneInputReadSet);
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
-    if(airborne&&!counterInFlight(token))throw new Error("This flight belongs to another of this vehicle's counters; move that counter.");
+    requireFlightCounter(actor,token);
     const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
       const priorTurnState=clone(actor.system.turnState);
-      // What the progress write must save, captured before it is submitted (the write gets its own copy), so a wrapper editing the submitted state in place can't change it.
+      // Expected values, copied before the write.
       const expectedProgress=JSON.parse(JSON.stringify({spent:nextTurnState.spent??null,phase:nextTurnState.phase??null}));
       try{await moveInFlight(actor,airborne,{saveProgress:()=>actor.update({"system.turnState":replace(clone(nextTurnState))}),restoreProgress:()=>actor.update({"system.turnState":replace(clone(priorTurnState))}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>poseSnapshot(token),original:poseSnapshot(token),intended:{...poseSnapshot(token),...tokenPatch},progressSaved:saved=>sameFacts({spent:saved?.spent??null,phase:saved?.phase??null},expectedProgress)});}
       catch(error) {
@@ -2079,9 +2085,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
         // The counter moved, though not where planned, and the move's
         // allowance is spent: movement has begun this phase, and road effects
         // are resolved along the straight line to where the counter was saved.
-        // Movement is recorded as begun first, and a later failure keeps the reconciliation warning.
+        // Movement is recorded as begun first.
         state.movementStarted=true;await saveEncounter(state);clearPreview();
-        // A counter in flight touches no ground on the way: its ground contacts are resolved when it lands.
+        // No ground contact in flight; resolved at the landing.
         throw error;
       }
     } else {
@@ -2092,7 +2098,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // counter: an update a hook cancels leaves it where it was. The landing
     // pose and scene level are read together, before any later await.
     const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
-    // A flight move touches no ground: road fields, terrain and surface under the flight path are resolved where it lands.
+    // A flight move touches no ground; it is resolved where it lands.
     const zoneOutcome={},road=airborne?[]:await processZones(actor,token,path,state,zoneOutcome);
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
@@ -2285,7 +2291,7 @@ async function updateTires(actor,tires,state,heading,options) {
   return summaries;
 }
 
-// A wheel loss's crash (Crash Table 1 at D6) from the facts it reads and its dice, without writing.
+// A wheel loss's crash (Crash Table 1 at D6) from facts and dice, without writing.
 async function wheelLossCrash(seen,state,dice,inherit=true) {
   const crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:seen.speed,difficulty:6,skill:seen.skill,modifier:terrainCrashModifier(seen.conditions)});
   if(seen.crash&&crash.total<seen.crash.total)return {update:{},crashRoll,crash,saved:null};
@@ -2349,7 +2355,8 @@ async function continueSpecial(actor,payload,state,user) {
 async function resolveCrash(actor,payload,state,user) {
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),local=localState(actor,state),crash=local.crash;
   if(!crash)throw new Error("No crash is pending.");
-  // Crash travel in flight counts toward the jump distance and ends with it; the GM resolves the landing before the crash moves on.
+  // Crash travel in flight counts toward the jump distance and ends with it.
+  requireFlightCounter(actor,token);
   const flying=counterInFlight(token),flight=flying?readAirborne(local.airborne):null;
   if(flight&&flightComplete(flight))throw new Error("The jump distance is complete; the GM resolves the landing before the crash moves on.");
   if(crash.notBefore>phaseStamp(state))throw new Error("This crash takes effect in the next phase with movement; finish any remaining straight movement first.");
@@ -2374,7 +2381,15 @@ async function resolveCrash(actor,payload,state,user) {
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Crash movement contacts ${other.name}; resolve the collision instead.`);
   }
   if(vault)await refreshHandlingEquipment(actor);
-  await updatePose(token,result,geometry.scale);
+  const flown=crash.kind==="fishtail"?0:distance;
+  if(flight) {
+    // As a flight move: confirmed progress, then the counter, reconciled by its saved position.
+    const patch=posePatch(token,result,geometry.scale),original=poseSnapshot(token),progress=clone({airborne:airborneTravel(flight,flown),spent:local.spent+flown,phase:phaseKey(state)});
+    const prior=clone({airborne:actor.system.turnState.airborne,spent:actor.system.turnState.spent??0,phase:actor.system.turnState.phase??null});
+    const write=values=>()=>actor.update({"system.turnState":replace({...clone(actor.system.turnState),...clone(values)})});
+    try{await moveInFlight(actor,progress.airborne,{saveProgress:write(progress),restoreProgress:write(prior),moveToken:()=>token.update(patch,{animate:false}),readToken:()=>poseSnapshot(token),original,intended:{...original,...patch},progressSaved:saved=>sameFacts({spent:saved?.spent??null,phase:saved?.phase??null},{spent:progress.spent,phase:progress.phase})});}
+    catch(error){if(error.adjusted){state.movementStarted=true;await saveEncounter(state);clearPreview();}throw error;}
+  } else await updatePose(token,result,geometry.scale);
   let next=null;
   if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
   // New outcomes record the followup's own slowdown. Missing historical metadata
@@ -2407,14 +2422,21 @@ async function resolveCrash(actor,payload,state,user) {
   const newCrash=intervening&&JSON.stringify(intervening)!==JSON.stringify(crash)&&intervening.total>=crash.total;
   if(newCrash)next=clone(intervening);
   if(next)next.notBefore=phaseStamp(state)+1;
-  // Speed is fixed in flight: a skid's slowdown is skipped, as other crash slowing is (the flight keeps its takeoff speed).
+  // Speed is fixed in flight: no skid slowdown.
   const speed=flight?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
-  await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,crash.kind==="fishtail"?0:distance)}:{}),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
+  const followUp=next?{...next,...(newCrash?{}:{started:true})}:null;
+  const finish=()=>actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,flown)}:{}),phase:phaseKey(state),spent:local.spent+flown,maneuvered:local.maneuvered||crash.kind==="skid",crash:clone(followUp),rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
+  // In flight the follow-up is confirmed; a lost write is reported for the GM.
+  if(!flight)await finish();
+  else {
+    const expected=clone(followUp),done=await confirmedWrite(finish,()=>sameFacts(actor.system.turnState.crash??null,expected)&&actor.system.speed===speed);
+    if(!done.saved)throw new Error(`${actor.name}: the crash moved the counter in flight and its flight progress is saved, but its follow-up crash state was not${done.error?` (${done.error.message??done.error})`:""}; the GM sets the pending crash and speed before anything moves again.`);
+  }
   await refreshHandlingEquipment(actor);
   // Contacts on the slide keep the crash's direction of travel; after a skid's
   // slide, the rest of the move is ordinary travel.
   const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
-  // Crash travel in flight touches no ground: the ground where it lands is resolved with the landing.
+  // Crash travel in flight touches no ground.
   const zoneOutcome={},road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
   if(!flying)road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();

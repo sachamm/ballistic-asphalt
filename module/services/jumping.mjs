@@ -75,7 +75,7 @@ export async function recordJumpTakeoff(actor,payload,local,state,counter=null) 
   const record={...planJumpTakeoff(actor,payload,local,state),id:foundry.utils.randomID(),...(counter?{counter}:{})},expected=JSON.parse(JSON.stringify(record));
   try{await writeFlight(actor,{"system.turnState.airborne":record},saved=>sameFacts(saved??null,expected),"The takeoff was not saved; the vehicle is not in flight. Try again.");}
   catch(error) {
-    // The vehicle was grounded before; a record saved other than requested is removed again, or reported.
+    // A record saved other than requested is removed, or reported.
     if(actor.system.turnState?.airborne==null)throw error;
     try{await actor.update({"system.turnState.airborne":null});}catch{}
     if(actor.system.turnState?.airborne==null)throw new Error("The takeoff was saved other than requested and has been removed again; the vehicle is not in flight. Try again.");
@@ -120,7 +120,7 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   try {await moveToken();}
   catch(error) {failure=error?.message??String(error);}
   const at=readToken();
-  // Whole snapshots (position, size, rotation, level, elevation), as evening-out compares them.
+  // Whole snapshots, as evening-out compares them.
   const same=sameSnapshot;
   if(same(at,intended))return;
   const reason=failure??"the counter update was not saved as requested";
@@ -153,7 +153,7 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   const rolled=[];
   for(const tire of tireEntries(facts))rolled.push(eligible(tire)?{...tire,roll:(await dice("1d6")).total}:tire);
   const result=jumpLanding({distanceFeet:plan.launch.feet,slope:plan.slope,tires:rolled});
-  // Every step of the landing uses the recorded takeoff speed; the saved facts keep the current one for change detection.
+  // The landing uses the takeoff speed; the facts keep the current one.
   const update={},lines=[],now={...facts,speed:plan.speed};
   const apply=(changes,crash=null)=>{Object.assign(update,changes);if("system.handling" in changes)now.handling=changes["system.handling"];if(crash)now.crash=crash;};
   const checks=result.tireChecks.map((check,index)=>{
@@ -198,15 +198,14 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   sameFlight();
   // Another request may have saved rolls for this flight meanwhile: they are never overwritten.
   if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??null))throw new Error("Another request saved this flight's landing meanwhile; nothing was applied. Resolve the landing again.");
-  // The vehicle is checked before the rolls are saved, so a change during the dice never leaves stale rolls saved.
+  // Checked before the rolls are saved, too.
   if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
   if(recorded&&!saved) {
-    // Compared with a copy taken before the write, so a wrapper editing the submitted record in place can't change what is expected.
+    // Compared with a copy taken before the write.
     const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));
     try{await writeFlight(actor,{"system.turnState.airborne.landing":landing},record=>sameFacts(record?.landing??null,expected),"The landing rolls were not saved; no landing effect was applied. Try again.");}
     catch(error) {
-      // Landing rolls saved other than rolled are removed again (the flight is put back without them, whole), so a retry never replays
-      // dice this request did not roll; if they cannot be removed, the GM reviews them before the landing is resolved.
+      // Rolls saved other than rolled are removed, so a retry never replays them.
       if(actor.system.turnState?.airborne?.landing===undefined)throw error;
       try{await actor.update({"system.turnState.airborne":new foundry.data.operators.ForcedReplacement(JSON.parse(JSON.stringify(flight)))});}catch{}
       if(actor.system.turnState?.airborne?.landing===undefined&&sameFacts(flightNow(),flight))throw new Error("The landing rolls were saved other than rolled and have been removed again; no landing effect was applied. Try again.");
@@ -222,7 +221,7 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   // Every written path's value before the write: unchanged everywhere means nothing was applied.
   const before=Object.fromEntries(Object.keys(update).map(path=>[path,JSON.parse(JSON.stringify(readPath(actor,path)??null))])),unchanged=()=>Object.entries(before).every(([path,value])=>sameFacts(readPath(actor,path)??null,value));
   let error=null;
-  // An unrecorded landing that changes nothing (all values already saved) is not written: Foundry reads a no-op update as cancelled.
+  // A no-op unrecorded landing is not written (Foundry reads it as cancelled).
   if(recorded||!written()){try{await actor.update(update);}catch(caught){error=caught;}}
   const reason=error?` (${error?.message??error})`:"";
   const landed=written()&&(!recorded||actor.system.turnState?.airborne==null);

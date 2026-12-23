@@ -970,29 +970,20 @@ constant already applies it to jumps.
   grounded movement, special-maneuver continuation and crash movement pass
   under a counter in flight until it lands. Line-of-fire obstruction is
   unchanged in both directions. The GM collision command is unchanged.
-- Only the counter bound to the flight (the one that took off) is in flight.
-  A vehicle's other counters stay grounded and keep blocking, in ordinary
-  movement, special-maneuver continuation and crash movement alike.
-- A vehicle in flight touches no ground. Road fields, mines, terrain and the
-  road surface under the flight path, including at each phase end, are not
-  applied. Once the GM resolves the landing, the ground under the counter is
-  resolved as a contact. Mines and spikes there are touched as if driven onto.
-  Terrain Regions under the landing footprint (debris, obstacle, water, ditch,
-  rubble, fixed obstacle) count as a fresh entry from the air, so their entry
-  effects apply. The source gives no rule for landing inside terrain. This is
-  the conservative reading (the vehicle arrives on that ground), pending
-  Sacha's confirmation.
-  - The landing hazard itself still reads the road surface saved before
-    takeoff. The surface of a Region it lands on is settled after the landing
-    hazard. Oil under the landing spot does count toward the landing hazard.
-- Crash movement in flight counts toward the jump distance and cannot carry
-  the counter past its end. Once the distance is flown, the GM resolves the
-  landing before the crash continues.
-- A vehicle in flight cannot even out after a maneuver made before takeoff,
-  because it moves only straight.
-- Landing rolls that read back other than rolled are removed again. A retry
-  then rolls afresh and never replays dice this request did not roll. If they
-  cannot be removed, the GM reviews them before resolving the landing.
+- Only the counter that took off is in flight. The vehicle's other counters
+  stay grounded, keep blocking, and are refused flight-restricted actions
+  (moves and crashes).
+- A flight touches no ground: road fields, terrain and surface under its path
+  are skipped, phase ends included. After the landing, the ground under the
+  counter is a fresh contact, ignoring occupancy recorded before takeoff.
+  Terrain Regions there (debris, obstacle, water, ditch, rubble, fixed
+  obstacle) apply their entry effects. The source has no rule for landing in
+  terrain; this conservative reading awaits Sacha. The landing hazard reads
+  the pre-takeoff road surface; oil under the landing spot counts.
+- Crash travel in flight counts toward the jump distance, stops at its end,
+  and keeps the speed. Its writes are confirmed like a flight move.
+- No evening-out in flight. Landing rolls that read back other than rolled are
+  removed, so a retry rolls afresh.
 
 Implementation policies (not settled source contracts):
 - Flight timing. Pp. 15–16 give jump distance but no jump flight time; the

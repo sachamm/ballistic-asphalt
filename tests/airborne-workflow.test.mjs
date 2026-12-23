@@ -414,7 +414,6 @@ test("another vehicle's malformed flight record refuses the move until the GM re
   assert.deepEqual({x:counter.x,y:counter.y},before);
 });
 
-// A recorded landing saves its dice and facts with the flight, then applies everything in one update that removes the flight record.
 test("a cancelled or rejected landing write applies nothing, and a retry replays the saved dice once",async()=>{
   for(const failure of [{cancel:true},{}]) {
     resetGameplay();
@@ -530,11 +529,11 @@ test("a flight replaced or removed while the landing is rolled is not landed",as
 test("a takeoff or flight move a hook altered in place is not taken as saved",async()=>{
   const {vehicleRecord,counter}=await car(),original=vehicleRecord.update.bind(vehicleRecord);
   vehicleRecord.update=async update=>{const record=update["system.turnState.airborne"];if(record){record.angle=15;vehicleRecord.update=original;}return original(update);};
-  // The altered record was saved: it is removed again, and the vehicle is reported grounded only once it is.
+  // The altered record is removed again.
   await assert.rejects(command("jumpTakeoff",vehicleRecord,{angle:30}),/saved other than requested and has been removed again; the vehicle is not in flight/);
   assert.equal(vehicleRecord.system.turnState.airborne,null);
   await command("jumpTakeoff",vehicleRecord,{angle:30});
-  // The progress write keeps the distance but drops the flight's id: the counter does not move.
+  // A progress write dropping the flight id: the counter does not move.
   const x=counter.x,y=counter.y;
   vehicleRecord.update=async update=>{const state=update["system.turnState"];const value=state?.value??state;if(value?.airborne){delete value.airborne.id;vehicleRecord.update=original;}return original(update);};
   await assert.rejects(command("move",vehicleRecord,straight(counter)),/flight progress was (not|only partly) saved/);
@@ -592,7 +591,7 @@ test("tire-loss consequences of a landing use the takeoff speed, as the landing 
   vehicleRecord.system.tires[0].value=1;vehicleRecord.system.speed=0;
   scriptDice([1,4,4,4,6,6,6,6,6,6,6,6]);
   const report=await command("jumpLanding",vehicleRecord,sheetPayload);
-  // At the 60 mph takeoff speed a lost tire's hazard needs a control roll; at the current 0 mph it would not.
+  // At 60 mph a lost tire needs a control roll; at 0 mph it would not.
   assert.match(report,/front-left: handling -?\d+; 1d6 \d/);
 });
 
@@ -648,7 +647,6 @@ test("crash travel in flight counts toward the jump distance and stops at its en
   vehicleRecord.system.turnState.crash={kind:"skid",total:0,distance:1,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1,controlled:true};
   await command("crash",vehicleRecord,{tokenUuid:counter.uuid});
   assert.equal(vehicleRecord.system.turnState.airborne.flownInches,2,"the crash travel is flown distance");
-  // Another crash before the landing cannot carry the counter past the end of the jump.
   vehicleRecord.system.turnState.crash={kind:"skid",total:0,distance:1,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1,controlled:true};
   await assert.rejects(command("crash",vehicleRecord,{tokenUuid:counter.uuid}),/jump distance is complete; the GM resolves the landing/);
   vehicleRecord.system.turnState.crash=null;
@@ -671,24 +669,21 @@ test("a grenade launcher fired from a vehicle in flight takes the airborne -2",a
 });
 
 test("an area sweep from a vehicle in flight takes the airborne -2",async()=>{
-  // The lowest 2d6 total that hits two stationary pedestrians, grounded or in flight.
+  // The lowest 2d6 total hitting both pedestrians.
   const threshold=async airborne=>{
     for(let total=2;total<=12;total++) {
       resetGameplay();
-      const drv=driver("Sweeper");drv.system.gunnery=2;const p1=driver("Ped 1"),p2=driver("Ped 2");
-      for(const p of [p1,p2])Object.assign(p.system,{pedestrian:{pace:"stationary"},bodyArmor:{value:20,max:20}});
-      const car=vehicle("Laser car",drv);car.system.power={value:50,max:50};
+      const drv=driver("Sweeper"),peds=[driver("P1"),driver("P2")],car=vehicle("Laser car",drv);
+      for(const p of peds)Object.assign(p.system,{pedestrian:{pace:"stationary"},bodyArmor:{value:20,max:20}});
+      car.system.power={value:50,max:50};
       await car.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:10,max:10}}},structuredClone(PRESETS.laser)]);
-      const laser=car.items.find(item=>item.system.kind==="laser");game.actors.push(drv,p1,p2,car);
-      const counter=token(car,0,500,0),t1=token(p1,0,200,0),t2=token(p2,30,200,0);canvas.scene=scene;
+      game.actors.push(drv,...peds,car);const counter=token(car,0,500,0),targets=peds.map((p,i)=>token(p,30*i,200,0).uuid);canvas.scene=scene;
       await command("start");if(airborne)car.system.turnState.airborne=flightOf(counter);
       globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=this.formula==="2d6"?total:6;this.dice=[{results:[{result:this.total}]}];return this;}};
-      if(/2\/2 hits/.test(await command("areaSweep",car,{itemId:laser.id,targetUuids:[t1.uuid,t2.uuid]})))return total;
+      if(/2\/2 hits/.test(await command("areaSweep",car,{itemId:car.items.find(item=>item.system.kind==="laser").id,targetUuids:targets})))return total;
     }
-    return 13;
   };
-  const grounded=await threshold(false);assert.ok(grounded<=10,"the grounded sweep can hit");
-  assert.equal(await threshold(true),grounded+2);
+  const grounded=await threshold(false);assert.ok(grounded<=10);assert.equal(await threshold(true),grounded+2);
 });
 
 for(const landed of [false,true])test(`grounded special-maneuver continuation ${landed?"is blocked by a counter that has landed":"passes under a counter in flight"}`,async()=>{
@@ -719,10 +714,10 @@ test("road fields under the flight path are not touched; the ground where the ve
   await command("jumpTakeoff",vehicleRecord,{angle:30});
   await command("move",vehicleRecord,straight(counter));await command("next");
   await command("move",vehicleRecord,straight(counter));
-  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[9,9,9,9],"no spike damage in flight, nor at the phase end");
+  assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[9,9,9,9]);
   scriptDice([4,4,4,4,1,1,1,1,1,1,1,1,1,1]);
   const report=await command("jumpLanding",vehicleRecord,sheetPayload);
-  assert.match(report,/spikes/,"the spikes where it lands are resolved with the landing");
+  assert.match(report,/spikes/);
 });
 
 test("a skid resolved in flight keeps the takeoff speed",async()=>{
@@ -735,28 +730,69 @@ test("a skid resolved in flight keeps the takeoff speed",async()=>{
   assert.equal(vehicleRecord.system.turnState.airborne.speed,40);assert.ok(vehicleRecord.system.turnState.airborne.flownInches>1);
 });
 
-for(const [kind,extra,pattern] of [["debris",{},/Landing zone/],["water",{depthFeet:1},/Landing zone/]])test(`a landing inside a ${kind} Region is a fresh entry: its entry effects apply`,async()=>{
+for(const [kind,extra,effect] of [["debris",{},record=>assert.deepEqual(record.system.tires.map(tire=>tire.value),[8,8,8,8],"each tire takes its debris damage")],["water",{depthFeet:1},record=>assert.equal(record.system.handling,-1,"the water's D2 hazard follows the landing's D2")]])test(`a landing inside a ${kind} Region is a fresh entry: its entry effects apply`,async()=>{
   const {vehicleRecord,counter}=await car();
-  // The Region covers only where the 2" flight ends (the counter lands at y 600).
+  // Covers only the landing spot (y 600).
   const region=new RegionDocument();region.name="Landing zone";region.documentName="Region";
   Object.assign(region.source,{name:"Landing zone",shapes:[{type:"rectangle",x:-50,y:560,width:200,height:180,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind,...extra}}}});
   scene.regions.push(region);
   await command("jumpTakeoff",vehicleRecord,{angle:30});
   await command("move",vehicleRecord,straight(counter));await command("next");
   const flown=await command("move",vehicleRecord,straight(counter));
-  assert.doesNotMatch(flown,/Landing zone/,"nothing applies in flight");
+  assert.doesNotMatch(flown,/Landing zone/);
   scriptDice(Array(24).fill(4));
   const report=await command("jumpLanding",vehicleRecord,sheetPayload);
-  assert.match(report,pattern,"the Region's entry is resolved with the landing");
+  assert.match(report,new RegExp(`Landing zone \\(${kind}\\)`));effect(vehicleRecord);
 });
 
 test("a malformed flight record stops the phase advance before any phase-end write",async()=>{
   const {vehicleRecord}=await car();
   await command("skipMovement",vehicleRecord);
-  // A queued hit resolves at the phase end: it must not apply before the record is refused.
+  // The queued hit must not apply.
   vehicleRecord.system.turnState.airborne={kind:"jump",angle:30};vehicleRecord.system.handling=0;
   saved.pending.push({actorUuid:vehicleRecord.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
   const phase=saved.phase,speed=vehicleRecord.system.speed,armor=JSON.stringify(vehicleRecord.system.armor);
   await assert.rejects(command("next"),/Jumper's saved flight record is unsupported/);
   assert.equal(saved.phase,phase,"the phase did not advance");assert.equal(vehicleRecord.system.speed,speed);assert.equal(vehicleRecord.system.handling,0,"no phase-end write");assert.equal(JSON.stringify(vehicleRecord.system.armor),armor,"the queued hit did not apply");assert.equal(saved.pending.length,1);
+});
+
+test("a crash of a vehicle in flight is resolved only on the counter that took off",async()=>{
+  const {vehicleRecord,counter}=await car(),other=token(vehicleRecord,600,800,0);
+  await command("jumpTakeoff",vehicleRecord,{angle:30,tokenUuid:counter.uuid});
+  vehicleRecord.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:10,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
+  await assert.rejects(command("crash",vehicleRecord,{tokenUuid:other.uuid}),/belongs to another of this vehicle's counters/);
+  assert.equal(vehicleRecord.system.speed,40);assert.equal(vehicleRecord.system.turnState.airborne.flownInches,0);
+});
+
+test("crash travel in flight confirms its writes: a counter that does not move restores the progress, a lost follow-up is reported",async()=>{
+  const {vehicleRecord,counter}=await car(),skid=()=>({kind:"skid",total:0,distance:0.25,deceleration:0,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.crash=skid();
+  const move=counter.update;counter.update=async()=>undefined;
+  await assert.rejects(command("crash",vehicleRecord,{tokenUuid:counter.uuid}),/counter did not move.*flight progress was restored/);
+  counter.update=move;
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,0);assert.equal(vehicleRecord.system.turnState.spent??0,0);assert.ok(vehicleRecord.system.turnState.crash);
+  const original=vehicleRecord.update.bind(vehicleRecord);
+  vehicleRecord.update=async update=>"system.speed" in update&&"system.turnState" in update?undefined:original(update);
+  await assert.rejects(command("crash",vehicleRecord,{tokenUuid:counter.uuid}),/flight progress is saved, but its follow-up crash state was not; the GM sets/);
+  vehicleRecord.update=original;
+  assert.ok(vehicleRecord.system.turnState.airborne.flownInches>0);assert.equal(vehicleRecord.system.turnState.airborne.flownInches,vehicleRecord.system.turnState.spent,"the progress matches the counter's travel");
+});
+
+test("conditions changed in place during the landing control roll stop the landing for the GM",async()=>{
+  const {vehicleRecord}=await car({speed:60,handling:1});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  vehicleRecord.system.turnState.airborne.flownInches=vehicleRecord.system.turnState.airborne.inches;vehicleRecord.system.conditions={weather:"dry"};
+  let rolls=0;globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){if(++rolls===5)vehicleRecord.system.conditions.weather="ice";this.total=4;this.dice=[{results:[{result:4,active:true}]}];return this;}};
+  await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/vehicle changed since this landing was rolled/);
+  assert.ok(vehicleRecord.system.turnState.airborne,"still in flight");assert.deepEqual(vehicleRecord.system.tires.map(tire=>tire.value),[9,9,9,9]);
+});
+
+test("landing in the spike field it took off from is a fresh contact",async()=>{
+  const {vehicleRecord,counter}=await car();
+  roadDrawing({x:0,y:550,rotation:0,shape:{width:50,height:400},flags:{"ballistic-asphalt":{hazard:{kind:"spikes",created:1,checked:[vehicleRecord.uuid]}}}});
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  await command("move",vehicleRecord,straight(counter));await command("next");await command("move",vehicleRecord,straight(counter));
+  scriptDice([4,4,4,4,1,1,1,1,1,1,1,1,1,1]);
+  assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/spikes/);
 });

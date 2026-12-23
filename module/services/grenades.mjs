@@ -286,7 +286,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     computer,
     maneuver:-(local.maneuver??0),
     visibility:personalImpairment(gunner.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),
-    // A grenade launcher is a vehicle weapon: fire from a vehicle in flight takes the airborne -2 too.
+    // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+(local.paintedUntil>=state.turn?-2:0)
   };
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});

@@ -55,7 +55,7 @@ function noteText(step) {
 
 // Read-only pass: this move's terrain candidates in path order and a resolver
 // that settles each one as processZones reaches it among the road-field events.
-// arrival: the path is a jump landing (the counter arrives from the air), so Regions under it are fresh entries.
+// arrival: a jump landing; Regions under it are fresh entries.
 export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=false}) {
   const none={reports:[],candidates:[],resolver:null,phase:null,stop:null};
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
