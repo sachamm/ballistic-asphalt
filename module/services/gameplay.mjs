@@ -42,7 +42,7 @@ import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {installArmor,purchaseAccessory,purchaseArmor,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer} from "./inventory-service.mjs";
-import {accessoryPlan,armorPlan,weaponPlan} from "../rules/purchases.mjs";
+import {accessoryPlan,armorPlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
@@ -131,11 +131,11 @@ function setPreviewFeedback(value) {
   Hooks.callAll?.("ballisticAsphaltMovementPreview",previewFeedback.actorUuid);
 }
 
-export function designFor(actor,items,{sidecarAttached,armor:armorOverride}={}) {
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride}={}) {
   const crew = actor.system.crew;
   const hasSidecar = Boolean(actor.system.design.sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
-  const scArmor = hasSidecar ? (actor.system.sidecarArmor ?? {}) : {};
+  const scArmor = hasSidecar ? (sidecarArmorOverride ?? actor.system.sidecarArmor ?? {}) : {};
   return construction({ ...actor.system.design,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
@@ -1533,8 +1533,10 @@ async function buildVehicle(actor,state) {
   // The original armor profile is saved with the initialization itself; a vehicle built before profiles existed records
   // its armor as it is, labelled legacy.
   const originalArmor=actor.system.initialized&&actor.system.originalArmor?.recorded?clone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:!fresh});
+  // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
+  const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {
@@ -1594,6 +1596,7 @@ async function startEncounter(user) {
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
     if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await actor.update({"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})});
+    if(actor.system.initialized&&actor.system.design.sidecar&&!actor.system.originalSidecarArmor?.recorded)await actor.update({"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,actor.system.sidecarArmor,{legacy:true})});
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
@@ -2071,8 +2074,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
   if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="edgeLandingClear"){requireGM(user);return clearEdgeLanding(actor);}
-  if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
-  if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
+  if(action==="installArmor")return installArmor(actor,payload,state,user,roll,(armor,sidecarArmor)=>designFor(actor,undefined,{armor,sidecarArmor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
     if(state.active){requireEncounter(actor,state);if(payload.phase!==phaseKey(state))throw new Error("The phase has changed.");}
     return configureMagazines(actor,payload,state);

@@ -3,6 +3,7 @@ import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
+import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 
@@ -274,6 +275,65 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   };
 }
 
+// Classic p. 52: an attached sidecar carries armor in all six locations, of one material that may differ from the
+// cycle's, priced per point by its frame. Its original armor is recorded like the body's (first build, or the armor
+// installed when first needed on an older vehicle).
+export function sidecarArmorPlan(design,sidecarArmor={},{legacy=false}={}) {
+  const frame=choice(design?.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame");
+  const armorType=choice(design.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type");
+  const facings=Object.fromEntries(FACINGS.map(facing=>[facing,{plastic:armorFacingPoints(sidecarArmor,null,facing,"plastic"),metal:armorFacingPoints(sidecarArmor,null,facing,"metal")}]));
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",frame,armorType,facings};
+}
+
+// Sidecar armor points (Classic pp. 41, 49 and 52): the frame's per-point cost and weight times the material factors
+// (metal 2.5 and 5), ten percent more for points beyond the original sidecar facing, installed like body armor.
+// A sidecar of another frame than the recorded one is not original, so all its points pay the retrofit charge.
+export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,currentArmor=0,originalSidecarArmor=null}) {
+  const body=choice(design?.body,Object.keys(BODIES),"body");
+  if(!body.startsWith("cycle"))throw new Error("Only a cycle can carry a sidecar.");
+  const frame=choice(design.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame");
+  choice(facing,FACINGS,"armor facing");
+  choice(layer,["plastic","metal"],"armor layer");
+  const armorType=layer==="metal"?"metal":choice(design.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type");
+  finite(points,"Armor modification points",{min:1,integer:true});
+  finite(currentArmor,"Current facing armor",{min:0,integer:true});
+  const {armorCost,armorWeight}=SIDECAR_FRAMES[frame];
+  const [costFactor,weightFactor]=layer==="metal"?[2.5,5]:ARMOR[armorType];
+  const unitCost=armorCost*costFactor,unitWeight=armorWeight*weightFactor;
+  const plan=activePlan(originalSidecarArmor);
+  const original=plan&&plan.frame===frame&&(layer==="metal"||plan.armorType===armorType);
+  const originalPoints=original?(plan.facings?.[facing]?.[layer]??0):0;
+  const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
+  const retrofitPoints=points-originalSlotPoints;
+  const base=roundCurrency(points*unitCost);
+  const surcharge=roundCurrency(retrofitPoints*unitCost*0.1);
+  const {difficulty,batchSize}=installationProcedure({category:"armor"});
+  return {
+    category:"armor",
+    section:"sidecar",
+    body,
+    frame,
+    facing,
+    layer,
+    armorType,
+    points,
+    originalSlotPoints,
+    retrofitPoints,
+    originalMatch:retrofitPoints===0,
+    unitCost:roundCurrency(unitCost),
+    unitWeight:roundCurrency(unitWeight),
+    weight:roundCurrency(points*unitWeight),
+    base,
+    surcharge,
+    total:roundCurrency(base+surcharge),
+    difficulty,
+    batchSize,
+    minimumAttempts:Math.ceil(points/batchSize),
+    installDifficulty:difficulty,
+    installSupported:true
+  };
+}
+
 export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[]}={}) {
   const profile=activePlan(originalProfile);
   if(profile&&design)assertOriginalProfile(design,profile);
@@ -392,7 +452,9 @@ export function createPaidModificationStock(quote,item=null) {
   if(quote.category==="armor") {
     const stockBody=quote.body===undefined?undefined:choice(quote.body,Object.keys(BODIES),"body");
     choice(quote.facing,FACINGS,"armor facing");
-    if(stockBody?.startsWith("cycle")&&!["front","rear"].includes(quote.facing))throw new Error("Cycles use front and rear armor facings only.");
+    const sidecar=choice(quote.section??"body",["body","sidecar"],"armor section")==="sidecar";
+    const stockFrame=sidecar?choice(quote.frame,Object.keys(SIDECAR_FRAMES),"sidecar frame"):null;
+    if(!sidecar&&stockBody?.startsWith("cycle")&&!["front","rear"].includes(quote.facing))throw new Error("Cycles use front and rear armor facings only.");
     choice(quote.layer,["plastic","metal"],"armor layer");
     const stockArmorType=quote.layer==="metal"
       ?(quote.armorType===undefined?"metal":choice(quote.armorType,["metal"],"armor type"))
@@ -404,6 +466,7 @@ export function createPaidModificationStock(quote,item=null) {
       category:"armor",
       paid:true,
       ...(stockBody?{body:stockBody}:{}),
+      ...(sidecar?{section:"sidecar",frame:stockFrame}:{}),
       facing:quote.facing,
       layer:quote.layer,
       armorType:stockArmorType,
@@ -447,8 +510,13 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
     if(design) {
       const body=choice(design.body,Object.keys(BODIES),"body");
       if(stock.body&&body!==stock.body)throw new Error("Armor stock does not match the vehicle body.");
-      if(body.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
-      if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
+      if(stock.section==="sidecar") {
+        if(!design.sidecar||design.sidecar!==stock.frame)throw new Error("Sidecar armor stock does not match the vehicle's sidecar.");
+        if(stock.layer==="plastic"&&stockArmorType!==(design.sidecarArmorType??"plastic"))throw new Error("Plastic sidecar armor additions must match the sidecar's armor material.");
+      } else {
+        if(body.startsWith("cycle")&&!["front","rear"].includes(stock.facing))throw new Error("Cycles use front and rear armor facings only.");
+        if(stock.layer==="plastic"&&stockArmorType!==(design.armorType??"plastic"))throw new Error("Plastic armor additions must match the vehicle's installed armor material.");
+      }
     }
     finite(stock.remainingPoints,"Remaining paid armor stock",{min:1,integer:true});
     const {difficulty,batchSize}=installationProcedure({category:"armor"});
