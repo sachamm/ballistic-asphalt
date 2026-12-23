@@ -27,6 +27,9 @@ saved-data and vault boundaries.
    scene. The menu adds two original cars, two drivers and an empty arena.
 3. Open either vehicle sheet and select **Start scene encounter**. An active GM
    resolves shared gameplay commands. All participating vehicles need a driver.
+   The encounter runs on the scene the GM was viewing when it started: until it
+   ends, commands act only through counters on that scene, whatever scene the GM
+   views later.
 4. At the start of a phase, set a new speed if desired. A vehicle can change speed
    once per turn. Resolve faster vehicles' movement first.
 5. Select an owned token. Choose a maneuver and distance, then use **Preview

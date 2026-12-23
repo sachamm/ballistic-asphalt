@@ -13,3 +13,22 @@ export function counterChoiceBlocker(counters) {
     remedy:"Select the counter that should act on its scene, then send the command again."
   };
 }
+
+// Issue #158 (option B, Sacha, 2026-12-23): an encounter records its scene at
+// start, and while it runs every command acts through a counter on that scene.
+// An encounter saved before scenes were recorded has none and binds nothing.
+// Among the candidates, those on the encounter's scene are the ones that count
+// when there are any; `counters` is as for counterChoiceBlocker.
+export function encounterCandidates(counters,encounterScene) {
+  if(!encounterScene)return counters;
+  const here=counters.filter(counter=>counter.scene===encounterScene);
+  return here.length?here:counters;
+}
+// Null, or {reason, remedy} when the counter is off the encounter's scene.
+export function encounterSceneBlocker({encounterScene,counterScene,sceneName}) {
+  if(!encounterScene||counterScene===encounterScene)return null;
+  return {
+    reason:`The encounter is running on another scene${sceneName?` (${sceneName})`:""}, and this counter isn't on it.`,
+    remedy:"Act through this record's counter on the encounter's scene, or end the encounter first."
+  };
+}

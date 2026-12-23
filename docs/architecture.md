@@ -249,6 +249,37 @@ aliased `set` function would pass it.
   write, or arrive after the read-back, and one of the two writes can then be
   lost without being detected. As for funds, keep one responding GM client.
 
+## Encounter scene
+
+An encounter records the scene it runs on (`scene`, a Scene id) when `start`
+saves it through `mutateEncounter`. That is the scene the GM viewed when its
+participants were taken, read once, so a scene switch during setup changes
+neither. `module/services/encounter-scene.mjs` reads it (issue #158, option B,
+Sacha's decision of 2026-12-23).
+
+- **Commands.** While the encounter is active, every counter a command acts
+  through, named or not, must be on that scene (`ownedToken`). Otherwise the
+  command is refused with a reason and a remedy (`encounterSceneBlocker` in
+  `module/rules/counter-choice.mjs`) before anything is spent. A request that
+  names no counter uses the actor's counter on the encounter's scene when it
+  has one there (`encounterCandidates`); several there are still refused.
+- **Phase processing** reads the recorded scene: road-field expiry and contact
+  at phase end, pedestrian oil, the records checked before a phase ends, and a
+  weapon hit's pedestrian pose. The GM may view another scene meanwhile.
+  Moving a counter still needs the GM's client to view its scene, as Foundry's
+  native token movement does.
+- **Obstacles.** The obstacle guard from #145 uses the same scene. Pick-up and
+  put-down are bound like any command, and an operation still pending at phase
+  end completes only on the encounter's scene. The sheet's availability reads
+  it the same way on every client.
+- **Grenades** take their scene from the thrower's counter, which is bound, and
+  each grenade record keeps resolving on the scene it names.
+- **Saved encounters.** An encounter saved before scenes were recorded has no
+  `scene`. It keeps the earlier behaviour until it is ended and started again:
+  commands are not bound to a scene, an unnamed counter is chosen among all the
+  actor's counters, and phase processing and obstacle handling use the primary
+  GM's viewed scene.
+
 ## Queued hit progress
 
 Phase-end hits are resolved by the active GM from the encounter's queue

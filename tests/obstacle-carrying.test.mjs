@@ -1284,14 +1284,33 @@ test("the GM clears a duplicate's copied record without touching the live carrie
   assert.equal(carriedEntry(p).name,"Crate");assert.equal(carryingObstacle(p.system),true);
 });
 
-test("in an encounter, obstacles are handled only through the counter on the encounter's scene",async()=>{
+test("obstacles are handled through the counter on the encounter's recorded scene, whatever scene the GM views",async()=>{
+  const {p}=walker(),obstacle=crate(),here=scene.tokens[0];
+  const there=token(p,100,100,0);scene.tokens.splice(scene.tokens.indexOf(there),1);
+  const other={id:"other",name:"Elsewhere",grid:scene.grid,tokens:new Collection(there),drawings:new Collection(),regions:new Collection(),levels:scene.levels};
+  there.parent=other;there.uuid=`Scene.other.Token.${there.id}`;documents.set(there.uuid,there);
+  game.scenes={contents:[scene,other],get:id=>[scene,other].find(candidate=>candidate.id===id)};
+  await command("start");assert.equal(saved.scene,scene.id);Object.assign(here,{x:100,y:100,width:0.25,height:0.25});
+  // The GM now views the other scene; the encounter stays on the one it started on.
+  canvas.scene=other;
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:there.uuid}),/^Error: The encounter is running on another scene, and this counter isn't on it\. Act through this record's counter on the encounter's scene, or end the encounter first\.$/);
+  assert.equal(obstacleOperation(p),null);
+  await command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:here.uuid});
+  await phases(4);
+  assert.match(await command("next"),/picked up Crate/);
+  canvas.scene=scene;
+  assert.equal(scene.regions.length,0);assert.equal(carryingObstacle(p.system),true);
+});
+
+test("in an encounter saved without a scene, obstacles are handled only through the counter on the GM's viewed scene",async()=>{
   const {p}=walker(),obstacle=crate(),here=scene.tokens[0];
   const there=token(p,100,100,0);scene.tokens.splice(scene.tokens.indexOf(there),1);
   const other={id:"other",grid:scene.grid,tokens:new Collection(there),drawings:new Collection(),regions:new Collection(),levels:scene.levels};
   there.parent=other;there.uuid=`Scene.other.Token.${there.id}`;documents.set(there.uuid,there);
   game.scenes={contents:[scene,other],get:id=>[scene,other].find(candidate=>candidate.id===id)};
-  await command("start");Object.assign(here,{x:100,y:100,width:0.25,height:0.25});
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:there.uuid}),/^Error: This counter isn't on the scene the encounter is running on \(the scene the GM is viewing\)\. Use the character's counter on that scene to handle an obstacle\.$/);
+  // Saved before scenes were recorded (#158): the GM's viewed scene is the encounter's.
+  await command("start");delete saved.scene;Object.assign(here,{x:100,y:100,width:0.25,height:0.25});
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:there.uuid}),/^Error: This counter isn't on the scene the encounter is running on\. Use the character's counter on that scene to handle an obstacle\.$/);
   assert.equal(obstacleOperation(p),null);
   await command("pickUpObstacle",p,{regionId:obstacle.id,tokenUuid:here.uuid});
   await phases(4);

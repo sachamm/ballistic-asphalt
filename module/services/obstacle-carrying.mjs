@@ -10,21 +10,20 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {userCanViewScene,SCENE_NOT_VISIBLE} from "./scene-access.mjs";
 import {privateFailure} from "./gm-notice.mjs";
+import {encounterSceneId} from "./encounter-scene.mjs";
 
 const ID="ballistic-asphalt";
 export const CARRIED_OBSTACLES="carriedObstacles";
-// Pending #158, during an encounter obstacles are handled only on the scene
-// its phase processing reads, the primary GM's viewed scene.
-export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on (the scene the GM is viewing). Use the character's counter on that scene to handle an obstacle.";
-// That scene, read the same way on every client: the command runs on the
-// primary GM's client, from its canvas; another client reads the scene that
-// GM reports viewing, so a sheet agrees with the command whatever its own
-// user is viewing.
-export const encounterSceneId=()=>{const gm=globalThis.game?.users?.activeGM;return (gm&&gm.id!==globalThis.game?.user?.id?gm.viewedScene:globalThis.canvas?.scene?.id)??null;};
-const onEncounterScene=token=>Boolean(token?.parent?.id)&&token.parent.id===encounterSceneId();
+// During an encounter obstacles are handled only on the scene it runs on
+// (encounterSceneId, #158): the scene recorded at its start, or for an
+// encounter saved without one, the primary GM's viewed scene. Every client
+// reads it the same way, so a sheet agrees with the command.
+export const OFF_ENCOUNTER_SCENE="This counter isn't on the scene the encounter is running on. Use the character's counter on that scene to handle an obstacle.";
+export {encounterSceneId};
+const onEncounterScene=(token,state)=>Boolean(token?.parent?.id)&&token.parent.id===encounterSceneId(state);
 // During an encounter, obstacles are handled only through a counter on its
 // scene; the command and the sheet's availability both use this.
-export const offEncounterScene=(token,state)=>Boolean(state?.active)&&!onEncounterScene(token);
+export const offEncounterScene=(token,state)=>Boolean(state?.active)&&!onEncounterScene(token,state);
 // Shared with the sheet, so it explains the refusal the command gives.
 export const RESUME_ON_OTHER_SCENE="This character's interrupted pick-up is of an obstacle on another scene; finish or cancel it there first.";
 export const NO_OBSTACLE_IN_REACH="No movable obstacle is within reach of this character.";
@@ -1269,7 +1268,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     if(token&&token.actor?.uuid!==actor.uuid)throw new Error("the character's counter is no longer on that scene");
     if(!token)throw new Error("the character's counter is no longer on that scene");
     // The counter must be on the encounter's scene (see OFF_ENCOUNTER_SCENE).
-    if(!onEncounterScene(token))throw new Error("the character's counter isn't on the scene the encounter is running on");
+    if(!onEncounterScene(token,state))throw new Error("the character's counter isn't on the scene the encounter is running on");
     // The player who asked must still own the character and see its scene.
     const requester=globalThis.game?.users?.get?.(operation.user);
     if(!requester||!actor.testUserPermission(requester,"OWNER"))throw new Error("the user who asked for it no longer owns the character");
