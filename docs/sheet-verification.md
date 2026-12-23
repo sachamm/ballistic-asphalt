@@ -1012,7 +1012,7 @@ sentence in the item's row gives the service's own refusal, and the
 control's `aria-describedby` points at it. Ready controls get no text. Only
 controls the row shows are explained: a grenade's when it is ready (retrieved,
 undamaged and unspent), the launcher's Fire when it is usable and loaded. An
-expended, stored or destroyed item hides its controls and the row already
+expended, stored, destroyed or (for a launcher) stacked item hides its controls and the row already
 says Unavailable.
 
 - Every grenade control: the shared weapon-use refusal (carrying an
@@ -1028,7 +1028,8 @@ says Unavailable.
   same checks with resting, and a driver's refusal (set it between
   encounters).
 - Launcher: a seated character, the encounter checks, an overloaded
-  carried load, a stacked launcher, and a launcher already fired this turn.
+  carried load, and a launcher already fired this turn. A stacked launcher
+  shows no Fire button, so it is not explained.
   A launcher record or carried load that can't be read is left to the
   service, which reports it when the command is sent.
 

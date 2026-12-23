@@ -138,3 +138,24 @@ test("a crash restriction saved in an earlier phase is read as the service reads
   Object.assign(s.a.system.turnState,{phase:"stale:1:1",firePenalty:null});
   await sameRefusal(help(s.g,s.item).throwUnavailable,s.throwFor(s.g,s.item),"stale-phase crash");
 });
+
+test("seated branches: a destroyed carrier, a maneuver stopping aimed fire, a sidecar passenger and an unsupported payload",async()=>{
+  let s=await seatedCrew();s.a.system.destroyed=true;
+  await sameRefusal(help(s.g,s.item).throwUnavailable,s.throwFor(s.g,s.item),"destroyed carrier: throw");
+  await sameRefusal(help(s.g,s.item).timerUnavailable,s.timerFor(s.g,s.item),"destroyed carrier: timer");
+  resetGameplay();s=await seatedCrew();s.a.system.speed=30;s.a.system.turnState.specialAimBlocked=true;
+  await sameRefusal(help(s.g,s.item).throwUnavailable,s.throwFor(s.g,s.item),"maneuver");
+  assert.equal(help(s.g,s.item).timerUnavailable,"");
+  resetGameplay();s=await seatedCrew();s.item.system.grenadeType="mystery";
+  await sameRefusal(help(s.g,s.item).throwUnavailable,s.throwFor(s.g,s.item),"unsupported payload: throw");
+  await sameRefusal(help(s.g,s.item).timerUnavailable,s.timerFor(s.g,s.item),"unsupported payload: timer");
+  // A sidecar passenger's seat counts as the occupied vehicle.
+  resetGameplay();
+  const rider=driver("Rider"),pilot=driver("Pilot"),cycle=vehicle("Cycle",pilot);
+  for(const person of [rider,pilot]){person.system.onFoot=false;person.system.seatedVehicle=cycle.uuid;}
+  Object.assign(cycle.system,{design:{...cycle.system.design,sidecar:true},sidecar:{attached:true,passengerId:rider.id}});
+  game.actors.push(rider,pilot,cycle);token(cycle,400,400,0);canvas.scene=scene;
+  await command("setupPersonal",rider,{preset:"smokeGrenade"});const grenade=rider.items.at(-1);await command("start");
+  assert.deepEqual([help(rider,grenade).throwUnavailable,help(rider,grenade).timerUnavailable],["",""]);
+  assert.match(await command("setGrenadeTimer",rider,{itemId:grenade.id,delay:3}),/setting grenade timer in Cycle/);
+});
