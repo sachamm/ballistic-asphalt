@@ -206,6 +206,11 @@ vehicle collision rules. Staying in contact is not a new collision until a
 phase end finds the counter clear. A front ramplate impact, building walls that
 need two breaches, and concussion are left to the GM.
 
+A fragmentation, thermal or smoke/fire grenade that bursts within half an inch
+of a fixed obstacle also damages it, unless a wall or vehicle is in between. The
+blast report gives its new DP, or says it was destroyed and lost its tag.
+Needle grenades leave obstacles alone.
+
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
 damage before protection** before choosing **Apply personal damage**. The selected

@@ -3118,6 +3118,58 @@ module has deterministic source-based expectations and no production importer,
 presets or world writes. Gas history, scene/occupant classification and automatic
 payload adoption remain unimplemented; this does not certify a Classic profile.
 
+## Grenade blasts against fixed obstacles
+
+Issue #18 connects the destructible-object helper to the scene. When a
+fragmentation, thermal or smoke/fire grenade bursts, each Region tagged as a
+fixed obstacle with DP left takes the blast's structural damage if any part of
+the Region is within half an inch (Classic 2014 pp. 22, 28, 35–36; the same
+vehicle-scale d6 the blast uses for vehicles). Needle grenades never damage
+obstacles. The code is `module/rules/grenade-obstacles.mjs` (reach) and
+`module/services/grenade-obstacles.mjs` (the Region write), tested in
+`tests/grenade-obstacles.test.mjs`.
+
+Interpretations for Sacha to confirm:
+
+- Fixed obstacles accumulate damage, as other destructible objects do and as the
+  fixed-obstacle collision code already does. The building rule (a single hit
+  must meet the wall's DP) is not applied to them.
+- Reach is measured to the Region's nearest point, not its centre. A blast inside
+  the Region always reaches it.
+- Walls and vehicle counters between the burst and that nearest point shield the
+  obstacle, as they shield people and vehicles.
+- Fire from thermal and smoke/fire grenades does not affect Regions, and
+  elevation is ignored.
+- At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
+  collision that breaks it.
+
+Each damaged Region records the blast in the same update as its DP: the
+grenade's id, its d6, the reported result, where it burst and which obstacles
+it reached. A phase end retried after a
+failed save therefore never applies one blast twice. Every target reuses the
+recorded roll, a thrown grenade still recorded as in flight bursts at the
+recorded landing instead of rolling it again, only the obstacles the first
+attempt reached are damaged (even if a shielding vehicle has since moved, and one whose
+shape has changed since is left to the GM), and obstacles the blast destroyed are still reported, because
+they keep the record after losing their tag. Only records of grenades still
+unresolved in the encounter are kept, since a retry re-resolves exactly those.
+
+Every terrain write the system makes (the GM form, fixed-obstacle collisions
+and grenade blasts) waits its turn in one queue on the GM's client. A blast's
+damage is decided inside that queue, against the obstacle's DP at that moment,
+so a GM edit saved first is damaged rather than overwritten. A form edit
+decided against a view older than a queued blast is refused and asks the GM to
+review it. Reach and damage share one boundary test, so an obstacle measured a hair over
+half an inch by floating-point error is both reached and damaged. An obstacle whose shape changed meanwhile is not damaged, and the
+report asks the GM to apply the damage. Raw Region edits made outside these
+services are not queued, because Foundry has no conditional update; #197
+tracks them. A fixed obstacle whose shape cannot be converted (rotated, or not a
+rectangle) is not skipped: the public report says only that some obstacles could not be
+checked, and the GM gets each name and reason to judge, since the obstacle may
+be somewhere the players have not seen. Any other failed or unconfirmed write is reported publicly
+without its reason, and the GM gets the reason and checks the DP. Buildings
+(breaches and collapse) still need scene geometry and remain open.
+
 ## Grenade blast and fire payloads
 
 Rendered Classic pp. 28 and 36 supply the implemented fragmentation, needle,

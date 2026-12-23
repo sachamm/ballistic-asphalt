@@ -170,6 +170,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
 - [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
   interactions with buildings and other destructible scene objects.
+  Structural blasts now damage DP-rated fixed-obstacle Regions; buildings remain.
 - [x] Verify concussion cover/duration, flash/night-optic duration and irritant
   severity clocks, including later stun time and non-stacking gas penalties.
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,
