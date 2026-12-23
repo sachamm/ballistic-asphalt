@@ -99,7 +99,7 @@ test("small-tree requests are limited to D2 or D3 and a boolean flag",async()=>{
   assert.equal(car.system.handling,handling-2);
 });
 
-test("campaign retrofits quote the listed price but have no verified installation roll",()=>{
+test("campaign retrofits quote the listed price and install at Easy, the salvage difficulty for unnamed parts",()=>{
   const quote=partPurchaseQuote(structuredClone(PRESETS.brushcutter),{design:{body:"midsize",armorType:"plastic"},armor:{front:10}});
-  assert.equal(quote.base,100);assert.equal(quote.weight,20);assert.equal(quote.installSupported,false);
+  assert.equal(quote.base,100);assert.equal(quote.weight,20);assert.equal(quote.installSupported,true);assert.equal(quote.installDifficulty,"easy");
 });
