@@ -12,6 +12,7 @@ import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {distrustOriginalArmor} from "./original-armor.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
+import {gmNotice,failureText} from "./gm-notice.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,FundsRefusal} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,assertScopeFree,assertUnlogged,commandId,inFundsScope,nextTransactionId} from "./funds.mjs";
@@ -77,17 +78,24 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
     check:"service funds, purchased parts inventory and service log"
   },{txId,delta:-quote.total,kind:"purchase",label:part.name,insufficient});
   const head=`Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
-  // Paid: an installation problem is reported with the receipt, not thrown.
+  // Paid: an installation problem is reported with the receipt, not thrown. The report is public: its reason is the
+  // error's public message or "the GM has the reason", and the error's own text goes to the GM's notice.
   try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
   catch(error) {
     // Read back: the entry, and an item made from it (by its saved token or its installedFrom mark).
-    const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=error.message.replace(/\.$/,"");
+    const entry=(actor.system.service?.salvaged??[]).find(item=>item?.inventoryId===part.inventoryId),held=Boolean(entry),reason=privateReason(actor,part.name,error);
     // A stop for the GM is reported as that, never as installed or to retry.
-    if(error.reconcile)return `${head} The installation stopped for the GM: ${error.message}`;
+    if(error.reconcile)return `${head} The installation stopped for the GM (${reason}).`;
     const installed=Boolean(entry?.installation&&actor.items.get(entry.installation.token))||actor.items.some(item=>item.flags?.["ballistic-asphalt"]?.installedFrom===part.inventoryId);
     if(installed)return `${head} The part was installed, but a later step failed (${reason}). ${held?"Its entry keeps the saved attempt: install it again to finish recording it, without another roll or a second item.":"Refresh the vehicle before play."}`;
-    return `${head} Installation was not completed: ${reason}. ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
+    return `${head} Installation was not completed (${reason}). ${held?"The part stays in the parts inventory for a later installation.":"The part is no longer in the parts inventory; check it before doing anything else."}`;
   }
+}
+
+// A caught installation error's own text goes to the GM's notice; the public report names its public message or none.
+function privateReason(actor,name,error) {
+  gmNotice(`${actor.name}: ${name}: the installation after the purchase failed: ${failureText(error)}.`);
+  return failureText(error.publicMessage??"the GM has the reason");
 }
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
@@ -254,8 +262,9 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   // Paid: installation problems are reported, not thrown.
   try {return `${head} ${await installArmor(actor,{...payload,stock:stockId},state,user,roll,designForArmor,recalculate)}`;}
   catch(error) {
-    if(error instanceof PartialArmorWrite)return `${head} Installation state is uncertain: ${error.message}`;
-    return `${head} Installation was not completed: ${error.message} ${stockStatus(actor,stockId,purchased)}`;
+    const reason=privateReason(actor,armorLabel(purchased),error);
+    if(error instanceof PartialArmorWrite)return `${head} Installation state is uncertain (${reason}).`;
+    return `${head} Installation was not completed (${reason}). ${stockStatus(actor,stockId,purchased)}`;
   }
 }
 
