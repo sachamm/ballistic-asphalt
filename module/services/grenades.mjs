@@ -3,6 +3,7 @@ import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
+import {cycleRiderBlastPlan} from "../rules/grenade-interactions.mjs";
 import {loadGrenadeFeed,consumeGrenadeRound} from "../rules/grenade-launcher.mjs";
 import {spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -166,37 +167,97 @@ async function land(grenade,scene,deps) {
   grenade.position=position;grenade.status="landed";grenade.landingReport=report;
   return `${grenade.type} grenade: ${report}; landed (${position.x.toFixed(3)}, ${position.y.toFixed(3)}).`;
 }
+// Crew records name world actors, so an unlinked copy of a vehicle token would
+// otherwise expose (or shelter) the same people again. A person counts as aboard
+// this token's vehicle only when seated in exactly this vehicle document, or,
+// unseated, when the token is linked. Shared by cycleRiders and aboardUuids.
+function aboardThisToken(person,vehicle,token,state) {
+  if(person?.type!=="driver"||representedOnFoot(person.system,state.participants?.includes(person.uuid)))return false;
+  const seat=person.system.seatedVehicle??"";
+  return seat?seat===vehicle.uuid:token.actorLink===true;
+}
+function cycleRiders(vehicle,token,state) {
+  if(vehicleFamily(vehicle.system.design?.body??"")!=="cycle")return [];
+  const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"",ids=new Set(),riders=[];
+  for(const member of vehicle.system.crew??[]) {
+    const id=member?.actorId;if(!id||id===sidecar||ids.has(id))continue;ids.add(id);
+    const person=game.actors?.get(id);
+    if(aboardThisToken(person,vehicle,token,state))riders.push(person);
+  }
+  return riders;
+}
+// World actor UUIDs of people aboard any vehicle on the scene: crew and
+// attached-sidecar passengers aboard that token's vehicle (aboardThisToken). Their linked
+// scene tokens resolve to the same UUID and are not pedestrians, so a stray
+// token can neither take pedestrian damage nor depend on token order. An
+// unlinked token resolves to its own synthetic actor UUID, which is an
+// independent pedestrian and never matches.
+function aboardUuids(scene,state) {
+  const ids=new Set();
+  for(const token of scene.tokens.contents) {
+    const vehicle=token.actor;if(vehicle?.type!=="vehicle")continue;
+    const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"";
+    for(const id of [...(vehicle.system.crew??[]).map(member=>member?.actorId),sidecar]) {
+      const person=id&&game.actors?.get(id);
+      if(aboardThisToken(person,vehicle,token,state))ids.add(person.uuid);
+    }
+  }
+  return ids;
+}
+// Plans every hit for one blast without touching the encounter. The caller
+// queues the returned hits only after any world write for the detonation.
+// Exposure is evaluated per token; an actor is marked struck only once a hit
+// is planned, so an out-of-reach or covered token of the same actor (or a
+// rider's cycle) never suppresses an exposed one met later.
 async function blast(grenade,scene,state,deps) {
   // A blast already recorded on an obstacle (a phase end resolved again after a
   // failed save) keeps its roll for every target.
-  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,segments=obstacles(scene,deps.tokenPose),seen=new Set(),reports=[];
+  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,origin=grenade.coverOrigin??point,segments=obstacles(scene,deps.tokenPose),struck=new Set(),aboard=aboardUuids(scene,state),reports=[],hits=[];
   for(const token of scene.tokens.contents) {
-    const actor=token.actor;if(!actor||seen.has(actor.uuid)||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&actor.system.onFoot===false)continue;seen.add(actor.uuid);
-    const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius;
+    const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&(actor.system.onFoot===false||struck.has(actor.uuid)||aboard.has(actor.uuid)))continue;
+    const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius,others=segments.filter(segment=>segment.id!==token.uuid);
+    if(!person) {
+      const riders=cycleRiders(actor,token,state).filter(rider=>!struck.has(rider.uuid));
+      if(riders.length) {
+        const plan=cycleRiderBlastPlan({payload:grenade.type,family:"cycle",distance:zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width}),covered:Boolean(grenadeFirstImpact(origin,shape.pose,others)),riders:riders.map(rider=>rider.uuid),roll:damage.total});
+        for(const hit of plan.hits) {
+          const rider=riders.find(entry=>entry.uuid===hit.rider);struck.add(rider.uuid);
+          hits.push({actorUuid:rider.uuid,amount:hit.damage,dice:damage.dice,personalBurst:true,rider:actor.uuid,cause:"grenade blast"});reports.push(`${rider.name} (exposed rider, ${actor.name}): ${hit.damage} personal damage queued`);
+        }
+      }
+      if(struck.has(actor.uuid))continue;
+    }
     if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(grenade.coverOrigin??point,shape.pose,segments.filter(segment=>segment.id!==token.uuid)))continue;
+    if(grenadeFirstImpact(origin,shape.pose,others))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
-    if(person){state.pending.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
+    struck.add(actor.uuid);
+    if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
     const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";let total=amount;
     for(const [index,tire]of actor.system.tires.entries()) {
       if(tire.missing||Math.hypot(tirePoint(shape.pose,tire.corner,shape.length,shape.width).x-point.x,tirePoint(shape.pose,tire.corner,shape.length,shape.width).y-point.y)>radius+1e-8)continue;
-      const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;state.pending.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
+      const tireDamage=grenadeBlastDamage(grenade.type,damage.total,"tire");if(!tireDamage)continue;total+=tireDamage;hits.push({actorUuid:actor.uuid,side,tire:index,wheelDamage:true,amount:tireDamage,dice:damage.dice,burst:true,controlAmount:0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, tire ${index+1}: ${tireDamage} queued`);
     }
-    state.pending.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
+    hits.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
-  // DP-rated fixed obstacles in reach take structural damage now (issue #18).
+  // DP-rated fixed obstacles in reach take structural damage now (issue #18). It is a world write before any hit is
+  // queued; a retry finds the blast recorded on the obstacle and keeps its roll.
   reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{dice:damage.dice,segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
-  grenade.blastRoll=damage.total;return `${grenade.type} grenade: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`;
+  return {roll:damage.total,hits,report:`${grenade.type} grenade: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`};
 }
 async function detonate(grenade,scene,state,deps) {
   if(grenade.type==="inert")return "Inert practice device timer ended; no payload effect.";
   if(grenade.insideVehicle){const carrier=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.insideVehicle);if(carrier){const pose=deps.tokenPose(carrier).pose;grenade.position={x:pose.x,y:pose.y};}return `${grenade.type} grenade detonated inside the throwing vehicle; GM resolves interior effects (no automatic blast or cloud).`;}
   const scale=scene.grid.size*15/scene.grid.distance,point=grenade.position,size=grenade.type==="burningOil"?0.5:1,profile=GRENADE_BLASTS[grenade.type];
   if(point.x<0||point.y<0||scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)return `${grenade.type} grenade detonated outside the scene; GM resolves off-scene effects.`;
-  const report=profile?await blast(grenade,scene,state,deps):"";
-  if(profile&&!profile.cloud)return report;
+  const planned=profile?await blast(grenade,scene,state,deps):null,report=planned?.report??"";
+  const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
+  if(profile&&!profile.cloud){commit();return report;}
   const kind=profile?.cloud??grenade.type;
-  await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
+  const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535"}[kind],fillAlpha:0.4,strokeWidth:2,flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
+  // A preCreate hook can veto creation and resolve with no document; treat that
+  // as a failed write so nothing is queued and the grenade stays pending.
+  if(!Array.isArray(created)||created.length!==1)throw new Error(`${grenade.type} grenade cloud was not created; ${planned?"no blast hits were queued and ":""}the grenade remains pending.`);
+  commit();
   return `${report}${report?" ":""}${grenade.type} grenade: ${size}-inch field placed${grenade.type==="burningOil"?"; ignites next phase":""}.`;
 }
 export async function resolveGrenades(state,deps,{endPhase=false}={}) {
