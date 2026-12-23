@@ -42,9 +42,9 @@ function obstacle(name,dp,shape) {
 }
 const flagsOf=region=>region.source.flags["ballistic-asphalt"]??{};
 // An impact-fused grenade thrown at (1.25, 3.75) bursts on landing; the block covers its landing area.
-async function thrown(preset,dp,shape=rect(100,350,75,75)) {
+async function thrown(preset,dp,shape=rect(100,350,75,75),blasts=null) {
   const p=driver("Grenadier");p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p);token(p,100,300,0);canvas.scene=scene;
-  const block=obstacle("Concrete block",dp,shape);
+  const block=obstacle("Concrete block",dp,shape);if(blasts)flagsOf(block).grenadeBlasts=blasts;
   await command("setupPersonal",p,{preset,impactFuse:true});
   if(["thermalGrenade","smokeFireGrenade"].includes(preset)){await command("setupPersonal",p,{preset:"fireSuit"});await command("wearFireSuit",p,{itemId:p.items.at(-1).id});}
   await command("start");
@@ -100,4 +100,33 @@ test("a non-GM client changes no obstacle",async()=>{
   const warn=console.warn;console.warn=()=>{};gmNotices();
   let reports;try{reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100,user:{isGM:false}});}finally{console.warn=warn;}
   assert.match(reports[0],/could not be confirmed saved \(the GM has the reason\)/);assert.equal(flagsOf(block).terrain.dp,10);
+});
+
+test("an obstacle edited while an earlier obstacle's blast damage saves keeps the edit",async()=>{
+  canvas.scene=scene;const first=obstacle("First",10,rect(100,100,20,20)),second=obstacle("Second",10,rect(130,100,20,20));
+  const update=first.update;
+  // The GM removes the second obstacle's tag while the first write is in flight.
+  first.update=async data=>{delete second.source.flags["ballistic-asphalt"].terrain;return update(data);};
+  const reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.1}},scene,4,{scale:100});
+  assert.deepEqual(reports,["First: 4 structural damage, DP 10 to 6","Second: not damaged; it changed while the blast was being applied, so the GM applies 4 structural damage to it"]);
+  assert.equal(flagsOf(second).terrain,undefined);assert.equal(flagsOf(second).grenadeBlasts,undefined);
+});
+
+test("blast records keep only the encounter's unresolved grenades, so a retry never outgrows them",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",100,rect(100,100,50,50));
+  const ids=Array.from({length:25},(_,index)=>`g${index}`),live=new Set(ids);
+  for(const id of ids)await blastFixedObstacles({id,type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live});
+  assert.equal(flagsOf(block).terrain.dp,75);assert.equal(flagsOf(block).grenadeBlasts.length,25);
+  // The same phase resolved again: every blast is recognised, however many there were.
+  for(const id of ids)assert.deepEqual(await blastFixedObstacles({id,type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live}),["Wall: this blast was already applied"]);
+  assert.equal(flagsOf(block).terrain.dp,75);
+  // Once those grenades are resolved and saved, the next blast drops their ids.
+  await blastFixedObstacles({id:"next",type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live:new Set(["next"])});
+  assert.deepEqual(flagsOf(block).grenadeBlasts,["next"]);
+});
+
+test("the gameplay blast records only grenades still unresolved in the encounter",async()=>{
+  const {block}=await thrown("blastGrenade",10,undefined,["long-resolved"]);
+  assert.equal(flagsOf(block).terrain.dp,7);
+  assert.equal(flagsOf(block).grenadeBlasts.length,1);assert.notEqual(flagsOf(block).grenadeBlasts[0],"long-resolved");
 });

@@ -6,32 +6,38 @@
 // destroyed and loses its fixed-obstacle tag, as a collision leaves it. Each
 // Region records the grenade ids that damaged it in the same update as its
 // DP, so a phase end resolved again after a failed save never applies a blast
-// twice. Failure reasons go to the GM's notice only.
+// twice. Only ids of grenades still unresolved in the encounter (`live`) are
+// kept: a retry re-resolves exactly those, and any other id's removal from the
+// encounter was already saved. Each Region's terrain is captured with the
+// reach, so an edit made while earlier obstacles save is never overwritten.
+// Failure reasons go to the GM's notice only.
 import {destructibleObjectGrenadeDamage} from "../rules/grenade-interactions.mjs";
 import {fixedObstacleBlastReach} from "../rules/grenade-obstacles.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
-import {terrainRegionSources,configureTerrainRegion} from "./terrain-regions.mjs";
+import {terrainRegionSources,configureTerrainRegion,terrainTagRecord,TERRAIN_CHANGED} from "./terrain-regions.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
-const ID="ballistic-asphalt",BLASTS="grenadeBlasts",KEPT_BLASTS=20;
+const ID="ballistic-asphalt",BLASTS="grenadeBlasts";
 const blastsOf=region=>{const saved=region.toObject(true).flags?.[ID]?.[BLASTS];return Array.isArray(saved)?saved:[];};
 
 // Applies one detonating grenade's blast (`roll`, its 1d6 total) to the fixed
 // obstacles it reaches on `scene`. `segments` are the walls and vehicle
-// counters that shield targets; `scale` is the scene's pixels per inch.
-// Returns report lines.
-export async function blastFixedObstacles(grenade,scene,roll,{segments=[],scale,user=game.user}={}) {
-  let reached;
+// counters that shield targets; `scale` is the scene's pixels per inch;
+// `live` lists the ids of the encounter's unresolved grenades (all recorded
+// ids are kept without it). Returns report lines.
+export async function blastFixedObstacles(grenade,scene,roll,{segments=[],scale,live=null,user=game.user}={}) {
+  let reached;const snapshots=new Map();
   try {
     const {regions}=sceneTerrainRegions(terrainRegionSources(scene),scale);
     reached=fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position});
+    for(const target of reached){const region=scene.regions?.get?.(target.id);if(region)snapshots.set(target.id,terrainTagRecord(region));}
   } catch(error) {
     gmNotice(`The fixed obstacles near a ${grenade.type} grenade blast could not be checked: ${failureText(error)}.`);
     return ["fixed obstacles near the blast could not be checked (the GM has the reason); the GM applies any blast damage to them"];
   }
   const reports=[];
   for(const target of reached) {
-    const region=scene.regions?.get?.(target.id);if(!region)continue;
+    const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot)continue;
     const seen=blastsOf(region);
     if(seen.includes(grenade.id)){reports.push(`${target.name}: this blast was already applied`);continue;}
     const outcome=destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:target.dp,roll});
@@ -39,10 +45,11 @@ export async function blastFixedObstacles(grenade,scene,roll,{segments=[],scale,
     const result=outcome.destroyed?`destroyed by ${outcome.damage} structural damage; its fixed-obstacle tag is removed`:`${outcome.damage} structural damage, DP ${target.dp} to ${outcome.remainingDp}`;
     try {
       await configureTerrainRegion(region,outcome.destroyed?null:{kind:"fixedObstacle",dp:outcome.remainingDp},user,
-        {also:{[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...seen,grenade.id].slice(-KEPT_BLASTS))}});
+        {snapshot,also:{[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...(live?seen.filter(id=>live.has(id)):seen),grenade.id])}});
       if(!blastsOf(region).includes(grenade.id))throw new Error("its blast record did not read back as written");
       reports.push(`${target.name}: ${result}`);
     } catch(error) {
+      if(error?.message===TERRAIN_CHANGED&&!blastsOf(region).includes(grenade.id)){reports.push(`${target.name}: not damaged; it changed while the blast was being applied, so the GM applies ${outcome.damage} structural damage to it`);continue;}
       gmNotice(`${target.name}: the grenade blast's damage could not be confirmed saved: ${failureText(error)}.`);
       reports.push(`${target.name}: ${result}, but this could not be confirmed saved (the GM has the reason); the GM checks its DP`);
     }

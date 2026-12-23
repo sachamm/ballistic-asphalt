@@ -3128,7 +3128,10 @@ Interpretations for Sacha to confirm:
 
 Each damaged Region records the grenade's id in the same update as its DP, so a
 phase end that is retried after a failed save never applies one blast twice.
-A failed or unconfirmed write is reported publicly without its reason; the GM
+Only ids of grenades still unresolved in the encounter are kept, since a retry
+re-resolves exactly those. Each Region's terrain is captured when the reach is
+measured. An obstacle the GM edits while the blast is being applied is left as
+edited, and the report gives the damage for the GM to apply. Any other failed or unconfirmed write is reported publicly without its reason; the GM
 gets the reason and checks the DP. Buildings (breaches and collapse) still need
 scene geometry and remain open.
 

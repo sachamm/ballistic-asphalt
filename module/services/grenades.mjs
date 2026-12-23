@@ -190,7 +190,7 @@ async function blast(grenade,scene,state,deps) {
     state.pending.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
   // DP-rated fixed obstacles in reach take structural damage now (issue #18).
-  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{segments,scale:scene.grid.size*15/scene.grid.distance}));
+  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{segments,scale:scene.grid.size*15/scene.grid.distance,live:new Set((state.grenades??[]).map(entry=>entry.id))}));
   grenade.blastRoll=damage.total;return `${grenade.type} grenade: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`;
 }
 async function detonate(grenade,scene,state,deps) {
