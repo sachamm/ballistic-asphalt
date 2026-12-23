@@ -357,6 +357,14 @@ nothing.
 Once the full distance has been moved, the GM picks the landing slope and
 selects **Resolve jump landing**. It uses the recorded ramp angle and takeoff
 speed, checks each non-solid tire and then applies the landing hazard.
+
+For a vehicle that falls wheels down (not from a jump in progress), the GM enters
+the fall height (0.25 to 4 inches in quarter-inch steps) and selects **Record
+fall** when it leaves support. The sheet shows the landing and impact phases.
+From the impact phase, **Resolve fall impact** rolls the fall table's damage. It
+splits the damage evenly among the remaining tires, gives remainders to random
+tires, and sends any excess (or everything, with no tires left) to the
+underbody. It queues the damage for phase end. Solid tires take no damage.
 Without a recorded takeoff, the GM can still move the counter to the landing
 point and resolve the landing directly from the current speed. Falls and edge
 drops still need GM adjudication.
