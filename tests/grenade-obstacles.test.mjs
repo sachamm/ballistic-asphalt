@@ -6,7 +6,7 @@ import {polygonDistance,fixedObstacleBlastReach} from "../module/rules/grenade-o
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "../module/services/grenade-obstacles.mjs";
 import {resolveGrenades} from "../module/services/grenades.mjs";
 import {configureTerrainRegion,terrainTagRecord,TERRAIN_CHANGED} from "../module/services/terrain-regions.mjs";
-import {resetGameplay,driver,token,command,scene,saved,gm,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
 
 const square=(x,y,size=0.25)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
 const obstacleRegion=(id,dp,x,y,size)=>({id,name:id,kind:"fixedObstacle",dp,points:square(x,y,size)});
@@ -226,7 +226,44 @@ test("a fixed obstacle whose shape cannot be checked is reported for the GM, not
   canvas.scene=scene;const block=obstacle("Leaning pillar",10,{...rect(100,100,50,50),rotation:30});
   const gm=gmNotices();
   const reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
-  assert.deepEqual(reports,["Leaning pillar: this fixed obstacle's shape could not be checked (the GM has the reason); the GM decides whether the blast damages it"]);
-  assert.ok(gm.some(text=>text.startsWith("Leaning pillar: a fragmentation grenade blast could not check this fixed obstacle:")),gm.join("\n"));
+  assert.deepEqual(reports,["some fixed obstacles could not be checked against the blast (the GM has the details)"]);
+  assert.ok(gm.some(text=>text.startsWith("Leaning pillar: a fragmentation grenade blast could not check this fixed obstacle, so decide")),gm.join("\n"));
   assert.equal(flagsOf(block).terrain.dp,10);
+});
+
+test("an unconvertible obstacle far away, perhaps unseen by players, is never named in the public report",async()=>{
+  canvas.scene=scene;obstacle("Hidden bunker",10,{...rect(2000,2000,50,50),rotation:45});obstacle("Wall",10,rect(100,100,50,50));
+  const gm=gmNotices();
+  const reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
+  assert.deepEqual(reports,["some fixed obstacles could not be checked against the blast (the GM has the details)","Wall: 3 structural damage, DP 10 to 7"]);
+  assert.ok(reports.every(line=>!line.includes("Hidden bunker")));assert.ok(gm.some(text=>text.startsWith("Hidden bunker:")));
+});
+
+test("an incomplete blast record found on retry is reported to the GM",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[{id:"g1"}];
+  const gm=gmNotices();
+  assert.deepEqual(await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100}),["Wall: this blast was already applied"]);
+  assert.ok(gm.some(text=>text.startsWith("Wall: the recorded fragmentation grenade blast on this obstacle is incomplete")),gm.join("\n"));
+  assert.equal(flagsOf(block).terrain.dp,10);
+});
+
+test("reach includes exactly half an inch, and cover is judged from the cover origin",()=>{
+  const at=(x)=>[obstacleRegion("edge",10,x,0,0.25)];
+  assert.deepEqual(fixedObstacleBlastReach("fragmentation",{x:0,y:0.1},at(0.5)).map(target=>target.id),["edge"]);
+  assert.deepEqual(fixedObstacleBlastReach("fragmentation",{x:0,y:0.1},at(0.5001)),[]);
+  // An impact on a wall: the burst point sits on the wall, the cover origin on the thrower's side.
+  const wall={id:"w",a:{x:0,y:-1},b:{x:0,y:1}},beyond=[obstacleRegion("beyond",10,0.2,0,0.25)];
+  assert.deepEqual(fixedObstacleBlastReach("fragmentation",{x:0,y:0.1},beyond,{segments:[wall],origin:{x:-1e-6,y:0.1}}),[]);
+  assert.deepEqual(fixedObstacleBlastReach("fragmentation",{x:0,y:0.1},beyond,{segments:[wall],origin:{x:1e-6,y:0.1}}).map(target=>target.id),["beyond"]);
+});
+
+test("a vehicle counter between the blast and an obstacle shields it",async()=>{
+  const p=driver("Grenadier"),car=vehicle("Parked car",p);p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p,car);token(p,100,300,0);token(car,100,400,0);canvas.scene=scene;
+  // Just past the car's near edge, inside reach but behind its counter.
+  const block=obstacle("Bollard",10,rect(120,410,10,10));
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});await command("start");
+  const item=p.items.find(entry=>entry.system.kind==="personalGrenade");
+  const report=await command("throwGrenade",p,{itemId:item.id,x:1.25,y:3.75});
+  assert.match(report,/Parked car/);assert.doesNotMatch(report,/Bollard/);
+  assert.deepEqual(flagsOf(block).terrain,{kind:"fixedObstacle",dp:10});
 });

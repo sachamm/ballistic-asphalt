@@ -3160,7 +3160,9 @@ review it. An obstacle whose shape changed meanwhile is not damaged, and the
 report asks the GM to apply the damage. Raw Region edits made outside these
 services are not queued, because Foundry has no conditional update; #197
 tracks them. A fixed obstacle whose shape cannot be converted (rotated, or not a
-rectangle) is reported for the GM to judge rather than skipped. Any other failed or unconfirmed write is reported publicly
+rectangle) is not skipped: the public report says only that some obstacles could not be
+checked, and the GM gets each name and reason to judge, since the obstacle may
+be somewhere the players have not seen. Any other failed or unconfirmed write is reported publicly
 without its reason, and the GM gets the reason and checks the DP. Buildings
 (breaches and collapse) still need scene geometry and remain open.
 

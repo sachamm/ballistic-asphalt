@@ -66,19 +66,19 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
   const reports=[],applied=new Set();
   for(const region of scene.regions?.contents??[]) {
     const entry=recordOf(region,grenade.id);if(!entry)continue;
-    applied.add(region.id);reports.push(`${region.name}: ${typeof entry.result==="string"?`${entry.result} (this blast was already applied)`:"this blast was already applied"}`);
+    applied.add(region.id);
+    if(!validRoll(entry)||typeof entry.result!=="string")gmNotice(`${region.name}: the recorded ${grenade.type} grenade blast on this obstacle is incomplete, so what it did cannot be confirmed; check its DP.`);reports.push(`${region.name}: ${typeof entry.result==="string"?`${entry.result} (this blast was already applied)`:"this blast was already applied"}`);
   }
   let reached;const snapshots=new Map();
   try {
     const sources=terrainRegionSources(scene),{regions,unsupported}=sceneTerrainRegions(sources,scale);
     // A fixed obstacle whose shape cannot be converted (rotated, or not a
     // rectangle) cannot be measured, so the GM decides whether it is reached.
-    for(const entry of unsupported) {
-      const terrain=sources.find(source=>source.id===entry.id)?.terrain;
-      if(terrain?.kind!=="fixedObstacle"||applied.has(entry.id))continue;
-      gmNotice(`${entry.name}: a ${grenade.type} grenade blast could not check this fixed obstacle: ${entry.reason}`);
-      reports.push(`${entry.name}: this fixed obstacle's shape could not be checked (the GM has the reason); the GM decides whether the blast damages it`);
-    }
+    // Its name and reason go to the GM only: it may be somewhere players have
+    // not seen.
+    const unchecked=unsupported.filter(entry=>sources.find(source=>source.id===entry.id)?.terrain?.kind==="fixedObstacle"&&!applied.has(entry.id));
+    for(const entry of unchecked)gmNotice(`${entry.name}: a ${grenade.type} grenade blast could not check this fixed obstacle, so decide whether the blast damages it: ${entry.reason}`);
+    if(unchecked.length)reports.push("some fixed obstacles could not be checked against the blast (the GM has the details)");
     reached=fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position});
     for(const target of reached){const region=scene.regions?.get?.(target.id);if(region)snapshots.set(target.id,terrainTagRecord(region));}
   } catch(error) {
