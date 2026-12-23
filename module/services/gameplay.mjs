@@ -576,7 +576,7 @@ async function standOnOil(actor,state) {
 // purposes (`end`) and what stopped automation, if anything (`halted`).
 // `headingAt(pose)` gives the direction of travel at a pose of a crash's
 // movement; ordinary movement leaves it null and uses facing and speed.
-async function processZones(actor,token,path,state,outcome=null,{headingAt=null}={}) {
+async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false}={}) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
@@ -586,7 +586,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null}
   // (Regions, then Drawings). After a terrain stop, or once an event costs the
   // vehicle control, later events are reported and not applied.
   const geometry=tokenPose(token),summaries=[];
-  const terrain=planTerrainRegions(actor,token,path,state,{tokenPose});
+  const terrain=planTerrainRegions(actor,token,path,state,{tokenPose,arrival});
   summaries.push(...terrain.reports);
   const samples=sampleMovementPath(path),stamp=phaseStamp(state);
   const fields=roadZones(token.parent,geometry.scale,state).map(zone=>{
@@ -949,7 +949,8 @@ function takeoffCounter(actor,payload) {
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
   facts:actor=>{const token=flightCounter(actor);return {...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))};},
-  tireEvents:(actor,tires)=>tireLossEvents(actor.system.tires,tires,tireOptions(actor)),
+  // From the tires the landing was worked out for (checked against the vehicle before each write).
+  tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
@@ -1617,6 +1618,8 @@ async function advancePhase(user,payload) {
   assertPhaseDebrisUsable(state);
   // Validate and resolve contact references before any phase-end effect.
   const contactTokens=await resolveContactTokens(state.collisionContacts);
+  // Every participant's flight record is read before any phase-end write: a malformed one stops the advance cleanly for the GM.
+  for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&!actor.system.destroyed)flightOf(actor);}
   await assertMovementComplete(state);
   const generated=JSON.stringify(state);
   // A grenade bursting at this phase end when the upgrade found the queue
@@ -2038,7 +2041,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     try {
       const at=tokenPose(counter).pose,zoneOutcome={};
       // Arriving from the air is a contact: mines and spikes under the landing pose are touched as by movement.
-      ground=[...await processZones(actor,counter,[at,{...at}],state,zoneOutcome),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
+      ground=[...await processZones(actor,counter,[at,{...at}],state,zoneOutcome,{arrival:true}),...await settleSurfaceRegion(actor,counter,{tokenPose,refresh:refreshHandlingEquipment,from:at,to:zoneOutcome.end??at,halted:zoneOutcome.halted??null})];
     } catch(failure) {throw new Error(`${report}. The landing is saved, but resolving the ground where it landed failed (${failure?.message??failure}); the GM resolves the road fields and terrain under the counter.`);}
     return ground.length?`${report}; ${ground.join("; ")}`:report;
   }
@@ -2404,7 +2407,8 @@ async function resolveCrash(actor,payload,state,user) {
   const newCrash=intervening&&JSON.stringify(intervening)!==JSON.stringify(crash)&&intervening.total>=crash.total;
   if(newCrash)next=clone(intervening);
   if(next)next.notBefore=phaseStamp(state)+1;
-  const speed=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
+  // Speed is fixed in flight: a skid's slowdown is skipped, as other crash slowing is (the flight keeps its takeoff speed).
+  const speed=flight?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   await actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,crash.kind==="fishtail"?0:distance)}:{}),phase:phaseKey(state),spent:local.spent+(crash.kind==="fishtail"?0:distance),maneuvered:local.maneuvered||crash.kind==="skid",crash:next?{...next,...(newCrash?{}:{started:true})}:null,rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
   await refreshHandlingEquipment(actor);
   // Contacts on the slide keep the crash's direction of travel; after a skid's

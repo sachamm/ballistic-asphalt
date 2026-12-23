@@ -629,7 +629,7 @@ test("a progress write a wrapper edits in place (movement spent and phase) is no
 
 test("landing rolls saved other than rolled (a die and its total altered together) are removed, never replayed",async()=>{
   const vehicleRecord=await landedFlight(),original=vehicleRecord.update.bind(vehicleRecord);
-  vehicleRecord.update=async update=>{const landing=update["system.turnState.airborne.landing"];if(landing){const die=landing.dice[0];die.total=6;for(const result of die.dice?.flatMap?.(entry=>entry.results??[])??[])result.result=6;vehicleRecord.update=original;}return original(update);};
+  vehicleRecord.update=async update=>{const landing=update["system.turnState.airborne.landing"];if(landing){const die=landing.dice[0];die.total=6;die.dice=[6];vehicleRecord.update=original;}return original(update);};
   scriptDice([1,4,4,4]);
   await assert.rejects(command("jumpLanding",vehicleRecord,sheetPayload),/saved other than rolled and have been removed again; no landing effect was applied/);
   vehicleRecord.update=original;
@@ -723,4 +723,40 @@ test("road fields under the flight path are not touched; the ground where the ve
   scriptDice([4,4,4,4,1,1,1,1,1,1,1,1,1,1]);
   const report=await command("jumpLanding",vehicleRecord,sheetPayload);
   assert.match(report,/spikes/,"the spikes where it lands are resolved with the landing");
+});
+
+test("a skid resolved in flight keeps the takeoff speed",async()=>{
+  const {vehicleRecord,counter}=await car();
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  await command("move",vehicleRecord,straight(counter));await command("next");
+  vehicleRecord.system.turnState.crash={kind:"skid",total:0,distance:0.25,deceleration:10,tireDamage:"0",firePenalty:-3,followup:0,travelHeading:0,direction:1};
+  await command("crash",vehicleRecord,{tokenUuid:counter.uuid});
+  assert.equal(vehicleRecord.system.speed,40,"no skid slowdown in flight");
+  assert.equal(vehicleRecord.system.turnState.airborne.speed,40);assert.ok(vehicleRecord.system.turnState.airborne.flownInches>1);
+});
+
+for(const [kind,extra,pattern] of [["debris",{},/Landing zone/],["water",{depthFeet:1},/Landing zone/]])test(`a landing inside a ${kind} Region is a fresh entry: its entry effects apply`,async()=>{
+  const {vehicleRecord,counter}=await car();
+  // The Region covers only where the 2" flight ends (the counter lands at y 600).
+  const region=new RegionDocument();region.name="Landing zone";region.documentName="Region";
+  Object.assign(region.source,{name:"Landing zone",shapes:[{type:"rectangle",x:-50,y:560,width:200,height:180,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}],flags:{"ballistic-asphalt":{terrain:{kind,...extra}}}});
+  scene.regions.push(region);
+  await command("jumpTakeoff",vehicleRecord,{angle:30});
+  await command("move",vehicleRecord,straight(counter));await command("next");
+  const flown=await command("move",vehicleRecord,straight(counter));
+  assert.doesNotMatch(flown,/Landing zone/,"nothing applies in flight");
+  scriptDice(Array(24).fill(4));
+  const report=await command("jumpLanding",vehicleRecord,sheetPayload);
+  assert.match(report,pattern,"the Region's entry is resolved with the landing");
+});
+
+test("a malformed flight record stops the phase advance before any phase-end write",async()=>{
+  const {vehicleRecord}=await car();
+  await command("skipMovement",vehicleRecord);
+  // A queued hit resolves at the phase end: it must not apply before the record is refused.
+  vehicleRecord.system.turnState.airborne={kind:"jump",angle:30};vehicleRecord.system.handling=0;
+  saved.pending.push({actorUuid:vehicleRecord.uuid,weapon:true,side:"front",amount:3,travelHeading:0});
+  const phase=saved.phase,speed=vehicleRecord.system.speed,armor=JSON.stringify(vehicleRecord.system.armor);
+  await assert.rejects(command("next"),/Jumper's saved flight record is unsupported/);
+  assert.equal(saved.phase,phase,"the phase did not advance");assert.equal(vehicleRecord.system.speed,speed);assert.equal(vehicleRecord.system.handling,0,"no phase-end write");assert.equal(JSON.stringify(vehicleRecord.system.armor),armor,"the queued hit did not apply");assert.equal(saved.pending.length,1);
 });

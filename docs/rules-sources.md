@@ -977,6 +977,14 @@ constant already applies it to jumps.
   road surface under the flight path, including at each phase end, are not
   applied. Once the GM resolves the landing, the ground under the counter is
   resolved as a contact. Mines and spikes there are touched as if driven onto.
+  Terrain Regions under the landing footprint (debris, obstacle, water, ditch,
+  rubble, fixed obstacle) count as a fresh entry from the air, so their entry
+  effects apply. The source gives no rule for landing inside terrain. This is
+  the conservative reading (the vehicle arrives on that ground), pending
+  Sacha's confirmation.
+  - The landing hazard itself still reads the road surface saved before
+    takeoff. The surface of a Region it lands on is settled after the landing
+    hazard. Oil under the landing spot does count toward the landing hazard.
 - Crash movement in flight counts toward the jump distance and cannot carry
   the counter past its end. Once the distance is flown, the GM resolves the
   landing before the crash continues.
@@ -1004,7 +1012,8 @@ Implementation policies (not settled source contracts):
   are personal fire, not vehicle weapons, and are unchanged.
 - Starting an encounter resets turn state, which clears a saved flight.
 - "Cannot decelerate" also covers passive slowing. While the record exists,
-  end-of-turn coasting and crash slowing are skipped, and a scheduled
+  end-of-turn coasting and crash slowing (including a skid's slowdown when the
+  skid is resolved in flight) are skipped, and a scheduled
   deceleration waits until after the landing. The flight therefore keeps its
   takeoff speed across a turn end. Turn-start off-road wear is also skipped
   while the vehicle is in flight, because its tires are off the ground.

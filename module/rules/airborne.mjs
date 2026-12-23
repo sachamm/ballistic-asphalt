@@ -5,7 +5,7 @@
 import {AIRBORNE_RESTRICTIONS,LANDING_SLOPES,jumpLaunch} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {movementSchedule,PHASES} from "./movement.mjs";
-import {choice,die,finite} from "./validation.mjs";
+import {choice,finite} from "./validation.mjs";
 
 const EPSILON=1e-6;
 // consumeMovement admits no move shorter than a quarter inch.

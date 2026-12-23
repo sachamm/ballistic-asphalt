@@ -58,7 +58,6 @@ export function planJumpLanding(actor,payload) {
 }
 
 const eligible=tire=>!tire.solid&&!tire.wheelLost&&!tire.missing&&tire.value>0;
-const sameJSON=(first,second)=>JSON.stringify(first)===JSON.stringify(second);
 
 // A flight-record write is judged by reading the record back. A write that
 // saved and then threw counts as saved (so a retry never repeats what it
@@ -110,9 +109,9 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   if(!progress.saved) {
     const reason=progress.error?` (${progress.error?.message??progress.error})`:"";
     // A partial write (some fields saved, others not) is put back first.
-    if(!sameJSON(restorable(actor.system.turnState),prior)) {
+    if(!sameFacts(restorable(actor.system.turnState),prior)) {
       try{await restoreProgress();}catch{}
-      if(!sameJSON(restorable(actor.system.turnState),prior))throw new Error(`The flight progress was only partly saved${reason} and could not be restored; the counter was not moved. Review this vehicle's flight before continuing.`);
+      if(!sameFacts(restorable(actor.system.turnState),prior))throw new Error(`The flight progress was only partly saved${reason} and could not be restored; the counter was not moved. Review this vehicle's flight before continuing.`);
     }
     throw new Error(`The flight progress was not saved; the counter was not moved. Try again.${reason}`);
   }
@@ -127,7 +126,7 @@ export async function moveInFlight(actor,airborne,{saveProgress,restoreProgress,
   const reason=failure??"the counter update was not saved as requested";
   if(!same(at,original))throw Object.assign(new Error(`The counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The flight progress counts the full move; the GM should reconcile the counter's position before continuing.`),{adjusted:true});
   try {await restoreProgress();}catch {}
-  if(!sameJSON(restorable(actor.system.turnState),prior))throw new Error(`The counter did not move (${reason}), and the flight progress could not be restored. Review this vehicle's flight before continuing.`);
+  if(!sameFacts(restorable(actor.system.turnState),prior))throw new Error(`The counter did not move (${reason}), and the flight progress could not be restored. Review this vehicle's flight before continuing.`);
   throw new Error(`The counter did not move (${reason}); the flight progress was restored. Try the move again.`);
 }
 
@@ -164,7 +163,7 @@ async function landingOutcome(actor,plan,facts,dice,rules) {
   if(checks.length)lines.push(`tire checks: ${checks.join(", ")}`);
   if(result.totalTireDamage) {
     const tires=facts.tires.map((tire,index)=>({...tire,value:Math.max(0,tire.value-result.tireChecks[index].damage)}));
-    const events=rules.tireEvents(actor,tires);
+    const events=rules.tireEvents(actor,tires,facts);
     apply({"system.tires":tires,"system.handlingClass":facts.handlingClass+events.classChange,...(events.handlingLost?{"system.handling":-6}:{})});
     if(events.classChange||events.handlingLost)lines.push(`HC ${facts.handlingClass+events.classChange}; handling ${now.handling}`);
     // As for any tire loss, a crash or tire hazards apply to an encounter participant.
@@ -199,6 +198,8 @@ export async function resolveJumpLanding(actor,payload,state,rules) {
   sameFlight();
   // Another request may have saved rolls for this flight meanwhile: they are never overwritten.
   if(recorded&&!sameFacts(actor.system.turnState?.airborne?.landing??null,saved??null))throw new Error("Another request saved this flight's landing meanwhile; nothing was applied. Resolve the landing again.");
+  // The vehicle is checked before the rolls are saved, so a change during the dice never leaves stale rolls saved.
+  if(!sameFacts(rules.facts(actor),facts))throw new Error(CHANGED);
   if(recorded&&!saved) {
     // Compared with a copy taken before the write, so a wrapper editing the submitted record in place can't change what is expected.
     const landing={slope:plan.slope,dice:kept,facts},expected=JSON.parse(JSON.stringify(landing));
