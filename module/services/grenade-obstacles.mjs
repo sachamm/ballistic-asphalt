@@ -6,10 +6,12 @@
 // destroyed and loses its fixed-obstacle tag, as a collision leaves it.
 //
 // Each Region records the blasts that damaged it ({id, total, dice, result,
-// position, coverOrigin})
+// position, coverOrigin, targets})
 // in the same update as its DP. A phase end resolved again after a failed save
 // therefore never applies a blast twice, reuses its roll for every target
-// (recordedBlastRoll), bursts where it first did (recordedBlastPosition) and still reports obstacles it destroyed, which keep the
+// (recordedBlastRoll), bursts where it first did (recordedBlastPosition),
+// damages only the obstacles the first attempt reached (`targets`, with their
+// distances, even if the scene has changed since) and still reports obstacles it destroyed, which keep the
 // record after losing their tag. Only records of grenades still unresolved in
 // the encounter (`live`) are kept: a retry re-resolves exactly those, and any
 // other grenade's removal from the encounter was already saved.
@@ -32,28 +34,32 @@ const validRoll=roll=>Array.isArray(roll?.dice)&&roll.dice.length===1&&Number.is
 const blastsOf=region=>{const saved=region.toObject(true).flags?.[ID]?.[BLASTS];return Array.isArray(saved)?saved.filter(entry=>typeof entry?.id==="string"):[];};
 const recordOf=(region,id)=>{try{return blastsOf(region).find(entry=>entry.id===id)??null;}catch{return null;}};
 const point=value=>Number.isFinite(value?.x)&&Number.isFinite(value?.y);
+const validTargets=targets=>Array.isArray(targets)&&targets.every(target=>typeof target?.id==="string"&&typeof target.name==="string"&&Number.isFinite(target.distance));
+// A record a retry can rely on: roll, result, burst position and targets.
+const complete=entry=>validRoll(entry)&&typeof entry.result==="string"&&point(entry.position)&&(entry.coverOrigin===undefined||point(entry.coverOrigin))&&validTargets(entry.targets);
 const describe=(outcome,dp)=>outcome.destroyed?`destroyed by ${outcome.damage} structural damage; its fixed-obstacle tag is removed`:`${outcome.damage} structural damage, DP ${dp} to ${outcome.remainingDp}`;
 
-// The roll already recorded for this structural grenade's blast on any Region
+// The first complete record of this structural grenade's blast on any Region
 // of the scene (a phase end resolved again after a failed save), or null.
-export function recordedBlastRoll(scene,grenade) {
+// Every consumer (the roll, the landing and the obstacle targets) reads this
+// one record, so a retry restores them together.
+function recordedBlast(scene,grenade) {
   if(!structural(grenade))return null;
   for(const region of scene.regions?.contents??[]) {
     const entry=recordOf(region,grenade.id);
-    if(entry&&validRoll(entry))return {total:entry.total,dice:[...entry.dice]};
+    if(entry&&complete(entry))return structuredClone(entry);
   }
   return null;
 }
-
-// Where this grenade's recorded blast burst ({position, coverOrigin}), so a
-// retried landing is not rolled again, or null.
+export function recordedBlastRoll(scene,grenade) {
+  const entry=recordedBlast(scene,grenade);
+  return entry?{total:entry.total,dice:entry.dice}:null;
+}
+// Where the recorded blast burst ({position, coverOrigin}), so a retried
+// landing is not rolled again, or null.
 export function recordedBlastPosition(scene,grenade) {
-  if(!structural(grenade))return null;
-  for(const region of scene.regions?.contents??[]) {
-    const entry=recordOf(region,grenade.id);
-    if(entry&&point(entry.position))return {position:{x:entry.position.x,y:entry.position.y},coverOrigin:point(entry.coverOrigin)?{x:entry.coverOrigin.x,y:entry.coverOrigin.y}:null};
-  }
-  return null;
+  const entry=recordedBlast(scene,grenade);
+  return entry?{position:entry.position,coverOrigin:entry.coverOrigin??null}:null;
 }
 
 // Applies one detonating grenade's blast (`roll`, its 1d6 total, with `dice`)
@@ -63,11 +69,11 @@ export function recordedBlastPosition(scene,grenade) {
 // records are kept without it). Returns report lines.
 export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segments=[],scale,live=null,user=game.user}={}) {
   if(!structural(grenade))return [];
-  const reports=[],applied=new Set();
+  const reports=[],applied=new Set(),recorded=recordedBlast(scene,grenade);
   for(const region of scene.regions?.contents??[]) {
     const entry=recordOf(region,grenade.id);if(!entry)continue;
     applied.add(region.id);
-    if(!validRoll(entry)||typeof entry.result!=="string")gmNotice(`${region.name}: the recorded ${grenade.type} grenade blast on this obstacle is incomplete, so what it did cannot be confirmed; check its DP.`);reports.push(`${region.name}: ${typeof entry.result==="string"?`${entry.result} (this blast was already applied)`:"this blast was already applied"}`);
+    if(!complete(entry))gmNotice(`${region.name}: the recorded ${grenade.type} grenade blast on this obstacle is incomplete, so what it did cannot be confirmed; check its DP.`);reports.push(`${region.name}: ${typeof entry.result==="string"?`${entry.result} (this blast was already applied)`:"this blast was already applied"}`);
   }
   let reached;const snapshots=new Map();
   try {
@@ -79,7 +85,8 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     const unchecked=unsupported.filter(entry=>sources.find(source=>source.id===entry.id)?.terrain?.kind==="fixedObstacle"&&!applied.has(entry.id));
     for(const entry of unchecked)gmNotice(`${entry.name}: a ${grenade.type} grenade blast could not check this fixed obstacle, so decide whether the blast damages it: ${entry.reason}`);
     if(unchecked.length)reports.push("some fixed obstacles could not be checked against the blast (the GM has the details)");
-    reached=fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position});
+    // A retry damages exactly the obstacles the first attempt reached.
+    reached=recorded?recorded.targets:fixedObstacleBlastReach(grenade.type,grenade.position,regions,{segments,origin:grenade.coverOrigin??grenade.position}).map(({id,name,distance})=>({id,name,distance}));
     for(const target of reached){const region=scene.regions?.get?.(target.id);if(region)snapshots.set(target.id,terrainTagRecord(region));}
   } catch(error) {
     gmNotice(`The fixed obstacles near a ${grenade.type} grenade blast could not be checked: ${failureText(error)}.`);
@@ -99,7 +106,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
     };
     const record=latest=>{
       const kept=blastsOf(latest).filter(entry=>!live||live.has(entry.id));
-      return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result,position:{...grenade.position},...(point(grenade.coverOrigin)?{coverOrigin:{...grenade.coverOrigin}}:{})}])};
+      return {[`flags.${ID}.${BLASTS}`]:new foundry.data.operators.ForcedReplacement([...kept,{id:grenade.id,total:roll,dice:[...dice],result,position:{...grenade.position},...(point(grenade.coverOrigin)?{coverOrigin:{...grenade.coverOrigin}}:{}),targets:structuredClone(reached)}])};
     };
     try {
       await configureTerrainRegion(region,revise,user,{snapshot,also:latest=>skip?{}:record(latest)});
@@ -109,7 +116,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       if(!recordOf(region,grenade.id))throw new Error("its blast record did not read back as written");
       reports.push(`${target.name}: ${result}`);
     } catch(error) {
-      if(error?.message===TERRAIN_CHANGED&&!recordOf(region,grenade.id)){reports.push(`${target.name}: not damaged; its shape changed while the blast was being applied, so the GM applies the blast's structural damage to it`);continue;}
+      if(error?.message===TERRAIN_CHANGED&&!recordOf(region,grenade.id)){gmNotice(`${target.name}: not damaged by the ${grenade.type} grenade blast: its shape changed while the blast was being applied; apply the blast's structural damage to it.`);reports.push(`${target.name}: not damaged (the GM has the reason); the GM applies the blast's structural damage to it`);continue;}
       gmNotice(`${target.name}: the grenade blast's damage could not be confirmed saved: ${failureText(error)}.`);
       reports.push(`${target.name}: ${result?`${result}, but this`:"the blast's damage"} could not be confirmed saved (the GM has the reason); the GM checks its DP`);
     }

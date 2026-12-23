@@ -3144,10 +3144,12 @@ Interpretations for Sacha to confirm:
   collision that breaks it.
 
 Each damaged Region records the blast in the same update as its DP: the
-grenade's id, its d6, the reported result and where it burst. A phase end retried after a
+grenade's id, its d6, the reported result, where it burst and which obstacles
+it reached. A phase end retried after a
 failed save therefore never applies one blast twice. Every target reuses the
 recorded roll, a thrown grenade still recorded as in flight bursts at the
-recorded landing instead of rolling it again, and obstacles the blast destroyed are still reported, because
+recorded landing instead of rolling it again, only the obstacles the first
+attempt reached are damaged (even if a shielding vehicle has since moved), and obstacles the blast destroyed are still reported, because
 they keep the record after losing their tag. Only records of grenades still
 unresolved in the encounter are kept, since a retry re-resolves exactly those.
 

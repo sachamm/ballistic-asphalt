@@ -84,7 +84,7 @@ test("a blast resolved again (a phase end retried) is applied to an obstacle onl
   assert.equal(flagsOf(block).terrain.dp,6);
   // Another grenade still counts.
   assert.deepEqual(await blastFixedObstacles({...grenade,id:"g2"},scene,4,{scale:100}),["Wall: 4 structural damage, DP 6 to 2"]);
-  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4],result:"4 structural damage, DP 10 to 6",position:{x:1.25,y:1.25}},{id:"g2",total:4,dice:[4],result:"4 structural damage, DP 6 to 2",position:{x:1.25,y:1.25}}]);
+  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4],result:"4 structural damage, DP 10 to 6",position:{x:1.25,y:1.25},targets:[{id:block.id,name:"Wall",distance:0}]},{id:"g2",total:4,dice:[4],result:"4 structural damage, DP 6 to 2",position:{x:1.25,y:1.25},targets:[{id:block.id,name:"Wall",distance:0}]}]);
   assert.deepEqual(recordedBlastRoll(scene,grenade),{total:4,dice:[4]});assert.equal(recordedBlastRoll(scene,{...grenade,id:"g3"}),null);
   // Needles never look for a recorded roll.
   assert.equal(recordedBlastRoll(scene,{...grenade,type:"needles"}),null);
@@ -158,7 +158,7 @@ test("a malformed recorded blast roll is never reused",()=>{
     resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[record];
     assert.equal(recordedBlastRoll(scene,{id:"g1",type:"fragmentation"}),null,JSON.stringify(record));
   }
-  resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[{id:"g1",total:5,dice:[5]}];
+  resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[{id:"g1",total:5,dice:[5],result:"5 structural damage, DP 10 to 5",position:{x:1.25,y:1.25},targets:[]}];
   assert.deepEqual(recordedBlastRoll(scene,{id:"g1",type:"fragmentation"}),{total:5,dice:[5]});
 });
 
@@ -266,4 +266,44 @@ test("a vehicle counter between the blast and an obstacle shields it",async()=>{
   const report=await command("throwGrenade",p,{itemId:item.id,x:1.25,y:3.75});
   assert.match(report,/Parked car/);assert.doesNotMatch(report,/Bollard/);
   assert.deepEqual(flagsOf(block).terrain,{kind:"fixedObstacle",dp:10});
+});
+
+const shieldWall={id:"w",a:{x:1.5,y:0},b:{x:1.5,y:3}};
+test("a retry damages only the obstacles the first attempt reached, even after a shield moves",async()=>{
+  canvas.scene=scene;const open=obstacle("Open",10,rect(100,100,20,20)),shielded=obstacle("Shielded",10,rect(160,100,20,20));
+  const grenade={id:"g1",type:"fragmentation",position:{x:1.25,y:1.1}};
+  assert.deepEqual(await blastFixedObstacles(grenade,scene,3,{scale:100,segments:[shieldWall]}),["Open: 3 structural damage, DP 10 to 7"]);
+  // The shield (a vehicle counter) has moved away before the retry.
+  assert.deepEqual(await blastFixedObstacles(grenade,scene,3,{scale:100,segments:[]}),["Open: 3 structural damage, DP 10 to 7 (this blast was already applied)"]);
+  assert.equal(flagsOf(shielded).terrain.dp,10);assert.equal(flagsOf(open).terrain.dp,7);
+});
+
+test("a retry still damages a first-attempt target whose write failed, even if it is now shielded",async()=>{
+  canvas.scene=scene;const first=obstacle("First",10,rect(100,100,20,20)),second=obstacle("Second",10,rect(130,100,20,20));
+  const update=second.update;second.update=async()=>{throw new Error("socket lost");};
+  const grenade={id:"g1",type:"fragmentation",position:{x:1.25,y:1.1}},warn=console.warn;console.warn=()=>{};gmNotices();
+  try{await blastFixedObstacles(grenade,scene,3,{scale:100});}finally{console.warn=warn;}
+  assert.equal(flagsOf(second).terrain.dp,10);second.update=update;
+  const reports=await blastFixedObstacles(grenade,scene,3,{scale:100,segments:[{id:"w",a:{x:1.27,y:0},b:{x:1.27,y:3}}]});
+  assert.deepEqual(reports,["First: 3 structural damage, DP 10 to 7 (this blast was already applied)","Second: 3 structural damage, DP 10 to 7"]);
+  assert.equal(flagsOf(first).terrain.dp,7);
+});
+
+test("a record without a usable burst position is incomplete: the GM is warned and nothing is restored from it",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
+  flagsOf(block).grenadeBlasts=[{id:"g1",total:3,dice:[3],result:"3 structural damage, DP 13 to 10",targets:[]}];
+  const grenade={id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}};
+  assert.equal(recordedBlastPosition(scene,grenade),null);assert.equal(recordedBlastRoll(scene,grenade),null);
+  const gm=gmNotices();await blastFixedObstacles(grenade,scene,3,{scale:100});
+  assert.ok(gm.some(text=>text.startsWith("Wall: the recorded fragmentation grenade blast on this obstacle is incomplete")),gm.join("\n"));
+});
+
+test("an obstacle whose shape changes before its blast write keeps the reason GM-only",async()=>{
+  canvas.scene=scene;const first=obstacle("First",10,rect(100,100,20,20)),second=obstacle("Second",10,rect(130,100,20,20));
+  const update=first.update;first.update=async data=>{second.source.shapes=[rect(130,100,30,30)];return update(data);};
+  const gm=gmNotices();
+  const reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.1}},scene,3,{scale:100});
+  assert.deepEqual(reports,["First: 3 structural damage, DP 10 to 7","Second: not damaged (the GM has the reason); the GM applies the blast's structural damage to it"]);
+  assert.ok(gm.some(text=>text.startsWith("Second: not damaged by the fragmentation grenade blast: its shape changed")),gm.join("\n"));
+  assert.equal(flagsOf(second).terrain.dp,10);
 });
