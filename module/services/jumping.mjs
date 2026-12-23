@@ -10,6 +10,7 @@
 import {jumpLanding,LANDING_SLOPES} from "../rules/jumping.mjs";
 import {airborneRemaining,flightComplete,jumpTakeoff,readAirborne,requireLaunch} from "../rules/airborne.mjs";
 import {finite,choice} from "../rules/validation.mjs";
+import {readFalling} from "../rules/falls.mjs";
 // The shared write-then-read-back helper (also used by evening-out).
 import {confirmedWrite,sameSnapshot} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
@@ -36,6 +37,7 @@ export function takeoffAngle(payload,ramp) {
 // begins the flight.
 export function planJumpTakeoff(actor,payload,local,state,ramp=null) {
   if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is already in flight; it cannot start another jump.");
+  if(readFalling(actor.system.turnState?.falling))throw new Error("This vehicle is falling; resolve the fall impact before recording a takeoff.");
   if(local.special||local.crash)throw new Error("Resolve the pending special maneuver or crash before recording a takeoff.");
   const {angle}=takeoffAngle(payload,ramp);
   return jumpTakeoff({speed:actor.system.speed,angle,at:{turn:state.turn,phase:state.phase},spent:local.spent??0});

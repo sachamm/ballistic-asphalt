@@ -109,7 +109,7 @@ test("a vehicle on solid tires takes nothing from a wheels-down fall",async()=>{
   assert.equal(saved.pending.length,0);assert.equal(car.system.turnState.falling,null);
 });
 
-test("fall heights outside the table, a second fall and non-GM requests are refused without writes",async()=>{
+test("fall heights outside the table, a second fall, a takeoff while falling and non-GM requests are refused without writes",async()=>{
   const {car}=await faller();
   for(const height of [0.3,5,0])await assert.rejects(command("fallStart",car,{height}),/16 printed rows/);
   assert.equal(car.system.turnState.falling,undefined);
@@ -117,6 +117,8 @@ test("fall heights outside the table, a second fall and non-GM requests are refu
   await assert.rejects(execute({action:"fallStart",actorUuid:car.uuid,payload:{phase:phaseKey(saved),height:1}},owner),/Only the GM/);
   await command("fallStart",car,{height:1});
   await assert.rejects(command("fallStart",car,{height:1}),/already recorded/);
+  await assert.rejects(command("jumpTakeoff",car,{angle:30}),/falling; resolve the fall impact/);
+  assert.equal(car.system.turnState.airborne,undefined);
 });
 
 test("an impact whose queue save fails keeps the fall recorded, and a repeat after the record could not be cleared never queues twice",async()=>{
