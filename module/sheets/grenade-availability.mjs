@@ -14,11 +14,14 @@ import {equipmentContextRefusal,grenadeItemRefusal,vehicleThrowRefusal,vehicleTi
 const NO_CONTROLS="This character cannot operate weapon controls.";
 const LAUNCHER_FIRED="This launcher has already fired this turn.";
 
-// Malformed records are reported by the service when a command is sent.
+// Malformed records (an unreadable load or launcher record) are reported by
+// the service when a command is sent; they get no explanation here.
 function quietly(explain) {
   try{return explain()??"";}catch{return "";}
 }
 
+// The carrier's crash and maneuver limits are read from its saved turn state,
+// as the service's per-phase copy of it carries them unchanged.
 function grenadeRefusal(person,item,state,actors,action) {
   const system=person.system,participant=Boolean(state.participants?.includes(person.uuid));
   const weapons=weaponUseRefusal(system);if(weapons)return weapons;
@@ -34,14 +37,15 @@ function launcherRefusal(person,item,state) {
 }
 
 // The explanations for one personal equipment row. `actors` is the world's
-// actor list, for the recorded vehicle seats.
-export function grenadeRowHelp({sheetId,person,item,state,actors=[]}) {
+// actor list, for the recorded vehicle seats. `shown` says which controls the
+// row renders; hidden controls get no explanation.
+export function grenadeRowHelp({sheetId,person,item,state,actors=[],shown={grenade:true,launcher:true}}) {
   const help={throwUnavailable:"",timerUnavailable:"",launcherFireUnavailable:"",throwHelpId:`${sheetId}-grenade-throw-unavailable-${item.id}`,timerHelpId:`${sheetId}-grenade-timer-unavailable-${item.id}`,launcherFireHelpId:`${sheetId}-launcher-fire-unavailable-${item.id}`};
   if(!state?.active)return help;
-  if(item.system?.kind==="personalGrenade") {
+  if(item.system?.kind==="personalGrenade"&&shown.grenade) {
     help.throwUnavailable=quietly(()=>grenadeRefusal(person,item,state,actors,"throw"));
     help.timerUnavailable=quietly(()=>grenadeRefusal(person,item,state,actors,"timer"));
   }
-  if(item.system?.kind==="personalGrenadeLauncher")help.launcherFireUnavailable=quietly(()=>launcherRefusal(person,item,state));
+  if(item.system?.kind==="personalGrenadeLauncher"&&shown.launcher)help.launcherFireUnavailable=quietly(()=>launcherRefusal(person,item,state));
   return help;
 }

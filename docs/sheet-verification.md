@@ -1009,28 +1009,35 @@ A #36 slice explains why a character's grenade controls would be refused
 during an encounter: **Set grenade timer** and **Throw / place grenade** on
 each grenade, and **Fire grenade launcher** on a hand-held launcher. A
 sentence in the item's row gives the service's own refusal, and the
-control's `aria-describedby` points at it. Ready controls get no text.
+control's `aria-describedby` points at it. Ready controls get no text. Only
+controls the row shows are explained: a grenade's when it is ready (retrieved,
+undamaged and unspent), the launcher's Fire when it is usable and loaded. An
+expended, stored or destroyed item hides its controls and the row already
+says Unavailable.
 
 - Every grenade control: the shared weapon-use refusal (carrying an
   obstacle) the dispatcher raises first.
 - On foot, the personal-equipment encounter checks the services share
   (pending action, sprinting, crawling, standing up or resting, the turn's
   firing action spent, not in the encounter), weapon controls unavailable
-  (for example, stunned), and a grenade that is expended, stored, stacked or
-  of an unsupported payload.
+  (for example, stunned), and a grenade that is stacked or of an unsupported
+  payload.
 - Seated, throwing: weapon controls unavailable, a pending action, the
   firing action spent, no single recorded occupied vehicle or a destroyed
   one, and a maneuver or crash that stops aimed fire. Setting a timer: the
   same checks with resting, and a driver's refusal (set it between
   encounters).
 - Launcher: a seated character, the encounter checks, an overloaded
-  carried load, a stored, stacked or destroyed launcher, the launcher's own
-  record checks, and a launcher already fired this turn.
+  carried load, a stacked launcher, and a launcher already fired this turn.
+  A launcher record or carried load that can't be read is left to the
+  service, which reports it when the command is sent.
 
 `module/rules/grenade-readiness.mjs` holds these checks in the services'
 order. The throw, timer and launcher services and `personalEquipmentContext`
 now raise their refusals through it, with unchanged wording, so the
-explanations can't drift. Not explained: the phase key, unfinished movement,
+explanations can't drift. A carrier's crash and maneuver limits are read
+from its saved turn state, which the service's per-phase copy carries
+unchanged. Not explained: the phase key, unfinished movement,
 the token and its scene, the target square, range, arc and placement, and the
 chosen delay. The services stay authoritative.
 
@@ -1046,7 +1053,8 @@ the command is sent.
 
 `tests/grenade-readiness.test.mjs` sends the real grenade commands through the
 gameplay fixture for each explained state and asserts that the refusal equals
-the explanation. It also covers the ready states, silence outside an
+the explanation. It also builds the sheet's own equipment rows to check that hidden controls
+get no text, and covers a crash saved in an earlier phase, the ready states, silence outside an
 encounter and on other items, and the template wiring and escaping. No live
 Foundry render, screen-reader announcement or human/AT check was done.
 

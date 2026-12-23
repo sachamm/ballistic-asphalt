@@ -7,6 +7,10 @@ import {readFileSync} from "node:fs";
 import {grenadeRowHelp} from "../module/sheets/grenade-availability.mjs";
 import {saved,scene,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
+resetGameplay();
+foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
+const {personalEquipmentRows}=await import("../module/sheets/record-sheet.mjs");
+const row=(person,item)=>personalEquipmentRows(person,{id:"sheet",state:saved,actors:game.actors}).find(entry=>entry.id===item.id);
 
 const help=(person,item)=>grenadeRowHelp({sheetId:"sheet",person,item,state:saved,actors:game.actors});
 async function sameRefusal(text,run,label) {
@@ -106,4 +110,31 @@ test("the template describes each grenade control by its explanation and escapes
     assert.ok(template.includes(`<p id="{{${id}}}" class="ba-action-unavailable" data-grenade-unavailable="${key}">${label} unavailable now: {{${text}}}</p>`));
   }
   assert.doesNotMatch(template,/\{\{\{(throw|timer|launcherFire)Unavailable/);
+});
+
+test("the sheet's rows explain only the controls they show",async()=>{
+  // A shown grenade control with a refusal is explained.
+  let f=await thrower();f.p.system.lastFired=`${saved.id}:${saved.turn}`;
+  let entry=row(f.p,f.item);
+  assert.equal(entry.ready,true);assert.equal(entry.throwUnavailable,"This character has already used this turn's firing action.");
+  // An expended grenade's controls are hidden (the row says Unavailable), so nothing is explained.
+  resetGameplay();f=await thrower();f.item.system.charges.value=0;
+  entry=row(f.p,f.item);
+  assert.equal(entry.ready,false);assert.deepEqual([entry.throwUnavailable,entry.timerUnavailable],["",""]);
+  // A loaded launcher with the action spent is explained; an empty or destroyed one shows no Fire button and no text.
+  resetGameplay();let l=await grenadier();l.p.system.lastFired=`${saved.id}:${saved.turn}`;
+  entry=row(l.p,l.item);
+  assert.equal(entry.launcherFireable,true);assert.equal(entry.launcherFireUnavailable,"This character has already used this turn's firing action.");
+  resetGameplay();l=await grenadier([]);l.p.system.lastFired=`${saved.id}:${saved.turn}`;
+  entry=row(l.p,l.item);
+  assert.equal(entry.launcherFireable,false);assert.equal(entry.launcherFireUnavailable,"");
+  resetGameplay();l=await grenadier();l.item.system.durability.value=0;
+  entry=row(l.p,l.item);
+  assert.equal(entry.ready,false);assert.equal(entry.launcherFireUnavailable,"");
+});
+
+test("a crash restriction saved in an earlier phase is read as the service reads it",async()=>{
+  const s=await seatedCrew();
+  Object.assign(s.a.system.turnState,{phase:"stale:1:1",firePenalty:null});
+  await sameRefusal(help(s.g,s.item).throwUnavailable,s.throwFor(s.g,s.item),"stale-phase crash");
 });
