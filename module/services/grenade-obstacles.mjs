@@ -19,7 +19,8 @@ import {terrainRegionSources,configureTerrainRegion,terrainTagRecord,TERRAIN_CHA
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
 const ID="ballistic-asphalt",BLASTS="grenadeBlasts";
-const validRoll=roll=>Number.isInteger(roll?.total)&&Array.isArray(roll.dice)&&roll.dice.every(Number.isInteger);
+// One d6: a single die from 1 to 6 whose total is that die.
+const validRoll=roll=>Array.isArray(roll?.dice)&&roll.dice.length===1&&Number.isInteger(roll.dice[0])&&roll.dice[0]>=1&&roll.dice[0]<=6&&roll.total===roll.dice[0];
 // Saved blast records ({id, total, dice}); anything malformed is ignored.
 const blastsOf=region=>{const saved=region.toObject(true).flags?.[ID]?.[BLASTS];return Array.isArray(saved)?saved.filter(entry=>typeof entry?.id==="string"):[];};
 

@@ -148,3 +148,13 @@ test("needle grenades never read obstacle terrain",async()=>{
   assert.deepEqual(await blastFixedObstacles({id:"g1",type:"needles",position:{x:1.25,y:1.25}},scene,6,{scale:100}),[]);
   assert.deepEqual(gm,[]);
 });
+
+test("a malformed recorded blast roll is never reused",()=>{
+  canvas.scene=scene;
+  for(const record of [{id:"g1",total:99,dice:[]},{id:"g1",total:5,dice:[4]},{id:"g1",total:7,dice:[7]},{id:"g1",total:"3",dice:["3"]}]) {
+    resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[record];
+    assert.equal(recordedBlastRoll(scene,"g1"),null,JSON.stringify(record));
+  }
+  resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[{id:"g1",total:5,dice:[5]}];
+  assert.deepEqual(recordedBlastRoll(scene,"g1"),{total:5,dice:[5]});
+});
