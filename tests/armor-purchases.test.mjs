@@ -413,11 +413,22 @@ test("a fully installed batch restored under another stock id can't install agai
   assert.equal(a.system.armor.front.max,23);
 });
 
-test("a first build whose new power unit a hook altered is left uninitialized",async()=>{
-  const p=driver("Mechanic"),a=vehicle("Car",p),create=a.createEmbeddedDocuments;game.actors.push(p,a);
-  a.createEmbeddedDocuments=async(type,items)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,system:{...item.system,durability:{value:1,max:1}}})));};
-  await assert.rejects(command("build",a),/power unit was created with other system.*left uninitialized/);
-  assert.equal(a.system.initialized,false);
+test("a first build whose new power unit a hook altered is left uninitialized, and a retry builds a whole new one",async()=>{
+  const alterations={durability:system=>({...system,durability:{value:1,max:1}}),placement:system=>({...system,location:"rearPlant"})};
+  for(const [name,alter] of Object.entries(alterations))for(const removable of [true,false]) {
+    resetGameplay();
+    const p=driver("Mechanic"),a=vehicle("Car",p),create=a.createEmbeddedDocuments,remove=a.deleteEmbeddedDocuments;game.actors.push(p,a);
+    a.createEmbeddedDocuments=async(type,items)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,system:alter(item.system)})));};
+    if(!removable)a.deleteEmbeddedDocuments=async()=>{a.deleteEmbeddedDocuments=remove;};
+    await assert.rejects(command("build",a),removable?/created with other system than the build gives it; it was removed; the vehicle was left uninitialized/:/created with other system than the build gives it; it could not be removed, and building again replaces it; the vehicle was left uninitialized/,name);
+    assert.equal(a.system.initialized,false,name);assert.equal(a.items.some(item=>item.system.kind==="plant"),!removable,name);
+    // The retry is a first build again: the altered unit is replaced, never kept with its durability or placement.
+    await command("build",a);
+    const plants=a.items.filter(item=>item.system.kind==="plant");
+    assert.equal(plants.length,1,name);assert.equal(plants[0].system.location,"frontPlant",name);
+    assert.ok(plants[0].system.durability.max>1,name);assert.equal(plants[0].system.durability.value,plants[0].system.durability.max,name);
+    assert.equal(a.system.initialized,true,name);assert.equal(a.flags["ballistic-asphalt"].firstBuildPlant,false,name);
+  }
 });
 
 test("a wrapper editing the submitted power unit in place can't hide other durability",async()=>{
@@ -430,6 +441,33 @@ test("the sheet's armor quote refuses an order the design can't carry with the a
   const {a}=await builtCar();
   assert.throws(()=>armorPurchaseRequest(a,{facing:"front",layer:"metal",points:100},undefined,armor=>({valid:false,errors:["Too heavy for the chassis."]})),/Too heavy for the chassis/);
   assert.doesNotThrow(()=>armorPurchaseRequest(a,{facing:"front",layer:"plastic",points:1},undefined,()=>({valid:true,errors:[]})));
+});
+
+test("an order that fits alone but not with the armor already in stock is refused before payment",async()=>{
+  const {p,a}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,{facing:"front",layer:"plastic",points:8,person:p.id,tools:"basic"});
+  assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,8);
+  // A design that carries at most 30 front points: 20 fitted plus 5 fits, plus the 8 in stock does not.
+  const capacity=armor=>armor.front.max<=30?{valid:true,errors:[]}:{valid:false,errors:["Over the front armor capacity."]};
+  assert.doesNotThrow(()=>armorPurchaseRequest(a,{facing:"front",layer:"plastic",points:5},[],capacity));
+  assert.throws(()=>armorPurchaseRequest(a,{facing:"front",layer:"plastic",points:5},undefined,capacity),/Over the front armor capacity/);
+  assert.doesNotThrow(()=>armorPurchaseRequest(a,{facing:"front",layer:"plastic",points:2},undefined,capacity));
+});
+
+test("paid armor is never fitted while the original profile is distrusted, even by a mechanic who succeeds",async()=>{
+  const {p,a,payload}=await builtCar();
+  // The payment write gains a corrupted profile field, so the profile is distrusted and the chained installation stops.
+  interceptUpdates(a,{mutate:update=>({...update,"system.originalArmor.facings.front.plastic":99})});
+  assert.match(await command("purchaseArmor",a,payload),/marked unrecorded..*Installation was not completed: The vehicle's original armor profile is not recorded/);
+  assert.equal(a.system.originalArmor.recorded,false);assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
+  const install=()=>command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"});
+  await assert.rejects(install(),/original armor profile is not recorded/);
+  assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.minutes,0);
+  // Recorded again from the armor as it is (20 points), then fitted: the waiver baseline never takes in paid points.
+  await command("build",a);
+  assert.equal(a.system.originalArmor.recorded,true);assert.equal(a.system.originalArmor.facings.front.plastic,20);
+  assert.match(await install(),/Installed 3 plastic armor points/);
+  assert.equal(a.system.armor.front.max,23);assert.equal(a.system.originalArmor.facings.front.plastic,20);
 });
 
 test("an installation command resolved again under the same message is refused",async()=>{

@@ -1414,11 +1414,14 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
 
 async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
-  const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
+  // A power unit left by an unfinished first build (the build's own marker, saved with initialization) is not the
+  // vehicle's: the retry is a first build again, and that unit is removed and created anew rather than kept as it is.
+  const firstBuildPlant=!actor.system.initialized&&actor.flags?.[ID]?.firstBuildPlant===true;
+  const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||!firstBuildPlant&&actor.items.some(item=>item.system.kind==="plant"));
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
-  const plant = actor.items.find(item=>item.system.kind==="plant");
-  const fresh=!actor.system.initialized&&!plant;
+  let plant = actor.items.find(item=>item.system.kind==="plant");
+  const fresh=!actor.system.initialized&&(!plant||firstBuildPlant);
   const armor = clone(actor.system.armor);
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
@@ -1459,11 +1462,17 @@ async function buildVehicle(actor,state) {
     const undone=actor.system.initialized!==true;
     return new Error(`${error.message.replace(/\.$/,"")}; ${undone?"the vehicle was left uninitialized, so build it again":"the vehicle could not be left uninitialized, so check its original armor profile before building again"}.${note}`);
   };
-  try{await confirmedSave(actor,{"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
+  try{await confirmedSave(actor,{...(fresh?{[`flags.${ID}.firstBuildPlant`]:true}:{}),"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
   catch(error){throw await leaveUninitialized(error,await distrustOriginalArmor(actor,originalArmor));}
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   // Each power unit write is read back, resolved or rejected: a cancelled one (no error) is not a completed build.
   let failure;
+  // Removes this build's power units (read back); returns whether none is left.
+  const removePlants=async()=>{const ids=actor.items.filter(item=>item.system.kind==="plant").map(item=>item.id);try{await actor.deleteEmbeddedDocuments("Item",ids);}catch{}return !actor.items.some(item=>item.system.kind==="plant");};
+  if(fresh&&plant) {
+    if(!await removePlants())throw await leaveUninitialized(new Error("The power unit an unfinished first build left could not be removed; remove it"));
+    plant=null;
+  }
   if (plant) {
     const durability={max:stats.plantDP,value:Math.min(plant.system.durability.value,stats.plantDP)};
     try{await plant.update({"system.durability.max":durability.max,"system.durability.value":durability.value});}catch(error){failure=error;}
@@ -1479,7 +1488,12 @@ async function buildVehicle(actor,state) {
     if(!created)throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
     // Every planned field (name, type and all of its system data, durability included) is checked, not only durability.
     const differs=["name","type","system"].filter(key=>!storedHolds(JSON.parse(JSON.stringify(created[key]??null)),expected[key]));
-    if(differs.length)throw await leaveUninitialized(new Error(`The power unit was created with other ${differs.join(", ")} than the build gives it; correct it`));
+    if(differs.length) {
+      const removed=await removePlants();
+      throw await leaveUninitialized(new Error(`The power unit was created with other ${differs.join(", ")} than the build gives it; ${removed?"it was removed":"it could not be removed, and building again replaces it"}`));
+    }
+    // Finished: the first-build marker is cleared. Left set it is read only while the vehicle is uninitialized.
+    try{await actor.update({[`flags.${ID}.firstBuildPlant`]:false});}catch{}
   }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;

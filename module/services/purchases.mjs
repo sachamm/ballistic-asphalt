@@ -245,6 +245,12 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   }
 }
 
+// Paid armor is fitted only against a recorded original profile, checked at every write that fits it: points fitted
+// while it is distrusted or missing would enter the next legacy snapshot and widen the refill waiver.
+function assertProfileRecorded(actor) {
+  if(actor.system.originalArmor?.recorded!==true)throw new Error("The vehicle's original armor profile is not recorded (it was distrusted or never saved), so no paid armor was fitted and the paid stock stays. Buying armor, rebuilding or starting an encounter records it from the armor as it is; install it after that.");
+}
+
 // Checks the selected stock against the vehicle as it is now, before and after the roll.
 function installPlan(actor,stockId,designForArmor,installing=null) {
   const stock=typeof stockId==="string"&&stockId?validatedStock(actor,installing):[],index=stock.findIndex(entry=>entry.stockId===stockId);
@@ -257,12 +263,12 @@ function installPlan(actor,stockId,designForArmor,installing=null) {
 
 export async function installArmor(actor,payload,state,user,roll,designForArmor,recalculate) {
   const {person,tools}=purchaseContext(actor,payload,state,user);
-  assertUnlogged(actor.system.service?.log,"installArmor");
+  assertUnlogged(actor.system.service?.log,"installArmor");assertProfileRecorded(actor);
   const before=installPlan(actor,payload.stock,designForArmor).entry;
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   // The inputs this attempt reads (stock entry, design, armor, items, mechanic, tools), compared after the roll, after
   // the mark and just before the commit. Service minutes and log are re-read, so work saved meanwhile is kept.
-  const inputs=()=>{const found=(actor.system.service?.armorStock??[]).find(item=>item?.stockId===before.stockId);const {installing:_,...entry}=found??{};return {entry:found?entry:null,design:actor.system.design,armor:actor.system.armor,items:itemInputs(actor),mechanic:mechanicInputs(person),tools};};
+  const inputs=()=>{const found=(actor.system.service?.armorStock??[]).find(item=>item?.stockId===before.stockId);const {installing:_,...entry}=found??{};return {entry:found?entry:null,design:actor.system.design,armor:actor.system.armor,original:actor.system.originalArmor,items:itemInputs(actor),mechanic:mechanicInputs(person),tools};};
   const planned=plainCopy(inputs()),unchanged=()=>sameFacts(inputs(),planned);
   // Refuse a job the mechanic can't do (unconscious, untrained, wrong tools) before rolling or spending time.
   assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,tools);
@@ -280,14 +286,14 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   let marking="";
   if(result.success) {
     // Nothing is marked for a mechanic no longer able to do the job.
-    assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);assertUnlogged(actor.system.service?.log,"installArmor");
+    assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);assertUnlogged(actor.system.service?.log,"installArmor");assertProfileRecorded(actor);
     marking=await confirmedUpdate(actor,{"system.service.armorStock":stock.map((item,at)=>at===index?{...item,installing:true}:item)},{unsaved:"The armor installation could not begin, so it changed nothing on the vehicle.",partial:"The armor installation could not begin cleanly."});
     // Checked again after the mark; the write below is built from the vehicle as it is now.
     let now;
     try{now=installPlan(actor,payload.stock,designForArmor,entry.stockId);}catch(error){throw await clearMark(new Error(`The vehicle changed while the installation began (${error.message.replace(/\.$/,"")}), so this attempt saved nothing.`));}
     if(!sameFacts(now.entry,{...entry,installing:true}))throw await clearMark(new Error("The paid armor stock changed while the installation began, so this attempt saved nothing. Select it again."));
     if(!unchanged())throw await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed while the installation began, so this attempt saved nothing. Select it again."));
-    try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);}catch(error){throw await clearMark(error);}
+    try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertProfileRecorded(actor);}catch(error){throw await clearMark(error);}
     ({stock,index}=now);
   }
   const log=serviceLog(actor);
@@ -302,7 +308,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   }
   let warning;
   // The commit is built from the inputs as planned: checked synchronously here, with no wait before the write starts.
-  try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);assertUnlogged(actor.system.service?.log,"installArmor");}catch(error){throw result.success?await clearMark(error):error;}
+  try{assertMechanicAble(person,installationProcedure({category:"armor"}).difficulty,used);assertScopeFree(actor);assertUnlogged(actor.system.service?.log,"installArmor");assertProfileRecorded(actor);}catch(error){throw result.success?await clearMark(error):error;}
   if(!unchanged())throw result.success?await clearMark(new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.")):new Error("The mechanic, their tools, the vehicle's design, armor or equipment changed during the installation, so this attempt saved nothing. Select it again.");
   // As applyFundsTransaction does for unpaid work: a zero-change ledger entry (a replay marker) only inside a command
   // scope with a well-formed ledger.
