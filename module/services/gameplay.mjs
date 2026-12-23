@@ -87,7 +87,8 @@ import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
-import {settleEdges,clearEdgeCorner,edgeHandlingCap} from "./edges.mjs";
+import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
+import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,sceneById} from "./encounter-scene.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -1610,7 +1611,7 @@ async function startEncounter(user) {
     // The reflex roll and the resets above wait on other work, so authority and
     // the saved encounter are checked again before this encounter's phase key is written.
     stillStarting();
-    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...(actor.system.turnState.edgeCorner!=null?{edgeCorner:clone(actor.system.turnState.edgeCorner)}:{})})});
+    await actor.update({"system.reflex":reflex,"system.handlingClass":handlingClass,"system.handling":edgeHandlingCap(actor,Math.max(-6,handlingClass+reflex)),"system.turnState":replace({phase:phaseKey(state),spent:0,maneuvered:false,lastDirection:Math.sign(actor.system.speed)||1,stoppedTurn:actor.system.speed===0,turnStartSpeed:actor.system.speed,fireEffects:[],driverPenalty:ability.penalty,reflexCheck,...Object.fromEntries(["edgeCorner","upsideDown","edgeSlide"].filter(key=>actor.system.turnState[key]!=null).map(key=>[key,clone(actor.system.turnState[key])]))})});
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
@@ -1632,6 +1633,19 @@ async function startEncounter(user) {
   return `Encounter started with ${actors.filter(actor=>actor.type==="vehicle").length} vehicles and ${actors.filter(actor=>actor.type==="driver").length} pedestrians. Turn 1, phase 1.${reflexReports.length?` ${reflexReports.join("; ")}.`:""}${obstacleReports.length?` ${obstacleReports.join(" ")}`:""}${wear.length?` ${wear.join("; ")}`:""}`;
 }
 
+// Once per turn: the speed is written with a mark naming this encounter and
+// turn, so a phase end retried after a later step failed does not slow the
+// vehicle again.
+async function settleEdgeSlide(actor,state) {
+  let slide;try{slide=readEdgeSlide(actor.system.turnState.edgeSlide);}catch(error){return `${actor.name}: ${error.message}`;}
+  const mark=`${state.id}:${state.turn}`;
+  if(actor.system.turnState.edgeSlideTurn===mark)return `${actor.name}: this turn's slide slowing was already applied (${actor.system.speed} mph)`;
+  const speed=slideSpeed(actor.system.speed,slide),done=speed===0;
+  const result=await confirmedWrite(()=>actor.update({"system.speed":speed,"system.turnState.edgeSlideTurn":mark,...(done?{"system.turnState.edgeSlide":null}:{})}),()=>actor.system.speed===speed&&actor.system.turnState.edgeSlideTurn===mark&&(!done||actor.system.turnState.edgeSlide==null));
+  if(!result.saved){if(result.error)gmNotice(`${actor.name}: the slide's slowing was not saved (${rejectionText(result.error)}).`);return `${actor.name}: the slide's slowing was not saved (the GM has the reason); GM sets the speed`;}
+  await refreshHandlingEquipment(actor);
+  return `${actor.name}: slides${slide.roof?" on its roof":""}, ${speed} mph${done?"; stopped":""}`;
+}
 async function offroadWear(actor,state) {
   const results=[];
   for(let check=0;check<offroadWearChecks(actor.system.design,actor.system.conditions,actor.system.speed);check++) {
@@ -1887,7 +1901,10 @@ async function advancePhase(user,payload) {
     if(scheduled&&actor.system.turnState?.airborne==null&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
   }
   if(state.phase===1)for(const uuid of state.participants) {
-    const actor=await fromUuid(uuid);if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
+    const actor=await fromUuid(uuid);
+    // An edge drop's slide (#209): 30 mph slower at each turn's end, until it stops.
+    if(actor?.type==="vehicle"&&actor.system.turnState?.edgeSlide!=null&&actor.system.turnState?.airborne==null&&actor.system.turnState?.falling==null)summaries.push(await settleEdgeSlide(actor,state));
+    if(actor?.type==="vehicle"&&!actor.system.destroyed){await actor.update({"system.turnState.turnStartSpeed":actor.system.speed,...(actor.system.speed===0?{"system.turnState.specialAimBlocked":false}:{})});const summary=actor.system.turnState?.airborne==null?await offroadWear(actor,state):"";if(summary)summaries.push(summary);}
   }
   // The encounter's scene: the one recorded at start, or the viewed scene for an encounter saved without one (#158).
   const phaseScene=encounterScene(state);
@@ -2053,6 +2070,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
   if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
+  if(action==="edgeLandingClear"){requireGM(user);return clearEdgeLanding(actor);}
   if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {
@@ -2165,7 +2183,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return recordJumpTakeoff(actor,payload,local,state,counter,ramp);}
   if(action==="fallStart")return recordFallStart(actor,payload,state);
-  if(action==="fallImpact")return resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,travelHeading:headingOfTravel(actor,local.heading)});
+  // A held landing check can stop the vehicle: speed-dependent equipment is refreshed after.
+  if(action==="fallImpact"){const report=await resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,travelHeading:headingOfTravel(actor,local.heading)});await refreshHandlingEquipment(actor);return report;}
   if(action==="jumpLanding") {
     // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;
@@ -2236,7 +2255,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     // used the conditions at the maneuver's start.
     const surfaceReports=airborne?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
     // Scene edges (#209), checked along the move's path once it is settled.
-    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelHeadingOf(geometry.pose,actor.system.speed))}));
+    if(!airborne)surfaceReports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,travelHeadingOf(geometry.pose,actor.system.speed))}));
     if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&!actor.system.turnState.crash) {
       const index=payload.skid*4-1;
       const firePenalty=[-1,-3,-6,null][index];
@@ -2470,6 +2489,8 @@ async function continueSpecial(actor,payload,state,user) {
     const water=waterAlong(token,path,{tokenPose});
     if(water.length)waterNote=`${actor.name}: this stage crosses water (${water.map(region=>region.name).join(", ")}) that was not on its path when the ${operation.kind==="bootlegger"?"bootlegger reversal":"T-stop"} began; GM rules on it`;
   } catch(error){gmNotice(`${actor.name}: water on this stage's path could not be checked (${rejectionText(error)}).`);waterNote=`${actor.name}: water on this stage's path could not be checked (the GM has the reason); GM checks it`;}
+  // The speed the stage began at: a drop over an edge leaves with it.
+  const dropSpeed=actor.system.speed;
   await updatePose(token,preview,geometry.scale);
   await actor.update({"system.speed":step.speed,"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
@@ -2478,7 +2499,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
   await refreshHandlingEquipment(actor);
   reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted}));
-  reports.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,hazard:difficulty=>applyControl(actor,difficulty,2,state,operation.travelHeading??travelHeadingOf(preview,actor.system.speed))}));
+  reports.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,operation.travelHeading??travelHeadingOf(preview,actor.system.speed))}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: ${operation.kind==="bootlegger"?"reversal":"sideways stop"} ${step.complete?"complete":"continues"}; ${step.speed} mph.${reports.length?` ${reports.join("; ")}.`:""}`;
 }
@@ -2556,6 +2577,8 @@ async function resolveCrash(actor,payload,state,user) {
   // Speed is fixed in flight: no skid slowdown.
   const speed=flight?actor.system.speed:Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-(crash.kind==="skid"?crash.deceleration:0));
   const followUp=next?{...next,...(newCrash?{}:{started:true})}:null;
+  // The speed the crash move began at: a drop over an edge leaves with it.
+  const dropSpeed=actor.system.speed;
   const finish=()=>actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,flown)}:{}),phase:phaseKey(state),spent:local.spent+flown,maneuvered:local.maneuvered||crash.kind==="skid",crash:clone(followUp),rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
   // In flight the follow-up is confirmed; a lost write is reported for the GM.
   if(!flight)await finish();
@@ -2570,7 +2593,7 @@ async function resolveCrash(actor,payload,state,user) {
   // Crash travel in flight touches no ground.
   const zoneOutcome={},road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
   if(!flying)road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
-  if(!flying)road.push(...await settleEdges(actor,token,{path,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
+  if(!flying)road.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,roll,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
   return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
 }

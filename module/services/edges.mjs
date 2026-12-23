@@ -10,6 +10,10 @@ import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
 import {confirmedWrite,levelOf} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
+import {fallStartRecord,readFalling} from "../rules/falls.mjs";
+import {sideDropControl} from "../rules/edge-drops.mjs";
+import {readAirborne} from "../rules/airborne.mjs";
+import {writeFalling} from "./falls.mjs";
 
 const ID="ballistic-asphalt";
 const DROP_NAMES={front:"front end first",rear:"rear end first",full:"every wheel at once",unclear:"corners the rules do not name together"};
@@ -38,7 +42,7 @@ export async function settleEdges(actor,token,options) {
   catch(error){console.warn("ballistic-asphalt | edge check failed",error);gmNotice(`${actor.name}: scene edges not checked: ${failureText(error)}.`);return [`${actor.name}: scene edges not checked (the GM has the reason); GM checks them`];}
 }
 
-async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,hazard,tumbling=false}) {
+async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,roll,hazard,tumbling=false,dropSpeed=actor.system.speed}) {
   const geometry=tokenPose(token),{edges,unusable}=levelEdges(token,geometry.scale);
   const reports=unusable.map(entry=>{gmNotice(`${actor.name}: edge Wall ${entry.id} is not used: ${entry.reason}`);return `${actor.name}: edge Wall ${entry.id} is not usable (the GM has the reason); GM checks it`;});
   const record=readEdgeCorner(actor.system.turnState?.edgeCorner);
@@ -56,10 +60,7 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,haza
   const family=vehicleFamily(actor.system.design.body),reversed=Boolean(actor.system.design.reversed);
   const off=record?{[record.corner]:record.edge}:{};
   const trace=traceEdgeSupport({poses:path,length:geometry.length,width:geometry.width,family,reversed,edges,off});
-  if(trace.drop) {
-    const heights=trace.drop.edges.map(id=>edges.find(edge=>edge.id===id)).map(edge=>`Wall ${edge.id}, ${inches(edge.height)}`);
-    return [...reports,`${actor.name}: went over the edge ${dropText(trace.drop)} (${heights.join("; ")}). Side, end and full drops are not automated yet: the GM resolves the drop and places the counter`];
-  }
+  if(trace.drop)return [...reports,await startDrop(actor,trace.drop,edges,record,{state,roll,speed:dropSpeed})];
   const fresh=trace.dropped.filter(entry=>entry.alone);
   const [corner]=Object.keys(trace.off),next=corner?{corner,edge:trace.off[corner],scene:token.parent.id}:null;
   if(!fresh.length&&sameFacts(next,record))return reports;
@@ -88,6 +89,38 @@ async function settle(actor,token,{path,tokenPose,to=null,halted=null,state,haza
   return [...reports,`${actor.name}: ${lines.join("; ")}`];
 }
 
+// A side, end or full drop (Sacha, 2026-12-23): the vehicle falls from the
+// edge's height, starting now. A full drop is a plain wheels-down fall; a side
+// drop's control roll at D3 is made as it goes over. The fall record, the
+// handling the roll leaves and the removal of any single-corner record (with
+// its HC back) are one write. The GM resolves the impact when it is due, and
+// places the counter where it went over.
+async function startDrop(actor,drop,edges,record,{state,roll,speed}) {
+  const over=drop.edges.map(id=>edges.find(edge=>edge.id===id)),walls=over.map(edge=>`Wall ${edge.id}, ${inches(edge.height)}`).join("; ");
+  const text=`${actor.name}: went over the edge ${dropText(drop)} (${walls})`;
+  const heights=[...new Set(over.map(edge=>edge.height))];
+  const gm=reason=>`${text}; ${reason}: the GM resolves the drop and places the counter`;
+  if(drop.kind==="unclear")return gm("the rules name no drop for these corners");
+  if(heights.length>1)return gm("its edges have different heights");
+  if(!state.active||!state.participants.includes(actor.uuid))return gm("it is not in the encounter");
+  let present;try{present=readFalling(actor.system.turnState?.falling)||readAirborne(actor.system.turnState?.airborne);}catch{present=true;}
+  if(present)return gm("a fall or flight is already recorded");
+  const lines=[];let side=null,handling=null;
+  if(drop.kind==="side") {
+    const check=sideDropControl({speed,handling:actor.system.handling,roll:(await roll("1d6")).total});
+    side={kind:"side",side:drop.side,controlled:check.success};handling=check.handling;
+    lines.push(`control roll at D3: handling ${check.handling}, ${check.target===0?"no roll needed":check.target===7?"unavoidable loss":`target ${check.target}`}, ${check.success?"held: it lands on its tires":"lost: it rolls"}`);
+  }
+  const fall=fallStartRecord({heightInches:heights[0],speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID(),drop:side??(drop.kind==="full"?null:{kind:drop.kind})});
+  // An earlier drop's slide ends: this fall's landing decides any new one.
+  const also={"system.turnState.edgeSlide":null,...(handling!==null?{"system.handling":handling}:{}),...(record?{"system.turnState.edgeCorner":null,"system.handlingClass":actor.system.handlingClass+2}:{})};
+  try{await writeFalling(actor,fall,"the drop was not recorded",also);}
+  catch(error){return gm(error.message);}
+  if(record)lines.push(`the ${record.corner} corner record is cleared, HC ${actor.system.handlingClass}`);
+  lines.push(`falls ${fall.heightInches}" (${fall.damage} on impact), landing in turn ${fall.landing.turn}, phase ${fall.landing.phase}; the GM resolves the impact from turn ${fall.impactAt.turn}, phase ${fall.impactAt.phase} and places the counter where it went over`);
+  return `${text}; ${lines.join("; ")}`;
+}
+
 // The GM clears a stale single-corner record (the edge was removed, the
 // counter was placed by hand): HC gets its 2 back.
 export async function clearEdgeCorner(actor) {
@@ -99,6 +132,16 @@ export async function clearEdgeCorner(actor) {
   const result=await confirmedWrite(()=>actor.update({"system.turnState.edgeCorner":null,"system.handlingClass":handlingClass}),()=>actor.system.turnState?.edgeCorner==null&&actor.system.handlingClass===handlingClass);
   if(!result.saved){if(result.error)gmNotice(`${actor.name}: the edge-corner record was not cleared (${failureText(result.error)}).`);throw new Error("The edge-corner record was not cleared (the GM has the reason); try again.");}
   return record?`${actor.name}: the ${record.corner} corner is no longer recorded over an edge; HC ${handlingClass}.`:`${actor.name}: the unsupported edge-corner record is removed; HC is left at ${handlingClass}, so the GM checks it.`;
+}
+
+// The GM clears an edge drop's upside-down mark and slide (the vehicle was
+// righted, or the slide ended some other way).
+export async function clearEdgeLanding(actor) {
+  const turnState=actor.system.turnState??{};
+  if(turnState.upsideDown==null&&turnState.edgeSlide==null)throw new Error("No edge landing is recorded.");
+  const result=await confirmedWrite(()=>actor.update({"system.turnState.upsideDown":null,"system.turnState.edgeSlide":null}),()=>actor.system.turnState?.upsideDown==null&&actor.system.turnState?.edgeSlide==null);
+  if(!result.saved){if(result.error)gmNotice(`${actor.name}: the edge landing was not cleared (${failureText(result.error)}).`);throw new Error("The edge landing was not cleared (the GM has the reason); try again.");}
+  return `${actor.name}: no longer upside down or sliding from an edge drop.`;
 }
 
 // Classic p. 16 as decided: while a corner is over an edge, handling does not

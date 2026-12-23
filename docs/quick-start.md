@@ -364,9 +364,20 @@ on the vehicle's level:
   and one D6 hazard. Handling stays at -6 or below while the corner is over.
   Both clear when the corner crosses back. The sheet shows the record, and the
   GM can clear a stale one with **Clear edge corner**.
-- **Two or more corners over, or a cycle wheel:** the result names the side,
-  end or full drop and the edge's height. The GM resolves it and places the
-  counter; these drops are not automated yet.
+- **Two or more corners over, or a cycle wheel:** the vehicle goes over a
+  side, an end or (every wheel at once) the whole edge. The fall is recorded
+  from the edge's height. A side drop makes its control roll at D3 as it goes
+  over. The GM places the counter where it went over. When the impact is due,
+  **Resolve fall impact** lands it on whichever facing is down after tumbling,
+  one facing or side per movement phase. The landing applies:
+  - the damage to that facing (the tire split when it is the underbody);
+  - the tip onto the wheels or roof;
+  - the roof or tire slide, slowing 30 mph a turn;
+  - after a failed side drop, handling -6, the landing control check and the
+    fire roll.
+
+  The sheet shows an upside-down or sliding vehicle. The GM can clear it with
+  **Clear edge landing**.
 
 When a vehicle reaches a ramp's edge, the GM selects **Record jump takeoff**
 on the vehicle sheet. With the angle left blank, the takeoff uses the `ramp`
@@ -383,8 +394,8 @@ selects **Resolve jump landing**. It uses the recorded ramp angle and takeoff
 speed, checks each non-solid tire and then applies the landing hazard.
 
 Without a recorded takeoff, the GM can still move the counter to the landing
-point and resolve the landing directly from the current speed. Side, end and
-full drops over a scene edge still need GM adjudication (see Scene edges).
+point and resolve the landing directly from the current speed. Drops over a
+scene edge are covered under Scene edges.
 
 For a vehicle that falls wheels down (not from a jump in progress), the GM enters
 the fall height (0.25 to 4 inches in quarter-inch steps) and selects **Record
