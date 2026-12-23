@@ -105,3 +105,12 @@ test("smoke on another level does not block a searchlight between two counters",
   smoke.levels=[GROUND];saved.turn+=1;
   assert.match(await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid}),/"visibility":-\d/);
 });
+
+test("a vehicle on another level does not cover a pedestrian from a legacy field's remote burst",async()=>{
+  const {p,a,drawing}=await laid("remoteMine");drawing.levels=[];
+  // An upper-level car stands between the mine and a ground-level walker.
+  const q=driver("Upper car driver"),b=vehicle("Upper car",q);game.actors.push(q,b);const cover=token(b,0,0,90);cover.level=UPPER;cover.x=100;cover.y=500;
+  const w=driver("Ground walker");w.system.pedestrian={pace:"stationary"};game.actors.push(w);token(w,105,500,0);saved.participants.push(w.uuid);
+  nextTurn();
+  assert.match(await command("detonateMines",a,{fieldId:drawing.id,person:p.id}),/Ground walker: burst/);
+});

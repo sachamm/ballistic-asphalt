@@ -566,11 +566,12 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
 const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
+// With `levels` (a road field burst, #204), only a vehicle on the pedestrian's own level covers them, whatever levels the field reaches.
 function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null) {
   if(["safe","peeking"].includes(target.actor.system.pedestrian?.cover))return true;
   const shape=tokenPose(target);if(pose)shape.pose=pose;const distance=Math.hypot(shape.pose.x-point.x,shape.pose.y-point.y);if(distance<1e-8)return false;
   const path=sweptPoses({...point,rotation:0},shape.pose).slice(1,-1);
-  for(const token of scene.tokens.contents)if(token.actor?.type==="vehicle"&&(!levels||fieldReachesLevel(levels,levelOf(token)))) {
+  for(const token of scene.tokens.contents)if(token.actor?.type==="vehicle"&&(!levels||levelOf(token)===levelOf(target))) {
     const body=tokenPose(token),override=vehiclePoses?.get?.(token.id)??vehiclePoses?.[token.id];
     if(override)body.pose=override;
     const polygon=counterCorners(body.pose,body.length-1e-8,body.width-1e-8);
