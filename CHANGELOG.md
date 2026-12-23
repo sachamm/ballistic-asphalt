@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- GMs can mark ramps on the scene: a `ramp` terrain Region records its
+  incline. A jump takeoff with no angle entered uses the ramp under the
+  counter.
 - A link can now join weapons with concealed turrets or wheelguard actuators
   (Classic p. 57): Fire link and raise/lower mechanisms fires the weapons and
   starts the mechanisms with one crew firing action.

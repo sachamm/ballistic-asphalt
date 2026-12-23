@@ -65,6 +65,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary} from "./airborne-status.mjs";
+import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
@@ -293,12 +294,12 @@ function recordSheet(Base) {
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
-        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true),tokenUuid:this._tokenUuid()||undefined});},
+        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
         jumpLanding: function() {
           // Name the recorded flight, if any, so a repeated request after it lands is refused.
           const airborne=this.document.system.turnState?.airborne,takeoff=airborne?.takeoff;
-          return this._command("jumpLanding",{angle:this._input("jumpAngle",true),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
+          return this._command("jumpLanding",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
         },
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},

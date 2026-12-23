@@ -112,7 +112,7 @@ test("the form's explanation is exactly the service's refusal for the same draft
 test("the view shows the saved tag, flags one movement ignores, and shows only the chosen kind's inputs",()=>{
   const view=terrainRegionFormView({source:region("Ford",{kind:"water",depthFeet:1}).toObject(true),isGM:true});
   assert.equal(view.saved,"Saved: Water, 1 ft deep.");assert.equal(view.ignored,"");
-  assert.deepEqual(view.show,{water:true,ditch:false,obstacle:false,fixedObstacle:false});
+  assert.deepEqual(view.show,{water:true,ditch:false,obstacle:false,fixedObstacle:false,ramp:false});
   assert.equal(view.options.find(option=>option.selected).value,"water");assert.equal(view.values.depthFeet,1);
   const stale=terrainRegionFormView({source:region("Pond",{kind:"water",depthFeet:1},[ellipse]).toObject(true),isGM:true});
   assert.match(stale.ignored,/^Movement ignores the saved tag: .*ellipse/);
