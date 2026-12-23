@@ -5,6 +5,7 @@
 // keeps each vehicle's damage points as they stood when the phase began, and
 // the phase end compares them with the vehicle now.
 import {mutateEncounter} from "./encounter-store.mjs";
+import {gmNotice,failureText} from "./gm-notice.mjs";
 import {phaseDamageTaken,producedCounterCorners,debrisOrObstacleGenerated} from "../rules/terrain.mjs";
 
 const ID="ballistic-asphalt";
@@ -31,7 +32,7 @@ export function vehicleDamageRecord(actor) {
 }
 
 // The vehicle's counter, found on any scene, or null with the reason.
-const findCounter=(counter,actor)=>{try{return {token:counter(actor)??null};}catch(error){return {token:null,error:readFailure(error)};}};
+const findCounter=(counter,actor)=>{try{return {token:counter(actor)??null};}catch(error){return {token:null,error:readFailure(error,`${actor.name}'s counter could not be found`)};}};
 // A vehicle's record also names the scene its counter was on, so a retried
 // phase end looks there first for the Region an earlier attempt placed.
 const recordOf=(actor,counter)=>({...vehicleDamageRecord(actor),sceneId:findCounter(counter,actor).token?.parent?.id??null});
@@ -74,7 +75,7 @@ async function produceDebrisDetailed(state,{counter,tokenPose,participants,scene
     // A phase-start record that cannot be read is reported, not allowed to
     // stop every later phase end; the fresh record above replaces it.
     let taken;
-    try{taken=phaseDamageTaken(before,now);}catch(error){summaries.push(`${actor.name}'s damage record from the phase start could not be read (${readFailure(error)}); check by hand whether it produced debris or an obstacle this phase`);continue;}
+    try{taken=phaseDamageTaken(before,now);}catch(error){summaries.push(`${actor.name}'s damage record from the phase start could not be read (${readFailure(error,`${actor.name}'s damage record from the phase start could not be read`)}); check by hand whether it produced debris or an obstacle this phase`);continue;}
     const result=debrisOrObstacleGenerated(taken),placed=earlier.found.get(source);
     if(!result.kind){if(placed)summaries.push(placed.others?`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, but its damage this phase (${taken.phaseDamage}) no longer produces one; remove them all by hand`:staleCounter(actor,taken,placed.data.flags?.[ID]));continue;}
     if(placed?.others)summaries.push(`${placed.others+1} Regions record ${actor.name}'s counter for this phase end, which should have one; keep one and remove the others by hand`);
@@ -113,7 +114,7 @@ async function saveLedger(record) {
   let error=null,confirmed=false;
   try{await game.settings.set(ID,PHASE_DEBRIS,record);}catch(caught){error=caught;}
   try{confirmed=json(game.settings.get(ID,PHASE_DEBRIS))===json(record);}catch(caught){error??=caught;}
-  return confirmed?null:readFailure(error);
+  return confirmed?null:error?readFailure(error,"The debris record could not be saved"):"it did not read back as written";
 }
 
 /**
@@ -130,7 +131,7 @@ async function saveLedger(record) {
 export function phaseDebrisStatus(state) {
   const stamp=phaseStamp(state);
   let ledger;
-  try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch(error){return {status:"damaged",problem:readFailure(error)};}
+  try{ledger=game.settings.get(ID,PHASE_DEBRIS);}catch(error){return {status:"damaged",problem:"it could not be read",cause:error};}
   if(ledger==null||(isPlain(ledger)&&!Object.keys(ledger).length))return {status:"fresh"};
   if(!isPlain(ledger))return {status:"damaged",problem:"not a record"};
   // The record is checked before its phase mark is trusted.
@@ -149,7 +150,8 @@ const startedNote="An earlier attempt at this phase end began the end-of-turn ef
 /** Throws the GM note when the record is damaged; otherwise returns the status. */
 export function assertPhaseDebrisUsable(state) {
   const status=phaseDebrisStatus(state);
-  if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.problem)),{code:"phase-debris-damaged"});
+  // A read failure's own text stays in the GM's error notice (issue #190).
+  if(status.status==="damaged")throw Object.assign(new Error(damagedNote(status.cause?`${status.problem}: ${failureText(status.cause)}`:status.problem)),{code:"phase-debris-damaged",publicMessage:damagedNote(status.problem)});
   if(status.status==="fireStarted")throw Object.assign(new Error(startedNote),{code:"phase-end-started"});
   if(status.status==="discarding")throw Object.assign(new Error("A discard of this phase end was interrupted; use \"Discard and re-run\" again to finish it, then advance."),{code:"phase-end-discarding"});
   return status;
@@ -342,7 +344,9 @@ export function producedRegionId(source) {
 
 // A read failure's text, never empty, so an inconclusive search always blocks
 // a possible duplicate.
-const readFailure=error=>error?.message||String(error??"")||"unknown error";
+// A failed read or write: its own text goes to the GM's notice (issue #190),
+// and the public phase report says only that the GM has the reason.
+const readFailure=(error,what)=>{gmNotice(`${what}: ${failureText(error)}.`);return "the GM has the reason";};
 
 // The Regions this phase end's sources produced, found by derived id or by
 // their source flag, with their saved data and scene; and the first read
@@ -354,14 +358,14 @@ function phaseRegions(scenes,sources) {
   const ids=new Map(sources.map(source=>[producedRegionId(source),source])),wanted=new Set(sources),found=new Map();let problem=null;
   // Flags that cannot be read make the search inconclusive rather than
   // passing the Region over.
-  const flagSource=region=>{try{return (region.flags??region._source?.flags)?.[ID]?.producedBy?.source;}catch(error){problem??=readFailure(error);return undefined;}};
+  const flagSource=region=>{try{return (region.flags??region._source?.flags)?.[ID]?.producedBy?.source;}catch(error){problem??=readFailure(error,"A Region's flags could not be read while checking for debris");return undefined;}};
   for(const scene of scenes) {
     let regions;
-    try{regions=scene.regions.contents;}catch(error){problem??=readFailure(error);continue;}
+    try{regions=scene.regions.contents;}catch(error){problem??=readFailure(error,`The Regions of ${scene?.name??"a scene"} could not be read while checking for debris`);continue;}
     for(const region of regions) {
       if(!ids.has(region?.id)&&!wanted.has(flagSource(region)))continue;
       let data;
-      try{data=region.toObject(true);}catch(error){problem??=readFailure(error);continue;}
+      try{data=region.toObject(true);}catch(error){problem??=readFailure(error,"A Region could not be read while checking for debris");continue;}
       // The source record decides; the derived id only finds a Region whose
       // record is missing. A Region recording another source is not ours.
       const flagged=data?.flags?.[ID]?.producedBy?.source;
@@ -419,8 +423,8 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   const recheck=`${produced}, but the Region placed for this phase could not be found as placed when this report was repeated; check it and make sure it is ${label} ${where}`;
   const token=found.token,scene=token?.parent;
   let request=null,requestError=null,readable=false;
-  try{readable=Boolean(scene?.regions);}catch(error){requestError=readFailure(error);}
-  if(token&&readable){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=readFailure(error);}}
+  try{readable=Boolean(scene?.regions);}catch(error){requestError=readFailure(error,`${actor.name}: ${label} could not be placed`);}
+  if(token&&readable){try{request=counterRequest(token,result,{actor,state,source,tokenPose});}catch(error){requestError=readFailure(error,`${actor.name}: ${label} could not be placed`);}}
   // A retried phase end finds its own Region and checks it like a fresh one.
   // If the damage now calls for another kind or side (more damage since the
   // failed attempt), or the Region is not what was asked for, the GM decides.
@@ -439,7 +443,7 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   try{[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
   catch(error){
     // The write may still have landed, so the GM checks before placing one.
-    return `${produced}, but it could not be placed (${readFailure(error)}); check the scene and ${byHand} if it is missing`;
+    return `${produced}, but it could not be placed (${readFailure(error,`${actor.name}: ${label} could not be placed`)}); check the scene and ${byHand} if it is missing`;
   }
   const unconfirmed=`${produced}, but the Region was not confirmed saved; check the scene and ${byHand} if it is missing`;
   try{if(created?.id!==request._id||!matchesRequest(scene.regions.get(request._id)?.toObject(true),request))return unconfirmed;}

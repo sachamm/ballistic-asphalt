@@ -106,7 +106,7 @@ test("a failed encounter write restores the round, launcher and firing action so
   const set=game.settings.set.bind(game.settings);let fail=true;
   game.settings.set=async(...args)=>{if(fail&&args[1]==="encounter"&&args[2]?.grenades?.length){fail=false;throw new Error("encounter write failed");}return set(...args);};
   try {
-    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/encounter write failed/);
+    await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/The launched grenade's encounter save failed \(the GM has the reason\)/);
     assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.ammunition.value,2);assert.equal(item.system.lastFired,"");
     assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
     await command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5});
@@ -209,17 +209,19 @@ test("a cancelled firing-action write restores the consumed round",async()=>{
   assert.equal(saved.grenades?.length??0,0);
 });
 
-test("an unconfirmed restoration after a failed encounter write is reported for both documents",async()=>{
+for(const coded of [false,true])test(`an unconfirmed restoration after a failed${coded?" coded":""} encounter write is reported for both documents`,async()=>{
   const {p,item}=await grenadier();
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});
   await command("start");
   const set=game.settings.set.bind(game.settings);
-  game.settings.set=async(...args)=>{if(args[1]==="encounter"&&args[2]?.grenades?.length)throw new Error("encounter write failed");return set(...args);};
+  game.settings.set=async(...args)=>{if(args[1]==="encounter"&&args[2]?.grenades?.length)throw Object.assign(new Error("encounter write failed"),coded?{code:"storage-unavailable"}:{});return set(...args);};
   cancelNext(item,changes=>changes["system.lastFired"]==="");
   cancelNext(p,changes=>changes["system.lastFired"]==="");
   try {
     await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
-      assert.match(error.message,/^encounter write failed Recovery incomplete for the launcher's rounds and the character's firing action/);
+      assert.match(error.message,/^The launched grenade's encounter save failed \(the GM has the reason\) Recovery incomplete for the launcher's rounds and the character's firing action/);
+      // A coded rejection is not the encounter store's own refusal, so its text stays private too (issue #190).
+      assert.doesNotMatch(error.message,/encounter write failed/);
       assert.deepEqual(error.unrestored,["the launcher's rounds","the character's firing action"]);return true;
     });
   } finally {game.settings.set=set;}
@@ -329,7 +331,7 @@ test("a launcher write that fails after payment is refunded once, and a fresh pu
   const {p,item}=await grenadier({funds:100});
   failNext(item,changes=>"system.grenadeRounds" in changes,"launcher write failed");
   await withFundsScope("launcherMessage2",async()=>{
-    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher write failed$/);
+    await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: Saving the launcher's rounds failed \(the GM has the reason\)$/);
   });
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
   assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
@@ -343,7 +345,7 @@ test("a launcher that may hold the paid rounds keeps the payment and names the t
   const {p,item}=await grenadier({funds:100});
   applyThenFail(item,changes=>"system.grenadeRounds" in changes,"launcher response lost",()=>{item.system.grenadeRounds=["thermal"];item.system.ammunition.value=1;});
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
-    assert.match(error.message,/^launcher response lost Recovery incomplete for the launcher's rounds \(changed elsewhere since this command wrote it\); check them before retrying\. Payment \S+ was kept/);
+    assert.match(error.message,/^Saving the launcher's rounds failed \(the GM has the reason\) Recovery incomplete for the launcher's rounds \(changed elsewhere since this command wrote it\); check them before retrying\. Payment \S+ was kept/);
     assert.equal(error.txId,Object.keys(p.system.campaign.ledger)[0]);return true;
   });
   assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),80);
@@ -355,7 +357,10 @@ test("a failed refund is reported with the payment it leaves charged",async()=>{
   const update=p.update.bind(p);
   p.update=async changes=>{if(Object.keys(changes).some(key=>key.endsWith("-refund")))throw new Error("refund write failed");return update(changes);};
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
-    assert.match(error.message,/^launcher write failed Recovery incomplete for the refund of payment \S+; check them before retrying\. Refund failure: refund write failed$/);
+    assert.match(error.message,/^Saving the launcher's rounds failed \(the GM has the reason\) Recovery incomplete for the refund of payment \S+; check them before retrying\. Refund failure: refund write failed$/);
+    // The refund's own failure stays out of the chat card (issue #190).
+    assert.match(error.publicMessage,/^Saving the launcher's rounds failed \(the GM has the reason\) Recovery incomplete for the refund of payment \S+; check them before retrying\. Refund failure: the GM has the reason\.$/);
+    assert.doesNotMatch(error.publicMessage,/launcher write failed|refund write failed/);
     assert.ok(error.txId);return true;
   });
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),80);
@@ -365,7 +370,7 @@ test("a setup load never writes campaign data, and a rejected launcher write is 
   const {p,item}=await grenadier({funds:100});
   const writes=[];const update=p.update.bind(p);p.update=async changes=>{writes.push(changes);return update(changes);};
   applyThenFail(item,changes=>"system.grenadeRounds" in changes&&changes["system.grenadeRounds"].length,"launcher response lost",()=>{p.system.campaign.log.push({kind:"other"});});
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: launcher response lost Recovery incomplete for the launcher's rounds \(its rejected write may instead have been recorded by another action; left as found\)/);
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]}),/^Error: Saving the launcher's rounds failed \(the GM has the reason\) Recovery incomplete for the launcher's rounds \(its rejected write may instead have been recorded by another action; left as found\)/);
   assert.deepEqual(item.system.grenadeRounds,["smoke"]);assert.deepEqual(writes,[]);
   assert.equal(actorFunds(p),100);assert.deepEqual(p.system.campaign.log,[{kind:"other"}]);
 });
@@ -505,7 +510,7 @@ test("a launcher write that persists before rejecting is left loaded and keeps i
   const {p,item}=await grenadier({funds:100});
   applyThenFail(item,changes=>"system.grenadeRounds" in changes,"launcher hook failed");
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),error=>{
-    assert.match(error.message,/^launcher hook failed Recovery incomplete for the launcher's rounds \(its rejected write may instead have been recorded by another action; left as found\)/);
+    assert.match(error.message,/^Saving the launcher's rounds failed \(the GM has the reason\) Recovery incomplete for the launcher's rounds \(its rejected write may instead have been recorded by another action; left as found\)/);
     assert.match(error.message,/Payment \S+ was kept/);return true;
   });
   assert.deepEqual(item.system.grenadeRounds,["thermal"]);assert.equal(actorFunds(p),0);assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"]]);
@@ -525,7 +530,7 @@ test("a refund that persists before its call rejects is not reported as missing"
   const {p,item}=await grenadier({funds:100});
   failNext(item,changes=>"system.grenadeRounds" in changes,"launcher write failed");
   applyThenFail(p,changes=>Object.keys(changes).some(key=>key.endsWith("-refund")),"refund response lost");
-  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: launcher write failed$/);
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/^Error: Saving the launcher's rounds failed \(the GM has the reason\)$/);
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);
   assert.deepEqual(ledgerKinds(p),[[-100,"personalAmmunition"],[100,"personalAmmunitionRefund"]]);
 });
@@ -584,7 +589,7 @@ test("a rejected firing-action write leaves an action recorded elsewhere spent a
   const key=`${saved.id}:${saved.turn}`,update=p.update.bind(p);let armed=true;
   p.update=async changes=>{if(armed&&changes["system.lastFired"]===key){armed=false;p.system.lastFired=key;p.system.pedestrian.pace="stationary";throw new Error("actor write rejected");}return update(changes);};
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),error=>{
-    assert.match(error.message,/^actor write rejected Recovery incomplete for the character's firing action \(its rejected write may instead have been recorded by another action; left as found\)/);
+    assert.match(error.message,/^Saving the character's firing action failed \(the GM has the reason\) Recovery incomplete for the character's firing action \(its rejected write may instead have been recorded by another action; left as found\)/);
     assert.deepEqual(error.unrestored,["the character's firing action (its rejected write may instead have been recorded by another action; left as found)"]);return true;
   });
   assert.equal(p.system.lastFired,key);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(item.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);

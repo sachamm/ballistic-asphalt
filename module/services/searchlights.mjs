@@ -13,6 +13,7 @@ import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mj
 import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
+import {gmNotice} from "./gm-notice.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -166,8 +167,10 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
     // A different but valid saved record is what gameplay applies, so report
     // it as the light's outcome rather than claim nothing was recorded.
     if(validSearchlightRecord(stored,turn))return `${summary}; the saved record differs from this roll and applies instead: ${stored.blinded?"blinded":stored.tracked?"lit":"no effect on"} ${stored.targetName} this turn. Review the searchlight record.`;
-    const reason=failure?`the update failed (${errorText(failure)})`:result===undefined?"the update was cancelled":"the saved record was changed";
-    throw new Error(`${summary}; not recorded because ${reason}. It has no effect, and the light may be used again this turn.`);
+    const because=reason=>`${summary}; not recorded because ${reason}. It has no effect, and the light may be used again this turn.`;
+    if(failure)throw Object.assign(new Error(because(`the update failed (${errorText(failure)})`)),{publicMessage:because("the update failed (the GM has the reason)")});
+    throw new Error(because(result===undefined?"the update was cancelled":"the saved record was changed"));
   }
-  return `${summary}; ${outcome}.${failure?` The update reported an error after saving (${errorText(failure)}); the saved record matches this roll.`:""}`;
+  if(failure)gmNotice(`${actor.name}, ${light.name}: the searchlight update reported an error after saving: ${errorText(failure)}.`);
+  return `${summary}; ${outcome}.${failure?" The update reported an error after saving (the GM has the reason); the saved record matches this roll.":""}`;
 }

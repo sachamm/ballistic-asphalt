@@ -3,6 +3,10 @@ import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs"
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
+import {gmNotice,amendError} from "./gm-notice.mjs";
+// A collision interrupted by a failure that may be a rejected write: the card
+// shows its recovery context, not the failure's own text (issue #190).
+const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
@@ -1736,7 +1740,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(current.active)for(const uuid of current.participants) {
     let participant;
     try{participant=await fromUuid(uuid);}
-    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${error.message}).`);if(action==="next"&&user?.isGM&&current.pending?.length&&current.pending[0]?.actorUuid===uuid){let key=null;try{key=pendingHitKey(current);}catch{}if(key)await stopNote(key,"A participant",failed);}throw failed;}
+    catch(error){const failed=new Error(`Participant ${uuid} cannot be read (${rejectionText(error)}).`);if(action==="next"&&user?.isGM&&current.pending?.length&&current.pending[0]?.actorUuid===uuid){let key=null;try{key=pendingHitKey(current);}catch{}if(key)await stopNote(key,"A participant",failed);}failed.publicMessage??=`Participant ${uuid} cannot be read; the GM has the reason.`;throw failed;}
     if(!participant)continue;
     for(const record of ruleDocuments(participant))validateRulesContext(record.system.rules);
   }
@@ -2012,7 +2016,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     else if(landed) {
       const record=maneuverRecord(phaseKey(state),token.uuid,landed.snapshot,landed.stamp);
       const result=await confirmedWrite(()=>actor.update(Object.fromEntries(Object.entries(record).map(([key,value])=>[`system.turnState.${key}`,value]))),()=>sameManeuverRecord(actor.system.turnState,record));
-      if(!result.saved){console.warn("ballistic-asphalt | evening-out eligibility not saved",result.error);reports.push(`evening-out is not available after this maneuver (${result.error?.message??"its record did not read back as written"})`);}
+      if(!result.saved){console.warn("ballistic-asphalt | evening-out eligibility not saved",result.error);if(result.error)gmNotice(`${actor.name}: the evening-out record was not saved (${rejectionText(result.error)}).`);reports.push(`evening-out is not available after this maneuver (${result.error?"its record was not saved; the GM has the reason":"its record did not read back as written"})`);}
     }
     return `${actor.name}: moved ${payload.distance} inches; ${spent.spent}/${spent.allowance} this phase.${reports.length?` ${reports.join("; ")}.`:""}`;
   }
@@ -2037,12 +2041,12 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     }
     // The crew stamp is written first; once saved, a refused or failed commit leaves it used.
     check();
-    try{await recordCrewAction(plan.gunner,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; nothing was fired.`;throw error;}
+    try{await recordCrewAction(plan.gunner,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was fired.`);}
     stamped=true;expected={...expected,gunner:{...expected.gunner,lastFired:turnKey(state)}};
     const moving=plan.deployment?`${plan.deployment.updates.length} linked mechanism${plan.deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"}`:"";
     // No await from this check to the vehicle update.
     try{check();return (await commitShots(actor,entries,state,{deployment:plan.deployment,note:moving&&`${actor.name}: ${moving} with this firing action; completes in five phases.`})).join(" ");}
-    catch(error){if(error instanceof Error&&!error.committed)error.message=`${error.message.replace(/\.$/,"")}. Nothing was fired${moving?" and no mechanism was started":""}; this firing action is used.`;throw error;}
+    catch(error){if(!error?.committed)throw amendError(error,text=>`${text.replace(/\.$/,"")}. Nothing was fired${moving?" and no mechanism was started":""}; this firing action is used.`);throw error;}
   }
   throw new Error(`Unknown action: ${action}`);
 }
@@ -2222,7 +2226,7 @@ async function continueSpecial(actor,payload,state,user) {
   if(operation.difficulty>WATER_MANEUVER_CAP)try {
     const water=waterAlong(token,path,{tokenPose});
     if(water.length)waterNote=`${actor.name}: this stage crosses water (${water.map(region=>region.name).join(", ")}) that was not on its path when the ${operation.kind==="bootlegger"?"bootlegger reversal":"T-stop"} began; GM rules on it`;
-  } catch(error){waterNote=`${actor.name}: water on this stage's path could not be checked (${error.message}); GM checks it`;}
+  } catch(error){gmNotice(`${actor.name}: water on this stage's path could not be checked (${rejectionText(error)}).`);waterNote=`${actor.name}: water on this stage's path could not be checked (the GM has the reason); GM checks it`;}
   await updatePose(token,preview,geometry.scale);
   await actor.update({"system.speed":step.speed,"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
@@ -2535,8 +2539,6 @@ async function removeMineCounter(scene,drawing) {
   gmNotice(`The mine counter [${drawing.id}] could not be removed${removed.error?` (${rejectionText(removed.error)})`:" (the deletion did not read back)"}; remove it by hand.`);
   return `the mine counter could not be removed; it is recorded as gone off${spent?"":" for this encounter only (its spent mark could not be saved)"}, and the GM removes it (the GM has the reason)`;
 }
-// The executing (active GM's) client's notice: a reason kept out of public reports.
-const gmNotice=text=>{ui.notifications?.warn?.(text,{permanent:true});console.warn(`Ballistic Asphalt: ${text}`);};
 // A detonation save's outcome read back from the stored encounter: "landed", "absent", or "unknown" when it cannot be read.
 function goneOffRecord(state,key) {
   try{const now=encounter();if(now.id!==state.id)return "unknown";return (now.detonatedMines??[]).includes(key)?"landed":"absent";}catch{return "unknown";}
@@ -2639,7 +2641,7 @@ async function commitShots(actor,entries,state,{deployment=null,note=""}={}) {
   const units=[...results.map(result=>({id:result.weapon.id,rows:[...(result.cost?[[null,"system.power.value",update["system.power.value"]]]:[]),...Object.entries(result.patch).map(([path,value])=>[result.weapon.id,path,value])],key:([id,path])=>id===null||/^system\.(ammunition|magazines|rockets)(\.|$)/.test(path),done:"fired",undone:"did not fire; do not deduct its ammunition",notes:[...(result.hits.length?[`apply its damage by hand: ${result.hits.map(damageNote).join(", ")}`]:[]),...result.fields.map(placeNote)]})),...mechanismUnits(actor,deployment?.updates??[])];
   await saveVehicle(actor,update,units);
   // From here the vehicle update has landed: every failure keeps that status.
-  try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.committed=true;throw failure;}
+  try{return await followUps(actor,results,state,note);}catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
 async function followUps(actor,results,state,note) {
   const hits=results.flatMap(result=>result.hits),missed=[],unplaced=new Set(),unqueued=new Set();
@@ -2648,15 +2650,16 @@ async function followUps(actor,results,state,note) {
   else if(hits.length) {
     state.pending.push(...hits);
     const tag=`${state.id}:${Math.random().toString(36).slice(2)}`;hits.forEach((hit,index)=>{hit.queueId=`${tag}:${index}`;});
-    let failure="the saved queue lacks them",ids=new Set();try{await saveEncounter(state);}catch(error){failure=rejectionText(error);}
+    let failure="the saved queue lacks them",reason=null,ids=new Set();try{await saveEncounter(state);}catch(error){failure="its save failed; the GM has the reason";reason=rejectionText(error);}
     try{ids=new Set(encounter().pending.map(hit=>hit.queueId));}catch{}
     const lost=hits.filter(hit=>!ids.has(hit.queueId));lost.forEach(hit=>unqueued.add(hit));state.pending.splice(0,Infinity,...state.pending.filter(hit=>!unqueued.has(hit)));
+    if(lost.length&&reason)gmNotice(`${actor.name}: the damage queue save failed (${reason}).`);
     if(lost.length)missed.push(`the damage could not be confirmed queued (${failure}); check the queue for ${lost.map(damageNote).join(", ")} before applying it by hand`);
   }
   for(const field of results.flatMap(result=>result.fields)) {
     let placed,failure="its creation was cancelled",unsure=false;if(!encounterHolds(state))failure="the encounter moved on";else{const placement=field.data.flags[ID].placement=`${state.id}:${Math.random().toString(36).slice(2)}`;try{placed=await field.scene.createEmbeddedDocuments("Drawing",[field.data]);}catch(error){
       // A rejected creation may have saved: its placement id in the scene confirms it; none found is unconfirmed.
-      failure=rejectionText(error);let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{}if(found)placed=[found];else unsure=true;}}
+      const reason=rejectionText(error);failure="its creation failed; the GM has the reason";let found;try{found=field.scene.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{}if(found)placed=[found];else{unsure=true;gmNotice(`${fieldAt(field)} could not be created (${reason}).`);}}}
     // A remote or dual field's deployment is recorded in the encounter once placed; only a recorded one can be set off by remote control.
     const hazard=field.data.flags[ID].hazard;
     if(placed?.length&&["remote","dual"].includes(hazard?.trigger)) {
@@ -2838,7 +2841,7 @@ async function collide(actor,payload,state,user) {
   } catch(error) {
     if(error.code==="collision-exterior-excess") {
       error.details.impact={type:selected.type,actorA:actor.uuid,actorB:target.actor.uuid,sideA,sideB,formula,total:damage.total,dice:[...damage.dice],spikeA:spikesA?.total??0,spikeB:spikesB?.total??0,damageA:result.damageA,damageB:result.damageB};
-      error.message=`${error.details.actorName}: ${error.message} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+      throw amendError(error,text=>`${error.details.actorName}: ${text} Impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}. Neither vehicle's collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`);
     }
     throw error;
   }
@@ -2860,12 +2863,11 @@ async function collide(actor,payload,state,user) {
     await actor.update({"system.speed":finalSpeedA});await target.actor.update({"system.speed":finalSpeedB});
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
-    error.message=`${error.message} The collision (impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}, final speeds ${finalSpeedA}/${finalSpeedB} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`;
-    throw error;
+    throw amendError(error,text=>`${text} The collision (impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}, final speeds ${finalSpeedA}/${finalSpeedB} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`,COLLISION_STOPPED);
   }
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,target.actor.uuid);
   try{await saveEncounter(state);}
-  catch(error){error.message=`${error.message} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`;throw error;}
+  catch(error){throw amendError(error,text=>`${text} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`,COLLISION_STOPPED);}
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
@@ -3005,7 +3007,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
       // Everything the GM needs to finish by hand without rolling again.
       const plannedSpeed=(Math.sign(initialSpeed)*result.finalSpeed)||0;
       error.details.impact={type:selected.type,actor:actor.uuid,region:reference,side:selected.side,formula,total:combined,signedRoll,dice:[...damage.dice],spike:spikes?.total??0,damage:result.vehicleDamage,objectDamage:result.objectDamage,remainingDp:result.remainingDp,destroyed:result.destroyed,finalSpeed:plannedSpeed,hazard:result.hazard};
-      error.message=`${error.details.actorName}: ${error.message} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${objectState}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`;
+      throw amendError(error,text=>`${error.details.actorName}: ${text} ${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to ${obstacle.name} (${objectState}), final speed ${plannedSpeed} mph, control hazard D${result.hazard}. No collision effects were applied. Preserve these numbers for GM adjudication; do not repeat the collision command.`);
     }
     throw error;
   }
@@ -3107,7 +3109,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
     const before=outsideSaves();
     const unwithdrawn=()=>`${kept} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
     try{await mutateEncounter(live=>{live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);},{options:tag});}
-    catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());error.message=`${error.message} ${unwithdrawn()}`;throw error;}
+    catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());throw amendError(error,text=>`${text} ${unwithdrawn()}`,COLLISION_STOPPED);}
     if(outsideSaves()!==before)throw overlapped(kept);
     const status=savedStatus();
     if(status==="foreign")throw new Error(refusal(`${kept} ${recordState()}.`));
@@ -3117,7 +3119,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   const beforeAdmission=outsideSaves();
   const admitting=JSON.parse(JSON.stringify(state));
   try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
-  catch(error){if(error===unchanged)throw new Error(refusal(conflict));if(!unconfirmed(error)){error.message=`${error.message} No collision effects were applied, and ${recordState()}.`;throw error;}}
+  catch(error){if(error===unchanged)throw new Error(refusal(conflict));if(!unconfirmed(error)){throw amendError(error,text=>`${text} No collision effects were applied, and ${recordState()}.`,COLLISION_STOPPED);}}
   if(outsideSaves()!==beforeAdmission)throw overlapped(conflictKept);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
@@ -3152,8 +3154,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    error.message=`${error.message} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`;
-    throw error;
+    throw amendError(error,text=>`${text} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`,COLLISION_STOPPED);
   }
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
   // Saving over an encounter someone else changed would discard their change.
@@ -3162,7 +3163,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   const admittedSaves=JSON.parse(expected.remote).at(-1),encounterKept=()=>outsideSaves()===admittedSaves;
   if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
   try{await saveIfUnchanged(expected.encounter,latest=>{latest.collisionContacts=markContactApplied(latest.collisionContacts,actor.uuid,reference);});}
-  catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){error.message=`${error.message} ${stale()}`;throw error;}}
+  catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){throw amendError(error,text=>`${text} ${stale()}`,COLLISION_STOPPED);}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
   if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.side}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard. Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;

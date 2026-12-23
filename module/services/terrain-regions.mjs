@@ -6,6 +6,7 @@ import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainM
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
+import {gmNotice,failureText} from "./gm-notice.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -157,7 +158,7 @@ export async function settleSurfaceRegion(actor,token,options) {
   if(actor?.type!=="vehicle"||!token)return [];
   // The move is already committed: anything unexpected becomes a GM note.
   try{return await settleSurface(actor,token,options);}
-  catch(error){console.warn("ballistic-asphalt | surface settlement failed",error);return [`${actor.name}: road surface not settled (${error.message}); GM sets it`];}
+  catch(error){console.warn("ballistic-asphalt | surface settlement failed",error);gmNotice(`${actor.name}: road surface not settled: ${failureText(error)}.`);return [`${actor.name}: road surface not settled (the GM has the reason); GM sets it`];}
 }
 async function settleSurface(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
   const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
@@ -256,13 +257,14 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
     const changed=`${actor.name}, ${names}: speed ${before} to ${result.speed} mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss`;
     let after;
     try{after=record();}
-    catch(error){console.warn("ballistic-asphalt | water speed loss read-back failed",error);return [`${changed} (the vehicle's counter could not be read back: ${error.message})`];}
+    catch(error){console.warn("ballistic-asphalt | water speed loss read-back failed",error);gmNotice(`${actor.name}: the vehicle's counter could not be read back after the water speed loss: ${failureText(error)}.`);return [`${changed} (the vehicle's counter could not be read back; the GM has the reason)`];}
     if(after!==JSON.stringify({...JSON.parse(snapshot),speed:result.speed,special:stopped?null:special}))return [changed];
     const ended=stopped&&special?`; the pending ${special.kind==="bootlegger"?"bootlegger reversal":"T-stop"} ends with the vehicle at rest`:"";
     return [`${actor.name}, ${names}: ${result.depthFeet} ft of water, speed ${before} to ${result.speed} mph${ended}`];
   } catch(error) {
     console.warn("ballistic-asphalt | water speed loss failed",error);
-    return [`${actor.name}: water speed loss not settled (${error.message}); GM applies it`];
+    gmNotice(`${actor.name}: water speed loss not settled: ${failureText(error)}.`);
+    return [`${actor.name}: water speed loss not settled (the GM has the reason); GM applies it`];
   }
 }
 

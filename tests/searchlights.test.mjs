@@ -8,7 +8,7 @@ import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {searchlightStatus,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight,SEARCHLIGHT_REQUIRED} from "../module/rules/searchlights.mjs";
 import {targetSearchlight,installedLights} from "../module/services/searchlights.mjs";
-import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,roadDrawing,gmNotices} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const light=(preset="searchlight",extra={})=>({type:"component",system:{...structuredClone(PRESETS[preset].system),location:"equipment",...extra}});
@@ -172,9 +172,12 @@ test("a throw after saving is confirmed by re-reading; a refused write is not re
   const {p,a,target,lamp}=await duel();
   const original=lamp.update.bind(lamp),args={itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid};
   lamp.update=async()=>{throw new Error("database refused");};
-  await assert.rejects(command("operateSearchlight",a,args),/update failed \(database refused\)/);
+  // The GM's error notice gets the reason; the chat card does not (issue #190).
+  await assert.rejects(command("operateSearchlight",a,args),error=>/update failed \(database refused\)/.test(error.message)&&/update failed \(the GM has the reason\)/.test(error.publicMessage)&&!/database refused/.test(error.publicMessage));
   lamp.update=async update=>{await original(update);throw new Error("render hook failed");};
-  assert.match(await command("operateSearchlight",a,args),/error after saving \(render hook failed\); the saved record matches/);
+  const gm=gmNotices(),report=await command("operateSearchlight",a,args);
+  assert.match(report,/error after saving \(the GM has the reason\); the saved record matches/);
+  assert.doesNotMatch(report,/render hook failed/);assert.ok(gm.some(text=>/render hook failed/.test(text)),gm.join("\n"));
   assert.equal(lamp.system.searchlightState.tracked,true);
 });
 
