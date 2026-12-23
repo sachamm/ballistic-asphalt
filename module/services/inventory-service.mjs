@@ -21,12 +21,10 @@ const ID="ballistic-asphalt";
 // Installing from the parts inventory follows the hit-progress pattern (component-hits.mjs):
 // 0. Entries stored without an id get lasting ids first, in one write read back whole, so nothing is selected or
 //    removed by its position.
-// 1. Plan: validate, and take one snapshot of everything the plan reads before any wait: the vehicle record (all of
-//    it but the parts inventory, log and funds), its items, the entry, the service record, the payment, the funds
-//    balance, the mechanic and their items, and the tools.
-// 2. Roll, keeping every die in a step record on the entry, keyed by an installation token and saved (read back)
-//    with a fingerprint of that snapshot before anything is applied. A retry replays those dice and stops for the
-//    GM if the snapshot differs, so an attempt is never rolled twice or replayed against other inputs.
+// 1. Plan: validate and snapshot everything the plan reads: the vehicle record but its parts inventory, log and
+//    funds, its items, the entry, the service record, the payment, the balance, the mechanic and the tools.
+// 2. Roll, saving every die in a step record on the entry with a token and a seal (snapshot, token, dice), read
+//    back. A retry replays the dice only while the seal holds, otherwise it stops for the GM.
 // 3. A part installed as an Item is created with the token as its id (keepId): a retry finds it by that id.
 // 4. One commit, compared synchronously with the snapshot just before: the entry released (or its step record
 //    cleared on a failed roll), the minutes, the log entry and any tire change, with the token as the marker and
@@ -97,13 +95,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   // Every change to the parts inventory goes through a located index checked here: never -1 or another position.
   const located=()=>entryIndex(actor.system.service?.salvaged??[],entryId);
   const content=entry=>{if(!entry)return null;const {inventoryId:_,installation:__,...rest}=entry;return plainCopy(rest);};
-  // One snapshot of everything the plan reads, taken whole rather than field by field: the vehicle record but its
-  // parts inventory, log and funds (design, crew, conditions, speed, tires and handling), every item but the one
-  // this installation creates (equipment, compatibility, portable shop cases), the entry, the rest of the service
-  // record (minutes, armor stock, replacements), the log's length, the part's payment, the funds balance, and the
-  // mechanic with their items (skill, wounds, tools, a portable shop they carry). Its fingerprint is saved with the
-  // dice, so a retry after a partial commit (time saved without the rest, say) stops instead of counting anything
-  // twice, and saved dice are never replayed against another portable shop or mechanic.
+  // The snapshot (see the steps above); its seal with the token and dice is saved in the step record.
   const token=step?.token??(stock?foundry.utils.randomID(16):null);
   const snapshot=()=>{
     const {service={},...vehicle}=plainCopy(actor.system),{salvaged:_,log=[],...rest}=withoutFunds(service);
