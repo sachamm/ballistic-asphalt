@@ -199,7 +199,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // from the latest encounter, scene and equipment just before the grenade is recorded.
   const planned=JSON.parse(JSON.stringify(data));
   const aim=current=>{
-    const clouds=(deps.roadZones?.(scene,pose.scale,current)??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+    const clouds=(deps.roadZones?.(scene,pose.scale,current,{token})??[]).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose});
     return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse}),lit};
   };

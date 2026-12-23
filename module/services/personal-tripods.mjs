@@ -288,7 +288,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   });
   const local = carrier ? localState(carrier, state) : {};
   if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-  const clouds = roadZones(source.parent, sourceShape.scale).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
+  const clouds = roadZones(source.parent, sourceShape.scale, undefined, {token: source}).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
   const crossedCloud = cloudDistance(first, second, clouds);
   if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const cloudMeasures = Math.ceil(crossedCloud / 0.5);
