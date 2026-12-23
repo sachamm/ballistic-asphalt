@@ -3338,7 +3338,7 @@ only targets on the scene level it goes off on, the same rule as road fields
   grenade in flight, and only those are recorded for its flight.
 - Its smoke, paint or burning-oil cloud records the level, so it affects
   counters on that level only, like a road field.
-- A grenade recorded before levels were has none and still reaches every
+- A grenade recorded before levels were tracked has none and still reaches every
   level, as do walls on every level.
 - A grenade that goes off inside a vehicle affects that vehicle's occupants and
   interior as before.
