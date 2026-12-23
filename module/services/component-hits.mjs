@@ -62,7 +62,7 @@ export function markStep(document,progress,step,value=true) {
   return {[`flags.${ID}.hits`]:new foundry.data.operators.ForcedReplacement(kept)};
 }
 // JSON with sorted keys, so saved and recomputed plans compare by value.
-export const canonical=value=>JSON.stringify(value,(key,entry)=>plain(entry)?Object.fromEntries(Object.keys(entry).sort().map(name=>[name,entry[name]])):entry);
+const canonical=value=>JSON.stringify(value,(key,entry)=>plain(entry)?Object.fromEntries(Object.keys(entry).sort().map(name=>[name,entry[name]])):entry);
 // An unkeyed update's entries that change something (ForcedReplacement unwrapped): Foundry resolves a no-op update to undefined, which reads as cancelled.
 const replacement=value=>{const Replacement=foundry.data?.operators?.ForcedReplacement;return Boolean(Replacement)&&value instanceof Replacement;};
 const unwrapped=value=>{if(!replacement(value))return value;const Replacement=foundry.data.operators.ForcedReplacement;return typeof Replacement.get==="function"?Replacement.get(value):value.value;};

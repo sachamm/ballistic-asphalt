@@ -42,7 +42,6 @@ import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {installArmor,purchaseAccessory,purchaseArmor,purchaseWeapon} from "./purchases.mjs";
 import {accessoryPlan,armorPlan,weaponPlan} from "../rules/purchases.mjs";
-import {distrustOriginalArmor,storedHolds} from "./original-armor.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
@@ -91,9 +90,9 @@ import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
-import {moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
+import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
-import {pedestrianPosture,planTerrainRegions,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
 
@@ -115,7 +114,6 @@ const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).
 const escape = value => foundry.utils.escapeHTML(String(value));
 const primaryGM = () => game.users.activeGM?.id === game.user.id;
 const ruleDocuments=actor=>{const seen=new Set((actor.system.crew??[]).map(member=>member.actorId));const scId=actor.system.design?.sidecar&&actor.system.sidecar?.attached!==false?actor.system.sidecar?.passengerId:"";const ids=[...seen,...(scId&&!seen.has(scId)?[scId]:[])];return [actor,...(actor.items?.contents??[]),...ids.flatMap(id=>{const person=game.actors.get(id);return person?[person,...person.items.contents]:[];})];};
-let commands = Promise.resolve();
 let previewGeneration=0;
 let previewFeedback=null;
 export function movementPreviewFeedback(actorUuid,{tokenUuid,origin}={}) {
@@ -282,6 +280,48 @@ export function obstacleChoices(token,{gm=false}={}) {
   // valid put-down here) are not offered.
   try{return pickUpChoices(token,tokenPose,{gm}).map(region=>({id:region.id,name:region.name}));}catch{return [];}
 }
+// Writes that must not interleave (paid armor, its funds) go to the active GM as a user query
+// (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
+// a time on one queue; a GM requester runs the same handler locally through the same queue.
+export const GM_QUERY=`${ID}.command`;
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor"]);
+export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
+let gmQueue=null;
+export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
+// The query handler: the requester is the authenticated user Foundry names, authorized by the
+// same rules as a chat command. A reason kept from public reports goes to this GM's notice.
+export async function resolveGmQuery(data,{user}={}) {
+  const {action,actorUuid,payload}=data??{};
+  if(!usesGmQuery(action))throw new Error("This action is not resolved by GM query.");
+  const requester=game.users.get(user?.id);
+  if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+  return serialGM(async()=>{
+    try{return await execute({version:COMMAND_VERSION,action,actorUuid,payload:payload??{}},requester);}
+    catch(error){
+      if(typeof error?.publicMessage==="string"&&error.publicMessage!==error.message){gmNotice(error.message);throw new Error(error.publicMessage);}
+      throw error;
+    }
+  });
+}
+export async function requestGmQuery(action,actorUuid,payload={}) {
+  const gm=game.users.activeGM;
+  if(!gm)throw new Error("A connected GM is required to buy or install armor; nothing was changed.");
+  const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
+  return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
+}
+// The requester's own report card, already resolved, so the GM's command hook leaves it alone.
+export async function requestGmQueryReport(action,actorUuid,payload={}) {
+  let result,failure;
+  try{result=await requestGmQuery(action,actorUuid,payload);}catch(error){failure=error;}
+  const text=failure?(failure?.message??String(failure)):String(result);
+  const message=await ChatMessage.create({
+    content:failure?`<div class="ballistic-asphalt"><p class="ba-error">${escape(text)}</p></div>`:`<article class="ba-result"><h3>Ballistic Asphalt</h3><p>${escape(text)}</p></article>`,
+    flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":"complete"}}
+  });
+  if(failure)ui.notifications.error(text);
+  return message;
+}
+
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
   return ChatMessage.create({
@@ -322,6 +362,7 @@ function taggedDocument(document,id,overrides={}) {
 }
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
+  if(CONFIG.queries)CONFIG.queries[GM_QUERY]=resolveGmQuery;
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
   // Open sheets re-render when the encounter or its phase-end record changes
   // (the GM's recovery controls follow the record).
@@ -446,7 +487,7 @@ export function registerGameplay() {
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
-    commands = commands.then(()=>commandGate(message.id,async () => {
+    serialGM(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
       await message.setFlag(ID,"status","running");
       try {
@@ -949,12 +990,14 @@ function flightCounter(actor) {
   if(!token)throw new Error(`${actor.name}'s flight belongs to a counter that is no longer on the scene; the GM reviews the flight.`);
   return token;
 }
-// The counter taking off: the one named, else the vehicle's only active counter.
-function takeoffCounter(actor,payload) {
+// The counter taking off: the one named, else the vehicle's only active
+// counter. Without an entered angle, the ramp marker under it is read.
+function takeoffRequest(actor,payload) {
   const tokens=actor.getActiveTokens(false,true);
-  if(payload.tokenUuid){const token=tokens.find(entry=>entry.uuid===payload.tokenUuid);if(!token)throw new Error("Choose one of this vehicle's counters for the takeoff.");return token.uuid;}
-  if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
-  return tokens[0]?.uuid??null;
+  let token=tokens[0]??null;
+  if(payload.tokenUuid){token=tokens.find(entry=>entry.uuid===payload.tokenUuid);if(!token)throw new Error("Choose one of this vehicle's counters for the takeoff.");}
+  else if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
+  return {counter:token?.uuid??null,ramp:token&&!angleEntered(payload)?rampUnder(token,{tokenPose}):null};
 }
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
@@ -1360,17 +1403,6 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   return {control,injuryReports};
 }
 
-// Saves an update and reads back every field against an independent copy, whether or not it threw. After a refused
-// save, distrustOriginalArmor (original-armor.mjs) unrecords an original armor profile other than the one intended.
-async function confirmedSave(actor,update,label) {
-  const intended=structuredClone(update);
-  let failure;
-  try{await actor.update(structuredClone(update));}catch(error){failure=error;}
-  const read=path=>path.split(".").reduce((value,key)=>value?.[key],actor);
-  if(Object.entries(intended).every(([path,value])=>storedHolds(read(path),value)))return;
-  throw failure??new Error(`${label}.`);
-}
-
 // Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 async function resolveQueueHead(state,summaries,context=()=>({})) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
@@ -1414,16 +1446,11 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
 
 async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
-  // A power unit left by an unfinished first build (the build's own marker, saved with initialization) is not the
-  // vehicle's: the retry is a first build again, and that unit is removed and created anew rather than kept as it is.
-  const firstBuildPlant=!actor.system.initialized&&actor.flags?.[ID]?.firstBuildPlant===true;
-  // Items an earlier first build created malformed and could not remove, recorded by id: removed before anything is created.
-  const rejected=!actor.system.initialized&&Array.isArray(actor.flags?.[ID]?.rejectedItems)?actor.flags[ID].rejectedItems.filter(id=>typeof id==="string"):[];
-  const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||!firstBuildPlant&&actor.items.some(item=>item.system.kind==="plant"));
+  const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
-  let plant = actor.items.find(item=>item.system.kind==="plant");
-  const fresh=!actor.system.initialized&&(!plant||firstBuildPlant);
+  const plant = actor.items.find(item=>item.system.kind==="plant");
+  const fresh=!actor.system.initialized&&!plant;
   const armor = clone(actor.system.armor);
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
@@ -1451,62 +1478,23 @@ async function buildVehicle(actor,state) {
     "system.sidecarArmor": emptySidecarArmor,
     "system.sidecar": {attached: false}
   };
-  // The original armor profile is saved with the initialization itself, and
-  // recomputed while the vehicle is still uninitialized, so a failed build
-  // followed by an armor change and a retry records the armor actually built.
+  // The original armor profile is saved with the initialization itself; a vehicle built before profiles existed records
+  // its armor as it is, labelled legacy.
   const originalArmor=actor.system.initialized&&actor.system.originalArmor?.recorded?clone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:!fresh});
   const wasInitialized=Boolean(actor.system.initialized);
-  // A first build that doesn't complete, through the power unit, is left
-  // uninitialized, so a retry recomputes the original armor profile.
-  const leaveUninitialized=async(error,note="")=>{
-    if(wasInitialized||!actor.system.initialized)return note?new Error(`${error.message}${note}`):error;
-    try{await actor.update({"system.initialized":false});}catch{}
-    const undone=actor.system.initialized!==true;
-    return new Error(`${error.message.replace(/\.$/,"")}; ${undone?"the vehicle was left uninitialized, so build it again":"the vehicle could not be left uninitialized, so check its original armor profile before building again"}.${note}`);
-  };
-  if(rejected.length) {
-    try{await actor.deleteEmbeddedDocuments("Item",rejected.filter(id=>actor.items.get(id)));}catch{}
-    if(rejected.some(id=>actor.items.get(id)))throw new Error("The items an unfinished first build created malformed could not be removed; the GM removes them before building again.");
-  }
-  try{await confirmedSave(actor,{...(fresh?{[`flags.${ID}.firstBuildPlant`]:true,[`flags.${ID}.rejectedItems`]:[]}:actor.flags?.[ID]?.firstBuildPlant===true?{[`flags.${ID}.firstBuildPlant`]:false}:{}),"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
-  catch(error){throw await leaveUninitialized(error,await distrustOriginalArmor(actor,originalArmor));}
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
-  // Each power unit write is read back, resolved or rejected: a cancelled one (no error) is not a completed build.
-  let failure;
-  // Removes this build's power units (read back); returns whether none is left.
-  const removePlants=async()=>{const ids=actor.items.filter(item=>item.system.kind==="plant").map(item=>item.id);try{await actor.deleteEmbeddedDocuments("Item",ids);}catch{}return !actor.items.some(item=>item.system.kind==="plant");};
-  if(fresh&&plant) {
-    if(!await removePlants())throw await leaveUninitialized(new Error("The power unit an unfinished first build left could not be removed; remove it"));
-    plant=null;
-  }
-  if (plant) {
-    const durability={max:stats.plantDP,value:Math.min(plant.system.durability.value,stats.plantDP)};
-    try{await plant.update({"system.durability.max":durability.max,"system.durability.value":durability.value});}catch(error){failure=error;}
-    if(plant.system.durability.max!==durability.max||plant.system.durability.value!==durability.value)throw await leaveUninitialized(failure??new Error("The power unit's durability was not saved (its update was cancelled)"));
-  } else {
+  if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
+  else {
     if(!fresh)plantData.system.durability.value=0;
-    // A power unit saved despite an error completes the build.
-    // What the build expects is copied before the submitted data, so a wrapper editing it in place changes only the copy.
-    const expected=foundry.utils.deepClone(plantData);
-    // What this creation added is tracked by id, whatever kind a hook gave it.
-    const prior=new Set(actor.items.map(item=>item.id));
-    try{await actor.createEmbeddedDocuments("Item",[foundry.utils.deepClone(plantData)]);}catch(error){failure=error;}
-    const added=actor.items.filter(item=>!prior.has(item.id)),created=added.length===1?added[0]:null;
-    if(!added.length)throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
-    // Every planned field (name, type and all of its system data: kind, location, durability) is checked.
-    const differs=created?["name","type","system"].filter(key=>!storedHolds(JSON.parse(JSON.stringify(created[key]??null)),expected[key])):["number of items"];
-    if(differs.length) {
-      // Malformed creations are removed by id; any left are recorded so a retry removes them before creating anything.
-      const ids=added.map(item=>item.id);
-      try{await actor.deleteEmbeddedDocuments("Item",ids);}catch{}
-      const left=ids.filter(id=>actor.items.get(id));
-      if(left.length)try{await actor.update({[`flags.${ID}.rejectedItems`]:left});}catch{}
-      const noted=left.length&&sameFacts(actor.flags?.[ID]?.rejectedItems,left);
-      throw await leaveUninitialized(new Error(`The power unit was created with other ${differs.join(", ")} than the build gives it; ${!left.length?"it was removed":noted?"it could not be removed, and building again removes it first":"it could not be removed or recorded; the GM removes it before building again"}`));
+    // Created under an id chosen here, so only that document is looked for: a cancelled creation (no such document
+    // returned) leaves a first build uninitialized, to be built again.
+    const plantId=foundry.utils.randomID();let created=null,failure=null;
+    try{created=await actor.createEmbeddedDocuments("Item",[{...plantData,_id:plantId}],{keepId:true});}catch(error){failure=error;}
+    if(!created?.some(item=>item?.id===plantId)) {
+      if(!wasInitialized)await actor.update({"system.initialized":false});
+      throw new Error(`The power unit was not created (${failure?failure.message.replace(/\.$/,""):"its creation was cancelled"})${wasInitialized?"":"; the vehicle was left uninitialized"}. Build it again.`);
     }
-    // Finished: the first-build marker is cleared and read back; left set, the build stops and a rebuild clears it.
-    try{await actor.update({[`flags.${ID}.firstBuildPlant`]:false});}catch{}
-    if(actor.flags?.[ID]?.firstBuildPlant!==false)throw new Error(`${actor.name} is built, but its first-build marker could not be cleared; build it again to clear it.`);
   }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;
@@ -1551,11 +1539,7 @@ async function startEncounter(user) {
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
-    if(actor.system.initialized&&!actor.system.originalArmor?.recorded) {
-      const legacy=armorPlan(actor.system.design,actor.system.armor,{legacy:true});
-      try{await confirmedSave(actor,{"system.originalArmor":legacy},"The vehicle's original armor profile was not saved");}
-      catch(error){throw new Error(`${error.message}${await distrustOriginalArmor(actor,legacy)}`);}
-    }
+    if(actor.system.initialized&&!actor.system.originalArmor?.recorded)await actor.update({"system.originalArmor":armorPlan(actor.system.design,actor.system.armor,{legacy:true})});
     await refreshInstalledPerformance(actor);
     await settleDependents(actor);
     await finishGuardOperations(actor,state,{reset:true});
@@ -2068,7 +2052,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")hazardRequest(payload);
   if(["skipMovement","jumpTakeoff","jumpLanding"].includes(action))requireGM(user);
-  if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state);
+  if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
   if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
   // A legacy omitted source selects once. Later active-Token ordering must not
@@ -2118,7 +2102,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     if(smallTree&&actor.system.speed>0&&brushcutterClearsSmallTree(actor.items.contents))return `${actor.name}: the front brush blade mows down the small tree; no D${difficulty} hazard.`;
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
-  if(action==="jumpTakeoff")return recordJumpTakeoff(actor,payload,local,state,takeoffCounter(actor,payload));
+  if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return recordJumpTakeoff(actor,payload,local,state,counter,ramp);}
   if(action==="jumpLanding") {
     // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;
@@ -3112,25 +3096,20 @@ function fixedObstacleRegion(token,regionId,kind="fixedObstacle") {
 // the same path as a Head-On with a fixed object that does not break: the
 // vehicle takes the full ram damage for its speed and stops; the ditch Region
 // is not written.
-async function collideFixedObstacle(actor,payload,state,user,mode="obstacle") {
-  const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
-  try{return await resolveFixedObstacle(actor,payload,state,user,watch,mode);}
-  finally{editWatches.delete(watch);}
-}
-async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
-  requireGM(user);
-  const ditch=mode==="ditch";
-  // The encounter this command was validated against; the live setting must
-  // still match it when the collision starts writing.
-  const loaded=JSON.parse(JSON.stringify(state));
-  const source=await tokenFor(actor,payload.tokenUuid,user),scene=source.parent;
+// The fixed-obstacle or ditch collision's refusals that come before any
+// fingerprint, roll or write, in the command's order, from the source
+// counter's saved state: the Region chosen, actual contact, earlier contact
+// with it, the ditch-fall speed and width, the collision selection and a
+// ramplate at the contact face. The command and the sheet's live preview
+// (fixedObstaclePreview) both run it, so the two cannot drift apart.
+function planFixedObstacleCollision(actor,source,payload,state,ditch) {
+  const scene=source.parent;
   const choices=(ditch?ditchFallChoices:fixedObstacleChoices)(terrainRegionSources(scene,source));
   if(!choices.tagged)throw new Error(ditch?NO_DITCH:NO_FIXED_OBSTACLE);
   const obstacle=typeof payload.regionId==="string"?fixedObstacleRegion(source,payload.regionId,ditch?"ditch":"fixedObstacle"):null;
   // Same availability text as the sheet when only unusable obstacles exist.
   if(!obstacle)throw new Error(choices.available?(ditch?CHOOSE_DITCH:CHOOSE_OBSTACLE):choices.status);
   const document=scene.regions.get(obstacle.id),reference=regionReference(scene.id,obstacle.id);
-  watch.region=document?.uuid;
   const shape=tokenPose(source);
   if(!counterTouchesPolygon(shape,obstacle.points,{tolerance:savedPositionTolerance(shape.scale)}))throw new Error(`Position the counter at actual contact with ${obstacle.name} before resolving a collision.`);
   // Classic p. 20: sliding along an object is not a new collision.
@@ -3145,6 +3124,39 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   if(ditch)assertDitchFall({speed:Math.abs(actor.system.speed),widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)});
   const selected=ditch?{type:"head-on",side:actor.system.speed<0?"rear":"front",derived:["side"],obstacleDm:null,obstacleDmLabel:null}:selectFixedObstacleCollision(payload,{speed:actor.system.speed});
   if(ramplateAtContact(actor.items.contents,selected.side))throw new Error(RAMPLATE_NOT_AUTOMATED);
+  return {scene,choices,obstacle,document,reference,shape,prior,selected};
+}
+// The fixed-obstacle (mode "obstacle") or ditch-fall ("ditch") command's
+// refusal for the counter, chosen Region and selection, or its plan before any
+// dice: planFixedObstacleCollision and the impact the command would roll for.
+// Contact is read from the counter's saved position, as the command reads it.
+export function fixedObstaclePreview(actor,{tokenUuid,mode="obstacle",...selection}={}) {
+  try {
+    const state=encounter(),ditch=mode==="ditch";
+    requireEncounter(actor,state);
+    const source=tokenUuid?foundry.utils.fromUuidSync(tokenUuid):null;
+    if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)return {ready:false,text:`Choose your counter on this scene to preview a ${ditch?"ditch fall":"collision"}.`};
+    const {obstacle,selected}=planFixedObstacleCollision(actor,source,selection,state,ditch);
+    const speed=Math.abs(actor.system.speed),design=designFor(actor),mass=collisionMass(actor.system,()=>design.weight);
+    const initial=ditch?ditchFallCollision({speed,weight:mass.mass,widthFeet:obstacle.widthFeet,hasRamp:Boolean(obstacle.hasRamp)}):fixedObstacleCollision({type:selected.type,speed,weight:mass.mass,dp:obstacle.dp,obstacleDm:selected.obstacleDm});
+    const dice=`impact damage ${ramFormula(initial.dice)}, rolled when resolved`;
+    return {ready:true,text:ditch?`Ready: falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on with the ${selected.side} facing at ${speed} mph; ${dice}.`:`Ready: ${selected.type} collision with ${obstacle.name} on the ${selected.side} facing at ${speed} mph; ${dice}.`};
+  } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
+}
+async function collideFixedObstacle(actor,payload,state,user,mode="obstacle") {
+  const watch={id:foundry.utils.randomID(),counts:new Map()};editWatches.add(watch);
+  try{return await resolveFixedObstacle(actor,payload,state,user,watch,mode);}
+  finally{editWatches.delete(watch);}
+}
+async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
+  requireGM(user);
+  const ditch=mode==="ditch";
+  // The encounter this command was validated against; the live setting must
+  // still match it when the collision starts writing.
+  const loaded=JSON.parse(JSON.stringify(state));
+  const source=await tokenFor(actor,payload.tokenUuid,user);
+  const {scene,obstacle,document,reference,shape,prior,selected}=planFixedObstacleCollision(actor,source,payload,state,ditch);
+  watch.region=document?.uuid;
   // One guard for every write. The fingerprint covers every input the outcome
   // depends on, in parts: the token (identity, vehicle, pose, size, elevation,
   // level), the Region (identity, terrain, shape, elevation), the scene (grid

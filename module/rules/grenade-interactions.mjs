@@ -17,6 +17,12 @@ export const FOAM_GRENADE = Object.freeze({
 
 export const RIDER_KINDS = Object.freeze(["cycle", "openTop", "enclosedBreached", "enclosedIntact"]);
 export const STRUCTURAL_BLAST_PAYLOADS = Object.freeze(["fragmentation", "thermal", "smokeFire"]);
+// The one test of whether a measured distance is within a blast radius. Scene
+// distances carry floating-point error, so a target measured at exactly the
+// radius may come out a hair over it; this tolerance keeps it in reach, and
+// every reach and damage check uses the same predicate so they never disagree.
+export const BLAST_REACH_TOLERANCE = 1e-8;
+export const withinBlastReach = (distance, radius) => distance <= radius + BLAST_REACH_TOLERANCE;
 export const GRENADE_INTERACTION_PAYLOADS = Object.freeze([
   ...Object.keys(GRENADE_BLASTS),
   "concussion",
@@ -196,7 +202,7 @@ export function exposedRiderGrenadeEffect({
 
   if (payload in GRENADE_BLASTS) {
     const blast = GRENADE_BLASTS[payload];
-    if (!profile.exposedToBlast || distance > blast.personRadius) {
+    if (!profile.exposedToBlast || !withinBlastReach(distance, blast.personRadius)) {
       return {
         status: "resolved",
         payload,
@@ -321,7 +327,7 @@ export function buildingGrenadeInteraction({
   const structural = STRUCTURAL_BLAST_PAYLOADS.includes(payload);
   const profile = structural ? GRENADE_BLASTS[payload] : null;
 
-  if (!structural || distance > profile.vehicleRadius) {
+  if (!structural || !withinBlastReach(distance, profile.vehicleRadius)) {
     return {
       status: "resolved",
       payload,
@@ -440,7 +446,7 @@ export function destructibleObjectGrenadeDamage({
     };
   }
 
-  if (!structural || distance > profile.vehicleRadius) {
+  if (!structural || !withinBlastReach(distance, profile.vehicleRadius)) {
     return {
       status: "resolved",
       payload,

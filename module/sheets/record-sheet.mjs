@@ -3,7 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
@@ -18,8 +18,14 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
+import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability.mjs";
+// The pace choices offered: irritant exposure leaves only crawling or staying still.
+const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
+
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
+import {grenadeRowHelp} from "./grenade-availability.mjs";
+import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
@@ -65,6 +71,7 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
 import {airborneSummary} from "./airborne-status.mjs";
+import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
@@ -158,7 +165,7 @@ function launcherLimits(launcher,data) {
   const launcherUsable=!data.storedIn&&(data.quantity??1)===1&&data.durability?.value>0;
   try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
-function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
+export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});
   const kitLabels=itemActionLabels(rows.filter(item=>item.system.kind==="personalPortableMedikit"),{noun:"Medical kit",fallback:"Unnamed medical kit"});
   return rows.map(item=>{
@@ -166,12 +173,17 @@ function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actor
     const spareLabels=itemActionLabels(spares,{noun:"Spare",fallback:"Unnamed spare"});
     const data=item.system,launcher=data.kind==="personalGrenadeLauncher",vest=data.kind==="personalVest",blade=Boolean(data.personalMelee),attachment=data.attachedTo?document.items.get(data.attachedTo)?.name:null,backpack=data.kind==="personalBackpack",stored=data.storedIn?document.items.get(data.storedIn)?.name:null,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",portableKit=data.kind==="personalPortableMedikit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||portableKit&&data.wearMode==="worn";
     const resource=launcher?personalLauncherSummary(data):data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
-    return {id:item.id,name:item.name,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,...launcherLimits(launcher,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!launcher&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!launcher&&!data.disposable&&!data.personalBeam,ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
+    const row={id:item.id,name:item.name,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,...launcherLimits(launcher,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!launcher&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!launcher&&!data.disposable&&!data.personalBeam,ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
       reloadError:reloadErrors?.get(item.id)??"",reloadErrorId:`${id}-reload-${item.id}-error`,
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
       portableKitPosition:data.wearMode==="worn"?"worn":data.wearMode==="carried"?"carried by hand":"unrecorded",portableKitHelpId:`${id}-portable-kit-${item.id}-help`,
       spares:spares.map(clip=>{const label=spareLabels.get(clip.id);return {value:clip.id,label:`${label.ordinal?`${label.ordinal}: `:""}${label.name} · ${clip.system.ammunition.value} rounds`};}),
       ...(item.type==="weapon"&&!data.personalMelee?personalWeaponAvailabilityContext({sheetId:id,person:document,weapon:item,items:document.items.contents,spares,state,actors,reloadable:!data.disposable&&!data.personalBeam}):{})};
+    // Only controls the row shows are explained: a grenade's when it is ready,
+    // the launcher's Fire when it is ready and loaded. Otherwise the row says
+    // Unavailable and the item's own state explains it.
+    return {...row,...grenadeRowHelp({sheetId:id,person:document,item,state,actors,shown:{grenade:Boolean(row.grenade&&row.ready),launcher:Boolean(row.launcher&&row.ready&&row.launcherFireable)}}),
+      ...gearRowHelp({sheetId:id,person:document,item,state,actors,destinations:row.packable?[["","Carried and ready"],...row.packs.map(pack=>[pack.value,pack.label])]:[]})};
   });
 }
 
@@ -293,12 +305,12 @@ function recordSheet(Base) {
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
-        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:this._input("jumpAngle",true),tokenUuid:this._tokenUuid()||undefined});},
+        jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
         jumpLanding: function() {
           // Name the recorded flight, if any, so a repeated request after it lands is refused.
           const airborne=this.document.system.turnState?.airborne,takeoff=airborne?.takeoff;
-          return this._command("jumpLanding",{angle:this._input("jumpAngle",true),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
+          return this._command("jumpLanding",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
         },
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
@@ -345,8 +357,8 @@ function recordSheet(Base) {
           // The cleared box changes the plan even if the command is refused.
           this._refreshCollisionPreview();
           return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
-        ditchFall: function() {return this._command("ditchFall",{regionId:this._input("ditchRegion")});},
-        obstacleCollision: function() {return this._command("obstacleCollision",{regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined});},
+        ditchFall: function() {return this._command("ditchFall",this._ditchSelection());},
+        obstacleCollision: function() {return this._command("obstacleCollision",this._obstacleSelection());},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }
     };
@@ -767,7 +779,7 @@ function recordSheet(Base) {
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
     _fixedObstacleView() {
-      const ids={helpId:`${this.id}-obstacle-help`,statusId:`${this.id}-obstacle-status`};
+      const ids={helpId:`${this.id}-obstacle-help`,statusId:`${this.id}-obstacle-status`,previewId:`${this.id}-obstacle-preview`};
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
@@ -781,7 +793,7 @@ function recordSheet(Base) {
     // Ditch Regions the selected counter could fall into (Classic p. 24). The
     // command gives the reason when this speed and width do not make a fall.
     _ditchFallView() {
-      const ids={helpId:`${this.id}-ditch-help`,statusId:`${this.id}-ditch-status`};
+      const ids={helpId:`${this.id}-ditch-help`,statusId:`${this.id}-ditch-status`,previewId:`${this.id}-ditch-preview`};
       let token=null;
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its ditches."};
@@ -925,7 +937,25 @@ function recordSheet(Base) {
         // The obstacle DM belongs to one obstacle: a different choice clears it.
         changed:group=>{const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";this._controlValues?.set("obstacleDm","");}});
       this._refreshRegionGroup({key:"ditch",group:"[data-ditch-group]",input:"ditchRegion",action:"ditchFall",view:()=>this._ditchFallView(),placeholder:"Choose a ditch",choose:CHOOSE_DITCH,lost:"The chosen ditch is no longer available. "});
+      this._refreshObstaclePreviews();
     }
+    // The fixed-obstacle and ditch selections, as the commands read them.
+    _obstacleSelection() {
+      return {regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined};
+    }
+    _ditchSelection() {return {regionId:this._input("ditchRegion")};}
+    // The command's own plan or refusal for the chosen obstacle or ditch, before
+    // any dice. Nothing is shown until a Region is chosen: the status says why.
+    _refreshObstaclePreviews() {
+      for(const [mode,groupSelector,key,select] of [["obstacle","[data-obstacle-group]","obstacle",()=>this._obstacleSelection()],["ditch","[data-ditch-group]","ditch",()=>this._ditchSelection()]]) {
+        const node=this.element?.querySelector?.(`${groupSelector} [data-${key}-preview]`);if(!node)continue;
+        let text="";
+        try{const selection=select();if(selection.regionId)text=this._obstaclePreview({tokenUuid:this._tokenUuid(),mode,...selection}).text;}
+        catch(error){text=`The ${mode==="ditch"?"ditch fall":"collision"} could not be previewed: ${error?.message??error}`;}
+        if(node.textContent!==text)node.textContent=text;
+      }
+    }
+    _obstaclePreview(request) {return fixedObstaclePreview(this.document,request);}
     _refreshRegionGroup({key,group:groupSelector,input,action,view:read,placeholder,choose,lost,changed}) {
       const group=this.element?.querySelector?.(groupSelector);if(!group)return;
       this._regionScenes??={};this._regionIdentities??={};
@@ -970,6 +1000,10 @@ function recordSheet(Base) {
       // The obstacle select's status follows the GM's own choice too.
       this.element?.querySelector?.('[data-obstacle-group] [data-input="obstacleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       this.element?.querySelector?.('[data-ditch-group] [data-input="ditchRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
+      // The type, facing and DM choices change only the preview; a Region
+      // change has already refreshed it above.
+      const regionInputs=new Set(["obstacleRegion","ditchRegion"]);
+      for(const group of ["[data-obstacle-group]","[data-ditch-group]"])this.element?.querySelector?.(group)?.addEventListener?.("change",event=>{if(!regionInputs.has(event?.target?.dataset?.input))this._refreshObstaclePreviews();},options);
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
@@ -1144,13 +1178,24 @@ function recordSheet(Base) {
       const document=this.document;
       const view=document?.documentName==="Actor"?utilityCommandHelp({sheetId:this.id,document,state,actors:game.actors?.contents??[...(game.actors??[])],user:game.user,inspector}):utilityCommandHelp({});
       if(document?.type==="driver") {
-        this._utilityHelpSignature=JSON.stringify(view.ignition);
+        this._utilityHelpSignature=this._occupiedVehicleHelpSignature(view,state);
         this._utilityVehicleId=state?.active?occupiedVehicleId({person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):"";
         // Every vehicle that seated this character at the last check: removing
         // the character from one of several can make another the occupied one.
         this._utilityCandidateIds=new Set((game.actors?.contents??[...(game.actors??[])]).filter(actor=>this._namesCharacter(actor)).map(actor=>actor.id));
       }
       return view;
+    }
+    // The occupied vehicle's updates can change the character's command
+    // explanations: ignition and extinguishers (the utility view), and every
+    // personal equipment row's (personal weapon fire and reload, grenades,
+    // gear positions). All of them are compared before re-rendering. A row
+    // explanation is any `…Unavailable` field or the gear help list, so a new
+    // one joins the comparison by following that naming.
+    _occupiedVehicleHelpSignature(view,state=encounter()) {
+      let rows=[];
+      try{rows=personalEquipmentRows(this.document,{id:this.id,state,actors:game.actors}).map(row=>[row.id,Object.fromEntries(Object.entries(row).filter(([key])=>key.endsWith("Unavailable")||key==="gearHelp").sort(([x],[y])=>x<y?-1:x>y?1:0))]);}catch{rows=[];}
+      return JSON.stringify({utility:view,rows});
     }
     _namesCharacter(actor) {
       if(actor?.type!=="vehicle")return false;
@@ -1167,7 +1212,7 @@ function recordSheet(Base) {
         queueMicrotask(()=>{
           this._utilityHelpQueued=false;if(this._closing||!this.rendered)return;
           const before=this._utilityHelpSignature;
-          if(JSON.stringify(this._utilityHelpView().ignition)!==before)this.render();
+          this._utilityHelpView();if(this._utilityHelpSignature!==before)this.render();
         });
       };
       const itemRefresh=item=>refresh(item?.parent);
@@ -1402,7 +1447,7 @@ function recordSheet(Base) {
         if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");
         request.stage="submitting";creating=true;
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
-        const message=await requestAction(action,this.document.uuid,commandPayload);
+        const message=await (usesGmQuery(action)?requestGmQueryReport:requestAction)(action,this.document.uuid,commandPayload);
         request.messageId=message?.id;request.stage="unconfirmed";
         if(this._lastActionRequest===request&&!this._closing&&this.rendered)this._refreshActionFeedback();
       }
@@ -1546,10 +1591,11 @@ function recordSheet(Base) {
         firstAidHelpId:`${this.id}-first-aid-unavailable`,
         medicalHelpers:document.type==="driver"?game.actors.filter(actor=>actor.type==="driver"&&actor.id!==document.id&&conscious(actor.system)).map(actor=>({id:actor.id,name:actor.name})):[],
         pedestrian:document.type==="driver"?{onFoot:document.system.onFoot,prone:document.system.pedestrian.prone,standing:Boolean(document.system.pedestrian.standingUntil),speed:pedestrianSpeed(document.system),chosenSpeed:Math.min(document.system.pedestrian.speed??normalRunningSpeed(document.system),normalRunningSpeed(document.system)),sprintSeconds:(document.system.pedestrian.sprintPhases??0)/5,restSeconds:Math.max(0,restRequired(document.system.pedestrian)-(document.system.pedestrian.restPhases??0))/5}:null,
-        pedestrianPaces:document.type==="driver"?[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(document.system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.pace??"run")})):[],
+        pedestrianPaces:document.type==="driver"?offeredPaces(document.system).map(pace=>({...pace,selected:pace.value===(document.system.pedestrian.pace??"run")})):[],
         personalCoverChoices:document.type==="driver"?[["open","Open ground"],["rubble","Rubble / partial concealment"],["peeking","Peeking from solid cover"],["safe","Fully protected by solid cover"]].map(([value,label])=>({value,label,selected:value===(document.system.pedestrian.cover??"open")})):[],
         pedestrianDirections:[[-1,-1,"Northwest"],[0,-1,"North"],[1,-1,"Northeast"],[-1,0,"West"],[1,0,"East"],[-1,1,"Southwest"],[0,1,"South"],[1,1,"Southeast"]].map(([dx,dy,label])=>({dx,dy,label})),
         ...(document.type==="driver"?skillCheckAvailabilityContext({sheetId:this.id,person:document,state}):{}),
+        ...(document.type==="driver"?(()=>{const token=this._characterToken();return pedestrianControlsContext({sheetId:this.id,person:document,state,paces:offeredPaces(document.system),rubbleOnScene:rubbleOnScene(token)});})():{}),
         ...(document.type==="driver"?(()=>{const token=this._characterToken();return obstacleCarryContext({sheetId:this.id,person:document,state,choices:token?locatedChoices(obstacleChoices(token,{gm:game.user.isGM}),token.parent):null,...carriedStatus(document,{gm:game.user.isGM}),sceneId:token?.parent?.id,offScene:Boolean(token)&&offEncounterScene(token,state),corrections:game.user.isGM?locatedCorrections(obstacleCorrections(document,token?.parent??canvas.scene)):[],gm:game.user.isGM});})():{}),
         campaign:document.system.campaign,campaignFunds:document.type==="driver"?fundsDisplay(document.system.campaign):null,
         canInitializeCharacter:document.type==="driver"&&!state.active&&game.user.isGM&&!document.system.campaign.log.length&&!document.system.campaign.skills.length&&!document.system.campaign.skillPoints.length&&!document.system.campaign.general&&!document.system.campaign.months&&!document.system.campaign.prestige&&!document.system.lastFired,

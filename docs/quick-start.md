@@ -206,6 +206,11 @@ vehicle collision rules. Staying in contact is not a new collision until a
 phase end finds the counter clear. A front ramplate impact, building walls that
 need two breaches, and concussion are left to the GM.
 
+A fragmentation, thermal or smoke/fire grenade that bursts within half an inch
+of a fixed obstacle also damages it, unless a wall or vehicle is in between. The
+blast report gives its new DP, or says it was destroyed and lost its tag.
+Needle grenades leave obstacles alone.
+
 For a personal fall, the GM decides the incoming damage. On the character sheet,
 use **Injury & treatment**, choose **Fall / collision**, and enter **Incoming
 damage before protection** before choosing **Apply personal damage**. The selected
@@ -248,7 +253,7 @@ await game.ballisticAsphalt.configureTerrainRegion(region, {kind: "water", depth
 
 Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
 `rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
-`fixedObstacle` (`dp`). Pass `null` instead of the data to remove the tag.
+`fixedObstacle` (`dp`), plus `ramp` (`angle`, 0–90 degrees; see jumps below). Pass `null` instead of the data to remove the tag.
 Mark a pothole or anything else that can't be lifted with `immovable: true`.
 
 A pedestrian standing in or beside an `obstacle` Region can pick it up from the
@@ -339,8 +344,11 @@ Scenes without surface Regions keep the surface the GM sets by hand. A tagged
 Region that cannot be read is named in the move result and ignored. Other
 terrain still needs adjudication.
 
-When a vehicle reaches a ramp's edge, the GM enters the ramp angle on the
-vehicle sheet and selects **Record jump takeoff**. The sheet then shows the
+When a vehicle reaches a ramp's edge, the GM selects **Record jump takeoff**
+on the vehicle sheet. With the angle left blank, the takeoff uses the `ramp`
+Region under the counter's centre and names it in the result. An entered angle
+is used as given. With no ramp Region there, or ramps of different angles, the
+GM enters the angle. Driving over a ramp Region has no other effect. The sheet then shows the
 flight. Until the landing, the vehicle moves only straight, at most the jump
 distance, and cannot change speed or jump again. Its weapon fire takes −2.
 Once the full distance has been moved, the GM picks the landing slope and

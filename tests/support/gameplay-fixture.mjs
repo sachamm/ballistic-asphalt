@@ -6,6 +6,8 @@ export const gm={id:"gm",isGM:true};export const owner={id:"owner",isGM:false};e
 // Collects the executing client's GM notices (reasons kept out of public reports) until the next reset.
 export const gmNotices=()=>{const list=[];ui.notifications.warn=text=>list.push(text);return list;};
 export class ForcedReplacement {constructor(value){this.value=value;}}
+// Foundry's operator that removes a key in an update.
+export class ForcedDeletion {}
 export function mergeValue(current,value){
   if(value instanceof ForcedReplacement)return structuredClone(value.value);
   if(value&&typeof value==="object"&&!Array.isArray(value)){
@@ -16,7 +18,7 @@ export function mergeValue(current,value){
   return structuredClone(value);
 }
 export function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
-export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);target[key]=mergeValue(target[key],value);}
+export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);if(value instanceof ForcedDeletion){delete target[key];return;}target[key]=mergeValue(target[key],value);}
 export class Collection extends Array {
   get contents(){return [...this];} get size(){return this.length;} get(id){return this.find(item=>item.id===id);}
 }
@@ -58,8 +60,7 @@ export class Document {
   // Foundry's batch: every embedded change is checked before any applies.
   async update(update){const items=(update.items??[]).map(({_id,...change})=>{const item=this.items.get(_id);if(!item)throw new Error(`No item ${_id}`);return [item,change];});for(const [path,value]of Object.entries(update))if(path!=='items')mergePath(this,path,value);for(const [item,change] of items)for(const [path,value]of Object.entries(change))mergePath(item,path,value);return this;}
   toObject(){return {_id:this.id,name:this.name,type:this.type,system:structuredClone(this.system),flags:structuredClone(this.flags??{})};}
-  // keepId keeps a supplied _id, and an id already in use is refused, as Foundry does.
-  async createEmbeddedDocuments(type,items,options={}){for(const data of items){if(options.keepId&&data._id&&this.items.get(data._id))throw new Error(`An item with id ${data._id} already exists.`);const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
+  async createEmbeddedDocuments(type,items,options={}){for(const data of items){const item=new Document(data.type,data.name,{mount:"front",location:"equipment",...data.system});if(options.keepId&&data._id)item.id=data._id;item.flags=structuredClone(data.flags??{});item.uuid=`${this.uuid}.Item.${item.id}`;documents.set(item.uuid,item);this.items.push(item);}return this.items;}
   async updateEmbeddedDocuments(type,updates){for(const update of updates)await this.items.get(update._id).update(Object.fromEntries(Object.entries(update).filter(([key])=>key!=="_id")));}
   async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
   async getTokenDocument(data={}){const actor=this;return {toObject:()=>({...structuredClone(data),actorId:actor.id,fixtureActor:actor})};}
@@ -132,7 +133,7 @@ let hitIds=0;
 export function resetGameplay(){
   documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
-  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
+  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else if(key==="phaseDebris")phaseDebris=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
   globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
@@ -142,7 +143,7 @@ export function resetGameplay(){
     if(type==="Token"){for(const id of ids){const found=scene.tokens.find(token=>token.id===id);if(found){documents.delete(found.uuid);scene.tokens.splice(scene.tokens.indexOf(found),1);}}return;}
     for(let i=scene.drawings.length-1;i>=0;i--)if(ids.includes(scene.drawings[i].id))scene.drawings.splice(i,1);
   };
-  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
+  globalThis.canvas={ready:true,scene:null};globalThis.CONFIG={queries:{},Token:{movement:{actions:{walk:{teleport:false,measure:true,walls:"move",deriveTerrainDifficulty:null,getCostFunction:()=>cost=>cost}}}},Canvas:{polygonBackends:{sight:{testCollision:()=>false}}}};
   lookupHooks.clear();
   // A test can run one async step before a document is next looked up (beforeLookup).
   globalThis.fromUuid=async uuid=>{const hook=lookupHooks.get(uuid);if(hook){lookupHooks.delete(uuid);await hook();}return documents.get(uuid);};
