@@ -2749,8 +2749,9 @@ in `tests/salvage-install-difficulty.test.mjs`. Still refused:
 - Integral roll frames, which cannot be retrofitted.
 - Decoy ram faces and bumper spikes, whose price follows the body and has no
   campaign quote yet (their installation would be Easy).
-- Sidecar armor and power plant replacement purchases, which are separate
-  open work.
+- Power plant replacement purchases: Classic gives the price (p. 49), the
+  retrofit charge (p. 52) and the Hard job (p. 41), but not whether a newly
+  bought plant comes charged, so they await that decision.
 
 Campaign GM purchases of
 component presets now share the weapon purchase path. They debit service funds,
@@ -2788,7 +2789,27 @@ the original profile in one update; a cancelled or rejected save charges
 nothing. Installation reads the stock and the vehicle again after its roll and
 saves the result in one update; a cancelled save changes nothing and the paid
 armor stays in stock. Armor keeps no saved roll, so a retry rolls again.
-Sidecar armor and power plant replacement purchases are not wired yet.
+Power plant replacement purchases are not wired yet (see "Still refused" above).
+
+Issue #23 paid sidecar armor (Classic 2014 p. 52 for the sidecar frames'
+per-point armor cost and weight, armor in all six locations and one material
+per sidecar that may differ from the cycle's; p. 49 for the material and metal
+multipliers; p. 41 for the Medium armor job and three points per roll; p. 52
+for the ten-percent retrofit charge). The GM buys sidecar armor through the
+same paid-armor purchase, choosing the sidecar instead of the body. A point
+costs and weighs the frame's armor rate times the sidecar's material factors
+(metal 2.5 and 5); plastic additions must match the sidecar's armor material.
+The vehicle records the sidecar's original armor at first build, or, on a
+vehicle built before this or a sidecar first fitted later, the sidecar armor
+installed when the record is first needed (labeled `legacy-current`), as the
+body's armor record does. Points refilling a vacant original sidecar facing pay
+no retrofit charge; a sidecar of another frame than the recorded one is not
+the original, so all its points pay it. Stock entries for the sidecar carry its
+frame; stock that no longer matches the vehicle's sidecar blocks armor
+purchases and installation until resolved, like body stock. Sidecar armor is
+bought and installed only while the sidecar is attached (an application
+choice: a detached sidecar is no longer part of the vehicle). Tests are in
+`tests/sidecar-armor-purchases.test.mjs`.
 
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
