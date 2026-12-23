@@ -286,6 +286,8 @@ Sacha's decision of 2026-12-23).
   commands are not bound to a scene or to the GM's view, an unnamed counter is
   chosen among all the actor's counters, and phase processing and obstacle
   handling use the primary GM's viewed scene.
+  An encounter started while the GM views no scene (its participants are then
+  every vehicle) records none either and behaves the same way.
 
 ## Queued hit progress
 
