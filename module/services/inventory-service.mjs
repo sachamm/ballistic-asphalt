@@ -53,7 +53,6 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(operation==="installPart") {
     if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
     ({stock}=selectEntry(actor.system.service?.salvaged??[],selector));
-    if(stock.outgoing!==undefined)throw new Error("This part is being transferred to another vehicle; transfer it again to finish, or the GM resolves it.");
     if(stock.installation!==undefined&&!stepRecord(stock.installation))throw reconcile(`This part's saved installation is unreadable; nothing was applied. ${RECONCILE_INSTALL}`);
     step=stock.installation??null;
     validateRulesContext(stock.system.rules);
@@ -197,10 +196,7 @@ const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(val
 // entry as its provenance (installedFrom). Link members start empty.
 function installationData(stock,token,entryId) {
   const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.installation;
-  // An entry that arrived by transfer passes its transfer token to the item, the transfer's evidence of consumption.
-  const transferIn=typeof data.transferIn==="string"?data.transferIn:null;delete data.transferIn;
-  const {transferIn:_,...own}=data.flags?.[ID]??{};
-  data._id=token;data.flags={...data.flags,[ID]:{...own,installedFrom:entryId,...(transferIn?{transferIn}:{})}};
+  data._id=token;data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:entryId}};
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
@@ -287,14 +283,8 @@ function keyEntries(entries,actor) {
 // Whether an item was installed from this parts inventory entry (the mark installPart gives it).
 const installedFrom=(actor,inventoryId)=>actor.items.some(item=>item.flags?.[ID]?.installedFrom===inventoryId);
 
-// A transfer is a resumable saga keyed by a transfer token, and no step destroys the only copy of the part:
-// (a) the source entry is marked outgoing with the token, the destination and a full copy of the part (read back);
-// (b) the destination, read live after (a), takes the part with the token as its transferIn marker, with its ids
-//     recomputed against what it holds now (read back whole);
-// (c) the source entry is removed by its token, with a transfer log entry holding the part (read back whole).
-// Transferring the same entry again resumes from the step its saved state shows; a destination already holding the
-// token skips (b). Anything else stops for the GM, with the full copy still on one vehicle.
-const RECONCILE_TRANSFER="The GM checks both vehicles' parts inventories and service logs; the full part is on the source (marked outgoing) or on the destination (marked with this transfer).";
+// A transfer writes the source, then the destination read live after it, each read back whole. The source's log
+// entry holds the moved part. Making a transfer resumable without ever losing the only copy is follow-up work.
 export async function transferInventory(actor,payload,user) {
   const destination=await fromUuid(payload.destinationUuid);
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
@@ -302,58 +292,25 @@ export async function transferInventory(actor,payload,user) {
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
   // Selected as installation selects it, after every entry here stored without an id got a lasting one (read back).
   const selector=await keyLegacyEntries(actor,payload.target.slice(6));
-  const {stock:entry}=selectEntry(actor.system.service?.salvaged??[],selector),entryId=entry.inventoryId;
+  const entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),{stock:entry}=selectEntry(entries,selector);
   validateRulesContext(entry.system.rules);
+  // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
+  if(entry.txId!=null&&actor.system.service?.ledger?.[entry.txId]?.delta!==-entry.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
+  // An entry already installed here (installedFrom), or with an installation saved, can't move on to be installed again.
+  if(entry.installation!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
+  if(installedFrom(actor,entry.inventoryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
+  const [part]=entries.splice(entryIndex(entries,entry.inventoryId),1);delete part.txId;part.originActorUuid??=actor.uuid;
   const reason=result=>result.failure?` (${result.failure.message})`:"";
-  let outgoing=entry.outgoing;
-  if(outgoing!==undefined) {
-    if(!outgoing||typeof outgoing.token!=="string"||!outgoing.part||typeof outgoing.part!=="object")throw reconcile(`This part's saved transfer is unreadable; nothing was moved. ${RECONCILE_TRANSFER}`);
-    if(outgoing.destinationUuid!==destination.uuid)throw new Error("This part is being transferred to another vehicle; transfer it there to finish, or the GM resolves it.");
-  } else {
-    // A purchased part's payment is checked here, in the paying vehicle's ledger; the moved part carries no receipt.
-    if(entry.txId!=null&&actor.system.service?.ledger?.[entry.txId]?.delta!==-entry.purchaseCost)throw new Error("This purchased part has no matching payment in the funds ledger; resolve it before transferring it.");
-    // An entry already installed here (installedFrom), or with an installation saved, can't move on to be installed again.
-    if(entry.installation!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
-    if(installedFrom(actor,entryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
-    // (a) Mark the entry outgoing with a full copy of the part as it will arrive. Nothing is removed yet.
-    const part=foundry.utils.deepClone(entry);delete part.txId;part.originActorUuid??=actor.uuid;
-    outgoing={token:foundry.utils.randomID(16),destinationUuid:destination.uuid,part};
-    const entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),at=entryIndex(entries,entryId);
-    entries[at]={...entries[at],outgoing};
-    const marked=await confirmedPaths(actor,{"system.service.salvaged":entries});
-    if(marked.outcome==="unchanged")throw new Error(`${entry.name}: the transfer was not saved${reason(marked)}; nothing was moved.`);
-    if(marked.outcome==="partial")throw new Error(`${entry.name}: the transfer could not begin cleanly (${actor.name}'s parts inventory was saved otherwise than written); nothing was moved. The GM checks ${actor.name}'s parts inventory.`);
-    outgoing=plainCopy(outgoing);
-  }
-  const {token}=outgoing;
-  // (b) Delivery is proven only by a destination entry carrying the token that matches the outgoing copy, or by an
-  // item installed there from it (its transferIn flag): consumption, so nothing is delivered twice. A log entry alone
-  // proves nothing, and (b) is done again from the outgoing copy. Anything else stops for the GM.
-  const bare=part=>{const {inventoryId:_,transferIn:__,installation:___,...rest}=part;return plainCopy(rest);};
-  const held=(destination.system.service?.salvaged??[]).filter(item=>item?.transferIn===token),consumed=destination.items.some(item=>item.flags?.[ID]?.transferIn===token);
-  if(held.length>1||held.length&&consumed)throw reconcile(`${entry.name}: ${destination.name} holds this transfer more than once; nothing more was applied. ${RECONCILE_TRANSFER}`);
-  if(held.length&&!sameFacts(bare(held[0]),bare(outgoing.part)))throw reconcile(`${entry.name}: the part on ${destination.name} differs from the copy sent; nothing more was applied. ${RECONCILE_TRANSFER}`);
-  if(!held.length&&!consumed) {
-    const salvaged=keyEntries(foundry.utils.deepClone(destination.system.service?.salvaged??[]),destination),log=foundry.utils.deepClone(destination.system.service?.log??[]);
-    const part={...foundry.utils.deepClone(outgoing.part),transferIn:token};
-    // An id already used on the destination, by an entry there or by an item installed there from one, is replaced.
-    if(missingId(part.inventoryId)||takenId(part.inventoryId,salvaged,destination))part.inventoryId=lastingId(salvaged,destination);
-    salvaged.push(part);
-    // The arrival is logged once per token, also when (b) is done again after only its log was saved.
-    if(!log.some(item=>item?.operation==="transferIn"&&item.transfer===token))log.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid,transfer:token});
-    const added=await confirmedPaths(destination,{"system.service.salvaged":salvaged,"system.service.log":log});
-    if(added.outcome==="unchanged")throw new Error(`${entry.name}: ${destination.name}'s parts inventory was not saved${reason(added)}; the part stays on ${actor.name}, marked outgoing. Transfer it again to finish.`);
-    if(added.outcome==="partial")throw reconcile(`${entry.name}: ${destination.name}'s parts inventory and log were saved only in part${reason(added)}. ${RECONCILE_TRANSFER}`);
-  }
-  // (c) The source entry, found again by its token, is removed with a transfer log entry holding the part.
-  const entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),at=entryIndex(entries,entryId);
-  if(entries[at]?.outgoing?.token!==token)throw reconcile(`${entry.name}: the source entry no longer holds this transfer; nothing more was applied. ${RECONCILE_TRANSFER}`);
-  entries.splice(at,1);
-  // The completion is logged once per token, also when only an earlier completion's log was saved.
-  const log=foundry.utils.deepClone(actor.system.service?.log??[]);
-  if(!log.some(item=>item?.operation==="transferOut"&&item.transfer===token))log.push({operation:"transferOut",target:entry.name,destinationUuid:destination.uuid,transfer:token,part:foundry.utils.deepClone(outgoing.part)});
-  const removed=await confirmedPaths(actor,{"system.service.salvaged":entries,"system.service.log":log});
-  if(removed.outcome==="unchanged")throw new Error(`${entry.name}: added to ${destination.name}, but ${actor.name}'s parts inventory was not saved${reason(removed)}; the part is still listed there, marked outgoing. Transfer it again to finish.`);
-  if(removed.outcome==="partial")throw reconcile(`${entry.name}: added to ${destination.name}, but ${actor.name}'s parts inventory and log were saved only in part${reason(removed)}. ${RECONCILE_TRANSFER}`);
-  return `${entry.name}: transferred from ${actor.name} to ${destination.name}.`;
+  const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"transferOut",target:part.name,destinationUuid:destination.uuid,part:foundry.utils.deepClone(part)}];
+  const moved=await confirmedPaths(actor,{"system.service.salvaged":entries,"system.service.log":log});
+  if(moved.outcome==="unchanged")throw new Error(`${part.name}: the transfer was not saved${reason(moved)}; nothing was moved.`);
+  if(moved.outcome==="partial")throw reconcile(`${part.name}: ${actor.name}'s parts inventory and log were saved only in part, and nothing was added to ${destination.name}. The GM checks ${actor.name}'s parts inventory and service log and restores the part or finishes the transfer by hand.`);
+  // The destination as it is now: entries and log written there meanwhile are kept, and ids are checked against them.
+  const salvaged=keyEntries(foundry.utils.deepClone(destination.system.service?.salvaged??[]),destination),arrivals=foundry.utils.deepClone(destination.system.service?.log??[]);
+  // An id already used on the destination, by an entry there or by an item installed there from one, is replaced.
+  if(missingId(part.inventoryId)||takenId(part.inventoryId,salvaged,destination))part.inventoryId=lastingId(salvaged,destination);
+  salvaged.push(part);arrivals.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid});
+  const added=await confirmedPaths(destination,{"system.service.salvaged":salvaged,"system.service.log":arrivals});
+  if(added.outcome!=="saved")throw reconcile(`${part.name}: removed from ${actor.name}, but ${destination.name}'s parts inventory and log were ${added.outcome==="unchanged"?"not saved":"saved only in part"}${reason(added)}. The GM adds the part to ${destination.name} by hand from the transfer entry in ${actor.name}'s service log, which holds it, after checking ${destination.name}'s parts inventory.`);
+  return `${part.name}: transferred from ${actor.name} to ${destination.name}.`;
 }
