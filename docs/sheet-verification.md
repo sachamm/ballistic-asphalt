@@ -1003,6 +1003,60 @@ remedy text, the seat lookups, stable unique description ids, no record
 mutation and the template wiring. No live Foundry render, screen-reader
 announcement or human/AT check was done.
 
+## Grenade command explanations
+
+A #36 slice explains why a character's grenade controls would be refused
+during an encounter: **Set grenade timer** and **Throw / place grenade** on
+each grenade, and **Fire grenade launcher** on a hand-held launcher. A
+sentence in the item's row gives the service's own refusal, and the
+control's `aria-describedby` points at it. Ready controls get no text. Only
+controls the row shows are explained: a grenade's when it is ready (retrieved,
+undamaged and unspent), the launcher's Fire when it is usable and loaded. An
+expended, stored, destroyed or (for a launcher) stacked item hides its controls and the row already
+says Unavailable.
+
+- Every grenade control: the shared weapon-use refusal (carrying an
+  obstacle) the dispatcher raises first.
+- On foot, the personal-equipment encounter checks the services share
+  (pending action, sprinting, crawling, standing up or resting, the turn's
+  firing action spent, not in the encounter), weapon controls unavailable
+  (for example, stunned), and a grenade that is stacked or of an unsupported
+  payload.
+- Seated, throwing: weapon controls unavailable, a pending action, the
+  firing action spent, no single recorded occupied vehicle or a destroyed
+  one, and a maneuver or crash that stops aimed fire. Setting a timer: the
+  same checks with resting, and a driver's refusal (set it between
+  encounters).
+- Launcher: a seated character, the encounter checks, an overloaded
+  carried load, and a launcher already fired this turn. A stacked launcher
+  shows no Fire button, so it is not explained.
+  A launcher record or carried load that can't be read is left to the
+  service, which reports it when the command is sent.
+
+`module/rules/grenade-readiness.mjs` holds these checks in the services'
+order. The throw, timer and launcher services and `personalEquipmentContext`
+now raise their refusals through it, with unchanged wording, so the
+explanations can't drift. A carrier's crash and maneuver limits are read
+from its saved turn state, which the service's per-phase copy carries
+unchanged. Not explained: the phase key, unfinished movement,
+the token and its scene, the target square, range, arc and placement, and the
+chosen delay. The services stay authoritative.
+
+Collision tools already explain refusals in advance:
+- **Resolve collision with target** has a live plan-or-refusal preview from
+  the command's own planner, described by `aria-describedby`.
+- **Fixed obstacle collision** and **Ditch fall** disable their buttons with
+  a status sentence when there is nothing to choose. Once one is chosen, a
+  live preview gives the command's refusal for that choice (see
+  [Fixed-obstacle and ditch previews](#fixed-obstacle-and-ditch-previews)).
+
+`tests/grenade-readiness.test.mjs` sends the real grenade commands through the
+gameplay fixture for each explained state and asserts that the refusal equals
+the explanation. It also builds the sheet's own equipment rows to check that hidden controls
+get no text, and covers a crash saved in an earlier phase, the ready states, silence outside an
+encounter and on other items, and the template wiring and escaping. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
 ## Melee and first-aid command explanations
 
 A #36 slice covers the character sheet's Adjacent melee and first-aid
@@ -1247,6 +1301,122 @@ and preset matching, its explained admission and ownership refusals, its
 silence on unsupported records, and the template and `aria-describedby`
 wiring. No live Foundry render, screen-reader announcement or human/AT check
 was done.
+
+## On-foot pedestrian command explanations
+
+A #36 slice explains why a character's on-foot controls would be refused
+during an encounter: **Set pace**, the eight **Step** buttons, **Finish
+movement here**, **Drop prone** and **Stand up**. A sentence beside the
+controls gives the pedestrian service's own refusal, and each control's
+`aria-describedby` points at it. Ready controls get no extra text. A standing
+character's Stand up is explained as already standing.
+
+- Every control: not in the running encounter, unable to act, a pending door
+  or boarding action, and a pending personal equipment action.
+- Drop prone: resting.
+- Stand up: irritant exposure, already standing, resting, and already getting
+  up.
+- Set pace: explained only when every pace the sheet offers would be refused,
+  from `choosePace` with the saved running speed (for example, after moving
+  this phase, or while getting up). One shared refusal is given as it is.
+  Different ones are listed by pace. Nothing is said while any offered pace
+  would be accepted.
+- Steps: no quarter-inch step left this phase. This is not explained on a
+  scene with a rubble Region, one whose Regions can't be read, or when the
+  character has no counter on a scene, because a
+  rubble step follows its own limit (Classic p. 37) and depends on the square
+  entered.
+
+`pedestrianActionRefusal` and `stepExhausted` in `module/rules/pedestrians.mjs`
+are the checks the service makes from the character and encounter alone, in
+its order. The service now raises its refusals through them, with unchanged
+wording, so the explanations cannot drift. Not explained: the phase-key check,
+a phase end in progress or a pedestrian already moved on to the next phase
+(dispatcher state), the chosen pace and running speed beyond the offered set,
+the step's target square (scene edge, another counter, rubble), and other
+participants' faster movement. The services stay authoritative.
+
+`tests/pedestrian-readiness.test.mjs` sends the real pedestrian commands
+through the gameplay fixture for each explained state and asserts that the
+refusal equals the explanation. It covers the ready state, the listed pace
+refusals, the rubble exception and the sheet's rubble lookup, silence outside an encounter or when seated,
+and the template wiring and escaping. No live Foundry render, screen-reader
+announcement or human/AT check was done.
+
+## Gear position command explanations
+
+A #36 slice explains why a character's gear-position controls would be
+refused during an encounter: **Wear vest** and **Carry vest by hand**, **Wear
+backpack**, **Lay backpack down** and **Carry backpack by hand**, **Wear face
+equipment** and **Remove face equipment**, and **Move equipment**. A sentence
+in the equipment row gives the service's own refusal, and each control's
+`aria-describedby` points at it. Controls with the same refusal share one
+sentence ("Wear vest and Carry vest by hand unavailable now: …"). Ready
+controls get no extra text, and nothing is explained between encounters.
+
+- Every control: the encounter checks of `personalEquipmentContext`. These are
+  a pending action, sprint, crawl, standing up or rest; a firing action
+  already used (not for vest-only storage moves); a character neither on foot
+  nor seated where the control allows it; and not being a participant.
+- Vest and face equipment, seated: no single recorded, undestroyed encounter
+  vehicle.
+- Vest: an unavailable vest, an armored vest over heavy or impact armor, the
+  position it already has, a second worn vest and the carried load.
+- Backpack: an unavailable backpack, the position it already has, a second
+  worn backpack and the carried load. For a laid-down backpack, only the
+  checks before reaching it are explained, because reaching it depends on
+  where the counter stands.
+- Face equipment: an unavailable item, overlapping worn masks or goggles, and
+  the position it already has.
+- Move equipment: explained only when every offered destination would be
+  refused, including the item's current position. One shared refusal is given
+  as it is; different ones are listed by destination. A move into or out of a
+  backpack is never predicted refused past the encounter checks.
+
+`module/rules/gear-readiness.mjs` holds the checks the services make from
+the character, its items, the encounter and the recorded seats alone, in
+their order. `personal-storage.mjs` and `personal-vision.mjs` now raise their
+refusals through it, with unchanged wording, so the explanations cannot
+drift. Not explained: ownership, the phase key and other dispatcher state,
+unfinished movement, the counter, reaching a laid-down backpack, and
+malformed records. The services stay authoritative.
+
+`tests/gear-readiness.test.mjs` sends the real vest, backpack, storage and
+face-equipment commands through the gameplay fixture for each explained state
+and asserts that the refusal equals the explanation. It covers the ready
+state, the setup silence, the laid-down backpack boundary, the per-destination
+Move equipment listing, seated characters, and the template wiring. No live
+Foundry render, screen-reader announcement or human/AT check was done.
+
+## Fixed-obstacle and ditch previews
+
+A #36 slice previews the GM's **Resolve collision with fixed obstacle** and
+**Resolve a fall into the ditch** controls once a Region is chosen. A
+paragraph below each status (`aria-live="polite"`) gives either the planned
+collision, with its facing, speed and impact dice formula, or the command's
+own refusal for the chosen selection. Each button's `aria-describedby` now
+names the status, the preview and the notes. Nothing is previewed until a
+Region is chosen: the status already says what to choose. The preview follows
+the Region, type, facing and obstacle DM choices, the source counter and the
+scene's token and Region hooks, without a full render.
+
+`fixedObstaclePreview` in `module/services/gameplay.mjs` runs
+`planFixedObstacleCollision`, the planning the command itself now uses,
+before any dice: the tagged Region, the chosen Region, actual contact,
+continued or interrupted earlier contact, the contact capacity, the ditch
+speed and width (Classic p. 24), the type, facing and DM selection, and the
+ramplate at the contact face. It then computes the initial collision only for
+its dice formula. Nothing is rolled or written. The command repeats every check,
+and the dispatcher's own checks (GM only, phase key, a phase end in progress)
+are not previewed.
+
+`tests/obstacle-preview.test.mjs` sends the real `obstacleCollision` and
+`ditchFall` commands through the gameplay fixture for each previewed refusal
+and asserts that the refusal equals the preview and that the refused command
+wrote nothing. It also covers the ready previews (with no dice rolled), the
+missing or foreign counter, the sheet's preview refresh and shared selection,
+and the template wiring. No live Foundry render, screen-reader announcement
+or human/AT check was done.
 
 ## Remaining acceptance boundaries
 

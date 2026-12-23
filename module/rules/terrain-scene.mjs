@@ -17,6 +17,8 @@ export function terrainRegionData(raw) {
     if(raw.hasRamp!==undefined&&typeof raw.hasRamp!=="boolean")throw new RangeError("Ditch ramp must be true or false.");
     return {kind,widthFeet:positive(raw.widthFeet,"Ditch width (feet)"),hasRamp:raw.hasRamp===true};
   }
+  // A GM-placed ramp marker (Classic pp. 15-16 launch from a ramp's incline).
+  if(kind==="ramp")return {kind,angle:finite(raw.angle,"Ramp angle (degrees)",{min:0,max:90})};
   if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
   if(kind==="obstacle") {
@@ -38,6 +40,16 @@ export function surfaceAtPoint(regions,point) {
   const matches=regions.filter(region=>SURFACE_KINDS.includes(region.kind)&&pointInPolygon(point,region.points));
   const kinds=[...new Set(matches.map(region=>region.kind))];
   return {surface:kinds.length===1?kinds[0]:null,conflict:kinds.length>1,regions:matches.map(({id,name,kind})=>({id,name,kind}))};
+}
+
+// Ramp markers are passive: movement over them has no terrain effect. The
+// takeoff reads the ramp under the counter's centre, as surfaces are read.
+// Ramps of different angles there are a conflict, left to the GM.
+export function rampAtPoint(regions,point) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const matches=regions.filter(region=>region.kind==="ramp"&&pointInPolygon(point,region.points));
+  const angles=[...new Set(matches.map(region=>region.angle))];
+  return {angle:angles.length===1?angles[0]:null,conflict:angles.length>1,regions:matches.map(({id,name,angle})=>({id,name,angle}))};
 }
 
 // Water Regions (Classic p. 24) that a counter overlaps at any of `poses`, by

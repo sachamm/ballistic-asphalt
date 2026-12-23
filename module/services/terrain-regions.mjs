@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
@@ -33,6 +33,12 @@ export function terrainRegionSources(scene,token) {
     if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
     return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain}];
   });
+}
+
+// The ramp marker under a counter's centre, on its level and elevation.
+export function rampUnder(token,{tokenPose}) {
+  const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);
+  return rampAtPoint(regions,shape.pose);
 }
 
 function noteText(step) {
@@ -289,11 +295,38 @@ export const terrainTagRecord=region=>{const source=region.toObject(true);return
 // to word its own recovery). Refusals throw the same texts the form shows.
 // `operation` is passed to the Region update, so a caller can recognise its
 // own write in the updateRegion hook (removal then uses a ForcedDeletion
-// update rather than unsetFlag, which takes no options).
-export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null}={}) {
+// update rather than unsetFlag, which takes no options). `also` adds other
+// changes to the same update (a grenade blast records its id there, so a
+// phase-end retry never applies it twice); removal then also uses an update.
+//
+// Every terrain write this system makes (the form, collisions, grenade blasts)
+// waits its turn in one queue on this client, and its check, write and
+// read-back run with no other of these writes in between. A write decided
+// against an older view than the queue left fails as TERRAIN_CHANGED rather
+// than overwriting it. A revision (`data` a function) is instead decided
+// inside the queue: it receives the terrain flag and Region as they now stand
+// and returns the tag to write (null removes it; undefined writes nothing), so
+// a blast queued behind a GM edit damages the edited obstacle. Only the
+// shapes are then held to the snapshot. `also` may likewise be a function of
+// the Region. Edits made outside these services (another GM's raw Region
+// edit) are not queued; Foundry has no conditional update (issue #197).
+let terrainQueue=null;
+export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null,also=null}={}) {
   if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);
   if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   const before=snapshot??terrainTagRecord(region);
+  terrainQueue??=new foundry.utils.Semaphore(1);
+  return terrainQueue.add(()=>writeTerrainRegion(region,data,{before,confirm,operation,also}));
+}
+async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
+  if(typeof data==="function") {
+    if(canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);
+    const current=region.toObject(true).flags?.[ID]?.terrain??null;
+    data=data(current===null?null:structuredClone(current),region);
+    if(data===undefined)return null;
+    before=terrainTagRecord(region);
+  }
+  if(typeof also==="function")also=also(region);
   let terrain=null;
   if(data!==null) {
     const admission=terrainTagAdmission(region.toObject(true),data);
@@ -304,8 +337,9 @@ export async function configureTerrainRegion(region,data,user=game.user,{snapsho
   if(terrainTagRecord(region)!==before)throw new Error(TERRAIN_CHANGED);
   // Replace the whole flag: a merging update would keep another kind's values.
   const path=`flags.${ID}.terrain`;
-  const result=terrain!==null?await region.update({[path]:new foundry.data.operators.ForcedReplacement(terrain)},...(operation?[operation]:[]))
-    :operation?await region.update({[path]:new foundry.data.operators.ForcedDeletion()},operation):await region.unsetFlag(ID,"terrain");
+  const extra=also??{},options=operation?[operation]:[];
+  const result=terrain!==null?await region.update({[path]:new foundry.data.operators.ForcedReplacement(terrain),...extra},...options)
+    :operation||also?await region.update({[path]:new foundry.data.operators.ForcedDeletion(),...extra},...options):await region.unsetFlag(ID,"terrain");
   // The flag is confirmed against the Region as saved: a shape changed during
   // the write is a conflict, even if the flag itself saved.
   if(confirm&&canonical(region.toObject(true).shapes??null)!==canonical(JSON.parse(before).shapes))throw new Error(TERRAIN_CHANGED);

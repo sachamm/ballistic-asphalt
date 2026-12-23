@@ -100,3 +100,27 @@ export function pedestrianStep({x,y},dx,dy) {
 export function pedestrianSize(gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});return {width:3.75/gridDistance,height:3.75/gridDistance};
 }
+
+// The refusals the pedestrian service raises from the character and the
+// encounter alone, in its order: the shared checks for every on-foot action
+// except GM cover, then dropProne's and standUp's own. Null when none applies.
+// `participant` says the character is in the running encounter. The service
+// and the sheet's explanations both use it, so their wording is the same.
+export function pedestrianActionRefusal(system,action,state,{participant}) {
+  if(!state?.active||!participant||system.onFoot===false)return "Start an encounter including this pedestrian first.";
+  if(!conscious(system))return "This character cannot act.";
+  if(system.boarding?.encounter)return "Finish the pending door or boarding action first.";
+  if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
+  const data=system.pedestrian??{};
+  if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
+  if(action==="standUp") {
+    if(personalImpairment(system).crawlOnly)return "Irritant exposure permits only crawling or remaining prone.";
+    if(!data.prone)return "This character is already standing.";
+    if(resting(data))return "Finish resting before standing up.";
+    if(data.standingUntil)return "This character is already standing up.";
+  }
+  return null;
+}
+// A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.
+export const NO_STEP_LEFT="No quarter-inch step remains this phase.";
+export const stepExhausted=(system,state)=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state)+1e-8;

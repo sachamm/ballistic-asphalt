@@ -6,6 +6,8 @@ export const gm={id:"gm",isGM:true};export const owner={id:"owner",isGM:false};e
 // Collects the executing client's GM notices (reasons kept out of public reports) until the next reset.
 export const gmNotices=()=>{const list=[];ui.notifications.warn=text=>list.push(text);return list;};
 export class ForcedReplacement {constructor(value){this.value=value;}}
+// Foundry's operator that removes a key in an update.
+export class ForcedDeletion {}
 export function mergeValue(current,value){
   if(value instanceof ForcedReplacement)return structuredClone(value.value);
   if(value&&typeof value==="object"&&!Array.isArray(value)){
@@ -16,7 +18,7 @@ export function mergeValue(current,value){
   return structuredClone(value);
 }
 export function setPath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};target[keys.at(-1)]=structuredClone(value);}
-export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);target[key]=mergeValue(target[key],value);}
+export function mergePath(object,path,value){const keys=path.split(".");let target=object;for(const key of keys.slice(0,-1))target=target[key]??={};const key=keys.at(-1);if(value instanceof ForcedDeletion){delete target[key];return;}target[key]=mergeValue(target[key],value);}
 export class Collection extends Array {
   get contents(){return [...this];} get size(){return this.length;} get(id){return this.find(item=>item.id===id);}
 }
@@ -131,7 +133,7 @@ let hitIds=0;
 export function resetGameplay(){
   documents.clear();sequence=0;carried={};phaseDebris={};saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[]};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
-  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
+  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):saved,set:async(scope,key,value)=>{if(key==="carriedObstacles")carried=structuredClone(value);else if(key==="phaseDebris")phaseDebris=structuredClone(value);else saved=structuredClone(value);},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
   globalThis.JournalEntry={create:async data=>{const entry=new JournalDocument(data);game.journal.push(entry);return entry;}};
   scene={id:"scene",grid:{size:100,distance:15},tokens:new Collection(),drawings:new Collection(),regions:new Collection(),levels:new Map([["defaultLevel0000",{}]]),testUserPermission:(user,level)=>Boolean(user)&&level==="LIMITED"};
