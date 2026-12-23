@@ -36,6 +36,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   assertUnlogged(actor.system.service?.log,payload.operation);
   // Step 0, before anything is read for the plan.
   const selector=payload.operation==="installPart"&&payload.target?.startsWith("stock:")?await keyLegacyEntries(actor,payload.target.slice(6)):null;
+  if(selector)await assertArrived(actor,selectEntry(actor.system.service?.salvaged??[],selector).stock);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   assertPortableShop(actor,payload.tools);
   const operation=payload.operation;
@@ -45,6 +46,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(operation==="installPart") {
     if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
     ({stock}=selectEntry(actor.system.service?.salvaged??[],selector));
+    if(stock.outgoing!==undefined)throw new Error("This part is being transferred to another vehicle; transfer it again to finish, or the GM resolves it.");
     if(stock.installation!==undefined&&!stepRecord(stock.installation))throw reconcile(`This part's saved installation is unreadable; nothing was applied. ${RECONCILE_INSTALL}`);
     step=stock.installation??null;
     validateRulesContext(stock.system.rules);
@@ -198,6 +200,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
 // entry as its provenance (installedFrom). Link members start empty.
 function installationData(stock,token,entryId) {
   const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.paidOn;delete data.installation;
+  for(const key of [...MARKER_KEYS,"outgoing"])delete data[key];
   data._id=token;data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:entryId}};
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
@@ -266,7 +269,8 @@ function stepRolls(saved,roll) {
 }
 
 // A new inventory id unused in these entries and by any item installed on this vehicle (installedFrom).
-const takenId=(id,entries,actor)=>entries.some(entry=>entry?.inventoryId===id)||installedFrom(actor,id);
+// A pending arrival reserves its planned id: no entry is given an id a transfer is still delivering under.
+const takenId=(id,entries,actor)=>entries.some(entry=>entry?.inventoryId===id)||installedFrom(actor,id)||(actor.system.service?.pendingArrivals??[]).some(record=>record?.inventoryId===id);
 function lastingId(entries,actor) {
   let id;do id=`${foundry.utils.randomID(16)}-part`;while(takenId(id,entries,actor));
   return id;
@@ -279,33 +283,169 @@ function keyEntries(entries,actor) {
 // Whether an item was installed from this parts inventory entry (the mark installPart gives it).
 const installedFrom=(actor,inventoryId)=>actor.items.some(item=>item.flags?.[ID]?.installedFrom===inventoryId);
 
-// A transfer writes the source, then the destination. Entries here stored without an id get lasting ids first
-// (read back). A part whose id the destination already uses (stock, or an installed item's provenance) is refused
-// rather than renamed, so a retry after a lost write never makes another copy. A resumable transfer is follow-up work.
+// A transfer is a resumable saga keyed by a transfer token, each write read back whole; no step destroys the only
+// copy of the part:
+// (a) the source entry is marked outgoing with the token, the destination, the id the part will have there (chosen
+//     against the destination as it is then) and a full copy of the part;
+// (a') the destination records a pending arrival (token, planned id, source) in its own field;
+// (b) the destination takes the part under that id, marked with the token and its source; (b') its arrival is logged;
+// (c') the source logs the completion with the part; (c) the source entry is removed by its token;
+// (d) the destination clears the part's marker and its pending arrival in one write. If that write is not saved the
+//     part is usable while its source can be found (it no longer holds the part outgoing); a partial save stops.
+// Transferring the same entry again resumes: delivery counts only as one destination entry under the planned id
+// carrying the token and matching the copy, and each log entry is written once per token. The copy is checked
+// against the live source entry before delivery and again, with the delivered part, before removal. A part with a
+// marker or a pending arrival is installed, fitted or moved on only once its source is found and no longer holds it
+// outgoing; a source that can't be found stops for the GM. Anything else stops for the GM, with the part on a vehicle.
+const RECONCILE_TRANSFER="The GM checks both vehicles' parts inventories and service logs; the full part is on the source (marked outgoing) or on the destination (marked with this transfer).";
+// The part as it is sent: the source entry without its transfer bookkeeping, with its origin and its receipt carried.
+const sentCopy=(actor,entry,destination)=>{const part=plainCopy(entry);delete part.outgoing;for(const key of MARKER_KEYS)delete part[key];part.originActorUuid??=actor.uuid;carryReceipt(part,actor,destination);return part;};
+const bare=part=>{const rest=plainCopy(part??{});for(const key of ["inventoryId",...MARKER_KEYS])delete rest[key];return rest;};
+const readableId=value=>typeof value==="string"&&/^[A-Za-z0-9]{1,32}$/.test(value);
+// The delivery marker on a part in transit: the token, its source, the id planned for it and a hash of the copy sent.
+// It is complete only with all four; any other combination is incomplete and stops for the GM wherever it is read.
+const MARKER_KEYS=["transferIn","transferFrom","transferId","transferCopy"];
+function deliveryMarker(entry) {
+  const present=MARKER_KEYS.filter(key=>entry?.[key]!==undefined);
+  if(!present.length)return null;
+  if(present.length!==MARKER_KEYS.length||MARKER_KEYS.some(key=>typeof entry[key]!=="string"||!entry[key])||entry.transferId!==entry.inventoryId)throw reconcile(`${entry?.name??"This part"}: its transfer marker is incomplete, so whether its transfer finished is unknown; nothing was applied. ${RECONCILE_TRANSFER}`);
+  return {token:entry.transferIn,from:entry.transferFrom};
+}
+const pendingArrivals=holder=>holder.system.service?.pendingArrivals??[];
+// Every transfer that claims this entry as its arrival: its marker, and any pending arrival under its id (kept apart
+// from the entry, so stripping the entry's marker doesn't make it usable).
+function arrivalClaims(holder,entry) {
+  const claims=[deliveryMarker(entry)].filter(Boolean);
+  for(const record of pendingArrivals(holder).filter(record=>record?.inventoryId===entry.inventoryId)) {
+    if(!readableId(record.token)||typeof record.sourceUuid!=="string"||!record.sourceUuid)throw reconcile(`${entry.name}: a pending arrival recorded for it is unreadable; nothing was applied. ${RECONCILE_TRANSFER}`);
+    claims.push({token:record.token,from:record.sourceUuid});
+  }
+  return claims;
+}
+// A part in transit is used (installed, fitted or moved on) only once each source claiming it is found and no longer
+// holds it outgoing, so a retry of that transfer never meets a part already consumed. A source that can't be found stops.
+async function assertArrived(holder,entry) {
+  for(const claim of arrivalClaims(holder,entry)) {
+    let source=null;try{source=await fromUuid(claim.from);}catch{}
+    if(source?.type!=="vehicle")throw reconcile(`${entry.name}: the vehicle it was transferred from can't be found, so whether its transfer finished is unknown; nothing was applied. ${RECONCILE_TRANSFER}`);
+    // Finished only on positive evidence: the source logged this transfer's completion, and holds no entry outgoing
+    // under its token or to this vehicle under this id (a token changed meanwhile releases nothing).
+    const completed=(source.system?.service?.log??[]).some(record=>record?.operation==="transferOut"&&record.transfer===claim.token);
+    const sending=(source.system?.service?.salvaged??[]).some(item=>item?.outgoing&&(item.outgoing.token===claim.token||item.outgoing.destinationUuid===holder.uuid&&item.outgoing.destinationId===entry.inventoryId));
+    if(!completed||sending)throw new Error(`This part's transfer from ${source.name} is not finished; transfer it again there before using the part here.`);
+  }
+}
 export async function transferInventory(actor,payload,user) {
   const destination=await fromUuid(payload.destinationUuid);
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
   assertSupportedRecord(actor);assertSupportedRecord(destination);
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
+  // Selected as installation selects it, after every entry here stored without an id got a lasting one (read back).
   const selector=await keyLegacyEntries(actor,payload.target.slice(6));
-  const source=withoutFunds(foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]}));
-  const index=source.salvaged.findIndex(part=>part?.inventoryId===selector);
-  if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
-  validateRulesContext(source.salvaged[index].system.rules);
-  // The guard: the part's own receipt, no saved or finished installation here, and an id the destination doesn't use.
-  const entry=source.salvaged[index];
-  assertPaid(actor,entry,"transferring");
-  if(entry.installation!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
-  if(installedFrom(actor,selector))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
-  const target=withoutFunds(foundry.utils.deepClone(destination.system.service??{minutes:0,log:[],salvaged:[]}));
-  keyEntries(target.salvaged,destination);
-  if(takenId(selector,target.salvaged,destination))throw new Error(`${entry.name}: ${destination.name} already uses this part's inventory id (in its parts inventory or on an installed item), so nothing was transferred. If an earlier transfer of it was interrupted, the GM checks both vehicles; otherwise the GM gives one of the entries another id.`);
-  const [part]=source.salvaged.splice(index,1);
-  part.originActorUuid??=actor.uuid;carryReceipt(part,actor,destination);
-  source.log.push({operation:"transferOut",target:part.name,destinationUuid:destination.uuid,part:foundry.utils.deepClone(part)});
-  target.log.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid});target.salvaged.push(part);
-  await actor.update({"system.service":source});await destination.update({"system.service":target});
-  return `${part.name}: transferred from ${actor.name} to ${destination.name}.`;
+  const {stock:entry}=selectEntry(actor.system.service?.salvaged??[],selector),entryId=entry.inventoryId;
+  validateRulesContext(entry.system.rules);
+  await assertArrived(actor,entry);
+  const reason=result=>result.failure?` (${result.failure.message})`:"";
+  // The source entry, once a transfer is under way: gone or repeated stops for the GM.
+  const live=()=>{const found=(actor.system.service?.salvaged??[]).filter(item=>item?.inventoryId===entryId);if(found.length!==1)throw reconcile(`${entry.name}: its entry on ${actor.name} is gone or repeated; nothing more was applied. ${RECONCILE_TRANSFER}`);return found[0];};
+  let outgoing=entry.outgoing;
+  if(outgoing!==undefined) {
+    if(!outgoing||typeof outgoing!=="object"||!readableId(outgoing.token)||missingId(outgoing.destinationId)||typeof outgoing.destinationUuid!=="string"||!outgoing.destinationUuid||!outgoing.part||typeof outgoing.part!=="object"||Array.isArray(outgoing.part))throw reconcile(`This part's saved transfer is unreadable; nothing was moved. ${RECONCILE_TRANSFER}`);
+    if(outgoing.destinationUuid!==destination.uuid)throw new Error("This part is being transferred to another vehicle; transfer it there to finish, or the GM resolves it.");
+  } else {
+    // A purchased part's own receipt is checked here, in the paying vehicle's ledger; the moved part carries none.
+    assertPaid(actor,entry,"transferring");
+    // An entry already installed here (installedFrom), or with an installation saved, can't move on to be installed again.
+    if(entry.installation!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
+    if(installedFrom(actor,entryId))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
+    // (a) The id the part will have on the destination is chosen now and kept: an id already used there, by an entry
+    // or by an item installed from one, is replaced. Nothing is removed yet. A finished earlier arrival's marker and
+    // pending record (assertArrived found its source released) are cleared in the same write.
+    const part=sentCopy(actor,entry,destination),held=destination.system.service?.salvaged??[];
+    const destinationId=missingId(part.inventoryId)||takenId(part.inventoryId,held,destination)?lastingId(held,destination):part.inventoryId;
+    outgoing={token:foundry.utils.randomID(16),destinationUuid:destination.uuid,destinationId,part};
+    const entries=plainCopy(actor.system.service?.salvaged??[]),at=entryIndex(entries,entryId),stale=pendingArrivals(actor).filter(record=>record?.inventoryId!==entryId);
+    for(const key of MARKER_KEYS)delete entries[at][key];
+    entries[at]={...entries[at],outgoing};
+    const marked=await confirmedPaths(actor,{"system.service.salvaged":entries,...(stale.length!==pendingArrivals(actor).length?{"system.service.pendingArrivals":stale}:{})});
+    if(marked.outcome==="unchanged")throw new Error(`${entry.name}: the transfer was not saved${reason(marked)}; nothing was moved.`);
+    if(marked.outcome==="partial")throw reconcile(`${entry.name}: the transfer could not begin cleanly (${actor.name}'s parts inventory was saved otherwise than written); nothing was moved. ${RECONCILE_TRANSFER}`);
+    outgoing=plainCopy(outgoing);
+  }
+  const {token,destinationId}=outgoing;
+  // The receipt, a saved installation and the provenance are checked again on every run, before delivery and before
+  // removal: a transfer resumed later meets them as they are then.
+  const assertMovable=()=>{
+    const current=live();
+    try{assertPaid(actor,current,"transferring");}catch{throw reconcile(`${entry.name}: this purchased part no longer has its own payment in ${actor.name}'s funds ledger; nothing more was applied. ${RECONCILE_TRANSFER}`);}
+    if(current.installation!==undefined||installedFrom(actor,entryId))throw reconcile(`${entry.name}: this part is being or was installed on ${actor.name}; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  };
+  assertMovable();
+  const copyHash=hashOf(bare(outgoing.part));
+  // The saved copy must still be the live source entry's copy, before delivery and again before removal.
+  const copyHolds=()=>{const current=live();return current.outgoing?.token===token&&sameFacts(current.outgoing,outgoing)&&sameFacts(outgoing.part,sentCopy(actor,current,destination));};
+  if(!copyHolds())throw reconcile(`${entry.name}: the saved transfer copy differs from the part on ${actor.name}; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  // (a') The pending arrival, written once per token and read back before anything reaches the destination.
+  const pending={token,inventoryId:destinationId,sourceUuid:actor.uuid},recorded=pendingArrivals(destination).filter(record=>record?.token===token);
+  if(recorded.length>1||recorded.length&&!sameFacts(recorded[0],pending))throw reconcile(`${entry.name}: ${destination.name} records this transfer's pending arrival otherwise than expected; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  // Its planned id is reserved for this token alone: another pending arrival or anything else under that id stops.
+  if(pendingArrivals(destination).some(record=>record?.inventoryId===destinationId&&record.token!==token)||!recorded.length&&takenId(destinationId,destination.system.service?.salvaged??[],destination))throw reconcile(`${entry.name}: ${destination.name} already uses or reserves this part's planned id ${destinationId}; nothing more was delivered. ${RECONCILE_TRANSFER}`);
+  if(!recorded.length) {
+    const noted=await confirmedPaths(destination,{"system.service.pendingArrivals":[...plainCopy(pendingArrivals(destination)),pending]});
+    if(noted.outcome==="unchanged")throw new Error(`${entry.name}: ${destination.name}'s pending arrival was not saved${reason(noted)}; the part stays on ${actor.name}, marked outgoing. Transfer it again to finish.`);
+    if(noted.outcome==="partial")throw reconcile(`${entry.name}: ${destination.name}'s pending arrivals were saved otherwise than written${reason(noted)}; the part stays on ${actor.name}. ${RECONCILE_TRANSFER}`);
+  }
+  // Delivered: exactly one destination entry, under the planned id, carrying the token, matching the copy. An entry
+  // under that id without the token (or the token on another entry) is ambiguous and stops: no other id is chosen.
+  const delivered=()=>{
+    const held=destination.system.service?.salvaged??[];
+    for(const item of held)deliveryMarker(item);
+    const marked=held.filter(item=>item?.transferIn===token),named=held.filter(item=>item?.inventoryId===destinationId);
+    if(!marked.length&&!named.length)return false;
+    if(marked.length!==1||named.length!==1||marked[0]!==named[0]||marked[0].transferFrom!==actor.uuid||marked[0].transferCopy!==copyHash)throw reconcile(`${entry.name}: ${destination.name}'s parts inventory holds this transfer ambiguously (its planned id or token on another entry); nothing more was applied. ${RECONCILE_TRANSFER}`);
+    if(marked[0].installation!==undefined||installedFrom(destination,destinationId))throw reconcile(`${entry.name}: the part on ${destination.name} has an installation saved or an item installed from it; nothing more was applied. ${RECONCILE_TRANSFER}`);
+    if(!sameFacts(bare(marked[0]),bare(outgoing.part)))throw reconcile(`${entry.name}: the part on ${destination.name} differs from the copy sent; nothing more was applied. ${RECONCILE_TRANSFER}`);
+    return true;
+  };
+  // (b) Delivery, from the destination as it is now: entries written there meanwhile are kept.
+  if(!delivered()) {
+    if(installedFrom(destination,destinationId))throw reconcile(`${entry.name}: an item on ${destination.name} was installed from an entry with this part's planned id; nothing more was applied. ${RECONCILE_TRANSFER}`);
+    const salvaged=keyEntries(plainCopy(destination.system.service?.salvaged??[]),destination);
+    salvaged.push({...plainCopy(outgoing.part),inventoryId:destinationId,transferIn:token,transferFrom:actor.uuid,transferId:destinationId,transferCopy:copyHash});
+    const added=await confirmedPaths(destination,{"system.service.salvaged":salvaged});
+    if(added.outcome==="unchanged")throw new Error(`${entry.name}: ${destination.name}'s parts inventory was not saved${reason(added)}; the part stays on ${actor.name}, marked outgoing. Transfer it again to finish.`);
+    if(added.outcome==="partial"||!delivered())throw reconcile(`${entry.name}: ${destination.name}'s parts inventory was saved otherwise than written${reason(added)}. ${RECONCILE_TRANSFER}`);
+  }
+  // (b') and (c') Each log entry is written once per token. A record of this transfer on that vehicle that isn't
+  // exactly the one expected (malformed, its operation altered, or repeated) stops for the GM.
+  const logOnce=async(document,item,missing)=>{
+    const found=(document.system.service?.log??[]).filter(record=>record?.transfer===token);
+    if(found.length>1||found.length&&!sameFacts(found[0],item))throw reconcile(`${entry.name}: ${document.name}'s service log holds this transfer's ${item.operation==="transferIn"?"arrival":"completion"} otherwise than expected; nothing more was applied. ${RECONCILE_TRANSFER}`);
+    if(found.length)return;
+    const result=await confirmedPaths(document,{"system.service.log":[...plainCopy(document.system.service?.log??[]),item]});
+    if(result.outcome==="unchanged")throw new Error(`${entry.name}: ${missing}${reason(result)}; transfer it again to finish.`);
+    if(result.outcome==="partial")throw reconcile(`${entry.name}: ${document.name}'s service log was saved otherwise than written${reason(result)}. ${RECONCILE_TRANSFER}`);
+  };
+  await logOnce(destination,{operation:"transferIn",target:entry.name,sourceUuid:actor.uuid,transfer:token},`delivered to ${destination.name}, but its arrival was not logged`);
+  await logOnce(actor,{operation:"transferOut",target:entry.name,destinationUuid:destination.uuid,transfer:token,part:plainCopy(outgoing.part)},`delivered to ${destination.name}, but ${actor.name}'s transfer log entry was not saved`);
+  // (c) Both checked again, then the source entry is removed by its token.
+  assertMovable();
+  if(!copyHolds()||!delivered())throw reconcile(`${entry.name}: the part on ${actor.name} or on ${destination.name} changed before the transfer finished; nothing more was applied. ${RECONCILE_TRANSFER}`);
+  const entries=plainCopy(actor.system.service?.salvaged??[]);
+  entries.splice(entryIndex(entries,entryId),1);
+  const removed=await confirmedPaths(actor,{"system.service.salvaged":entries});
+  if(removed.outcome==="unchanged")throw new Error(`${entry.name}: delivered to ${destination.name}, but ${actor.name}'s parts inventory was not saved${reason(removed)}; the part is still listed there, marked outgoing. Transfer it again to finish.`);
+  if(removed.outcome==="partial")throw reconcile(`${entry.name}: delivered to ${destination.name}, but ${actor.name}'s parts inventory was saved otherwise than written${reason(removed)}. ${RECONCILE_TRANSFER}`);
+  // (d) The source is released: the delivered part's marker and its pending arrival are cleared in one write.
+  const arrived=plainCopy(destination.system.service?.salvaged??[]),at=arrived.findIndex(item=>item?.transferIn===token),left=pendingArrivals(destination).filter(record=>record?.token!==token);
+  if(at>=0)for(const key of MARKER_KEYS)delete arrived[at][key];
+  const release={...(at>=0?{"system.service.salvaged":arrived}:{}),...(left.length!==pendingArrivals(destination).length?{"system.service.pendingArrivals":plainCopy(left)}:{})};
+  if(Object.keys(release).length) {
+    const cleared=await confirmedPaths(destination,release);
+    if(cleared.outcome==="unchanged")return `${entry.name}: transferred from ${actor.name} to ${destination.name}; its transfer marker on ${destination.name} could not be cleared${reason(cleared)}, so the part there is usable only while ${actor.name} exists.`;
+    if(cleared.outcome==="partial")throw reconcile(`${entry.name}: transferred from ${actor.name} to ${destination.name}, but clearing its transfer marker and pending arrival there was saved otherwise than written${reason(cleared)}. The GM checks ${destination.name}'s parts inventory and pending arrivals.`);
+  }
+  return `${entry.name}: transferred from ${actor.name} to ${destination.name}.`;
 }
 // A purchased part leaves its receipt behind but remembers it (paidOn: the paying vehicle and the ledger id), and
 // takes it back when it returns to that vehicle, where its purchase record and ledger entry still are.
