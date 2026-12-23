@@ -52,6 +52,8 @@ GM-only diagnostics, so it stays out of them (issues #188, #190). Services use
   notice shows. It also carries a generic `publicMessage` for the card
   (`reasonedError`).
 - Wrappers that add context use `amendError`, so the context reaches both texts.
+  Where the wrapped failure may be a rejected write, as in collision recovery,
+  the card starts from a generic text instead of the failure's own.
 
 The system's own rule and validation messages stay public. Foundry still sends
 world data to every client, so this decides what the UI shows. It does not make

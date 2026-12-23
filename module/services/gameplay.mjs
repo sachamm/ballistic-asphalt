@@ -4,6 +4,9 @@ import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
 import {gmNotice,amendError} from "./gm-notice.mjs";
+// A collision interrupted by a failure that may be a rejected write: the card
+// shows its recovery context, not the failure's own text (issue #190).
+const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
@@ -2038,12 +2041,12 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     }
     // The crew stamp is written first; once saved, a refused or failed commit leaves it used.
     check();
-    try{await recordCrewAction(plan.gunner,state);}catch(error){amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was fired.`);throw error;}
+    try{await recordCrewAction(plan.gunner,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was fired.`);}
     stamped=true;expected={...expected,gunner:{...expected.gunner,lastFired:turnKey(state)}};
     const moving=plan.deployment?`${plan.deployment.updates.length} linked mechanism${plan.deployment.updates.length===1?"":"s"} started ${payload.raised?"raising":"lowering"}`:"";
     // No await from this check to the vehicle update.
     try{check();return (await commitShots(actor,entries,state,{deployment:plan.deployment,note:moving&&`${actor.name}: ${moving} with this firing action; completes in five phases.`})).join(" ");}
-    catch(error){if(error instanceof Error&&!error.committed)amendError(error,text=>`${text.replace(/\.$/,"")}. Nothing was fired${moving?" and no mechanism was started":""}; this firing action is used.`);throw error;}
+    catch(error){if(!error?.committed)throw amendError(error,text=>`${text.replace(/\.$/,"")}. Nothing was fired${moving?" and no mechanism was started":""}; this firing action is used.`);throw error;}
   }
   throw new Error(`Unknown action: ${action}`);
 }
@@ -2860,12 +2863,11 @@ async function collide(actor,payload,state,user) {
     await actor.update({"system.speed":finalSpeedA});await target.actor.update({"system.speed":finalSpeedB});
     await refreshHandlingEquipment(actor);await refreshHandlingEquipment(target.actor);
   } catch(error) {
-    amendError(error,text=>`${text} The collision (impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}, final speeds ${finalSpeedA}/${finalSpeedB} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`);
-    throw error;
+    throw amendError(error,text=>`${text} The collision (impact ${rollReport(formula,damage)}${spikeReport?`; ${spikeReport}`:""}; planned damage ${result.damageA}/${result.damageB}, final speeds ${finalSpeedA}/${finalSpeedB} mph) is recorded as interrupted and may be partly applied. Repeating the command is refused so nothing applies twice; the GM adjudicates the remaining effects with the damage tools.`,COLLISION_STOPPED);
   }
   state.collisionContacts=markContactApplied(state.collisionContacts,actor.uuid,target.actor.uuid);
   try{await saveEncounter(state);}
-  catch(error){amendError(error,text=>`${text} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`);throw error;}
+  catch(error){throw amendError(error,text=>`${text} The collision was fully applied (final speeds ${finalSpeedA}/${finalSpeedB} mph), but its record still reads as interrupted; do not reapply any of its effects.`,COLLISION_STOPPED);}
   const massReport=mass=>`${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"})`;
   const sideswipe=selected.type==="sideswipe"?` (${selected.opposite?"opposite":"same"} direction)`:"";
   const derived=selected.derived.filter(field=>field!=="opposite"||selected.type==="sideswipe");
@@ -3107,7 +3109,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
     const before=outsideSaves();
     const unwithdrawn=()=>`${kept} The collision record could not be withdrawn: ${recordState()}; the GM adjudicates with the damage tools.`;
     try{await mutateEncounter(live=>{live.collisionContacts=readContacts(live.collisionContacts).filter(record=>record.key!==key||record.operation!==watch.id);},{options:tag});}
-    catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());amendError(error,text=>`${text} ${unwithdrawn()}`);throw error;}
+    catch(error){if(unconfirmed(error))throw new Error(unwithdrawn());throw amendError(error,text=>`${text} ${unwithdrawn()}`,COLLISION_STOPPED);}
     if(outsideSaves()!==before)throw overlapped(kept);
     const status=savedStatus();
     if(status==="foreign")throw new Error(refusal(`${kept} ${recordState()}.`));
@@ -3117,7 +3119,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   const beforeAdmission=outsideSaves();
   const admitting=JSON.parse(JSON.stringify(state));
   try{await saveIfUnchanged(baseline.encounter,()=>admitting);}
-  catch(error){if(error===unchanged)throw new Error(refusal(conflict));if(!unconfirmed(error)){amendError(error,text=>`${text} No collision effects were applied, and ${recordState()}.`);throw error;}}
+  catch(error){if(error===unchanged)throw new Error(refusal(conflict));if(!unconfirmed(error)){throw amendError(error,text=>`${text} No collision effects were applied, and ${recordState()}.`,COLLISION_STOPPED);}}
   if(outsideSaves()!==beforeAdmission)throw overlapped(conflictKept);
   // Effects start only once the applying record is durable, so a retry after
   // a partial failure is refused rather than repeated.
@@ -3152,8 +3154,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
     if(finalSpeed!==initialSpeed)await commit("the final speed was written",["speed","handling"],vehicle=>vehicle.update({"system.speed":finalSpeed,...stopFields(vehicle)}),{speed:canonical(finalSpeed)});
     await commit("handling was refreshed after the speed change",["handling"],vehicle=>refreshHandlingEquipment(vehicle));
   } catch(error) {
-    amendError(error,text=>`${text} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`);
-    throw error;
+    throw amendError(error,text=>`${text} The ${selected.type} collision of ${actor.name} with ${obstacle.name} on the vehicle's ${selected.side} (${impact}; planned damage ${result.vehicleDamage} to the vehicle and ${result.objectDamage} to the obstacle, ${ditch?"the far wall, which does not break":`which had ${obstacle.dp} DP, ${result.destroyed?"obstacle destroyed":`${result.remainingDp} DP left`}`}, control hazard D${result.hazard} at ${initialSpeed} mph, final speed ${finalSpeed} mph; last completed step: ${completed}) may be partly applied, and ${recordState()}; the GM adjudicates the remaining effects with the damage tools.${outsideRegionEdit()}`,COLLISION_STOPPED);
   }
   const stale=()=>`The collision was fully applied (final speed ${finalSpeed} mph), but ${recordState()}; do not reapply any of its effects.`;
   // Saving over an encounter someone else changed would discard their change.
@@ -3162,7 +3163,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
   const admittedSaves=JSON.parse(expected.remote).at(-1),encounterKept=()=>outsideSaves()===admittedSaves;
   if(liveEncounter()!==expected.encounter||!encounterKept())throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);
   try{await saveIfUnchanged(expected.encounter,latest=>{latest.collisionContacts=markContactApplied(latest.collisionContacts,actor.uuid,reference);});}
-  catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){amendError(error,text=>`${text} ${stale()}`);throw error;}}
+  catch(error){if(error===unchanged)throw new Error(`The encounter changed while the collision was being applied, so its record was not updated. ${stale()}`);if(!unconfirmed(error)){throw amendError(error,text=>`${text} ${stale()}`,COLLISION_STOPPED);}}
   if(savedStatus()!=="applied"||liveEncounter()!==canonical(state))throw new Error(stale());
   if(!encounterKept())throw new Error(`The encounter changed while the collision record was being saved, so another change may have been saved over. ${stale()}`);
   if(ditch)return `${actor.name} falls into ${obstacle.name} (${obstacle.widthFeet} ft) and hits the far wall head-on at ${result.collisionSpeed} mph on the ${selected.side}; ${impact}; ${result.vehicleDamage} damage taken, the full ram damage for its speed (the wall does not break). The vehicle stops in the ditch. Final speed 0 mph, D${result.hazard} hazard. Mass input ${mass.mass} lb (${mass.origin==="recorded-departure"?"recorded departure":"legacy design estimate with full magazines"}). Continued contact is recorded and will not count as a new fall. The GM positions the counter and adjudicates getting out of the ditch.`;

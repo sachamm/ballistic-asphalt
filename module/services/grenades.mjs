@@ -136,7 +136,7 @@ export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   try {
     if(reset||operation.encounter!==state.id||!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
     const item=ready(actor,operation.item);if(item.system.grenadeFuse==="impact"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
-    await privately("the new timer was not saved",()=>item.update({"system.grenadeDelay":operation.delay}));report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
+    await privately("the new timer could not be confirmed saved",()=>item.update({"system.grenadeDelay":operation.delay}));report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
   await actor.update({"system.personalOperation":replace({})});return report;
 }

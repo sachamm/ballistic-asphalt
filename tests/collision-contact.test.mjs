@@ -251,6 +251,15 @@ test("an effect failing after the contact save is reported and never applied twi
   assert.equal(JSON.stringify([a.system.armor,b.system.armor]),armor);
 });
 
+// Issue #190: the card shows the recovery context, not the failed write's own text.
+for(const rejection of [new Error("record locked"),"record locked"])test(`an interrupted collision's chat text keeps a ${typeof rejection} rejection's text for the GM`,async()=>{
+  const {a,b,payload}=await tbone(),update=b.update;
+  b.update=async()=>{throw rejection;};
+  try{await assert.rejects(command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"}),error=>error instanceof Error&&/^record locked The collision \(impact .* is recorded as interrupted and may be partly applied/.test(error.message)
+    &&/^The collision stopped \(the GM has the reason\)\. The collision \(impact .* is recorded as interrupted and may be partly applied\. Repeating the command is refused/.test(error.publicMessage)&&!/record locked/.test(error.publicMessage));}
+  finally{b.update=update;}
+});
+
 test("phase end drops a contact whose tokens are now on different scenes",async()=>{
   const {a,b,target,payload}=await tbone();await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
   for(const car of [a,b])car.system.speed=0;

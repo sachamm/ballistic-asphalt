@@ -12,7 +12,10 @@
 export const gmNotice=text=>{ui.notifications?.warn?.(text,{permanent:true});console.warn(`Ballistic Asphalt: ${text}`);};
 
 // The text of a caught error or rejection, without a closing full stop.
-export const failureText=failure=>String((failure instanceof Error?failure.message||String(failure):failure)??"unknown error").replace(/\.$/,"");
+export const failureText=failure=>{
+  const message=failure instanceof Error?failure.message||String(failure):typeof failure?.message==="string"&&failure.message?failure.message:failure;
+  return String(message??"unknown error").replace(/\.$/,"");
+};
 
 // A failed write or read's own text goes to the GM's notice; the error passed
 // on names only `label` (what was not done), so the reports and messages built
@@ -34,10 +37,14 @@ export const reasonedError=(failure,text)=>Object.assign(new Error(text(failureT
 
 // Applies a wrapper's added context to an error's message and, when it has
 // one, its public message, so the context reaches both and the reason neither
-// leaks nor is dropped.
-export function amendError(error,edit) {
-  if(!(error instanceof Error))return error;
-  error.message=edit(error.message);
+// leaks nor is dropped; returns the error to throw. `generic`, when given, is
+// the public text a failure without a public message starts from: on paths
+// where the failure may be a rejected write, the card then shows the context
+// but not the failure's own text. A rejection that is not an Error becomes one.
+export function amendError(error,edit,generic) {
+  if(!(error instanceof Error))return Object.assign(new Error(edit(failureText(error))),{publicMessage:edit(generic??"The action stopped (the GM has the reason)."),cause:error});
   if(typeof error.publicMessage==="string")error.publicMessage=edit(error.publicMessage);
+  else if(generic)error.publicMessage=edit(generic);
+  error.message=edit(error.message);
   return error;
 }

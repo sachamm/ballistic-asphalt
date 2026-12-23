@@ -62,11 +62,11 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     if(helper&&(helper.system.personalOperation?.owner!==person.uuid||!canHelp(person,helper,state,tokenPose)))throw new Error("the helper is no longer available");
     const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
-    await privately("the reloaded weapon was not saved",()=>weapon.update({"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk}));
-    if(shell)await privately("the spare shell was not removed",()=>person.deleteEmbeddedDocuments("Item",[clip.id]));
+    await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update({"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk}));
+    if(shell)await privately("the spare shell could not be confirmed removed",()=>person.deleteEmbeddedDocuments("Item",[clip.id]));
     else {
       const removed=personalClip(weapon.system.personalProfile,oldType);
-      await privately("the removed clip was not saved",()=>clip.update({name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost}));
+      await privately("the removed clip could not be confirmed saved",()=>clip.update({name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost}));
     }
     report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?"; spare shell consumed":`; removed clip retains ${oldRounds} rounds`}.`;
   } catch(error){report=`${person.name}: reload cancelled; ${error.message}.`;}

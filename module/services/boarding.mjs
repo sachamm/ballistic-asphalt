@@ -29,7 +29,7 @@ async function landingEffects(person,foot,state,helpers) {
 // Foundry can resolve an update without applying it (a cancelling pre-update
 // hook, or no change), so each write on these paths is confirmed by reading it back.
 async function confirmedUpdate(document,changes,saved,label) {
-  await written(`${label} was not saved`,()=>document.update(changes));
+  await written(`${label} could not be confirmed saved`,()=>document.update(changes));
   if(!saved(document))throw new Error(`${label} was not saved`);
 }
 // A write or read whose failure reaches a report or message goes through
@@ -84,7 +84,7 @@ async function rolledBack(undo,error,person,seated) {
   if(problem)problems.push(`the landing counter was not restored (${problem}), so the GM must reset it`);
   if(person&&seated)try{
     await confirmedUpdate(person,seated,document=>document.system.onFoot===false&&(document.system.seatedVehicle??"")===seated["system.seatedVehicle"]&&JSON.stringify(document.system.pedestrian??{})===JSON.stringify(seatedPedestrian.get(seated))&&(!("system.lastFired" in seated)||(document.system.lastFired??"")===seated["system.lastFired"]),"The seated state");
-  }catch(restore){problems.push(`${restore.message.replace(/ was not saved( \(the GM has the reason\))?$/," was not restored$1")}, so the GM must reset the seat and phase records`);}
+  }catch(restore){problems.push(`${restore.message.replace(/ was not saved$/," was not restored").replace(/ could not be confirmed saved( \(the GM has the reason\))$/," could not be confirmed restored$1")}, so the GM must reset the seat and phase records`);}
   return problems.length?new Error(`${error.message}; ${problems.join("; ")}`):error;
 }
 // Places the on-foot counter at the landing square. Returns an undo used only
@@ -105,7 +105,7 @@ async function placeLandingCounter(person,token,point,helpers) {
   if(!existing) {
     // A synthetic actor's counter is its own token; a new token would link to the world actor instead.
     if(person.isToken)throw new Error("This character's own counter is not on this scene.");
-    const created=await written("The landing counter was not created",async()=>{const data=await person.getTokenDocument({...size,x:px.x,y:px.y,rotation:0,hidden,actorLink:true});return scene.createEmbeddedDocuments("Token",[data.toObject()]);});
+    const created=await written("The landing counter could not be confirmed created",async()=>{const data=await person.getTokenDocument({...size,x:px.x,y:px.y,rotation:0,hidden,actorLink:true});return scene.createEmbeddedDocuments("Token",[data.toObject()]);});
     if(!created?.[0])throw new Error("The landing counter was not created");
     const ids=created.map(document=>document.id);
     const undo=async()=>{
@@ -128,7 +128,7 @@ async function placeLandingCounter(person,token,point,helpers) {
   };
   try {
     await confirmedUpdate(foot,size,document=>Math.abs(document.width-size.width)<1e-9&&Math.abs(document.height-size.height)<1e-9,"The landing counter size");
-    await written("The landing counter position was not saved",()=>helpers.updatePose(foot,target,shape.scale));verify(foot);
+    await written("The landing counter position could not be confirmed saved",()=>helpers.updatePose(foot,target,shape.scale));verify(foot);
     await confirmedUpdate(foot,{hidden},document=>(document.hidden??false)===hidden,"The landing counter visibility");
   } catch(error){throw await rolledBack(undo,error);}
   return {foot,undo};
@@ -297,17 +297,17 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   if(operation.at>phaseStamp(state))return "";
   try {
     crewMember(vehicle,person);
-    if(operation.action==="door")await written("The door change was not saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
+    if(operation.action==="door")await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
     else if(operation.action==="board") {
       checkBeside(person,token,operation.side,helpers,state);
       if(vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error("door closed");
       const seat=seatFor(vehicle,person);if(operation.seat&&seat?.id!==operation.seat)throw new Error("seat unavailable");
       const foot=await written("The pedestrian token could not be read",()=>fromUuid(operation.foot));if(!foot)throw new Error("pedestrian token missing");
-      await written("The pedestrian token was not hidden",()=>foot.update({hidden:true}));if(seat)await written("The seat harness was not saved",()=>seat.update({"system.seatHarness":operation.harness}));
-      await written("The seated state was not saved",()=>person.update({"system.onFoot":false,"system.seatedVehicle":vehicle.uuid,"system.pedestrian.boardHidden":operation.hiddenBefore}));
+      await written("The pedestrian token could not be confirmed hidden",()=>foot.update({hidden:true}));if(seat)await written("The seat harness could not be confirmed saved",()=>seat.update({"system.seatHarness":operation.harness}));
+      await written("The seated state could not be confirmed saved",()=>person.update({"system.onFoot":false,"system.seatedVehicle":vehicle.uuid,"system.pedestrian.boardHidden":operation.hiddenBefore}));
     } else if(operation.action==="disembark") {
       // A record left behind after a completed exit is only cleared, never replayed.
-      if(person.system.onFoot===true){await person.update({"system.boarding":replace({})});return `${person.name}: outside`;}
+      if(person.system.onFoot===true){await written("The finished exit record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: outside`;}
       if(vehicleFamily(vehicle.system.design.body)!=="cycle"&&!vehicle.system.doors?.[operation.side])throw new Error("door closed");
       const point=await destination(person,token,{side:operation.side,exitX:operation.point.x,exitY:operation.point.y},helpers,{stored:true});
       const seated=seatedSnapshot(person),{foot,undo}=await placeLandingCounter(person,token,point,helpers);
@@ -321,8 +321,8 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
       }
       return completeExit(person,vehicle,foot,state,helpers);
     }
-    await person.update({"system.boarding":replace({})});return `${person.name}: ${operation.action==="door"?"door "+(operation.open?"open":"closed"):"seated"}`;
-  } catch(error){await person.update({"system.boarding":replace({})});return `${person.name}: boarding action cancelled (${error.message})`;}
+    await written("The finished boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: ${operation.action==="door"?"door "+(operation.open?"open":"closed"):"seated"}`;
+  } catch(error){await written("The cancelled boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));return `${person.name}: boarding action cancelled (${error.message})`;}
 }
 // Runs once, after the on-foot commit has also cleared the exit record.
 // Harness release and road effects are reported, not retried.

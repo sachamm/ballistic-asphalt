@@ -56,7 +56,7 @@ export async function recordCrewAction(person,state) {
 }
 // The firing action is recorded first; `revalidate` reruns the preparation after its await.
 export async function startLinkedDeployment(actor,plan,person,state,revalidate) {
- try{await recordCrewAction(person,state);}catch(error){amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started.`);throw error;}
- try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error&&!error.committed)amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`);throw error;}
+ try{await recordCrewAction(person,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started.`);}
+ try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(!error?.committed)throw amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`);throw error;}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }

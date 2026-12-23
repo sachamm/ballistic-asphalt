@@ -22,6 +22,7 @@ test("a private failure names only what was not done; its reason goes to the GM'
     gmNotice("plain");assert.equal(gm.at(-1),"plain");
   } finally {console.warn=warn;}
   assert.equal(failureText(new Error("")),"Error");assert.equal(failureText(undefined),"unknown error");
+  assert.equal(failureText({message:"storage unavailable."}),"storage unavailable");assert.equal(failureText({message:""}),"[object Object]");
 });
 
 test("a reasoned error keeps the reason in its message only; amendments reach both texts",()=>{
@@ -33,7 +34,13 @@ test("a reasoned error keeps the reason in its message only; amendments reach bo
   assert.equal(error.publicMessage,"The counter update failed (the GM has the reason); check it; nothing was fired.");
   const plain=amendError(new Error("Out of range."),text=>`${text} Nothing was fired.`);
   assert.equal(plain.message,"Out of range. Nothing was fired.");assert.equal(plain.publicMessage,undefined);
-  assert.equal(amendError("text",text=>text+"!"),"text");
+  // A rejection that is not an Error becomes one, its text kept out of the public message.
+  const wrapped=amendError("lost",text=>`${text.replace(/\.$/,"")}; nothing was fired.`);
+  assert.ok(wrapped instanceof Error);assert.equal(wrapped.message,"lost; nothing was fired.");assert.equal(wrapped.cause,"lost");
+  assert.equal(wrapped.publicMessage,"The action stopped (the GM has the reason); nothing was fired.");
+  // A generic start replaces an unknown failure's own text on the card.
+  const generic=amendError(new Error("record locked"),text=>`${text} Retry.`,"The collision stopped (the GM has the reason).");
+  assert.equal(generic.message,"record locked Retry.");assert.equal(generic.publicMessage,"The collision stopped (the GM has the reason). Retry.");
 });
 
 test("a boarding action whose door write fails is cancelled publicly without the write's reason",async()=>{
@@ -42,9 +49,9 @@ test("a boarding action whose door write fails is cancelled publicly without the
   const update=a.update.bind(a);a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.startsWith("system.doors")))throw new Error("socket lost");return update(changes,...rest);};
   const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
   let report;try{report=await phases(5);}finally{a.update=update;console.warn=warn;}
-  assert.match(report,/boarding action cancelled \(The door change was not saved \(the GM has the reason\)\)/);
+  assert.match(report,/boarding action cancelled \(The door change could not be confirmed saved \(the GM has the reason\)\)/);
   assert.doesNotMatch(report,/socket lost/);
-  assert.ok(gm.includes("The door change was not saved: socket lost."),gm.join("\n"));
+  assert.ok(gm.includes("The door change could not be confirmed saved: socket lost."),gm.join("\n"));
   assert.deepEqual(p.system.boarding,{});
 });
 
@@ -56,6 +63,18 @@ test("a boarding action refused by the rules still says why in public",async()=>
   assert.match(report,/boarding action cancelled \(door closed\)/);assert.deepEqual(gm,[]);
 });
 
+test("a completed exit whose stale record cannot be cleared reports no write diagnostics",async()=>{
+  const {p,payload}=await boardingFixture();
+  // A finished exit left its pending record behind; clearing it is refused.
+  p.system.onFoot=true;p.system.boarding={encounter:saved.id,action:"disembark",side:payload.side,token:payload.targetUuid,at:0,point:{x:0,y:0}};
+  const update=p.update.bind(p);let once=true;p.update=async(changes,...rest)=>{if(once&&"system.boarding" in changes){once=false;throw new Error("socket lost");}return update(changes,...rest);};
+  const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
+  let report;try{report=await command("next");}finally{p.update=update;console.warn=warn;}
+  assert.doesNotMatch(report,/socket lost/);
+  assert.match(report,/boarding action cancelled \(The finished exit record could not be confirmed cleared \(the GM has the reason\)\)/);
+  assert.ok(gm.includes("The finished exit record could not be confirmed cleared: socket lost."),gm.join("\n"));
+});
+
 test("a portable kit change whose write fails is cancelled publicly without the write's reason",async()=>{
   const p=driver("Kit wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("start");
@@ -63,9 +82,9 @@ test("a portable kit change whose write fails is cancelled publicly without the 
   const update=kit.update.bind(kit);kit.update=async()=>{throw new Error("database offline");};
   const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
   let report;try{report=await phases(10);}finally{kit.update=update;console.warn=warn;}
-  assert.match(report,/equipment change cancelled; the kit's new position was not saved \(the GM has the reason\)\./);
+  assert.match(report,/equipment change cancelled; the kit's new position could not be confirmed saved \(the GM has the reason\)\./);
   assert.doesNotMatch(report,/database offline/);
-  assert.ok(gm.includes("the kit's new position was not saved: database offline."),gm.join("\n"));
+  assert.ok(gm.includes("the kit's new position could not be confirmed saved: database offline."),gm.join("\n"));
   assert.equal(kit.system.wearMode,"carried");
 });
 
