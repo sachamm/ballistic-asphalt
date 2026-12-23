@@ -5,6 +5,7 @@ import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {chargeCampaign} from "./funds.mjs";
+import {encounterSceneId} from "./encounter-scene.mjs";
 function extinguisherFor(actor,id) {
   const item=actor.items.get(id);
   if(item?.system.kind!=="personalExtinguisher"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available carried portable extinguisher.");return item;
@@ -25,7 +26,8 @@ export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor
   const item=extinguisherFor(actor,payload.itemId);if(item.system.charges.value<=0)throw new Error("This portable extinguisher is empty.");
   const target=await fromUuid(payload.targetUuid),vehicle=target?.actor,foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   if(target?.documentName!=="Token"||vehicle?.type!=="vehicle"||!vehicle.system.burning)throw new Error("Target a burning vehicle in this scene.");
-  if(canvas.scene&&target.parent.id!==canvas.scene.id)throw new Error("Target a burning vehicle in the current scene.");
+  // The encounter's scene (#158): recorded at start, or the GM's viewed scene for an encounter saved without one.
+  const onScene=encounterSceneId(state);if(onScene&&target.parent.id!==onScene)throw new Error("Target a burning vehicle on the encounter's scene.");
   if(foot) {
     if(!state.participants.includes(actor.uuid))throw new Error("Include this pedestrian in the encounter.");
     if(["sprint","crawl"].includes(ped.pace))throw new Error("Stop sprinting or crawling before using the extinguisher.");

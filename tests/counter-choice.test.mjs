@@ -44,8 +44,10 @@ test("several counters on one scene are refused unless one is named",async()=>{
   assert.deepEqual(at([first])[0],before[0]);assert.notDeepEqual(at([second])[0],before[1],"the named counter moved");
 });
 
-test("counters on two scenes are refused unless one is named",async()=>{
-  const p=runner(),here=token(p,0,400,0),there=token(p,400,400,0);toOtherScene(there);await command("start");
+// An encounter saved before scenes were recorded (#158) binds no command to a scene: these keep that behaviour.
+const legacy=()=>{delete saved.scene;};
+test("in an encounter saved without a scene, counters on two scenes are refused unless one is named",async()=>{
+  const p=runner(),here=token(p,0,400,0),there=token(p,400,400,0);toOtherScene(there);await command("start");legacy();
   const before=at([here,there]);
   await assert.rejects(command("movePedestrian",p,{dx:1,dy:0}),/This record has 2 counters on 2 scenes/);
   assert.deepEqual(at([here,there]),before);
@@ -53,8 +55,8 @@ test("counters on two scenes are refused unless one is named",async()=>{
   assert.notDeepEqual(at([here])[0],before[0]);assert.deepEqual(at([there])[0],before[1]);
 });
 
-test("a sole counter on another scene acts without being named",async()=>{
-  const p=runner(),only=token(p,0,400,0);await command("start");toOtherScene(only);
+test("in an encounter saved without a scene, a sole counter on another scene acts without being named",async()=>{
+  const p=runner(),only=token(p,0,400,0);await command("start");legacy();toOtherScene(only);
   // The viewed scene shows none of the character's counters.
   p.getActiveTokens=()=>[];
   const [before]=at([only]);
