@@ -3143,15 +3143,24 @@ Interpretations for Sacha to confirm:
 - At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
   collision that breaks it.
 
-Each damaged Region records the grenade's id in the same update as its DP, so a
-phase end that is retried after a failed save never applies one blast twice.
-The record keeps the blast's d6, and a retried blast reuses it for every target
-so all of them share one roll. Only ids of grenades still unresolved in the encounter are kept, since a retry
-re-resolves exactly those. Each Region's terrain is captured when the reach is
-measured. An obstacle the GM edits while the blast is being applied is left as
-edited, and the report gives the damage for the GM to apply. Any other failed or unconfirmed write is reported publicly without its reason; the GM
-gets the reason and checks the DP. Buildings (breaches and collapse) still need
-scene geometry and remain open.
+Each damaged Region records the blast in the same update as its DP: the
+grenade's id, its d6 and the reported result. A phase end retried after a
+failed save therefore never applies one blast twice. Every target reuses the
+recorded roll, and obstacles the blast destroyed are still reported, because
+they keep the record after losing their tag. Only records of grenades still
+unresolved in the encounter are kept, since a retry re-resolves exactly those.
+
+Every terrain write the system makes (the GM form, fixed-obstacle collisions
+and grenade blasts) waits its turn in one queue on the GM's client. A blast's
+damage is decided inside that queue, against the obstacle's DP at that moment,
+so a GM edit saved first is damaged rather than overwritten. A form edit
+decided against a view older than a queued blast is refused and asks the GM to
+review it. An obstacle whose shape changed meanwhile is not damaged, and the
+report asks the GM to apply the damage. Raw Region edits made outside these
+services are not queued, because Foundry has no conditional update; #197
+tracks them. Any other failed or unconfirmed write is reported publicly
+without its reason, and the GM gets the reason and checks the DP. Buildings
+(breaches and collapse) still need scene geometry and remain open.
 
 ## Grenade blast and fire payloads
 

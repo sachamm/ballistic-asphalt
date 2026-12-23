@@ -176,7 +176,7 @@ async function land(grenade,scene,deps) {
 async function blast(grenade,scene,state,deps) {
   // A blast already recorded on an obstacle (a phase end resolved again after a
   // failed save) keeps its roll for every target.
-  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade.id)??await deps.roll("1d6"),point=grenade.position,segments=obstacles(scene,deps.tokenPose),seen=new Set(),reports=[];
+  const profile=GRENADE_BLASTS[grenade.type],damage=recordedBlastRoll(scene,grenade)??await deps.roll("1d6"),point=grenade.position,segments=obstacles(scene,deps.tokenPose),seen=new Set(),reports=[];
   for(const token of scene.tokens.contents) {
     const actor=token.actor;if(!actor||seen.has(actor.uuid)||!["driver","vehicle"].includes(actor.type)||actor.type==="driver"&&actor.system.onFoot===false)continue;seen.add(actor.uuid);
     const person=actor.type==="driver",shape=deps.tokenPose(token),radius=person?profile.personRadius:profile.vehicleRadius;

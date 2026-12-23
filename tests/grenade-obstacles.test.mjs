@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import {polygonDistance,fixedObstacleBlastReach} from "../module/rules/grenade-obstacles.mjs";
 import {blastFixedObstacles,recordedBlastRoll} from "../module/services/grenade-obstacles.mjs";
 import {resolveGrenades} from "../module/services/grenades.mjs";
-import {resetGameplay,driver,token,command,scene,saved,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
+import {configureTerrainRegion,terrainTagRecord,TERRAIN_CHANGED} from "../module/services/terrain-regions.mjs";
+import {resetGameplay,driver,token,command,scene,saved,gm,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
 
 const square=(x,y,size=0.25)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
 const obstacleRegion=(id,dp,x,y,size)=>({id,name:id,kind:"fixedObstacle",dp,points:square(x,y,size)});
@@ -79,12 +80,14 @@ test("a blast resolved again (a phase end retried) is applied to an obstacle onl
   canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
   const grenade={id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}};
   assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Wall: 4 structural damage, DP 10 to 6"]);
-  assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Wall: this blast was already applied"]);
+  assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Wall: 4 structural damage, DP 10 to 6 (this blast was already applied)"]);
   assert.equal(flagsOf(block).terrain.dp,6);
   // Another grenade still counts.
   assert.deepEqual(await blastFixedObstacles({...grenade,id:"g2"},scene,4,{scale:100}),["Wall: 4 structural damage, DP 6 to 2"]);
-  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4]},{id:"g2",total:4,dice:[4]}]);
-  assert.deepEqual(recordedBlastRoll(scene,"g1"),{total:4,dice:[4]});assert.equal(recordedBlastRoll(scene,"g3"),null);
+  assert.deepEqual(flagsOf(block).grenadeBlasts,[{id:"g1",total:4,dice:[4],result:"4 structural damage, DP 10 to 6"},{id:"g2",total:4,dice:[4],result:"4 structural damage, DP 6 to 2"}]);
+  assert.deepEqual(recordedBlastRoll(scene,grenade),{total:4,dice:[4]});assert.equal(recordedBlastRoll(scene,{...grenade,id:"g3"}),null);
+  // Needles never look for a recorded roll.
+  assert.equal(recordedBlastRoll(scene,{...grenade,type:"needles"}),null);
 });
 
 test("a failed obstacle write is reported generically, with the reason for the GM",async()=>{
@@ -110,7 +113,7 @@ test("an obstacle edited while an earlier obstacle's blast damage saves keeps th
   // The GM removes the second obstacle's tag while the first write is in flight.
   first.update=async data=>{delete second.source.flags["ballistic-asphalt"].terrain;return update(data);};
   const reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.1}},scene,4,{scale:100});
-  assert.deepEqual(reports,["First: 4 structural damage, DP 10 to 6","Second: not damaged; it changed while the blast was being applied, so the GM applies 4 structural damage to it"]);
+  assert.deepEqual(reports,["First: 4 structural damage, DP 10 to 6","Second: no longer a fixed obstacle with DP, so the blast leaves it alone"]);
   assert.equal(flagsOf(second).terrain,undefined);assert.equal(flagsOf(second).grenadeBlasts,undefined);
 });
 
@@ -120,7 +123,7 @@ test("blast records keep only the encounter's unresolved grenades, so a retry ne
   for(const id of ids)await blastFixedObstacles({id,type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live});
   assert.equal(flagsOf(block).terrain.dp,75);assert.equal(flagsOf(block).grenadeBlasts.length,25);
   // The same phase resolved again: every blast is recognised, however many there were.
-  for(const id of ids)assert.deepEqual(await blastFixedObstacles({id,type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live}),["Wall: this blast was already applied"]);
+  for(const id of ids)assert.deepEqual(await blastFixedObstacles({id,type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live}),[`Wall: 1 structural damage, DP ${100-ids.indexOf(id)} to ${99-ids.indexOf(id)} (this blast was already applied)`]);
   assert.equal(flagsOf(block).terrain.dp,75);
   // Once those grenades are resolved and saved, the next blast drops their ids.
   await blastFixedObstacles({id:"next",type:"fragmentation",position:{x:1.25,y:1.25}},scene,1,{scale:100,live:new Set(["next"])});
@@ -139,7 +142,7 @@ test("a detonation resolved again after a failed save reuses the recorded roll f
   const {completedAt,...grenade}=structuredClone(saved.grenadeHistory.at(-1));
   scene.tokens.length=0;let rolled=0;
   const reports=await resolveGrenades({...structuredClone(saved),grenades:[grenade],pending:[]},{roll:async()=>{rolled++;return {total:6,dice:[6]};},tokenPose:()=>{throw new Error("no counters");}});
-  assert.equal(rolled,0);assert.match(reports.join(" "),/1d6 \[3\] = 3; Concrete block: this blast was already applied/);
+  assert.equal(rolled,0);assert.match(reports.join(" "),/1d6 \[3\] = 3; Concrete block: 3 structural damage, DP 10 to 7 \(this blast was already applied\)/);
 });
 
 test("needle grenades never read obstacle terrain",async()=>{
@@ -153,8 +156,55 @@ test("a malformed recorded blast roll is never reused",()=>{
   canvas.scene=scene;
   for(const record of [{id:"g1",total:99,dice:[]},{id:"g1",total:5,dice:[4]},{id:"g1",total:7,dice:[7]},{id:"g1",total:"3",dice:["3"]}]) {
     resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[record];
-    assert.equal(recordedBlastRoll(scene,"g1"),null,JSON.stringify(record));
+    assert.equal(recordedBlastRoll(scene,{id:"g1",type:"fragmentation"}),null,JSON.stringify(record));
   }
   resetGameplay();const block=obstacle("Wall",10,rect(100,100,50,50));flagsOf(block).grenadeBlasts=[{id:"g1",total:5,dice:[5]}];
-  assert.deepEqual(recordedBlastRoll(scene,"g1"),{total:5,dice:[5]});
+  assert.deepEqual(recordedBlastRoll(scene,{id:"g1",type:"fragmentation"}),{total:5,dice:[5]});
+});
+
+test("a GM edit and a blast on the same obstacle are queued, and the blast damages the edited DP",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
+  const update=block.update;let release;const held=new Promise(resolve=>release=resolve);
+  // The GM's form write is slow to reach the server.
+  block.update=async(...args)=>{if(!flagsOf(block).grenadeBlasts)await held;return update(...args);};
+  const edit=configureTerrainRegion(block,{kind:"fixedObstacle",dp:20},gm,{snapshot:terrainTagRecord(block)});
+  const blast=blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
+  release();await edit;
+  assert.deepEqual(await blast,["Wall: 3 structural damage, DP 20 to 17"]);
+  assert.equal(flagsOf(block).terrain.dp,17);
+});
+
+test("a GM edit decided before a queued blast saved is refused rather than overwriting it",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
+  const formView=terrainTagRecord(block);
+  const blast=blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100});
+  const edit=configureTerrainRegion(block,{kind:"fixedObstacle",dp:20},gm,{snapshot:formView});
+  assert.deepEqual(await blast,["Wall: 3 structural damage, DP 10 to 7"]);
+  await assert.rejects(edit,{message:TERRAIN_CHANGED});
+  assert.equal(flagsOf(block).terrain.dp,7);
+});
+
+test("a blast retried through the real command path after a failed save applies once and shares its roll",async()=>{
+  const p=driver("Grenadier");p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p);token(p,100,300,0);canvas.scene=scene;
+  const surviving=obstacle("Concrete block",10,rect(100,350,30,75)),destroyed=obstacle("Crate",2,rect(140,350,30,75));
+  flagsOf(surviving).grenadeBlasts=[{id:"long-resolved",total:2,dice:[2],result:"2 structural damage, DP 12 to 10"}];
+  await command("setupPersonal",p,{preset:"blastGrenade",impactFuse:true});await command("start");
+  const item=p.items.find(entry=>entry.system.kind==="personalGrenade");
+  // The encounter save after the blast fails, leaving the grenade unresolved in the saved encounter.
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async(scope,key,value)=>{if(!failed&&key!=="carriedObstacles"&&key!=="phaseDebris"&&value?.grenadeHistory?.length){failed=true;throw new Error("save lost");}return set(scope,key,value);};
+  const warn=console.warn;console.warn=()=>{};
+  try{await command("throwGrenade",p,{itemId:item.id,x:1.25,y:3.75});}catch{}finally{console.warn=warn;}
+  assert.ok(failed);assert.equal(saved.grenades.length,1);
+  assert.equal(flagsOf(surviving).terrain.dp,7);assert.equal(flagsOf(destroyed).terrain,undefined);
+  // A fresh roll would now come up 6.
+  const Roll=globalThis.Roll;globalThis.Roll=class extends Roll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=6;this.dice=[{results:[{result:6,active:true}]}];}return this;}};
+  const report=await command("next");globalThis.Roll=Roll;
+  assert.match(report,/fragmentation grenade: 1d6 \[3\] = 3/);
+  assert.match(report,/Grenadier: 3 personal damage queued/);
+  assert.match(report,/Concrete block: 3 structural damage, DP 10 to 7 \(this blast was already applied\)/);
+  assert.match(report,/Crate: destroyed by 3 structural damage; its fixed-obstacle tag is removed \(this blast was already applied\)/);
+  assert.equal(flagsOf(surviving).terrain.dp,7);assert.equal(saved.grenades.length,0);
+  // The long-resolved grenade's record was dropped; this blast's remains.
+  assert.deepEqual(flagsOf(surviving).grenadeBlasts.map(entry=>entry.id),[saved.grenadeHistory.at(-1).id]);
 });
