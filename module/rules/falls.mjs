@@ -53,14 +53,25 @@ export function fallTireSplit({total,tires,solid=false,picks=[]}) {
   return {exempt:false,tires:placed,underbody:placed.reduce((sum,entry)=>sum+entry.excess,0)};
 }
 
+const DROP_KINDS=["front","rear","side"],DROP_SIDES=["left","right"];
+// Admits a saved drop: {kind:"front"|"rear"} or {kind:"side", side, controlled}.
+export function readDrop(value) {
+  const invalid=()=>new Error("The saved edge drop is unsupported; the GM reviews this vehicle's turn state.");
+  if(!value||typeof value!=="object"||Array.isArray(value)||!DROP_KINDS.includes(value.kind))throw invalid();
+  if(value.kind!=="side"){if(Object.keys(value).length!==1)throw invalid();return {kind:value.kind};}
+  if(!DROP_SIDES.includes(value.side)||typeof value.controlled!=="boolean"||Object.keys(value).length!==3)throw invalid();
+  return {kind:"side",side:value.side,controlled:value.controlled};
+}
+
 // A new fall record: the vehicle leaves support now, at `speed`, from
 // `heightInches`. Timing is the fall table's (impact assessed at the start of
-// the first movement phase at or after landing).
-export function fallStartRecord({heightInches,speed,at,id}) {
+// the first movement phase at or after landing). `drop` is the side or end
+// drop over a scene edge that starts it (module/rules/edge-drops.mjs).
+export function fallStartRecord({heightInches,speed,at,id,drop}) {
   const row=fallRow(heightInches);
   const plan=fallPlan({heightInches,speed:Math.abs(finite(speed,"Speed",{min:-300,max:300})),departure:at});
   if(typeof id!=="string"||!id)throw new TypeError("Fall id");
-  return {kind:"fall",id,heightInches,speed:plan.speed,damage:row.damage,departure:{turn:at.turn,phase:at.phase},landing:plan.landing,impactAt:plan.impactAssessment};
+  return {kind:"fall",id,heightInches,speed:plan.speed,damage:row.damage,departure:{turn:at.turn,phase:at.phase},landing:plan.landing,impactAt:plan.impactAssessment,...(drop!=null?{drop:readDrop(drop)}:{})};
 }
 
 // Admits a saved fall record (null when none). A record whose timing does not
@@ -70,9 +81,9 @@ export function readFalling(value) {
   const invalid=()=>new Error("The saved fall record is unsupported; the GM reviews this vehicle's turn state before resolving the fall.");
   if(!plainObject(value)||value.kind!=="fall")throw invalid();
   let expected;
-  try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id});}
+  try{expected=fallStartRecord({heightInches:value.heightInches,speed:value.speed,at:value.departure??{},id:value.id,drop:value.drop});}
   catch{throw invalid();}
-  if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt}))throw invalid();
+  if(JSON.stringify(expected)!==JSON.stringify({kind:value.kind,id:value.id,heightInches:value.heightInches,speed:value.speed,damage:value.damage,departure:value.departure,landing:value.landing,impactAt:value.impactAt,...(value.drop!=null?{drop:value.drop}:{})}))throw invalid();
   return expected;
 }
 

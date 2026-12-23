@@ -9,6 +9,7 @@
 // fall twice; the vehicle's fall record is then removed.
 import {fallImpactDue,fallRemainderCount,fallStartRecord,fallTireSplit,readFalling} from "../rules/falls.mjs";
 import {readAirborne} from "../rules/airborne.mjs";
+import {dropLanding,landingControl,dropFire,SLIDE_PER_TURN} from "../rules/edge-drops.mjs";
 import {finite} from "../rules/validation.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
@@ -16,11 +17,13 @@ import {gmNotice,failureText} from "./gm-notice.mjs";
 const KEPT_FALLS=50;
 const recordOf=actor=>actor.system.turnState?.falling??null;
 
-// One write, read back: the fall record is saved as requested or the command fails.
-async function writeFalling(actor,value,message) {
+const readPath=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
+// One write, read back: the fall record (and `also`, other paths written with
+// it) is saved as requested or the command fails.
+export async function writeFalling(actor,value,message,also={}) {
   let error=null;
-  try{await actor.update({"system.turnState.falling":value});}catch(caught){error=caught;}
-  if(sameFacts(recordOf(actor),value===null?null:JSON.parse(JSON.stringify(value))))return;
+  try{await actor.update({"system.turnState.falling":value,...also});}catch(caught){error=caught;}
+  if(sameFacts(recordOf(actor),value===null?null:JSON.parse(JSON.stringify(value)))&&Object.entries(also).every(([path,expected])=>sameFacts(readPath(actor,path)??null,expected)))return;
   if(error)gmNotice(`${actor.name}: ${message} (${failureText(error)}).`);
   throw new Error(error?`${message} (the GM has the reason)`:message);
 }
@@ -48,36 +51,88 @@ export function planFallImpact(actor,payload,state) {
   return record;
 }
 
+// The plain wheels-down split: tire hits and the underbody's excess.
+async function plainSplit(actor,total,deps,hit,lines) {
+  const tires=JSON.parse(JSON.stringify(actor.system.tires)),solid=actor.system.design?.tire==="solid";
+  // One point each to tires chosen at random, without repeats.
+  const left=[...Array(solid?0:tires.filter(tire=>!tire.missing&&!tire.wheelLost&&tire.value>0).length).keys()],picks=[],pickRolls=[];
+  for(let point=fallRemainderCount({total,tires,solid});point>0;point--){const index=await deps.pick(left.length);pickRolls.push(index+1);picks.push(left.splice(index,1)[0]);}
+  const split=fallTireSplit({total,tires,solid,picks});
+  if(split.exempt)lines.push("solid tires: no damage from a wheels-down fall");
+  for(const entry of split.tires)lines.push(`${tires[entry.index].label??`Tire ${entry.index+1}`}: ${entry.share}${entry.excess?` (${entry.damage} to the tire, ${entry.excess} on to the underbody)`:""}`);
+  if(pickRolls.length)lines.push(`remainder tires picked (1dN among those left) ${pickRolls.join(", ")}`);
+  if(!split.exempt&&!split.tires.length)lines.push("no tires left: all to the underbody");
+  if(split.underbody>0)lines.push(`underbody ${split.underbody}`);
+  return [...split.tires.filter(entry=>entry.damage>0).map(entry=>({...hit,tire:entry.index,amount:entry.damage})),...(split.underbody>0?[{...hit,side:"underbody",amount:split.underbody}]:[])];
+}
+
+// An edge drop's landing (module/rules/edge-drops.mjs): the facing down takes
+// the damage (underbody: the plain split), then any tip after landing. What
+// changes on the vehicle when it lands is returned as `after`, written with
+// the removal of the fall record.
+async function dropOutcome(actor,record,total,deps,hit,lines) {
+  const landing=dropLanding(record,record.drop),hits=[],after={};
+  lines.push(`${record.drop.kind==="side"?`over its ${record.drop.side} side, ${record.drop.controlled?"control held":"control lost"}`:`over ${record.drop.kind} end first`}; ${landing.phases} movement phase${landing.phases===1?"":"s"} of tumbling: lands ${landing.down} down`);
+  if(landing.plain)hits.push(...await plainSplit(actor,total,deps,hit,lines));
+  else{lines.push(`${landing.down} ${total}`);if(total>0)hits.push({...hit,side:landing.down,amount:total});}
+  if(landing.then?.perTire) {
+    const parts=[];
+    for(const [index,tire] of actor.system.tires.entries()) {
+      if(tire.missing||tire.wheelLost||!(tire.value>0))continue;
+      const rolled=await deps.roll(landing.then.dice);parts.push(`${tire.label??`Tire ${index+1}`} ${rolled.total}`);
+      if(rolled.total>0)hits.push({...hit,dice:rolled.dice,tire:index,amount:rolled.total});
+    }
+    lines.push(`tips onto its wheels: 1d6 to each tire${parts.length?` (${parts.join(", ")})`:" (none left)"}`);
+  } else if(landing.then) {
+    const rolled=await deps.roll(landing.then.dice);lines.push(`tips onto its ${landing.then.location}: ${landing.then.dice} [${rolled.dice.join(", ")}] = ${rolled.total}`);
+    if(rolled.total>0)hits.push({...hit,dice:rolled.dice,side:landing.then.location,amount:rolled.total});
+  }
+  if(landing.upsideDown){after["system.turnState.upsideDown"]=true;lines.push("upside down");}
+  if(landing.slide){after["system.turnState.edgeSlide"]={perTurn:SLIDE_PER_TURN,roof:landing.upsideDown};lines.push(`slides${landing.upsideDown?" on its roof":""}, slowing ${SLIDE_PER_TURN} mph a turn`);}
+  if(landing.landingControl) {
+    after["system.handling"]=-6;
+    const check=landingControl({speed:record.speed,roll:(await deps.roll("1d6")).total});
+    if(check.success)after["system.speed"]=0;
+    lines.push(`handling -6; control check at ${record.speed} mph, target ${check.target}: ${check.success?"held, it stops":"lost, it keeps rolling (the GM resolves the roll)"}`);
+  }
+  if(landing.fire) {
+    const roll=(await deps.roll("1d6")).total,fire=dropFire(roll);
+    if(fire)after["system.burning"]=true;
+    lines.push(`fire 1d6 ${roll}: ${fire?"it catches fire":"no fire"}`);
+  }
+  return {hits,after};
+}
+
 // deps: roll, pick (a random index below its length), saveEncounter, encounter (the saved encounter), travelHeading.
 export async function resolveFallImpact(actor,payload,state,deps) {
-  const record=planFallImpact(actor,payload,state),lines=[];
+  const record=planFallImpact(actor,payload,state);
   const queued=(deps.encounter().falls??[]).includes(record.id);
+  let lines=[],after={};
   if(!queued) {
-    const tires=JSON.parse(JSON.stringify(actor.system.tires)),solid=actor.system.design?.tire==="solid";
     const rolled=await deps.roll(record.damage),total=Math.max(0,rolled.total);
     lines.push(`${actor.name}: ${record.heightInches}" fall impact, ${record.damage} [${rolled.dice.join(", ")}] = ${total}${total!==rolled.total?` (${rolled.total}, no damage below 0)`:""}`);
-    // One point each to tires chosen at random, without repeats.
-    const left=[...Array(solid?0:tires.filter(tire=>!tire.missing&&!tire.wheelLost&&tire.value>0).length).keys()],picks=[],pickRolls=[];
-    for(let point=fallRemainderCount({total,tires,solid});point>0;point--){const index=await deps.pick(left.length);pickRolls.push(index+1);picks.push(left.splice(index,1)[0]);}
-    const split=fallTireSplit({total,tires,solid,picks});
-    if(split.exempt)lines.push("solid tires: no damage from a wheels-down fall");
-    for(const entry of split.tires)lines.push(`${tires[entry.index].label??`Tire ${entry.index+1}`}: ${entry.share}${entry.excess?` (${entry.damage} to the tire, ${entry.excess} on to the underbody)`:""}`);
-    if(pickRolls.length)lines.push(`remainder tires picked (1dN among those left) ${pickRolls.join(", ")}`);
-    if(!split.exempt&&!split.tires.length)lines.push("no tires left: all to the underbody");
     const hit={actorUuid:actor.uuid,dice:rolled.dice,controlAmount:0,travelHeading:deps.travelHeading,cause:"fall",fall:record.id};
-    const hits=[...split.tires.filter(entry=>entry.damage>0).map(entry=>({...hit,tire:entry.index,amount:entry.damage})),...(split.underbody>0?[{...hit,side:"underbody",amount:split.underbody}]:[])];
-    if(split.underbody>0)lines.push(`underbody ${split.underbody}`);
-    // The hits and the fall's id are saved together; the id read back confirms both.
-    state.pending.push(...hits);state.falls=[...(state.falls??[]),record.id].slice(-KEPT_FALLS);
+    let hits;
+    if(record.drop)({hits,after}=await dropOutcome(actor,record,total,deps,hit,lines));
+    else hits=await plainSplit(actor,total,deps,hit,lines);
+    lines.push(hits.length?"queued for phase end":"nothing to apply");
+    // The hits, the fall's id and what the landing changes are saved together;
+    // the id read back confirms them, and a repeat applies the saved landing.
+    const falls=[...(state.falls??[]),record.id].slice(-KEPT_FALLS);
+    state.pending.push(...hits);state.falls=falls;
+    state.fallLandings=Object.fromEntries(Object.entries({...(state.fallLandings??{}),[record.id]:{after,lines}}).filter(([id])=>falls.includes(id)));
     let error=null;
     try{await deps.saveEncounter(state);}catch(caught){error=caught;}
     if(!(deps.encounter().falls??[]).includes(record.id)) {
-      state.pending.splice(0,Infinity,...state.pending.filter(entry=>!hits.includes(entry)));state.falls=state.falls.filter(id=>id!==record.id);
+      state.pending.splice(0,Infinity,...state.pending.filter(entry=>!hits.includes(entry)));state.falls=state.falls.filter(id=>id!==record.id);delete state.fallLandings[record.id];
       if(error)gmNotice(`${actor.name}: the fall damage could not be queued (${failureText(error)}).`);
       throw new Error(`The fall damage was not queued${error?" (the GM has the reason)":""}; nothing was applied and the fall stays recorded. Resolve the impact again.`);
     }
-    lines.push(hits.length?"queued for phase end":"nothing to apply");
-  } else lines.push(`${actor.name}: this fall's impact was already queued; only its record remains to be cleared`);
-  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed; resolve the impact again to remove it (its damage is not queued twice)`);
+  } else {
+    const kept=deps.encounter().fallLandings?.[record.id];
+    after=kept?.after??{};
+    lines=[`${actor.name}: this fall's impact was already queued; only its record remains to be cleared${Object.keys(after).length?`, with the landing as rolled (${kept.lines.slice(1).join("; ")})`:""}`];
+  }
+  await writeFalling(actor,null,`${lines.join("; ")}. The fall record could not be removed${Object.keys(after).length?" and the landing was not applied":""}; resolve the impact again (its damage is not queued twice)`,after);
   return `${lines.join("; ")}.`;
 }

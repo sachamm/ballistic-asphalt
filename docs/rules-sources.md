@@ -911,9 +911,10 @@ Implementation policies (not settled source contracts):
   matching the existing GM hazard command. Road-condition difficulty applies
   as it does for other hazards.
 
-Not yet wired: side, end and full edge-drop outcomes. Wheels-down fall timing
-and impact are wired (next section), and so are scene edges with the
-single-corner drop ("Scene edges and the single-corner drop", below).
+Wheels-down fall timing and impact are wired (next section), and so are scene
+edges with the single-corner drop and the side, end and full drops ("Scene
+edges and the single-corner drop" and "Side, end and full edge drops",
+below).
 
 ### Wheels-down fall impact, December 23, 2026
 
@@ -1022,10 +1023,9 @@ Implementation policies (not settled source contracts):
   along the move's path. On a roll or vault there are no wheels down: crossing
   an edge is reported for the GM to resolve. A move stopped part way, or a
   counter not where the move ended, leaves the edges to the GM.
-- Two or more corners over (a side, end or full drop, or a set the rules do not
-  name) are reported with the edge height, and nothing is applied. The trace
-  stops where the vehicle goes over. Side, end and full drops are the next
-  slice of #209.
+- Two or more corners over make a side, end or full drop (next section); a set
+  the rules do not name is reported for the GM. The trace stops where the
+  vehicle goes over.
 - The HC penalty follows the saved record (`turnState.edgeCorner`). It is kept
   across a new encounter's start, with handling at -6. The GM can clear a stale
   record from the sheet, which gives the 2 back.
@@ -1039,6 +1039,67 @@ Implementation policies (not settled source contracts):
 - A flagged Wall that cannot be an edge (one saved before the form check, or
   edited outside it) is not used. The GM gets the reason, and the move result
   notes it.
+
+### Side, end and full edge drops, December 23, 2026
+
+Issue #209 again, Sacha's decisions of 2026-12-23 (Classic 2014, pp. 15–16):
+- **End over** (front or rear first): the vehicle tumbles one facing per
+  movement phase.
+  - Top down: the fall damage goes to the top armor, and the vehicle stays
+    upside down.
+  - Underbody down: the plain wheels-down rule.
+  - Rear down: the full fall damage goes to the rear armor. The vehicle then
+    tips onto its wheels, which take 1d6 each. "Each" is an assumption Sacha
+    was told.
+  - Front down: the mirror image, also told to Sacha. The full damage goes to
+    the front armor. The vehicle then tips onto its top for 1d6 and slides on
+    its roof, slowing 30 mph a turn.
+- **Side over:** a control roll at D3.
+  - Success: the vehicle lands on its tires with the plain fall damage and
+    slows 30 mph a turn.
+  - Failure: it tumbles one side per movement phase, and the side down takes
+    the fall damage. Then handling goes to -6, a control check is made at its
+    original speed, and it catches fire on 4–6 on 1d6.
+- A cycle wheel going over is an end drop: front wheel front first, rear wheel
+  rear first. Trikes are treated like cars.
+
+Implementation (`module/rules/edge-drops.mjs`, `module/services/edges.mjs`,
+`module/services/falls.mjs`; tested in `tests/edge-drops.test.mjs`).
+Implementation policies (not settled source contracts):
+- When the trace finds a drop, the fall is recorded at once from the edge's
+  height, departing in the current phase at the current speed. The record
+  carries the drop. A full drop (every wheel over in one step) is a plain
+  wheels-down fall.
+- The side drop's control roll is made as the vehicle goes over, and the
+  handling it leaves is saved with the fall.
+- The drop is left to the GM in these cases: edges of different heights, a
+  vehicle outside the encounter, a fall or flight already recorded, or a
+  corner set the rules do not name. The counter is not moved back to where it
+  went over; the GM places it.
+- A single-corner record is cleared, with its HC back, when the vehicle goes
+  over.
+- The number of facings or sides turned is the fall table's movement phases
+  over the fall: `countMovementPhases` at the speed the vehicle left with,
+  from the departure phase. A side roll goes drop side, then top, then the
+  other side, then underbody.
+- **Resolve fall impact** places the landing. The fall damage and any tip's 1d6
+  are queued together as hits at the landing, without waiting a phase for the
+  tip. Tip dice go only to tires still on the vehicle. As for the plain fall,
+  there is no wheelguard interception, no damage hazard and no collision
+  damage modifier.
+- What the landing changes on the vehicle is saved in the encounter with the
+  queued hits, and written in one update that also removes the fall record. A
+  repeat after a failed write applies the same landing without new dice. The
+  changes are: upside down, the 30 mph slide, handling -6, a stop after a held
+  landing check, and fire.
+- A held landing check after a failed side drop stops the vehicle, as
+  `edgeDropOutcome`'s `stopsOnLanding` reads. A lost one leaves it rolling,
+  and the GM resolves the roll.
+- The slide takes 30 mph off at each turn's end, after other end-of-turn
+  slowing, until the vehicle stops; then the slide record is removed.
+- The upside-down mark stays until the GM clears it with **Clear edge landing**
+  on the sheet. No rule reads it yet. It and the slide are kept across a new
+  encounter's start.
 
 ### Recorded jump flight, December 20, 2026
 
