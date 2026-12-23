@@ -3101,6 +3101,37 @@ module has deterministic source-based expectations and no production importer,
 presets or world writes. Gas history, scene/occupant classification and automatic
 payload adoption remain unimplemented; this does not certify a Classic profile.
 
+## Grenade blasts against fixed obstacles
+
+Issue #18 connects the destructible-object helper to the scene. When a
+fragmentation, thermal or smoke/fire grenade bursts, each Region tagged as a
+fixed obstacle with DP left takes the blast's structural damage if any part of
+the Region is within half an inch (Classic 2014 pp. 22, 28, 35–36; the same
+vehicle-scale d6 the blast uses for vehicles). Needle grenades never damage
+obstacles. The code is `module/rules/grenade-obstacles.mjs` (reach) and
+`module/services/grenade-obstacles.mjs` (the Region write), tested in
+`tests/grenade-obstacles.test.mjs`.
+
+Interpretations for Sacha to confirm:
+
+- Fixed obstacles accumulate damage, as other destructible objects do and as the
+  fixed-obstacle collision code already does. The building rule (a single hit
+  must meet the wall's DP) is not applied to them.
+- Reach is measured to the Region's nearest point, not its centre. A blast inside
+  the Region always reaches it.
+- Walls and vehicle counters between the burst and that nearest point shield the
+  obstacle, as they shield people and vehicles.
+- Fire from thermal and smoke/fire grenades does not affect Regions, and
+  elevation is ignored.
+- At 0 DP the obstacle is destroyed and loses its fixed-obstacle tag, matching a
+  collision that breaks it.
+
+Each damaged Region records the grenade's id in the same update as its DP, so a
+phase end that is retried after a failed save never applies one blast twice.
+A failed or unconfirmed write is reported publicly without its reason; the GM
+gets the reason and checks the DP. Buildings (breaches and collapse) still need
+scene geometry and remain open.
+
 ## Grenade blast and fire payloads
 
 Rendered Classic pp. 28 and 36 supply the implemented fragmentation, needle,

@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Structural grenade blasts against DP-rated fixed-obstacle Regions (issue #18).
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {polygonDistance,fixedObstacleBlastReach} from "../module/rules/grenade-obstacles.mjs";
+import {blastFixedObstacles} from "../module/services/grenade-obstacles.mjs";
+import {resetGameplay,driver,token,command,scene,saved,RegionDocument,Collection,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
+
+const square=(x,y,size=0.25)=>[{x,y},{x:x+size,y},{x:x+size,y:y+size},{x,y:y+size}];
+const obstacleRegion=(id,dp,x,y,size)=>({id,name:id,kind:"fixedObstacle",dp,points:square(x,y,size)});
+
+test("a polygon's distance is zero inside it and measured to its nearest edge outside",()=>{
+  assert.deepEqual(polygonDistance({x:0.1,y:0.1},square(0,0)),{distance:0,nearest:{x:0.1,y:0.1}});
+  const outside=polygonDistance({x:0.5,y:0.1},square(0,0));
+  assert.ok(Math.abs(outside.distance-0.25)<1e-12);assert.deepEqual(outside.nearest,{x:0.25,y:0.1});
+  assert.throws(()=>polygonDistance({x:0,y:0},[{x:0,y:0}]),/at least 3 points/);
+});
+
+test("a structural blast reaches fixed obstacles with DP within half an inch, unless shielded",()=>{
+  const regions=[obstacleRegion("near",10,0.3,0,0.25),obstacleRegion("far",10,0.6,0,0.25),obstacleRegion("spent",0,0,0.3,0.25),{id:"crate",name:"crate",kind:"obstacle",points:square(-0.3,0)},obstacleRegion("under",5,-0.1,-0.1,0.3)];
+  const point={x:0,y:0.1};
+  assert.deepEqual(fixedObstacleBlastReach("fragmentation",point,regions).map(target=>[target.id,Number(target.distance.toFixed(3))]),[["under",0],["near",0.3]]);
+  for(const payload of ["thermal","smokeFire"])assert.deepEqual(fixedObstacleBlastReach(payload,point,regions).map(target=>target.id),["under","near"]);
+  // Flechettes do no structural damage.
+  assert.deepEqual(fixedObstacleBlastReach("needles",point,regions),[]);
+  // A wall between the blast and the obstacle's nearest point shields it; the obstacle the blast sits in is always reached.
+  const wall={id:"w",a:{x:0.15,y:-1},b:{x:0.15,y:1}};
+  assert.deepEqual(fixedObstacleBlastReach("fragmentation",point,regions,{segments:[wall]}).map(target=>target.id),["under"]);
+  assert.throws(()=>fixedObstacleBlastReach("concussion",point,regions),/grenade payload/);
+});
+
+// Command path. The fixture scene has 100 px per tabletop inch and every die rolls 3.
+beforeEach(()=>resetGameplay());
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function obstacle(name,dp,shape) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";region.uuid=`Scene.scene.Region.${region.id}`;
+  Object.assign(region.source,{name,shapes:[shape],flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp}}}});
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
+  region.unsetFlag=async(scope,key)=>{delete region.source.flags?.[scope]?.[key];return region;};
+  scene.regions.push(region);return region;
+}
+const flagsOf=region=>region.source.flags["ballistic-asphalt"]??{};
+// An impact-fused grenade thrown at (1.25, 3.75) bursts on landing; the block covers its landing area.
+async function thrown(preset,dp,shape=rect(100,350,75,75)) {
+  const p=driver("Grenadier");p.system.pedestrian={pace:"stationary"};p.system.bodyArmor={value:100,max:100};game.actors.push(p);token(p,100,300,0);canvas.scene=scene;
+  const block=obstacle("Concrete block",dp,shape);
+  await command("setupPersonal",p,{preset,impactFuse:true});
+  if(["thermalGrenade","smokeFireGrenade"].includes(preset)){await command("setupPersonal",p,{preset:"fireSuit"});await command("wearFireSuit",p,{itemId:p.items.at(-1).id});}
+  await command("start");
+  const item=p.items.find(entry=>entry.system.kind==="personalGrenade");
+  const report=await command("throwGrenade",p,{itemId:item.id,x:1.25,y:3.75});
+  return {p,block,report};
+}
+
+for(const [preset,damage] of [["blastGrenade",3],["thermalGrenade",3],["smokeFireGrenade",1]])test(`a ${preset} blast lowers a fixed obstacle's DP by its structural damage`,async()=>{
+  const {block,report}=await thrown(preset,10);
+  assert.match(report,new RegExp(`Concrete block: ${damage} structural damage, DP 10 to ${10-damage}`));
+  assert.deepEqual(flagsOf(block).terrain,{kind:"fixedObstacle",dp:10-damage});
+  assert.equal(flagsOf(block).grenadeBlasts.length,1);
+});
+
+test("a blast that brings a fixed obstacle to 0 DP destroys it and removes its tag",async()=>{
+  const {block,report}=await thrown("blastGrenade",2);
+  assert.match(report,/Concrete block: destroyed by 3 structural damage; its fixed-obstacle tag is removed/);
+  assert.equal(flagsOf(block).terrain,undefined);assert.equal(flagsOf(block).grenadeBlasts.length,1);
+});
+
+test("flechettes and obstacles out of reach are left as they were",async()=>{
+  const needles=await thrown("needleGrenade",10);
+  assert.deepEqual(flagsOf(needles.block).terrain,{kind:"fixedObstacle",dp:10});assert.doesNotMatch(needles.report,/Concrete block/);
+  resetGameplay();
+  const far=await thrown("blastGrenade",10,rect(400,350,25,25));
+  assert.deepEqual(flagsOf(far.block).terrain,{kind:"fixedObstacle",dp:10});assert.doesNotMatch(far.report,/Concrete block/);
+});
+
+test("a blast resolved again (a phase end retried) is applied to an obstacle only once",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
+  const grenade={id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}};
+  assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Wall: 4 structural damage, DP 10 to 6"]);
+  assert.deepEqual(await blastFixedObstacles(grenade,scene,4,{scale:100}),["Wall: this blast was already applied"]);
+  assert.equal(flagsOf(block).terrain.dp,6);
+  // Another grenade still counts.
+  assert.deepEqual(await blastFixedObstacles({...grenade,id:"g2"},scene,4,{scale:100}),["Wall: 4 structural damage, DP 6 to 2"]);
+  assert.deepEqual(flagsOf(block).grenadeBlasts,["g1","g2"]);
+});
+
+test("a failed obstacle write is reported generically, with the reason for the GM",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
+  block.update=async()=>{throw new Error("socket lost");};
+  const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
+  let reports;try{reports=await blastFixedObstacles({id:"g1",type:"thermal",position:{x:1.25,y:1.25}},scene,6,{scale:100});}finally{console.warn=warn;}
+  assert.deepEqual(reports,["Wall: 6 structural damage, DP 10 to 4, but this could not be confirmed saved (the GM has the reason); the GM checks its DP"]);
+  assert.ok(gm.some(text=>text.startsWith("Wall: the grenade blast's damage could not be confirmed saved: socket lost")),gm.join("\n"));
+  assert.equal(flagsOf(block).terrain.dp,10);
+});
+
+test("a non-GM client changes no obstacle",async()=>{
+  canvas.scene=scene;const block=obstacle("Wall",10,rect(100,100,50,50));
+  const warn=console.warn;console.warn=()=>{};gmNotices();
+  let reports;try{reports=await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:1.25}},scene,3,{scale:100,user:{isGM:false}});}finally{console.warn=warn;}
+  assert.match(reports[0],/could not be confirmed saved \(the GM has the reason\)/);assert.equal(flagsOf(block).terrain.dp,10);
+});

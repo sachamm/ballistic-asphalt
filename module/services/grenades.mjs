@@ -18,6 +18,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
 import {privately} from "./gm-notice.mjs";
+import {blastFixedObstacles} from "./grenade-obstacles.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const PAYLOADS=["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS)];
 function ready(actor,itemId) {
@@ -188,6 +189,8 @@ async function blast(grenade,scene,state,deps) {
     }
     state.pending.push({actorUuid:actor.uuid,side,amount,dice:damage.dice,burst:true,controlAmount:total,fireModifier:profile.fireModifier??0,burnDuration:profile.burnDuration??0,travelHeading:travelHeadingOf(token,actor.system.speed),cause:"grenade blast"});reports.push(`${actor.name}, ${side}: ${amount} queued`);
   }
+  // DP-rated fixed obstacles in reach take structural damage now (issue #18).
+  reports.push(...await blastFixedObstacles(grenade,scene,damage.total,{segments,scale:scene.grid.size*15/scene.grid.distance}));
   grenade.blastRoll=damage.total;return `${grenade.type} grenade: 1d6 [${damage.dice.join(", ")}] = ${damage.total}; ${reports.length?reports.join("; "):"no exposed targets in blast reach"}.`;
 }
 async function detonate(grenade,scene,state,deps) {
