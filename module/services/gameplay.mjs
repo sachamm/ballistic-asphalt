@@ -23,7 +23,7 @@ import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
 import {characterAction} from "./characters.mjs";
 import {tireLossEvents,tireCondition} from "../rules/tires.mjs";
 import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs";
-import {collisionPlanText,ramFormula} from "../rules/collision-preview.mjs";
+import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
 import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/vehicles.mjs";
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
@@ -2908,7 +2908,8 @@ function planVehicleCollision(actor,source,target,payload,state) {
 }
 // The sheet's read-only plan for a collision with the targeted counter: the
 // refusal the command would give now, or its type, facings, impact speed, ram
-// dice, each vehicle's damage factors, speeds after and control hazards.
+// dice, each vehicle's damage factors, speeds after and control hazards. A plan
+// also carries its canvas overlay (scene pixels) for the source counter's scene.
 export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
   try {
     const state=encounter();
@@ -2917,11 +2918,12 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
     if(!source||source.documentName!=="Token"||source.actor?.uuid!==actor.uuid)return {ready:false,text:"Choose your counter on this scene to preview a collision."};
     if(!targetUuid)return {ready:false,text:"Target the other vehicle's counter to preview a collision."};
     const target=foundry.utils.fromUuidSync(targetUuid);
-    const {selected,sideA,sideB,input}=planVehicleCollision(actor,source,target,selection,state);
-    const result=collisionResult(input);
+    const {sourceShape,targetShape,selected,sideA,sideB,input}=planVehicleCollision(actor,source,target,selection,state);
+    const result=collisionResult(input),finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
     return {ready:true,text:collisionPlanText({nameA:actor.name,nameB:target.actor.name,selected,result,sideA,sideB,ramplateA:input.ramplateA,ramplateB:input.ramplateB,
-      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),
-      finalSpeedA:collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB:collisionFinalSpeed(target.actor.system.speed,result.speedB)})};
+      spikesA:Boolean(result.dice.count&&bumperSpikesAtContact(actor.items.contents,sideA)),spikesB:Boolean(result.dice.count&&bumperSpikesAtContact(target.actor.items.contents,sideB)),finalSpeedA,finalSpeedB}),
+      // The same plan for the canvas, on the source counter's scene.
+      overlay:{sceneId:source.parent.id,...collisionOverlay({sourceShape,targetShape,scale:sourceShape.scale,sideA,sideB,selected,result,finalSpeedA,finalSpeedB})}};
   } catch(error) {return {ready:false,text:rejectionText(error)+"."};}
 }
 // A speed after a collision keeps the vehicle's direction sign.
