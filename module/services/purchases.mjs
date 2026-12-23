@@ -223,10 +223,10 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
   const txId=nextTransactionId(),purchased={...createPaidModificationStock(quote),stockId,txId};
   stock.push(purchased);
   log.push({operation:"purchase",...(commandId()?{command:commandId()}:{}),stockId,txId,target:`${facing} ${layer} armor (${points} points)`,mechanicId:context.person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,originalMatch:quote.originalMatch,success:true,minutes:0});
-  // Only a legacy snapshot is saved here; a recorded profile other than the one priced from is then distrusted.
-  const recorded=Boolean(actor.system.originalArmor?.recorded);
+  // The profile priced from is part of the write (a legacy snapshot is saved, a recorded one written back unchanged), so
+  // the read-back covers it: a profile saved otherwise halts the purchase before any installation, and is distrusted.
   let warning;
-  try{warning=await confirmedUpdate(actor,{"system.service.armorStock":stock,"system.service.log":log,...(recorded?{}:{"system.originalArmor":original})},{
+  try{warning=await confirmedUpdate(actor,{"system.service.armorStock":stock,"system.service.log":log,"system.originalArmor":original},{
     unsaved:"The armor purchase was not saved, so nothing was charged.",
     partial:"The armor purchase was only partly saved."
   },{txId,delta:-quote.total,kind:"purchase",label:armorLabel(purchased),insufficient});}
@@ -235,7 +235,6 @@ export async function purchaseArmor(actor,payload,state,user,roll,designForArmor
     if(note)error.message+=note;
     throw error;
   }
-  warning+=await distrustOriginalArmor(actor,original);
   const head=`Purchased ${points} ${layer} armor points for the ${facing}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.${warning}`;
   // Paid: installation problems are reported, not thrown.
   try {return `${head} ${await installArmor(actor,{...payload,stock:stockId},state,user,roll,designForArmor,recalculate)}`;}
@@ -297,8 +296,10 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     ({stock,index}=now);
   }
   const log=serviceLog(actor);
-  log.push({operation:"installArmor",...(commandId()?{command:commandId()}:{}),stockId:entry.stockId,txId:entry.txId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
-  const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};
+  // The profile as read before the attempt is kept in the log entry for recovery, and written back with the commit so the
+  // read-back covers it: a hook that alters it during the commit halts the installation as a partial save.
+  log.push({operation:"installArmor",...(commandId()?{command:commandId()}:{}),originalArmor:planned.original,stockId:entry.stockId,txId:entry.txId,target:`${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes});
+  const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log,"system.originalArmor":planned.original,"system.design":planned.design};
   if(result.success) {
     const [valueField,maxField]=ARMOR_LAYER_FIELDS[entry.layer],facing=actor.system.armor[entry.facing];
     if(result.remainingStock)stock[index]=result.remainingStock;else stock.splice(index,1);

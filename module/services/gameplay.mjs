@@ -1417,6 +1417,8 @@ async function buildVehicle(actor,state) {
   // A power unit left by an unfinished first build (the build's own marker, saved with initialization) is not the
   // vehicle's: the retry is a first build again, and that unit is removed and created anew rather than kept as it is.
   const firstBuildPlant=!actor.system.initialized&&actor.flags?.[ID]?.firstBuildPlant===true;
+  // Items an earlier first build created malformed and could not remove, recorded by id: removed before anything is created.
+  const rejected=!actor.system.initialized&&Array.isArray(actor.flags?.[ID]?.rejectedItems)?actor.flags[ID].rejectedItems.filter(id=>typeof id==="string"):[];
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||!firstBuildPlant&&actor.items.some(item=>item.system.kind==="plant"));
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
@@ -1462,7 +1464,11 @@ async function buildVehicle(actor,state) {
     const undone=actor.system.initialized!==true;
     return new Error(`${error.message.replace(/\.$/,"")}; ${undone?"the vehicle was left uninitialized, so build it again":"the vehicle could not be left uninitialized, so check its original armor profile before building again"}.${note}`);
   };
-  try{await confirmedSave(actor,{...(fresh?{[`flags.${ID}.firstBuildPlant`]:true}:{}),"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
+  if(rejected.length) {
+    try{await actor.deleteEmbeddedDocuments("Item",rejected.filter(id=>actor.items.get(id)));}catch{}
+    if(rejected.some(id=>actor.items.get(id)))throw new Error("The items an unfinished first build created malformed could not be removed; the GM removes them before building again.");
+  }
+  try{await confirmedSave(actor,{...(fresh?{[`flags.${ID}.firstBuildPlant`]:true,[`flags.${ID}.rejectedItems`]:[]}:actor.flags?.[ID]?.firstBuildPlant===true?{[`flags.${ID}.firstBuildPlant`]:false}:{}),"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate},"The vehicle build was not saved");}
   catch(error){throw await leaveUninitialized(error,await distrustOriginalArmor(actor,originalArmor));}
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   // Each power unit write is read back, resolved or rejected: a cancelled one (no error) is not a completed build.
@@ -1482,18 +1488,25 @@ async function buildVehicle(actor,state) {
     // A power unit saved despite an error completes the build.
     // What the build expects is copied before the submitted data, so a wrapper editing it in place changes only the copy.
     const expected=foundry.utils.deepClone(plantData);
+    // What this creation added is tracked by id, whatever kind a hook gave it.
+    const prior=new Set(actor.items.map(item=>item.id));
     try{await actor.createEmbeddedDocuments("Item",[foundry.utils.deepClone(plantData)]);}catch(error){failure=error;}
-    // The created power unit is read back with its durability, as the existing one is.
-    const created=actor.items.find(item=>item.system.kind==="plant");
-    if(!created)throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
-    // Every planned field (name, type and all of its system data, durability included) is checked, not only durability.
-    const differs=["name","type","system"].filter(key=>!storedHolds(JSON.parse(JSON.stringify(created[key]??null)),expected[key]));
+    const added=actor.items.filter(item=>!prior.has(item.id)),created=added.length===1?added[0]:null;
+    if(!added.length)throw await leaveUninitialized(failure??new Error("The power unit was not created (its creation was cancelled)"));
+    // Every planned field (name, type and all of its system data: kind, location, durability) is checked.
+    const differs=created?["name","type","system"].filter(key=>!storedHolds(JSON.parse(JSON.stringify(created[key]??null)),expected[key])):["number of items"];
     if(differs.length) {
-      const removed=await removePlants();
-      throw await leaveUninitialized(new Error(`The power unit was created with other ${differs.join(", ")} than the build gives it; ${removed?"it was removed":"it could not be removed, and building again replaces it"}`));
+      // Malformed creations are removed by id; any left are recorded so a retry removes them before creating anything.
+      const ids=added.map(item=>item.id);
+      try{await actor.deleteEmbeddedDocuments("Item",ids);}catch{}
+      const left=ids.filter(id=>actor.items.get(id));
+      if(left.length)try{await actor.update({[`flags.${ID}.rejectedItems`]:left});}catch{}
+      const noted=left.length&&sameFacts(actor.flags?.[ID]?.rejectedItems,left);
+      throw await leaveUninitialized(new Error(`The power unit was created with other ${differs.join(", ")} than the build gives it; ${!left.length?"it was removed":noted?"it could not be removed, and building again removes it first":"it could not be removed or recorded; the GM removes it before building again"}`));
     }
-    // Finished: the first-build marker is cleared. Left set it is read only while the vehicle is uninitialized.
+    // Finished: the first-build marker is cleared and read back; left set, the build stops and a rebuild clears it.
     try{await actor.update({[`flags.${ID}.firstBuildPlant`]:false});}catch{}
+    if(actor.flags?.[ID]?.firstBuildPlant!==false)throw new Error(`${actor.name} is built, but its first-build marker could not be cleared; build it again to clear it.`);
   }
   await resizeVehicleCounters(actor);
   return `${fresh?"Initialized":"Recalculated"} ${actor.name}: ${stats.weight} lb, $${stats.cost}, acceleration ${stats.acceleration}, top speed ${stats.topSpeed} mph.`;

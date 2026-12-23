@@ -312,11 +312,11 @@ test("a legacy profile a hook altered on a refused save is marked unrecorded, on
   assert.match(report,/\$88, including \$8 retrofit/);assert.equal(a.system.originalArmor.facings.front.plastic,20);
 });
 
-test("a purchase never rewrites a recorded original armor profile, and distrusts one a hook corrupts",async()=>{
-  // Recorded: the payment write gains a corrupted profile field from a hook.
+test("a purchase writes a recorded original armor profile back unchanged, and halts and distrusts one a hook corrupts",async()=>{
+  // Recorded: the payment write's profile is corrupted by a hook; the purchase is paid but halts.
   const {a,payload}=await builtCar({mechanic:0});
-  interceptUpdates(a,{mutate:update=>({...update,"system.originalArmor.facings.front.plastic":99})});
-  assert.match(await command("purchaseArmor",a,payload),/\$88, .*so it was marked unrecorded\./);
+  interceptUpdates(a,{mutate:update=>({...update,"system.originalArmor":{...update["system.originalArmor"],facings:{...update["system.originalArmor"].facings,front:{plastic:99,metal:0}}}})});
+  await assert.rejects(command("purchaseArmor",a,payload),/only partly saved.*originalArmor.*so it was marked unrecorded\./s);
   assert.equal(a.system.originalArmor.recorded,false);assert.equal(fundsBalance(a.system.service),412);
   // Legacy: the snapshot saved with the purchase is corrupted by a hook.
   interceptUpdates(a,{mutate:update=>{update["system.originalArmor"].facings.front.plastic=99;return update;}});
@@ -414,18 +414,20 @@ test("a fully installed batch restored under another stock id can't install agai
 });
 
 test("a first build whose new power unit a hook altered is left uninitialized, and a retry builds a whole new one",async()=>{
-  const alterations={durability:system=>({...system,durability:{value:1,max:1}}),placement:system=>({...system,location:"rearPlant"})};
+  const alterations={durability:system=>({...system,durability:{value:1,max:1}}),placement:system=>({...system,location:"rearPlant"}),kind:system=>({...system,kind:"extinguisher"})};
   for(const [name,alter] of Object.entries(alterations))for(const removable of [true,false]) {
     resetGameplay();
     const p=driver("Mechanic"),a=vehicle("Car",p),create=a.createEmbeddedDocuments,remove=a.deleteEmbeddedDocuments;game.actors.push(p,a);
     a.createEmbeddedDocuments=async(type,items)=>{a.createEmbeddedDocuments=create;return create.call(a,type,items.map(item=>({...item,system:alter(item.system)})));};
     if(!removable)a.deleteEmbeddedDocuments=async()=>{a.deleteEmbeddedDocuments=remove;};
-    await assert.rejects(command("build",a),removable?/created with other system than the build gives it; it was removed; the vehicle was left uninitialized/:/created with other system than the build gives it; it could not be removed, and building again replaces it; the vehicle was left uninitialized/,name);
-    assert.equal(a.system.initialized,false,name);assert.equal(a.items.some(item=>item.system.kind==="plant"),!removable,name);
+    await assert.rejects(command("build",a),removable?/created with other system than the build gives it; it was removed; the vehicle was left uninitialized/:/created with other system than the build gives it; it could not be removed, and building again removes it first; the vehicle was left uninitialized/,name);
+    const left=a.items.filter(item=>item.name==="Power unit");
+    assert.equal(a.system.initialized,false,name);assert.equal(left.length,removable?0:1,name);
+    if(!removable)assert.deepEqual(a.flags["ballistic-asphalt"].rejectedItems,[left[0].id],name);
     // The retry is a first build again: the altered unit is replaced, never kept with its durability or placement.
     await command("build",a);
     const plants=a.items.filter(item=>item.system.kind==="plant");
-    assert.equal(plants.length,1,name);assert.equal(plants[0].system.location,"frontPlant",name);
+    assert.equal(plants.length,1,name);assert.equal(a.items.filter(item=>item.name==="Power unit").length,1,name);assert.equal(plants[0].system.location,"frontPlant",name);
     assert.ok(plants[0].system.durability.max>1,name);assert.equal(plants[0].system.durability.value,plants[0].system.durability.max,name);
     assert.equal(a.system.initialized,true,name);assert.equal(a.flags["ballistic-asphalt"].firstBuildPlant,false,name);
   }
@@ -458,7 +460,7 @@ test("paid armor is never fitted while the original profile is distrusted, even 
   const {p,a,payload}=await builtCar();
   // The payment write gains a corrupted profile field, so the profile is distrusted and the chained installation stops.
   interceptUpdates(a,{mutate:update=>({...update,"system.originalArmor.facings.front.plastic":99})});
-  assert.match(await command("purchaseArmor",a,payload),/marked unrecorded..*Installation was not completed: The vehicle's original armor profile is not recorded/);
+  await assert.rejects(command("purchaseArmor",a,payload),/only partly saved.*originalArmor.*marked unrecorded\./s);
   assert.equal(a.system.originalArmor.recorded,false);assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
   const install=()=>command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"});
   await assert.rejects(install(),/original armor profile is not recorded/);
@@ -468,6 +470,31 @@ test("paid armor is never fitted while the original profile is distrusted, even 
   assert.equal(a.system.originalArmor.recorded,true);assert.equal(a.system.originalArmor.facings.front.plastic,20);
   assert.match(await install(),/Installed 3 plastic armor points/);
   assert.equal(a.system.armor.front.max,23);assert.equal(a.system.originalArmor.facings.front.plastic,20);
+});
+
+test("a corrupted profile whose distrust write is also cancelled still halts the purchase before any installation",async()=>{
+  const {a,payload}=await builtCar();
+  interceptUpdates(a,{mutate:update=>({...update,"system.originalArmor":{...update["system.originalArmor"],facings:{...update["system.originalArmor"].facings,front:{plastic:99,metal:0}}}})},"cancel");
+  await assert.rejects(command("purchaseArmor",a,payload),/only partly saved.*could not be marked unrecorded; check it before buying armor\./s);
+  assert.equal(a.system.armor.front.max,20);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.armorStock[0].remainingPoints,5);
+});
+
+test("an installation commit whose original profile a hook alters halts as a partial save, with the profile kept in its log entry",async()=>{
+  const {p,a,payload}=await builtCar({mechanic:0});
+  await command("purchaseArmor",a,payload);p.system.mechanic=3;
+  const before=structuredClone(a.system.originalArmor);
+  // Installation writes: the installing mark, then the commit, whose profile loses its recorded flag.
+  interceptUpdates(a,"apply",{mutate:update=>({...update,"system.originalArmor":{...update["system.originalArmor"],recorded:false}})});
+  await assert.rejects(command("installArmor",a,{stock:a.system.service.armorStock[0].stockId,person:p.id,tools:"basic"}),/only partly saved.*originalArmor/s);
+  assert.deepEqual(a.system.service.log.at(-1).originalArmor,JSON.parse(JSON.stringify(before)));
+});
+
+test("a purchase and its installation succeed inside one command scope, and a replay of that command is refused",async()=>{
+  const {a,payload}=await builtCar(),run=()=>withFundsScope("buy-and-fit",()=>execute({action:"purchaseArmor",actorUuid:a.uuid,payload},gm));
+  assert.match(await run(),/Installed 3 plastic armor points/);
+  assert.equal(a.system.armor.front.max,23);const funds=fundsBalance(a.system.service),minutes=a.system.service.minutes;
+  await assert.rejects(run(),/already resolved/);
+  assert.equal(a.system.armor.front.max,23);assert.equal(fundsBalance(a.system.service),funds);assert.equal(a.system.service.minutes,minutes);
 });
 
 test("an installation command resolved again under the same message is refused",async()=>{
