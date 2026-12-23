@@ -135,8 +135,10 @@ use **Raise all linked mechanisms** or **Lower all linked mechanisms** with the
 visible firing-crew selection. The row lists current positions and unavailable
 directions. One crew firing action starts all members; positions change after
 five phases and each mechanism completes independently. Individual controls remain.
-This workflow supports one shared direction and mechanism-only ordinary links;
-mixed weapon/mechanism groups and smart mechanism links are not yet supported.
+Every member moves in the one chosen direction. Ordinary and smart links both
+work. A link that also holds weapons moves its mechanisms only when it is
+fired, with **Fire link and raise** or **Fire link and lower**. A smart link's
+weapons may sit in different locations, but each needs an arc to the target.
 
 ## Adjudication and persistence
 

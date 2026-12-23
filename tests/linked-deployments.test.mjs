@@ -72,7 +72,6 @@ for(const [label,change,match] of [
  ["grouped link quantity",items=>item(items,"pair").system.quantity=2,/quantity|one piece/i],
  ["fixed turret",items=>{item(items,"pair").system.linkMembers=["front","turret"];item(items,"turret").system.popUp=false;},/concealed|unsupported|deployment/i],
  ["mixed weapons and mechanisms",items=>{items.push({id:"gun",type:"weapon",system:{kind:"projectile"}});item(items,"pair").system.linkMembers=["front","gun"];},/mixed|weapons.*mechanisms/i],
- ["smart mechanism link",items=>item(items,"pair").system.kind="smartLink",/ordinary|smart/i],
  ["cycle",items=>item(items,"pair").system.linkMembers=["front","pair"],/cycle/i],
  ["duplicate immediate members",items=>item(items,"pair").system.linkMembers=["front","front"],/two distinct/i],
  ["non-string member",items=>item(items,"pair").system.linkMembers=["front",3],/member|identity/i]

@@ -67,10 +67,15 @@ test("a graph that mixes weapons with mechanisms is a usable mixed link, its wea
   // Its weapons keep the ordinary location rule: different locations still need a smart link.
   const apart=linkDesignReport([gun("a"),gun("b","rear"),turret("t"),link("trio",["a","b","t"])],"trio");
   assert.equal(apart.usable,false);assert.match(apart.issue,/smart link/);
-  // A smart link with mechanisms stays unsupported, awaiting the p. 58 decision.
-  assert.match(linkDesignReport([gun("a"),turret("t"),link("smart",["a","t"],true)],"smart").issue,/smart mechanism links are unsupported/);
-  // So is a smart sublink holding a mechanism; a weapon-only smart sublink beside a mechanism is ordinary.
-  assert.match(linkDesignReport([gun("a"),gun("b"),turret("t"),link("smart",["b","t"],true),link("root",["a","smart"])],"root").issue,/smart mechanism links are unsupported/);
+  // A smart link may hold mechanisms too (Sacha, 2026-12-23), and its weapons
+  // keep the smart-link rule: they can bridge locations.
+  const smart=linkDesignReport([gun("a"),gun("b","rear"),turret("t"),link("smart",["a","b","t"],true)],"smart");
+  assert.equal(smart.mode,"mixed");assert.equal(smart.usable,true);assert.equal(smart.issue,"");assert.deepEqual(smart.mechanismIds,["t"]);
+  // So may a smart sublink, inside an ordinary link whose group shares a location.
+  const nested=linkDesignReport([gun("a"),gun("b"),turret("t"),link("smart",["b","t"],true),link("root",["a","smart"])],"root");
+  assert.equal(nested.mode,"mixed");assert.equal(nested.usable,true);assert.deepEqual(nested.mechanismIds,["t"]);
+  // Grouped quantities stay refused, as for ordinary links.
+  assert.match(linkDesignReport([gun("a"),turret("t"),link("smart",["a","t"],true,{quantity:2})],"smart").issue,/one piece/);
   const beside=linkDesignReport([gun("a"),gun("b","rear"),turret("t"),link("smart",["a","b"],true),link("root",["smart","t"])],"root");
   assert.equal(beside.mode,"mixed");assert.equal(beside.usable,true);assert.equal(beside.issue,"");assert.deepEqual(beside.mechanismIds,["t"]);
   // Its mechanisms move only when it is fired.

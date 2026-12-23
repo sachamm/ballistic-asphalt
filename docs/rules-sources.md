@@ -3882,9 +3882,9 @@ The application retains its exact phase-stamp-plus-five endpoint convention.
 Ordinary links now support installed guard actuators and concealed turrets under
 one requested direction, preserving their separate timers and individual controls.
 Nesting, deduplication, grouped-quantity refusal, shared-guard refusal and whole
-preflight policy are explicit application integrity choices. Smart links with
-mechanisms remain unsupported here, not source-forbidden; mixed ordinary links
-are covered under "Design-time link validation". The
+preflight policy are explicit application integrity choices. Smart links may
+hold mechanisms under the same rules (Sacha, 2026-12-23; see "Design-time link
+validation"). Mixed links are covered there too. The
 [verification record](nonweapon-link-verification.md) separates real timed starts
 from synthetic layout positions and canceled weapon UI routing. This subset
 changes no printing reconciliation, canonical inventory mapping or certified profile.
@@ -3946,15 +3946,29 @@ chosen direction for its mechanisms, using the crew member's firing action:
   turn, phase or active GM changed meanwhile, the phase's automatic fire stops
   and nothing more is spent.
 - A request to fire and move mechanisms is refused once its link no longer
-  holds mechanisms, and a link refused because of its mechanisms (a smart link
-  holding one, or a grouped quantity) gives that reason, not a weapon error.
+  holds mechanisms, and a link refused because of its mechanisms (a grouped
+  quantity) gives that reason, not a weapon error.
 - Limits: follow-ups aren't atomic with the commit, and a change saved on the
   server after the local check is not detected.
 
 These ordering and refusal choices are application policy, not source rules.
-The p. 58 smart-link treatment of mechanisms is still awaiting a decision, so a
-smart link that itself holds a mechanism stays refused; a weapon-only smart
-sublink beside a mechanism fires as an ordinary smart link.
+
+Smart links with mechanisms (issue #219): Sacha decided on 2026-12-23 that a
+smart link (p. 58) may hold mechanisms as well as weapons, under the same rules
+an ordinary link follows for them. Concretely:
+- Its mechanisms take one requested direction, keep their separate timers and
+  individual controls, and move only when a link that also holds weapons is
+  fired.
+- The nesting, deduplication, grouped-quantity and shared-guard refusals apply
+  as for ordinary links.
+- Its weapons keep the smart-link rule: they may bridge locations, but each
+  needs a valid arc to the same target.
+
+The same classification and deployment code serves both kinds: only the
+weapons' location check depends on the link kind. The record sheet now offers
+mechanisms as smart-link members, and design-time validation no longer refuses
+them. Tested in `tests/smart-link-mechanisms.test.mjs` and
+`tests/link-validation.test.mjs`.
 
 Classic does not define a link that moves some members up and others down at the
 same time. A link activates its equipment with one firing action, and p. 58 gives
