@@ -48,6 +48,15 @@ export function assertCommandFresh(actor) {
   const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix)&&/^[1-9]\d*$/.test(key.slice(prefix.length)));
   if(seen)throw replayed(seen);
 }
+// The ids this command takes next must still be free: a key of its scope past the ones it took means the command
+// was resolved meanwhile. Services check it synchronously right before each write after execute's first check.
+export function assertScopeFree(actor) {
+  if(!scope?.id||!ROOT[actor?.type])return;
+  const ledger=actor.system?.[ROOT[actor.type]]?.ledger;
+  if(!plainObject(ledger))return;
+  const prefix=`${scope.id}-`,seen=Object.keys(ledger).find(key=>key.startsWith(prefix)&&/^[1-9]\d*$/.test(key.slice(prefix.length))&&Number(key.slice(prefix.length))>scope.next);
+  if(seen)throw replayed(seen);
+}
 const plainObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const replayed=txId=>new FundsRefusal(`Funds transaction ${txId} is already recorded: this command was already resolved. Review the record before submitting it again.`,"funds-replayed");
 

@@ -13,23 +13,19 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds,FundsRefusal} from "../rules/funds-ledger.mjs";
-import {applyFundsTransaction,inFundsScope,nextTransactionId} from "./funds.mjs";
+import {applyFundsTransaction,assertScopeFree,inFundsScope,nextTransactionId} from "./funds.mjs";
 import {canonical,sameFacts} from "./component-hits.mjs";
 import {storedHolds} from "./original-armor.mjs";
 const ID="ballistic-asphalt";
 
 // Installing from the parts inventory follows the hit-progress pattern (component-hits.mjs):
-// 0. Entries stored without an id get lasting ids first, in one write read back whole, so nothing is selected or
-//    removed by its position.
-// 1. Plan: validate and snapshot everything the plan reads: the vehicle record but its parts inventory, log and
-//    funds, its items, the entry, the service record, the payment, the balance, the mechanic and the tools.
-// 2. Roll, saving every die in a step record on the entry with a token and a seal (snapshot, token, dice), read
-//    back. A retry replays the dice only while the seal holds, otherwise it stops for the GM.
+// 0. Entries stored without an id get lasting ids first, in one write read back whole.
+// 1. Plan: snapshot everything the plan reads (vehicle, items, entry, service record, payment, mechanic, tools).
+// 2. Roll, saving every die in a step record with a token and a seal (snapshot, token, dice), read back. A retry
+//    replays the dice only while the seal holds, otherwise it stops for the GM.
 // 3. A part installed as an Item is created with the token as its id (keepId): a retry finds it by that id.
-// 4. One commit, compared synchronously with the snapshot just before: the entry released (or its step record
-//    cleared on a failed roll), the minutes, the log entry and any tire change, with the token as the marker and
-//    the ledger entry, in one update. Every path of that update is read back: all as planned is done, all as
-//    before is nothing applied (retry), anything else stops for the GM.
+// 4. One commit (entry, minutes, log, tires, marker, ledger entry), every path read back: all as planned is done,
+//    all as before is a retry, anything else stops for the GM.
 const RECONCILE_INSTALL="The GM checks the vehicle's equipment, service minutes, service log and parts inventory, applies by hand whatever of this installation is missing, then removes the entry's saved installation or the entry.";
 const MARKER="lastInstallation";
 const CHANGED="the part, the vehicle, its equipment, the service record, the payment, the mechanic or the tools changed since this installation was rolled (the GM compares them with the service log and the entry's saved attempt).";
@@ -103,8 +99,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     let balance=null;if(cost)try{balance=fundsBalance(service);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
     return {operation,tireIndex,tools:payload.tools,vehicle,items:itemInputs(actor,token),entry:stock?content((service.salvaged??[])[locate()]):null,service:rest,log:log.length,payment:stock?.txId==null?null:plainCopy(service.ledger?.[stock.txId]??null),balance,mechanic:mechanicInputs(person)};
   };
-  // The step record's seal binds the snapshot to the token and every saved die: a record altered after it was saved
-  // (a die changed, say) fails the seal like changed inputs do, and nothing is replayed from it.
+  // The seal binds the snapshot to the token and every saved die: an altered record is never replayed.
   const planned=snapshot(),seal=(token,dice)=>hashOf({inputs:planned,token,dice});
   if(step&&actor.flags?.[ID]?.[MARKER]===step.token)throw reconcile(`This installation's commit was saved only in part (its marker is saved, but the entry still holds the attempt); nothing more was applied. ${RECONCILE_INSTALL}`);
   if(step&&step.inputs!==seal(step.token,step.dice))throw reconcile(`The part, the vehicle, its equipment, the service record, the payment, the mechanic or the tools changed since this installation was rolled, or its saved record was altered; nothing more was applied. ${RECONCILE_INSTALL}`);
@@ -121,6 +116,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(!unchanged())throw new Error("The part, the vehicle, its equipment or the service record changed during the roll; nothing was applied. Select it again.");
     // The snapshot leaves the step record out: an installation saved on this entry meanwhile is never overwritten.
     if((actor.system.service?.salvaged??[])[locate()]?.installation!==undefined)throw new Error("Another installation of this part was saved during the roll; nothing was applied. Select it again.");
+    assertScopeFree(actor);
     const kept=dice.kept(),record={token,dice:kept,inputs:seal(token,kept)},entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),at=located();
     entries[at]={...entries[at],installation:record};
     // The whole parts inventory written is compared with an independent copy of it, not only this entry.
@@ -152,7 +148,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(item&&!actor.items.get(token)) {
     if(installedFrom(actor,entryId))throw reconcile(`${stock.name}: an item from this entry exists under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
     if(!unchanged())throw reconcile(`${stock.name}: ${CHANGED} Nothing was installed, and its saved roll can't be replayed while they differ. ${RECONCILE_INSTALL}`);
-    assertMechanicAble(person,difficulty,shop.tools);assertAttempt();
+    assertMechanicAble(person,difficulty,shop.tools);assertAttempt();assertScopeFree(actor);
     let failure=null;
     try{await actor.createEmbeddedDocuments("Item",[data],{keepId:true});}catch(error){failure=error;}
     if(!actor.items.get(token)) {
@@ -169,7 +165,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   // The commit, built from the snapshot after a synchronous check that nothing changed since it was taken.
   // Once a step is saved, a retry replays it only while the inputs match its seal: changed inputs stop for the GM.
   if(!unchanged()){if(token)throw reconcile(`${stock.name}: ${CHANGED} ${item?"The item is installed and the entry keeps its saved attempt":"The entry keeps its saved attempt"}, which can't be replayed while they differ; nothing more was applied. ${RECONCILE_INSTALL}`);throw new Error("The vehicle, its equipment or the service record changed during the service; nothing was recorded. Do it again.");}
-  assertMechanicAble(person,difficulty,shop.tools);assertAttempt();
+  assertMechanicAble(person,difficulty,shop.tools);assertAttempt();assertScopeFree(actor);
   // Every log append is idempotent by its token: an attempt already in the log is never recorded again.
   if(token&&(actor.system.service?.log??[]).some(entry=>entry?.attempt===token))throw reconcile(`${stock.name}: this installation is already in the service log; nothing more was applied. ${RECONCILE_INSTALL}`);
   const entries=[...(actor.system.service?.salvaged??[])],at=stock?located():-1;
@@ -204,7 +200,7 @@ export const plainCopy=value=>value===undefined?undefined:JSON.parse(JSON.string
 // The Item an entry is installed as: the entry without its inventory bookkeeping, with the token as its id and the
 // entry as its provenance (installedFrom). Link members start empty.
 function installationData(stock,token,entryId) {
-  const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.installation;
+  const data=foundry.utils.deepClone(stock);delete data.id;delete data.inventoryId;delete data.originActorUuid;delete data.purchaseCost;delete data.txId;delete data.paidOn;delete data.installation;
   data._id=token;data.flags={...data.flags,[ID]:{...data.flags?.[ID],installedFrom:entryId}};
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
@@ -222,8 +218,7 @@ async function confirmedPaths(document,update) {
 }
 // The inputs a job reads from items (equipment, portable shop cases, carried tools), for a snapshot compared later.
 export const itemInputs=(owner,skip=null)=>owner.items.contents.filter(item=>item.id!==skip).map(item=>({id:item.id,type:item.type,system:plainCopy(item.system),installedFrom:item.flags?.[ID]?.installedFrom??null})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-// The mechanic's inputs: their whole record but their campaign funds (skills, health, wounds, impairments such as
-// unconsciousness or stunning, and any other condition), and their items.
+// The mechanic's inputs: their whole record but their campaign funds, and their items.
 export const mechanicInputs=person=>{const {campaign:_,...system}=plainCopy(person.system);return {id:person.id,skill:characterSkill(person.system,"mechanic"),wounded:person.system.health.value===2,system,items:itemInputs(person)};};
 // A fingerprint of a snapshot (53-bit, of its canonical JSON): saved in the step record instead of the snapshot.
 function hashOf(value) {
@@ -310,14 +305,20 @@ export async function transferInventory(actor,payload,user) {
   if(entry.installation!==undefined)throw new Error("This part's installation is saved on this vehicle; install it again here to finish it, or the GM removes the entry.");
   if(installedFrom(actor,selector))throw new Error("This part is already installed on this vehicle; remove its parts inventory entry instead of transferring it.");
   const target=withoutFunds(foundry.utils.deepClone(destination.system.service??{minutes:0,log:[],salvaged:[]}));
-  target.salvaged.forEach((part,index)=>{part.inventoryId??=`legacy-${index}`;});
+  keyEntries(target.salvaged,destination);
   if(takenId(selector,target.salvaged,destination))throw new Error(`${entry.name}: ${destination.name} already uses this part's inventory id (in its parts inventory or on an installed item), so nothing was transferred. If an earlier transfer of it was interrupted, the GM checks both vehicles; otherwise the GM gives one of the entries another id.`);
-  const [part]=source.salvaged.splice(index,1);delete part.txId;
-  part.originActorUuid??=actor.uuid;
+  const [part]=source.salvaged.splice(index,1);
+  part.originActorUuid??=actor.uuid;carryReceipt(part,actor,destination);
   source.log.push({operation:"transferOut",target:part.name,destinationUuid:destination.uuid,part:foundry.utils.deepClone(part)});
   target.log.push({operation:"transferIn",target:part.name,sourceUuid:actor.uuid});target.salvaged.push(part);
   await actor.update({"system.service":source});await destination.update({"system.service":target});
   return `${part.name}: transferred from ${actor.name} to ${destination.name}.`;
+}
+// A purchased part leaves its receipt behind but remembers it (paidOn: the paying vehicle and the ledger id), and
+// takes it back when it returns to that vehicle, where its purchase record and ledger entry still are.
+function carryReceipt(part,source,destination) {
+  if(part.txId!=null){part.paidOn={vehicleUuid:source.uuid,txId:part.txId};delete part.txId;}
+  if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;delete part.paidOn;}
 }
 // A purchased part's own receipt: a purchase ledger entry for its price and name, recorded by the one purchase that
 // stocked this very entry (its log record names it), and named by no other entry. An entry a purchase record names
