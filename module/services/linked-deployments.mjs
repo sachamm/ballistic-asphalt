@@ -2,6 +2,7 @@
 import {planLinkedDeployment,sameValue} from "../rules/linked-deployments.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
+import {privateFailure,amendError} from "./gm-notice.mjs";
 
 // `withWeapons`: a mixed link's mechanisms; `stamped`: after this action's own crew stamp.
 export function prepareLinkedDeployment(actor,payload,state,person,{withWeapons=false,stamped=false}={}) {
@@ -30,12 +31,12 @@ export async function saveVehicle(actor,update,units) {
  for(const row of rows)row.live=read(row.entry);
  if(rows.every(landed))return;
  const text=rejected?`failed (${reason(failure)})`:"",json=value=>JSON.stringify(value)??"unset";
- if(rejected&&!rows.some(moved))throw new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure});
+ if(rejected&&!rows.some(moved))throw Object.assign(new Error(`${actor.name}: the vehicle update ${text}`,{cause:failure}),{publicMessage:`${actor.name}: the vehicle update failed (the GM has the reason)`});
  // An item as "Name (id)": identically named weapons stay distinct.
  const label=id=>id?`${actor.items.get(id)?.name??"item"} (${id})`:actor.name,fixed=new Set(),line=(row,to,verb)=>{const at=`${label(row.entry[0])} ${row.entry[1]}`,[before,planned,live]=[row.before,row.entry[2],row.live].map(json);return moved(row)&&!landed(row)?`${at}: conflicting value ${live} (expected before ${before} or planned ${planned}); reconcile by hand`:`${verb} ${at}: was ${before}, planned ${planned}, now ${live}; set it to ${json(to)}`;};
  const report=parts.map(({unit,rows})=>{const keys=rows.filter(row=>unit.key(row.entry)),done=(keys.length?keys:rows).every(landed),fix=rows.filter(row=>!fixed.has(row)&&(done?!landed(row):moved(row)));fix.forEach(row=>fixed.add(row));
   return [`${label(unit.id)} ${done?unit.done:unit.undone}`,...(done?unit.notes??[]:[]),...fix.map(row=>line(row,done?row.entry[2]:row.before,done?"repair":"revert"))].join("; ");});
- throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. ${report.join(". ")}.`),{committed:true});
+ throw Object.assign(new Error(`${actor.name}: the vehicle update ${rejected?`${text} and `:""}saved in part; nothing was queued. ${report.join(". ")}.`),{committed:true,...(rejected?{publicMessage:`${actor.name}: the vehicle update failed (the GM has the reason) and saved in part; nothing was queued. ${report.join(". ")}.`}:{})});
 }
 // Linked mechanisms as saveVehicle units: started once the operation's encounter and phase landed.
 export const mechanismUnits=(actor,updates)=>updates.map(({_id,...patch})=>({id:_id,rows:Object.entries(patch).map(([path,value])=>[_id,path,value]),key:([,path])=>/\.(encounter|at)$/.test(path),done:"started",undone:"was not started"}));
@@ -50,11 +51,12 @@ export async function recordCrewAction(person,state) {
  try{written=await person.update({"system.lastFired":stamp});}catch(error){rejected=true;failure=error;}
  if(!rejected&&written===undefined)throw new Error("The crew firing action was cancelled");
  if(person.system.lastFired===stamp)return;
- throw failure instanceof Error?failure:new Error(`The crew firing action ${rejected?`failed (${reason(failure)})`:"was not confirmed saved"}`);
+ // A rejection's own text goes to the GM's notice (issue #190).
+ throw rejected?privateFailure(failure,"The crew firing action was not saved"):new Error("The crew firing action was not confirmed saved");
 }
 // The firing action is recorded first; `revalidate` reruns the preparation after its await.
 export async function startLinkedDeployment(actor,plan,person,state,revalidate) {
- try{await recordCrewAction(person,state);}catch(error){if(error instanceof Error)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started.`;throw error;}
- try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(error instanceof Error&&!error.committed)error.message=`${error.message.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`;throw error;}
+ try{await recordCrewAction(person,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started.`);}
+ try{revalidate();await startLinkedMechanisms(actor,plan);}catch(error){if(!error?.committed)throw amendError(error,text=>`${text.replace(/\.$/,"")}; no mechanism was started. This firing action is used.`);throw error;}
  return `${actor.name}: ${plan.updates.length} linked mechanisms started together; completes in five phases. Each mechanism retains its current position while waiting.`;
 }

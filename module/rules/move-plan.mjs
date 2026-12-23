@@ -7,6 +7,7 @@ import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 import {projectTokenPosition} from "./token-position.mjs";
+import {airborneMove,readAirborne} from "./airborne.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 
@@ -18,6 +19,9 @@ export class MovePlanRejection extends Error {
 export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],driverAvailable=true,driverBusy=false,driverBlinded=false,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
+  // Classic pp. 15-16: a vehicle in flight only continues straight, and only
+  // as far as the jump distance before the GM resolves its landing.
+  const airborne=readAirborne(local.airborne),flight=airborne?airborneMove(airborne,payload):null;
   if(wheelDisabled&&payload.kind!=="straight")throw new Error("Missing wheels prevent steering.");
   if(local.crash&&(!(local.crash.notBefore>stamp)||payload.kind!=="straight"))throw new Error("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.");
   if(!driverAvailable&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");
@@ -48,6 +52,9 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
   }
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
-  for(const other of obstacles)if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
-  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
+  // A counter in flight passes over ground counters; the GM adjudicates a
+  // landing on another counter with the collision tools. Likewise a grounded
+  // counter passes under a counter in flight until that one lands.
+  if(!flight)for(const other of obstacles)if(!other.airborne&&path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
+  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

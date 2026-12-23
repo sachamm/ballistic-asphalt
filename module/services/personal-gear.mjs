@@ -7,6 +7,7 @@ import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {resting,representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {privately} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function kitChange(actor,itemId,mode) {
   const plan=portableKitChange(actor.items.contents,itemId,mode),capacity=personalCarryLimit(actor.system);
@@ -36,7 +37,7 @@ export async function finishPersonalGear(actor,state,{reset=false,tokenPose}={})
     if(reset||operation.encounter!==state.id)throw new Error("unfinished equipment change cleared for a new encounter");
     if(!conscious(actor.system))throw new Error("the character is incapacitated");
     const {kit,ge}=kitChange(actor,operation.item,operation.mode);if(kit.system.wearMode!==operation.previous)throw new Error("the kit's recorded position changed");
-    await kit.update({"system.wearMode":operation.mode,"system.ge":ge});report=`${actor.name}: ${kit.name} now ${operation.mode}, ${ge} GE; condition unchanged.`;
+    await privately("the kit's new position could not be confirmed saved",()=>kit.update({"system.wearMode":operation.mode,"system.ge":ge}));report=`${actor.name}: ${kit.name} now ${operation.mode}, ${ge} GE; condition unchanged.`;
   }catch(error){report=`${actor.name}: equipment change cancelled; ${error.message}.`;}
   await actor.update({"system.personalOperation":replace({})});return report;
 }

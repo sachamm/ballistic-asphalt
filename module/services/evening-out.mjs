@@ -7,6 +7,7 @@ import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {sceneTerrainRegions,surfaceAtPoint,SURFACE_KINDS} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
+import {gmNotice,failureText,reasonedError} from "./gm-notice.mjs";
 
 export const levelOf=token=>token.toObject?.(true)?.level??token.level??null;
 // Everything about where and how the counter stands, as the token document
@@ -31,6 +32,8 @@ export const tokenStamp=token=>{const value=token?._stats?.modifiedTime;return N
 // movement state and `phase` the current phase key.
 export function evenOutRefusal(local,phase,tokenUuid=local.maneuverToken) {
   if(local.crash)return "A vehicle with a pending crash cannot even out.";
+  // A vehicle in flight moves only straight (Classic p. 15).
+  if(local.airborne!==undefined&&local.airborne!==null)return "A vehicle in flight cannot even out; it moves only straight until it lands.";
   if(local.special)return "Finish the special maneuver before evening out.";
   if(local.maneuverPhase!==phase)return "Evening-out follows a maneuver made this phase.";
   if(local.maneuverToken!==tokenUuid)return "Only the counter that made this phase's maneuver can even out.";
@@ -127,12 +130,12 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,local
     return result.saved;
   };
   const spend=await confirmedWrite(()=>actor.update({"system.turnState.evenedOut":phase}),spent);
-  if(!spend.saved)throw new Error(`The evening-out record was not saved${spend.error?` (${spend.error.message})`:""}; the counter was not moved.`);
+  if(!spend.saved)throw spend.error?reasonedError(spend.error,reason=>`The evening-out record was not saved (${reason}); the counter was not moved.`):new Error("The evening-out record was not saved; the counter was not moved.");
   if(spend.error) {
     // Saved, but the write reported an error: nothing has moved, so give it back.
     const unmoved=sameSnapshot(poseSnapshot(token),start);
-    if(unmoved&&await refund())throw new Error(`The evening-out record reported an error (${spend.error.message}); it was refunded and the counter was not moved. Try again.`);
-    throw new Error(`The evening-out record reported an error (${spend.error.message}) after it was saved, and it could not be given back. The outcome is uncertain; the GM checks the counter and this phase's evening-out.`);
+    if(unmoved&&await refund())throw reasonedError(spend.error,reason=>`The evening-out record reported an error (${reason}); it was refunded and the counter was not moved. Try again.`);
+    throw reasonedError(spend.error,reason=>`The evening-out record reported an error (${reason}) after it was saved, and it could not be given back. The outcome is uncertain; the GM checks the counter and this phase's evening-out.`);
   }
   let plan;
   try{plan=evenOutPlan(actor,token,payload,{...options,spent:true});}
@@ -148,10 +151,11 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,local
   // Read back the whole saved snapshot. The use stays spent either way.
   const after=poseSnapshot(token),landed=tokenPose(token).pose;
   if(!move.saved) {
-    if(sameSnapshot(after,before))throw new Error(move.error?`The counter update failed (${move.error.message}); this phase's evening-out is spent, and the GM checks where the counter stands.`:"The counter was not moved (its update was refused); this phase's evening-out is spent.");
+    if(sameSnapshot(after,before))throw move.error?reasonedError(move.error,reason=>`The counter update failed (${reason}); this phase's evening-out is spent, and the GM checks where the counter stands.`):new Error("The counter was not moved (its update was refused); this phase's evening-out is spent.");
     const changed=snapshotDifferences(expected,after),notes=[changed.includes("level")&&"on another scene level",(changed.includes("width")||changed.includes("height"))&&"at another size",changed.includes("elevation")&&"at another elevation",changed.includes("rotation")&&"facing another way"].filter(Boolean);
     throw new Error(`The counter's update was changed: it was saved at (${landed.x.toFixed(3)}, ${landed.y.toFixed(3)})${notes.length?` ${notes.join(", ")}`:""}, not the checked evened-out position. Its effects there were not checked or resolved; the GM reviews it. This phase's evening-out is spent.`);
   }
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
-  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).${move.error?` The counter update reported an error (${move.error.message}) but was saved.`:""}`;
+  if(move.error)gmNotice(`${actor.name}: the evening-out counter update reported an error but was saved: ${failureText(move.error)}.`);
+  return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; speed and handling unchanged).${move.error?" The counter update reported an error (the GM has the reason) but was saved.":""}`;
 }

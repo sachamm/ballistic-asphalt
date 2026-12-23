@@ -11,6 +11,7 @@ import {counterCorners} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
+import {privateFailure,failureText} from "./gm-notice.mjs";
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Key-order-independent fingerprint of a document's system data without the fields a step
 // writes, so any other edit made while a command runs (range, to-hit, storage, durability,
@@ -48,7 +49,8 @@ function tracked(label,document,read,changes,written,fields) {
     step.attempted=true;
     let updated;
     try { updated=await document.update(changes(document.system,written)); }
-    catch(error) { step.ambiguous=true;throw error; }
+    // Its own text goes to the GM's notice; the error passed on names the write (issue #190).
+    catch(error) { step.ambiguous=true;throw privateFailure(error,`Saving ${label} failed`); }
     // Foundry resolves a hook-cancelled update without a document and persists nothing, so a
     // value matching ours afterwards was written by someone else and must not be rolled back.
     if(!updated)step.attempted=false;
@@ -158,7 +160,9 @@ async function loadLauncher(actor,payload,state,user,deps) {
         // A refund whose ledger entry persisted before the call rejected is already credited.
         const refund=actor.system.campaign?.ledger?.[`${payment.txId}-refund`];
         if(refund?.delta===plan.addedCost&&refund?.kind==="personalAmmunitionRefund")throw error;
-        throw Object.assign(incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${refundError.message}`),{txId:payment.txId});
+        const unrefunded=incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${failureText(refundError)}`);
+        // The refund's own failure text stays in the GM's error notice (issue #190).
+        throw Object.assign(unrefunded,{txId:payment.txId,publicMessage:incomplete({message:error.publicMessage??error.message},[`the refund of payment ${payment.txId}`]," Refund failure: the GM has the reason.").message});
       }
       throw error;
     }
@@ -233,7 +237,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
   // Eligibility outside the snapshots is checked again too, as it stands after both writes.
   try { if(firingChecks(actor,payload)!==item)throw new Error("Choose a hand-held grenade launcher."); } catch(error) { await recover(new Error(`${error.message} The character or launcher changed before the grenade was recorded; nothing was fired.`,{cause:error}),steps); }
   let latest;
-  try { latest=deps.readEncounter(); } catch(error) { await recover(error,steps); }
+  try { latest=deps.readEncounter(); } catch(error) { await recover(privateFailure(error,"The encounter could not be read to record the grenade"),steps); }
   if(!latest?.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==state.phase||recorded(latest))await recover(new Error("The encounter changed before the grenade was recorded; nothing was fired."),steps);
   let unchanged=false;
   try { unchanged=landing(aim(latest))===landing(shot); } catch { unchanged=false; }
@@ -243,10 +247,13 @@ async function fireLauncher(actor,payload,state,user,deps) {
   try { saved=recorded(deps.readEncounter()); }
   catch(error) {
     // Without a readable encounter, rolling back could refund a grenade that is in flight.
-    throw Object.assign(new Error(`${(saveError??error).message} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`,{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"]});
+    const unread=reason=>`${reason} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`;
+    throw Object.assign(new Error(unread(failureText(saveError??error)),{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"],publicMessage:unread("The grenade's encounter save could not be confirmed (the GM has the reason).")});
   }
   // A save the encounter store could not confirm reads the same as one that did not persist.
-  if(!saved)await recover(saveError&&saveError.code!=="encounter-unconfirmed"?saveError:new Error("The launched grenade was not confirmed saved in the encounter."),steps);
+  // Only the encounter store's own conflict refusal is passed on as it is; any
+  // other failure's text goes to the GM's notice (issue #190).
+  if(!saved)await recover(saveError?.code==="encounter-conflict"?saveError:saveError&&saveError.code!=="encounter-unconfirmed"?privateFailure(saveError,"The launched grenade's encounter save failed"):new Error("The launched grenade was not confirmed saved in the encounter."),steps);
   if(!recorded(state))state.grenades=[...(state.grenades??[]),grenade];
   return `${actor.name}, ${item.name}: launched ${shot.round} grenade${grenadeLightNote(shot.lit)} (to hit ${shot.required}, landing roll in five phases; ${shot.fuse==="impact"?"impact fuse":`${shot.delay}-second timer`}).`;
 }

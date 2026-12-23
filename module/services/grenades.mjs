@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {airborneFireModifier} from "../rules/airborne.mjs";
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
@@ -16,6 +17,7 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
+import {privately} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 const PAYLOADS=["smoke","paint","burningOil","inert",...Object.keys(GRENADE_BLASTS)];
 function ready(actor,itemId) {
@@ -135,7 +137,7 @@ export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   try {
     if(reset||operation.encounter!==state.id||!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
     const item=ready(actor,operation.item);if(item.system.grenadeFuse==="impact"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
-    await item.update({"system.grenadeDelay":operation.delay});report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
+    await privately("the new timer could not be confirmed saved",()=>item.update({"system.grenadeDelay":operation.delay}));report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
   await actor.update({"system.personalOperation":replace({})});return report;
 }
@@ -285,7 +287,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     computer,
     maneuver:-(local.maneuver??0),
     visibility:personalImpairment(gunner.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(origin,target,clouds)/0.5),
-    other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)
+    // A vehicle weapon: airborne -2.
+    other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+(local.paintedUntil>=state.turn?-2:0)
   };
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
   const grenade={

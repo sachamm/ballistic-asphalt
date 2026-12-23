@@ -889,13 +889,134 @@ Implementation policies (not settled source contracts):
   matching the existing GM hazard command. Road-condition difficulty applies
   as it does for other hazards.
 
-Not yet wired: airborne-state persistence (blocking speed changes, maneuvers
-and new jumps, and the −2 fire modifier during flight), phase-accurate flight
-and fall timing, fall impact damage, edge-drop outcomes and scene ramp/cliff
-markers. P. 16 does not name the armor location for a plain fall
+Not yet wired: fall timing, fall impact damage, edge-drop outcomes and scene
+ramp/cliff markers. P. 16 does not name the armor location for a plain fall
 ("collision damage assessed to the vehicle"), and it does not say whether the
 collision damage modifier applies. Fall impact therefore needs a source
 decision before it is automated.
+
+### Recorded jump flight, December 20, 2026
+
+`module/rules/airborne.mjs` keeps a saved flight record in the vehicle's
+`turnState.airborne`. The GM-only `jumpTakeoff` command
+(`module/services/jumping.mjs`) creates it. Tests are in
+`tests/airborne.test.mjs` and `tests/airborne-workflow.test.mjs`. The source
+is Classic 2014, pp. 15–16. Vehicles in flight cannot accelerate, decelerate,
+maneuver or jump, and their weapon fire is allowed at −2. The printed
+sentence sits in the Falling text, and the existing `AIRBORNE_RESTRICTIONS`
+constant already applies it to jumps.
+
+- Speed changes, non-straight moves (including special maneuvers) and a second
+  takeoff are rejected while the record exists.
+- Vehicle weapon fire adds −2 to the other modifier in the aimed, automatic
+  and area-sweep paths. The penalty still applies when a record is present but
+  unreadable, so it is never silently removed.
+- When a recorded flight lands, the landing uses the takeoff angle and speed
+  from the record, not the sheet input or the current speed. The landing
+  follows the same pattern as queued hits (work out, save, then one write):
+  1. Read the facts the outcome depends on: tires, handling and handling
+     class, any pending crash, speed, driver and skill, conditions, oil under
+     the counter, working brake control, the tire options and whether the
+     vehicle is an encounter participant.
+  2. Roll every die and work out the whole landing without writing: each
+     tire check, the tire damage and its tire-loss consequences (handling
+     class, the wheel-loss crash or each tire hazard for a participant), then
+     the landing hazard at the recorded takeoff speed. Each step reads the
+     handling and crash the previous one left.
+  3. Save the slope, the dice in order and the facts in the flight record,
+     confirmed by reading it back.
+  4. Apply everything in one vehicle update that also removes the flight
+     record. The removed record marks the landing done.
+
+  The update is judged by reading the vehicle back, whether or not it threw.
+  Every value written and the removed record mean the landing is done. An
+  unchanged vehicle means nothing was applied: the record and its in-flight
+  restrictions remain, and a retry replays the saved dice. Anything else is
+  reported as partly saved for the GM to review. A retry whose facts differ
+  from the saved ones, or that asks for other dice, stops without writing.
+  The unrecorded shortcut runs only when no flight record exists. It uses
+  the same single update, without a record. A sheet request names the
+  recorded flight by its unique id (records saved before ids existed fall
+  back to the takeoff turn and phase), so a repeated request after that
+  flight has landed, or a request for an earlier flight, is refused.
+- A saved landing record is admitted only if the jump distance matches the
+  recorded speed and ramp, the slope is a landing slope, each saved die is a
+  well-formed 1d6 or 2d6 result and the facts include the tires.
+- Another vehicle's flight record is read before a counter moves past it: a
+  valid record lets the counter pass over or under it, and an unreadable one
+  refuses the move and asks the GM to review it, instead of skipping the
+  contact check.
+- Water under a vehicle still in flight at the end of the turn does not slow
+  it; the water deceleration applies only to vehicles on the surface.
+- The takeoff write is confirmed by reading it back. A cancelled or rejected
+  takeoff reports that the vehicle is not in flight.
+- A move in flight saves its progress, confirms it by read-back (flight
+  distance, movement spent and phase; progress saved before its write threw
+  counts, and a partly saved write is put back), then moves the counter and confirms
+  its whole saved snapshot: position, size, rotation, level and elevation. If the counter does not move, the previous
+  progress is restored and confirmed. If that restore also fails, the GM is
+  told to review the flight. Grounded moves keep their existing write order.
+  The counter's saved position decides the outcome, whether or not its
+  update throws:
+  - At the intended position, the move succeeded.
+  - At the original position, the previous progress and movement spent are
+    restored and confirmed.
+  - Anywhere else (an adjusted or partial position), the progress keeps the
+    full move, so a retry is not granted extra movement. Movement is recorded
+    as started for the phase, and the command then reports that position for
+    the GM to reconcile. Like every flight move, it touches no ground.
+- Landing progress is accepted only after the whole jump distance is flown.
+- Contact is symmetric. A counter in flight passes over ground counters, and
+  grounded movement, special-maneuver continuation and crash movement pass
+  under a counter in flight until it lands. Line-of-fire obstruction is
+  unchanged in both directions. The GM collision command is unchanged.
+- Only the counter that took off is in flight. The vehicle's other counters
+  stay grounded, keep blocking, and are refused flight-restricted actions
+  (moves and crashes).
+- A flight touches no ground: road fields, terrain and surface under its path
+  are skipped, phase ends included. After the landing, the ground under the
+  counter is a fresh contact, ignoring occupancy recorded before takeoff.
+  Terrain Regions there (debris, obstacle, water, ditch, rubble, fixed
+  obstacle) apply their entry effects. The source has no rule for landing in
+  terrain; this conservative reading awaits Sacha. The landing hazard reads
+  the pre-takeoff road surface; oil under the landing spot counts.
+- Crash travel in flight counts toward the jump distance, stops at its end,
+  and keeps the speed. Its writes are confirmed like a flight move.
+- No evening-out in flight. Landing rolls that read back other than rolled are
+  removed, so a retry rolls afresh.
+
+Implementation policies (not settled source contracts):
+- Flight timing. Pp. 15–16 give jump distance but no jump flight time; the
+  fall table times falls only. The flight is therefore treated as ordinary
+  movement at the takeoff speed. It starts with any movement left in the
+  takeoff phase, and moves may not carry the counter past the jump distance.
+  When less than the quarter-inch minimum move remains, one quarter-inch move
+  completes the flight. The record's expected landing turn and phase are
+  derived from the movement schedule and shown for reference. Movement
+  enforces the distance.
+- The GM records the takeoff when the counter reaches the ramp edge. A pending
+  crash or special maneuver must be resolved first.
+- The −2 applies to every vehicle weapon fired from the airborne vehicle:
+  aimed and automatic fire, area sweeps and grenade launchers. The source
+  states no exception for automatic fire. Dropped weapons have no to-hit roll
+  and are unchanged. Personal weapons, hand-thrown grenades and tripod weapons
+  are personal fire, not vehicle weapons, and are unchanged.
+- Starting an encounter resets turn state, which clears a saved flight.
+- "Cannot decelerate" also covers passive slowing. While the record exists,
+  end-of-turn coasting and crash slowing (including a skid's slowdown when the
+  skid is resolved in flight) are skipped, and a scheduled
+  deceleration waits until after the landing. The flight therefore keeps its
+  takeoff speed across a turn end. Turn-start off-road wear is also skipped
+  while the vehicle is in flight, because its tires are off the ground.
+- Flight moves pass over other counters on the path. The GM uses the
+  collision tools for a landing on another counter.
+
+Known gaps, left for GM adjudication: a collision that
+changes the speed of a vehicle in flight is not specially handled; at 0 mph
+the flight cannot be completed by movement. Jumps that end
+without ground still need the fall-impact decision above. Landing without a
+recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
+current speed.
 
 ## Grenade foam, exposed rider, and destructible-object pure helpers
 

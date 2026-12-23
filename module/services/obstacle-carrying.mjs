@@ -9,6 +9,7 @@ import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {userCanViewScene,SCENE_NOT_VISIBLE} from "./scene-access.mjs";
+import {privateFailure} from "./gm-notice.mjs";
 
 const ID="ballistic-asphalt";
 export const CARRIED_OBSTACLES="carriedObstacles";
@@ -89,7 +90,7 @@ async function confirmedUpdate(document,changes,saved,label,guard) {
   let failure;
   try{await guardedWrite(guard,()=>WRITE.actor(document,changes));}catch(error){if(error instanceof TransferStopped)throw error;failure=error;}
   if(saved(document))return;
-  throw failure??new Error(`${label} was not saved`);
+  throw failure?privateFailure(failure,`${label} was not saved`):new Error(`${label} was not saved`);
 }
 // The one way this module clears a character's field. `clears` maps each path
 // to the value it must still hold (or a test of it), compared inside the
@@ -112,7 +113,7 @@ async function clearIfUnchanged(document,clears,{set={},saved=(current,result)=>
   });}catch(error){if(error instanceof TransferStopped)throw error;failure=error;}
   const result={cleared,prior,kept:Object.keys(clears).filter(path=>!cleared.includes(path)),unsaved:cleared.filter(path=>Object.keys(fieldAt(document,path)??{}).length>0)};
   if(saved(document,result))return result;
-  const error=failure??new Error(`${label} was not saved`);error.result=result;throw error;
+  const error=failure?privateFailure(failure,`${label} was not saved`):new Error(`${label} was not saved`);error.result=result;throw error;
 }
 // What a correction left on the character, and how the GM clears it: a
 // pending action that still shows is cleared at the next phase, and only then
@@ -158,7 +159,13 @@ function leftOnCharacter(actor,recordId,pendingOf) {
 // mirrors it, so editing that mirror can't create, shorten or complete an
 // operation. (Other personal operations keep the owner-trusted model.)
 const OPERATION="operation:";
-const rawStore=()=>structuredClone(game.settings.get(ID,CARRIED_OBSTACLES)??{});
+// Every read of the setting comes through here, including each write's read-back:
+// a failed read's own text goes to the GM's notice (issue #190).
+const rawStore=()=>{
+  let store;
+  try{store=game.settings.get(ID,CARRIED_OBSTACLES);}catch(error){throw privateFailure(error,"The GM's carried-obstacle records could not be read");}
+  return structuredClone(store??{});
+};
 const carriedStore=()=>Object.fromEntries(Object.entries(rawStore()).filter(([key])=>!key.startsWith(OPERATION)));
 // Writes several keys in one setting update, then reads all of them back.
 // A guard tracking one of these keys then expects the written value.
@@ -168,7 +175,7 @@ async function writeStoreKeys(changes,label,guard) {
   let failure;
   try{await guardedWrite(guard,()=>WRITE.store(store));}catch(error){if(error instanceof TransferStopped)throw error;failure=error;}
   const after=rawStore();
-  if(Object.entries(changes).some(([key,value])=>JSON.stringify(after[key]??null)!==JSON.stringify(value??null))){const error=failure??new Error(label);error.submitted=store;throw error;}
+  if(Object.entries(changes).some(([key,value])=>JSON.stringify(after[key]??null)!==JSON.stringify(value??null))){const error=failure?privateFailure(failure,label):new Error(label);error.submitted=store;throw error;}
   guard.moved?.(changes);
 }
 // The one compare-and-swap rollback of a store write: each key written in
@@ -758,7 +765,7 @@ async function pickUp(actor,token,region,tokenPose,resumeEntry,{original=null,en
   // The store as it was before the Region goes (unplaced).
   let failure;const present=rawStore();
   try{await deleteRegions(token.parent,[region.id],guard);}catch(error){if(error instanceof TransferStopped)return undo(error);failure=error;}
-  if(token.parent.regions?.get(region.id))return undo(failure??new Error("The obstacle Region was not removed"));
+  if(token.parent.regions?.get(region.id))return undo(failure?privateFailure(failure,"The obstacle Region was not removed"):new Error("The obstacle Region was not removed"));
   let note=cleared.includes("system.personalOperation")&&stale(actor.system.personalOperation)?" The character's earlier pending action still shows; it is cleared when next checked.":"";
   // The Region is gone, so this pick-up's copy is the obstacle's last. A
   // copy removed meanwhile (not placed elsewhere, nor picked up from this
@@ -933,7 +940,7 @@ async function putDown(actor,token,tokenPose,entry,{endOperation=null,former:giv
   const placed=checked(()=>{
     if(others.length)return "Another copy of this obstacle was placed meanwhile, so it was left for the GM to check";
     const persisted=document?.toObject(true);
-    if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id))return failure?.message??"The obstacle Region was not placed on the carrier's square";
+    if(ids.length!==1||id!==placing.id||!document||persisted.flags?.[ID]?.terrain?.kind!=="obstacle"||persisted.flags?.[ID]?.placedFrom!==entry.id||!shapesEquivalent(persisted.shapes,placing.data.shapes)||!placedConfigMatches(persisted,placing.data)||!reachableObstacles(token,tokenPose).some(candidate=>candidate.id===id))return failure?privateFailure(failure,"The obstacle Region was not placed").message:"The obstacle Region was not placed on the carrier's square";
   });
   if(placed)return undo(placed,ids);
   // The counter may have moved or changed hands meanwhile.

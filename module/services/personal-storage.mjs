@@ -7,6 +7,7 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {privately} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
@@ -90,7 +91,7 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");
     const shape=tokenPose(token),pose={...operation.pose,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
     for(const pack of [parts.old,parts.pack].filter(item=>item&&backpackItem(item)))reach(pack,pose);
-    fits(actor,parts.proposed);await parts.item.update({"system.storedIn":operation.pack});
+    fits(actor,parts.proposed);await privately("the item's new storage position could not be confirmed saved",()=>parts.item.update({"system.storedIn":operation.pack}));
     report=`${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the backpack"}; condition and ammunition unchanged.`;
   }catch(error){report=`${actor.name}: backpack access cancelled; ${error.message}.`;}
   await actor.update({"system.personalOperation":replace({})});return report;

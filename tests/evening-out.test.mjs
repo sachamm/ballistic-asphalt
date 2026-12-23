@@ -5,7 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {parallelToGrid,gridOffsets,evenOutPose} from "../module/rules/evening-out.mjs";
 import {evenOutRefusal,poseSnapshot} from "../module/services/evening-out.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing,owner,RegionDocument,gmNotices} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 
 beforeEach(resetGameplay);
@@ -195,10 +195,12 @@ test("a failed eligibility write does not interrupt the move's road effects",asy
   const oil=roadDrawing({x:400,y:300,rotation:0,shape:{width:100,height:60},flags:{"ballistic-asphalt":{hazard:{kind:"oil",checked:[]}}}});
   const update=a.update.bind(a);
   a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.endsWith("maneuverPhase")))throw new Error("eligibility write refused");return update(changes,...rest);};
-  const report=await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
+  const gm=gmNotices(),report=await command("move",a,{tokenUuid:t.uuid,kind:"drift",drift:0.25,distance:1});
   a.update=update;
   assert.match(report,/oil: direct contact/);
-  assert.match(report,/evening-out is not available after this maneuver \(eligibility write refused\)/);
+  // The write's reason goes to the GM's notice only (issue #190).
+  assert.match(report,/evening-out is not available after this maneuver \(its record was not saved; the GM has the reason\)/);
+  assert.doesNotMatch(report,/eligibility write refused/);assert.ok(gm.some(text=>/evening-out record was not saved \(eligibility write refused\)/.test(text)),gm.join("\n"));
   assert.deepEqual(oil.getFlag("ballistic-asphalt","hazard").checked,[a.uuid]);
   assert.equal(saved.movementStarted,true);
 });
@@ -432,9 +434,10 @@ test("a counter update that is saved and then throws counts as evened out",async
   const {a,t}=await drifted();
   const update=t.update.bind(t);
   t.update=async(...args)=>{await update(...args);throw new Error("late error");};
-  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+  const gm=gmNotices(),report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
   t.update=update;
-  assert.match(report,/evened out onto the grid lines .*The counter update reported an error \(late error\) but was saved\./);
+  assert.match(report,/evened out onto the grid lines .*The counter update reported an error \(the GM has the reason\) but was saved\./);
+  assert.doesNotMatch(report,/late error/);assert.ok(gm.some(text=>/late error/.test(text)),gm.join("\n"));
   assert.equal(t.x,425);
 });
 

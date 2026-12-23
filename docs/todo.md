@@ -322,6 +322,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Serialize and deduplicate GM commands across tabs in the same browser with
   Web Locks and bounded message-ID claims; other browser profiles/devices and
   unsupported origins still require one responding client for the active GM user.
+- [x] Keep caught failure text out of public reports and chat cards. The reason
+  goes to the GM's notice or the GM's error notice
+  ([architecture](architecture.md), #190). A foreign error rethrown unchanged
+  still shows its own message on the card.
 - [ ] Prepare hosting/update channels and release automation when requested,
   following [the release policy](releasing.md).
 - [x] Prepare [automated checks and identified candidate bundles](release-automation.md),
