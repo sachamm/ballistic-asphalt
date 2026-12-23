@@ -11,7 +11,7 @@ import {portableShopReport} from "../rules/portable-shop.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {fundsBalance,withoutFunds,FundsRefusal} from "../rules/funds-ledger.mjs";
-import {applyFundsTransaction,assertScopeFree,inFundsScope,nextTransactionId} from "./funds.mjs";
+import {applyFundsTransaction,assertScopeFree,assertUnlogged,commandId,inFundsScope,nextTransactionId} from "./funds.mjs";
 import {canonical,sameFacts} from "./component-hits.mjs";
 import {storedHolds} from "./original-armor.mjs";
 import {assertMechanicAble,itemInputs,mechanicInputs,plainCopy} from "./job-inputs.mjs";
@@ -32,6 +32,8 @@ const CHANGED="the part, the vehicle, its equipment, the service record, the pay
 export const reconcile=message=>Object.assign(new Error(message),{reconcile:true});
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
   assertSupportedRecord(actor);assertSupportedRecord(person);
+  // A replay is refused by the command id its log entry saved with the effects (see stillOpen below).
+  assertUnlogged(actor.system.service?.log,payload.operation);
   // Step 0, before anything is read for the plan.
   const selector=payload.operation==="installPart"&&payload.target?.startsWith("stock:")?await keyLegacyEntries(actor,payload.target.slice(6)):null;
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
@@ -90,7 +92,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     const {service={},...vehicle}=plainCopy(actor.system),{salvaged:_,log=[],...rest}=withoutFunds(service);
     // The balance matters only to paid work (a new tire); a part's payment is sealed by its ledger entry.
     let balance=null;if(cost)try{balance=fundsBalance(service);}catch(error){if(!(error instanceof FundsRefusal))throw error;}
-    return {operation,tireIndex,tools:payload.tools,vehicle,items:itemInputs(actor,token),entry:stock?content((service.salvaged??[])[locate()]):null,service:rest,log:log.length,payment:stock?.txId==null?null:plainCopy(service.ledger?.[stock.txId]??null),balance,mechanic:mechanicInputs(person)};
+    return {operation,tireIndex,tools:payload.tools,vehicle,items:itemInputs(actor,token),entry:stock?content((service.salvaged??[])[locate()]):null,service:rest,log:log.length,receipt:stock?receiptInputs(service,entryId,stock.txId):null,payment:stock?.txId==null?null:plainCopy(service.ledger?.[stock.txId]??null),balance,mechanic:mechanicInputs(person)};
   };
   // The seal binds the snapshot to the token and every saved die: an altered record is never replayed.
   const planned=snapshot(),seal=(token,dice)=>hashOf({inputs:planned,token,dice});
@@ -101,15 +103,18 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const dice=stepRolls(step?.dice,roll);
   const shop=await resolvePortableShop(actor,person,payload.tools,dice),portableShop=shop.portableShop;
   const attempt=maintenanceAttempt({skill:planned.mechanic.skill,difficulty,tools:shop.tools,dice:(await dice("2d6")).total,wounded:planned.mechanic.wounded});
-  const logEntry={operation,target:stock?.name??tire.label,mechanicId:person.id,tools:shop.tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt,...(token?{attempt:token}:{})};
+  const logEntry={operation,...(commandId()?{command:commandId()}:{}),target:stock?.name??tire.label,mechanicId:person.id,tools:shop.tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt,...(token?{attempt:token}:{})};
   const unchanged=()=>sameFacts(snapshot(),planned);
+  // Synchronously before each write: the command not resolved meanwhile (by its ledger ids or its log entry), and the
+  // part's receipt still its own on the entry as it is now.
+  const stillOpen=()=>{assertScopeFree(actor);assertUnlogged(actor.system.service?.log,operation);if(stock)assertPaid(actor,(actor.system.service?.salvaged??[])[located()],"installing");};
   if(stock&&!step) {
     assertMechanicAble(person,difficulty,shop.tools);
     // The step record: the dice and the inputs, saved (read back) before anything is applied.
     if(!unchanged())throw new Error("The part, the vehicle, its equipment or the service record changed during the roll; nothing was applied. Select it again.");
     // The snapshot leaves the step record out: an installation saved on this entry meanwhile is never overwritten.
     if((actor.system.service?.salvaged??[])[locate()]?.installation!==undefined)throw new Error("Another installation of this part was saved during the roll; nothing was applied. Select it again.");
-    assertScopeFree(actor);
+    stillOpen();
     const kept=dice.kept(),record={token,dice:kept,inputs:seal(token,kept)},entries=foundry.utils.deepClone(actor.system.service?.salvaged??[]),at=located();
     entries[at]={...entries[at],installation:record};
     // The whole parts inventory written is compared with an independent copy of it, not only this entry.
@@ -141,7 +146,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(item&&!actor.items.get(token)) {
     if(installedFrom(actor,entryId))throw reconcile(`${stock.name}: an item from this entry exists under another id than this installation chose; nothing more was applied. ${RECONCILE_INSTALL}`);
     if(!unchanged())throw reconcile(`${stock.name}: ${CHANGED} Nothing was installed, and its saved roll can't be replayed while they differ. ${RECONCILE_INSTALL}`);
-    assertMechanicAble(person,difficulty,shop.tools);assertAttempt();assertScopeFree(actor);
+    assertMechanicAble(person,difficulty,shop.tools);assertAttempt();stillOpen();
     let failure=null;
     try{await actor.createEmbeddedDocuments("Item",[data],{keepId:true});}catch(error){failure=error;}
     if(!actor.items.get(token)) {
@@ -158,7 +163,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   // The commit, built from the snapshot after a synchronous check that nothing changed since it was taken.
   // Once a step is saved, a retry replays it only while the inputs match its seal: changed inputs stop for the GM.
   if(!unchanged()){if(token)throw reconcile(`${stock.name}: ${CHANGED} ${item?"The item is installed and the entry keeps its saved attempt":"The entry keeps its saved attempt"}, which can't be replayed while they differ; nothing more was applied. ${RECONCILE_INSTALL}`);throw new Error("The vehicle, its equipment or the service record changed during the service; nothing was recorded. Do it again.");}
-  assertMechanicAble(person,difficulty,shop.tools);assertAttempt();assertScopeFree(actor);
+  assertMechanicAble(person,difficulty,shop.tools);assertAttempt();stillOpen();
   // Every log append is idempotent by its token: an attempt already in the log is never recorded again.
   if(token&&(actor.system.service?.log??[]).some(entry=>entry?.attempt===token))throw reconcile(`${stock.name}: this installation is already in the service log; nothing more was applied. ${RECONCILE_INSTALL}`);
   const entries=[...(actor.system.service?.salvaged??[])],at=stock?located():-1;
@@ -308,6 +313,9 @@ function carryReceipt(part,source,destination) {
   if(part.txId!=null){part.paidOn={vehicleUuid:source.uuid,txId:part.txId};delete part.txId;}
   if(part.paidOn?.vehicleUuid===destination.uuid){part.txId=part.paidOn.txId;delete part.paidOn;}
 }
+// What a part's receipt rests on, for the snapshot: the purchase records naming the entry or its payment, and every
+// other entry naming that payment.
+const receiptInputs=(service,entryId,txId)=>plainCopy({records:(service.log??[]).filter(record=>record?.operation==="purchase"&&(record.inventoryId===entryId||txId!=null&&record.txId===txId)),sharing:txId==null?[]:(service.salvaged??[]).filter(entry=>entry?.inventoryId!==entryId&&entry?.txId===txId)});
 // A purchased part's own receipt: a purchase ledger entry for its price and name, recorded by the one purchase that
 // stocked this very entry (its log record names it), and named by no other entry. An entry a purchase record names
 // but that has lost its receipt stops for the GM; legacy salvage and transferred stock have no purchase record here.
