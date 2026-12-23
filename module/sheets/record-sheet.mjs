@@ -2,6 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
+import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
 import { requestAction, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
@@ -378,6 +379,7 @@ function recordSheet(Base) {
       this._controlListeners?.abort();this._recordEarlyListeners?.abort();
       if(this._movementPreviewHook!==undefined){Hooks.off("ballisticAsphaltMovementPreview",this._movementPreviewHook);this._movementPreviewHook=undefined;}
       if(this.document?.uuid&&movementPreviewFeedback(this.document.uuid,{origin:this.id}))clearPreview("Preview closed. Preview again before committing.",{origin:this.id});
+      clearCollisionOverlay({origin:this.id});
       for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
       this._sceneTargetHooks=undefined;
       for(const [event,id]of this._sceneSourceHooks??[])Hooks.off(event,id);
@@ -857,16 +859,25 @@ function recordSheet(Base) {
       return {targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto"};
     }
     // The collision command's plan or refusal for the targeted counter, before any dice.
+    // A plan is also drawn on the canvas while the GM panel holding it is open.
     _refreshCollisionPreview() {
-      const node=this.element?.querySelector?.("[data-collision-preview]");if(!node)return;
-      let text;
-      try{const rammerConfirmed=Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked);text=collisionPreview(this.document,{tokenUuid:this._tokenUuid(),...this._collisionSelection(),rammerConfirmed}).text;}
-      catch(error){text=`The collision could not be previewed: ${error?.message??error}`;}
-      if(node.textContent!==text)node.textContent=text;
+      const node=this.element?.querySelector?.("[data-collision-preview]");
+      if(!node||this._closing){clearCollisionOverlay({origin:this.id});return;}
+      let preview;
+      try{const rammerConfirmed=Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked);preview=this._collisionPreview({tokenUuid:this._tokenUuid(),...this._collisionSelection(),rammerConfirmed});}
+      catch(error){preview={ready:false,text:`The collision could not be previewed: ${error?.message??error}`};}
+      if(node.textContent!==preview.text)node.textContent=preview.text;
+      const open=node.closest?.("details")?.open!==false;
+      if(preview.overlay&&open)showCollisionOverlay(preview.overlay,{origin:this.id});
+      else clearCollisionOverlay({origin:this.id});
     }
+    _collisionPreview(request) {return collisionPreview(this.document,request);}
     _bindCollisionPreview(options) {
-      const group=this.element?.querySelector?.("[data-collision-group]");if(!group)return;
+      const group=this.element?.querySelector?.("[data-collision-group]");
+      if(!group){clearCollisionOverlay({origin:this.id});return;}
       group.addEventListener("change",()=>this._refreshCollisionPreview(),options);
+      // Opening or closing the GM panel shows or removes the canvas overlay.
+      group.closest?.("details")?.addEventListener?.("toggle",()=>this._refreshCollisionPreview(),options);
       this._refreshCollisionPreview();
     }
 

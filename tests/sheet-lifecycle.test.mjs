@@ -1056,6 +1056,33 @@ test("the collision preview shows the command's plan or refusal for the current 
   } finally {game.user=previousUser;}
 });
 
+test("a planned collision is drawn on the canvas while the GM panel is open and removed when it closes or the sheet closes",async()=>{
+  const {clearCollisionOverlay}=await import("../module/sheets/collision-overlay.mjs");
+  const previous={canvas:globalThis.canvas,PIXI:globalThis.PIXI,Hooks:globalThis.Hooks,user:game.user};game.user={targets:{first:()=>undefined}};
+  const graphics=[],controls={children:[],addChild(child){child.parent=this;this.children.push(child);}};
+  globalThis.PIXI={Graphics:class{constructor(){this.destroyed=false;this.children=[];graphics.push(this);}lineStyle(){}moveTo(){}lineTo(){}beginFill(){}drawCircle(){}endFill(){}addChild(child){this.children.push(child);}destroy(){this.destroyed=true;controls.children.splice(controls.children.indexOf(this),1);this.parent=null;}},Text:class{constructor(text){this.text=text;this.position={set(){}};}}};
+  globalThis.canvas={ready:true,scene:{id:"s"},controls};globalThis.Hooks={on:()=>0,off(){}};
+  try {
+    const overlay={sceneId:"s",faces:[{vehicle:"A",side:"front",closed:false,points:[{x:0,y:0},{x:50,y:0}]},{vehicle:"B",side:"right",closed:false,points:[{x:0,y:0},{x:50,y:0}]}],contact:{x:25,y:0},label:"t-bone"};
+    const details={open:true,listeners:[],addEventListener(type,listener){this.listeners.push([type,listener]);}},preview={textContent:"",closest:selector=>selector==="details"?details:null};
+    const group={closest:selector=>selector==="details"?details:null,addEventListener(){}};
+    const sheet=new BallisticActorSheet();sheet.document={name:"Preview car",type:"vehicle",uuid:"Actor.preview"};sheet._tokenUuid=()=>"Scene.s.Token.source";
+    let plan={ready:true,text:"Planned t-bone.",overlay};sheet._collisionPreview=()=>plan;
+    sheet.element={querySelector:selector=>selector==="[data-collision-preview]"?preview:selector==="[data-collision-group]"?group:null,querySelectorAll:()=>[]};
+    sheet._bindCollisionPreview({});
+    assert.equal(preview.textContent,"Planned t-bone.");assert.equal(controls.children.length,1,"drawn while the panel is open");
+    assert.deepEqual(details.listeners.map(([type])=>type),["toggle"]);
+    // Closing the panel removes it; opening it again draws it.
+    details.open=false;details.listeners[0][1]();assert.equal(controls.children.length,0);
+    details.open=true;details.listeners[0][1]();assert.equal(controls.children.length,1);
+    // A refusal (the selection or target changed) removes it.
+    plan={ready:false,text:"Position the counters at actual contact."};sheet._refreshCollisionPreview();assert.equal(controls.children.length,0);
+    plan={ready:true,text:"Planned t-bone.",overlay};sheet._refreshCollisionPreview();assert.equal(controls.children.length,1);
+    // Closing the sheet removes it.
+    sheet.isEditable=false;await sheet.close();assert.equal(controls.children.length,0);assert.ok(graphics.every(graphic=>graphic.destroyed));
+  } finally {clearCollisionOverlay();globalThis.canvas=previous.canvas;globalThis.PIXI=previous.PIXI;globalThis.Hooks=previous.Hooks;game.user=previous.user;}
+});
+
 test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
   const {NO_FIXED_OBSTACLE,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE}=await import("../module/rules/fixed-obstacle-collision.mjs");
   for(const [values,expected]of [
