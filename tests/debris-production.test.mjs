@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {phaseDamageTaken,producedCounterCorners} from "../module/rules/terrain.mjs";
 import {carriedRegionLoss} from "../module/rules/obstacle-carrying.mjs";
 import {execute,registerGameplay} from "../module/services/gameplay.mjs";
-import {owner,resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {owner,resetGameplay,driver,vehicle,token,command,scene,saved,gun,Collection,RegionDocument,gmNotices} from "./support/gameplay-fixture.mjs";
 import {terrainRegionSources} from "../module/services/terrain-regions.mjs";
 import {producedRegionId,phaseEndRecoveryControls} from "../module/services/debris-production.mjs";
 
@@ -132,7 +132,7 @@ test("a retried phase end does not place the counter twice",async()=>{
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   assert.equal(saved.phase,1);
   assert.equal(produced().length,1);
@@ -146,10 +146,12 @@ test("a failed placement and a failed record save give no by-hand instruction, a
   const create=scene.createEmbeddedDocuments,set=game.settings.set;
   scene.createEmbeddedDocuments=async()=>{throw new Error("lost Region write");};
   game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.baseline)throw new Error("lost debris record");return set.apply(this,args);};
-  let message="";
+  let message="";const gm=gmNotices();
   try{await command("next");}catch(error){message=error.message;}
   finally{scene.createEmbeddedDocuments=create;game.settings.set=set;}
-  assert.match(message,/The debris record for this phase end could not be saved \(lost debris record\), so the phase was not advanced\. Don't place any debris or obstacle by hand yet: advance the phase again/);
+  // The save's own failure goes to the GM's notice, not the message (issue #190).
+  assert.ok(gm.includes("The debris record could not be saved: lost debris record."),gm.join("\n"));assert.doesNotMatch(message,/lost debris record/);
+  assert.match(message,/The debris record for this phase end could not be saved \(the GM has the reason\), so the phase was not advanced\. Don't place any debris or obstacle by hand yet: advance the phase again/);
   assert.doesNotMatch(message,/by hand if|place debris/);
   assert.equal(saved.phase,1);
   assert.equal(produced().length,0);
@@ -219,7 +221,7 @@ test("an unreadable debris record stops the advance before any phase-end effect,
   const before=JSON.stringify([b.system,saved.pending]);
   const get=game.settings.get;
   game.settings.get=function(...args){if(args[1]==="phaseDebris")throw new Error("storage fault");return get.apply(this,args);};
-  try{for(let attempt=0;attempt<2;attempt++)await assert.rejects(command("next"),/damaged or unreadable \(storage fault\)/);}
+  try{for(let attempt=0;attempt<2;attempt++)await assert.rejects(command("next"),error=>/damaged or unreadable \(it could not be read: storage fault\)/.test(error.message)&&/damaged or unreadable \(it could not be read\)/.test(error.publicMessage));}
   finally{game.settings.get=get;}
   assert.equal(saved.phase,1);
   assert.equal(produced().length,0,"nothing placed");
@@ -252,7 +254,7 @@ test("a repeated report checks the Region found under another id by its record",
   // The first attempt's record save fails, so the retry searches the scene.
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost debris record/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   const [region]=produced();region.id="SomeOtherRegion1";region.source._id=region.id;
   // The second attempt finds it by its record, then its advance fails.
@@ -281,7 +283,7 @@ test("a retry checks a found Region whose saved shape cannot be read and asks th
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost debris record/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   const [region]=produced();region.source.levels=5; // not a list: checking it throws
   assert.match(await command("next"),/a Region was already placed for this phase, but its position, floor or record could not be confirmed; check it and make sure it is debris in front of it/);
@@ -293,7 +295,7 @@ test("a retry that now calls for an obstacle, or a scene that cannot be read, is
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":0});
   assert.match(await command("next"),/B produced an obstacle \(20 damage this phase\), but the Region already placed for this phase is debris in front of it; change it to an obstacle in front of it by hand/);
@@ -312,7 +314,7 @@ test("a retry whose damage now points at another side asks the GM to move the Re
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   await b.update({"system.armor.left.value":7});
   assert.match(await command("next"),/B produced an obstacle \(25 damage this phase\), but the Region already placed for this phase is debris in front of it; change it to an obstacle on the left of it by hand/);
@@ -324,7 +326,7 @@ test("a retry whose damage was lowered below 10 reports the Region already place
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   await b.update({"system.armor.front.value":11});
   assert.match(await command("next"),/B's damage this phase \(9\) no longer produces a counter, but debris was already placed in front of it for this phase; remove it by hand/);
@@ -363,7 +365,7 @@ test("a retry after the GM views another scene finds the Region on the counter's
   const other=otherScene();game.scenes={contents:[other,scene]};
   await fire("4d6");
   const restore=failPhaseSave();
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   restore();
   canvas.scene=other;
   assert.match(await command("next"),/B produced debris \(12 damage this phase\), already placed in front of it/);
@@ -376,12 +378,12 @@ test("an unreadable Region makes the check for earlier counters say it is inconc
   const {b,fire}=await duel();
   await fire("4d6");
   const restore=failPhaseSave();
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   restore();
   const [region]=produced();region.toObject=()=>{throw new Error("bad Region");};
   await b.update({"system.armor.front.value":11});
   const report=await command("next");
-  assert.match(report,/Some Regions could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(bad Region\); check the scenes for any that no longer apply/);
+  assert.match(report,/Some Regions could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(the GM has the reason\); check the scenes for any that no longer apply/);
   assert.equal(report.match(/could not be read/g).length,1);
   assert.doesNotMatch(report,/no longer produces/);
 });
@@ -390,7 +392,7 @@ test("a retry after all the damage was restored still reports the Region already
   const {b,fire}=await duel();
   await fire("4d6");
   const restore=failPhaseSave();
-  await assert.rejects(command("next"),/lost phase save/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   restore();
   await b.update({"system.armor.front.value":20});
   assert.match(await command("next"),/B's damage this phase \(0\) no longer produces a counter, but debris was already placed in front of it for this phase; remove it by hand/);
@@ -430,9 +432,10 @@ test("a Region with the derived id but another vehicle's record is not taken for
   // Foundry refuses a second Region with that id; the GM is told to check.
   const create=scene.createEmbeddedDocuments;
   scene.createEmbeddedDocuments=async(type,records,options)=>{if(type==="Region"&&records.some(record=>scene.regions.get(record._id)))throw new Error("duplicate id");return create(type,records,options);};
-  const report=await command("next");
+  const gm=gmNotices(),report=await command("next");
   scene.createEmbeddedDocuments=create;
-  assert.match(report,/B produced debris \(12 damage this phase\), but it could not be placed \(duplicate id\); check the scene and place debris in front of it by hand if it is missing/);
+  assert.doesNotMatch(report,/duplicate id/);assert.ok(gm.includes("B: debris could not be placed: duplicate id."),gm.join("\n"));
+  assert.match(report,/B produced debris \(12 damage this phase\), but it could not be placed \(the GM has the reason\); check the scene and place debris in front of it by hand if it is missing/);
   assert.doesNotMatch(report,/already placed/);
 });
 
@@ -443,7 +446,8 @@ test("a scene whose Regions cannot be read gives a warning and the phase still e
   Object.defineProperty(scene,"regions",{configurable:true,get(){throw new Error("no Regions");}});
   let report;
   try{report=await command("next");}finally{Object.defineProperty(scene,"regions",{configurable:true,writable:true,value:regions});}
-  assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(no Regions\)/);
+  assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(the GM has the reason\)/);
+  assert.doesNotMatch(report,/no Regions/);
   assert.equal(saved.phase,2);
 });
 
@@ -468,7 +472,7 @@ test("a retry checks the Region it finds like a fresh one, and finds it by id wh
     const {fire}=await duel();
     await fire("4d6");
     const restore=failPhaseSave();
-    await assert.rejects(command("next"),/lost phase save/);
+    await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
     restore();
     assert.equal(scene.regions.length,1);
     change(scene.regions[0].source);
@@ -593,9 +597,10 @@ test("a read failure with no message still blocks placement",async()=>{
   await fire("4d6");
   // A Region with this phase's derived id is a candidate, so it is read.
   scene.regions.unshift({id:producedRegionId(`${saved.id}:1:1:${b.uuid}`),toObject(){throw new Error("");}});
-  const report=await command("next");
-  assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(Error\)/);
-  assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(Error\)/);
+  const gm=gmNotices(),report=await command("next");
+  assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(the GM has the reason\)/);
+  assert.ok(gm.includes("A Region could not be read while checking for debris: Error."),gm.join("\n"));
+  assert.match(report,/B produced debris \(12 damage this phase\), but the scenes' Regions could not all be checked \(the GM has the reason\)/);
   assert.equal(scene.regions.length,1,"only the unreadable Region; nothing was created");
 });
 
@@ -681,7 +686,8 @@ test("a Region whose flags cannot be read makes the earlier-counter check inconc
   await fire("4d6");
   scene.regions.unshift({id:"junk",get flags(){throw new Error("bad flags");},toObject(){throw new Error("bad");}});
   const report=await command("next");
-  assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(bad flags\)/);
+  assert.match(report,/could not be read while checking for debris or obstacles placed by an earlier attempt at this phase end \(the GM has the reason\)/);
+  assert.doesNotMatch(report,/bad flags/);
   assert.match(report,/could not all be checked/);
 });
 
@@ -692,7 +698,7 @@ test("end-of-turn fire is applied once when the debris save fails and the phase 
   const start=JSON.stringify(b.system.armor);
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
-  try{await assert.rejects(command("next"),/lost debris record/);}
+  try{await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);}
   finally{game.settings.set=set;}
   const afterFire=JSON.stringify(b.system.armor);
   assert.notEqual(afterFire,start,"the fire burned the armor");
@@ -750,7 +756,7 @@ test("several Regions recording a counter no longer due are all to be removed",a
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost debris record/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   const [region]=produced(),copy=new RegionDocument();copy.source={...structuredClone(region.source),_id:copy.id};scene.regions.push(copy);
   await b.update({"system.armor.front.value":20});
@@ -764,7 +770,7 @@ test("several Regions recording the same counter are reported, not silently igno
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost debris record/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   const [region]=produced(),copy=new RegionDocument();copy.source={...structuredClone(region.source),_id:copy.id};scene.regions.push(copy);
   const report=await command("next");
@@ -812,7 +818,7 @@ test("a debris step that stops part-way refuses play (picking up its counter) un
   await fire("4d6");
   const set=game.settings.set;let failed=false;
   game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
-  await assert.rejects(command("next"),/lost debris record/);
+  await assert.rejects(command("next"),/could not be saved \(the GM has the reason\)/);
   game.settings.set=set;
   assert.equal(produced().length,1);
   await assert.rejects(command("pickUpObstacle",a,{regionUuid:produced()[0].uuid}),/Finish advancing the phase first/);
@@ -864,7 +870,7 @@ test("an encounter whose old record cannot be cleared does not start, and its ve
   await game.settings.set(ID,"phaseDebris",{stamp:"old:1:1",fire:{summaries:[]},digest:"x"});
   const set=game.settings.set;
   game.settings.set=async function(...args){if(args[1]==="phaseDebris")throw new Error("storage fault");return set.apply(this,args);};
-  try{await assert.rejects(command("start"),/could not be cleared \(storage fault\)/);}
+  try{await assert.rejects(command("start"),/could not be cleared \(the GM has the reason\)/);}
   finally{game.settings.set=set;}
   assert.equal(saved.active,false);
   assert.equal(car.system.handling,1);

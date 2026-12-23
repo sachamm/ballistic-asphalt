@@ -2,7 +2,7 @@
 // Classic p. 57: a mixed link fires its weapons and starts its mechanisms (p. 58) in one firing action.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup,RegionDocument,mixedLinkCar} from "./support/gameplay-fixture.mjs";
+import {saved,scene,driver,vehicle,token,gun,command,phases,resetGameplay,beforeLookup,RegionDocument,mixedLinkCar,gmNotices} from "./support/gameplay-fixture.mjs";
 import {startLinkedMechanisms,recordCrewAction} from "../module/services/linked-deployments.mjs";
 import {keyData} from "../module/services/gameplay.mjs";
 import {mutateEncounter} from "../module/services/encounter-store.mjs";
@@ -178,7 +178,7 @@ test("a smart link with a mechanism is refused for that reason",async()=>{
 
 test("a crew firing action rejected with a string before saving throws an Error",async()=>{
  const f=await setup();
- await swapped(f.p,"update",()=>async()=>{throw "lost";},()=>assert.rejects(recordCrewAction(f.p,saved),error=>error instanceof Error&&error.message==="The crew firing action failed (lost)"));
+ await swapped(f.p,"update",()=>async()=>{throw "lost";},()=>assert.rejects(recordCrewAction(f.p,saved),error=>error instanceof Error&&error.message==="The crew firing action was not saved (the GM has the reason)"&&error.cause==="lost"));
 });
 for(const reason of [new Error("socket closed after the save"),undefined,false])test(`a crew firing action that saves before its write rejects (${String(reason)}) counts as recorded`,async()=>{
  const f=await setup();
@@ -340,15 +340,18 @@ for(const saves of [false,true])test(`a field whose creation ${saves?"saves and 
  const f=await setup({oil:true}),original=scene.createEmbeddedDocuments,ammo=f.dropper.system.ammunition.value,drawings=scene.drawings.length;
  // A rejection that isn't an Error is reported as text; the commit stands.
  scene.createEmbeddedDocuments=async(type,...rest)=>{if(type==="Drawing"){if(saves)await original(type,...rest);throw "disconnected";}return original(type,...rest);};
- try{if(saves){assert.doesNotMatch(await fire(f),/not placed|by hand/);assert.equal(scene.drawings.length,drawings+1);}else await assert.rejects(fire(f),/could not place .+ field.+Saved, but not completed: the oil field at \([\d.-]+, [\d.-]+\) could not be confirmed placed \(disconnected\); check the scene for it before placing it by hand\.$/);}finally{scene.createEmbeddedDocuments=original;}
+ try{if(saves){assert.doesNotMatch(await fire(f),/not placed|by hand/);assert.equal(scene.drawings.length,drawings+1);}else{const gm=gmNotices();await assert.rejects(fire(f),error=>/could not place .+ field.+Saved, but not completed: the oil field at \([\d.-]+, [\d.-]+\) could not be confirmed placed \(its creation failed; the GM has the reason\); check the scene for it before placing it by hand\.$/.test(error.message)&&!/disconnected/.test(error.message));
+   // The rejection's text reaches only the GM's notice (issue #190).
+   assert.ok(gm.some(text=>/the oil field at .* could not be created \(disconnected\)/.test(text)),gm.join("\n"));}}finally{scene.createEmbeddedDocuments=original;}
  // The vehicle-side effects landed together.
  assert.equal(f.dropper.system.ammunition.value,ammo-1);assert.equal(f.actuator.system.guardOperation.raised,false);assert.equal(f.p.system.lastFired,`${saved.id}:1`);
 });
 
 test("damage that can't be queued after the commit is reported for the GM to apply, part, dice and fire included",async()=>{
  const f=await setup();Object.assign(f.weapon.system,{damage:"2d6",fireModifier:2,burnDuration:3});f.payload={...f.payload,targetType:"tire",tire:0};const ammo=f.weapon.system.ammunition.value;
- await queueFails(()=>assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage could not be confirmed queued \(disconnected\); check the queue for \d+ to Mixed link target \[Actor\.\w+\] \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\) before applying it by hand\.$/));
+ const gm=gmNotices();await queueFails(()=>assert.rejects(fire(f),/\d+ damage not queued\. .*Saved, but not completed: the damage could not be confirmed queued \(its save failed; the GM has the reason\); check the queue for \d+ to Mixed link target \[Actor\.\w+\] \(tire 1, dice \d, \d, fire modifier 2, burn duration 3\) before applying it by hand\.$/));
  assert.equal(f.weapon.system.ammunition.value,ammo-1);assert.equal(saved.pending.length,0);
+ assert.ok(gm.some(text=>/damage queue save failed \(disconnected\)/.test(text)),gm.join("\n"));
 });
 
 // Scheduled fire is planned again after its dice, with no await before the commit.

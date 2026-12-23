@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Issue #190: a caught failure's own text (a rejected write or read) stays out
+// of public reports and chat cards; the GM's notice, or the thrown error's
+// full message that only the executing GM's error notice shows, carries it.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {gmNotice,failureText,privateFailure,privately,reasonedError,amendError} from "../module/services/gm-notice.mjs";
+import {saved,scene,driver,token,command,phases,resetGameplay,boardingFixture,gmNotices} from "./support/gameplay-fixture.mjs";
+
+beforeEach(()=>resetGameplay());
+
+test("a private failure names only what was not done; its reason goes to the GM's notice",async()=>{
+  const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
+  try {
+    const failure=privateFailure(new Error("socket lost."),"The record was not saved");
+    assert.equal(failure.message,"The record was not saved (the GM has the reason)");
+    assert.equal(failure.cause.message,"socket lost.");
+    assert.deepEqual(gm,["The record was not saved: socket lost."]);
+    await assert.rejects(privately("The door change was not saved",async()=>{throw "refused";}),error=>error.message==="The door change was not saved (the GM has the reason)"&&error.cause==="refused");
+    assert.equal(await privately("unused",async()=>7),7);
+    assert.equal(gm.at(-1),"The door change was not saved: refused.");
+    gmNotice("plain");assert.equal(gm.at(-1),"plain");
+  } finally {console.warn=warn;}
+  assert.equal(failureText(new Error("")),"Error");assert.equal(failureText(undefined),"unknown error");
+});
+
+test("a reasoned error keeps the reason in its message only; amendments reach both texts",()=>{
+  const error=reasonedError(new Error("hook threw"),reason=>`The counter update failed (${reason}); check it.`);
+  assert.equal(error.message,"The counter update failed (hook threw); check it.");
+  assert.equal(error.publicMessage,"The counter update failed (the GM has the reason); check it.");
+  amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was fired.`);
+  assert.equal(error.message,"The counter update failed (hook threw); check it; nothing was fired.");
+  assert.equal(error.publicMessage,"The counter update failed (the GM has the reason); check it; nothing was fired.");
+  const plain=amendError(new Error("Out of range."),text=>`${text} Nothing was fired.`);
+  assert.equal(plain.message,"Out of range. Nothing was fired.");assert.equal(plain.publicMessage,undefined);
+  assert.equal(amendError("text",text=>text+"!"),"text");
+});
+
+test("a boarding action whose door write fails is cancelled publicly without the write's reason",async()=>{
+  const {p,a,payload}=await boardingFixture();
+  await command("door",p,{...payload,open:true});
+  const update=a.update.bind(a);a.update=async(changes,...rest)=>{if(Object.keys(changes).some(key=>key.startsWith("system.doors")))throw new Error("socket lost");return update(changes,...rest);};
+  const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
+  let report;try{report=await phases(5);}finally{a.update=update;console.warn=warn;}
+  assert.match(report,/boarding action cancelled \(The door change was not saved \(the GM has the reason\)\)/);
+  assert.doesNotMatch(report,/socket lost/);
+  assert.ok(gm.includes("The door change was not saved: socket lost."),gm.join("\n"));
+  assert.deepEqual(p.system.boarding,{});
+});
+
+test("a boarding action refused by the rules still says why in public",async()=>{
+  const {p,a,payload}=await boardingFixture();
+  await command("door",p,{...payload,open:true});await phases(5);
+  await command("board",p,{...payload,harness:false});a.system.doors={...a.system.doors,[payload.side]:false};
+  const gm=gmNotices(),report=await phases(5);
+  assert.match(report,/boarding action cancelled \(door closed\)/);assert.deepEqual(gm,[]);
+});
+
+test("a portable kit change whose write fails is cancelled publicly without the write's reason",async()=>{
+  const p=driver("Kit wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("start");
+  await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});
+  const update=kit.update.bind(kit);kit.update=async()=>{throw new Error("database offline");};
+  const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
+  let report;try{report=await phases(10);}finally{kit.update=update;console.warn=warn;}
+  assert.match(report,/equipment change cancelled; the kit's new position was not saved \(the GM has the reason\)\./);
+  assert.doesNotMatch(report,/database offline/);
+  assert.ok(gm.includes("the kit's new position was not saved: database offline."),gm.join("\n"));
+  assert.equal(kit.system.wearMode,"carried");
+});
+
+test("a participant that cannot be read stops the command with a generic chat text",async()=>{
+  const p=driver("Reader");game.actors.push(p);token(p,0,400,0);canvas.scene=scene;await command("start");
+  const lookup=globalThis.fromUuid;globalThis.fromUuid=async uuid=>{if(uuid===p.uuid)throw new Error("index corrupt");return lookup(uuid);};
+  try {
+    await assert.rejects(command("next"),error=>/cannot be read \(index corrupt\)/.test(error.message)&&error.publicMessage===`Participant ${p.uuid} cannot be read; the GM has the reason.`);
+  } finally {globalThis.fromUuid=lookup;}
+  assert.equal(saved.phase,1);
+});

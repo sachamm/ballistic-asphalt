@@ -12,7 +12,7 @@ import {obstacleCarryContext,withPendingObstacle,NO_OBSTACLE_TOKEN,RESUME_UNAVAI
 import {obstacleChoices,execute,registerGameplay,encounter,phaseKey} from "../module/services/gameplay.mjs";
 import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections,recordRemedy} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
-import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
 // Distinct ids, as Foundry gives: record ids and saved put-down destinations.
 beforeEach(()=>{resetGameplay();let next=0;foundry.utils.randomID=()=>`id${++next}`;});
 
@@ -493,7 +493,10 @@ test("a retried pick-up finishes an interrupted one instead of copying the Regio
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
   game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected; the GM's carried-obstacle record was not cleared, so pick the obstacle up again to finish the pick-up\./);
+  // The failed writes' own text reaches only the GM's notice (issue #190).
+  const gm=gmNotices();
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),error=>!/disconnected/.test(error.message)&&/The obstacle Region was not removed \(the GM has the reason\); the GM's carried-obstacle record was not cleared, so pick the obstacle up again to finish the pick-up\./.test(error.message));
+  assert.ok(gm.includes("The obstacle Region was not removed: disconnected.")&&gm.every(text=>text.endsWith(": disconnected.")),gm.join("\n"));
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   assert.equal(scene.regions.length,1);assert.ok(carriedEntry(p));
   await assert.rejects(command("pickUpObstacle",other,{regionId:obstacle.id,tokenUuid:helperFoot.uuid}),/Another character's pick-up of this obstacle isn't finished/);
@@ -527,7 +530,7 @@ test("the GM finishes an interrupted pick-up for a recreated unlinked carrier",a
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
   game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   const id=carriedEntry(p).id;
   const copy=carrierCopy({carriedObstacle:{id,name:"Crate"}});
@@ -546,7 +549,7 @@ test("the GM takes over an orphaned reservation even when the new counter has no
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
   game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   assert.equal(carryingObstacle(p.system),false);
   const copy=carrierCopy();
@@ -596,7 +599,7 @@ test("the GM sees and can take over orphaned reservations from the sheet, or can
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
   game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   const copy=carrierCopy();
   replaces(copy,p);
@@ -705,7 +708,7 @@ test("pre-review follow-ups: failed commits restore the character, forged mirror
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
   const set=game.settings.set;let writes=0;
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===2)throw new Error("disconnected");return set(...args);};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);
   game.settings.set=set;
   assert.deepEqual(p.system.personalOperation,{});assert.equal(obstacleOperation(p),null);
   await command("end");await command("pickUpObstacle",p,{regionId:obstacle.id});
@@ -752,7 +755,7 @@ test("the GM finishes an orphaned put-down, and cancelling removes the reservati
   const store={"r":{id:"r",name:"Crate",carrier:copy.uuid,region:{},from:{scene:scene.id,region:scene.regions[0].id}},[`operation:${copy.uuid}`]:{kind:"obstacleCarry",action:"pickUp",owner:copy.uuid,scene:scene.id,region:scene.regions[0].id,committed:true,encounter:"x",at:0}};
   await setStore(set,store);
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")cut();return set(...args);};
-  await assert.rejects(cancelling(copy,"r"),/disconnected/);
+  await assert.rejects(cancelling(copy,"r"),/the GM has the reason/);
   game.settings.set=set;
   assert.deepEqual(Object.keys(carriedStore()).sort(),["operation:"+copy.uuid,"r"].sort());
   await cancelling(copy,"r");
@@ -784,7 +787,7 @@ test("the sheet explains when an interrupted pick-up can't be resumed from here"
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   obstacle.source.flags["ballistic-asphalt"].terrain.immovable=true;
   const view=gm=>obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:obstacleChoices(scene.tokens[0],{gm}),...carriedStatus(p,{gm}),corrections:obstacleCorrections(p,scene),gm}).obstacleCarry;
@@ -816,7 +819,7 @@ test("put-down checks the persisted Region, reconciliation clears a mirrored car
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&failing){failing=false;throw new Error("disconnected");}return set(...args);};
   await phases(4);
   const report=await command("next");
-  assert.match(report,/pick-up waits; disconnected, so it is tried again when next checked/);
+  assert.match(report,/pick-up waits; The GM's obstacle-operation record was not saved \(the GM has the reason\), so it is tried again when next checked/);
   assert.doesNotMatch(report,/picked up/);
   assert.equal(saved.phase,1);assert.equal(saved.turn,2);
   carryingIs(copy,false);regionCount(1);
@@ -926,7 +929,7 @@ test("recovery accepts only the saved destination, found by id even without its 
   await scene.deleteEmbeddedDocuments("Region",[scene.regions[0].id]);
   scene.tokens[0].actor=p;documents.set(p.uuid,p);
   scene.createEmbeddedDocuments=async(type,records,options)=>{const made=await create(type,records,options);delete made[0].source.flags["ballistic-asphalt"].placedFrom;throw new Error("hook failed after saving");};
-  await assert.rejects(command("putDownObstacle",p),/hook failed after saving/);
+  await assert.rejects(command("putDownObstacle",p),/The obstacle Region was not placed \(the GM has the reason\)/);
   scene.createEmbeddedDocuments=create;
   assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p).id,id);
   assert.match(await command("putDownObstacle",p),/put down Crate/);
@@ -945,7 +948,7 @@ test("a forged carried mirror can't cancel a pick-up, and a failed pick-up resto
   const {p:runner}=walker("Runner"),other=region("Barrel",{kind:"obstacle"});
   runner.system.pedestrian.pace="sprint";
   const remove=scene.deleteEmbeddedDocuments;scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",runner,{regionId:other.id,tokenUuid:scene.tokens.at(-1).uuid}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",runner,{regionId:other.id,tokenUuid:scene.tokens.at(-1).uuid}),/the GM has the reason/);
   scene.deleteEmbeddedDocuments=remove;
   assert.equal(runner.system.pedestrian.pace,"sprint");assert.equal(carriedEntry(runner),null);
 });
@@ -976,7 +979,7 @@ test("a pick-up rollback reports a pace that didn't come back",async()=>{
   const remove=scene.deleteEmbeddedDocuments,update=p.update.bind(p);
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
   p.update=async changes=>{if(changes["system.pedestrian.pace"]==="sprint")delete changes["system.pedestrian.pace"];return update(changes);};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),error=>/^disconnected; the character's previous pace \(sprint\) was not restored\.$/.test(error.message));
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),error=>/^The obstacle Region was not removed \(the GM has the reason\); the character's previous pace \(sprint\) was not restored\.$/.test(error.message));
   scene.deleteEmbeddedDocuments=remove;p.update=update;
 });
 
@@ -1011,7 +1014,7 @@ test("a GM release ends the pending operation in the write that consumes the cop
   p.system.health.value=1;
   const key=`operation:${p.uuid}`,id=carriedEntry(p,{gm:true}).id,set=game.settings.set,written=[];
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&!(key in args[2]))throw new Error("disconnected");return set(...args);};
-  await assert.rejects(command("putDownObstacle",p,{release:true}),/disconnected/);
+  await assert.rejects(command("putDownObstacle",p,{release:true}),/the GM has the reason/);
   game.settings.set=set;
   assert.equal(scene.regions.length,0);assert.equal(carriedEntry(p,{gm:true}).id,id);assert.ok(obstacleOperation(p));
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles")written.push(structuredClone(args[2]));return set(...args);};
@@ -1195,7 +1198,7 @@ test("an adoption rollback leaves a stored copy another GM changed meanwhile",as
   replaces(copy,p);
   const update=copy.update.bind(copy);
   copy.update=async()=>{await setCarried(copy,entry=>{entry.name="Corrected";});cut();};
-  await adoptRefused(copy,id,/disconnected; the stored copy was left as it is, because the GM's record of this obstacle changed during the adoption/);
+  await adoptRefused(copy,id,/The carried obstacle was not saved \(the GM has the reason\); the stored copy was left as it is, because the GM's record of this obstacle changed during the adoption/);
   copy.update=update;
   const stored=carriedStore()[id];
   assert.equal(stored.name,"Corrected");assert.equal(stored.carrier,copy.uuid);
@@ -1356,7 +1359,7 @@ test("a put-down rollback keeps a placed Region another GM edited meanwhile",asy
   const id=carriedEntry(p).id,set=game.settings.set;
   // While the copy is being consumed, the GM renames the placed Region, and the consuming write fails.
   game.settings.set=async(scope,key,value)=>{if(key==="carriedObstacles"&&!(id in value)){scene.regions[0].source.name="Renamed by the GM";cut();}return set(scope,key,value);};
-  await assert.rejects(puttingDown(p),/^Error: disconnected; the put-down stopped: the placed copy changed during the put-down, so the placed copy was left for the active GM to check against this character's carried obstacle$/);
+  await assert.rejects(puttingDown(p),/^Error: The GM's carried-obstacle record was not saved \(the GM has the reason\); the put-down stopped: the placed copy changed during the put-down, so the placed copy was left for the active GM to check against this character's carried obstacle$/);
   game.settings.set=set;
   regionCount(1);assert.equal(scene.regions[0].source.name,"Renamed by the GM");
   assert.ok(carriedEntry(p),"the stored copy is kept for the GM to reconcile");
@@ -1383,7 +1386,7 @@ test("recovery refuses a placement made before the GM changed the stored obstacl
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
   let saves=0;game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++saves>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{};
-  await assert.rejects(command("putDownObstacle",p),/disconnected/);
+  await assert.rejects(command("putDownObstacle",p),/the GM has the reason/);
   game.settings.set=set;scene.deleteEmbeddedDocuments=remove;
   assert.equal(scene.regions.length,1);assert.equal(carriedStatus(p,{gm:true}).placed,true);
   const store=structuredClone(game.settings.get("ballistic-asphalt","carriedObstacles")),id=carriedEntry(p).id;
@@ -1434,7 +1437,7 @@ test("an adoption whose store rollback fails stands whole: its record and cleare
   // The adoption saves a renamed record (so it fails), and restoring the stored copy is refused.
   copy.update=async changes=>{const record=changes["system.carriedObstacle"]?.value;if(record?.id){record.name="Renamed";return update(changes);}restores++;return update(changes);};
   refuseCarrier(id,p,set);
-  try{await adoptRefused(copy,id,/; the stored copy could not be put back \(disconnected\), so the adoption stands: this character now carries Crate\.$/);}
+  try{await adoptRefused(copy,id,/; the stored copy could not be put back \(The GM's records were not put back \(the GM has the reason\)\), so the adoption stands: this character now carries Crate\.$/);}
   finally{copy.update=update;game.settings.set=set;}
   assert.equal(restores,0,"the character is not touched once the store rollback fails");
   assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(copy.system.carriedObstacle.id,id);
@@ -1608,21 +1611,21 @@ test("a correction puts back only what it still holds, and adoption needs the co
   // A put-back that fails says only that.
   scene.regions.splice(0,1);let saves=0;
   game.settings.set=async(...args)=>{if(++saves>1)cut();const result=await set(...args);scene.regions.push(obstacle);return result;};
-  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the stored copy could not be put back \(disconnected\); this character still holds Crate in the GM's records, but its source Region is back, so the GM must check it\. The character holds Crate \(x\.orphan\) but its record doesn't name it; the GM must check it, as no repair is offered because its source Region is back\.$/);}finally{game.settings.set=set;}
+  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the stored copy could not be put back \(The GM's records were not put back \(the GM has the reason\)\); this character still holds Crate in the GM's records, but its source Region is back, so the GM must check it\. The character holds Crate \(x\.orphan\) but its record doesn't name it; the GM must check it, as no repair is offered because its source Region is back\.$/);}finally{game.settings.set=set;}
 });
 
 test("a failed pick-up retry keeps the carried record, a first write that saved nothing needs no rollback, and a replacement saved meanwhile is kept",async()=>{
   const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
   let saves=0;game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);
   game.settings.set=set;const record={id:carriedEntry(p).id,name:"Crate"};p.system.carriedObstacle={...record};
-  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);
+  await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/\(the GM has the reason\)/);
   scene.deleteEmbeddedDocuments=remove;
   assert.deepEqual(p.system.carriedObstacle,record);assert.ok(carriedEntry(p));
   await game.settings.set("ballistic-asphalt","carriedObstacles",{});p.system.carriedObstacle={};
   game.settings.set=async()=>{throw new Error("disconnected");};
-  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/^Error: disconnected\.$/);}finally{game.settings.set=set;}
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/^Error: The GM's carried-obstacle record was not saved \(the GM has the reason\)\.$/);}finally{game.settings.set=set;}
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
   await command("pickUpObstacle",p,{regionId:obstacle.id});await command("end");
   const key=`operation:${p.uuid}`,newer={...obstacleOperation(p),attempt:"newer"},get=fromUuid;
@@ -1669,10 +1672,10 @@ test("a failed adoption's advice follows what persisted when the recipient alrea
   const id=carriedEntry(p).id,copy=carrierCopy(),set=game.settings.set;copy.system.carriedObstacle={id,name:"Old crate"};
   replaces(copy,p);
   const update=copy.update.bind(copy);copy.update=refusing;
-  try{await adoptRefused(copy,id,/^Error: refused; the adoption was undone; the character's record still names the obstacle, so give the obstacle to this character again to finish the adoption\.$/);
+  try{await adoptRefused(copy,id,/^Error: The carried obstacle was not saved \(the GM has the reason\); the adoption was undone; the character's record still names the obstacle, so give the obstacle to this character again to finish the adoption\.$/);
     assert.equal(carriedStore()[id].carrier,p.uuid);
     refuseCarrier(id,p,set);
-    await adoptRefused(copy,id,/^Error: refused; the stored copy could not be put back \(.*\), so the adoption stands: this character now carries Crate\.$/);}
+    await adoptRefused(copy,id,/^Error: The carried obstacle was not saved \(the GM has the reason\); the stored copy could not be put back \(.*\), so the adoption stands: this character now carries Crate\.$/);}
   finally{copy.update=update;game.settings.set=set;}
   assert.equal(carriedEntry(copy).carrier,copy.uuid);assert.equal(copy.system.carriedObstacle.id,id);
 });
@@ -1681,7 +1684,7 @@ test("an interrupted pick-up's put-down is refused before scheduling",async()=>{
   const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;
   let saves=0;game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
   p.system.carriedObstacle={id:carriedEntry(p).id,name:"Crate"};
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25});
   const pace=p.system.pedestrian.pace;
@@ -1695,7 +1698,7 @@ test("a failed scheduling's rollback keeps an operation the GM deleted meanwhile
   await set("ballistic-asphalt","carriedObstacles",{[key]:{kind:"obstacleCarry",action:"pickUp",owner:p.uuid,attempt:"old",encounter:"old",committed:true,at:0}});
   const update=p.update.bind(p);let once=true;
   p.update=async changes=>{if(!once)return update(changes);once=false;await set("ballistic-asphalt","carriedObstacles",{});throw new Error("refused");};
-  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/refused/);}finally{p.update=update;}
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);}finally{p.update=update;}
   assert.equal(obstacleOperation(p),null);
 });
 
@@ -1732,7 +1735,7 @@ test("an adoption that stands without its character record is repaired by giving
   replaces(copy,p);
   const update=copy.update.bind(copy);copy.update=refusing;
   refuseCarrier(id,p,set);
-  try{await adoptRefused(copy,id,/^Error: refused; the stored copy could not be put back \(.*\), so the adoption stands and only the character's record is missing; repair the record with adoptCarriedObstacle for [^ ]+\.$/);}
+  try{await adoptRefused(copy,id,/^Error: The carried obstacle was not saved \(the GM has the reason\); the stored copy could not be put back \(.*\), so the adoption stands and only the character's record is missing; repair the record with adoptCarriedObstacle for [^ ]+\.$/);}
   finally{copy.update=update;game.settings.set=set;}
   assert.equal(carriedEntry(copy).carrier,copy.uuid);carryingIs(copy,false);
   correctionsAre(copy,[{entryId:id,name:"Crate",mode:"adopt"}]);
@@ -1746,7 +1749,7 @@ test("a failed adoption advises a retry only while the adoption is still offered
   await saveStore({"x.orphan":orphan});await removeRegion(obstacle);
   const update=p.update.bind(p);let first=true;
   p.update=async changes=>{if(!first)throw new Error("refused");first=false;const result=await update(changes);scene.regions.push(obstacle);return result;};
-  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(.*refused.*\); it can't be given again because its source Region is back, so the GM must check this character's record\. The GM's record of Crate names another character; this character no longer carries it, but its record was not cleared, so the GM must cancel the interrupted pick-up of it with cancelObstaclePickUp for x\.orphan\.$/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.orphan",/^Error: The adoption stopped: its source Region is back; the character's record still names the obstacle \(The character's previous record was not saved \(the GM has the reason\)\); it can't be given again because its source Region is back, so the GM must check this character's record\. The GM's record of Crate names another character; this character no longer carries it, but its record was not cleared, so the GM must cancel the interrupted pick-up of it with cancelObstaclePickUp for x\.orphan\.$/);}finally{p.update=update;}
   storeIs({"x.orphan":orphan});
   assert.doesNotMatch(String(obstacleCorrections(p,scene).map(candidate=>candidate.mode)),/adopt/);
   // The advice names a command that runs: Put down as GM would reach the
@@ -1951,7 +1954,7 @@ test("every GM correction rechecks the orphan's state after each write",async()=
   // A cancellation is put back when its source Region goes while the character's record is cleared.
   resetGameplay();({p}=walker());obstacle=crate();saves=0;
   game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
   const reserved=carriedEntry(p);p.system.carriedObstacle={id:reserved.id,name:"Crate"};
   update=p.update.bind(p);afterUpdate(p,update,async changes=>{scene.regions.splice(0,1);});
   try{await assert.rejects(cancelling(p,reserved.id),/^Error: The cancellation stopped: the obstacle Region is no longer on its scene; the GM's records were put back; the character's record was put back too\.$/);}finally{p.update=update;}
@@ -1975,7 +1978,7 @@ test("an adoption needs a recipient that may carry it, and a repair accepts a re
   await adoptRefused(p,"x.b",/No orphaned obstacle with that record/);
   // A failed adoption puts A back, though B was picked up from the same Region.
   const update=p.update.bind(p);p.update=refusing;p.system.carriedObstacle={};
-  try{await adoptRefused(p,"x.a",/refused/);}finally{p.update=update;p.system.carriedObstacle={id:"x.a",name:"x.a"};}
+  try{await adoptRefused(p,"x.a",/the GM has the reason/);}finally{p.update=update;p.system.carriedObstacle={id:"x.a",name:"x.a"};}
   assert.deepEqual(carriedStore()["x.a"],orphan("x.a"));
   // Nor is A lost when a hook drops it from the adoption's write: B already came from that Region.
   const set2=game.settings.set;game.settings.set=async(scope,key,value)=>{game.settings.set=set2;delete value["x.a"];return set2(scope,key,value);};p.system.carriedObstacle={};
@@ -2109,7 +2112,7 @@ test("cancelling an interrupted pick-up refreshes another character on the sourc
   const {p}=walker(),obstacle=crate(),q=driver("Bystander");game.actors.push(q);Object.assign(token(q,100,150,0),{width:0.25,height:0.25});
   const set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let saves=0;
   game.settings.set=async(...args)=>{if(++saves>1)throw new Error("disconnected");return set(...args);};scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
   const id=carriedEntry(p).id,{store}=sheetRefresh(p,q),current=()=>game.settings.get("ballistic-asphalt","carriedObstacles");
   store(current());
   assert.match(await command("cancelObstaclePickUp",p,{entryId:id}),/cancelled/);
@@ -2152,7 +2155,7 @@ async function orphanedReservation() {
   const {p}=walker(),obstacle=crate(),set=game.settings.set,remove=scene.deleteEmbeddedDocuments;let writes=0;
   game.settings.set=async(...args)=>{if(++writes>1)throw new Error("disconnected");return set(...args);};
   scene.deleteEmbeddedDocuments=async()=>{throw new Error("disconnected");};
-  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/disconnected/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
+  try{await assert.rejects(command("pickUpObstacle",p,{regionId:obstacle.id}),/the GM has the reason/);}finally{game.settings.set=set;scene.deleteEmbeddedDocuments=remove;}
   const copy=carrierCopy({},p);
   return {p,obstacle,copy};
 }
@@ -2182,7 +2185,7 @@ test("a failed adoption puts back the departed carrier's pending operation with 
   const before={"x.b":goneCopy("x.b","x.b",obstacle.id),"operation:Actor.gone":goneOp()};
   await saveStore(before);
   const update=p.update;p.update=refusing;
-  try{await adoptRefused(p,"x.b",/refused/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.b",/the GM has the reason/);}finally{p.update=update;}
   storeIs(before);assert.equal(p.system.carriedObstacle?.id,undefined);
 });
 
@@ -2604,7 +2607,7 @@ test("a failed adoption never erases a record another GM saved during its store 
   p.update=async changes=>{if(first){first=false;throw new Error("refused");}return update(changes);};
   afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2){game.settings.set=set;p.system.carriedObstacle={...theirs};}});
   // Neither the adoption nor settling overwrites it; both say so.
-  try{await adoptRefused(p,"x.b",/^Error: refused; the character's record changed during the adoption and was not put back, so the GM must check it\. The GM's record of x\.b names another character; this character's record names it but wasn't written by this adoption, so it was kept; the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
+  try{await adoptRefused(p,"x.b",/^Error: The carried obstacle was not saved \(the GM has the reason\); the character's record changed during the adoption and was not put back, so the GM must check it\. The GM's record of x\.b names another character; this character's record names it but wasn't written by this adoption, so it was kept; the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
   assert.deepEqual(p.system.carriedObstacle,theirs);
 });
 
@@ -2638,7 +2641,7 @@ test("a standing adoption is never declared while another copy was picked up mea
   const update=p.update.bind(p),set=game.settings.set;let calls=0,writes=0;
   p.update=async changes=>{if(++calls===1){await saveStore({...carriedStore(),"x.t":twin});throw new Error("refused");}return update(changes);};
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===3)throw new Error("disconnected");return set(...args);};
-  try{await adoptRefused(p,"x.b",/^Error: refused; the stored copy could not be put back \(disconnected\); another copy of it was picked up meanwhile \(x\.t\), so the GM must check it\. The character holds x\.b \(x\.b\) but its record doesn't name it; repair the record with adoptCarriedObstacle for x\.b\.$/);}finally{p.update=update;game.settings.set=set;}
+  try{await adoptRefused(p,"x.b",/^Error: The carried obstacle was not saved \(the GM has the reason\); the stored copy could not be put back \(The GM's records were not put back \(the GM has the reason\)\); another copy of it was picked up meanwhile \(x\.t\), so the GM must check it\. The character holds x\.b \(x\.b\) but its record doesn't name it; repair the record with adoptCarriedObstacle for x\.b\.$/);}finally{p.update=update;game.settings.set=set;}
   assert.equal(carriedStore()["x.b"].carrier,p.uuid);
 });
 
@@ -2685,7 +2688,7 @@ test("a failed adoption reports a copy picked up during its store rollback, neve
   const update=p.update.bind(p),set=game.settings.set;let writes=0;
   p.update=async()=>{throw new Error("refused");};
   afterStore(set,async(scope,key,value)=>{if(key==="carriedObstacles"&&++writes===2){game.settings.set=set;await set(scope,key,{...carriedStore(),"x.t":twin});}});
-  try{await adoptRefused(p,"x.b",/^Error: refused; another copy of it was picked up meanwhile \(x\.t\), so the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
+  try{await adoptRefused(p,"x.b",/^Error: The carried obstacle was not saved \(the GM has the reason\); another copy of it was picked up meanwhile \(x\.t\), so the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
   assert.deepEqual(carriedStore()["x.b"],orphan);
 });
 
@@ -2697,7 +2700,7 @@ test("a standing adoption is never declared for a recipient who left foot or who
     p.update=async changes=>{const result=await update(changes);if(++calls===1){if(change==="boards")p.system.onFoot=false;else if(change==="sprints")p.system.pedestrian.pace="sprint";else documents.set("Actor.gone",{uuid:"Actor.gone"});}return result;};
     game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===2)throw new Error("disconnected");return set(...args);};
     const why={boards:"the character is not on foot",sprints:"the character is sprinting or crawling","carrier back":"its former carrier exists again"}[change];
-    try{await adoptRefused(p,"x.b",new RegExp(`; the stored copy could not be put back \\(disconnected\\); this character still holds x\\.b in the GM's records, but ${why}, so the GM must check it\\.$`),change);}finally{p.update=update;game.settings.set=set;documents.delete("Actor.gone");}
+    try{await adoptRefused(p,"x.b",new RegExp(`; the stored copy could not be put back \\(The GM's records were not put back \\(the GM has the reason\\)\\); this character still holds x\\.b in the GM's records, but ${why}, so the GM must check it\\.$`),change);}finally{p.update=update;game.settings.set=set;documents.delete("Actor.gone");}
     resetGameplay();
   }
 });
@@ -2709,7 +2712,7 @@ test("a standing adoption is never declared while its source Region is back",asy
   const update=p.update.bind(p),set=game.settings.set;let calls=0,writes=0;
   p.update=async changes=>{const result=await update(changes);if(++calls===1)scene.regions.push(obstacle);return result;};
   game.settings.set=async(...args)=>{if(args[1]==="carriedObstacles"&&++writes===2)throw new Error("disconnected");return set(...args);};
-  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; the stored copy could not be put back \(disconnected\); this character still holds x\.b in the GM's records, but its source Region is back, so the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; the stored copy could not be put back \(The GM's records were not put back \(the GM has the reason\)\); this character still holds x\.b in the GM's records, but its source Region is back, so the GM must check it\.$/);}finally{p.update=update;game.settings.set=set;}
 });
 
 test("a failed adoption never overwrites a record another GM saved for a different obstacle during its write",async()=>{
@@ -2730,7 +2733,7 @@ test("a failed adoption of a copy the record already named verifies that record 
   // write, failing it late, and the record's restore is refused.
   const update=p.update.bind(p);let calls=0;
   p.update=async changes=>{if(++calls===1){const result=await update(changes);scene.regions.push(obstacle);return result;}throw new Error("refused");};
-  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; (?!.*undone).*the character's record still names the obstacle \(refused\)/);}finally{p.update=update;}
+  try{await adoptRefused(p,"x.b",/^Error: The adoption stopped: its source Region is back; (?!.*undone).*the character's record still names the obstacle \(The character's previous record was not saved \(the GM has the reason\)\)/);}finally{p.update=update;}
   assert.equal(p.system.carriedObstacle?.name,"x.b");
 });
 
@@ -2939,7 +2942,7 @@ test("a takeover reports a stored record changed while its Region was removed",a
       const saved=carriedStore()[id];assert.equal(saved?.carrier,copy.uuid);assert.equal(saved.region.name,"Crate");
     }else if(change==="another given, orphaning fails"){
       // Both stay stored for the character, and the GM is told exactly that, instead of success.
-      assert.match(message,new RegExp(`^Error: .*This character holds another obstacle, storing Crate without a carrier failed \\(disconnected\\); ${id.replace(/\./g,"\\.")} and barrel are both stored for this character, so the GM must edit the stored record to remove one carrier\\.$`));
+      assert.match(message,new RegExp(`^Error: .*This character holds another obstacle, storing Crate without a carrier failed \\(The GM's carried-obstacle record was not saved \\(the GM has the reason\\)\\); ${id.replace(/\./g,"\\.")} and barrel are both stored for this character, so the GM must edit the stored record to remove one carrier\\.$`));
     }else if(change.endsWith("twice")){
       // Lost to the hook twice: reported, not hidden behind the conflict.
       assert.match(message,/^Error: .*This character holds another obstacle, storing Crate without a carrier failed \(.*\), and saving Crate \([^)]+\) again failed \(.*\); the GM must recreate it if it should still exist\.$/);

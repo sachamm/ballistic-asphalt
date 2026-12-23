@@ -3,6 +3,8 @@ import {execute,encounter,phaseKey} from "../../module/services/gameplay.mjs";
 export const documents=new Map();export let saved;let carried={},phaseDebris={};export let scene;export let hooks;let sequence=0;
 export function setSaved(value){saved=structuredClone(value);}
 export const gm={id:"gm",isGM:true};export const owner={id:"owner",isGM:false};export const observer={id:"observer",isGM:false};
+// Collects the executing client's GM notices (reasons kept out of public reports) until the next reset.
+export const gmNotices=()=>{const list=[];ui.notifications.warn=text=>list.push(text);return list;};
 export class ForcedReplacement {constructor(value){this.value=value;}}
 export function mergeValue(current,value){
   if(value instanceof ForcedReplacement)return structuredClone(value.value);

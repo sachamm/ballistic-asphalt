@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {waterUnder,waterManeuverLimit,waterManeuverRefusal,waterTurnDeceleration} from "../module/rules/terrain-scene.mjs";
 import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
 import {phaseKey,previewMove,clearPreview,AMBIGUOUS_COUNTER} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,Collection} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,Collection,gmNotices} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -188,8 +188,10 @@ test("two linked counters are ambiguous: braking over D3 is refused and the turn
   terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
   await assert.rejects(command("speed",car,{speed:10}),error=>error.message===AMBIGUOUS_COUNTER);
   const warn=console.warn;console.warn=()=>{};
-  let report;try{report=await endTurn(car);}finally{console.warn=warn;}
-  assert.ok(report.includes(`Car: water speed loss not settled (${AMBIGUOUS_COUNTER}); GM applies it`));
+  const gm=gmNotices();let report;try{report=await endTurn(car);}finally{console.warn=warn;}
+  // The reason goes to the GM's notice, not the public report (issue #190).
+  assert.ok(report.includes("Car: water speed loss not settled (the GM has the reason); GM applies it"),report);
+  assert.ok(gm.some(text=>text.includes(`Car: water speed loss not settled: ${AMBIGUOUS_COUNTER.replace(/\.$/,"")}.`)),gm.join("\n"));
   assert.equal(saved.turn,2);
 });
 
@@ -271,8 +273,9 @@ test("a counter that cannot be read back after a saved water loss reports the sa
   const update=car.update,warn=console.warn;console.warn=()=>{};
   // A second linked counter appears during the write, so the counter is ambiguous afterwards.
   car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);if(Object.keys(patch).length===1&&Object.hasOwn(patch,"system.speed"))token(car,2000,2000,0);return result;};
-  let report;try{report=await endTurn(car);}finally{console.warn=warn;}
-  assert.ok(report.includes(`Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss (the vehicle's counter could not be read back: ${AMBIGUOUS_COUNTER})`),report);
+  const gm=gmNotices();let report;try{report=await endTurn(car);}finally{console.warn=warn;}
+  assert.ok(report.includes("Car, Creek: speed 35 to 25 mph saved, but the counter, its water or the suspension changed during the write; GM checks the water speed loss (the vehicle's counter could not be read back; the GM has the reason)"),report);
+  assert.ok(gm.some(text=>text.includes(AMBIGUOUS_COUNTER.replace(/\.$/,""))),gm.join("\n"));
   assert.doesNotMatch(report,/GM applies it/);
   assert.equal(car.system.speed,25);
 });

@@ -41,6 +41,23 @@ updates and the world encounter setting provide persistence; multiple document
 updates are not a single database transaction. Pending/running/failed chat states
 make incomplete actions visible rather than silently replaying them.
 
+A command's result and error cards are shown to every player. The text of a
+caught failure, such as a rejected document write or a failed read, can carry
+GM-only diagnostics, so it stays out of them (issues #188, #190). Services use
+`module/services/gm-notice.mjs`:
+
+- A report says "the GM has the reason". The reason goes to the executing GM
+  client's notice (`gmNotice`, `privateFailure`, `privately`).
+- A thrown error keeps the reason in its message, which that client's error
+  notice shows. It also carries a generic `publicMessage` for the card
+  (`reasonedError`).
+- Wrappers that add context use `amendError`, so the context reaches both texts.
+
+The system's own rule and validation messages stay public. Foundry still sends
+world data to every client, so this decides what the UI shows. It does not make
+the reasons confidential. A foreign error that is rethrown unchanged, without
+our code adding its text to a message, still reaches the card as its message.
+
 Movement uses counter centers in tabletop inches, north at rotation zero and
 clockwise-positive angles. Scene coordinates are converted using 15 feet per
 inch. Configure scene grid distance in feet. The shared Token geometry reader uses

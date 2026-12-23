@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Keeping failure reasons out of public reports (issues #188, #190). A report
+// or chat card is shown to every player, and a caught error's text (a rejected
+// document write, a failed read) can carry GM-only diagnostics. Public text
+// stays generic ("the GM has the reason"); the reason goes to the executing
+// (active GM's) client in this notice. A thrown error keeps its full message,
+// which that client's error notice shows, and carries a generic publicMessage
+// for the chat card. Foundry still sends world data to every client: this
+// keeps reasons out of what the UI shows, it does not make them confidential.
+
+// The executing (active GM's) client's notice: a reason kept out of public reports.
+export const gmNotice=text=>{ui.notifications?.warn?.(text,{permanent:true});console.warn(`Ballistic Asphalt: ${text}`);};
+
+// The text of a caught error or rejection, without a closing full stop.
+export const failureText=failure=>String((failure instanceof Error?failure.message||String(failure):failure)??"unknown error").replace(/\.$/,"");
+
+// A failed write or read's own text goes to the GM's notice; the error passed
+// on names only `label` (what was not done), so the reports and messages built
+// from it stay generic. The original is kept as its cause.
+export function privateFailure(failure,label) {
+  gmNotice(`${label}: ${failureText(failure)}.`);
+  return Object.assign(new Error(`${label} (the GM has the reason)`),{cause:failure});
+}
+
+// Runs a write or read whose failure would reach a report or message: a
+// failure becomes privateFailure(failure,label).
+export async function privately(label,write) {
+  try{return await write();}catch(error){throw privateFailure(error,label);}
+}
+
+// A thrown error whose message names a caught failure's reason: text(reason)
+// builds the message, and its public message is text("the GM has the reason").
+export const reasonedError=(failure,text)=>Object.assign(new Error(text(failureText(failure))),{publicMessage:text("the GM has the reason"),cause:failure});
+
+// Applies a wrapper's added context to an error's message and, when it has
+// one, its public message, so the context reaches both and the reason neither
+// leaks nor is dropped.
+export function amendError(error,edit) {
+  if(!(error instanceof Error))return error;
+  error.message=edit(error.message);
+  if(typeof error.publicMessage==="string")error.publicMessage=edit(error.publicMessage);
+  return error;
+}

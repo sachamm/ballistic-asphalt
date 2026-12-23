@@ -158,7 +158,9 @@ async function loadLauncher(actor,payload,state,user,deps) {
         // A refund whose ledger entry persisted before the call rejected is already credited.
         const refund=actor.system.campaign?.ledger?.[`${payment.txId}-refund`];
         if(refund?.delta===plan.addedCost&&refund?.kind==="personalAmmunitionRefund")throw error;
-        throw Object.assign(incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${refundError.message}`),{txId:payment.txId});
+        const unrefunded=incomplete(error,[`the refund of payment ${payment.txId}`],` Refund failure: ${refundError.message}`);
+        // The refund's own failure text stays in the GM's error notice (issue #190).
+        throw Object.assign(unrefunded,{txId:payment.txId,publicMessage:incomplete({message:error.publicMessage??error.message},[`the refund of payment ${payment.txId}`]," Refund failure: the GM has the reason.").message});
       }
       throw error;
     }
@@ -243,7 +245,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
   try { saved=recorded(deps.readEncounter()); }
   catch(error) {
     // Without a readable encounter, rolling back could refund a grenade that is in flight.
-    throw Object.assign(new Error(`${(saveError??error).message} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`,{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"]});
+    const unread=reason=>`${reason} The encounter could not be re-read to confirm the grenade; check the encounter, launcher and firing action before retrying.`;
+    throw Object.assign(new Error(unread((saveError??error).message),{cause:saveError??error}),{code:"personal-launcher-recovery-incomplete",unrestored:["the encounter grenade record"],publicMessage:unread("The grenade's encounter save could not be confirmed (the GM has the reason).")});
   }
   // A save the encounter store could not confirm reads the same as one that did not persist.
   if(!saved)await recover(saveError&&saveError.code!=="encounter-unconfirmed"?saveError:new Error("The launched grenade was not confirmed saved in the encounter."),steps);

@@ -356,6 +356,8 @@ test("a failed refund is reported with the payment it leaves charged",async()=>{
   p.update=async changes=>{if(Object.keys(changes).some(key=>key.endsWith("-refund")))throw new Error("refund write failed");return update(changes);};
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"],paid:true}),error=>{
     assert.match(error.message,/^launcher write failed Recovery incomplete for the refund of payment \S+; check them before retrying\. Refund failure: refund write failed$/);
+    // The refund's own failure stays out of the chat card (issue #190).
+    assert.match(error.publicMessage,/^launcher write failed Recovery incomplete for the refund of payment \S+; check them before retrying\. Refund failure: the GM has the reason\.$/);
     assert.ok(error.txId);return true;
   });
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),80);
