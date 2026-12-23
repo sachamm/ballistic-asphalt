@@ -1015,9 +1015,19 @@ Implementation policies (not settled source contracts):
   crash or special maneuver must be resolved first.
 - The −2 applies to every vehicle weapon fired from the airborne vehicle:
   aimed and automatic fire, area sweeps and grenade launchers. The source
-  states no exception for automatic fire. Dropped weapons have no to-hit roll
-  and are unchanged. Personal weapons, hand-thrown grenades and tripod weapons
-  are personal fire, not vehicle weapons, and are unchanged.
+  states no exception for automatic fire.
+- Personal weapons and hand-thrown grenades used by someone aboard the
+  airborne vehicle also take the −2 (Sacha's decision, 2026-12-23, issue
+  #205). It shows as `airborne: -2` among the shot's modifiers, and a thrown
+  grenade's report adds "(airborne -2)". Tripod weapons are excluded and
+  unchanged.
+- A dropped weapon fired from the airborne vehicle has no effect (Sacha's
+  decision, 2026-12-23, issue #205): the shot and the firing action are spent
+  and no field is placed. This covers mines of every trigger (contact, remote
+  and dual), spikes, oil, burning oil, smoke and paint, fired by hand or
+  automatically. No water-port roll is made over water, because the vehicle is
+  not in the water. As with the −2, a present but unreadable flight record
+  counts as airborne.
 - Starting an encounter resets turn state, which clears a saved flight.
 - "Cannot decelerate" also covers passive slowing. While the record exists,
   end-of-turn coasting and crash slowing (including a skid's slowdown when the
