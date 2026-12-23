@@ -94,6 +94,7 @@ import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs"
 import {wornPortableKit} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
+import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
 import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting} from "./terrain-regions.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
@@ -885,6 +886,13 @@ function encounterCounter(actor) {
 // unreadable scenes give none (the services check again on each command).
 export function vehicleWaterNames(token) {
   try{return token?vehicleWater(token,{tokenPose}).map(region=>region.name):[];}catch{return [];}
+}
+// The takeoff form's default angle: the ramp marker under the counter's
+// centre, read as the takeoff reads it, or "" with none, markers of different
+// angles, or an unreadable scene (Sacha, 2026-12-23, issue #207). The GM may
+// edit it; the takeoff uses the value sent.
+export function takeoffMarkerAngle(token) {
+  try{const ramp=token?rampUnder(token,{tokenPose}):null;return ramp&&!ramp.conflict&&ramp.angle!=null?ramp.angle:"";}catch{return "";}
 }
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
@@ -2060,7 +2068,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2077,7 +2085,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   // Reject these existing scalar/permission failures before derived handling
   // writes. The consumers below still check again after the refresh await.
   if(action==="hazard")hazardRequest(payload);
-  if(["skipMovement","jumpTakeoff","jumpLanding"].includes(action))requireGM(user);
+  if(["skipMovement","jumpTakeoff","jumpLanding","fallStart","fallImpact"].includes(action))requireGM(user);
+  if(action==="fallStart")planFallStart(actor,payload,state);
+  if(action==="fallImpact")planFallImpact(actor,payload,state);
   if(action==="jumpTakeoff")planJumpTakeoff(actor,payload,localState(actor,state),state,takeoffRequest(actor,payload).ramp);
   if(action==="jumpLanding")planJumpLanding(actor,payload);
   const admission=["move","attack"].includes(action)?liveActionAdmission(actor,payload,state,user):null,readmit=admission?.check;
@@ -2129,6 +2139,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     return applyControl(actor,difficulty,2,state,headingOfTravel(actor,local.heading));
   }
   if(action==="jumpTakeoff"){const {counter,ramp}=takeoffRequest(actor,payload);return recordJumpTakeoff(actor,payload,local,state,counter,ramp);}
+  if(action==="fallStart")return recordFallStart(actor,payload,state);
+  if(action==="fallImpact")return resolveFallImpact(actor,payload,state,{roll,pick:randomIndex,saveEncounter,encounter,travelHeading:headingOfTravel(actor,local.heading)});
   if(action==="jumpLanding") {
     // The flight's counter, read before the landing; its ground is resolved after.
     const counter=flightOf(actor)?flightCounter(actor):null;

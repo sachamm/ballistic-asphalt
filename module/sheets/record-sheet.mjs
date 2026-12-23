@@ -3,7 +3,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
@@ -70,7 +70,7 @@ import {reflexEvidence} from "./reflex-evidence.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {readTripMass} from "../rules/trip-mass.mjs";
 import {damageModifier} from "../rules/collision.mjs";
-import {airborneSummary} from "./airborne-status.mjs";
+import {airborneSummary,fallingSummary} from "./airborne-status.mjs";
 import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
@@ -312,6 +312,9 @@ function recordSheet(Base) {
           const airborne=this.document.system.turnState?.airborne,takeoff=airborne?.takeoff;
           return this._command("jumpLanding",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),slope:this._input("jumpSlope"),flight:airborne?.id??(takeoff?`${takeoff.turn}:${takeoff.phase}`:null)});
         },
+        fallStart: function() {return this._command("fallStart",{height:this._input("fallHeight",true)});},
+        // Name the recorded fall, so a repeated request after its impact is refused.
+        fallImpact: function() {return this._command("fallImpact",{fall:this.document.system.turnState?.falling?.id??null});},
         evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
         move: function() {return this._command("move",this._moveInput());},
@@ -437,6 +440,9 @@ function recordSheet(Base) {
           else if(this._obstacleChosen)values.set("obstacleRegion",choice.value);
           else values.delete("obstacleRegion");
         }
+        // The takeoff angle starts from the ramp marker under the counter and
+        // follows it until the GM types their own value (`_jumpAngleEdited`).
+        if(!this._jumpAngleEdited)values.delete("jumpAngle");
         this._controlValues=values;
       }
       this._detailsState=new Map([...this.element.querySelectorAll("details")].map(details=>[details.querySelector("summary")?.textContent,details.open]));
@@ -482,7 +488,7 @@ function recordSheet(Base) {
       for(const input of this.element.querySelectorAll("[data-input]")){
         // Choosing an obstacle by hand, the empty option included, is the
         // player's choice and ends the "no longer offered" notice.
-        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleChosen=true;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
+        const remember=()=>{this._recordSelection=null;if(input.dataset.input==="jumpAngle")this._jumpAngleEdited=true;if(input.dataset.input==="obstacleRegion"){this._obstacleLost=false;this._obstacleChosen=true;}this._rememberControls();if(input.dataset.input==="personalInjuryKind")this._refreshPersonalInjuryKind();};
         input.addEventListener("input",remember,options);if(input.dataset.input==="personalInjuryKind")input.addEventListener("change",remember,options);
       }
       for(const details of this.element.querySelectorAll("details")){const key=details.querySelector("summary")?.textContent;details.addEventListener("toggle",()=>this._detailsState.set(key,details.open),options);}
@@ -925,11 +931,25 @@ function recordSheet(Base) {
       if(view.invalid)select.setAttribute("aria-invalid","true");else select.removeAttribute("aria-invalid");
       const status=this.element.querySelector("[data-scene-source-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
+      // Another source counter: the takeoff angle follows its marker again.
+      if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._jumpAngleEdited=false;this._controlValues?.delete("jumpAngle");}
       if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});}
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();
       this._refreshFixedObstacles();
+      this._refreshJumpMarkerAngle();
       this._refreshCollisionPreview();
+    }
+    // The ramp marker angle under the chosen counter, the takeoff's default.
+    _jumpMarkerAngle() {
+      try{const uuid=this._tokenUuid();return uuid?takeoffMarkerAngle(foundry.utils.fromUuidSync(uuid)):"";}catch{return "";}
+    }
+    // Until the GM edits the angle, it follows the counter and its markers.
+    _refreshJumpMarkerAngle() {
+      const input=this.element?.querySelector?.('[data-input="jumpAngle"]');
+      if(!input||this._jumpAngleEdited)return;
+      const value=String(this._jumpMarkerAngle());
+      if(input.value!==value)input.value=value;
     }
     // Keeps the fixed-obstacle and ditch-fall controls in step with the chosen
     // source counter and its scene's Regions without a full render.
@@ -1502,7 +1522,7 @@ function recordSheet(Base) {
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
-        collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
+        jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
@@ -1610,6 +1630,7 @@ function recordSheet(Base) {
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,
         airborne:vehicle?airborneSummary(document.system.turnState.airborne):null,
+        falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
         maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
         burning:document.system.burning, destroyed:document.system.destroyed,

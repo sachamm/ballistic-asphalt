@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A ramp marker can be saved only with an angle that can launch a jump (15–45
+  degrees). The vehicle sheet's takeoff angle starts with the marker's angle
+  under the counter, and the GM can change it.
 - During an encounter, a character's vest, backpack, face-equipment and Move
   equipment controls explain why the command would be refused, and link that
   sentence to the control for screen readers.

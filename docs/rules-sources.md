@@ -911,25 +911,79 @@ Implementation policies (not settled source contracts):
   matching the existing GM hazard command. Road-condition difficulty applies
   as it does for other hazards.
 
-Not yet wired: fall timing, fall impact damage, edge-drop outcomes and scene
-cliff markers (ramp markers: see below). P. 16 does not name the armor location for a plain fall
-("collision damage assessed to the vehicle"), and it does not say whether the
-collision damage modifier applies. Fall impact therefore needs a source
-decision before it is automated.
+Not yet wired: edge-drop outcomes and scene cliff markers (ramp markers: see
+below). Wheels-down fall timing and impact are wired; see the next section.
+
+### Wheels-down fall impact, December 23, 2026
+
+P. 16 does not name the armor location for a plain fall ("collision damage
+assessed to the vehicle"), and it does not say whether the collision damage
+modifier applies. Sacha decided both on 2026-12-23 (issue #209):
+
+- The fall table's damage is divided equally among the tires still on the
+  vehicle. Destroyed or missing tires get no share.
+- Remainder points go one each to tires chosen at random.
+- Points beyond a tire's remaining DP carry on to the underbody. With no tires
+  left, the whole amount goes to the underbody.
+- Solid tires are exempt: a vehicle on solid tires takes no damage at all from
+  a wheels-down fall.
+- The collision damage modifier does not apply; the table's dice are used as
+  printed.
+- Fall heights outside the 16 printed rows stay refused and are left to the GM.
+
+`module/rules/falls.mjs` holds the split and the fall record. It is tested in
+`tests/falls.test.mjs`. `module/services/falls.mjs` wires two GM-only
+encounter commands with a GM sheet control:
+
+- **Record fall** saves the height, departure phase and speed, and the fall
+  table's landing and impact phases.
+- **Resolve fall impact** is refused until the impact phase. It rolls the
+  table's damage, then picks remainder tires one at a time with 1dN among the
+  tires not yet picked. The tire and underbody damage is queued as hits for
+  phase end. The encounter save that queues them also records the fall's id,
+  so a repeated request never queues the fall twice. The vehicle's fall record
+  is removed last.
+
+Implementation policies (not settled source contracts):
+- A roll below 0 (for example 1d6-2) does no damage.
+- Each tire's queued damage is capped at its DP when the impact is resolved.
+  Its excess goes to the underbody hit. Fall damage to tires is not intercepted
+  by wheelguards and causes no damage hazard; tire-loss consequences follow the
+  ordinary tire rules when the hits resolve.
+- Movement during the fall is left to the GM. The record only times the impact.
 
 ### Ramp markers, December 22, 2026
 
-A GM can tag a scene Region as `ramp` with its incline `angle` (0–90
-degrees). `rampAtPoint` in `module/rules/terrain-scene.mjs` reads it, and
+A GM can tag a scene Region as `ramp` with its incline `angle`.
+`rampAtPoint` in `module/rules/terrain-scene.mjs` reads it, and
 `tests/ramp-markers.test.mjs` covers it. The source is the same Classic 2014,
-pp. 15–16: the ramp angle decides the jump distance. Implementation policies
-(not settled source contracts):
+pp. 15–16: the ramp angle decides the jump distance.
+
+Decisions by Sacha, December 23, 2026 (issue #207):
+- **A marker must be valid when it is drawn.** Saving a ramp tag, through the
+  GM's Region form or `configureTerrainRegion` (`terrainTagAdmission`),
+  refuses an angle outside the launch range, 15–45 degrees
+  (`LAUNCH_ANGLES` and `launchAngleProblem` in `module/rules/jumping.mjs`).
+  Markers saved before this change may hold another angle from 0 to 90. They
+  are still read, so the scene's other terrain keeps working, and the jump
+  rules refuse a takeoff from them, as before.
+- **The marker's angle is the default wherever the GM chooses a launch
+  angle.** The vehicle sheet's takeoff angle field starts with the angle of
+  the ramp marker under the counter's centre, and follows the counter and
+  its markers until the GM types their own value (choosing another source
+  counter makes it follow that counter's marker again). The value in the field is
+  the one sent and used as entered, still subject to the launch-range check.
+  With no marker, or markers of different angles, the field starts blank, and
+  a blank field still uses the marker under the counter, or asks for an angle,
+  as before. A takeoff sent with an angle (the prefilled one included) does
+  not name the marker in its report.
+
+Confirmed as built: the ramp is read under the centre of the counter.
+
+Implementation policies (not settled source contracts):
 - A takeoff with no angle entered uses the ramp Region under the counter's
   centre, on the counter's level and elevation, as surfaces are read. Ramps of
-  different angles there, or none, need an entered angle. An entered angle is
-  used as given, without comparison with a marker.
-- Any angle from 0 to 90 may be saved. The jump rules refuse a takeoff outside
-  15–45 degrees, as for an entered angle.
+  different angles there, or none, need an entered angle.
 - A ramp is passive: driving over it has no terrain effect, and the GM still
   records the takeoff at the ramp's edge. Upward-slope landings, cliff markers
   and drop-offs are not inferred from ramp Regions.
@@ -1063,7 +1117,8 @@ Implementation policies (not settled source contracts):
 Known gaps, left for GM adjudication: a collision that
 changes the speed of a vehicle in flight is not specially handled; at 0 mph
 the flight cannot be completed by movement. Jumps that end
-without ground still need the fall-impact decision above. Landing without a
+without ground are still the GM's: a fall cannot be recorded while the flight
+record exists, so jump-then-fall is not wired. Landing without a
 recorded takeoff keeps the PR #103 shortcut, using the sheet angle and the
 current speed.
 
