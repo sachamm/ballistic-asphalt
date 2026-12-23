@@ -5,6 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {terrainRegionData,rampAtPoint,terrainTagAdmission} from "../module/rules/terrain-scene.mjs";
 import {terrainFormData,terrainRegionFormView,describeTerrain} from "../module/sheets/terrain-region-form.mjs";
+import {jumpAngleValue} from "../module/sheets/jump-angle.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -97,5 +98,28 @@ test("driving over a ramp marker has no terrain effect",async()=>{
   const {record,counter}=await car();
   const report=await command("move",record,{tokenUuid:counter.uuid,kind:"straight",distance:1});
   assert.doesNotMatch(report,/Kicker/);
+  assert.equal(record.system.turnState.airborne??null,null);
+});
+
+test("the sheet's angle field: blank defers to the marker, unparseable text is refused, never read as blank",async()=>{
+  assert.equal(jumpAngleValue({value:"",validity:{badInput:false}}),undefined);
+  assert.equal(jumpAngleValue({value:"  ",validity:{}}),undefined);
+  assert.equal(jumpAngleValue({value:"35",validity:{badInput:false}}),35);
+  assert.ok(Number.isNaN(jumpAngleValue({value:"",validity:{badInput:true}})));
+  marker("Kicker",{kind:"ramp",angle:30});
+  const {record}=await car();
+  await assert.rejects(command("jumpTakeoff",record,{angle:jumpAngleValue({value:"",validity:{badInput:true}})}),/Takeoff ramp angle/);
+  assert.equal(record.system.turnState.airborne??null,null);
+});
+
+test("driving onto a ramp marker from outside has no terrain effect and no automatic takeoff",async()=>{
+  // The counter starts below the ramp's lower edge and drives into it.
+  marker("Kicker",{kind:"ramp",angle:30},rect(-100,0,400,780));
+  const {record,counter}=await car();
+  const handling=record.system.handling;
+  const report=await command("move",record,{tokenUuid:counter.uuid,kind:"straight",distance:1});
+  assert.equal(counter.y,700);
+  assert.doesNotMatch(report,/Kicker|hazard/);
+  assert.equal(record.system.handling,handling);
   assert.equal(record.system.turnState.airborne??null,null);
 });
