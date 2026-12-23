@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
-const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
+const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
 import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
@@ -24,7 +24,7 @@ const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Sta
 
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
-import {grenadeRowHelp} from "./grenade-availability.mjs";
+import {grenadeRowHelp,insideGrenadeRows} from "./grenade-availability.mjs";
 import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
@@ -277,6 +277,7 @@ function recordSheet(Base) {
         throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:String(this._input(`launcherRounds-${target.dataset.itemId}`)??"").split(",").map(entry=>entry.trim()).filter(Boolean)});},
         firePersonalGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
+        throwOutGrenade: function(event,target) {return this._command("throwOutGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         setGrenadeTimer: function(event,target) {return this._command("setGrenadeTimer",{itemId:target.dataset.itemId,delay:this._input("grenadeDelay",true)});},
         wearPersonalVision: function(event,target) {return this._command("wearPersonalVision",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         recordPersonalPaint: function() {return this._command("recordPersonalPaint");},
@@ -1219,7 +1220,8 @@ function recordSheet(Base) {
     _occupiedVehicleHelpSignature(view,state=encounter()) {
       let rows=[];
       try{rows=personalEquipmentRows(this.document,{id:this.id,state,actors:game.actors}).map(row=>[row.id,Object.fromEntries(Object.entries(row).filter(([key])=>key.endsWith("Unavailable")||key==="gearHelp").sort(([x],[y])=>x<y?-1:x>y?1:0))]);}catch{rows=[];}
-      return JSON.stringify({utility:view,rows});
+      let inside=[];try{inside=insideGrenadeRows({sheetId:this.id,person:this.document,state,actors:game.actors?.contents??[...(game.actors??[])]});}catch{inside=[];}
+      return JSON.stringify({utility:view,rows,inside});
     }
     _namesCharacter(actor) {
       if(actor?.type!=="vehicle")return false;
@@ -1509,6 +1511,8 @@ function recordSheet(Base) {
       const linkLabels=itemActionLabels(linkLabelItems,{noun:"Equipment",fallback:"Unnamed equipment"});
       // Classic p. 58: only the owner or GM can tell a decoy ram face from a real one.
       const inspector=equipmentInspector(document,game.user);
+      // Live grenades inside the vehicle this character occupies, for Throw grenade out.
+      const insideGrenades=document.type==="driver"?insideGrenadeRows({sheetId:this.id,person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):[];
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
@@ -1599,8 +1603,8 @@ function recordSheet(Base) {
         personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],
-        hasGrenades:document.type==="driver"&&document.items.some(item=>["personalGrenade","personalGrenadeLauncher"].includes(item.system.kind)),
-        grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>`${grenade.type}: ${grenade.status}; lands turn ${Math.floor(grenade.landsAt/5)+1}, phase ${grenade.landsAt%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`).join("; "),
+        insideGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||document.items.some(item=>["personalGrenade","personalGrenadeLauncher"].includes(item.system.kind))),
+        grenadePending:(state.grenades??[]).filter(grenade=>grenade.actor===document.uuid).map(grenade=>{const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
         personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?"changing the medical kit":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":"reloading"} remain; other actions are unavailable.`:null,
         personalEffectRows:document.type==="driver"?Object.entries(effectDurations(document.system.personalEffects)).filter(([,phases])=>phases>0).map(([key,phases])=>({label:({unconscious:"Unconsciousness",stunned:"Vehicle / weapon controls disabled",blind:"Blindness",gasSevere:"Severe irritant exposure",gasMild:"Mild irritant exposure"})[key],seconds:phases/5})):[],

@@ -4391,16 +4391,64 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   `applyVelocity: false`). The optional velocity-carry convention in that helper
   is an implementation choice that Classic does not state, so it stays unused.
   The thrower's own counter is not treated as a solid object along the flight.
-- Classic gives no mechanical outcome for the inside-vehicle mishap ("or
-  something equally nasty"). A natural 2 or 3 records the grenade as inside the
-  vehicle at the counter's current position. At its detonation phase the GM gets
-  a report and must resolve interior effects. No automatic blast, cloud or
-  damage is invented. Retrieving such a grenade from inside the vehicle is not
-  implemented.
+- Classic gives no mechanical outcome for the inside-vehicle mishap. A natural
+  2 or 3 records the grenade as inside the vehicle at the counter's current
+  position. Sacha decided its effects on 2026-12-23; see "Grenades dropped
+  inside the vehicle" below.
 - Not yet covered: velocity carry (live in-flight obstacle history is described
   below), ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
+
+### Grenades dropped inside the vehicle
+
+Classic p. 35 says a natural 2 or 3 on a throw from a vehicle drops the grenade
+inside, without a mechanical outcome. Sacha decided the outcome on 2026-12-23
+(issue #17):
+
+- An impact grenade goes off at once, in the phase it lands.
+- A timed grenade goes off inside when its timer runs out, unless an occupant
+  grabs it and throws it out first. Throwing it out (`throwOutGrenade`) takes
+  one action, with no roll to grab it, and the throw follows every rule of a
+  throw from a vehicle: the side arc, the five-inch range, the modifiers, the
+  firing action, and a natural 2 or 3 dropping it inside again. The timer it
+  was armed with keeps running.
+- When it goes off inside, every occupant takes its damage. The vehicle's armor
+  gives no protection; personal body armor still protects its wearer.
+- For blast-damage payloads, every interior component takes the full damage
+  roll. Payloads with no blast damage do no component damage.
+
+Implementation choices, flagged for review:
+
+- One 1d6 is rolled. Each occupant gets a queued personal hit of the payload's
+  personal damage for that roll (`grenadeBlastDamage`, "person"). It goes through
+  the ordinary personal-injury path, so body armor and the occupant's own
+  protective gear apply and the vehicle's armor never does. Occupants are the
+  crew and the attached-sidecar passenger seated in that vehicle, as the
+  outside blast counts them aboard.
+- The blast-damage payloads are those with a blast profile: fragmentation,
+  needles, thermal and smoke-and-fire. Needles do no damage to vehicles outside,
+  but Sacha's wording covers every blast-damage payload, so a needle grenade
+  inside also damages the components. Smoke, paint, burning oil and the inert
+  device do no damage inside and place no cloud or fire field; the GM gets a
+  report and resolves any other effect. A thermal or smoke-and-fire payload's
+  fire chance inside is likewise left to the GM.
+- "Full damage roll" is the 1d6 itself, unscaled. The interior components are
+  the item components the existing interior-damage path can damage: the body's
+  weapons (every mount but the turret), its power plants and its cargo items.
+  Turret weapons sit in the turret and sidecar items are outside the body, so
+  neither is reached. Each loses the roll from its DP, and a rocket pod loses
+  two rockets per DP, as for any interior hit. The vehicle gets one queued
+  interior hit that writes every component in one step of the existing
+  pending-hit path, with the same retry markers. Armor, tires and the handling
+  check are not involved.
+- A thrown-out grenade's new flight lasts the usual five phases from the throw.
+  When its timer runs out before then, it comes down where its landing roll
+  puts it and goes off at the end of that phase, instead of flying on. A
+  one-second timer always runs out in flight this way.
+- `tests/grenade-inside-vehicle.test.mjs` covers these through the throw,
+  phase-advance and throw-out commands in the gameplay fixture, plus the
+  sheet's rows. It has not been verified live in Foundry v14.
 
 ### Setting a grenade timer while seated
 
@@ -4430,7 +4478,9 @@ attached-sidecar passenger in an active encounter. Sources and choices:
 Classic p. 35 says a grenade that hits a large solid object, such as a building
 or a car, while in flight bounces `1d - 1` squares, and an impact-fused grenade
 goes off at the point of impact. Classic pp. 34–35 give a one-second (five-phase)
-flight with the landing roll at touchdown. The saved workflow now tracks vehicle
+flight with the landing roll at touchdown. Sacha confirmed on 2026-12-23
+(issue #17) that the one-second flight is five equal phase segments, as built,
+since Classic (2014) has five phases a turn. The saved workflow now tracks vehicle
 counters across that second instead of only where they stand at touchdown:
 
 - At the end of each phase a grenade is in the air (after that phase's movement

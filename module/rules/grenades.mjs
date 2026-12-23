@@ -44,7 +44,9 @@ export function grenadePhaseStatus(grenade,state,{endPhase=false}={}) {
   finite(grenade.landsAt,"Grenade landing phase",{min:0,integer:true});
   finite(grenade.detonatesAt,"Grenade detonation phase",{min:0,integer:true});
   const now=phaseStamp(state);
-  const shouldLand=grenade.status==="flying"&&grenade.landsAt<=now;
+  // A timer that runs out in flight (a grenade thrown out of a vehicle late in
+  // its timer) brings it down at that phase end, where it goes off.
+  const shouldLand=grenade.status==="flying"&&(grenade.landsAt<=now||Boolean(endPhase)&&grenade.fuse==="timer"&&grenade.detonatesAt<=now);
   const effectiveStatus=shouldLand?"landed":grenade.status;
   const shouldDetonate=effectiveStatus==="landed"&&(grenade.fuse==="impact"||Boolean(endPhase)&&grenade.detonatesAt<=now);
   return {now,shouldLand,shouldDetonate,phasesUntilLanding:Math.max(0,grenade.landsAt-now),phasesUntilDetonation:Math.max(0,grenade.detonatesAt-now)};
