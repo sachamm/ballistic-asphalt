@@ -41,6 +41,7 @@ import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehic
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {installArmor,purchaseAccessory,purchaseArmor,purchaseWeapon} from "./purchases.mjs";
+import {clearStuckTransfer} from "./inventory-service.mjs";
 import {accessoryPlan,armorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
@@ -1994,6 +1995,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
   if(action==="purchaseArmor")return purchaseArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="installArmor")return installArmor(actor,payload,state,user,roll,armor=>designFor(actor,undefined,{armor}),()=>refreshInstalledPerformance(actor));
   if(action==="magazine") {

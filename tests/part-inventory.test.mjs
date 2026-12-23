@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,gun,gmNotices} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,gun,gmNotices,owner} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 beforeEach(resetGameplay);
 
@@ -175,13 +176,30 @@ test("a cancelled save of an unpaid service attempt is reported, not counted as 
   assert.deepEqual(f.a.system.service,before);assert.deepEqual(f.a.system.tires,tires);
 });
 
-test("an entry marked for a destination that no longer exists can be transferred elsewhere",async()=>{
+test("a transfer whose destination was deleted after passing the part on is refused, not delivered again, until the GM clears it",async()=>{
   const f=await setup(),id=await salvaged(f),third=vehicle("Third car",f.p);game.actors.push(third);
-  intercept(f.b,"update",{error:"Database write failed."});
-  await assert.rejects(command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid}),/not delivered/);
+  // Delivered to B, but A's release is cancelled; B passes the part on to C, and B is deleted.
+  intercept(f.a,"update","apply","cancel");
+  await assert.rejects(command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid}),/releasing its entry here was cancelled/);
+  await command("service",f.b,{operation:"transferStock",target:`stock:${f.b.system.service.salvaged[0].inventoryId}`,destinationUuid:third.uuid});
   gone(f.b);
-  await command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:third.uuid});
-  assert.deepEqual(f.a.system.service.salvaged,[]);assert.equal(third.system.service.salvaged.length,1);assert.equal(third.system.service.salvaged[0].transfer,undefined);
+  const notices=gmNotices();
+  await assert.rejects(command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:third.uuid}),error=>/destination no longer exists; the GM must check it and clear the stuck transfer/.test(error.message)&&/can.t be finished \(the GM has the reason\)/.test(error.publicMessage));
+  assert.match(notices.join(" "),/may have been delivered and moved on/);
+  assert.equal(third.system.service.salvaged.length,1,"never delivered twice");assert.ok(f.a.system.service.salvaged[0].transfer);
+  // Only the GM clears the marker, on purpose.
+  await assert.rejects(execute({action:"clearStuckTransfer",actorUuid:f.a.uuid,payload:{target:`stock:${id}`}},owner),/Only the GM clears a stuck transfer/);
+  assert.match(await command("clearStuckTransfer",f.a,{target:`stock:${id}`}),/stuck transfer cleared/);
+  assert.equal(f.a.system.service.salvaged[0].transfer,undefined);assert.equal(f.a.system.service.log.at(-1).operation,"clearTransfer");
+});
+
+test("a stuck transfer the destination already received can't be cleared, only finished",async()=>{
+  const f=await setup(),id=await salvaged(f);
+  intercept(f.a,"update","apply","cancel");
+  await assert.rejects(command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid}),/releasing its entry here was cancelled/);
+  await assert.rejects(command("clearStuckTransfer",f.a,{target:`stock:${id}`}),/already delivered to Second car; transfer it again to finish instead/);
+  await command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:f.b.uuid});
+  assert.deepEqual(f.a.system.service.salvaged,[]);assert.equal(f.b.system.service.salvaged.length,1);
 });
 
 test("a saved installation whose item was created and then salvaged is not created again",async()=>{

@@ -172,10 +172,13 @@ const serviceCopy=actor=>{const service=withoutFunds(foundry.utils.deepClone(act
 export async function transferInventory(actor,payload,user) {
   // A marked entry resumes toward the destination its marker names.
   const source=serviceCopy(actor),index=payload.target?.startsWith("stock:")?source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6)):-1;
-  const entry=source.salvaged[index];
-  // A marked destination that no longer exists kept nothing delivered, so its marker no longer holds the entry.
-  let resuming=entry?.transfer;if(resuming&&!(await fromUuid(resuming.destinationUuid)))resuming=undefined;
+  const entry=source.salvaged[index],resuming=entry?.transfer;
   const destination=await fromUuid(resuming?.destinationUuid??payload.destinationUuid);
+  // A missing destination may have received the part and passed it on, so the marker stays until the GM clears it.
+  if(resuming&&!destination) {
+    gmNotice(`${actor.name}: ${entry.name} is marked for a transfer to ${resuming.destinationUuid}, which no longer exists. Check where the part went (it may have been delivered and moved on), then clear the stuck transfer if it should stay here.`);
+    throw Object.assign(new Error(`${entry.name}: its transfer's destination no longer exists; the GM must check it and clear the stuck transfer.`),{publicMessage:`${entry.name}: its transfer can't be finished (the GM has the reason).`});
+  }
   if(destination?.type!=="vehicle"||destination.uuid===actor.uuid||!destination.testUserPermission(user,"OWNER"))throw new Error("Choose another owned vehicle for the inventory transfer.");
   assertSupportedRecord(actor);assertSupportedRecord(destination);
   if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
@@ -207,4 +210,19 @@ export async function transferInventory(actor,payload,user) {
   const released=await privately(`${entry.name} was delivered to ${destination.name}, but its entry here was not released; transfer it again to finish`,()=>actor.update({"system.service":source}));
   if(!released)throw new Error(`${entry.name} was delivered to ${destination.name}, but releasing its entry here was cancelled. Transfer it again to finish.`);
   return `${entry.name}: transferred from ${actor.name} to ${destination.name}.`;
+}
+
+// GM only: removes a transfer marker on purpose, after the GM has checked where the part went. Refused once the
+// destination shows the delivery, which transferring again finishes.
+export async function clearStuckTransfer(actor,payload,user) {
+  if(!user.isGM)throw new Error("Only the GM clears a stuck transfer.");
+  assertSupportedRecord(actor);
+  const source=serviceCopy(actor),index=payload.target?.startsWith("stock:")?source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6)):-1,entry=source.salvaged[index];
+  if(!entry?.transfer)throw new Error("This inventory entry has no transfer to clear.");
+  const {transfer,...kept}=entry,destination=await fromUuid(transfer.destinationUuid);
+  if((destination?.system?.service?.log??[]).some(record=>record?.operation==="transferIn"&&record.transferId===transfer.id))throw new Error(`${entry.name} was already delivered to ${destination.name}; transfer it again to finish instead.`);
+  source.salvaged[index]=kept;source.log.push({operation:"clearTransfer",transferId:transfer.id,target:entry.name,destinationUuid:transfer.destinationUuid});
+  const saved=await privately(`The stuck transfer of ${entry.name} was not cleared`,()=>actor.update({"system.service":source}));
+  if(!saved)throw new Error(`Clearing the stuck transfer of ${entry.name} was cancelled.`);
+  return `${entry.name}: stuck transfer cleared; the part stays in ${actor.name}'s parts inventory.`;
 }
