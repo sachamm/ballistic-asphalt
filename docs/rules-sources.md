@@ -68,6 +68,28 @@ Regions are skipped when their saved elevation range (matching the 14.371
 `RegionDocument._testElevation` bounds) or scene levels exclude the token's
 saved elevation and level.
 
+**Road-field levels (Sacha's decision, December 23, 2026; Issue #204).** A
+dropped road field affects only counters on its own scene level. This covers
+every road field: mines (contact, remote-only and dual-trigger, ordinary and
+reinforced), spikes, oil, burning oil, smoke and paint.
+
+- A newly laid field records the laying counter's level in the Drawing's
+  native `levels` set (Foundry v14). A spike counter placed by a projected-spike
+  shot records the firer's level.
+- Crossing and proximity contact, the oil and burning oil under a vehicle,
+  pedestrian oil, spikes and paint, every mine blast (tires, underbody and the
+  pedestrian burst, by contact or by remote control) and smoke, paint or
+  burning-oil clouds blocking a line of fire or light reach only counters on
+  the field's level. A vehicle on another level does not cover a pedestrian
+  from a mine burst.
+- A field saved before levels were recorded has an empty `levels` set and
+  keeps affecting every level, as Foundry itself treats a Drawing with no
+  levels. The rule is `fieldReachesLevel` in `module/rules/field-levels.mjs`.
+- Grenade clouds and blasts, terrain Regions and obstacles are outside this
+  decision: grenade clouds record no level and reach every level.
+
+Tests: `tests/road-field-levels.test.mjs`.
+
 **Chronological zone resolution.** `processZones` resolves every zone event of
 a move in one path-ordered loop. Events are terrain Region entries, re-entries
 included, rubble or fixed-obstacle touches, and contacts with the system's
@@ -782,8 +804,8 @@ Interpretations for confirmation:
   be touched, since a player may not be able to see it.
   Ending exactly edge to edge with something (a road field included) is not
   contact, as for movement and terrain elsewhere. Road fields are checked on
-  every scene level, as ordinary movement treats them; terrain Regions follow
-  the counter's level. The counter's centre also may not pass over or end on a
+  the counter's level, as ordinary movement treats them (a field with no
+  recorded level on every level); terrain Regions follow the counter's level. The counter's centre also may not pass over or end on a
   different road surface anywhere along its path (the surface Regions under
   the centre decide it, as for movement), because evening-out settles no road
   conditions. Walls and
@@ -1033,9 +1055,19 @@ Implementation policies (not settled source contracts):
   crash or special maneuver must be resolved first.
 - The −2 applies to every vehicle weapon fired from the airborne vehicle:
   aimed and automatic fire, area sweeps and grenade launchers. The source
-  states no exception for automatic fire. Dropped weapons have no to-hit roll
-  and are unchanged. Personal weapons, hand-thrown grenades and tripod weapons
-  are personal fire, not vehicle weapons, and are unchanged.
+  states no exception for automatic fire.
+- Personal weapons and hand-thrown grenades used by someone aboard the
+  airborne vehicle also take the −2 (Sacha's decision, 2026-12-23, issue
+  #205). It shows as `airborne: -2` among the shot's modifiers, and a thrown
+  grenade's report adds "(airborne -2)". Tripod weapons are excluded and
+  unchanged.
+- A dropped weapon fired from the airborne vehicle has no effect (Sacha's
+  decision, 2026-12-23, issue #205): the shot and the firing action are spent
+  and no field is placed. This covers mines of every trigger (contact, remote
+  and dual), spikes, oil, burning oil, smoke and paint, fired by hand or
+  automatically. No water-port roll is made over water, because the vehicle is
+  not in the water. As with the −2, a present but unreadable flight record
+  counts as airborne.
 - Starting an encounter resets turn state, which clears a saved flight.
 - "Cannot decelerate" also covers passive slowing. While the record exists,
   end-of-turn coasting and crash slowing (including a skid's slowdown when the
@@ -1655,8 +1687,9 @@ remain part of the outstanding obstacle workflows.
 
 Improved mines and burning oil use Classic (2014), pp. 31-33 and 56. The improved
 mine retains the ordinary trigger and one-inch tire blast range but uses 1d6-3
-tire damage and 2d6+3 underbody damage. Only the triggering vehicle takes the
-underbody attack; nearby vehicles' tires are included in the blast. Wheel points
+tire damage and 2d6+3 underbody damage. Every vehicle whose counter overlaps the
+mine counter takes the underbody attack (confirmed, see Remote-controlled
+mines); nearby vehicles' tires are included in the blast. Wheel points
 use the recorded front/rear/left/right counter corners (paired tires share their
 position); these are explicit counter geometry, not image recognition. Mine and
 spike drawings are half-inch squares; liquids/clouds are one by half an inch.
@@ -4350,20 +4383,24 @@ the underbody damage, and the counter is removed.
   retries without applying anything twice, and a mine tire hit's record calls
   for no wheelguard die.
 
-Interpretations for confirmation:
+Readings Sacha confirmed on December 23, 2026 (Issues #188 and #204):
 
-- "Double the cost" means the mines, which are the layer's ammunition; the
-  layer costs the same. Remote-only mines cost the same as ordinary ones.
+- Dual-trigger doubling applies to the mines only, which are the layer's
+  ammunition; the layer costs the same. Remote-only mines cost the same as
+  ordinary mines.
 - The underbody damage, which p. 32 gives to the vehicle that set the mines
   off, goes to every vehicle whose counter overlaps the mine counter at
   detonation. Vehicles merely within 1" take only tire damage.
-- The page gives no range for the control, so none is applied, and the
-  controlling vehicle need not still have its layer. A destroyed vehicle
-  cannot set off its mines.
+- The remote control has no range limit, and the laying vehicle does not need
+  to keep its layer. A destroyed vehicle cannot set off its mines.
+- A mine field affects only counters on its own scene level, by contact or by
+  remote control (see Road-field levels). A field laid before levels were
+  recorded carries none and still reaches every level.
+
+Interpretation for confirmation:
+
 - Setting mines off is a firing action, so its damage resolves at phase end
   with weapon fire. Mines that are run over still take effect at once.
-- Like contact detonation, the blast reaches counters on every scene level,
-  because road fields carry no level.
 
 Not implemented: choosing radio or cable (p. 32 gives them no different
 effect), cutting a control cable, and remote control of fields laid before the

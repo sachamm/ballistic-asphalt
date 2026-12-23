@@ -137,7 +137,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
     const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
     if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the light.`);
   }
-  const zones=roadZones(source.parent,scale);
+  const zones=roadZones(source.parent,scale,undefined,{token:source});
   const shapes=kinds=>zones.filter(zone=>kinds.includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   const obscured=cloudDistance(first,second,shapes(["smoke","paint","burningOil"])),smoke=cloudDistance(first,second,shapes(["smoke"]));
   // Reject before rolling; searchlightAttempt repeats the check.

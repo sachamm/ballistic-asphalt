@@ -81,7 +81,7 @@ export async function areaSweep(actor, payload, state, user, {
   if (!Array.isArray(targetUuids) || targetUuids.length < 2) {
     throw new Error("An area-effect sweep requires at least two pedestrian targets.");
   }
-  const clouds = roadZones(source.parent, sourceShape.scale).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
+  const clouds = roadZones(source.parent, sourceShape.scale, undefined, {token: source}).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
   const targetRecords = [];
   const seenActors = new Set();
   for (const uuid of targetUuids) {

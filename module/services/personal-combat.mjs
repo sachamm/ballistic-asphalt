@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {airborneFireModifier} from "../rules/airborne.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
@@ -83,7 +84,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const local=carrier?localState(carrier,state):{};
   if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
-  const clouds=roadZones(source.parent,tokenPose(source).scale).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
+  const clouds=roadZones(source.parent,tokenPose(source).scale,undefined,{token:source}).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
   if(data.personalBeam&&cloudDistance(first,second,clouds)>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const vision=personalVision(actor,{night:state.nightCombat});
@@ -91,6 +92,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
   const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
   if(waterTire)modifiers.water=waterTire;
+  // Fired from aboard a vehicle in flight: -2, as for its own weapons.
+  const airborne=carrier?airborneFireModifier(local):0;
+  if(airborne)modifiers.airborne=airborne;
   // Classic p. 37: a pedestrian firing from rubble is braced.
   const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):0;
   if(braced)modifiers.braced=braced;

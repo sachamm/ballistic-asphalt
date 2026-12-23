@@ -51,7 +51,7 @@ function contacts(token,shape,{tokenPose,roadZones,state},from,to=from) {
   const swept=area(0),inner=area(1e-8);
   const {regions}=sceneTerrainRegions(terrainRegionSources(scene,token),shape.scale);
   for(const region of regions)if(polygonsOverlapInterior(swept,region.points))found.add(`region:${region.name} (${region.id})`);
-  for(const zone of roadZones(scene,shape.scale,state))if(polygonsOverlapInterior(swept,counterCorners(zone.pose,zone.length,zone.width)))found.add(`field:${zone.data.kind} (${zone.drawing.id})`);
+  for(const zone of roadZones(scene,shape.scale,state,{token}))if(polygonsOverlapInterior(swept,counterCorners(zone.pose,zone.length,zone.width)))found.add(`field:${zone.data.kind} (${zone.drawing.id})`);
   for(const other of scene.tokens) {
     if(other.id===token.id||!other.actor||!["vehicle","driver"].includes(other.actor.type)||other.actor.system.onFoot===false||levelOf(other)!==levelOf(token))continue;
     const body=tokenPose(other);
