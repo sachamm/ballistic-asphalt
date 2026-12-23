@@ -170,10 +170,11 @@ test("a weapon emptied while the first shot's dice are rolled spends nothing",as
  f.weapons[1].system.ammunition.value=ammo;assert.equal(state(f),start);
 });
 
-test("a smart link with a mechanism is refused for that reason",async()=>{
- const f=await setup();f.link.system.kind="smartLink";const start=state(f);
- await assert.rejects(fire(f),/smart mechanism links are unsupported/);
- assert.equal(state(f),start);
+// Issue #219: a smart link may hold mechanisms under the ordinary-link rules.
+test("a smart link with a mechanism fires and starts its mechanism",async()=>{
+ const f=await setup();f.link.system.kind="smartLink";const ammo=f.weapon.system.ammunition.value;
+ assert.match(await fire(f),/1 linked mechanism started lowering with this firing action/);
+ assert.equal(f.weapon.system.ammunition.value,ammo-1);
 });
 
 test("a crew firing action rejected with a string before saving throws an Error",async()=>{
