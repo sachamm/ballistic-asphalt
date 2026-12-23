@@ -76,7 +76,11 @@ async function assertInstallable(actor,stock,stats,designFor) {
 // taken its place meanwhile); otherwise it stops for the GM. Once its item exists, only the release is left.
 async function resumeInstallation(actor,stock,stats,designFor,recalculate) {
   if(!actor.items.get(stock.installing.itemId)) {
-    try{await assertInstallable(actor,stock,stats,designFor);}
+    try{
+      // An item created by this run and then salvaged (its id logged) is not created again.
+      if((actor.system.service?.log??[]).some(record=>record?.operation==="salvage"&&record.success&&record.itemId===stock.installing.itemId))throw new Error("Its item was already created and later salvaged; remove this entry instead of installing it again");
+      await assertInstallable(actor,stock,stats,designFor);
+    }
     catch(error) {
       gmNotice(`${actor.name}: the saved installation of ${stock.name} can't be finished: ${failureText(error)}. Resolve it (for example, remove the entry or the conflicting part) before installing again.`);
       throw Object.assign(new Error(`${stock.name}: its saved installation can't be finished: ${failureText(error)}.`),{publicMessage:`${stock.name}: its saved installation can't be finished (the GM has the reason).`,cause:error});

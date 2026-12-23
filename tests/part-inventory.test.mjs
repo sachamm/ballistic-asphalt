@@ -183,3 +183,15 @@ test("an entry marked for a destination that no longer exists can be transferred
   await command("service",f.a,{operation:"transferStock",target:`stock:${id}`,destinationUuid:third.uuid});
   assert.deepEqual(f.a.system.service.salvaged,[]);assert.equal(third.system.service.salvaged.length,1);assert.equal(third.system.service.salvaged[0].transfer,undefined);
 });
+
+test("a saved installation whose item was created and then salvaged is not created again",async()=>{
+  const f=await setup(),id=await salvaged(f);
+  intercept(f.a,"update","apply","cancel");
+  await assert.rejects(f.install(f.a,id),/releasing its inventory entry was cancelled/);
+  const [item]=weapons(f.a);
+  await command("service",f.a,{operation:"salvage",target:item.id,person:f.p.id,tools:"basic"});
+  assert.equal(weapons(f.a).length,0);assert.equal(f.a.system.service.log.at(-1).itemId,item.id);
+  const notices=gmNotices();
+  await assert.rejects(f.install(f.a,id),error=>/already created and later salvaged/.test(error.message)&&/the GM has the reason/.test(error.publicMessage));
+  assert.match(notices.join(" "),/later salvaged/);assert.equal(weapons(f.a).length,0);
+});
