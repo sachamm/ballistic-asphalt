@@ -63,14 +63,21 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[],replacements:[]});
   const insufficient=`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`;
   if(fundsBalance(actor.system.service)<quote.total)throw new Error(insufficient);
-  part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;
-  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
+  // The part carries its payment's ledger id as its receipt.
+  const txId=nextTransactionId();
+  part.inventoryId=`purchase-${foundry.utils.randomID()}-${service.log.length}`;part.purchaseCost=quote.total;part.txId=txId;
+  service.salvaged.push(part);service.log.push({operation:"purchase",target:part.name,inventoryId:part.inventoryId,txId,mechanicId:person.id,cost:quote.total,retrofitCost:quote.surcharge,baseCost:quote.base,ammunitionCost:quote.ammunition,originalMatch:quote.originalMatch,success:true,minutes:0});
   // Save the purchased part before installation. A failed attempt leaves paid
   // stock that can be installed later through the normal inventory service.
   // The payment's ledger entry is written in the same update as the stock.
-  await applyFundsTransaction(actor,{delta:-quote.total,kind:"purchase",label:part.name,insufficient},{"system.service":service,...extraUpdate});
-  const result=await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate);
-  return `Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge. ${result}`;
+  await privately(`The purchase of ${part.name} was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:-quote.total,kind:"purchase",label:part.name,insufficient},{"system.service":service,...extraUpdate}));
+  const head=`Purchased ${part.name}: $${quote.total}, including $${quote.surcharge} retrofit surcharge.`;
+  // Paid: an installation that stops is reported with the purchase, not thrown.
+  try{return `${head} ${await inventoryService(actor,{operation:"installPart",target:`stock:${part.inventoryId}`,tools},person,roll,designFor,recalculate)}`;}
+  catch(error) {
+    const waiting=(actor.system.service?.salvaged??[]).some(entry=>entry?.inventoryId===part.inventoryId&&!entry.installing);
+    return `${head} Installation was not completed: ${error.publicMessage??error.message}${waiting?" The part stays in the parts inventory for a later installation.":""}`;
+  }
 }
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {

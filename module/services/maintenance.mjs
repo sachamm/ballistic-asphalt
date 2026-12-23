@@ -99,7 +99,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
       else itemEffects.push(()=>item.update({"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))}));
     } else if(action==="salvage") {
       const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
-      service.salvaged.push(saved);
+      service.salvaged.push(saved);entry.itemId=item.id;
       itemEffects.push(()=>removeEquipment(actor,item.id,state));
     } else {
       const result=restoreDurability({...restoration,success:true});
