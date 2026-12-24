@@ -1650,7 +1650,7 @@ function recordSheet(Base) {
         presets:searchEquipment(),
         service:vehicle?document.system.service:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         serviceHelpId:`${this.id}-service-unavailable`,
-        purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`,plant:`${this.id}-purchase-plant-unavailable`},
+        purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],

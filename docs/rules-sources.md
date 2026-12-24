@@ -2118,8 +2118,8 @@ token inherits) or losing the GM role removes their right to inspect it. The own
 Foundry still sends the full Item data to any client that may view the Actor,
 so it does not hide the decoy from someone reading document data directly.
 Page 58 defines no close-inspection procedure, so revealing a decoy remains a
-GM ruling and has no automation. Campaign retrofits reject the decoy rather
-than quote a price. Bumper spikes and the brush cutter,
+GM ruling and has no automation. Campaign retrofits price it as described
+under "Campaign spikes and decoy faces" below. Bumper spikes and the brush cutter,
 which also follow armor destruction on p. 57, are implemented below.
 
 Bumper spikes implement the rendered Classic p. 57 entry. Each set costs and
@@ -2146,10 +2146,21 @@ impact dice so the collision is never repeated. Depleting all plastic and metal
 armor on a facing destroys the spikes there; cargo spares neither operate nor
 follow that dependency. Not implemented: the doubled damage to pedestrians,
 because vehicle-pedestrian impacts are not modelled here and the page does not
-fix how the doubling interacts with the damage modifier; campaign retrofit pricing, which is refused like
-the decoy face because the campaign quote has no price for spikes (their price
-follows the body and is computed only at construction). Their installation
-would be Easy (Issue #23 accessory installation).
+fix how the doubling interacts with the damage modifier.
+
+Campaign spikes and decoy faces (issue #23): Sacha decided on 2026-12-23 that
+a bumper spike set or a decoy ram face bought between encounters is priced the
+way construction prices it, from the facing's installed armor at the moment of
+purchase: five points of the vehicle's armor material at the body's rates, or
+five metal points (2.5 cost, 5 weight) when that facing carries only metal; a
+facing with both layers uses the material. The usual ten-percent retrofit
+charge (p. 52) is added unless the part fills a vacant original fitting, and
+it installs at Easy like other accessories the repair chart does not name.
+Spike sets are matched to original fittings by end (front or rear), so a set
+on the other end pays the charge; an accessory plan recorded before this
+distinguished ends counts its spike sets for either end. Later armor changes
+do not reprice a part already bought. Tests are in
+`tests/spike-decoy-purchases.test.mjs`.
 
 Body blades implement the rendered Classic p. 57 entry, which defines them by
 reference to the p. 53 cycle blades. A set costs and weighs three points of
@@ -2751,8 +2762,6 @@ used by the GM-queued purchase and the resumable installation alike; tests are
 in `tests/salvage-install-difficulty.test.mjs`. Still refused:
 
 - Integral roll frames, which cannot be retrofitted.
-- Decoy ram faces and bumper spikes, whose price follows the body and has no
-  campaign quote yet (their installation would be Easy).
 
 Power plant replacement purchases are now wired (see the "Issue #23 replacement
 power units" entry below).

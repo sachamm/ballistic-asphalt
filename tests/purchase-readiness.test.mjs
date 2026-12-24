@@ -58,7 +58,6 @@ const cases=[
   ["exceeding turret capacity","weapon",async()=>({mount:"turret"})],
   ["a weapon preset for an accessory purchase","accessory",async()=>({preset:"gun"})],
   ["an integral roll frame","accessory",async()=>({preset:"rollCage"})],
-  ["a decoy face","accessory",async()=>({preset:"decoyRamplate"})],
   ["an unknown wheel position","accessory",async()=>({corner:"middle"})],
   ["an occupied wheel position","accessory",async f=>{await command("preset",f.car,{preset:"wheelguard"});await command("configureWheelguard",f.car,{itemId:f.car.items.at(-1).id,corner:"front-left",plastic:5,metal:0});return {};}],
 ];

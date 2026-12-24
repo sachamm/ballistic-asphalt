@@ -140,6 +140,7 @@ test("depleting the rear facing destroys rear spikes but leaves front spikes wor
   assert.equal(front.system.durability.value,1);
 });
 
-test("campaign retrofits reject bumper spikes instead of quoting a zero price",()=>{
-  for(const id of ["bumperSpikesFront","bumperSpikesRear"])assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS[id]),{design:{body:"midsize",armorType:"plastic"},armor:{front:10,rear:10}}),/purchase price/);
+// Campaign pricing (Sacha, 2026-12-23) is tested in tests/spike-decoy-purchases.test.mjs.
+test("campaign retrofits quote bumper spikes at their construction price, never zero",()=>{
+  for(const id of ["bumperSpikesFront","bumperSpikesRear"])assert.equal(partPurchaseQuote(structuredClone(PRESETS[id]),{design:{body:"midsize",armorType:"plastic"},armor:{front:10,rear:10}}).base,80);
 });
