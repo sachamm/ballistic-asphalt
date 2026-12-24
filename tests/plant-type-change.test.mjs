@@ -100,6 +100,19 @@ test("a same-type replacement keeps its #227 behaviour; the GM query refuses a p
   assert.equal(a.system.design.plant,"car3");
 });
 
+test("after a type change, the original design's type is still the original one for the retrofit charge (pre-review)",async()=>{
+  const {p,a,payload}=await carWithoutPlant({funds:20000});
+  assert.equal(a.system.originalPlant,"car3");
+  await command("purchasePlant",a,{...payload,plant:"car4"});
+  assert.equal(a.system.originalPlant,"car3");assert.equal(a.system.design.plant,"car4");
+  await command("service",a,{operation:"salvage",target:plants(a)[0].id,person:p.id,tools:"basic"});
+  assert.equal(plantPurchaseRequest(a).quote.surcharge,300,"the car4 unit still varies from the original design");
+  assert.equal(plantPurchaseRequest(a,{plant:"car3"}).quote.surcharge,0,"going back to the original type pays none");
+  // A vehicle with no recorded original type takes it from its installed type before the first change.
+  a.system.originalPlant="";a.system.installedPlant="car4";
+  assert.equal(plantPurchaseRequest(a,{plant:"car4"}).quote.surcharge,0);
+});
+
 test("purchases refuse a vehicle whose design's type was edited away from the installed one",async()=>{
   const {a,payload}=await carWithoutPlant();
   a.system.design.plant="car4";

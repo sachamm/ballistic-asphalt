@@ -33,6 +33,10 @@ function purchaseContext(actor,payload,state,user) {
   return {person,tools};
 }
 
+// The original design's power unit type: recorded at the first build or before the first type change, otherwise the
+// installed (or design's) type, which no type change has replaced yet.
+export const originalPlantType=actor=>actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant;
+
 export function originalAccessoryPlan(actor) {
   return actor.system.originalAccessories?.recorded?foundry.utils.deepClone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design});
 }
@@ -68,7 +72,7 @@ export function accessoryPurchasePart(actor,payload) {
 }
 
 export function accessoryPurchaseQuote(actor,part) {
-  return partPurchaseQuote(part,{design:actor.system.design,armor:actor.system.armor,originalAccessories:originalAccessoryPlan(actor),installed:actor.items.contents});
+  return partPurchaseQuote(part,{design:actor.system.design,armor:actor.system.armor,originalAccessories:originalAccessoryPlan(actor),installed:actor.items.contents,originalPlant:originalPlantType(actor)});
 }
 
 async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,designFor,recalculate) {

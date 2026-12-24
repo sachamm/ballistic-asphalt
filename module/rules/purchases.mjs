@@ -399,7 +399,8 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
   };
 }
 
-export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[]}={}) {
+// `originalPlant` is the power unit type of the original design (the design's own type when none is recorded).
+export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[],originalPlant=""}={}) {
   const profile=activePlan(originalProfile);
   if(profile&&design)assertOriginalProfile(design,profile);
   if((item.system?.quantity??1)!==1)throw new Error("Buy one separately recorded part at a time.");
@@ -511,8 +512,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       originalCount+=Math.max(0,slotCount(LEGACY_SPIKE_KEY)-Math.max(0,installedOf(otherKey)-slotCount(otherKey)));
     }
     // A first build records its accessories before it creates the power unit, so a plan with no plant slot names
-    // none: the design's own plant is then the original one (p. 52 charges only parts that vary from the original design).
-    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant"}},design,keyed))originalCount=Math.max(originalCount,1);
+    // none: the original design's plant is then the original one (p. 52 charges only parts that vary from the original
+    // design). After a type change that is the recorded original type, not the design's current one.
+    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:originalPlant||design.plant}},design,keyed))originalCount=Math.max(originalCount,1);
     originalMatch=installedOf(key)<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);

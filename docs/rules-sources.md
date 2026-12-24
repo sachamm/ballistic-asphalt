@@ -2925,8 +2925,8 @@ it**, so no recharge service is needed. Built as follows:
   a recorded accessory plan with no plant slot counts the design's own unit as
   original and charges no retrofit premium for it. A plan that records a
   different unit (a legacy plan, for example) makes the replacement pay the
-  ten percent. Limit: a design whose unit type was changed after its first
-  build is not told apart from its original.
+  ten percent. After a type change (below), "the design's own unit" means the
+  original design's type (`originalPlant`), not the current one.
 - The connected GM resolves the purchase as a GM query on the one command
   queue (see the trust boundary in docs/architecture.md). Finishing a stored
   installation goes through the ordinary service command on the same queue.
@@ -2942,10 +2942,14 @@ same-type replacement does. Built as follows:
 
 - The GM picks the type when buying (the sheet lists the vehicle family's
   types with their prices). The old unit must have been salvaged first, as for
-  a replacement. The price is the new type's p. 49 price. It varies from the
-  original design, so the p. 52 ten-percent charge applies, unless the recorded
-  original plan names that type. Installation is the Hard power-unit job, on
-  the same paid stock and resumable installation as a replacement.
+  a replacement. The price is the new type's p. 49 price. The p. 52
+  ten-percent charge applies unless the type is the original design's. The
+  first build records that type (`originalPlant`). A vehicle built before the
+  record existed takes its installed type, and the record is saved before its
+  first type change. So a vehicle that upgraded from car3 to car4 still pays
+  the charge for another car4 unit, and pays none to go back to car3.
+  Installation is the Hard power-unit job, on the same paid stock and
+  resumable installation as a replacement.
 - The design must still pass with the new type: space, weight, load and the
   body's family (a cycle or trike unit only on a cycle or trike). A type that
   fails is refused before anything is charged, and the same check runs again
