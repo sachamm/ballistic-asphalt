@@ -3081,6 +3081,18 @@ Implementation readings, not yet confirmed by Sacha:
 - **Sale.** A stored frame has no DP rating, so it sells for a quarter of the
   base price it was bought at (#236).
 
+**Sidecar lock.** Sacha (2026-12-23) made the sidecar frame and its
+suspension paid changes, locked the way #23 locks the power unit type. The
+first build records them in `originalConstruction`, alongside the chassis
+and suspension (`sidecarRecorded`, `sidecar`, `sidecarSuspension`). After
+that, build, encounter start and campaign purchases refuse any design whose
+sidecar frame or suspension differs from the record (`SIDECAR_LOCKED`),
+including adding or removing a sidecar by a design edit. The paid frame
+fitting updates the record in the same write that releases its inventory
+entry. The paid removal and the paid suspension upgrade will do the same. A
+vehicle recorded before this takes its current sidecar as the built one at
+its next build or encounter start.
+
 Removing a sidecar into the parts inventory, with its armor, mounted parts and
 damage, is a separate slice. Tests are in
 `tests/sidecar-frame-purchases.test.mjs`.

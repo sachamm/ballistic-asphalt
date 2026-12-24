@@ -40,14 +40,17 @@ const plantTypeOf=stock=>stock?.system?.kind==="plant"&&typeof stock.system.plan
 const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock)}:undefined;
 
 // A sidecar frame (issue #23) is not an item: fitting it sets the design's sidecar fields and the sidecar's live
-// record, with no armor and nothing mounted, all in the one update that releases its entry.
+// record, with no armor and nothing mounted, and records it as the built sidecar, all in the one update that releases
+// its entry.
 const isSidecarFrame=stock=>stock?.system?.kind==="sidecarFrame";
 function sidecarFitting(stock) {
   const design=sidecarFrameDesign(stock),none={value:0,max:0,metal:0,metalMax:0};
   return {
     ...Object.fromEntries(Object.entries(design).map(([key,value])=>[`system.design.${key}`,value])),
     "system.sidecar":{attached:true,detachedSpeed:0,passengerId:"",frame:design.sidecar,side:design.sidecarSide,spaces:SIDECAR_FRAMES[design.sidecar].spaces},
-    "system.sidecarArmor":Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{...none}]))
+    "system.sidecarArmor":Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{...none}])),
+    // The paid fitting is now the built sidecar (Sacha, 2026-12-23).
+    "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":design.sidecar,"system.originalConstruction.sidecarSuspension":design.sidecarSuspension
   };
 }
 // The design a stored part is checked against before it is bought or installed.

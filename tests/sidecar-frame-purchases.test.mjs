@@ -9,6 +9,7 @@ import {sidecarFrameQuote,sidecarFramePart,installationProcedure} from "../modul
 import {inventorySaleQuote} from "../module/rules/inventory-sale.mjs";
 import {maintenanceRequirements} from "../module/rules/maintenance.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../module/rules/cycles-trikes.mjs";
+import {SIDECAR_LOCKED} from "../module/rules/construction.mjs";
 import {designFor,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -27,7 +28,7 @@ async function cycle({body="cycleHeavy",sidecar="",funds=5000}={}) {
   return {p,a,buy};
 }
 // What removing a sidecar will leave (a later slice): no sidecar in the design, nothing attached.
-const withoutSidecar=a=>{a.system.design.sidecar="";a.system.sidecar={attached:false};};
+const withoutSidecar=a=>{a.system.design.sidecar="";a.system.sidecar={attached:false};Object.assign(a.system.originalConstruction,{sidecar:"",sidecarSuspension:""});};
 
 test("a sidecar frame is priced with its suspension and wheel, plus the retrofit charge unless it refills the original fitting",()=>{
   const design={body:"cycleMedium",tire:"standard",sidecar:""};
@@ -99,4 +100,33 @@ test("only the GM buys a sidecar frame, through the GM query",async()=>{
   const payload={person:p.id,tools:"basic",frame:"lightSidecar"};
   await assert.rejects(resolveGmQuery({action:"purchaseSidecar",actorUuid:a.uuid,payload},{user:owner}),/GM/);
   assert.match(await resolveGmQuery({action:"purchaseSidecar",actorUuid:a.uuid,payload},{user:gm}),/^Purchased Sidecar frame/);
+});
+
+test("after the first build a free design change to the sidecar frame or suspension is refused; the paid fitting updates the record",async()=>{
+  const {a,buy}=await cycle({sidecar:"heavySidecar"});
+  assert.deepEqual({recorded:a.system.originalConstruction.sidecarRecorded,sidecar:a.system.originalConstruction.sidecar,suspension:a.system.originalConstruction.sidecarSuspension},{recorded:true,sidecar:"heavySidecar",suspension:"light"});
+  a.system.design.sidecar="lightSidecar";
+  await assert.rejects(command("build",a),error=>error.message===SIDECAR_LOCKED);
+  await assert.rejects(command("start"),error=>error.message===SIDECAR_LOCKED);
+  a.system.design.sidecar="heavySidecar";a.system.design.sidecarSuspension="offroad";
+  await assert.rejects(command("build",a),error=>error.message===SIDECAR_LOCKED);
+  a.system.design.sidecarSuspension="light";a.system.design.sidecar="";
+  await assert.rejects(command("build",a),error=>error.message===SIDECAR_LOCKED,"removing it by a design edit is refused too");
+  a.system.design.sidecar="heavySidecar";await command("build",a);
+  // Without a sidecar (as a paid removal will leave it), the paid fitting is recorded with the design.
+  withoutSidecar(a);
+  await buy({frame:"lightSidecar",suspension:"improved"});
+  assert.deepEqual({sidecar:a.system.originalConstruction.sidecar,suspension:a.system.originalConstruction.sidecarSuspension},{sidecar:"lightSidecar",suspension:"improved"});
+  await command("build",a);assert.equal(a.system.design.sidecar,"lightSidecar");
+});
+
+test("an older vehicle takes its current sidecar as the built one at its next build or encounter start",async()=>{
+  const {a}=await cycle({sidecar:"heavySidecar"});
+  const older=()=>{a.system.originalConstruction={chassis:"standard",suspension:"heavy",origin:"legacy-current"};};
+  older();a.system.design.sidecarSuspension="heavy";
+  await command("build",a);
+  assert.deepEqual({recorded:a.system.originalConstruction.sidecarRecorded,sidecar:a.system.originalConstruction.sidecar,suspension:a.system.originalConstruction.sidecarSuspension},{recorded:true,sidecar:"heavySidecar",suspension:"heavy"});
+  older();
+  await command("start");
+  assert.equal(a.system.originalConstruction.sidecarRecorded,true);assert.equal(a.system.originalConstruction.sidecarSuspension,"heavy");
 });

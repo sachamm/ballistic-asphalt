@@ -303,7 +303,8 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
 
   // Removing the sidecar from the design and rebuilding clears stale runtime attachment
   await cycle.deleteEmbeddedDocuments("Item", [scGun.id, cycle.items.find(i => i.system.kind === "jettisonJoining").id]);
-  await cycle.update({"system.design.sidecar": ""});
+  // As a paid removal does, the built-sidecar record changes with the design (Sacha, 2026-12-23).
+  await cycle.update({"system.design.sidecar": "", "system.originalConstruction.sidecar": "", "system.originalConstruction.sidecarSuspension": ""});
   await command("build", cycle);
   assert.equal(cycle.system.sidecar.attached, false, "clearing design.sidecar resets stale sidecar attachment on rebuild");
 });
