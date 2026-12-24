@@ -43,7 +43,7 @@ import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {installArmor,purchaseAccessory,purchaseArmor,purchaseMagazine,purchasePlant,purchaseWeapon} from "./purchases.mjs";
-import {clearStuckTransfer} from "./inventory-service.mjs";
+import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
@@ -296,7 +296,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant","clearDrowned"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant","clearDrowned","sellInventory"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -2091,6 +2091,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="purchaseMagazine")return purchaseMagazine(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
+  if(action==="sellInventory")return sellInventory(actor,payload,state,user);
   // Drowning out (Classic p. 24): the GM may clear a drowned power unit at any time.
   if(action==="clearDrowned"){requireGM(user);if(actor.type!=="vehicle")throw new Error("Only a vehicle has a power unit to clear.");return clearDrowned(actor);}
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
