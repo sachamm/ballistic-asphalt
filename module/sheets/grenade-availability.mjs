@@ -64,7 +64,7 @@ export function insideGrenadeRows({sheetId,person,state,actors=[]}) {
 // Live timed grenades within a pedestrian's reach (liveGrenadeChoices), each
 // with Pick up and throw's explanation: the dispatcher's weapon check, then
 // the on-foot equipment checks and weapon controls the service makes.
-export function liveGrenadeRows({sheetId,person,state,actors=[],grenades=[]}) {
+export function liveGrenadeRows({sheetId,person,state,grenades=[]}) {
   if(!state?.active||person?.type!=="driver")return [];
   const participant=Boolean(state.participants?.includes(person.uuid));
   if(!representedOnFoot(person.system,participant))return [];

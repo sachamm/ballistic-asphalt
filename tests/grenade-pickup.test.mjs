@@ -45,6 +45,13 @@ test("a pedestrian in reach picks up a live timed grenade and throws it with one
   assert.equal(b.system.health.value,3);assert.equal(a.system.health.value,0);
 });
 
+test("a hook-cancelled action write leaves the grenade where it lies",async()=>{
+  const {b,grenade}=await liveGrenade(),before=structuredClone(saved.grenades[0]);
+  b.update=async()=>undefined;
+  await assert.rejects(command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5}),/cancelled before the action saved; nothing changed/);
+  assert.deepEqual(saved.grenades[0],before);
+});
+
 test("a pick-up places the grenade without a landing roll in an adjacent square, as any on-foot throw",async()=>{
   const {b,grenade}=await liveGrenade();
   const report=await command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.625,y:1.625});
@@ -75,8 +82,9 @@ test("a grenade picked up as its timer runs out goes off in the holder's hands w
   assert.deepEqual(liveGrenadeChoices(cToken,saved),[]);
   await assert.rejects(command("pickUpGrenade",c,{grenadeId:grenade.id,x:0.375,y:4.5}),/already in someone's hands/);
   assert.equal(saved.grenades[0].heldBy,b.uuid);
-  await phases(2);
-  assert.equal(saved.grenades.length,0);assert.deepEqual(saved.grenadeHistory.at(-1).position,{x:0.375,y:1.625});
+  await phases(1);
+  assert.equal(saved.grenades.length,0);assert.deepEqual(saved.grenadeHistory.at(-1).position,{x:0.375,y:1.625});assert.equal(saved.grenadeHistory.at(-1).completedAt,grenade.detonatesAt);
+  await phases(1);
   assert.equal(b.system.health.value,0);
 });
 
@@ -84,14 +92,14 @@ test("a grenade thrown late in its timer comes down and goes off when the timer 
   const {b,grenade}=await liveGrenade(),timer=grenade.detonatesAt;
   await phases(timer-now()-2);
   const report=await command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5});
-  assert.match(report,/runs out before it lands, so it comes down and goes off at the end of the phase 2 phases from now/);
+  assert.match(report,/threw it; its timer keeps running and runs out before it lands, so it comes down, with its landing roll, and goes off at the end of the phase 2 phases from now/);
   await phases(3);
   assert.equal(saved.grenades.length,0);assert.equal(saved.grenadeHistory.at(-1).completedAt,timer);assert.deepEqual(saved.grenadeHistory.at(-1).position,{x:0.375,y:4.5});
 });
 
 test("the sheet offers Pick up and throw for live grenades in reach, with the service's refusal",async()=>{
   const {b,bToken,grenade}=await liveGrenade();
-  const rows=()=>liveGrenadeRows({sheetId:"s",person:b,state:saved,actors:game.actors,grenades:liveGrenadeChoices(bToken,saved)});
+  const rows=()=>liveGrenadeRows({sheetId:"s",person:b,state:saved,grenades:liveGrenadeChoices(bToken,saved)});
   const [row]=rows();
   assert.equal(row.id,grenade.id);assert.match(row.label,/^Live fragmentation grenade in reach; timer ends turn 4, phase 5$/);assert.equal(row.unavailable,"");
   b.system.lastFired=`${saved.id}:${saved.turn}`;

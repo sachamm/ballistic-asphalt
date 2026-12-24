@@ -1593,7 +1593,7 @@ function recordSheet(Base) {
       // Live grenades inside the vehicle this character occupies, for Throw grenade out.
       const insideGrenades=document.type==="driver"?insideGrenadeRows({sheetId:this.id,person:document,state,actors:game.actors?.contents??[...(game.actors??[])]}):[];
       // Live timed grenades in this pedestrian's reach, for Pick up and throw.
-      const liveGrenades=document.type==="driver"&&state.active?(()=>{const token=this._characterToken();return token?liveGrenadeRows({sheetId:this.id,person:document,state,actors:game.actors?.contents??[...(game.actors??[])],grenades:liveGrenadeChoices(token,state)}):[];})():[];
+      const liveGrenades=document.type==="driver"&&state.active?(()=>{const token=this._characterToken();return token?liveGrenadeRows({sheetId:this.id,person:document,state,grenades:liveGrenadeChoices(token,state)}):[];})():[];
       return {
         ...context,
         portableFireHelpId: `${this.id}-portable-fire-help`,
