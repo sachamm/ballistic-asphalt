@@ -6,6 +6,7 @@ import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mj
 import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
+import {mayRemoveEquipment} from "../services/wheelguards.mjs";
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
@@ -1667,7 +1668,7 @@ function recordSheet(Base) {
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
-        vehicle, gm:game.user.isGM, active, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user), encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).join(" · "):"",

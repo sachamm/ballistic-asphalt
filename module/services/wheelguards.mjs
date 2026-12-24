@@ -50,6 +50,12 @@ export async function finishGuardOperations(actor,state,{reset=false}={}) {
   await refreshHandlingEquipment(actor);return results;
 }
 
+// Sacha, 2026-12-23 (issue #236): before a vehicle's first build, Remove is a design tool anyone who may edit the
+// vehicle can use. After it, only the GM may use it, as a correction that deletes outright (nothing is stored);
+// players take parts off with the maintenance salvage action, whose roll stores the part in the parts inventory.
+// The gameplay route checks mayRemoveEquipment for the Remove action; salvage calls removeEquipment itself, unchecked.
+export const REMOVE_AFTER_BUILD="After the vehicle's first build only the GM can remove equipment outright. Take the part off with the maintenance salvage action instead: its roll stores the part in the parts inventory.";
+export const mayRemoveEquipment=(actor,user)=>!actor?.system?.initialized||Boolean(user?.isGM);
 export async function removeEquipment(actor,itemId,state) {
   if(state.active)throw new Error("Remove equipment between encounters.");
   const item=actor.items.get(itemId);if(!item)throw new Error("Choose installed equipment.");

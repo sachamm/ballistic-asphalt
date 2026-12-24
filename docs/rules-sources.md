@@ -5237,9 +5237,20 @@ My implementation readings, not confirmed by Sacha:
   change.
 - Radial and off-road tires cannot be combined, as in construction.
 
-**Open question for Sacha.** The free **Remove** button on an initialized
-vehicle still deletes the part rather than storing it. Making it store would
-turn Remove into a salvage with no roll, and the maintenance salvage action
-would then serve no purpose. Left as it is until Sacha decides.
+**The free Remove button (decided by Sacha, 2026-12-23).** The earlier open
+question was whether Remove on an initialized vehicle should store the part.
+Sacha decided instead to restrict who may use it:
 
-Tests: `tests/tire-change.test.mjs`.
+- Before a vehicle's first build, Remove is unchanged. It is a design tool for
+  anyone who may edit the vehicle.
+- After the first build, only the GM may use Remove, as a correction tool. It
+  still deletes the part outright, so nothing goes to the parts inventory.
+- Players take parts off a built vehicle with the maintenance salvage action.
+  Its roll stores the part in the parts inventory.
+
+The service enforces this, not just the sheet. A player's Remove request on a
+built vehicle is refused with a message that points to salvage. The sheet
+hides the button from anyone who may not use it. "First build" uses the same
+marker as the other first-build locks, the vehicle's `initialized` flag.
+
+Tests: `tests/tire-change.test.mjs`, `tests/remove-after-build.test.mjs`.
