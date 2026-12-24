@@ -3,10 +3,10 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
-import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
-import {inventoryService} from "./inventory-service.mjs";
+import {inventoryService,proposedInstallDesign} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
@@ -79,8 +79,8 @@ export function accessoryPurchaseQuote(actor,part) {
 }
 
 async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,designFor,recalculate) {
-  // A power unit of another type is checked against the design with that type, before anything is charged.
-  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part],part.system.kind==="plant"&&part.system.plant?{plant:part.system.plant}:undefined);
+  // A power unit of another type, or a sidecar frame, is checked against the design it makes, before anything is charged.
+  const proposed=proposedInstallDesign(actor,part,designFor);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
@@ -121,6 +121,20 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
   const quote=accessoryPurchaseQuote(actor,part);
   if(!quote.installSupported)throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
+}
+
+// A sidecar frame for a cycle (issue #23; Sacha, 2026-12-23): the p. 52 price with the retrofit charge unless it
+// refills the original sidecar fitting, checked against the design before any money moves, then the ordinary
+// purchase and resumable Easy installation. One frame waits in the inventory at a time.
+export function sidecarFrameRequest(actor,payload={}) {
+  const quote=sidecarFrameQuote({design:actor.system.design,frame:payload.frame,suspension:payload.suspension||"light",side:payload.side||"right",armorType:payload.armorType||"plastic",originalSidecarArmor:actor.system.originalSidecarArmor});
+  return {quote,part:sidecarFramePart(quote)};
+}
+export async function purchaseSidecar(actor,payload,state,user,roll,designFor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="sidecarFrame"))throw new Error("A sidecar frame is already waiting in the parts inventory; install it instead.");
+  const {quote,part}=sidecarFrameRequest(actor,payload);
+  return stockAndInstall(actor,part,quote,context,{},roll,designFor,recalculate);
 }
 
 // Magazine hardware (Classic p. 57) bought for one installed weapon: paid stock bound to that weapon, installed by the

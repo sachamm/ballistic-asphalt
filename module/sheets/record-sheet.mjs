@@ -44,7 +44,8 @@ import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
-import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
+import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest} from "../services/purchases.mjs";
+import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {drownedText} from "../rules/drowning.mjs";
 import {secondsPerHour} from "../services/drowning.mjs";
@@ -356,6 +357,7 @@ function recordSheet(Base) {
         changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
+        purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         sellInventory: function(event,target) {return this._command("sellInventory",{target:`stock:${target.dataset.stock}`});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
@@ -1376,6 +1378,12 @@ function recordSheet(Base) {
         for(const input of this.element.querySelectorAll('[data-input^="tireChange"]'))input.addEventListener("change",requote);
         requote();
       }
+      const sidecarQuote=this.element.querySelector("[data-sidecar-frame-quote]");
+      if(sidecarQuote) {
+        const requote=()=>{sidecarQuote.textContent=sidecarFrameQuoteText(this.document,this._sidecarFrameRequest());};
+        for(const input of this.element.querySelectorAll('[data-input^="sidecarFrame"]'))input.addEventListener("change",requote);
+        requote();
+      }
       const search=this.element.querySelector('[data-input="equipmentSearch"]');
       const type=this.element.querySelector('[data-input="equipmentType"]');
       const select=this.element.querySelector('[data-input="preset"]');
@@ -1437,6 +1445,8 @@ function recordSheet(Base) {
     }
 
     _checked(key) {return this.element.querySelector(`[data-input="${key}"]`)?.checked===true;}
+    // The GM's sidecar frame selection (issue #23).
+    _sidecarFrameRequest() {return {frame:this._input("sidecarFrame"),suspension:this._input("sidecarFrameSuspension"),side:this._input("sidecarFrameSide"),armorType:this._input("sidecarFrameArmor")};}
     // The GM's tire type change selection (issue #236).
     _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
 
@@ -1711,6 +1721,7 @@ function recordSheet(Base) {
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
         armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
+        sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
@@ -1738,6 +1749,23 @@ function requireCapturedCounter(uuid,actorUuid) {
   if(!uuid)return;
   let token=null;try{token=foundry.utils.fromUuidSync(uuid);}catch{token=null;}
   if(!token||token.actor?.uuid!==actorUuid)throw new Error("The counter chosen for this action is no longer available; select it again.");
+}
+
+// A sidecar frame purchase for a cycle with none (issue #23): the choices, and the quote for a selection (the service
+// checks it again).
+function sidecarFrameQuoteText(actor,request) {
+  try {
+    const {quote}=sidecarFrameRequest(actor,request);
+    return `$${quote.total}: frame with its suspension and wheel $${quote.base}, retrofit $${quote.surcharge}${quote.originalMatch?" (it refills the cycle's original sidecar fitting)":""}; Easy installation. It arrives with no armor or mounted parts.`;
+  } catch(error) {return error.message;}
+}
+function sidecarFrameOffer(actor) {
+  return {
+    frames:Object.keys(SIDECAR_FRAMES).map(value=>({value,label:value==="heavySidecar"?"Heavy":"Light"})),
+    suspensions:Object.keys(SIDECAR_SUSPENSIONS).map(value=>({value,label:value})),
+    armorTypes:Object.keys(ARMOR).map(value=>({value,label:value})),
+    quote:sidecarFrameQuoteText(actor,{frame:Object.keys(SIDECAR_FRAMES)[0]})
+  };
 }
 
 // The replacement power unit's price, or the reason it can't be bought now (the service checks again).

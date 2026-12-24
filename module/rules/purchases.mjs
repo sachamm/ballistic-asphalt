@@ -3,7 +3,7 @@ import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
-import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
+import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
@@ -17,7 +17,9 @@ const HARD_INSTALL_KINDS=["plant","radio"];
 // Classic p. 41 lists replacing a weapon link as an Easy job; installation uses
 // the same roll. Sacha, 2026-12-23: that job covers coordinated (smart) links
 // (p. 58) too, since they are allowed wherever an ordinary link is.
-const EASY_INSTALL_KINDS=["weaponLink","smartLink"];
+// Sacha, 2026-12-23 (#23): fitting or removing a sidecar frame is an Easy job,
+// under the rule that an unlisted part installs at its salvage difficulty.
+const EASY_INSTALL_KINDS=["weaponLink","smartLink","sidecarFrame"];
 
 // Sacha, 2026-12-23 (Classic p. 41): a component with no repair difficulty
 // installs at its salvage difficulty. That is Medium for a computer (its
@@ -421,6 +423,11 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(item.type!=="component")throw new Error("Choose a supported weapon or component for campaign modification.");
   const data=item.system??{},kind=data.kind??"accessory";
   if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
+  // A stored sidecar frame's list price is the base price it was bought or built at.
+  if(kind==="sidecarFrame") {
+    const base=finite(data.cost,"Sidecar frame price",{min:0});
+    return {category:"sidecarFrame",base,ammunition:0,surcharge:0,total:base,originalMatch:false,weight:data.weight,installDifficulty:"easy",batchSize:1,installSupported:true};
+  }
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
   const cycle=body.startsWith("cycle"),trike=body.startsWith("trike"),small=cycle||trike;
@@ -644,4 +651,38 @@ export function resolvePaidModificationInstall({stock,skill=-1,tools="basic",wou
     return {...attempt,difficulty,category:stock.category,appliedPoints:0,installedItem:null,stockRetained:true,remainingStock:structuredClone(stock)};
   }
   return {...attempt,difficulty,category:stock.category,appliedPoints:1,installedItem:structuredClone(stock.item),stockRetained:false,remainingStock:null};
+}
+
+// A sidecar frame bought for a cycle in a campaign (issue #23). Sacha,
+// 2026-12-23: it costs its p. 52 table price plus the 10% retrofit charge
+// (p. 52), waived when it refills the cycle's original sidecar fitting (the
+// frame recorded with the original sidecar armor), and fitting it is an Easy
+// job. The price is the frame with its suspension factor and its wheel, as
+// construction prices a sidecar; it arrives with no armor or mounted parts.
+export function sidecarFrameQuote({design,frame,suspension="light",side="right",armorType="plastic",originalSidecarArmor=null}) {
+  const body=choice(design?.body,Object.keys(BODIES),"body");
+  if(!body.startsWith("cycle"))throw new Error("Only a cycle can pull a sidecar.");
+  if(!sidecarAllowedForBody(body))throw new Error("Only medium and heavy cycles can pull a sidecar.");
+  if(design.sidecar)throw new Error("This cycle already has a sidecar.");
+  choice(frame,Object.keys(SIDECAR_FRAMES),"sidecar frame");
+  choice(suspension,Object.keys(SIDECAR_SUSPENSIONS),"sidecar suspension");
+  choice(side,["left","right"],"sidecar side");
+  choice(armorType,Object.keys(ARMOR),"sidecar armor type");
+  const wheel=tireUnitProfile(design,{}),spec=SIDECAR_FRAMES[frame];
+  const base=roundCurrency(spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost);
+  const plan=activePlan(originalSidecarArmor),originalMatch=Boolean(plan&&plan.frame===frame);
+  const surcharge=originalMatch?0:roundCurrency(base*0.1);
+  return {category:"sidecarFrame",frame,suspension,side,armorType,base,ammunition:0,surcharge,total:roundCurrency(base+surcharge),originalMatch,weight:spec.weight+wheel.weight,installDifficulty:"easy",batchSize:1,installSupported:true};
+}
+
+const SIDECAR_FRAME_NAMES={lightSidecar:"light",heavySidecar:"heavy"};
+// The inventory entry a sidecar frame purchase stocks. It has no DP rating.
+export function sidecarFramePart(quote) {
+  return {name:`Sidecar frame (${SIDECAR_FRAME_NAMES[quote.frame]}, ${quote.suspension} suspension, ${quote.side} side)`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:quote.frame,sidecarSuspension:quote.suspension,sidecarSide:quote.side,sidecarArmorType:quote.armorType,weight:quote.weight,cost:quote.base,spaces:0,durability:{value:0,max:0}}};
+}
+
+// The design fields a stored sidecar frame sets when it is fitted.
+export function sidecarFrameDesign(stock) {
+  const data=stock?.system??{};
+  return {sidecar:choice(data.sidecarFrame,Object.keys(SIDECAR_FRAMES),"sidecar frame"),sidecarSide:choice(data.sidecarSide,["left","right"],"sidecar side"),sidecarSuspension:choice(data.sidecarSuspension,Object.keys(SIDECAR_SUSPENSIONS),"sidecar suspension"),sidecarArmorType:choice(data.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type")};
 }
