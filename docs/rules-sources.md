@@ -33,14 +33,13 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
   (counting only depth above 1.5 ft for off-road suspension), D3 maneuver cap
   with no added maneuver difficulty, `-2` tire targeting above 0.5 ft and no
   tire targeting above 1 ft, and ineffective/dispersed oil versus hidden
-  mines/spikes. Non-half-foot effective depths return `speedLossPerTurn: null`
-  with `adjudicateSpeedLoss: true` rather than selecting an unstated rounding
-  policy.
+  mines/spikes. Only whole half feet of the effective depth count (Sacha's
+  ruling of December 24, 2026; see Water travel).
 - Rubble vehicle-entry blocking (p. 37) surfaced in `evaluateTerrainContacts`.
 
 Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
-non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
+uncovered 2–4 ft ditch speed intervals
 (`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
 
 ### Scene Region wiring, December 20, 2026
@@ -471,20 +470,26 @@ too.
 - The vehicle sheet shows the first sentence of the service's refusal while the
   counter is in water, linked to the maneuver select and the speed button.
 
-Interpretations, flagged for Sacha on #13:
-- **Original difficulty.** It is the maneuver's own chart difficulty, so it
+Sacha's rulings, December 24, 2026 (recorded on #13): the first three readings
+are confirmed as built, and in-between depths are now ruled.
+- **Original difficulty (confirmed).** It is the maneuver's own chart difficulty, so it
   includes a controlled skid's distance. The reverse +D1, road, weather, oil
   and blinding modifiers are left out. For a bootlegger it is D7, and for a
   T-stop it is the speed divided by 10, rounded up.
-- **In water, for maneuvers.** A maneuver counts as in water if any part of its
+- **In water, for maneuvers (confirmed).** A maneuver counts as in water if any part of its
   path overlaps a water Region (interior overlap, as for terrain entry). For
   braking, the saved counter must be in the water.
-- **Per-turn loss.** The loss applies at the end of each turn to a vehicle
+- **Per-turn loss (confirmed).** The loss applies at the end of each turn to a vehicle
   whose counter is in water then. The deepest water Region it overlaps
   applies. No control roll is made, because the rule gives no hazard for it.
-- **Unstated depths.** For depths that aren't half-foot multiples, the GM sets
-  the loss. Depths past the vehicle's limit get no speed loss; the vehicle
-  drowns out instead (see Drowning out).
+- **Whole half feet only (ruled).** Only whole half feet of depth count
+  towards the loss, so 1.2 ft costs 10 mph a turn and 0.25 ft costs nothing.
+  With off-road suspension, the whole half feet of the depth above 1.5 ft
+  count, so 2.2 ft costs 5 mph. The GM no longer sets the loss for in-between
+  depths. (Replaced: the GM set the loss for depths that weren't half-foot
+  multiples.) Depths past the vehicle's limit still get no speed loss; the
+  vehicle drowns out instead (see Drowning out). The "in water" test and the
+  depth limits are unchanged.
 
 Tests: `tests/water-travel.test.mjs`.
 
@@ -538,6 +543,8 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   is checked by vehicle weapon attacks, hand-weapon attacks and tripod fire
   when a tire is the target. Over 6 in of water gives -2 (shown as `water` in
   the attack's modifiers); over a foot refuses the shot before anything is spent.
+  The depth is read at the targeted tire's own position on the saved counter
+  (see Sacha's ruling below).
 - **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
   disperses, so no field is placed, but the shot is used. Mines and spikes are
   placed as hidden drawings, and the report says only that they were dropped
@@ -549,15 +556,31 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   tire when the underbody lands. Tire damage from any formula is now floored
   at 0, so a negative roll never repairs a tire.
 
-Interpretations, flagged for Sacha on #13:
-- **Which water.** A tire is in the deepest water Region its vehicle's counter
-  overlaps; all tires count as equally deep. A dropped weapon is "used in
-  water" when the dropping vehicle's counter overlaps any water Region, at any
-  depth, wherever the field itself lands.
+Sacha's ruling, December 24, 2026 (recorded on #13): "each tire is
+independently rated for tire depth". This replaces the earlier reading that
+every tire took the deepest water under the whole counter.
+- **Which water, for tires (ruled).** Each tire is rated by the water at its
+  own position (`wheelPoint` in `module/rules/surface-footprint.mjs`, shared
+  with the mixed-surface rule, and `waterAtPoint` in
+  `module/rules/terrain-scene.mjs`). A car's or six-wheeler's tires stand at
+  the counter's corners, and a six-wheeler's second rear pair shares the rear
+  corners. A cycle's wheels, and a trike's single wheel, sit at the centre of
+  their end; a reversed trike has its pair at the front. The positions turn
+  with the counter. A tire on dry ground has no modifier. Where more than one
+  water Region covers the tire, the deepest applies. A sidecar's wheel is not
+  a separate tire target; shots at the sidecar target the sidecar. The speed
+  loss, the drown-out limit, the D3 limit and dropped weapons still use the
+  whole counter.
+
+Put to Sacha on December 24, 2026 and left unchanged (no comment given):
+- **Dropped weapons in water.** A dropped weapon is "used in water" when the
+  dropping vehicle's counter overlaps any water Region, at any depth, wherever
+  the field itself lands.
 - **Hidden mines and spikes** are Foundry-hidden drawings (seen by the GM, not
   by players); they trigger as usual.
-- **Off-road** means the vehicle's road-conditions surface is off-road (set by
-  hand or by a surface Region) when each roll step resolves.
+- **Smoke and paint**, which p. 24 doesn't mention, are placed as usual.
+- **Off-road rolls.** Off-road means the vehicle's road-conditions surface is
+  off-road (set by hand or by a surface Region) when each roll step resolves.
 
 Tests: `tests/water-offroad-combat.test.mjs`.
 

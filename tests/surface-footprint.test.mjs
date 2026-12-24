@@ -3,7 +3,7 @@
 // of the counter, +D1 to maneuvers when the wheels straddle surfaces, and the scene's setting for unmarked ground.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {footprintSurface,surfaceAlong,wheelPoints,straddleDifficulty,surfaceRulesApply,worstSurface} from "../module/rules/surface-footprint.mjs";
+import {footprintSurface,surfaceAlong,wheelPoint,wheelPoints,straddleDifficulty,surfaceRulesApply,worstSurface} from "../module/rules/surface-footprint.mjs";
 import {conditionDifficulty} from "../module/rules/conditions.mjs";
 import {unmarkedGroundFieldsetHTML} from "../module/sheets/scene-surface-config.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
@@ -153,4 +153,17 @@ test("an unsaved surface change records no straddle either (pre-review)",async()
   const report=await move();
   assert.match(report,/road surface not changed to Open country/);assert.doesNotMatch(report,/straddles/);
   assert.ok(!car.system.straddling);
+});
+
+test("a named wheel position is a point a hair inside the counter, turned with it",()=>{
+  const near=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<1e-5,`${JSON.stringify(a)} is not ${JSON.stringify(b)}`);
+  const shape={length:1,width:0.5};
+  // Facing north: front at y - 0.5, left at x - 0.25.
+  near(wheelPoint({x:2,y:2,rotation:0},shape,"front-left"),{x:1.75,y:1.5});
+  near(wheelPoint({x:2,y:2,rotation:0},shape,"rear"),{x:2,y:2.5});
+  // Facing east: front at x + 0.5, left at y - 0.25.
+  near(wheelPoint({x:2,y:2,rotation:90},shape,"front-left"),{x:2.5,y:1.75});
+  near(wheelPoint({x:2,y:2,rotation:90},shape,"rear-right"),{x:1.5,y:2.25});
+  assert.throws(()=>wheelPoint({x:0,y:0,rotation:0},shape,"middle"),/Unknown wheel position/);
+  assert.throws(()=>wheelPoint({x:0,y:0,rotation:0},shape,"constructor"),/Unknown wheel position/);
 });
