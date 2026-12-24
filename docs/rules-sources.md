@@ -212,9 +212,10 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
-unstated ditch speed intervals, drowning out, rubble blocking and fixed-obstacle collisions are reported
-for the GM, not applied. Fixed-obstacle collisions, ditch falls and rubble collisions are now resolved by GM commands,
-and planned moves into rubble are refused; see the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering an obstacle within one move, or re-entering debris
+unstated ditch speed intervals, rubble blocking and fixed-obstacle collisions are reported
+for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions,
+ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
+the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
 Pedestrian terrain effects and live Foundry v14 verification remain open under
 issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
@@ -408,10 +409,48 @@ Interpretations, flagged for Sacha on #13:
   whose counter is in water then. The deepest water Region it overlaps
   applies. No control roll is made, because the rule gives no hazard for it.
 - **Unstated depths.** For depths that aren't half-foot multiples, the GM sets
-  the loss. Depths past the vehicle's limit are noted for drowning out, which
-  stays a GM step until the next slice.
+  the loss. Depths past the vehicle's limit get no speed loss; the vehicle
+  drowns out instead (see Drowning out).
 
 Tests: `tests/water-travel.test.mjs`.
+
+### Drowning out, December 23, 2026
+
+Classic p. 24: a vehicle in water deeper than its limit (1.5 ft, or 3 ft with
+off-road suspension) drowns out and does not work again until it has dried
+out, which takes 1d6 hours. Decided by Sacha on 2026-12-23, in our words:
+- **A state, not damage.** Drowning out is recorded on the power unit
+  (`system.drowned`) and never changes its DP. While it is drowned the unit
+  gives no power: every check that asks for a working power unit
+  (`installedWorking` in `module/rules/equipment.mjs`, which acceleration,
+  starting, beam weapons and plant-powered aiming aids already use) refuses
+  it, and the end-of-turn slowdown treats it like an engine that is out. The
+  record sheet shows "drowned" next to the power unit.
+- **Entering.** The unit drowns when a move is stopped by water past the
+  limit, or when the vehicle ends a turn in such water.
+- **Leaving.** At the end of the first turn the vehicle's counter is no
+  longer in water past its limit (or is in flight), the active GM rolls 1d6
+  hours and saves the roll with the world time it dries out at
+  (`game.time.worldTime` plus those hours, in the world calendar's hours) in
+  the same write. The unit stays drowned while it dries.
+- **Drying out.** When the world clock reaches that time (Foundry's
+  `updateWorldTime` hook, on the active GM), the state is cleared and a chat
+  card says so. The GM can also clear it by hand at any time with the record
+  sheet's "Clear drowned power unit" button (a GM query on the one queue).
+- **Back in the water.** Going back into deep water before it has dried out
+  makes it drowned again and discards the drying time; a new roll is made on
+  leaving.
+- **No world clock.** If the world clock never advances, the unit simply stays
+  drowned until the GM clears it. If the clock is unavailable when the vehicle
+  leaves the water, no roll is made and the GM is told to clear it by hand.
+
+Notes on the build: leaving is noticed only at an encounter's end of turn, so
+a vehicle moved out of the water outside an encounter stays drowned until the
+GM clears it. A power unit salvaged while drowned keeps its state. Every write
+carries the step that made it (`stamp`) and is read back; a failure is a GM
+note. Code: `module/rules/drowning.mjs`, `module/services/drowning.mjs`.
+
+Tests: `tests/drowning-out.test.mjs`.
 
 ### Water and off-road combat effects, December 21, 2026
 
