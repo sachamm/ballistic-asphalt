@@ -15,6 +15,7 @@ import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
+import {STORED_ARMOR_KIND,STORED_ARMOR_NOT_INSTALLABLE} from "../rules/armor-type-change.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // Installation and transfer each write more than one document (an embedded Item and the vehicle, or two vehicles).
@@ -123,6 +124,8 @@ async function assertInstallable(actor,stock,stats,designFor) {
     return assertPaid(actor,stock);
   }
   if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
+  // Removed armor (an armor type change) is stored for sale or transfer, not installed as a part.
+  if(stock.system.kind===STORED_ARMOR_KIND)throw new Error(STORED_ARMOR_NOT_INSTALLABLE);
   if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
   if(stock.system.kind==="tire")return;
   if(stock.system.onSidecar&&(!actor.system.design.sidecar||actor.system.sidecar?.attached===false))throw new Error(`${stock.name} is for the sidecar, which is detached or gone; install it once the sidecar is attached.`);

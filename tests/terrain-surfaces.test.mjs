@@ -98,10 +98,11 @@ test("scenes without surface Regions leave the GM's road conditions alone",async
 
 test("a terrain stop earlier in the move leaves the surface for the GM to set",async()=>{
   const {car,move}=await moving();
-  terrainRegion("Rubble",{kind:"rubble"},[rect(160,470,30,20)]);terrainRegion("Field",{kind:"offroad"},[END]);
+  // A fixed obstacle: planned moves into rubble are refused since #13.
+  terrainRegion("Wall",{kind:"fixedObstacle",dp:30},[rect(160,470,30,20)]);terrainRegion("Field",{kind:"offroad"},[END]);
   const report=await move();
-  assert.match(report,/Rubble \(rubble\): vehicles cannot enter rubble/);
-  assert.match(report,/Car: road surface left as Paved; automation stopped at Rubble, so the GM sets the surface once the vehicle is placed/);
+  assert.match(report,/Wall \(fixed obstacle\): contact with a fixed obstacle/);
+  assert.match(report,/Car: road surface left as Paved; automation stopped at Wall, so the GM sets the surface once the vehicle is placed/);
   assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
 });
 

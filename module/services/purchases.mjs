@@ -13,6 +13,7 @@ import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
+import {armorTypeChangePlan,builtArmorTypes,storedArmorEntry} from "../rules/armor-type-change.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
@@ -25,6 +26,7 @@ function purchaseContext(actor,payload,state,user) {
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
   installedPlantType(actor.system.design,actor.system.installedPlant);
+  builtArmorTypes(actor.system.design,actor.system.armorTypes);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
@@ -339,6 +341,51 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   try {await recalculate?.();}
   catch(error) {gmNotice(`Refreshing ${actor.name}'s speed and handling after an armor installation failed: ${failureText(error)}.`);return `${report} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
   return report;
+}
+
+// A plastic armor type change (issue #23; Sacha, 2026-12-23, Classic p. 49): the whole plastic layer of the body
+// or of the sidecar becomes the new type. Every check comes first (p. 49's one-type rule, nothing of that section
+// in stock, the design with the new type, the mechanic, the funds). Then one funds-ledger update, keyed by the
+// payment's id, saves: the section's new type and its recorded type, every facing's plastic points at 0, one paid
+// stock entry per facing for all its points of the new type (marked with the change, `refit`), each facing's old
+// points stored in the parts inventory with their damage, the original armor plan and the log. The points then go
+// on by the ordinary armor installation; starting an encounter is refused until they are all on. A retry finds
+// the type already changed and is refused. Resolved by the active GM on the one-at-a-time query queue.
+export function armorTypeChangeRequest(actor,payload,stock=validatedStock(actor)) {
+  const section=choice(payload.section||"body",Object.keys(ARMOR_SECTIONS),"armor section");
+  if(section==="sidecar")assertSidecarPresent(actor);
+  const original=section==="sidecar"?originalSidecarArmorPlan(actor):originalArmorPlan(actor);
+  const plan=armorTypeChangePlan({design:actor.system.design,section,armorType:payload.armorType,armor:actor.system[ARMOR_SECTIONS[section]],items:actor.items.contents,stock,original});
+  return {plan,original};
+}
+
+export async function changeArmorType(actor,payload,state,user,roll,designFor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  const stock=validatedStock(actor),{plan,original}=armorTypeChangeRequest(actor,payload,stock);
+  const typeField=plan.section==="sidecar"?"sidecarArmorType":"armorType",field=ARMOR_SECTIONS[plan.section];
+  const proposed=designFor(undefined,{design:{[typeField]:plan.to}});
+  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+  if(plan.facings.length)assertCanInstall(context.person,context.tools);
+  const where=plan.section==="sidecar"?"sidecar ":"",label=`${where}armor type change to ${plan.to} (${plan.points} points)`;
+  const insufficient=`The armor type change requires $${plan.total} from the vehicle's service funds ($${plan.surcharge} retrofit surcharge).`;
+  if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
+  const txId=nextTransactionId(),service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
+  service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));service.log??=[];
+  const added=plan.quotes.map(quote=>({...createPaidModificationStock(quote),stockId:`refit-${txId}-${plan.section}-${quote.facing}`,txId,refit:txId}));
+  const stored=plan.facings.map(({facing,points,value})=>storedArmorEntry({design:actor.system.design,section:plan.section,facing,armorType:plan.from,points,value,unit:plan.storedUnit,inventoryId:`armor-${txId}-${plan.section}-${facing}`}));
+  service.armorStock=[...stock,...added];service.salvaged.push(...stored);
+  service.log.push({operation:"changeArmorType",target:label,section:plan.section,from:plan.from,to:plan.to,txId,mechanicId:context.person.id,cost:plan.total,retrofitCost:plan.surcharge,baseCost:plan.base,stock:added.map(entry=>entry.stockId),stored:stored.map(entry=>entry.inventoryId),success:true,minutes:0});
+  const effects={[`system.design.${typeField}`]:plan.to,"system.armorTypes":{...builtArmorTypes(actor.system.design,actor.system.armorTypes),[plan.section]:plan.to},[plan.section==="sidecar"?"system.originalSidecarArmor":"system.originalArmor"]:original};
+  for(const {facing}of plan.facings){effects[`system.${field}.${facing}.max`]=0;effects[`system.${field}.${facing}.value`]=0;}
+  await privately("The armor type change was not saved, so nothing was charged",()=>applyFundsTransaction(actor,{txId,delta:plan.total?-plan.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
+  const head=`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} plastic armor from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old points are stored in the parts inventory; the new points are in stock, and the vehicle can't start an encounter until they are all installed.":" It carried no plastic points, so nothing was stored or stocked."}`;
+  if(!added.length) {
+    try{await recalculate?.();}catch(error){gmNotice(`Refreshing ${actor.name}'s speed and handling after an armor type change failed: ${failureText(error)}.`);return `${head} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
+    return head;
+  }
+  // The first batch is attempted at once, as for any armor purchase; the rest go on from the sheet.
+  try {return `${head} ${await installArmor(actor,{...payload,stock:added[0].stockId},state,user,roll,(armor,sidecarArmor)=>designFor(undefined,{armor,sidecarArmor}),recalculate)}`;}
+  catch(error) {return `${head} Installation was not completed: ${error.message} The paid armor stays in stock for a later installation.`;}
 }
 
 // A tire type change (issue #236, Sacha 2026-12-23): the whole set is swapped for the requested type at its normal

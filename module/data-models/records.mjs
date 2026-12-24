@@ -51,6 +51,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
+      // The plastic armor types the body and the sidecar were built or refitted with (builtArmorTypes).
+      armorTypes:new SchemaField({body:text(),sidecar:text()}),
       // The original design's power unit type, for the p. 52 retrofit charge after a type change.
       originalPlant:text(),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),

@@ -129,10 +129,10 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
-  cap, ditch falls, pedestrian rubble movement and fire, the GM Region terrain form, tire
+  cap, ditch falls, vehicles and rubble, pedestrian rubble movement and fire, the GM Region terrain form, tire
   targeting and dropped weapons in water, off-road roll damage, and debris and
   obstacles produced by damage, and drowning out are done.
-  Vehicles entering rubble remains under #13.)
+  Live Foundry v14 verification remains under #13.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,

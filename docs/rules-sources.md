@@ -213,8 +213,9 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, rubble blocking and fixed-obstacle collisions are reported
-for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
-the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
+for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions,
+ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
+the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
 Pedestrian terrain effects and live Foundry v14 verification remain open under
 issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
@@ -857,6 +858,65 @@ which is the speed movement reported unless the GM changed it in between. A
 contact record names the Region, not its terrain kind: if the GM retags a
 Region from fixed obstacle to ditch (or back) while a counter still touches it,
 the earlier record stands until a phase end finds the counter clear.
+
+### Vehicles and rubble, December 23, 2026 (Issue #13)
+
+Classic p. 37 says vehicles cannot drive into rubble, but gives no procedure
+for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
+(option 3, combined) how the system handles this:
+
+- **Planned moves are refused.** A move the driver chooses (straight, maneuver
+  or the first stage of a special maneuver) whose path would enter a rubble
+  Region is refused before anything is written, and the refusal names the
+  rubble. A counter in flight passes over rubble, and the GM resolves its
+  landing. The check is `rubbleEntered` (`module/rules/rubble-vehicles.mjs`),
+  called from `planVehicleMove`. A counter that starts in rubble, because the
+  GM placed it there, may drive out of it but may not stay in it.
+- **Forced moves are never refused.** Crash movement (skids, fishtails, spins
+  and rolls) and a later stage of a T-stop or bootlegger reversal already
+  under way are cut where the counter first meets the rubble. The counter is
+  saved against the rubble's edge, and the report asks the GM to resolve the
+  collision (`rubbleStop`, used by `resolveCrash` and `continueSpecial`). Since
+  no forced move is ever refused, a vehicle can never be stuck with movement
+  it is not allowed to make. A vault passes over ground counters, as it does
+  for other vehicles, so the GM adjudicates a vault into rubble.
+  The cut is at the first real entry, so a counter saved half a pixel into
+  the edge, or one leaving one arm of a rubble Region, still moves until it
+  meets the rubble. A counter that starts in rubble and would stay in it (the
+  GM placed it there, or it landed there) stays where it is, and the report
+  asks the GM to resolve the collision or reposition it.
+- **The collision.** The GM resolves it from the record sheet's GM adjudication
+  panel (the `rubbleCollision` command), through the same fixed-object
+  collision path as ditch falls. Rubble is an immovable object (p. 22) that
+  never breaks: it has no DP limit, the vehicle takes all the ram damage it
+  gives (its modified ram roll times its DM), and the Region is not changed.
+  The GM picks Head-On or Sideswipe as for any fixed object. A Head-On is at
+  the vehicle's speed with the leading face and stops it. A Sideswipe is at
+  its Swipe-Speed on the side the GM names, keeps its speed and slides along.
+  No obstacle DM is asked for, because the rubble is never destroyed. Bumper
+  spikes are not rolled, as for a ditch's far wall. The control hazard is the
+  speed change of a Head-On, or the Swipe-Speed of a Sideswipe, at one step
+  per 10 mph and at least D1.
+- **Repeated contact.** The collision is recorded like other fixed-object
+  contacts and kept while the counter touches the rubble. A later forced move
+  that presses into the same rubble leaves the counter where it is, and the
+  report says this is continued contact, not a new collision (p. 20). The
+  command refuses a repeat until a phase end finds the counter clear.
+- **Edge tolerance.** Foundry saves whole pixels, so a counter stopped at the
+  edge may be saved up to half a pixel into the rubble. Vehicle checks for
+  being in rubble use the counter shrunk by that rounding on every side
+  (`rubbleFootprint`), so a counter resting at the edge never counts as in the
+  rubble, while one moved any real distance into it does. A forced move that
+  starts saved that slightly into the rubble stops no deeper in it than it
+  started, so repeated saves cannot creep the counter in. A counter in rubble
+  that has already collided with it is told that the contact continues, not
+  offered a second collision.
+
+Pedestrians are not affected: they still move through rubble one square per
+turn in phase 1 (see Pedestrians in rubble). A vehicle that lands in rubble at
+the end of a jump, or that the GM placed there, is still reported for the GM,
+who can resolve it with the same control or reposition the counter. Tests:
+`tests/rubble-vehicles.test.mjs`.
 
 
 ## Evening-out, December 21, 2026 (Issue #12)
@@ -5030,6 +5090,84 @@ effect), cutting a control cable, and remote control of fields laid before the
 encounter or outside it.
 
 Tests: `tests/remote-mines.test.mjs`.
+
+## Armor type changes, December 23, 2026 (Issue #23, slice A)
+
+Sacha decided on 2026-12-23 that a campaign changes a vehicle's armor type
+under Classic p. 49. Our reading of p. 49, checked against the 2014 text:
+
+- A vehicle's armor locations and its armored accessories all use one armor
+  type.
+- The only exception is one metal type layered over one non-metal type, each
+  the same everywhere on the vehicle.
+- The non-metal types are normal plastic, fireproof (FP), laser-reflective
+  (LR) and LRFP. Metal may be left plain or given an LR finish, which costs
+  10% more and weighs nothing extra.
+- A cycle's armor is one type, and so is its sidecar's, but an attached
+  sidecar may use a different type from its cycle.
+
+The system already records one plastic type for the body (`design.armorType`)
+and one for the sidecar (`design.sidecarArmorType`), so the one-type rule is
+part of the data. A change is therefore a job on a whole layer. Slice A
+(this one) changes the plastic layer:
+
+- **What changes.** The GM chooses the body or the sidecar and a new plastic
+  type. Every plastic point of that section is replaced. Metal is untouched.
+- **Price.** The new type's per-point price (p. 49 for the body, p. 52's frame
+  price for a sidecar) for every point, plus p. 52's 10% on the points beyond
+  the original design's. The existing armor quote is used with the new type,
+  so returning to the original design's type pays no surcharge on the
+  original points.
+- **Checks before any money moves.**
+  - The new type must differ from the current one.
+  - The sidecar must be present and attached.
+  - Nothing of that section may be in paid armor stock.
+  - For the body, no plastic-armored wheelguards, spoilers or airdams may be
+    fitted, since they share the vehicle's type (p. 49). They are salvaged
+    first, and new ones of the new type are fitted afterwards.
+  - The design must pass with the new type.
+  - The mechanic must be able to attempt Medium, and the funds must cover it.
+- **One write.** A single funds-ledger update, keyed by the payment's id,
+  saves all of this:
+  - the section's new type and its recorded type;
+  - every facing's plastic points at 0;
+  - one paid stock entry per facing for all its points of the new type,
+    marked as part of the change (`refit`);
+  - each facing's old points in the parts inventory;
+  - the original armor plan and the log.
+
+  A retry finds the type already changed and is refused, so it can't charge
+  twice.
+- **Installation.** The new points go on through the existing paid armor
+  installation, facing by facing, three points per successful Medium roll
+  (p. 41). The first batch is attempted at once.
+- **Mid-refit.** Until every point is on, the section's material is already
+  the new type, the unfitted points are in stock, and starting an encounter
+  is refused for that vehicle.
+- **Old armor** (issue #236). Each facing's old points become one inventory
+  entry of the old type, with their damage (current points over full
+  points), priced at the old type's per-point price. It can be sold for a
+  quarter of that, scaled by the damage, or transferred. Installing it as a
+  part is refused with a message: armor of another type goes on only through
+  a type change, which buys new points.
+- **No longer a free design edit.** After the first build the armor type works
+  like the power unit type and the chassis.
+  - The build records the body's and the sidecar's types (`armorTypes`), and
+    the sheet's armor material select is disabled.
+  - Building, starting an encounter and campaign purchases are refused while
+    the design's type differs from the recorded one.
+  - A vehicle built before the record adopts its design's types at its next
+    build or encounter start.
+- Additions and removals point by point within the current types are
+  unchanged.
+
+**Slice B (open).** The LR metal finish isn't modelled yet, so the metal
+layer has no other type to change to. It needs Sacha's reading of how the
+finish acts on laser hits, and whether it changes the repair price, before it
+is built on this slice's path.
+
+Code: `module/rules/armor-type-change.mjs`, `changeArmorType` in
+`module/services/purchases.mjs`. Tests: `tests/armor-type-change.test.mjs`.
 
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
