@@ -42,3 +42,12 @@ test("before the first build anyone who may edit the vehicle can use Remove",asy
   const again=await carWithGun({build:false});
   assert.match(await remove(again.a,again.gun,gm),/removed from Car/);
 });
+
+test("the sheet shows the Remove button only to someone the service would allow",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.match(template,/\{\{#if \.\.\/removeAllowed\}\}<button type="button" data-action="removeItem" data-item-id="\{\{id\}\}">Remove<\/button>\{\{\/if\}\}/);
+  assert.equal(template.match(/data-action="removeItem"/g).length,1);
+  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  assert.match(sheet,/removeAllowed:mayRemoveEquipment\(document,game\.user\)/);
+});
