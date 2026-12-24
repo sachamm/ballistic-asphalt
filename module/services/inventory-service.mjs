@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
-import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,sidecarFrameDesign} from "../rules/purchases.mjs";
+import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
@@ -38,6 +39,23 @@ async function assertPaid(actor,stock) {
 const plantTypeOf=stock=>stock?.system?.kind==="plant"&&typeof stock.system.plant==="string"&&stock.system.plant?stock.system.plant:null;
 const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock)}:undefined;
 
+// A sidecar frame (issue #23) is not an item: fitting it sets the design's sidecar fields and the sidecar's live
+// record, with no armor and nothing mounted, all in the one update that releases its entry.
+const isSidecarFrame=stock=>stock?.system?.kind==="sidecarFrame";
+function sidecarFitting(stock) {
+  const design=sidecarFrameDesign(stock),none={value:0,max:0,metal:0,metalMax:0};
+  return {
+    ...Object.fromEntries(Object.entries(design).map(([key,value])=>[`system.design.${key}`,value])),
+    "system.sidecar":{attached:true,detachedSpeed:0,passengerId:"",frame:design.sidecar,side:design.sidecarSide,spaces:SIDECAR_FRAMES[design.sidecar].spaces},
+    "system.sidecarArmor":Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{...none}]))
+  };
+}
+// The design a stored part is checked against before it is bought or installed.
+export function proposedInstallDesign(actor,stock,designFor) {
+  if(isSidecarFrame(stock))return designFor(undefined,{design:sidecarFrameDesign(stock),sidecarAttached:true});
+  return designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
+}
+
 // The item an inventory entry becomes, without its inventory bookkeeping.
 function installedItem(stock) {
   const data=foundry.utils.deepClone(stock);
@@ -58,7 +76,7 @@ function hardwareFitted(actor,stock) {
   const data=hardwareWeapon(actor,stock)?.system;
   return hardwareOfKind(stock.system.kind)==="selector"?data?.magazineSwitch===true:Boolean(data?.magazines?.some(feed=>feed?.id===stock.installing.itemId));
 }
-const installedAlready=(actor,stock)=>isHardware(stock)?hardwareFitted(actor,stock):Boolean(actor.items.get(stock.installing.itemId));
+const installedAlready=(actor,stock)=>isSidecarFrame(stock)?false:isHardware(stock)?hardwareFitted(actor,stock):Boolean(actor.items.get(stock.installing.itemId));
 
 async function completeInstallation(actor,inventoryId,recalculate,stats) {
   const salvaged=foundry.utils.deepClone(actor.system.service?.salvaged??[]),index=salvaged.findIndex(part=>part?.inventoryId===inventoryId),stock=salvaged[index];
@@ -70,14 +88,14 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
       await privately(`${stock.name} was not fitted; ${again}`,()=>weapon.update(fields));
       if(!hardwareFitted(actor,stock))throw new Error(`${stock.name} was not fitted (the weapon update was cancelled); ${again}.`);
     }
-  } else if(!actor.items.get(itemId)) {
+  } else if(!isSidecarFrame(stock)&&!actor.items.get(itemId)) {
     const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...installedItem(stock),_id:itemId}],{keepId:true}));
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
   salvaged.splice(index,1);
   const charge=installedPlantCharge(stock,stats?.powerCapacity),plantType=plantTypeOf(stock);
   // The new type is saved with the release, so the design, the charge and the entry change together.
-  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{})};
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(stock):{})};
   const released=await privately(`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
   if(!released)throw new Error(`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
   const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;
@@ -90,6 +108,13 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
 // Whether a stored part can be installed on the vehicle as it is now.
 async function assertInstallable(actor,stock,stats,designFor) {
   validateRulesContext(stock.system.rules);
+  if(isSidecarFrame(stock)) {
+    if(!String(actor.system.design.body??"").startsWith("cycle"))throw new Error(`${stock.name} fits only a cycle.`);
+    if(actor.system.design.sidecar)throw new Error(`This cycle already has a sidecar; ${stock.name} can be fitted once it is removed.`);
+    const proposed=proposedInstallDesign(actor,stock,designFor);
+    if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+    return assertPaid(actor,stock);
+  }
   if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
   if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
   if(stock.system.kind==="tire")return;
@@ -105,7 +130,7 @@ async function assertInstallable(actor,stock,stats,designFor) {
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);
   }
-  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
+  const proposed=proposedInstallDesign(actor,stock,designFor);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   await assertPaid(actor,stock);
 }

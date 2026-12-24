@@ -42,7 +42,7 @@ import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
-import {changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseMagazine,purchasePlant,purchaseWeapon} from "./purchases.mjs";
+import {changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
@@ -298,7 +298,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant","clearDrowned","sellInventory","changeTireType"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant","clearDrowned","sellInventory","changeTireType","purchaseSidecar"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -2090,6 +2090,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="service")return performService(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="changeTireType")return changeTireType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
+  if(action==="purchaseSidecar")return purchaseSidecar(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchasePlant")return purchasePlant(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseMagazine")return purchaseMagazine(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));

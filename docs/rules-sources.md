@@ -3050,6 +3050,41 @@ this kept one key for a part wherever it was mounted; they keep matching that
 way, so their original slots stay shared between the body and the sidecar as
 they always were. Tests are in `tests/sidecar-mount-purchases.test.mjs`.
 
+Issue #23 sidecar frame purchase and fitting (Sacha's decision of 2026-12-23).
+The GM can buy a sidecar frame for a cycle with none between encounters. The
+price is the frame's p. 52 table price plus the ten-percent retrofit charge
+(p. 52). The charge is waived when the frame refills the cycle's original
+sidecar fitting, meaning the frame recorded with its original sidecar armor
+when the cycle was first built. The design is checked before any money moves:
+only medium and heavy cycles can pull a sidecar, and the design must still
+pass with it attached. Fitting is an Easy job. Sacha's rule is that an
+unlisted part installs at its salvage difficulty, and fitting or removing a
+sidecar is Easy. It goes through the ordinary paid purchase and resumable
+installation (`sidecarFrameQuote`, `purchaseSidecar`). A frame left in the
+parts inventory after a failed roll is fitted later the same way, and only
+one frame waits there at a time. The fitting saves, in the one update that
+releases the inventory entry:
+- the design's sidecar frame, side, suspension and armor material;
+- the sidecar's live record (attached, frame, side, spaces, no passenger);
+- unarmored sidecar facings.
+
+Implementation readings, not yet confirmed by Sacha:
+- **Price.** The frame's price is its p. 52 cost times its suspension factor,
+  plus one tire of the cycle's type, as construction prices a sidecar. Armor
+  and mounted parts are bought separately with the existing sidecar armor and
+  sidecar part purchases.
+- **Original fitting.** Only the frame is compared with the original fitting.
+  Suspension, side and armor material are not.
+- **Load.** An empty frame cannot exceed its own load, and the cycle's chassis
+  load does not count the sidecar, so in practice the design check comes down
+  to the body rule and any errors the vehicle already has.
+- **Sale.** A stored frame has no DP rating, so it sells for a quarter of the
+  base price it was bought at (#236).
+
+Removing a sidecar into the parts inventory, with its armor, mounted parts and
+damage, is a separate slice. Tests are in
+`tests/sidecar-frame-purchases.test.mjs`.
+
 Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
 the rules give no resale procedure). Anything bought, and anything taken off a
 vehicle, waits in that vehicle's parts inventory. From there the GM can install
