@@ -5329,8 +5329,8 @@ part of the data. A change is therefore a job on a whole layer. Slice A
 - Additions and removals point by point within the current types are
   unchanged.
 
-**Slice B.** The LR metal finish is described in the next section. Changing a
-built vehicle's metal finish follows as its own change on this slice's path.
+**Slice B.** The LR metal finish and the paid change of a built vehicle's
+metal finish are described in the next section.
 
 Code: `module/rules/armor-type-change.mjs`, `changeArmorType` in
 `module/services/purchases.mjs`. Tests: `tests/armor-type-change.test.mjs`.
@@ -5365,8 +5365,28 @@ How the system records it:
   it is locked, like the plastic type. Encounter start and armor purchases
   refuse a design whose finish differs from the recorded one. A vehicle built
   before the record adopts its design's finish.
-- Metal finish changes on a built vehicle are not supported yet. They follow
-  as their own change.
+- **Metal finish change.** Sacha decided that a built vehicle's metal changes
+  finish, plain to LR or back, on the plastic type change's path. The GM runs
+  it from the record sheet, one section at a time (the body, which also covers
+  a cycle, or the sidecar):
+  - Every metal point of the section is replaced by metal of the new finish at
+    its per-point price. The p. 52 retrofit charge applies to points beyond
+    the original design's. A metal point counts as original only in the
+    original design's finish, so changing back to the original finish refills
+    the original slots without the charge.
+  - The old metal of each facing goes to the parts inventory with its damage,
+    named and priced by its finish. It can be sold or transferred but not
+    installed, like stored plastic armor.
+  - The charge, the new finish, the cleared metal, the stored metal and the
+    paid stock are saved in one ledger update, so a retry cannot charge twice.
+    The new metal goes on by the ordinary armor installation, three points per
+    Medium roll (p. 41). An encounter cannot start until it is all on.
+  - The change is refused while paid armor for the section is in stock, or
+    while metal wheelguard armor or metal aerodynamic parts are fitted. Those
+    parts share the finish and must be salvaged first.
+  - A vehicle's original armor plan now records its metal finish. A plan
+    recorded before finishes existed takes the vehicle's current finish, which
+    could not have changed without this job.
 
 My implementation readings, not confirmed by Sacha:
 
@@ -5382,7 +5402,9 @@ My implementation readings, not confirmed by Sacha:
   repair job yet), so the repair price change applies there.
 
 Code: `module/rules/metal-finish.mjs`, `penetrateArmor` in
-`module/rules/combat.mjs`. Tests: `tests/metal-finish.test.mjs`, and the
+`module/rules/combat.mjs`, and the `layer: "metal"` path of
+`armorTypeChangePlan` and `changeArmorType`. Tests:
+`tests/metal-finish.test.mjs`, `tests/metal-finish-change.test.mjs`, and the
 guard metal repair cases in `tests/gameplay.test.mjs`.
 
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)

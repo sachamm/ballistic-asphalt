@@ -12,7 +12,7 @@ import {ARMOR,BODIES,FACINGS} from "./construction.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
-import {sectionMetalFinish} from "./metal-finish.mjs";
+import {METAL_FINISHES,metalFactors,sectionMetalFinish} from "./metal-finish.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 export const ARMOR_SECTIONS=["body","sidecar"];
@@ -22,6 +22,9 @@ export const ARMOR_TYPE_LOCKED="A built vehicle's armor type changes only throug
 export const METAL_FINISH_LOCKED="A built vehicle's metal armor finish changes only through a paid metal finish change; set the design's metal finish back to the installed one.";
 
 const typeKey=section=>section==="sidecar"?"sidecarArmorType":"armorType";
+export const finishKey=section=>section==="sidecar"?"sidecarMetalFinish":"metalFinish";
+// The design field and the built-type record key a change of this layer of this section rewrites.
+export const changeKeys=(section,layer)=>layer==="metal"?{design:finishKey(section),record:section==="sidecar"?"sidecarMetal":"bodyMetal"}:{design:typeKey(section),record:section};
 export const sectionArmorType=(design,section)=>design?.[typeKey(section)]??"plastic";
 
 // The plastic armor types and metal finishes the vehicle was built or refitted with: {body, sidecar, bodyMetal,
@@ -43,39 +46,56 @@ export function plasticUnit(design,section,armorType) {
   return {cost:roundCurrency(armorCost*costFactor),weight:roundCurrency(armorWeight*weightFactor)};
 }
 
+// Per-point price and weight of metal with this finish on this section.
+export function metalUnit(design,section,finish) {
+  const [costFactor,weightFactor]=metalFactors(finish),{cost,weight}=plasticUnit(design,section,"plastic");
+  return {cost:roundCurrency(cost*costFactor),weight:roundCurrency(weight*weightFactor)};
+}
+
 // Accessories whose armor is the vehicle's plastic type and which have their own points: plastic wheelguard armor
 // and plastic aerodynamic parts, on the section being changed. The change is refused while they are fitted (p. 49:
 // they must match).
+// Metal wheelguard armor and metal aerodynamic parts share the body's metal finish (a sidecar has neither).
+const metalAccessory=(item,sidecar)=>item?.system?.location!=="cargo"&&Boolean(item.system.onSidecar)===sidecar&&((item.system.kind==="wheelguard"&&(item.system.guardMetal?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&Boolean(item.system.aeroMetal)));
 const plasticAccessory=(item,sidecar)=>item?.system?.location!=="cargo"&&Boolean(item.system.onSidecar)===sidecar&&((item.system.kind==="wheelguard"&&(item.system.guardArmor?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&!item.system.aeroMetal));
 
 // The whole-layer change: what is replaced, what it costs, and what is stored. `armor` is the section's armor
 // record; `stock` the vehicle's paid armor stock; `original` the section's recorded original armor plan.
-export function armorTypeChangePlan({design,section="body",armorType,armor={},items=[],stock=[],original=null}) {
+// `layer` "metal" changes the section's metal finish instead (slice B; Sacha, 2026-12-23): every metal point is
+// replaced by metal of the new finish, on the same path. `armorType` is then the new finish.
+export function armorTypeChangePlan({design,section="body",layer="plastic",armorType,armor={},items=[],stock=[],original=null}) {
   section=choice(section||"body",ARMOR_SECTIONS,"armor section");
-  const sidecar=section==="sidecar";
+  layer=choice(layer||"plastic",["plastic","metal"],"armor layer");
+  const sidecar=section==="sidecar",metal=layer==="metal",whose=sidecar?"sidecar's":"vehicle's";
   if(sidecar&&!design?.sidecar)throw new Error("This vehicle has no sidecar.");
-  const from=sectionArmorType(design,section),to=choice(armorType,Object.keys(ARMOR),"armor type");
-  if(to===from)throw new Error(`The ${sidecar?"sidecar's":"vehicle's"} plastic armor is already ${to}.`);
-  if(stock.some(entry=>(entry?.section??"body")===section))throw new Error(`Install or resolve the paid armor already in stock for the ${sidecar?"sidecar":"vehicle body"} before changing its armor type.`);
-  if(items.some(item=>plasticAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with plastic armor share the ${sidecar?"sidecar's":"vehicle's"} armor type; salvage them before changing it, and fit ones of the new type afterwards.`);
-  const facings=FACINGS.filter(facing=>(armor?.[facing]?.max??0)>0).map(facing=>({facing,points:armor[facing].max,value:Math.min(armor[facing].value??0,armor[facing].max)}));
-  const quoteDesign={...design,[typeKey(section)]:to};
+  const from=metal?sectionMetalFinish(design,section):sectionArmorType(design,section);
+  const to=choice(armorType,Object.keys(metal?METAL_FINISHES:ARMOR),metal?"metal finish":"armor type");
+  if(to===from)throw new Error(metal?`The ${whose} metal armor already has a ${to} finish.`:`The ${whose} plastic armor is already ${to}.`);
+  if(stock.some(entry=>(entry?.section??"body")===section))throw new Error(`Install or resolve the paid armor already in stock for the ${sidecar?"sidecar":"vehicle body"} before changing its ${metal?"metal finish":"armor type"}.`);
+  if(metal&&items.some(item=>metalAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with metal armor share the ${whose} metal finish; salvage them before changing it, and fit ones of the new finish afterwards.`);
+  if(!metal&&items.some(item=>plasticAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with plastic armor share the ${whose} armor type; salvage them before changing it, and fit ones of the new type afterwards.`);
+  const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
+  const facings=FACINGS.filter(facing=>(armor?.[facing]?.[maxKey]??0)>0).map(facing=>({facing,points:armor[facing][maxKey],value:Math.min(armor[facing][valueKey]??0,armor[facing][maxKey])}));
+  const quoteDesign={...design,[changeKeys(section,layer).design]:to};
+  // A plan recorded before finishes existed had the current finish (pre-review).
+  if(metal&&original&&!original.metalFinish)original={...original,metalFinish:from};
   const quotes=facings.map(({facing,points})=>sidecar
-    ?sidecarArmorPurchaseQuote({design:quoteDesign,facing,layer:"plastic",points,currentArmor:0,originalSidecarArmor:original})
-    :armorPurchaseQuote({design:quoteDesign,facing,layer:"plastic",points,currentArmor:0,originalArmor:original}));
+    ?sidecarArmorPurchaseQuote({design:quoteDesign,facing,layer,points,currentArmor:0,originalSidecarArmor:original})
+    :armorPurchaseQuote({design:quoteDesign,facing,layer,points,currentArmor:0,originalArmor:original}));
   const sum=key=>roundCurrency(quotes.reduce((total,quote)=>total+quote[key],0));
-  return {section,from,to,facings,quotes,points:facings.reduce((total,entry)=>total+entry.points,0),base:sum("base"),surcharge:sum("surcharge"),total:sum("total"),storedUnit:plasticUnit(design,section,from)};
+  return {section,layer,from,to,facings,quotes,points:facings.reduce((total,entry)=>total+entry.points,0),base:sum("base"),surcharge:sum("surcharge"),total:sum("total"),storedUnit:metal?metalUnit(design,section,from):plasticUnit(design,section,from)};
 }
 
 // The parts-inventory entry for one facing's removed points: its old type, its points and its damage (current
 // points over full points), priced at the old type's per-point price so a sale (issue #236) pays a quarter of it.
-export function storedArmorEntry({design,section,facing,armorType,points,value,unit,inventoryId}) {
-  const sidecar=section==="sidecar";
+// Stored metal (layer "metal") is named by its finish, `armorType` being that finish.
+export function storedArmorEntry({design,section,layer="plastic",facing,armorType,points,value,unit,inventoryId}) {
+  const sidecar=section==="sidecar",metal=layer==="metal";
   return {
     inventoryId,
-    name:`Stored ${armorType} armor (${sidecar?"sidecar ":""}${facing}, ${points} points)`,
+    name:`Stored ${metal?`${armorType} metal`:armorType} armor (${sidecar?"sidecar ":""}${facing}, ${points} points)`,
     type:"component",
-    storedArmor:{section,facing,armorType,points,body:design.body,...(sidecar?{frame:design.sidecar}:{})},
+    storedArmor:{section,facing,...(metal?{layer,armorType:"metal",metalFinish:armorType}:{armorType}),points,body:design.body,...(sidecar?{frame:design.sidecar}:{})},
     system:{kind:STORED_ARMOR_KIND,location:"cargo",cost:roundCurrency(unit.cost*points),weight:roundCurrency(unit.weight*points),spaces:0,durability:{value,max:points}}
   };
 }
