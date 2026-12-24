@@ -5,6 +5,7 @@ import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTarge
 import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
+import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 
@@ -53,7 +54,7 @@ function noteText(step) {
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
   case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
-  case "rubble-blocked":return `${label}: vehicles cannot enter rubble; GM repositions the vehicle`;
+  case "rubble-blocked":return `${label}: vehicles cannot enter rubble; the GM resolves the contact with the rubble collision control in the GM adjudication panel, or repositions the vehicle`;
   case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
   case "fixed-obstacle":return `${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
   default:throw new Error(`Unknown terrain note: ${step.code}`);
@@ -70,7 +71,12 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   const reports=unsupported.map(entry=>`${entry.name}: terrain ignored; ${entry.reason}`);
   if(!regions.length)return {...none,reports};
-  const detected=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions),contacts=arrival?arrivalContacts(detected):detected;
+  // Rubble is tested with its own footprint (rubbleFootprint), so a counter
+  // stopped against its edge is not counted as in it.
+  const all=detectTerrainRegions(path,{length:geometry.length,width:geometry.width},regions).filter(contact=>contact.kind!=="rubble");
+  const rubble=rubbleContacts(path,geometry,regions);
+  const detected=[...all,...rubble].sort((a,b)=>a.firstContactIndex-b.firstContactIndex||regions.indexOf(a.region)-regions.indexOf(b.region));
+  const contacts=arrival?arrivalContacts(detected):detected;
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
   const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,regions};
   // Terrain stops depend only on geometry, speed and suspension, never on dice,
@@ -108,6 +114,15 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
     } else reports.push(`${actor.name}, ${noteText(step)}`);
   }
   return reports;
+}
+
+// Classic p. 37 with Sacha's 2026-12-23 decision (#13): where a forced move of
+// this vehicle counter along `path` stops at rubble, or null (see rubbleStop).
+// Read from the counter's scene and level before anything is written.
+export function forcedRubbleStop(token,path,{tokenPose}) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  return rubbleStop(path,geometry,regions);
 }
 
 // Every field a road-conditions change is derived from or writes: the saved

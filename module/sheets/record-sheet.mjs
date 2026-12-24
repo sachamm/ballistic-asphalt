@@ -36,6 +36,7 @@ import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targ
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
+import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
@@ -378,6 +379,7 @@ function recordSheet(Base) {
           this._refreshCollisionPreview();
           return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
         ditchFall: function() {return this._command("ditchFall",this._ditchSelection());},
+        rubbleCollision: function() {return this._command("rubbleCollision",this._rubbleSelection());},
         obstacleCollision: function() {return this._command("obstacleCollision",this._obstacleSelection());},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }
@@ -797,7 +799,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -823,6 +825,20 @@ function recordSheet(Base) {
       if(token?.parent)try{view=ditchFallChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Ditches could not be read: ${error.message}`};}
       const notes=["Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in; it hits the far wall head-on with its leading face."];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_DITCH);
+      notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
+      return {...ids,...view,sceneId:token?.parent?.id??null,notes};
+    }
+    // Rubble Regions the selected counter's forced movement may have reached
+    // (Classic p. 37, #13): an immovable object that never breaks.
+    _rubbleCollisionView() {
+      const ids={helpId:`${this.id}-rubble-help`,statusId:`${this.id}-rubble-status`,previewId:`${this.id}-rubble-preview`};
+      let token=null;
+      try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
+      let view={options:[],available:false,status:"Choose your counter on this scene to list its rubble."};
+      if(token?.parent)try{view=rubbleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Rubble could not be read: ${error.message}`};}
+      const notes=["Vehicles cannot enter rubble: forced movement stops at its edge. The rubble never breaks, so the vehicle takes all the ram damage it gives; a Head-On stops it.",`Sideswipe: ${RUBBLE_SIDESWIPE_SIDE}`];
+      if(this.document?.system?.speed===0)notes.push(STATIONARY_RUBBLE);
+      if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
       return {...ids,...view,sceneId:token?.parent?.id??null,notes};
     }
@@ -974,6 +990,7 @@ function recordSheet(Base) {
         // The obstacle DM belongs to one obstacle: a different choice clears it.
         changed:group=>{const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";this._controlValues?.set("obstacleDm","");}});
       this._refreshRegionGroup({key:"ditch",group:"[data-ditch-group]",input:"ditchRegion",action:"ditchFall",view:()=>this._ditchFallView(),placeholder:"Choose a ditch",choose:CHOOSE_DITCH,lost:"The chosen ditch is no longer available. "});
+      this._refreshRegionGroup({key:"rubble",group:"[data-rubble-group]",input:"rubbleRegion",action:"rubbleCollision",view:()=>this._rubbleCollisionView(),placeholder:"Choose rubble",choose:CHOOSE_RUBBLE,lost:"The chosen rubble is no longer available. "});
       this._refreshObstaclePreviews();
     }
     // The fixed-obstacle and ditch selections, as the commands read them.
@@ -981,10 +998,11 @@ function recordSheet(Base) {
       return {regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined};
     }
     _ditchSelection() {return {regionId:this._input("ditchRegion")};}
+    _rubbleSelection() {return {regionId:this._input("rubbleRegion"),type:this._input("rubbleType"),side:this._input("rubbleSide")||"auto"};}
     // The command's own plan or refusal for the chosen obstacle or ditch, before
     // any dice. Nothing is shown until a Region is chosen: the status says why.
     _refreshObstaclePreviews() {
-      for(const [mode,groupSelector,key,select] of [["obstacle","[data-obstacle-group]","obstacle",()=>this._obstacleSelection()],["ditch","[data-ditch-group]","ditch",()=>this._ditchSelection()]]) {
+      for(const [mode,groupSelector,key,select] of [["obstacle","[data-obstacle-group]","obstacle",()=>this._obstacleSelection()],["ditch","[data-ditch-group]","ditch",()=>this._ditchSelection()],["rubble","[data-rubble-group]","rubble",()=>this._rubbleSelection()]]) {
         const node=this.element?.querySelector?.(`${groupSelector} [data-${key}-preview]`);if(!node)continue;
         let text="";
         try{const selection=select();if(selection.regionId)text=this._obstaclePreview({tokenUuid:this._tokenUuid(),mode,...selection}).text;}
@@ -1549,6 +1567,7 @@ function recordSheet(Base) {
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
         jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
+        rubbleCollisions:vehicle&&game.user?.isGM&&active?this._rubbleCollisionView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
         tripBlocked:state.active?"Record a new departure between encounters.":tripPending?"Resolve or review the pending maneuver/crash before recording a new departure.":"",

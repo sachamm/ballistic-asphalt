@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Classic p. 37: vehicles cannot enter rubble. Sacha's decision of 2026-12-23
+// (issue #13): a planned or voluntary move whose path would enter a rubble
+// Region is refused before anything is written; a forced move (a crash's
+// movement, or a later stage of a special maneuver) is never refused. It
+// stops at the rubble's edge, and the GM resolves the contact as a collision
+// with an immovable object that never breaks. Pure helpers only: counters in
+// tabletop inches, Regions from terrain-scene's sceneTerrainRegions.
+import {detectTerrainRegions,polygonsOverlapInterior} from "./terrain.mjs";
+import {counterCorners} from "./geometry.mjs";
+import {sampleMovementPath,sceneTerrainRegions} from "./terrain-scene.mjs";
+import {savedPositionTolerance} from "./fixed-obstacle-collision.mjs";
+import {finite} from "./validation.mjs";
+import {ramDice,damageModifier} from "./collision.mjs";
+
+// A counter stopped at rubble rests on its boundary, and Foundry saves whole
+// pixels, so the saved counter may overlap the rubble by up to that rounding
+// (savedPositionTolerance). The footprint tested for being in rubble is the
+// counter shrunk by that tolerance on every side: a counter stopped at the
+// edge is never in the rubble, and one moved any real distance into it is.
+export function rubbleFootprint({length,width,scale}) {
+  finite(length,"Length",{min:Number.EPSILON});finite(width,"Width",{min:Number.EPSILON});
+  const margin=savedPositionTolerance(scale);
+  return {length:Math.max(length-2*margin,length/2),width:Math.max(width-2*margin,width/2)};
+}
+
+// The rubble contacts of a move along `path` (detectTerrainRegions contacts),
+// tested with the rubble footprint. `geometry` is {length,width,scale}.
+export function rubbleContacts(path,geometry,regions) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  const rubble=regions.filter(region=>region?.kind==="rubble");
+  if(!rubble.length||!Array.isArray(path)||!path.length)return [];
+  return detectTerrainRegions(path,rubbleFootprint(geometry),rubble);
+}
+
+// Rubble a planned move would enter: any rubble it reaches from outside, or
+// any it is still in when the move ends. A counter that starts in rubble (the
+// GM placed it there) may drive out of it.
+export function rubbleEntered(path,geometry,regions) {
+  return rubbleContacts(path,geometry,regions).filter(contact=>contact.entered||contact.endedInside).map(contact=>({id:contact.id,name:contact.region.name||contact.id}));
+}
+export function vehicleRubbleRefusal(names) {
+  return `Vehicles cannot enter rubble (Classic p. 37), and this move would enter ${names.join(", ")}. Choose a move that stays clear of it.`;
+}
+
+// Where a forced move along `path` stops at rubble, or null when it reaches
+// none. The move is cut at the first rubble it reaches from outside (or at
+// its start, when it starts in rubble and stays in it): the stop is the last
+// pose along the path where the full counter does not yet overlap the rubble,
+// so the counter rests against its edge. Returns {region:{id,name}, index (a
+// fractional index into sampleMovementPath(path)), pose, path (the poses up
+// to the stop), moved (whether the counter moves farther than a saved
+// position's rounding, or turns)}.
+export function rubbleStop(path,geometry,regions) {
+  const contacts=rubbleContacts(path,geometry,regions);
+  let first=null;
+  for(const contact of contacts) {
+    const index=contact.entryPoints[0]?.index??null;
+    const at=contact.persistedFromStart&&contact.endedInside?0:index;
+    if(at===null)continue;
+    if(!first||at<first.at)first={at,contact};
+  }
+  if(!first)return null;
+  const samples=sampleMovementPath(path),region=first.contact.region;
+  const overlaps=pose=>polygonsOverlapInterior(counterCorners(pose,geometry.length,geometry.width),region.points);
+  const stop=lastClear(samples,overlaps,first.at);
+  const kept=samples.slice(0,Math.floor(stop.index)+1);
+  const end=kept.at(-1);
+  const truncated=end&&end.x===stop.pose.x&&end.y===stop.pose.y&&end.rotation===stop.pose.rotation?kept:[...kept,stop.pose];
+  return {region:{id:first.contact.id,name:region.name||first.contact.id},index:stop.index,pose:stop.pose,path:truncated.length>1?truncated:[stop.pose,{...stop.pose}],moved:Math.hypot(stop.pose.x-samples[0].x,stop.pose.y-samples[0].y)>savedPositionTolerance(geometry.scale)||Math.abs(((stop.pose.rotation-samples[0].rotation)%360+540)%360-180)>1e-6};
+}
+
+// The last pose before `limit` (a fractional sample index) at which
+// `overlaps` does not hold, found by scanning between samples and bisecting
+// toward the first overlap. When the start already overlaps, the start.
+function lastClear(samples,overlaps,limit) {
+  const at=(a,b,t)=>{const delta=((b.rotation-a.rotation+180)%360+360)%360-180;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360};};
+  if(overlaps(samples[0]))return {index:0,pose:samples[0]};
+  const end=Math.min(samples.length-1,Math.ceil(limit));
+  for(let index=1;index<=end;index++) {
+    const a=samples[index-1],b=samples[index];
+    let low=null,high=null;
+    for(let step=1;step<=16;step++)if(overlaps(at(a,b,step/16))){low=(step-1)/16;high=step/16;break;}
+    if(high===null)continue;
+    for(let round=0;round<40;round++){const mid=(low+high)/2;if(overlaps(at(a,b,mid)))high=mid;else low=mid;}
+    return {index:index-1+low,pose:at(a,b,low)};
+  }
+  // The shrunk footprint touched, but the full one never overlapped before it:
+  // stop at the rubble footprint's own entry.
+  const whole=Math.min(Math.floor(limit),samples.length-1),fraction=limit-whole;
+  return {index:limit,pose:fraction>0&&whole+1<samples.length?at(samples[whole],samples[whole+1],fraction):samples[whole]};
+}
+
+// Classic p. 22 with Sacha's 2026-12-23 reading for rubble: an immovable
+// object that never breaks. As with a ditch's far wall, the vehicle takes all
+// the ram damage it gives (its modified ram roll times its DM; nothing stops
+// it at a DP) and the rubble takes none. A Head-On is at the vehicle's speed
+// and stops it; a Sideswipe is at its Swipe-Speed (a quarter, rounded up to
+// 5 mph), keeps its speed and slides along the rubble.
+export const STATIONARY_RUBBLE="A stationary vehicle does not collide with rubble; there is no collision speed.";
+export function rubbleCollision({type,speed,weight,damageRoll=0}) {
+  if(!["head-on","sideswipe"].includes(type))throw new RangeError("Rubble collision type must be head-on or sideswipe.");
+  finite(speed,"Vehicle speed",{min:0});
+  if(speed===0)throw new Error(STATIONARY_RUBBLE);
+  finite(damageRoll,"Modified ram roll",{integer:true});
+  const dm=damageModifier(weight),collisionSpeed=type==="head-on"?speed:Math.ceil(speed/20)*5;
+  const combinedRoll=Math.max(0,damageRoll),damage=Math.floor(combinedRoll*dm),headOn=type==="head-on";
+  return {
+    type,collisionSpeed,dice:ramDice(collisionSpeed),dm,combinedRoll,damageGiven:damage,
+    vehicleDamage:damage,objectDamage:0,remainingDp:null,destroyed:false,stopped:headOn,slides:!headOn,
+    finalSpeed:headOn?0:speed,hazard:Math.max(1,Math.ceil(collisionSpeed/10))
+  };
+}
+
+// Rubble Regions a counter may collide with, listed like fixed obstacles; the
+// command and the record sheet share it.
+export const NO_RUBBLE="No rubble Region is on this counter's scene and level. Tag a Region as rubble first.";
+export const CHOOSE_RUBBLE="Choose a rubble Region on this counter's scene and level.";
+export const UNSUPPORTED_RUBBLE="The rubble Regions on this counter's scene and level cannot be used as drawn. Redraw each as one rectangle or polygon (see the listed reasons).";
+export const RUBBLE_SIDESWIPE_SIDE="Select the side (left or right) that scrapes the rubble.";
+export function rubbleChoices(sources) {
+  const tagged=(Array.isArray(sources)?sources:[]).filter(source=>source?.terrain?.kind==="rubble");
+  const unsupported=[],options=[];
+  for(const source of tagged) {
+    const [problem]=sceneTerrainRegions([source],1).unsupported;
+    if(problem)unsupported.push(`${problem.name}: ${problem.reason}`);
+    else options.push({value:source.id,label:source.name||source.id});
+  }
+  if(!options.length&&unsupported.length)return {options,unsupported,tagged:true,available:false,status:UNSUPPORTED_RUBBLE};
+  const counts=options.reduce((map,option)=>map.set(option.label,(map.get(option.label)??0)+1),new Map());
+  for(const option of options)if(counts.get(option.label)>1)option.label=`${option.label} · ${option.value}`;
+  return {options,unsupported,tagged:tagged.length>0,available:options.length>0,status:options.length?`${options.length} rubble Region${options.length===1?"":"s"} on this counter's scene and level.`:NO_RUBBLE};
+}
+
+// The GM's selection, validated before any dice: a Head-On strikes with the
+// leading face (front, or rear while reversing; "auto" picks it), and a
+// Sideswipe scrapes the side the GM names. Rubble never breaks, so no
+// obstacle DM is asked for.
+export function selectRubbleCollision({type,side="auto"}={},{speed}) {
+  finite(speed,"Vehicle speed");
+  if(!["head-on","sideswipe"].includes(type))throw new RangeError("Rubble collision type must be head-on or sideswipe.");
+  if(speed===0)throw new Error(STATIONARY_RUBBLE);
+  const leading=speed<0?"rear":"front";
+  if(type==="head-on") {
+    if(side!=="auto"&&!["front","rear"].includes(side))throw new RangeError("Head-on facing must be front or rear.");
+    return {type,side:side==="auto"?leading:side,derived:side==="auto"?["side"]:[],obstacleDm:null,obstacleDmLabel:null};
+  }
+  if(side==="auto"||side===undefined)throw new Error(RUBBLE_SIDESWIPE_SIDE);
+  if(!["left","right"].includes(side))throw new RangeError("Sideswipe side must be left or right.");
+  return {type,side,derived:[],obstacleDm:null,obstacleDmLabel:null};
+}

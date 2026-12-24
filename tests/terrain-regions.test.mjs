@@ -268,17 +268,17 @@ test("Regions outside the token's scene level are left out",()=>{
   assert.equal(terrainRegionSources(scene,counter).length,0);
 });
 
-test("re-entering a concave water Region after a rubble stop is not applied early (PR #106 review)",async()=>{
+test("re-entering a concave water Region after a fixed-obstacle stop is not applied early (PR #106 review; rubble refuses planned moves since #13)",async()=>{
   const {car,move}=await moving({speed:10});
-  // U-shaped water: the car starts in the lower arm, leaves it, meets rubble,
+  // U-shaped water: the car starts in the lower arm, leaves it, meets a wall,
   // then reaches the upper arm.
   terrainRegion("Marsh",{kind:"water",depthFeet:1},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
-  terrainRegion("Heap",{kind:"rubble"},[rect(160,440,30,10)]);
+  terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[rect(160,440,30,10)]);
   const report=await move(1);
   assert.doesNotMatch(report,/D2 hazard/);
-  // The re-entry is timed at its real position, after the rubble stop.
+  // The re-entry is timed at its real position, after the wall stop.
   assert.match(report,/Car, Marsh \(water\): also touched after Heap; not applied/);
-  assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.match(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
   assert.equal(car.system.handling,3);
   const plan=terrainMovementPlan([{id:"d",kind:"ditch",region:{name:"d",widthFeet:1},startedInside:true,entered:true,entries:1}],{speed:30});
   assert.deepEqual(plan.steps,[{type:"note",id:"d",name:"d",kind:"ditch",code:"reentry"}]);
@@ -426,12 +426,12 @@ test("chronology: a field just before an exact re-entry boundary still resolves"
 
 test("chronology: an early terrain stop suppresses every later terrain and road-field event",async()=>{
   const {car,move}=await moving({speed:10});
-  terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
+  terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[rect(160,460,30,10)]);
   // Spikes within 1/4 in only after 0.45 in, beyond the stop at 0.3 in.
   field("spikes",420,10);
   terrainRegion("Pothole",{kind:"obstacle"},[rect(160,400,30,10)]);
   const report=await move(1);
-  assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.match(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
   assert.match(report,/Car, tire spikes: touched after Heap; not applied/);
   assert.match(report,/Car, Pothole \(obstacle\): also touched after Heap; not applied/);
   assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);assert.equal(car.system.handling,3);
@@ -521,11 +521,11 @@ test("chronology: debris beyond a loss of control neither hides an earlier re-en
 test("chronology: debris after a stop is not listed once debris has already hit this phase (pre-review)",async()=>{
   const {car,move}=await moving({speed:10});
   terrainRegion("Scrap",{kind:"debris"},[rect(160,470,30,10)]);
-  terrainRegion("Heap",{kind:"rubble"},[rect(160,440,30,10)]);
+  terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[rect(160,440,30,10)]);
   terrainRegion("Litter",{kind:"debris"},[rect(160,420,30,10)]);
   const report=await move(1);
   assert.match(report,/Car, Scrap \(debris\): D1 hazard/);
-  assert.match(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  assert.match(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
   assert.doesNotMatch(report,/Litter/);
   const later=terrainEventResolver({speed:10,debrisTriggeredThisPhase:true});
   const contact={id:"litter",kind:"debris",region:{name:"Litter"},startedInside:false};
@@ -567,14 +567,14 @@ test("chronology: a field already checked is not an event, so a tied stop does n
   assert.deepEqual(spikes.flags["ballistic-asphalt"].hazard.checked,[car.uuid]);
 });
 
-test("chronology: rubble grazed at the start and left stops the move at its re-entry, not at the start (pre-review)",async()=>{
+test("chronology: a fixed obstacle grazed at the start and left stops the move at its re-entry, not at the start (pre-review; planned moves into rubble are refused since #13)",async()=>{
   const {car,move}=await moving({speed:10});
   // The lower arm overlaps the rear edge by 0.02 in and is clear at the first
   // sample; spikes come next; the upper arm is re-entered at y 420 px.
-  terrainRegion("Heap",{kind:"rubble"},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,598,210,598,210,420,150,420],hole:false}]);
+  terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,598,210,598,210,420,150,420],hole:false}]);
   field("spikes",460,10);
   const report=await move(1);
-  const [spikes,heap]=order(report,/Car, tire spikes: direct contact; trigger 1d6 \[3\] = 3, tire strike/,/Car, Heap \(rubble\): vehicles cannot enter rubble/);
+  const [spikes,heap]=order(report,/Car, tire spikes: direct contact; trigger 1d6 \[3\] = 3, tire strike/,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
   assert.ok(spikes<heap);
   assert.ok(car.system.tires.some(tire=>tire.value<9));
 });
@@ -582,10 +582,10 @@ test("chronology: rubble grazed at the start and left stops the move at its re-e
 test("chronology tie policy holds mid-move where a Region and a road field share an edge",async()=>{
   const {car,move}=await moving({speed:10});
   // Both lower edges at y 470 px: reached together after 0.3 in.
-  terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
+  terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[rect(160,460,30,10)]);
   field("paint",460,10);
   const report=await move(1);
-  const [heap,paint]=order(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/,/Car, paint: touched after Heap; not applied/);
+  const [heap,paint]=order(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/,/Car, paint: touched after Heap; not applied/);
   assert.ok(heap<paint);
   assert.equal(car.system.turnState.paintedUntil,undefined);
 });
@@ -595,9 +595,9 @@ test("tied Regions keep scene order whatever their contact order",async()=>{
     resetGameplay();
     const {move}=await moving({speed:10});
     // Both lower edges at y 470 px; the narrower Region is listed first in contacts.
-    for(const name of names)terrainRegion(name,name==="Wall"?{kind:"fixedObstacle",dp:30}:{kind:"rubble"},[name==="Wall"?rect(160,460,30,10):rect(170,460,10,10)]);
+    for(const name of names)terrainRegion(name,{kind:"fixedObstacle",dp:30},[name==="Wall"?rect(160,460,30,10):rect(170,460,10,10)]);
     const report=await move(1);
-    const label={Wall:"Wall \\(fixed obstacle\\)",Heap:"Heap \\(rubble\\)"};
+    const label={Wall:"Wall \\(fixed obstacle\\)",Heap:"Heap \\(fixed obstacle\\)"};
     assert.match(report,new RegExp(`Car, ${label[names[1]]}: also touched after ${names[0]}; not applied`));
   }
   const contacts=[{id:"b",kind:"debris",region:{name:"b"},entered:true,entries:1,entryPoints:[{index:5.001,pose:{x:0,y:0,rotation:0}}],firstContactIndex:5.001},{id:"a",kind:"debris",region:{name:"a"},entered:true,entries:1,entryPoints:[{index:5.003,pose:{x:0,y:0,rotation:0}}],firstContactIndex:5.003}];
@@ -681,12 +681,12 @@ test("after a loss of control, deferred proximity contacts stop at the first one
 
 test("a proximity edge tied with a terrain stop follows the tie rule: terrain first, so the spikes are not reached (agent-review)",async()=>{
   const {car,move}=await moving({speed:10});
-  // The rubble's lower edge and the spikes' 1/4 in proximity edge are both at y 470 px.
-  terrainRegion("Heap",{kind:"rubble"},[rect(160,460,30,10)]);
+  // The wall's lower edge and the spikes' 1/4 in proximity edge are both at y 470 px.
+  terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[rect(160,460,30,10)]);
   field("spikes",435,10);
   const restore=dice([1]);
   let report;try{report=await move(1);}finally{restore();}
-  const [heap,spikes]=order(report,/Car, Heap \(rubble\): vehicles cannot enter rubble/,/Car, tire spikes: touched after Heap; not applied/);
+  const [heap,spikes]=order(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/,/Car, tire spikes: touched after Heap; not applied/);
   assert.ok(heap<spikes);
   assert.doesNotMatch(report,/adjacent contact|tire strike/);
   assert.deepEqual(car.system.tires.map(tire=>tire.value),[9,9,9,9]);

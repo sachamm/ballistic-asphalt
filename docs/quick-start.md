@@ -298,8 +298,13 @@ Regions in the order they are touched:
   each side that hits the ground and on its tires.
 - Entering a ditch applies its crossing hazard at the current speed. Falling in,
   ramps, wide ditches and speeds the rules don't cover are reported for the GM.
-- Touching rubble or a fixed obstacle is reported. Use **Fixed obstacle
-  collision** for fixed-obstacle impacts.
+- Touching a fixed obstacle is reported. Use **Fixed obstacle collision** for
+  fixed-obstacle impacts.
+- Vehicles cannot enter rubble. A move you choose that would enter it is
+  refused. A crash or the rest of a T-stop or bootlegger that reaches rubble
+  stops at its edge; the GM then uses **Rubble collision** (Head-on or
+  Sideswipe; the rubble never breaks, so the vehicle takes all the damage it
+  gives). Staying against the same rubble is not a new collision.
 - A pedestrian standing in a rubble Region (or given rubble cover) is at -4 to
   be fired on, -5 if prone, and is braced (+1) when firing from it. Peeking or
   complete cover set by the GM keeps its own effect.
