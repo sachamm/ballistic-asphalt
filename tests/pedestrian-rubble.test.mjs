@@ -73,16 +73,26 @@ test("stepping out of rubble in a later phase is an ordinary step",async()=>{
   assert.doesNotMatch(report,/through rubble/);assert.match(report,/this phase/);
 });
 
-test("rubble to rubble is still limited to the phase-1 square",async()=>{
-  const {p,t,x0,step}=await walker();
+test("after a rubble square no open-ground step remains that turn",async()=>{
+  const {t,x0,step}=await walker();
   await step(1);
-  // The rubble square is still the whole turn, even back onto open ground.
   await assert.rejects(step(-1),/No quarter-inch step remains/);
   await command("next");await assert.rejects(step(-1),/No quarter-inch step remains/);
-  // A fresh turn: rubble to rubble outside phase 1 is refused.
-  await toPhase(1);await finishTo(p,2);
+  assert.equal(t.x,x0+25);
+});
+
+test("a walker standing in rubble is refused a deeper step in phase 2",async()=>{
+  const {p,t,x0,step}=await walker();
+  await step(1);await command("next");await toPhase(1);
+  // A fresh turn whose phase 1 is declined.
+  await finishTo(p,2);
   await assert.rejects(step(1),/only in phase 1/);
-  await finishTo(p,1);
+  assert.equal(t.x,x0+25);
+});
+
+test("rubble to rubble takes the next turn's phase-1 square, once",async()=>{
+  const {t,x0,step}=await walker();
+  await step(1);await command("next");await toPhase(1);
   await step(1);assert.equal(t.x,x0+50);
   await assert.rejects(step(1),/one square per turn/);
 });
@@ -193,4 +203,19 @@ test("a diagonal step that only clips a rubble corner on the way is ordinary mov
   const report=await command("movePedestrian",p,{dx:1,dy:1});
   assert.doesNotMatch(report,/through rubble/);
   assert.equal(p.system.pedestrian.rubbleTurn,undefined);
+});
+
+test("a diagonal step out of rubble that clips another rubble Region is ordinary movement",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;
+  await command("start");
+  const x0=t.x,cx=t.x+12.5,cy=t.y+12.5;
+  // The walker starts in a small heap inside its square; the step clips the
+  // corner of a second heap and ends on open ground.
+  terrainRegion("Heap",{kind:"rubble"},[rect(t.x+5,t.y+5,10,10)]);
+  terrainRegion("Fallen wall",{kind:"rubble"},[rect(cx+CLIP.x*100,cy-50,60,50+CLIP.y*100)]);
+  // Not limited to phase 1: phase 1 is declined and the step comes in phase 2.
+  await finishTo(p,2);
+  const report=await command("movePedestrian",p,{dx:1,dy:1});
+  assert.doesNotMatch(report,/through rubble/);assert.match(report,/this phase/);
+  assert.equal(t.x,x0+25);assert.equal(p.system.pedestrian.rubbleTurn,undefined);
 });

@@ -10,7 +10,10 @@ const SQUARE=0.25;
 // square overlaps anywhere along the straight path through the given poses,
 // including a corner clipped between sampled positions. Uses the terrain
 // detector's continuous swept-footprint search. Touching an edge is not being
-// in rubble.
+// in rubble. Both game callers pass one pose: a step counts as rubble
+// movement by its destination square only (Sacha's ruling, 2026-12-24), and
+// "in rubble" reads the square where it stands. The swept form is kept so a
+// longer path can be checked the same way, and stays covered by unit tests.
 export function rubbleUnder(regions,poses) {
   const rubble=regions.filter(region=>region.kind==="rubble");
   if(!rubble.length||!poses.length)return [];

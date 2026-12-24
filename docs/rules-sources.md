@@ -367,7 +367,7 @@ this to rubble Regions:
   turn's full movement budget. Turn-wide limits then treat it as a full move:
   melee, which needs no more than half the turn's movement, is refused after it.
 
-Sacha's rulings, December 24, 2026:
+Sacha's rulings, December 24, 2026 (recorded on #13: https://github.com/sachamm/ballistic-asphalt/issues/13#issuecomment-8042254115):
 - **Leaving rubble (changed).** Only entering rubble or moving within it is
   limited. A step that starts in rubble and ends wholly outside it is an
   ordinary step at the pedestrian's pace. It does not use the phase-1 rubble
@@ -408,7 +408,8 @@ to-hit table's +1 for a pedestrian braced against a solid object. P. 38 gives
 - **Firer**: a pedestrian on foot in rubble firing a hand or tripod weapon
   gets `braced: +1`.
 
-Confirmed by Sacha on December 24, 2026, as built:
+Confirmed by Sacha on December 24, 2026, as built (recorded on #13:
+https://github.com/sachamm/ballistic-asphalt/issues/13#issuecomment-8042254115):
 - **The GM's other cover wins.** A pedestrian the GM marked peeking from, or
   completely behind, solid cover keeps that effect (-2, or untargetable) even
   when its square is in a rubble Region; rubble applies only with open or
