@@ -8,6 +8,7 @@ import {initializeActorCounter,normalizeCounter} from "./module/services/counter
 import {configureTerrainRegion} from "./module/services/terrain-regions.mjs";
 import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
 import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./module/sheets/edge-wall-config.mjs";
+import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
@@ -37,6 +38,11 @@ Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
 Hooks.on("renderWallConfig",addEdgeWallFields);
 Hooks.on("preCreateWall",checkEdgeWallCreate);
 Hooks.on("preUpdateWall",checkEdgeWallUpdate);
+// After a vehicle's first build, a player cannot type in armor, movement, power or part stats, nor add or remove parts outright (#23).
+Hooks.on("preUpdateActor",checkVehicleUpdate);
+Hooks.on("preUpdateItem",checkItemUpdate);
+Hooks.on("preCreateItem",checkItemPresence);
+Hooks.on("preDeleteItem",checkItemPresence);
 // Road surfaces (#245): the unmarked-ground setting on the Scene form.
 Hooks.on("renderSceneConfig",addUnmarkedGroundField);
 Hooks.on("preCreateToken",normalizeCounter);

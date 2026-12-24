@@ -28,7 +28,7 @@ async function cycle({body="cycleHeavy",sidecar="",funds=5000}={}) {
   return {p,a,buy};
 }
 // What removing a sidecar will leave (a later slice): no sidecar in the design, nothing attached.
-const withoutSidecar=a=>{a.system.design.sidecar="";a.system.sidecar={attached:false};Object.assign(a.system.originalConstruction,{sidecar:"",sidecarSuspension:""});};
+const withoutSidecar=a=>{a.system.design.sidecar="";a.system.sidecar={attached:false};Object.assign(a.system.originalConstruction,{sidecar:"",sidecarSuspension:"",sidecarSide:""});};
 
 test("a sidecar frame is priced with its suspension and wheel, plus the retrofit charge unless it refills the original fitting",()=>{
   const design={body:"cycleMedium",tire:"standard",sidecar:""};

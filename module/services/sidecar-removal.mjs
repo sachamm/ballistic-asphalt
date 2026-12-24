@@ -9,6 +9,7 @@ import {characterSkill} from "../rules/characters.mjs";
 import {LINK_KINDS} from "../rules/equipment.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {sidecarParts,sidecarRemovalRefusal,storedSidecarEntry} from "../rules/sidecar-removal.mjs";
+import {armorRecord,sectionRecord} from "../rules/record-locks.mjs";
 import {resolvePortableShop} from "./portable-shop.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
@@ -47,6 +48,9 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
       "system.sidecarArmor":Object.fromEntries(FACINGS.map(face=>[face,{value:0,max:0,metal:0,metalMax:0}])),
       // The cycle now has no sidecar, and that is what is built (Sacha, 2026-12-23).
       "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":"","system.originalConstruction.sidecarSuspension":"",
+      "system.originalConstruction.sidecarSideRecorded":true,"system.originalConstruction.sidecarSide":"",
+      // The sidecar's armor went with it.
+      "system.installedArmor":{...(actor.system.installedArmor?.recorded?foundry.utils.deepClone(actor.system.installedArmor):armorRecord(actor.system)),sidecar:sectionRecord({})},
       // Nor has it a sidecar armor material or metal finish; a refit records the stored sidecar's.
       "system.armorTypes.sidecar":"","system.armorTypes.sidecarMetal":""
     });

@@ -6,6 +6,15 @@ import {FACINGS,originalConstruction,installedPlantType} from "../rules/construc
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
+import {armorRecord} from "../rules/record-locks.mjs";
+
+// The armor record with some cells set to new installed points: [[section, facing, layer, points], ...]. A vehicle
+// not yet recorded starts from its current armor.
+function armorRecordWith(actor,cells) {
+  const record=actor.system.installedArmor?.recorded?foundry.utils.deepClone(actor.system.installedArmor):armorRecord(actor.system);
+  for(const [section,facing,layer,points] of cells)record[section][facing][layer==="metal"?"metal":"plastic"]=points;
+  return record;
+}
 import {inventoryService,proposedInstallDesign} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -347,6 +356,8 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
     if(result.remainingStock)stock[index]=result.remainingStock;else stock.splice(index,1);
     update["system.service.armorStock"]=stock;
     update[`system.${field}.${entry.facing}.${maxField}`]=facing[maxField]+result.appliedPoints;
+    // The paid points join the record of armor built and paid for, in the same write (issue #23).
+    update["system.installedArmor"]=armorRecordWith(actor,[[sectionOf(entry),entry.facing,entry.layer,facing[maxField]+result.appliedPoints]]);
     update[`system.${field}.${entry.facing}.${valueField}`]=facing[valueField]+result.appliedPoints;
   }
   // The log always changes, so a save that returns nothing was cancelled by a hook. Armor keeps no saved roll:
@@ -398,6 +409,8 @@ export async function changeArmorType(actor,payload,state,user,roll,designFor,re
   const effects={[`system.design.${typeField}`]:plan.to,"system.armorTypes":{...builtArmorTypes(actor.system.design,actor.system.armorTypes),[keys.record]:plan.to},[plan.section==="sidecar"?"system.originalSidecarArmor":"system.originalArmor"]:original};
   const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
   for(const {facing}of plan.facings){effects[`system.${field}.${facing}.${maxKey}`]=0;effects[`system.${field}.${facing}.${valueKey}`]=0;}
+  // The old points are off, so the record holds none for those facings until the new ones are installed.
+  effects["system.installedArmor"]=armorRecordWith(actor,plan.facings.map(({facing})=>[plan.section,facing,plan.layer,0]));
   await privately(`The ${change} was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:plan.total?-plan.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
   const head=metal?`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} metal armor finish from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old metal is stored in the parts inventory; the new metal is in stock, and the vehicle can't start an encounter until it is all installed.":" It carried no metal points, so nothing was stored or stocked."}`:`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} plastic armor from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old points are stored in the parts inventory; the new points are in stock, and the vehicle can't start an encounter until they are all installed.":" It carried no plastic points, so nothing was stored or stocked."}`;
   if(!added.length) {
