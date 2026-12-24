@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
@@ -294,7 +294,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
   const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...second, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
   if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke or paint cloud blocks this beam weapon.");
-  const cloudMeasures = Math.ceil(crossedCloud / 0.5);
+  const cloudMeasures = cloudSteps(crossedCloud);
   const key = `${state.id}:${state.turn}`;
   const sustained = data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
   const vision = personalVision(actor, {night: state.nightCombat});
