@@ -133,7 +133,9 @@ follows one rule:
 - A searchlight shines from its mount height. Lamps record no mount, so a
   searchlight uses the 3 ft body height unless it is recorded as turret-mounted.
   The beam ends at the target's point, and the smoke-only check that refuses
-  blinding through smoke uses the same 3D line. The geometry is `cloudLineDistance`,
+  blinding through smoke uses the same 3D line.
+
+The geometry is `cloudLineDistance`,
 `cloudVolumes`, `firingHeight` and `targetHeight` in
 `module/rules/cloud-lines.mjs`; the scene reads are in
 `module/services/cloud-lines.mjs`. One volley's cloud volumes are read once
