@@ -57,6 +57,10 @@ export async function finishGuardOperations(actor,state,{reset=false}={}) {
 // The gameplay route checks mayRemoveEquipment for the Remove action; salvage calls removeEquipment itself, unchecked.
 export const REMOVE_AFTER_BUILD="After the vehicle's first build only the GM can remove equipment outright. Take the part off with the maintenance salvage action instead: its roll stores the part in the parts inventory.";
 export const mayRemoveEquipment=(actor,user)=>!actor?.system?.initialized||Boolean(user?.isGM);
+// Adding equipment outright follows the same rule (issue #23, matching Sacha's Remove ruling): anyone who may edit
+// the vehicle before its first build, only the GM after it. Players get new parts through the paid campaign purchase.
+export const ADD_AFTER_BUILD="After the vehicle's first build only the GM can add equipment outright. Ask the GM to buy it as a campaign purchase: it is charged to the vehicle's service funds and installed with a mechanic's roll.";
+export const mayAddEquipment=mayRemoveEquipment;
 export async function removeEquipment(actor,itemId,state) {
   if(state.active)throw new Error("Remove equipment between encounters.");
   const item=actor.items.get(itemId);if(!item)throw new Error("Choose installed equipment.");
