@@ -3,7 +3,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
-import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
@@ -96,6 +96,39 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
   const quote=accessoryPurchaseQuote(actor,part);
   if(!quote.installSupported)throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
+}
+
+// Magazine hardware (Classic p. 57) bought for one installed weapon: paid stock bound to that weapon, installed by the
+// ordinary inventory installation, which fits it to the weapon rather than creating an item.
+export function originalMagazinePlan(actor) {
+  return actor.system.originalMagazines?.recorded?foundry.utils.deepClone(actor.system.originalMagazines):magazinePlan(actor.items.contents,{legacy:true});
+}
+
+export function magazinePurchaseRequest(actor,payload,designFor=null) {
+  const weapon=actor.items.get(payload.itemId);
+  if(weapon?.type!=="weapon"||weapon.system.location==="cargo")throw new Error("Choose an installed weapon.");
+  const hardware=choice(payload.hardware,Object.keys(MAGAZINE_HARDWARE),"magazine hardware"),spec=MAGAZINE_HARDWARE[hardware];
+  const waiting=(actor.system.service?.salvaged??[]).filter(entry=>MAGAZINE_HARDWARE_KINDS.includes(entry?.system?.kind));
+  if(hardware==="selector"&&waiting.some(entry=>entry.system.kind===spec.kind&&entry.system.weaponId===weapon.id))throw new Error("A magazine selector for this weapon is already waiting in the parts inventory; install it instead.");
+  const original=originalMagazinePlan(actor),key=magazineHardwareKey(weapon,hardware);
+  const quote=magazinePurchaseQuote(weapon,hardware,{original,installed:actor.items.contents,pending:waiting.filter(entry=>entry.system.hardwareKey===key).length});
+  if(designFor) {
+    // Every magazine already bought for this weapon counts toward the design with the new one.
+    const feeds=waiting.filter(entry=>entry.system.kind==="magazine"&&entry.system.weaponId===weapon.id).length+(hardware==="magazine"?1:0);
+    let data=weapon.toObject().system;
+    for(let n=0;n<feeds;n++)data=fitMagazineHardware({type:"weapon",system:data},"magazine",`check-${n}`);
+    const proposed=designFor(actor.items.contents.map(item=>item.id===weapon.id?{...item.toObject(),system:data}:item.toObject()));
+    if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+  }
+  const part={name:`${spec.label} for ${weapon.name}`,type:"component",system:{kind:spec.kind,weaponId:weapon.id,hardwareKey:key,location:"equipment",weight:spec.weight,cost:spec.cost,spaces:spec.spaces,durability:{value:1,max:1}}};
+  return {weapon,hardware,original,quote,part};
+}
+
+export async function purchaseMagazine(actor,payload,state,user,roll,designFor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  const {original,quote,part}=magazinePurchaseRequest(actor,payload,designFor);
+  // The stock is a weightless marker for the design check below; the weapon carries the hardware once installed.
+  return stockAndInstall(actor,part,quote,context,{"system.originalMagazines":original},roll,items=>designFor(items?.filter(item=>item!==part)),recalculate);
 }
 
 // A replacement power unit (Classic p. 49 price, p. 52 retrofit charge, p. 41 Hard job), bought only once the old

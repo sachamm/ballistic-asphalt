@@ -41,7 +41,7 @@ import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs"
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
+import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
@@ -166,6 +166,16 @@ function launcherLimits(launcher,data) {
   const launcherUsable=!data.storedIn&&(data.quantity??1)===1&&data.durability?.value>0;
   try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
+
+// The GM's paid magazine hardware for a weapon (Classic p. 57): each available kind with its quote total.
+function paidHardwareContext(actor,weapon) {
+  const quotes=[];
+  for(const [hardware,label] of [["magazine","magazine"],["selector","selector"]]) {
+    try{quotes.push({hardware,label,total:magazinePurchaseRequest(actor,{itemId:weapon.id,hardware}).quote.total});}catch{}
+  }
+  return quotes.length?quotes:null;
+}
+
 export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});
   const kitLabels=itemActionLabels(rows.filter(item=>item.system.kind==="personalPortableMedikit"),{noun:"Medical kit",fallback:"Unnamed medical kit"});
@@ -336,6 +346,7 @@ function recordSheet(Base) {
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
@@ -1578,6 +1589,7 @@ function recordSheet(Base) {
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
+            paidHardware:weapon&&!energy&&!item.system.disposable&&vehicle&&game.user?.isGM&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
             ...(weapon&&vehicle&&active?weaponAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,state}):{}),
             ...(weapon&&vehicle&&active&&item.system.link?legacyLinkAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:equipmentLabels}):{}),
             ...deployment,hasLinkControls:!deployment.deploymentLink||!state.active,linkActionLabel:explicitLink?linkLabels.get(item.id)?.label:undefined,linkDisplayName:explicitLink?linkLabels.get(item.id)?.name:undefined,explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
