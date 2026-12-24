@@ -213,8 +213,9 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramps and wide ditches, the
 unstated ditch speed intervals, rubble blocking and fixed-obstacle collisions are reported
-for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions and ditch falls are now resolved by GM commands; see
-the Fixed-object collisions and Ditch falls sections. Re-entering an obstacle within one move, or re-entering debris
+for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions,
+ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
+the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering an obstacle within one move, or re-entering debris
 the vehicle started on, is reported because it remains an unresolved contract.
 Pedestrian terrain effects and live Foundry v14 verification remain open under
 issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
@@ -857,6 +858,65 @@ which is the speed movement reported unless the GM changed it in between. A
 contact record names the Region, not its terrain kind: if the GM retags a
 Region from fixed obstacle to ditch (or back) while a counter still touches it,
 the earlier record stands until a phase end finds the counter clear.
+
+### Vehicles and rubble, December 23, 2026 (Issue #13)
+
+Classic p. 37 says vehicles cannot drive into rubble, but gives no procedure
+for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
+(option 3, combined) how the system handles this:
+
+- **Planned moves are refused.** A move the driver chooses (straight, maneuver
+  or the first stage of a special maneuver) whose path would enter a rubble
+  Region is refused before anything is written, and the refusal names the
+  rubble. A counter in flight passes over rubble, and the GM resolves its
+  landing. The check is `rubbleEntered` (`module/rules/rubble-vehicles.mjs`),
+  called from `planVehicleMove`. A counter that starts in rubble, because the
+  GM placed it there, may drive out of it but may not stay in it.
+- **Forced moves are never refused.** Crash movement (skids, fishtails, spins
+  and rolls) and a later stage of a T-stop or bootlegger reversal already
+  under way are cut where the counter first meets the rubble. The counter is
+  saved against the rubble's edge, and the report asks the GM to resolve the
+  collision (`rubbleStop`, used by `resolveCrash` and `continueSpecial`). Since
+  no forced move is ever refused, a vehicle can never be stuck with movement
+  it is not allowed to make. A vault passes over ground counters, as it does
+  for other vehicles, so the GM adjudicates a vault into rubble.
+  The cut is at the first real entry, so a counter saved half a pixel into
+  the edge, or one leaving one arm of a rubble Region, still moves until it
+  meets the rubble. A counter that starts in rubble and would stay in it (the
+  GM placed it there, or it landed there) stays where it is, and the report
+  asks the GM to resolve the collision or reposition it.
+- **The collision.** The GM resolves it from the record sheet's GM adjudication
+  panel (the `rubbleCollision` command), through the same fixed-object
+  collision path as ditch falls. Rubble is an immovable object (p. 22) that
+  never breaks: it has no DP limit, the vehicle takes all the ram damage it
+  gives (its modified ram roll times its DM), and the Region is not changed.
+  The GM picks Head-On or Sideswipe as for any fixed object. A Head-On is at
+  the vehicle's speed with the leading face and stops it. A Sideswipe is at
+  its Swipe-Speed on the side the GM names, keeps its speed and slides along.
+  No obstacle DM is asked for, because the rubble is never destroyed. Bumper
+  spikes are not rolled, as for a ditch's far wall. The control hazard is the
+  speed change of a Head-On, or the Swipe-Speed of a Sideswipe, at one step
+  per 10 mph and at least D1.
+- **Repeated contact.** The collision is recorded like other fixed-object
+  contacts and kept while the counter touches the rubble. A later forced move
+  that presses into the same rubble leaves the counter where it is, and the
+  report says this is continued contact, not a new collision (p. 20). The
+  command refuses a repeat until a phase end finds the counter clear.
+- **Edge tolerance.** Foundry saves whole pixels, so a counter stopped at the
+  edge may be saved up to half a pixel into the rubble. Vehicle checks for
+  being in rubble use the counter shrunk by that rounding on every side
+  (`rubbleFootprint`), so a counter resting at the edge never counts as in the
+  rubble, while one moved any real distance into it does. A forced move that
+  starts saved that slightly into the rubble stops no deeper in it than it
+  started, so repeated saves cannot creep the counter in. A counter in rubble
+  that has already collided with it is told that the contact continues, not
+  offered a second collision.
+
+Pedestrians are not affected: they still move through rubble one square per
+turn in phase 1 (see Pedestrians in rubble). A vehicle that lands in rubble at
+the end of a jump, or that the GM placed there, is still reported for the GM,
+who can resolve it with the same control or reposition the counter. Tests:
+`tests/rubble-vehicles.test.mjs`.
 
 
 ## Evening-out, December 21, 2026 (Issue #12)

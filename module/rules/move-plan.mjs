@@ -10,6 +10,7 @@ import {projectTokenPosition} from "./token-position.mjs";
 import {airborneMove,readAirborne} from "./airborne.mjs";
 import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
+import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
 
 // Extracted alpha semantics. Source-conformance oracles remain a separate gate.
 // All geometry is in tabletop inches and clockwise degrees around counter centers.
@@ -50,6 +51,13 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     const later=special&&slide>0?sweptPoses(preview,specialPreview(preview,{...special,length:geometry.length,width:geometry.width,continuing:true,travelHeading:geometry.pose.rotation,distance:slide})):[];
     const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,[...path,...later],geometry);
     if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
+  }
+  // Classic p. 37 with Sacha's 2026-12-23 decision (#13): a planned move whose
+  // path would enter rubble is refused before anything is written. A counter
+  // in flight passes over it; its landing is resolved by the GM.
+  if(!flight&&terrainRegions.length) {
+    const rubble=rubbleEntered(path,geometry,sceneTerrainRegions(terrainRegions,geometry.scale).regions);
+    if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
   }
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
   // A counter in flight passes over ground counters; the GM adjudicates a
