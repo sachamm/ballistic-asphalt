@@ -78,11 +78,10 @@ reinforced), spikes, oil, burning oil, smoke and paint.
   shot records the firer's level.
 - Crossing and proximity contact, the oil and burning oil under a vehicle,
   pedestrian oil, spikes and paint, every mine blast (tires, underbody and the
-  pedestrian burst, by contact or by remote control) and smoke, paint or
-  burning-oil clouds blocking a searchlight's light or a grenade's throw or
-  launch reach only counters on the field's level. Lines of fire from vehicle
-  weapons, area sweeps, hand weapons and tripods are traced in 3D instead (see
-  "Lines of fire through clouds" below). A vehicle on another level does not cover a pedestrian
+  pedestrian burst, by contact or by remote control) reach only counters on
+  the field's level. Smoke, paint and burning-oil clouds on any line (fire,
+  grenade flights and searchlight beams) are traced in 3D instead (see "Lines
+  of fire through clouds" below). A vehicle on another level does not cover a pedestrian
   from a mine burst.
 - A field saved before levels were recorded has an empty `levels` set and
   keeps affecting every level, as Foundry itself treats a Drawing with no
@@ -123,13 +122,26 @@ exactly as before. A counter whose elevation was left below its level's floor
 is measured from where it actually sits.
 
 This covers aimed vehicle weapons (and beam weapons blocked by a cloud), area
-sweeps, hand weapons and tripods. Grenade throws and launches and searchlight
-beams keep the level rule above. The geometry is `cloudLineDistance`,
+sweeps, hand weapons and tripods. Since Issue #229 it also covers grenade
+throws and launches and searchlight beams, so every line through a cloud
+follows one rule:
+
+- A grenade is thrown or launched from the firer heights above: 5 ft for a
+  pedestrian's throw or a hand-held launcher, 3 ft for a throw from inside a
+  vehicle, and a vehicle launcher's mount height (3 ft, or 5 ft in a turret).
+  Its line ends at the target square, taken at the firer's own elevation.
+- A searchlight shines from its mount height. Lamps record no mount, so a
+  searchlight uses the 3 ft body height unless it is recorded as turret-mounted.
+  The beam ends at the target's point, and the smoke-only check that refuses
+  blinding through smoke uses the same 3D line.
+
+The geometry is `cloudLineDistance`,
 `cloudVolumes`, `firingHeight` and `targetHeight` in
 `module/rules/cloud-lines.mjs`; the scene reads are in
 `module/services/cloud-lines.mjs`. One volley's cloud volumes are read once
 per scene and grid scale, no longer per firer level. Tests:
-`tests/cloud-lines.test.mjs`.
+`tests/cloud-lines.test.mjs` and, for grenades and searchlights,
+`tests/cloud-lines-grenades-searchlights.test.mjs`.
 
 **Chronological zone resolution.** `processZones` resolves every zone event of
 a move in one path-ordered loop. Events are terrain Region entries, re-entries
