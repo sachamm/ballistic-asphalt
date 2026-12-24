@@ -16,10 +16,11 @@ import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
-import {STORED_ARMOR_KIND,STORED_ARMOR_NOT_INSTALLABLE} from "../rules/armor-type-change.mjs";
+import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
+import {installStoredArmor} from "./armor-removal.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
-import {armorRecord,sectionRecord} from "../rules/record-locks.mjs";
+import {armorRecord,assertArmorWithinRecord,sectionRecord} from "../rules/record-locks.mjs";
 // The vehicle's armor record, or its current armor for a vehicle not yet recorded.
 const installedArmorOf=actor=>actor.system.installedArmor?.recorded?foundry.utils.deepClone(actor.system.installedArmor):armorRecord(actor.system);
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
@@ -170,8 +171,8 @@ async function assertInstallable(actor,stock,stats,designFor) {
     return assertPaid(actor,stock);
   }
   if(stock.system.kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted from salvage.");
-  // Removed armor (an armor type change) is stored for sale or transfer, not installed as a part.
-  if(stock.system.kind===STORED_ARMOR_KIND)throw new Error(STORED_ARMOR_NOT_INSTALLABLE);
+  // Stored armor goes back on through its own installation (installStoredArmor), never as an item.
+  if(stock.system.kind===STORED_ARMOR_KIND)throw new Error("Stored armor goes back on as armor points; install it from the parts inventory.");
   if(stock.system.durability.value<=0)throw new Error("A destroyed salvaged part must be replaced or jury-rigged before installation.");
   if(stock.system.kind==="tire")return;
   if(stock.system.onSidecar&&(!actor.system.design.sidecar||actor.system.sidecar?.attached===false))throw new Error(`${stock.name} is for the sidecar, which is detached or gone; install it once the sidecar is attached.`);
@@ -215,6 +216,8 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const operation=payload.operation;
   // Tire service fits the installed tire type, so an edited design's tires are refused first (the tire lock, #23).
   if(actor.system.initialized)builtTires(actor.system.design,actor.system.installedTires);
+  // Nor does any service start from armor typed in over its record (the armor record, #23).
+  assertArmorWithinRecord(actor.system);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   let stats=designFor();const tires=foundry.utils.deepClone(actor.system.tires);
@@ -229,6 +232,8 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     if(plantTypeOf(stock))stats=designFor(undefined,plantOptions(stock));
     if(stock.transfer)throw new Error(`${stock.name} is being transferred to another vehicle; transfer it again to finish before installing it.`);
     if(stock.removing)throw new Error(REMOVAL_PENDING(stock));
+    // Stored armor points go back on the facing they came from (issue #23; Sacha, 2026-12-24).
+    if(stock.system?.kind===STORED_ARMOR_KIND)return installStoredArmor(actor,payload,person,roll,designFor,recalculate);
     if(stock.installing)return resumeInstallation(actor,stock,stats,designFor,recalculate);
     await assertInstallable(actor,stock,stats,designFor);
     if(stock.system.kind==="tire") {

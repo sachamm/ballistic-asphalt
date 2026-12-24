@@ -17,7 +17,6 @@ import {METAL_FINISHES,metalFactors,sectionMetalFinish} from "./metal-finish.mjs
 const roundCurrency=value=>Math.round(value*100)/100;
 export const ARMOR_SECTIONS=["body","sidecar"];
 export const STORED_ARMOR_KIND="storedArmor";
-export const STORED_ARMOR_NOT_INSTALLABLE="Stored armor cannot be installed as a part. Armor of another type goes on only through an armor type change, which buys new points; stored armor can be sold or transferred.";
 export const ARMOR_TYPE_LOCKED="A built vehicle's armor type changes only through a paid armor type change; set the design's armor type back to the installed one.";
 export const METAL_FINISH_LOCKED="A built vehicle's metal armor finish changes only through a paid metal finish change; set the design's metal finish back to the installed one.";
 
@@ -93,7 +92,7 @@ export function storedArmorEntry({design,section,layer="plastic",facing,armorTyp
   const sidecar=section==="sidecar",metal=layer==="metal";
   return {
     inventoryId,
-    name:`Stored ${metal?`${armorType} metal`:armorType} armor (${sidecar?"sidecar ":""}${facing}, ${points} points)`,
+    name:`Stored ${metal?`${armorType} metal`:armorType} armor (${sidecar?"sidecar ":""}${facing}, ${points} point${points===1?"":"s"})`,
     type:"component",
     storedArmor:{section,facing,...(metal?{layer,armorType:"metal",metalFinish:armorType}:{armorType}),points,body:design.body,...(sidecar?{frame:design.sidecar}:{})},
     system:{kind:STORED_ARMOR_KIND,location:"cargo",cost:roundCurrency(unit.cost*points),weight:roundCurrency(unit.weight*points),spaces:0,durability:{value,max:points}}

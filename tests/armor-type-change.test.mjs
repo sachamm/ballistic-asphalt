@@ -8,7 +8,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,owner,gm} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
-import {ARMOR_TYPE_LOCKED,STORED_ARMOR_NOT_INSTALLABLE,armorTypeChangePlan,builtArmorTypes} from "../module/rules/armor-type-change.mjs";
+import {ARMOR_TYPE_LOCKED,armorTypeChangePlan,builtArmorTypes} from "../module/rules/armor-type-change.mjs";
 import {resolveGmQuery,usesGmQuery} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
 
@@ -69,12 +69,12 @@ test("an incomplete refit blocks starting an encounter until every new point is 
   assert.match(await command("start"),/./);
 });
 
-test("stored old armor can be sold under the #236 rule, but not installed",async()=>{
+test("stored old armor can be sold under the #236 rule, but not installed under the new type",async()=>{
   const {p,a,payload}=await builtCar();
   a.system.armor.front.value=14;
   await command("changeArmorType",a,payload);
   const front=stored(a).find(entry=>entry.storedArmor.facing==="front");
-  await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${front.inventoryId}`,person:p.id,tools:"basic"}),error=>error.message===STORED_ARMOR_NOT_INSTALLABLE);
+  await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${front.inventoryId}`,person:p.id,tools:"basic"}),/is plastic armor; this vehicle's armor is fireproof, and a section's armor is one type\. A different type goes on only through an armor type change\./);
   const before=fundsBalance(a.system.service);
   // A quarter of 20 x $16, scaled by 14 of 20 points: $56.
   assert.match(await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:`stock:${front.inventoryId}`}},{user:gm}),/\$56/);

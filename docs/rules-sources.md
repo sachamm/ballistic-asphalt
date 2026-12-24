@@ -5388,9 +5388,11 @@ part of the data. A change is therefore a job on a whole layer. Slice A
 - **Old armor** (issue #236). Each facing's old points become one inventory
   entry of the old type, with their damage (current points over full
   points), priced at the old type's per-point price. It can be sold for a
-  quarter of that, scaled by the damage, or transferred. Installing it as a
-  part is refused with a message: armor of another type goes on only through
-  a type change, which buys new points.
+  quarter of that, scaled by the damage, or transferred. It doesn't go on a
+  vehicle whose armor is now another type: armor of another type goes on
+  only through a type change, which buys new points. Since 2026-12-24 it does
+  go back on a vehicle with the same type; see "Taking armor off and
+  reinstalling it" below.
 - **No longer a free design edit.** After the first build the armor type works
   like the power unit type and the chassis.
   - The build records the body's and the sidecar's types (`armorTypes`), and
@@ -5448,8 +5450,9 @@ How the system records it:
     original design's finish, so changing back to the original finish refills
     the original slots without the charge.
   - The old metal of each facing goes to the parts inventory with its damage,
-    named and priced by its finish. It can be sold or transferred but not
-    installed, like stored plastic armor.
+    named and priced by its finish. It can be sold or transferred. Like stored
+    plastic armor, it goes back on only where the metal has its finish (see
+    "Taking armor off and reinstalling it").
   - The charge, the new finish, the cleared metal, the stored metal and the
     paid stock are saved in one ledger update, so a retry cannot charge twice.
     The new metal goes on by the ordinary armor installation, three points per
@@ -5686,3 +5689,99 @@ A vehicle that is already built takes its current values as the built ones.
   which lowers the record at the next rebuild.
 
 Tests: `tests/record-locks.test.mjs`.
+
+## Taking armor off and reinstalling it, December 24, 2026 (Issue #23)
+
+**Sacha's ruling (2026-12-24).** Armor can be changed after the build phase. A
+built vehicle's points come off into the parts inventory with their damage,
+as issue #236 stores removed parts. They sell at a quarter of their price,
+scaled by the damage. Stored armor reuses #241's stored armor entry. The
+earlier refusal to install stored armor was our own choice, not one of
+Sacha's rulings: it guarded against armor of another type going on outside a
+type change. So stored armor now goes back on a vehicle with the same armor
+type.
+
+**Rule basis.** Classic p. 41, in our words:
+- Salvaging a part takes that part's repair roll.
+- Installing a part takes the same roll.
+- Patching armor is a Medium job, and each successful armor roll works three
+  points.
+
+So both directions are Medium, up to three points per successful roll
+(`module/rules/armor-removal.mjs`).
+
+**How it works.**
+- **Taking armor off.** The GM runs it from the paid armor controls, using the
+  facing, layer and points chosen there, with the mechanic and tools of the
+  campaign service. Each roll takes up to three of the requested points off one
+  facing's plastic or metal layer, on the body or the attached sidecar.
+  - One ledger write saves all of the following, so a point is never both on
+    the vehicle and in storage:
+    - the roll's result;
+    - the lowered points;
+    - the lowered cell of the record of armor built and paid for
+      (`installedArmor`, #23);
+    - the inventory entry.
+  - The entry is `Stored <type> armor (<facing>, <n> points)`. Its
+    durability is its intact points over its points. It is priced at the
+    layer's per-point price, so a sale pays a quarter, scaled by the damage.
+  - It is refused in these cases:
+    - before the first build, when armor is still a design choice;
+    - for a player, because the GM resolves service;
+    - on a layer with no points;
+    - while the armor is over its record;
+    - while the design's body, sidecar frame, armor type or metal finish
+      differs from the built one, because an edited design would price the
+      points as something they are not.
+
+    Reinstalling is refused in the same cases. Reinstalling is also refused
+    before the first build, when the build will record whatever armor is on.
+  - A failed roll spends the time and moves nothing.
+- **Reinstalling.** Install selected stored part puts stored armor back on
+  the facing it came from, up to three points per successful Medium roll. One
+  ledger write saves all of the following, so stored points can't be
+  duplicated or turned into unpaid ones:
+  - the raised points;
+  - the raised record cell;
+  - the smaller or removed inventory entry.
+
+  A failed roll keeps the entry. The design must pass with the added points
+  before the roll. The check is repeated after the roll.
+- **Points taken off can't be typed back in.** The record went down with
+  them, so a rebuild or encounter start over it is refused.
+
+**My choices (flagged for Sacha).**
+- **Which points come off a damaged facing.** Intact points come off first,
+  and the facing keeps its damage. A destroyed point is armor that is already
+  gone, so there is nothing to take off. When more points are taken than are
+  intact, the rest are holes. They leave the facing's count and are stored as
+  damage. Example: taking 3 from a facing at 1 of 4 leaves it at 0 of 1 and
+  stores 1 of 3.
+- **Damaged stored armor goes on damaged.** Its intact points go on first,
+  then its holes, which raise the facing's maximum but not its current
+  points. The repair service then patches them as usual.
+- **Where stored armor fits.** Stored armor needs:
+  - the same plastic type, or metal of the same finish (p. 49: one type per
+    layer);
+  - the same body, or the same sidecar frame, because a point's price and
+    weight follow the body or frame it was made for;
+  - the facing it came from.
+
+  It may go on another vehicle that meets these, after a transfer.
+- **One roll per command.** Each command is one roll of up to three points.
+  The GM repeats it for more points. The report says how many requested
+  points are still on.
+
+**Follow-ups to the #256 review (P3s).**
+- Every inventory service also refuses to start while the armor is over its
+  record.
+- Comments explain two choices:
+  - an installation sets the record cell to the facing's new points;
+  - a type change zeros every facing of the layer, because the facings it
+    changes are the ones with points.
+- The sheet's part-stat checkboxes and the vehicle's locked fields were
+  already disabled for a player (`resourcesLocked` and
+  `recordFieldLocked`). An audit found no player-side direct item updates.
+
+Code: `module/rules/armor-removal.mjs` and `module/services/armor-removal.mjs`.
+Tests: `tests/armor-removal.test.mjs`.

@@ -7,7 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
-import {METAL_FINISH_LOCKED,STORED_ARMOR_NOT_INSTALLABLE,armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
+import {METAL_FINISH_LOCKED,armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
 import {resolveGmQuery} from "../module/services/gameplay.mjs";
 beforeEach(resetGameplay);
 
@@ -42,7 +42,7 @@ test("a finish change replaces every metal point, charges once and stores the ol
   assert.equal(stored(a).length,2);
   assert.deepEqual({name:front.name,durability:front.system.durability,cost:front.system.cost,finish:front.storedArmor.metalFinish,type:front.storedArmor.armorType},
     {name:"Stored plain metal armor (front, 2 points)",durability:{value:1,max:2},cost:80,finish:"plain",type:"metal"});
-  await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${front.inventoryId}`,person:p.id,tools:"basic"}),error=>error.message===STORED_ARMOR_NOT_INSTALLABLE);
+  await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${front.inventoryId}`,person:p.id,tools:"basic"}),/a section's metal has one finish/);
   // A retry is refused: the finish has already changed, and nothing more is charged.
   await assert.rejects(command("changeArmorType",a,payload),/already has a reflective finish/);
   assert.equal(fundsBalance(a.system.service),1000-193.6);

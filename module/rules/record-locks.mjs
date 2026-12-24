@@ -33,6 +33,15 @@ export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:syste
 export function assertArmorWithinRecord(system) {
   if(system?.initialized&&system.installedArmor?.recorded)builtArmor(installedArmorView(system),system.installedArmor);
 }
+// The armor record with some cells set to new installed points: [[section, facing, layer, points], ...]. A vehicle
+// not yet recorded starts from its installed armor. Each writer that changes installed points saves this in the same
+// write as the points: a paid installation or reinstalled stored armor raises its cell to the facing's new points,
+// and a removal lowers it to them (so a GM's correction downward, already below the record, is kept too).
+export function armorRecordWith(system,cells) {
+  const record=system?.installedArmor?.recorded?structuredClone(system.installedArmor):armorRecord(installedArmorView(system));
+  for(const [section,facing,layer,points] of cells)record[section][facing][layer==="metal"?"metal":"plastic"]=points;
+  return record;
+}
 // A whole section's record as {facing:{plastic,metal}} from a facing map of {max,metalMax}.
 export const sectionRecord=armor=>Object.fromEntries(FACINGS.map(face=>[face,{plastic:points(armor?.[face]?.max),metal:points(armor?.[face]?.metalMax)}]));
 
