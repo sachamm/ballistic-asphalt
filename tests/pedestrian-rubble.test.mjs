@@ -26,6 +26,8 @@ async function walker({rotation=0}={}) {
   return {p,t,x0,step:(dx,dy=0)=>command("movePedestrian",p,{dx,dy})};
 }
 const toPhase=async phase=>{while(saved.phase!==phase)await command("next");};
+// Declines any movement left in each phase on the way.
+const finishTo=async(p,phase)=>{do{await command("finishPedestrianMove",p);await command("next");}while(saved.phase!==phase);};
 
 test("rubble Regions under a pedestrian's square need interior overlap",()=>{
   const region={kind:"rubble",name:"heap",points:[{x:1,y:0},{x:2,y:0},{x:2,y:1},{x:1,y:1}]};
@@ -59,12 +61,39 @@ test("entering rubble in phase 1 is the walker's whole turn of movement",async()
   await assert.rejects(step(1),/one square per turn/);
 });
 
-test("stepping out of rubble is also limited to the phase-1 square",async()=>{
+// Sacha's ruling (2026-12-24): only a step whose destination square is in
+// rubble is rubble movement; stepping out onto open ground is ordinary.
+test("stepping out of rubble in a later phase is an ordinary step",async()=>{
+  const {p,t,x0,step}=await walker();
+  await step(1);await command("next");await toPhase(1);
+  // Phase 1 of the next turn is declined, so the step out comes in phase 2.
+  await finishTo(p,2);
+  const report=await step(-1);
+  assert.equal(t.x,x0);
+  assert.doesNotMatch(report,/through rubble/);assert.match(report,/this phase/);
+});
+
+test("after a rubble square no open-ground step remains that turn",async()=>{
   const {t,x0,step}=await walker();
-  await step(1);await command("next");
-  await assert.rejects(step(-1),/only in phase 1/);
-  await command("next");await toPhase(1);
-  await step(-1);assert.equal(t.x,x0);
+  await step(1);
+  await assert.rejects(step(-1),/No quarter-inch step remains/);
+  await command("next");await assert.rejects(step(-1),/No quarter-inch step remains/);
+  assert.equal(t.x,x0+25);
+});
+
+test("a walker standing in rubble is refused a deeper step in phase 2",async()=>{
+  const {p,t,x0,step}=await walker();
+  await step(1);await command("next");await toPhase(1);
+  // A fresh turn whose phase 1 is declined.
+  await finishTo(p,2);
+  await assert.rejects(step(1),/only in phase 1/);
+  assert.equal(t.x,x0+25);
+});
+
+test("rubble to rubble takes the next turn's phase-1 square, once",async()=>{
+  const {t,x0,step}=await walker();
+  await step(1);await command("next");await toPhase(1);
+  await step(1);assert.equal(t.x,x0+50);
   await assert.rejects(step(1),/one square per turn/);
 });
 
@@ -75,16 +104,26 @@ test("declining phase-1 movement also gives up the rubble square",async()=>{
   assert.equal(t.x,x0);
 });
 
-test("after stepping out of rubble no open-ground movement remains that turn",async()=>{
+test("stepping out of rubble in phase 1 does not use the rubble square",async()=>{
   const {p,t,x0,step}=await walker();
   await step(1);await command("next");await toPhase(1);
+  const turn=`${saved.id}:${saved.turn}`;
   await step(-1);assert.equal(t.x,x0);
-  const at={x:t.x,y:t.y};
-  await assert.rejects(step(-1),/No quarter-inch step remains/);
-  // Running normally moves a square in phase 2 as well.
-  await command("next");assert.equal(pedestrianAllowance(p.system,saved),0);
-  await assert.rejects(step(-1),/No quarter-inch step remains/);
-  assert.deepEqual({x:t.x,y:t.y},at);
+  assert.notEqual(p.system.pedestrian.rubbleTurn,turn);
+  assert.equal(p.system.pedestrian.turnMoved,0.25);assert.ok(p.system.pedestrian.turnBudget>0.25);
+  // Running normally moves a square in phase 2 as well; the turn goes on.
+  await finishTo(p,2);assert.ok(pedestrianAllowance(p.system,saved)>0);
+  await step(-1);assert.equal(t.x,x0-25);
+});
+
+test("a pedestrian who moved on open ground this turn cannot enter rubble until the next phase 1",async()=>{
+  const {p,t,x0,step}=await walker();const y0=t.y;
+  await step(0,1);assert.equal(t.y,y0+25);
+  await assert.rejects(step(1),/already moved or finished moving/);
+  await finishTo(p,2);
+  await assert.rejects(step(1),/only in phase 1/);
+  await finishTo(p,1);
+  await step(1);assert.equal(t.x,x0+25);
 });
 
 test("walking along the rubble edge is ordinary movement",async()=>{
@@ -154,13 +193,29 @@ test("rubble clipped at a corner between sampled positions is still entered",()=
   assert.deepEqual(rubbleUnder([region],[start,end]),[region]);
 });
 
-test("a diagonal step that clips a rubble corner is a rubble step",async()=>{
+// Only the destination square counts (Sacha's ruling, 2026-12-24).
+test("a diagonal step that only clips a rubble corner on the way is ordinary movement",async()=>{
   const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;
   await command("start");
   // Square centre in pixels; the Region's top-left corner sits at CLIP from it.
   const cx=t.x+12.5,cy=t.y+12.5;
   terrainRegion("Fallen wall",{kind:"rubble"},[rect(cx+CLIP.x*100,cy-50,60,50+CLIP.y*100)]);
   const report=await command("movePedestrian",p,{dx:1,dy:1});
-  assert.match(report,/through rubble \(Fallen wall\)/);
-  assert.equal(p.system.pedestrian.rubbleTurn,`${saved.id}:${saved.turn}`);
+  assert.doesNotMatch(report,/through rubble/);
+  assert.equal(p.system.pedestrian.rubbleTurn,undefined);
+});
+
+test("a diagonal step out of rubble that clips another rubble Region is ordinary movement",async()=>{
+  const p=driver("Walker");game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;
+  await command("start");
+  const x0=t.x,cx=t.x+12.5,cy=t.y+12.5;
+  // The walker starts in a small heap inside its square; the step clips the
+  // corner of a second heap and ends on open ground.
+  terrainRegion("Heap",{kind:"rubble"},[rect(t.x+5,t.y+5,10,10)]);
+  terrainRegion("Fallen wall",{kind:"rubble"},[rect(cx+CLIP.x*100,cy-50,60,50+CLIP.y*100)]);
+  // Not limited to phase 1: phase 1 is declined and the step comes in phase 2.
+  await finishTo(p,2);
+  const report=await command("movePedestrian",p,{dx:1,dy:1});
+  assert.doesNotMatch(report,/through rubble/);assert.match(report,/this phase/);
+  assert.equal(t.x,x0+25);assert.equal(p.system.pedestrian.rubbleTurn,undefined);
 });

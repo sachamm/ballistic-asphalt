@@ -55,12 +55,14 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const point=pedestrianStep(geometry.pose,payload.dx,payload.dy),preview={...geometry.pose,...point,rotation:0};
   const path=sweptPoses(geometry.pose,preview);
   const movementTurn=`${state.id}:${state.turn}`,sameTurn=data.movementTurn===movementTurn;
-  // Classic p. 37: a step that starts in or enters rubble is the pedestrian's
-  // one square for the turn, taken in phase 1, in place of the pace schedule.
+  // Classic p. 37: a step whose destination square is in rubble (entering it,
+  // or rubble to rubble) is the pedestrian's one square for the turn, taken in
+  // phase 1, in place of the pace schedule. Stepping out of rubble onto open
+  // ground is an ordinary step (Sacha's ruling, 2026-12-24).
   // Movement declined earlier this turn rules the step out, through an explicit
   // marker, since a crawler can decline in a phase that allots it nothing.
   const sources=terrainRegionSources(token.parent,token),{regions,unsupported}=sceneTerrainRegions(sources,geometry.scale);
-  const rubble=rubbleUnder(regions,[geometry.pose,preview]).map(region=>region.name);
+  const rubble=rubbleUnder(regions,[preview]).map(region=>region.name);
   // A rubble Region whose shape cannot be read is named rather than skipped silently.
   const rubbleIds=new Set(sources.filter(source=>source.terrain?.kind==="rubble").map(source=>source.id));
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
