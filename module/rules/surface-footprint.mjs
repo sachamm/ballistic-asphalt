@@ -69,7 +69,8 @@ export function footprintSurface(regions,pose,shape,setting=null) {
     surface:worstSurface([...under.map(region=>region.kind),...(uncovered?[ground]:[]),...wheels]),
     straddling:new Set(wheels).size>1,
     wheels,
-    regions:under.map(({id,name,kind})=>({id,name,kind})),
+    // A Region of several shapes is named once.
+    regions:[...new Map(under.map(({id,name,kind})=>[id,{id,name,kind}])).values()],
     uncovered
   };
 }

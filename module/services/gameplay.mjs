@@ -2064,9 +2064,9 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     const result=await writeRoadConditions(actor,conditions,{snapshot});
     if(!result.saved)throw new Error({changed:CONDITIONS_CHANGED,inconsistent:CONDITIONS_INCONSISTENT}[result.reason]??CONDITIONS_UNCONFIRMED);
     // The GM's surface replaces the settled one, so a recorded straddle (#245) no longer applies.
-    await clearStraddling(actor);
+    const straddleNotes=await clearStraddling(actor);
     await refreshHandlingEquipment(actor);
-    return `${actor.name}: ${conditions.surface}, ${conditions.weather}, ${conditions.bank}; handling class ${actor.system.handlingClass}.`;
+    return [`${actor.name}: ${conditions.surface}, ${conditions.weather}, ${conditions.bank}; handling class ${actor.system.handlingClass}.`,...straddleNotes].join(" ");
   }
   if(action==="build") return buildVehicle(actor,state);
   if(action==="assignAiming")return assignAiming(actor,payload,state);
