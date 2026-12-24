@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
-import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,sidecarFrameDesign} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
@@ -63,6 +63,14 @@ function sidecarFitting(actor,stock) {
     ...(actor.system.originalSidecarArmor?.recorded?{}:{"system.originalSidecarArmor":{recorded:true,origin:"none-original",frame:"",armorType:"",facings:Object.fromEntries(FACES.map(face=>[face,{plastic:0,metal:0}]))}})
   };
 }
+// A cycle or sidecar suspension kit (issue #23; Sacha's 2026-12-23 house rule) is not an item either: fitting it sets
+// the design's suspension and the built-construction record together, in the update that releases its entry.
+const isSuspensionKit=stock=>stock?.system?.kind==="suspensionKit";
+const isDesignFitting=stock=>isSidecarFrame(stock)||isSuspensionKit(stock);
+function suspensionFitting(stock) {
+  const [[field,value]]=Object.entries(suspensionKitDesign(stock));
+  return {[`system.design.${field}`]:value,[`system.originalConstruction.${field}`]:value};
+}
 // The design a stored part is checked against before it is bought or installed.
 export function proposedInstallDesign(actor,stock,designFor) {
   if(isSidecarFrame(stock)) {
@@ -71,6 +79,7 @@ export function proposedInstallDesign(actor,stock,designFor) {
     const parts=made.filter(part=>!part._id||!actor.items.get(part._id));
     return designFor([...actor.items.contents.map(item=>item.toObject()),...parts],{design:sidecarFrameDesign(stock),sidecarAttached:true,sidecarArmor:storedSidecarArmor(stock)});
   }
+  if(isSuspensionKit(stock))return designFor(undefined,{design:suspensionKitDesign(stock)});
   return designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
 }
 
@@ -94,7 +103,7 @@ function hardwareFitted(actor,stock) {
   const data=hardwareWeapon(actor,stock)?.system;
   return hardwareOfKind(stock.system.kind)==="selector"?data?.magazineSwitch===true:Boolean(data?.magazines?.some(feed=>feed?.id===stock.installing.itemId));
 }
-const installedAlready=(actor,stock)=>isSidecarFrame(stock)?false:isHardware(stock)?hardwareFitted(actor,stock):Boolean(actor.items.get(stock.installing.itemId));
+const installedAlready=(actor,stock)=>isDesignFitting(stock)?false:isHardware(stock)?hardwareFitted(actor,stock):Boolean(actor.items.get(stock.installing.itemId));
 
 async function completeInstallation(actor,inventoryId,recalculate,stats) {
   const salvaged=foundry.utils.deepClone(actor.system.service?.salvaged??[]),index=salvaged.findIndex(part=>part?.inventoryId===inventoryId),stock=salvaged[index];
@@ -112,16 +121,16 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
       const created=await privately(`${stock.name}: its mounted parts were not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",parts,{keepId:true}));
       if(parts.some(part=>!created?.some(item=>item?.id===part._id)))throw new Error(`${stock.name}: its mounted parts were not created (their creation was cancelled); ${again}.`);
     }
-  } else if(!actor.items.get(itemId)) {
+  } else if(!isSuspensionKit(stock)&&!actor.items.get(itemId)) {
     const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...installedItem(stock),_id:itemId}],{keepId:true}));
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
   salvaged.splice(index,1);
   const charge=installedPlantCharge(stock,stats?.powerCapacity),plantType=plantTypeOf(stock);
   // The new type is saved with the release, so the design, the charge and the entry change together.
-  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{})};
-  const released=await privately(isSidecarFrame(stock)?`${stock.name} was not fitted; ${again}`:`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
-  if(!released)throw new Error(isSidecarFrame(stock)?`${stock.name} was not fitted (the update was cancelled); ${again}.`:`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{}),...(isSuspensionKit(stock)?suspensionFitting(stock):{})};
+  const released=await privately(isDesignFitting(stock)?`${stock.name} was not fitted; ${again}`:`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
+  if(!released)throw new Error(isDesignFitting(stock)?`${stock.name} was not fitted (the update was cancelled); ${again}.`:`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
   const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;
   // Saved: a refresh failure is only a warning, its reason kept to the GM's notice.
   try{await recalculate?.();}
@@ -135,6 +144,15 @@ async function assertInstallable(actor,stock,stats,designFor) {
   if(isSidecarFrame(stock)) {
     if(!String(actor.system.design.body??"").startsWith("cycle"))throw new Error(`${stock.name} fits only a cycle.`);
     if(actor.system.design.sidecar)throw new Error(`This cycle already has a sidecar; ${stock.name} can be fitted once it is removed.`);
+    const proposed=proposedInstallDesign(actor,stock,designFor);
+    if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+    return assertPaid(actor,stock);
+  }
+  if(isSuspensionKit(stock)) {
+    // Still a change this vehicle can take (the quote's checks), with the design passing on the new suspension.
+    const quote=suspensionUpgradeQuote({design:actor.system.design,target:stock.system.suspensionTarget,suspension:stock.system.suspension,sidecarAttached:actor.system.sidecar?.attached!==false});
+    // A kit is priced for the frame it was bought for, so it fits only a frame of that cost (a transfer may move it).
+    if(stock.system.frameCost!==undefined&&stock.system.frameCost!==quote.frameCost)throw new Error(`${stock.name} was bought for a $${stock.system.frameCost} frame and does not fit this $${quote.frameCost} frame.`);
     const proposed=proposedInstallDesign(actor,stock,designFor);
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);

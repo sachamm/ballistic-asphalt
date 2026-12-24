@@ -3152,8 +3152,8 @@ that, build, encounter start and campaign purchases refuse any design whose
 sidecar frame or suspension differs from the record (`SIDECAR_LOCKED`),
 including adding or removing a sidecar by a design edit. The paid frame
 fitting updates the record in the same write that releases its inventory
-entry. Removal and refitting (below) do the same, and the paid suspension
-upgrade will too. A vehicle recorded before this takes its current sidecar as
+entry. Removal and refitting (below) do the same, and so does the paid
+suspension upgrade. A vehicle recorded before this takes its current sidecar as
 the built one at its next build or encounter start. Tests are in
 `tests/sidecar-frame-purchases.test.mjs`.
 
@@ -3203,6 +3203,42 @@ Implementation readings, not yet confirmed by Sacha:
   as a bought one does.
 
 Tests are in `tests/sidecar-removal.test.mjs`.
+
+Issue #23 cycle and sidecar suspension upgrades. **House rule:** Sacha
+approved this on 2026-12-23 as a deliberate departure from Classic p. 52,
+which fixes a vehicle's suspension once it is built. It applies only to
+cycles and sidecars; car and trike suspensions stay as built.
+- **What can change.** A campaign may change a cycle's suspension, or its
+  sidecar's, between encounters through a GM purchase (`purchaseSuspension`,
+  through the GM query).
+- **Price.** The new suspension's p. 53 percentage of the frame cost
+  (Improved 100%, Heavy 200%, Off-road 300%), plus the ten-percent retrofit
+  charge (p. 52) (`suspensionUpgradeQuote`). A cycle's frame cost is its
+  body's base price, the figure construction multiplies by the same
+  percentages. A sidecar's frame cost is its frame's price.
+- **Fitting.** An Easy job under the unlisted-part rule, through the ordinary
+  paid purchase and resumable installation. The kit is not an item. One
+  update fits it, releases its inventory entry, and sets both the design's
+  suspension and the built-construction record (`originalConstruction`'s
+  `suspension` or `sidecarSuspension`). The lock therefore keeps refusing a
+  free change, and the paid one becomes the built suspension.
+- **Handling.** The combined cycle and sidecar handling class stays the sum of
+  the two (p. 53). It is recalculated after the fitting.
+- **Refused before any money moves:** a car or trike, a suspension the cycle
+  or sidecar already has, a missing or detached sidecar, a design that fails
+  with the new suspension, or a kit already waiting in the inventory.
+
+Implementation choices, not yet confirmed by Sacha:
+- **Downgrades** are allowed and refund nothing. Like any fitting, a
+  downgrade costs the lesser suspension's own percentage plus the retrofit
+  charge, so a change to light suspension costs $0.
+- **Retrofit charge.** It always applies, including when the vehicle returns
+  to its first-build suspension.
+- **Sale.** A stored kit has no DP rating, so it sells for a quarter of its
+  base price (#236).
+- **Frame cost.** A kit records the frame cost it was priced for. It fits
+  only a cycle or sidecar of that frame cost, so a kit transferred to another
+  vehicle cannot fit a dearer frame than it was paid for. Tests are in `tests/suspension-upgrade.test.mjs`.
 
 Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
 the rules give no resale procedure). Anything bought, and anything taken off a
