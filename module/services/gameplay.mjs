@@ -105,7 +105,7 @@ import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-ext
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
-import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,sceneUnmarkedGround,terrainRegionSources,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
@@ -877,7 +877,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:Boolean(driver)&&crewBlinded(state,actor.uuid),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:Boolean(driver)&&crewBlinded(state,actor.uuid),wheelDisabled:wheelDisabled(actor)});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -916,7 +916,8 @@ export function takeoffMarkerAngle(token) {
 function movementSceneInputs(token,geometry,state) {
   // Terrain Regions (#13) are admitted as their saved shapes and terrain flags,
   // so a Region edited during preparation refuses the move like a Drawing edit.
-  return copyMovementData({zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name,...(counterInFlight(other)?{airborne:true}:{})}))});
+  // The scene's unmarked-ground setting (#245) is admitted the same way.
+  return copyMovementData({unmarkedGround:sceneUnmarkedGround(token.parent),zones:roadZones(token.parent,geometry.scale,state,{token}).map(zone=>({pose:zone.pose,length:zone.length,width:zone.width,kind:zone.data.kind})),terrainRegions:terrainRegionSources(token.parent,token).filter(source=>source.terrain!==undefined&&source.terrain!==null),obstacles:token.parent.tokens.contents.filter(other=>other.id!==token.id&&other.actor?.type==="vehicle").map(other=>({...tokenPose(other),name:other.name,...(counterInFlight(other)?{airborne:true}:{})}))});
 }
 function verifyMovementScene(token,geometry,readSet) {
   if(!sameMovementData(movementSceneInputs(token,geometry,readSet.state),readSet.expected))throw new Error("Scene movement inputs changed during preparation; preview again.");
@@ -937,7 +938,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,wheelDisabled:own.wheelDisabled,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,wheelDisabled:own.wheelDisabled,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }

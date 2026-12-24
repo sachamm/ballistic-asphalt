@@ -70,6 +70,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       doors:state(),
       ignition:new SchemaField({running:new BooleanField({initial:true}),operation:state()}),
       conditions:new SchemaField({surface:new StringField({initial:"paved"}),weather:new StringField({initial:"dry"}),bank:new StringField({initial:"flat"})}),
+      // Whether the counter's wheels ended its last move on different surfaces (#245).
+      straddling:flag(),
       design: new SchemaField({
         body: new StringField({initial: "midsize"}),
         chassis: new StringField({initial: "standard"}),

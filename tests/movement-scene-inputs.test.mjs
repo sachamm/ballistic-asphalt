@@ -51,7 +51,9 @@ const changes=[
   ["zone order",()=>scene.drawings.reverse()],
   ["terrain Region shape",f=>f.region.source.shapes[0].x++],["terrain Region kind",f=>f.region.source.flags["ballistic-asphalt"].terrain={kind:"offroad"}],
   ["terrain Region addition",f=>f.makeRegion(2400,{kind:"gravel"})],["terrain Region removal",f=>scene.regions.splice(scene.regions.indexOf(f.region),1)],
-  ["terrain flag on a plain Region",f=>f.plainRegion.source.flags={"ballistic-asphalt":{terrain:{kind:"obstacle"}}}]
+  ["terrain flag on a plain Region",f=>f.plainRegion.source.flags={"ballistic-asphalt":{terrain:{kind:"obstacle"}}}],
+  // #245: the scene's unmarked-ground setting decides the surface the move uses.
+  ["unmarked ground setting",()=>scene.flags={"ballistic-asphalt":{unmarkedGround:"offroad"}}]
 ];
 async function rejectChange([name,change],stage,preview=false) {
   const f=await fixture(),trace=observe();let after,drawn=0;

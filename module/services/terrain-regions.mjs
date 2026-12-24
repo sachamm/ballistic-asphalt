@@ -2,13 +2,14 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,SURFACE_KINDS,surfaceAtPoint,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {drownPlant} from "./drowning.mjs";
+import {footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -175,14 +176,19 @@ export async function writeRoadConditions(actor,next,{snapshot=conditionsRecord(
   return {saved:false,reason:record===snapshot?"unconfirmed":"inconsistent",change};
 }
 
-// After a vehicle movement segment: the surface Region under the centre of the
-// saved counter becomes the vehicle's road surface, with its handling change
-// (Classic pp. 15, 23). The surface is not changed, and the GM is told why,
-// when automation stopped earlier in the move (`halted`), when the saved
-// counter is not where the move should have ended (`to`), when the centre
-// lies in surface Regions that disagree, or when the vehicle left a surface
-// Region (centre at `from`) for ground that no surface Region covers. Scenes
-// without surface Regions are unaffected.
+// A scene's saved unmarked-ground setting (#245): "road", "offroad", or null when the GM chose none.
+export function sceneUnmarkedGround(scene) {
+  return unmarkedGroundSetting(scene?.flags?.[ID]?.[UNMARKED_GROUND_FLAG]);
+}
+
+// After a vehicle movement segment (Sacha's house rule of 2026-12-23, #245): the
+// worst surface under any part of the saved counter becomes the vehicle's road
+// surface, with its handling change (Classic pp. 15, 23), and whether its wheels
+// end on different surfaces is recorded. Ground no surface Region covers takes
+// the scene's unmarked-ground setting (road by default). The surface is not
+// changed, and the GM is told why, when automation stopped earlier in the move
+// (`halted`) or the saved counter is not where the move should have ended
+// (`to`). Scenes with no surface Regions and no setting are unaffected.
 // `refresh(actor)` re-derives equipment handling after a confirmed change.
 export async function settleSurfaceRegion(actor,token,options) {
   if(actor?.type!=="vehicle"||!token)return [];
@@ -190,29 +196,42 @@ export async function settleSurfaceRegion(actor,token,options) {
   try{return await settleSurface(actor,token,options);}
   catch(error){console.warn("ballistic-asphalt | surface settlement failed",error);gmNotice(`${actor.name}: road surface not settled: ${failureText(error)}.`);return [`${actor.name}: road surface not settled (the GM has the reason); GM sets it`];}
 }
-async function settleSurface(actor,token,{tokenPose,refresh,from=null,to=null,halted=null}) {
+async function settleSurface(actor,token,{tokenPose,refresh,to=null,halted=null}) {
   const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
-  if(!regions.some(region=>SURFACE_KINDS.includes(region.kind)))return [];
+  const setting=sceneUnmarkedGround(token.parent);
+  if(!surfaceRulesApply(regions,setting))return [];
   const current=roadConditions(actor.system.conditions).surface,kept=`road surface left as ${SURFACES[current]}`;
   if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`];
   const at=geometry.pose;
   if(to&&Math.hypot(at.x-to.x,at.y-to.y)>SAME_PLACE)return [`${actor.name}: the counter is not where this move ended; ${kept}, GM sets it`];
-  const end=surfaceAtPoint(regions,at);
-  if(end.conflict)return [`${actor.name}: the counter's centre is in surface Regions that disagree (${end.regions.map(region=>`${region.name}: ${SURFACES[region.kind]}`).join(", ")}); ${kept}, GM sets it`];
-  if(!end.surface) {
-    const start=from?surfaceAtPoint(regions,from):null;
-    return start?.regions.length?[`${actor.name}: left ${start.regions.map(region=>region.name).join(", ")} for ground no surface Region covers; ${kept}, GM sets it`]:[];
+  const design=actor.system.design??{};
+  const end=footprintSurface(regions,at,{length:geometry.length,width:geometry.width,body:design.body,reversed:Boolean(design.reversed)},setting);
+  const unmarked=`unmarked ground (${(setting??DEFAULT_UNMARKED_GROUND)==="offroad"?"off-road":"road"})`;
+  const names=[...end.regions.map(region=>region.name),...(end.uncovered?[unmarked]:[])].join(", ");
+  const reports=[];
+  if(end.surface!==current) {
+    const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
+    if(result.reason==="inconsistent")reports.push(`${actor.name}, ${names}: road surface change to ${SURFACES[end.surface]} needs review. ${CONDITIONS_INCONSISTENT}`);
+    else if(!result.saved)reports.push(`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`);
+    else {
+      // The move is already committed: a failed refresh is reported, not thrown.
+      try{await refresh(actor);reports.push(`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`);}
+      catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);reports.push(`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`);}
+    }
   }
-  if(end.surface===current)return [];
-  const names=end.regions.map(region=>region.name).join(", ");
-  const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
-  if(result.reason==="inconsistent")return [`${actor.name}, ${names}: road surface change to ${SURFACES[end.surface]} needs review. ${CONDITIONS_INCONSISTENT}`];
-  if(!result.saved)return [`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`];
-  // The move is already committed: a failed refresh is reported, not thrown.
-  try{await refresh(actor);}
-  catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`];}
-  return [`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`];
+  return [...reports,...await recordStraddling(actor,end)];
+}
+
+// Whether the vehicle ends with its wheels on different surfaces (#245), saved for the record sheet; maneuvers
+// work it out again along their own path. Reported while it straddles; an unconfirmed save is reported too.
+async function recordStraddling(actor,end) {
+  const surfaces=[...new Set(end.wheels)].map(kind=>SURFACES[kind]).join(" and ");
+  const note=end.straddling?[`${actor.name} straddles ${surfaces}: its maneuvers take +D1 while it does`]:[];
+  if(Boolean(actor.system.straddling)===end.straddling)return note;
+  try{await actor.update({"system.straddling":end.straddling});}
+  catch(error){console.warn("ballistic-asphalt | straddling record rejected",error);}
+  return Boolean(actor.system.straddling)===end.straddling?note:[...note,`${actor.name}: whether it straddles surfaces was not confirmed saved; the next maneuver still works it out from its path`];
 }
 
 // Water Regions the saved counter is in.

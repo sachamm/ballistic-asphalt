@@ -8,6 +8,7 @@ import {initializeActorCounter,normalizeCounter} from "./module/services/counter
 import {configureTerrainRegion} from "./module/services/terrain-regions.mjs";
 import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
 import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./module/sheets/edge-wall-config.mjs";
+import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 
@@ -35,6 +36,8 @@ Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
 // Scene edges (#209): edge fields on the Wall form, checked before each save.
 Hooks.on("renderWallConfig",addEdgeWallFields);
 Hooks.on("preCreateWall",checkEdgeWallCreate);
+// Road surfaces (#245): the unmarked-ground setting on the Scene form.
+Hooks.on("renderSceneConfig",addUnmarkedGroundField);
 Hooks.on("preUpdateWall",checkEdgeWallUpdate);
 Hooks.on("preCreateToken",normalizeCounter);
 Hooks.on("updateActor",(actor,changes)=>{if(inspectionRightsChanged.actor(actor,changes))closeConcealedRecords();});

@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Road surface under the whole counter (#245, Sacha's house rule of 2026-12-23): the worst surface under any part
+// of the counter, +D1 to maneuvers when the wheels straddle surfaces, and the scene's setting for unmarked ground.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {footprintSurface,surfaceAlong,wheelPoints,straddleDifficulty,surfaceRulesApply,worstSurface} from "../module/rules/surface-footprint.mjs";
+import {conditionDifficulty} from "../module/rules/conditions.mjs";
+import {unmarkedGroundFieldsetHTML} from "../module/sheets/scene-surface-config.mjs";
+import {phaseKey} from "../module/services/gameplay.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+
+// Rule regions in inches; a car counter 1 in long and 0.5 in wide, centred at the origin, facing north (-y).
+const box=(id,kind,x,y,w,h)=>({id,name:id,kind,points:[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]});
+const CAR={length:1,width:0.5,body:"midsize"},AT={x:0,y:0,rotation:0};
+const round=points=>points.map(({x,y})=>({x:Math.round(x*1000)/1000+0,y:Math.round(y*1000)/1000+0}));
+
+test("a counter partly on a field is off-road, and its wheels straddle road and field",()=>{
+  const result=footprintSurface([box("field","offroad",0.1,-5,10,10)],AT,CAR);
+  assert.equal(result.surface,"offroad");assert.equal(result.straddling,true);assert.deepEqual(result.wheels,["paved","offroad","paved","offroad"]);
+  assert.deepEqual(result.regions,[{id:"field",name:"field",kind:"offroad"}]);assert.equal(result.uncovered,true);
+  // A field that only meets the counter's edge does not count.
+  const edge=footprintSurface([box("field","offroad",0.25,-5,10,10)],AT,CAR);
+  assert.equal(edge.surface,"paved");assert.equal(edge.straddling,false);
+  // A field under part of the body but no wheel still makes the vehicle off-road, without straddling.
+  const middle=footprintSurface([box("strip","offroad",-5,-0.1,10,0.2)],AT,CAR);
+  assert.equal(middle.surface,"offroad");assert.equal(middle.straddling,false);
+});
+
+test("the worst surface wins: off-road over gravel over paved, wherever Regions overlap",()=>{
+  assert.equal(worstSurface(["paved","offroad","gravel"]),"offroad");assert.equal(worstSurface(["paved","gravel"]),"gravel");
+  const result=footprintSurface([box("lot","gravel",-5,-5,10,10),box("road","paved",-5,-5,10,10)],AT,CAR);
+  assert.equal(result.surface,"gravel");assert.equal(result.straddling,false);
+});
+
+test("straddling adds exactly +D1 to maneuvers however many surfaces, and nothing to straight moves or hazards",()=>{
+  // Front-left on gravel, front-right off-road, the rear on road: three surfaces under the wheels.
+  const result=footprintSurface([box("lot","gravel",-1,-1,0.9,0.95),box("field","offroad",0.1,-1,1,0.95)],AT,CAR);
+  assert.deepEqual(new Set(result.wheels),new Set(["gravel","offroad","paved"]));assert.equal(result.straddling,true);
+  for(const kind of ["bend","swerve","drift","bootlegger"])assert.equal(straddleDifficulty(kind,true),1,kind);
+  assert.equal(straddleDifficulty("straight",true),0);assert.equal(straddleDifficulty("hazard",true),0);assert.equal(straddleDifficulty("bend",false),0);
+  // A hazard's difficulty comes only from the conditions; off-road adds nothing to it (p. 23).
+  assert.equal(conditionDifficulty({surface:"offroad"},{kind:"hazard"}),0);
+});
+
+test("a crossing move uses the surface it crosses onto, and straddles on the way",()=>{
+  const field=box("field","offroad",-5,-5,10,4.6);   // everything north of y = -0.4
+  const path=[0,-0.25,-0.5,-0.75,-1].map(y=>({x:0,y,rotation:0}));
+  assert.deepEqual(surfaceAlong([field],path,CAR),{surface:"offroad",straddling:true,regions:[{id:"field",name:"field",kind:"offroad"}]});
+  // A move staying wholly on the road does not.
+  assert.deepEqual(surfaceAlong([field],[{x:0,y:2,rotation:0},{x:0,y:1.5,rotation:0}],CAR),{surface:"paved",straddling:false,regions:[]});
+});
+
+test("wheel points: four corners for a car or six-wheeler, three for a trike (reversed too), two for a cycle",()=>{
+  const at=points=>round(points);
+  assert.deepEqual(at(wheelPoints(AT,CAR)),[{x:-0.25,y:-0.5},{x:0.25,y:-0.5},{x:-0.25,y:0.5},{x:0.25,y:0.5}]);
+  // A trike: its single wheel at the front centre, the pair at the rear corners.
+  assert.deepEqual(at(wheelPoints(AT,{...CAR,body:"trikeMedium"})),[{x:0,y:-0.5},{x:-0.25,y:0.5},{x:0.25,y:0.5}]);
+  // A reversed trike: the pair at the front corners, the single wheel at the rear centre.
+  assert.deepEqual(at(wheelPoints(AT,{...CAR,body:"trikeMedium",reversed:true})),[{x:-0.25,y:-0.5},{x:0.25,y:-0.5},{x:0,y:0.5}]);
+  assert.deepEqual(at(wheelPoints(AT,{...CAR,body:"cycleMedium"})),[{x:0,y:-0.5},{x:0,y:0.5}]);
+  // Rotated a quarter turn clockwise, the cycle's front faces east.
+  assert.deepEqual(at(wheelPoints({x:0,y:0,rotation:90},{...CAR,body:"cycleMedium"})),[{x:0.5,y:0},{x:-0.5,y:0}]);
+  // A cycle with a field under its right side only: one surface under both wheels, no straddle, but off-road.
+  const side=footprintSurface([box("verge","offroad",0.1,-5,10,10)],AT,{...CAR,body:"cycleMedium"});
+  assert.equal(side.surface,"offroad");assert.equal(side.straddling,false);
+  // The single trike wheel on a field and the pair on the road straddle.
+  assert.equal(footprintSurface([box("field","offroad",-5,-5,10,4.7)],AT,{...CAR,body:"trikeMedium"}).straddling,true);
+});
+
+test("the scene setting decides unmarked ground, road by default; a scene with neither keeps the recorded surface",()=>{
+  assert.equal(surfaceRulesApply([],null),false);assert.equal(surfaceAlong([],[AT],CAR,null),null);
+  assert.equal(surfaceRulesApply([],"offroad"),true);
+  assert.equal(footprintSurface([],AT,CAR,"offroad").surface,"offroad");
+  assert.equal(footprintSurface([box("pond","water",-5,-5,10,10)],AT,CAR,null).surface,"paved");
+  assert.throws(()=>footprintSurface([],AT,CAR,"mud"),/unmarked ground setting/);
+  assert.match(unmarkedGroundFieldsetHTML("offroad"),/name="flags\.ballistic-asphalt\.unmarkedGround"/);
+  assert.match(unmarkedGroundFieldsetHTML("offroad"),/<option value="offroad" selected>Off-road<\/option>/);
+  assert.match(unmarkedGroundFieldsetHTML(undefined),/<option value="" selected>/);
+  assert.match(unmarkedGroundFieldsetHTML("mud"),/<option value="" selected>/);
+});
+
+// Scene moves. The car's counter starts at x 150-200 px, y 500-600 px (100 px per inch) and a 1 in straight move
+// ends it at y 400-500.
+const rect=(x,y,width,height)=>({type:"rectangle",x,y,width,height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false});
+function terrainRegion(name,terrain,shapes) {
+  const region=new RegionDocument();
+  region.name=name;region.documentName="Region";
+  Object.assign(region.source,{name,shapes,flags:{"ballistic-asphalt":{terrain}}});
+  region.update=async update=>{for(const [path,value]of Object.entries(update))mergePath(region.source,path,value);return region;};
+  scene.regions.push(region);return region;
+}
+async function moving({speed=10,surface="paved",handlingClass=3}={}) {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=speed;
+  car.system.conditions={surface,weather:"dry",bank:"flat"};car.system.handlingClass=handlingClass;car.system.handling=handlingClass;
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("start");
+  return {car,counter,move:(payload={})=>command("move",car,{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved),...payload})};
+}
+
+test("a move ending half on a field records off-road and that the vehicle straddles",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[rect(175,380,100,120)]);
+  const report=await move();
+  assert.match(report,/Car, Field, unmarked ground \(road\): road surface Paved to Open country; handling class 0/);
+  assert.match(report,/Car straddles Paved and Open country: its maneuvers take \+D1 while it does/);
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.straddling,true);
+});
+
+test("a maneuver straddling all the way takes exactly one more level than one wholly on the field",async()=>{
+  // The car is already off-road. D1 for the bend and D1 off-road, plus D1 only when straddling.
+  const whole=await moving({surface:"offroad",handlingClass:6});
+  terrainRegion("Field",{kind:"offroad"},[rect(0,200,600,600)]);
+  assert.match(await whole.move({kind:"bend",angle:15}),/handling 4;/);
+  resetGameplay();
+  const half=await moving({surface:"offroad",handlingClass:6});
+  terrainRegion("Field",{kind:"offroad"},[rect(175,200,400,600)]);
+  assert.match(await half.move({kind:"bend",angle:15}),/handling 3;/);
+});
+
+test("the scene setting decides unmarked ground on a scene without surface Regions",async()=>{
+  const {car,move}=await moving();
+  scene.flags={"ballistic-asphalt":{unmarkedGround:"offroad"}};
+  assert.match(await move(),/Car, unmarked ground \(off-road\): road surface Paved to Open country; handling class 0/);
+  assert.equal(car.system.conditions.surface,"offroad");assert.ok(!car.system.straddling);
+});
+
+test("a move that stays on its recorded surface changes nothing and writes nothing",async()=>{
+  const {car,move}=await moving({surface:"gravel"});
+  terrainRegion("Lot",{kind:"gravel"},[rect(0,200,600,600)]);
+  let writes=0;const update=car.update;car.update=async function(patch,...rest){if(Object.hasOwn(patch,"system.conditions")||Object.hasOwn(patch,"system.straddling"))writes++;return update.call(this,patch,...rest);};
+  assert.doesNotMatch(await move(),/road surface|straddles/);
+  assert.equal(writes,0);assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.handlingClass,3);
+});
