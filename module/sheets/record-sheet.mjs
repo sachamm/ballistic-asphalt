@@ -45,7 +45,7 @@ import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
-import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
+import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {drownedText} from "../rules/drowning.mjs";
 import {secondsPerHour} from "../services/drowning.mjs";
@@ -354,6 +354,7 @@ function recordSheet(Base) {
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearDrowned: function() {return this._command("clearDrowned");},
+        changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1709,6 +1710,7 @@ function recordSheet(Base) {
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
+        armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
@@ -1719,7 +1721,7 @@ function recordSheet(Base) {
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
           {name:"tire",label:"Tire",options:choiceOptions(Object.keys(TIRES),document.system.design.tire)},
-          {name:"armorType",label:"Armor material",options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
+          {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
         ]:[],
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
@@ -1740,6 +1742,15 @@ function requireCapturedCounter(uuid,actorUuid) {
 }
 
 // The replacement power unit's price, or the reason it can't be bought now (the service checks again).
+// The plastic armor types for a whole-layer change, each with the body's price for it (Classic p. 49).
+function armorTypeChangeOffer(actor) {
+  const design=actor.system.design,section=type=>{try{return armorTypeChangeRequest(actor,{section:"body",armorType:type}).plan;}catch{return null;}};
+  // Every type is listed: the sidecar's type may differ from the body's; the command refuses an unchanged type.
+  const types=Object.keys(ARMOR).map(type=>{const plan=section(type);return {value:type,label:plan?`${type}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:type};});
+  const points=FACINGS.reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.max??0),0);
+  return {types,text:`Replaces every plastic armor point of the chosen section (the body has ${points} ${design.armorType??"plastic"} points${design.sidecar?`; the sidecar's armor is ${design.sidecarArmorType??"plastic"}`:""}) with the new type at its per-point price, plus the 10% retrofit charge on points beyond the original design's. The old points go to the parts inventory, where they can be sold or transferred. The vehicle can't start an encounter until every new point is installed. After the first build the armor type changes only this way.`};
+}
+
 // The same family's power unit types, each with its price; the design's own type is selected.
 function plantPurchaseOffer(actor) {
   try{
