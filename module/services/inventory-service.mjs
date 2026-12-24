@@ -17,6 +17,7 @@ import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
 import {STORED_ARMOR_KIND,STORED_ARMOR_NOT_INSTALLABLE} from "../rules/armor-type-change.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
+import {builtTires} from "../rules/tire-change.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // Installation and transfer each write more than one document (an embedded Item and the vehicle, or two vehicles).
@@ -205,6 +206,8 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   assertPortableShop(actor,payload.tools);
   const operation=payload.operation;
+  // Tire service fits the installed tire type, so an edited design's tires are refused first (the tire lock, #23).
+  if(actor.system.initialized)builtTires(actor.system.design,actor.system.installedTires);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   let stats=designFor();const tires=foundry.utils.deepClone(actor.system.tires);

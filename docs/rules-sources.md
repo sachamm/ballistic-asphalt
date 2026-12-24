@@ -5409,6 +5409,8 @@ The orchestrator ruled that both follow from rulings Sacha has already made.
     the new set.
   - A same-type tire salvage or replacement is not a change, so it works as
     before.
+  - Tire salvage and replacement are refused while the design's tires differ
+    from the record, because a replacement fits the design's type.
   - A vehicle built before the record takes its current tires as the built
     ones at its next build or encounter start.
   - The sheet shows the tire choices as locked after the first build.

@@ -94,6 +94,15 @@ test("a same-type tire replacement still works and is not a change",async()=>{
   await command("build",a);
 });
 
+test("tire service refuses an edited design, so a replacement can't fit a new type for free",async()=>{
+  const {a,payload}=await car();
+  await command("service",a,{...payload,operation:"salvageTire",target:"tire:0"});
+  a.system.design.tire="solid";
+  await assert.rejects(command("service",a,{...payload,operation:"replaceTire",target:"tire:0"}),locked);
+  assert.equal(a.system.tires[0].missing,true);assert.equal(a.system.tires[0].max,4);
+  await assert.rejects(command("service",a,{...payload,operation:"salvageTire",target:"tire:1"}),locked);
+});
+
 test("after the first build only the GM may add equipment outright; a player is pointed to the paid purchase",async()=>{
   const {a}=await car();
   const count=a.items.length;
