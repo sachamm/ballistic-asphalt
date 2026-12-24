@@ -36,6 +36,7 @@ import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targ
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
+import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rules/construction.mjs";
 import {tireChangeOffer,tireChangeQuote} from "../rules/tire-change.mjs";
@@ -43,7 +44,7 @@ import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
-import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
+import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {drownedText} from "../rules/drowning.mjs";
@@ -353,6 +354,7 @@ function recordSheet(Base) {
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearDrowned: function() {return this._command("clearDrowned");},
+        changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
@@ -388,6 +390,7 @@ function recordSheet(Base) {
           this._refreshCollisionPreview();
           return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
         ditchFall: function() {return this._command("ditchFall",this._ditchSelection());},
+        rubbleCollision: function() {return this._command("rubbleCollision",this._rubbleSelection());},
         obstacleCollision: function() {return this._command("obstacleCollision",this._obstacleSelection());},
         removeItem: function(event,target) {return this._command("removeEquipment",{itemId:target.dataset.itemId});}
       }
@@ -807,7 +810,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -833,6 +836,20 @@ function recordSheet(Base) {
       if(token?.parent)try{view=ditchFallChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Ditches could not be read: ${error.message}`};}
       const notes=["Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in; it hits the far wall head-on with its leading face."];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_DITCH);
+      notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
+      return {...ids,...view,sceneId:token?.parent?.id??null,notes};
+    }
+    // Rubble Regions the selected counter's forced movement may have reached
+    // (Classic p. 37, #13): an immovable object that never breaks.
+    _rubbleCollisionView() {
+      const ids={helpId:`${this.id}-rubble-help`,statusId:`${this.id}-rubble-status`,previewId:`${this.id}-rubble-preview`};
+      let token=null;
+      try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
+      let view={options:[],available:false,status:"Choose your counter on this scene to list its rubble."};
+      if(token?.parent)try{view=rubbleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Rubble could not be read: ${error.message}`};}
+      const notes=["Vehicles cannot enter rubble: forced movement stops at its edge. The rubble never breaks, so the vehicle takes all the ram damage it gives; a Head-On stops it.",`Sideswipe: ${RUBBLE_SIDESWIPE_SIDE}`];
+      if(this.document?.system?.speed===0)notes.push(STATIONARY_RUBBLE);
+      if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
       return {...ids,...view,sceneId:token?.parent?.id??null,notes};
     }
@@ -984,6 +1001,7 @@ function recordSheet(Base) {
         // The obstacle DM belongs to one obstacle: a different choice clears it.
         changed:group=>{const dm=group.querySelector('[data-input="obstacleDm"]');if(dm)dm.value="";this._controlValues?.set("obstacleDm","");}});
       this._refreshRegionGroup({key:"ditch",group:"[data-ditch-group]",input:"ditchRegion",action:"ditchFall",view:()=>this._ditchFallView(),placeholder:"Choose a ditch",choose:CHOOSE_DITCH,lost:"The chosen ditch is no longer available. "});
+      this._refreshRegionGroup({key:"rubble",group:"[data-rubble-group]",input:"rubbleRegion",action:"rubbleCollision",view:()=>this._rubbleCollisionView(),placeholder:"Choose rubble",choose:CHOOSE_RUBBLE,lost:"The chosen rubble is no longer available. "});
       this._refreshObstaclePreviews();
     }
     // The fixed-obstacle and ditch selections, as the commands read them.
@@ -991,10 +1009,11 @@ function recordSheet(Base) {
       return {regionId:this._input("obstacleRegion"),type:this._input("obstacleType"),side:this._input("obstacleSide")||"auto",obstacleDm:this._input("obstacleDm")||undefined};
     }
     _ditchSelection() {return {regionId:this._input("ditchRegion")};}
+    _rubbleSelection() {return {regionId:this._input("rubbleRegion"),type:this._input("rubbleType"),side:this._input("rubbleSide")||"auto"};}
     // The command's own plan or refusal for the chosen obstacle or ditch, before
     // any dice. Nothing is shown until a Region is chosen: the status says why.
     _refreshObstaclePreviews() {
-      for(const [mode,groupSelector,key,select] of [["obstacle","[data-obstacle-group]","obstacle",()=>this._obstacleSelection()],["ditch","[data-ditch-group]","ditch",()=>this._ditchSelection()]]) {
+      for(const [mode,groupSelector,key,select] of [["obstacle","[data-obstacle-group]","obstacle",()=>this._obstacleSelection()],["ditch","[data-ditch-group]","ditch",()=>this._ditchSelection()],["rubble","[data-rubble-group]","rubble",()=>this._rubbleSelection()]]) {
         const node=this.element?.querySelector?.(`${groupSelector} [data-${key}-preview]`);if(!node)continue;
         let text="";
         try{const selection=select();if(selection.regionId)text=this._obstaclePreview({tokenUuid:this._tokenUuid(),mode,...selection}).text;}
@@ -1047,10 +1066,11 @@ function recordSheet(Base) {
       // The obstacle select's status follows the GM's own choice too.
       this.element?.querySelector?.('[data-obstacle-group] [data-input="obstacleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       this.element?.querySelector?.('[data-ditch-group] [data-input="ditchRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
+      this.element?.querySelector?.('[data-rubble-group] [data-input="rubbleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       // The type, facing and DM choices change only the preview; a Region
       // change has already refreshed it above.
-      const regionInputs=new Set(["obstacleRegion","ditchRegion"]);
-      for(const group of ["[data-obstacle-group]","[data-ditch-group]"])this.element?.querySelector?.(group)?.addEventListener?.("change",event=>{if(!regionInputs.has(event?.target?.dataset?.input))this._refreshObstaclePreviews();},options);
+      const regionInputs=new Set(["obstacleRegion","ditchRegion","rubbleRegion"]);
+      for(const group of ["[data-obstacle-group]","[data-ditch-group]","[data-rubble-group]"])this.element?.querySelector?.(group)?.addEventListener?.("change",event=>{if(!regionInputs.has(event?.target?.dataset?.input))this._refreshObstaclePreviews();},options);
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
@@ -1584,6 +1604,7 @@ function recordSheet(Base) {
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
         jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
+        rubbleCollisions:vehicle&&game.user?.isGM&&active?this._rubbleCollisionView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
         tripBlocked:state.active?"Record a new departure between encounters.":tripPending?"Resolve or review the pending maneuver/crash before recording a new departure.":"",
@@ -1707,6 +1728,7 @@ function recordSheet(Base) {
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
+        armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar?sidecarFrameOffer(document):null,
@@ -1719,7 +1741,7 @@ function recordSheet(Base) {
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
           {name:"tire",label:"Tire",options:choiceOptions(Object.keys(TIRES),document.system.design.tire)},
-          {name:"armorType",label:"Armor material",options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
+          {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
         ]:[],
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name]})):[],
@@ -1769,6 +1791,15 @@ function sidecarFrameOffer(actor) {
 }
 
 // The replacement power unit's price, or the reason it can't be bought now (the service checks again).
+// The plastic armor types for a whole-layer change, each with the body's price for it (Classic p. 49).
+function armorTypeChangeOffer(actor) {
+  const design=actor.system.design,section=type=>{try{return armorTypeChangeRequest(actor,{section:"body",armorType:type}).plan;}catch{return null;}};
+  // Every type is listed: the sidecar's type may differ from the body's; the command refuses an unchanged type.
+  const types=Object.keys(ARMOR).map(type=>{const plan=section(type);return {value:type,label:plan?`${type}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:type};});
+  const points=FACINGS.reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.max??0),0);
+  return {types,text:`Replaces every plastic armor point of the chosen section (the body has ${points} ${design.armorType??"plastic"} points${design.sidecar?`; the sidecar's armor is ${design.sidecarArmorType??"plastic"}`:""}) with the new type at its per-point price, plus the 10% retrofit charge on points beyond the original design's. The old points go to the parts inventory, where they can be sold or transferred. The vehicle can't start an encounter until every new point is installed. After the first build the armor type changes only this way.`};
+}
+
 // The same family's power unit types, each with its price; the design's own type is selected.
 function plantPurchaseOffer(actor) {
   try{
