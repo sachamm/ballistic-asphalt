@@ -5197,13 +5197,61 @@ part of the data. A change is therefore a job on a whole layer. Slice A
 - Additions and removals point by point within the current types are
   unchanged.
 
-**Slice B (open).** The LR metal finish isn't modelled yet, so the metal
-layer has no other type to change to. It needs Sacha's reading of how the
-finish acts on laser hits, and whether it changes the repair price, before it
-is built on this slice's path.
+**Slice B.** The LR metal finish is described in the next section. Changing a
+built vehicle's metal finish follows as its own change on this slice's path.
 
 Code: `module/rules/armor-type-change.mjs`, `changeArmorType` in
 `module/services/purchases.mjs`. Tests: `tests/armor-type-change.test.mjs`.
+
+## Laser-reflective metal finish, December 23, 2026 (Issue #23, slice B)
+
+Classic p. 49 lets metal armor be polished and treated for a laser-reflective
+(LR) finish. The finish adds a tenth to the metal's price and nothing to its
+weight. p. 48 describes what LR does for plastic: lasers do half damage,
+rounded down, and repairs cost twice as much. The rulebook does not say how
+the finish acts on metal, which stops damage differently. Sacha decided on
+2026-12-23:
+
+- **Effect.** A laser is halved, rounded down, before it meets finished
+  metal, so less gets through. The metal still loses 1 point for each 6 on the
+  damage dice (5 or 6 for burst weapons), because the dice are unchanged.
+- **No stacking.** Finished metal over LR plastic halves a laser once in all,
+  not once per layer. Plain metal over LR plastic keeps the existing reading:
+  the plastic halves whatever gets past the metal.
+- **Repair.** Finished metal repairs at twice plain metal's price, the same
+  multiplier LR plastic has over plain plastic. The metal's own finish
+  decides this. The earlier reading doubled a metal repair when the plastic
+  layer was reflective; that is now fixed.
+
+How the system records it:
+
+- Each section's metal has one finish, following p. 49's rule of one type per
+  layer. The body's finish also covers a cycle (`design.metalFinish`). The
+  sidecar has its own finish, like its own plastic type
+  (`design.sidecarMetalFinish`). Both default to plain.
+- The finish is on the record sheet's design choices. After the first build
+  it is locked, like the plastic type. Encounter start and armor purchases
+  refuse a design whose finish differs from the recorded one. A vehicle built
+  before the record adopts its design's finish.
+- Metal finish changes on a built vehicle are not supported yet. They follow
+  as their own change.
+
+My implementation readings, not confirmed by Sacha:
+
+- Metal on armored accessories takes its section's finish, since p. 49 keeps
+  every armored part to one type per layer. The tenth is added wherever a
+  price is worked out from metal armor points: metal wheelguards, a
+  reinforced ram face, a decoy ram face or bumper spikes on a metal-only
+  facing, and metal aerodynamic parts. This applies at construction and in
+  purchase quotes. Metal wheelguard armor also halves lasers when the finish
+  is LR.
+- Finished metal worn to 0 points halves nothing, as with absent LR plastic.
+- Only wheelguard metal can be repaired at present (facing metal has no
+  repair job yet), so the repair price change applies there.
+
+Code: `module/rules/metal-finish.mjs`, `penetrateArmor` in
+`module/rules/combat.mjs`. Tests: `tests/metal-finish.test.mjs`, and the
+guard metal repair cases in `tests/gameplay.test.mjs`.
 
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 

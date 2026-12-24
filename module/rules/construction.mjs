@@ -1,3 +1,4 @@
+import {metalFactors} from "./metal-finish.mjs";
 import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
@@ -54,7 +55,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0 }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0 }) {
   choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -69,6 +70,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const suspensionCost = (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
   let handlingClass = (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   const [costFactor, weightFactor] = ARMOR[armorType];
+  // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
+  const [metalCost] = metalFactors(metalFinish);
   const armorPoints = FACINGS.reduce((sum, face) => sum + finite(armor[face] ?? 0, "Armor", { min: 0, integer: true }), 0);
   const metalPoints = FACINGS.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Metal armor", { min: 0, integer: true }), 0);
   let [tireCost, tireWeight, tireDP] = TIRES[tire];
@@ -79,7 +82,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (tireFireproof) tireCost *= 2;
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = baseWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
-  let cost = baseCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + armorPoints * armorCost * costFactor + metalPoints * armorCost * 2.5 + (wheels === 6 ? 100 : 0);
+  let cost = baseCost * (1 + chassisCost + suspensionCost + (reversed && trike ? 0.5 : 0)) + plantCost + wheels * tireCost + armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost + (wheels === 6 ? 100 : 0);
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers;
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
@@ -112,14 +115,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     }
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
-    const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * 2.5) : 0;
+    const ramCost = data.kind === "ramplate" ? 1.5 * ((armor.front ?? 0) * armorCost * costFactor + (metal.front ?? 0) * armorCost * metalCost) : 0;
     // A decoy face prices as five front armor points of the vehicle's material;
     // a front facing carrying only metal armor uses metal's cost/weight factors.
-    const decoy=data.kind==="decoyRamplate",decoyFactors=decoy&&!(armor.front??0)&&(metal.front??0)>0?[2.5,5]:[costFactor,weightFactor];
+    const decoy=data.kind==="decoyRamplate",decoyFactors=decoy&&!(armor.front??0)&&(metal.front??0)>0?[metalCost,5]:[costFactor,weightFactor];
     const decoyWeight=decoy?5*armorWeight*decoyFactors[1]:0,decoyCost=decoy?5*armorCost*decoyFactors[0]:0;
     // Bumper spikes price as five armor points of the vehicle's material on
     // their own facing; a metal-only facing uses metal's factors.
-    const spikes=data.kind==="bumperSpikes",spikeSide=data.mount??"front",spikeFactors=spikes&&!(armor[spikeSide]??0)&&(metal[spikeSide]??0)>0?[2.5,5]:[costFactor,weightFactor];
+    const spikes=data.kind==="bumperSpikes",spikeSide=data.mount??"front",spikeFactors=spikes&&!(armor[spikeSide]??0)&&(metal[spikeSide]??0)>0?[metalCost,5]:[costFactor,weightFactor];
     const spikeWeight=spikes?5*armorWeight*spikeFactors[1]:0,spikeCost=spikes?5*armorCost*spikeFactors[0]:0;
     // Body blades (p. 57) price as three plastic armor points of the body,
     // whatever armor the vehicle carries.
@@ -127,12 +130,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
-      try{guard=wheelguardConstruction({body,reversed,wheels,armorType},data,ARMOR[armorType]);}catch(error){guardErrors.push(error.message);}
+      try{guard=wheelguardConstruction({body,reversed,wheels,armorType,metalFinish},data,ARMOR[armorType]);}catch(error){guardErrors.push(error.message);}
       if((data.guardMetal?.max??0)>0&&metalPoints===0&&data.location!=="cargo")guardErrors.push("Metal wheelguards require metal armor on the vehicle.");
       if(data.location!=="cargo"){guardCorners.push(data.guardCorner);if(count!==1)guardErrors.push("Record each wheelguard as a separate item.");}
     }
     const aero=AERO_KINDS.includes(data.kind),aeroFactors=aero?ARMOR[choice(data.armorType??"plastic",Object.keys(ARMOR),"Aerodynamic material")]:[0,0];
-    const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?2.5:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
+    const aeroCost=25*armorCost*aeroFactors[0]*(data.aeroMetal?metalCost:1),aeroWeight=10*armorWeight*aeroFactors[1]*(data.aeroMetal?5:1);
     const primaryRounds = launcher ? (launcherFeeds?.find(feed => feed.id === "")?.rounds ?? []) : null;
     const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
@@ -153,7 +156,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     choice(sidecarArmorType, Object.keys(ARMOR), "sidecar armor type");
     sidecarResult = sidecarConstruction({
       body, frame: sidecar, side: sidecarSide, suspension: sidecarSuspension,
-      armorType: sidecarArmorType, armorFactors: ARMOR[sidecarArmorType],
+      armorType: sidecarArmorType, armorFactors: ARMOR[sidecarArmorType], metalFinish: sidecarMetalFinish,
       armor: sidecarArmor, metal: sidecarMetal, tireCost, tireWeight,
       items: sidecarItems, passenger: sidecarPassenger
     });

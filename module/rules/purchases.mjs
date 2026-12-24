@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {metalFactors} from "./metal-finish.mjs";
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -306,7 +307,7 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
   const [,,,,,armorCost,armorWeight]=BODIES[body];
-  const [costFactor,weightFactor]=layer==="metal"?[2.5,5]:ARMOR[resolvedArmorType];
+  const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[resolvedArmorType];
   const unitCost=armorCost*costFactor;
   const unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalArmor)??activePlan(profile?.armor);
@@ -366,7 +367,7 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
   finite(points,"Armor modification points",{min:1,integer:true});
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
   const {armorCost,armorWeight}=SIDECAR_FRAMES[frame];
-  const [costFactor,weightFactor]=layer==="metal"?[2.5,5]:ARMOR[armorType];
+  const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.sidecarMetalFinish):ARMOR[armorType];
   const unitCost=armorCost*costFactor,unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalSidecarArmor);
   const original=plan&&plan.frame===frame&&(layer==="metal"||plan.armorType===armorType);
@@ -442,7 +443,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
-    base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*2.5));
+    base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*metalFactors(design.metalFinish)[0]));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
   } else if(kind==="decoyRamplate"||kind==="bumperSpikes") {
     // Sacha, 2026-12-23: priced as at construction (p. 57), from the facing's installed armor when bought: five
@@ -451,7 +452,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="decoyRamplate"&&(data.mount??"front")!=="front")throw new Error("A decoy ram face mounts only at the front.");
     const facing=kind==="decoyRamplate"?"front":choice(data.mount??"front",["front","rear"],"bumper spike end");
     const metalOnly=armorFacingPoints(armor,metal,facing,"plastic")===0&&armorFacingPoints(armor,metal,facing,"metal")>0;
-    const [unitCost,unitWeight]=metalOnly?[2.5,5]:[costFactor,weightFactor];
+    const [unitCost,unitWeight]=metalOnly?metalFactors(design.metalFinish):[costFactor,weightFactor];
     base=roundCurrency(5*armorCost*unitCost);
     weight=roundCurrency(5*armorWeight*unitWeight);
   } else if(kind==="bodyBlades") {
@@ -461,7 +462,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   } else if(AERO_KINDS.includes(kind)) {
     if(cycle)throw new Error("Cycles cannot carry aerodynamic stabilizers.");
     if(kind==="airdam"&&trike&&!design.reversed)throw new Error("Only reversed trikes can carry a front aerodynamic stabilizer.");
-    const aeroFactors=data.aeroMetal?[2.5,5]:ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Aerodynamic material")];
+    const aeroFactors=data.aeroMetal?metalFactors(design.metalFinish):ARMOR[choice(data.armorType||"plastic",Object.keys(ARMOR),"Aerodynamic material")];
     base=roundCurrency(25*armorCost*aeroFactors[0]);
     weight=roundCurrency(10*armorWeight*aeroFactors[1]);
   } else if(kind==="wheelguard") {

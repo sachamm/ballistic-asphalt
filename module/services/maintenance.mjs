@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
@@ -68,7 +69,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(item&&(item.system.quantity??1)!==1)throw new Error("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:item.system.kind==="plant"?PLANTS[actor.system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
-    const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
+    const armorMultiplier=guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     if(cost>0&&funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }

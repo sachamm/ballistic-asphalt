@@ -8,6 +8,7 @@
 // lowest Mechanic level that may attempt the job); otherwise it is empty.
 // The service stays authoritative; this never permits or blocks a command.
 // Record admission (rules profiles) is checked by the caller before this.
+import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {conscious} from "./personal-effects.mjs";
 import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
@@ -151,7 +152,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     if(item&&(item.system.quantity??1)!==1)refuse("Split grouped components into individual records before repairing them.");
     const originalCost=armor?0:item.system.kind==="plant"?PLANTS[system.design.plant][0]:item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
-    const armorMultiplier=guardLayer==="metal"?2.5*(armorType.startsWith("reflective")?2:1):ARMOR_REPAIR_MULTIPLIERS[armorType];
+    const armorMultiplier=guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
     const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     requireFunds(fundsRecord,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
   }

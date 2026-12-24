@@ -12,23 +12,28 @@ import {ARMOR,BODIES,FACINGS} from "./construction.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
+import {sectionMetalFinish} from "./metal-finish.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 export const ARMOR_SECTIONS=["body","sidecar"];
 export const STORED_ARMOR_KIND="storedArmor";
 export const STORED_ARMOR_NOT_INSTALLABLE="Stored armor cannot be installed as a part. Armor of another type goes on only through an armor type change, which buys new points; stored armor can be sold or transferred.";
 export const ARMOR_TYPE_LOCKED="A built vehicle's armor type changes only through a paid armor type change; set the design's armor type back to the installed one.";
+export const METAL_FINISH_LOCKED="A built vehicle's metal armor finish changes only through a paid metal finish change; set the design's metal finish back to the installed one.";
 
 const typeKey=section=>section==="sidecar"?"sidecarArmorType":"armorType";
 export const sectionArmorType=(design,section)=>design?.[typeKey(section)]??"plastic";
 
-// The plastic armor types the vehicle was built or refitted with: {body, sidecar}. Once recorded, a design whose
-// type differs is refused (a free edit would change the type without the job). An unrecorded type (a vehicle
-// built before the record) adopts the design's.
+// The plastic armor types and metal finishes the vehicle was built or refitted with: {body, sidecar, bodyMetal,
+// sidecarMetal}. Once recorded, a design that differs is refused (a free edit would change the type without the
+// job). An unrecorded value (a vehicle built before the record) adopts the design's.
 export function builtArmorTypes(design,recorded={}) {
   if(recorded?.body&&sectionArmorType(design,"body")!==recorded.body)throw new Error(ARMOR_TYPE_LOCKED);
   if(design?.sidecar&&recorded?.sidecar&&sectionArmorType(design,"sidecar")!==recorded.sidecar)throw new Error(ARMOR_TYPE_LOCKED);
-  return {body:recorded?.body||sectionArmorType(design,"body"),sidecar:design?.sidecar?(recorded?.sidecar||sectionArmorType(design,"sidecar")):(recorded?.sidecar??"")};
+  if(recorded?.bodyMetal&&sectionMetalFinish(design,"body")!==recorded.bodyMetal)throw new Error(METAL_FINISH_LOCKED);
+  if(design?.sidecar&&recorded?.sidecarMetal&&sectionMetalFinish(design,"sidecar")!==recorded.sidecarMetal)throw new Error(METAL_FINISH_LOCKED);
+  return {body:recorded?.body||sectionArmorType(design,"body"),sidecar:design?.sidecar?(recorded?.sidecar||sectionArmorType(design,"sidecar")):(recorded?.sidecar??""),
+    bodyMetal:recorded?.bodyMetal||sectionMetalFinish(design,"body"),sidecarMetal:design?.sidecar?(recorded?.sidecarMetal||sectionMetalFinish(design,"sidecar")):(recorded?.sidecarMetal??"")};
 }
 
 // Per-point price and weight of a plastic type on this section.

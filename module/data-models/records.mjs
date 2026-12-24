@@ -51,8 +51,9 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
-      // The plastic armor types the body and the sidecar were built or refitted with (builtArmorTypes).
-      armorTypes:new SchemaField({body:text(),sidecar:text()}),
+      // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
+      // refitted with (builtArmorTypes).
+      armorTypes:new SchemaField({body:text(),sidecar:text(),bodyMetal:text(),sidecarMetal:text()}),
       // The original design's power unit type, for the p. 52 retrofit charge after a type change.
       originalPlant:text(),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
@@ -76,13 +77,15 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         plant: new StringField({initial: "car3"}),
         tire: new StringField({initial: "resistant"}),
         armorType: new StringField({initial: "plastic"}),
+        metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
         budget: number({min: 0}),
         steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), reversed: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
-        sidecarArmorType: new StringField({initial: "plastic"})
+        sidecarArmorType: new StringField({initial: "plastic"}),
+        sidecarMetalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]})
       }),
       crew: new ArrayField(new SchemaField({actorId: text(),role: new StringField({initial: "driver"})})),
       tires: new ArrayField(new SchemaField({label: text(),corner: text(),value: count(),max: count(),missing:flag(),wheelLost:flag()})),
