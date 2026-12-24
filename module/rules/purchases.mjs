@@ -690,7 +690,7 @@ export function sidecarFramePart(quote) {
 // The design fields a stored sidecar frame sets when it is fitted.
 export function sidecarFrameDesign(stock) {
   const data=stock?.system??{};
-  return {sidecar:choice(data.sidecarFrame,Object.keys(SIDECAR_FRAMES),"sidecar frame"),sidecarSide:choice(data.sidecarSide,["left","right"],"sidecar side"),sidecarSuspension:choice(data.sidecarSuspension,Object.keys(SIDECAR_SUSPENSIONS),"sidecar suspension"),sidecarArmorType:choice(data.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type")};
+  return {sidecar:choice(data.sidecarFrame,Object.keys(SIDECAR_FRAMES),"sidecar frame"),sidecarSide:choice(data.sidecarSide,["left","right"],"sidecar side"),sidecarSuspension:choice(data.sidecarSuspension,Object.keys(SIDECAR_SUSPENSIONS),"sidecar suspension"),sidecarArmorType:choice(data.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type"),sidecarMetalFinish:metalFinish(data.sidecarMetalFinish)};
 }
 
 // A suspension upgrade for a cycle or its sidecar after the first build (issue #23). Sacha, 2026-12-23: a deliberate
