@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Issue #225: the scene reads behind a 3D line-of-fire check through clouds. The geometry is in rules/cloud-lines.mjs.
-import {cloudVolumes} from "../rules/cloud-lines.mjs";
+import {cloudLineDistance,cloudVolumes,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterCorners} from "../rules/geometry.mjs";
 
 const CLOUD_KINDS=["smoke","paint","burningOil"];
 
-// Every smoke, paint and burning-oil cloud on the scene, on any level, as volumes from its level's floor
-// (Level.elevation.bottom). `roadZones` is gameplay's field reader, called without a counter so no level is filtered.
-export function sceneCloudVolumes(scene,scale,roadZones) {
+// Every smoke, paint and burning-oil cloud on the scene (or only `kinds`), on any level, as volumes from its level's
+// floor (Level.elevation.bottom). `roadZones` is gameplay's field reader, called with `state` (the current encounter
+// when omitted) and without a counter, so no level is filtered.
+export function sceneCloudVolumes(scene,scale,roadZones,{state,kinds=CLOUD_KINDS}={}) {
   // Scene.levels is a keyed collection: its keys are the level ids a Drawing's levels name. Foundry's Collection
   // iterates its values, so the id and level pairs are read through entries().
   const floors=new Map();
   for(const [id,level] of scene.levels instanceof Map?scene.levels.entries():[]){const bottom=level?.elevation?.bottom;floors.set(id,Number.isFinite(bottom)?bottom:0);}
-  const zones=roadZones(scene,scale).filter(zone=>CLOUD_KINDS.includes(zone.data.kind)).map(zone=>({polygon:counterCorners(zone.pose,zone.length,zone.width),levels:zone.levels}));
+  const zones=roadZones(scene,scale,state).filter(zone=>kinds.includes(zone.data.kind)).map(zone=>({polygon:counterCorners(zone.pose,zone.length,zone.width),levels:zone.levels}));
   return cloudVolumes(zones,floors);
 }
 
@@ -20,4 +21,12 @@ export function sceneCloudVolumes(scene,scale,roadZones) {
 export function counterElevation(token) {
   const value=token?.toObject?.(true)?.elevation??token?.elevation;
   return Number.isFinite(value)?value:0;
+}
+
+// Issue #229: the ground distance of a grenade's throw or launch line inside clouds, from `height` above the firing
+// counter (#225 heights) down to the target square at that counter's elevation. No field reader, no clouds.
+export function groundTargetCloudDistance({scene,scale,roadZones,state,token,origin,target,height}) {
+  if(!roadZones)return 0;
+  const floor=counterElevation(token);
+  return cloudLineDistance({...origin,z:floor+height},{...target,z:floor+targetHeight({ground:true})},sceneCloudVolumes(scene,scale,roadZones,{state}));
 }

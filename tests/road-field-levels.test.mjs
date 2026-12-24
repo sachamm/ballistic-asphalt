@@ -95,7 +95,8 @@ test("a field saved before levels were recorded still affects every level",async
 });
 
 test("smoke on another level does not block a searchlight between two counters",async()=>{
-  scene.levels.set(UPPER,{});
+  // Issue #229: the beam is traced in 3D, so the upper level needs a floor above the counters' heights.
+  scene.levels.set(UPPER,{elevation:{bottom:30}});
   const p=driver("Spotter"),q=driver("Target driver"),a=vehicle("Lamp car",p),b=vehicle("Dark car",q);game.actors.push(p,q,a,b);
   token(a,0,400,0);const target=token(b,0,0,180);
   await command("preset",a,{preset:"searchlight"});const lamp=a.items.at(-1);
