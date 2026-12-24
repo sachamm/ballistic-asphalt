@@ -106,15 +106,17 @@ export function originalMagazinePlan(actor) {
 
 export function magazinePurchaseRequest(actor,payload,designFor=null) {
   const weapon=actor.items.get(payload.itemId);
-  if(weapon?.type!=="weapon"||weapon.system.location==="cargo")throw new Error("Choose an installed weapon.");
+  if(weapon?.type!=="weapon"||weapon.system.location==="cargo"||weapon.system.personal)throw new Error("Choose an installed weapon.");
   const hardware=choice(payload.hardware,Object.keys(MAGAZINE_HARDWARE),"magazine hardware"),spec=MAGAZINE_HARDWARE[hardware];
-  const waiting=(actor.system.service?.salvaged??[]).filter(entry=>MAGAZINE_HARDWARE_KINDS.includes(entry?.system?.kind));
+  // Entries whose weapon is gone can never be installed, so they claim no original slot.
+  const waiting=(actor.system.service?.salvaged??[]).filter(entry=>MAGAZINE_HARDWARE_KINDS.includes(entry?.system?.kind)&&actor.items.get(entry.system.weaponId));
   if(hardware==="selector"&&waiting.some(entry=>entry.system.kind===spec.kind&&entry.system.weaponId===weapon.id))throw new Error("A magazine selector for this weapon is already waiting in the parts inventory; install it instead.");
   const original=originalMagazinePlan(actor),key=magazineHardwareKey(weapon,hardware);
   const quote=magazinePurchaseQuote(weapon,hardware,{original,installed:actor.items.contents,pending:waiting.filter(entry=>entry.system.hardwareKey===key).length});
-  if(designFor) {
-    // Every magazine already bought for this weapon counts toward the design with the new one.
-    const feeds=waiting.filter(entry=>entry.system.kind==="magazine"&&entry.system.weaponId===weapon.id).length+(hardware==="magazine"?1:0);
+  if(designFor&&hardware==="magazine") {
+    // Every magazine already bought for this weapon counts toward the design with the new one. A selector has no
+    // weight or space, so it needs no design check.
+    const feeds=waiting.filter(entry=>entry.system.kind==="magazine"&&entry.system.weaponId===weapon.id).length+1;
     let data=weapon.toObject().system;
     for(let n=0;n<feeds;n++)data=fitMagazineHardware({type:"weapon",system:data},"magazine",`check-${n}`);
     const proposed=designFor(actor.items.contents.map(item=>item.id===weapon.id?{...item.toObject(),system:data}:item.toObject()));

@@ -6,7 +6,7 @@
 // ten-percent charge applies unless the hardware fills a vacant original slot.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {execute} from "../module/services/gameplay.mjs";
+import {designFor,execute} from "../module/services/gameplay.mjs";
 import {magazineHardwareKey,magazinePlan,magazinePurchaseQuote} from "../module/rules/purchases.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
@@ -105,7 +105,7 @@ test("a saved successful roll whose weapon update was cancelled is finished by i
   assert.equal(a.system.service.salvaged.length,0);
 });
 
-test("magazine hardware is refused for beam and cargo weapons, players and encounters, and can't be transferred or fitted once its weapon is gone",async()=>{
+test("magazine hardware is refused for beam and cargo weapons and players, and can't be transferred or fitted once its weapon is gone",async()=>{
   const {p,a,weapon,buy}=await armed({mechanic:0});
   await a.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.laser),_id:"beamWeapon000001",system:{...structuredClone(PRESETS.laser.system),location:"equipment"}}],{keepId:true});
   const beam=a.items.get("beamWeapon000001");
@@ -122,6 +122,31 @@ test("magazine hardware is refused for beam and cargo weapons, players and encou
   await command("removeEquipment",a,{itemId:weapon.id});
   p.system.mechanic=2;
   await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${entry.inventoryId}`,person:p.id,tools:"basic"}),/no longer on this vehicle/);
+});
+
+test("a feed the design can't carry is refused before any charge, counting feeds already bought for that weapon",async()=>{
+  const {a,weapon,buy}=await armed();
+  // Fill the design's interior with a weightless part taking every space left.
+  const stats=designFor(a);
+  await a.createEmbeddedDocuments("Item",[{_id:"spaceFiller00001",name:"Space filler",type:"component",system:{kind:"accessory",location:"equipment",weight:0,cost:0,spaces:stats.spaces-stats.usedSpaces,durability:{value:1,max:1}}}],{keepId:true});
+  const filler=a.items.get("spaceFiller00001");
+  assert.equal(designFor(a).valid,true);
+  await assert.rejects(buy("magazine"),/space/i);
+  // With one space free, a feed already bought and waiting for this weapon takes it.
+  await filler.update({"system.spaces":filler.system.spaces-1});
+  a.system.service.salvaged.push({inventoryId:"waiting-feed",name:"Extra magazine for Test gun",type:"component",system:{kind:"magazine",weaponId:weapon.id,hardwareKey:"waiting",location:"equipment",weight:15,cost:50,spaces:1,durability:{value:1,max:1}}});
+  await assert.rejects(buy("magazine"),/space/i);
+  assert.equal(fundsBalance(a.system.service),1000);assert.equal(a.system.service.log.length,0);
+  // A selector has no weight or space, so it is still bought.
+  await buy("selector");
+  assert.equal(weapon.system.magazineSwitch,true);
+});
+
+test("an encounter in progress refuses a magazine purchase",async()=>{
+  const {a,buy}=await armed();
+  await command("start");
+  await assert.rejects(buy("magazine"),/between encounters/);
+  assert.equal(fundsBalance(a.system.service),1000);
 });
 
 test("the original hardware plan counts feeds and selectors per weapon slot, leaving out cargo",()=>{

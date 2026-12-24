@@ -2875,6 +2875,10 @@ it**, so no recharge service is needed. Built as follows:
   queue (see the trust boundary in docs/architecture.md). Finishing a stored
   installation goes through the ordinary service command on the same queue.
 
+The rules are `purchasedPlantPart` and `installedPlantCharge` in
+`module/rules/purchases.mjs`, and the command is `purchasePlant`. Tests are in
+`tests/plant-purchase.test.mjs`.
+
 Issue #23 paid magazine hardware (Classic 2014 p. 57 for the extra feed's $50,
 15 lb, one space and one weapon DP and the $250 selector; p. 41 for the
 installation rolls; p. 52 for the ten-percent charge). Between encounters the
@@ -2909,10 +2913,6 @@ inventory to be installed later with no further charge.
   tools, like the other design and setup tools.
 
 Tests are in `tests/paid-magazines.test.mjs`.
-
-The rules are `purchasedPlantPart` and `installedPlantCharge` in
-`module/rules/purchases.mjs`, and the command is `purchasePlant`. Tests are in
-`tests/plant-purchase.test.mjs`.
 
 Issue #23 paid sidecar armor (Classic 2014 p. 52 for the sidecar frames'
 per-point armor cost and weight, armor in all six locations and one material

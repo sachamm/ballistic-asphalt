@@ -137,7 +137,7 @@ export function magazinePlan(items,{legacy=false}={}) {
 
 // Whether a weapon can take this hardware now; returns the weapon data with it fitted.
 export function fitMagazineHardware(weapon,hardware,id) {
-  if(weapon?.type!=="weapon"||weapon.system.location==="cargo")throw new Error("Choose an installed weapon.");
+  if(weapon?.type!=="weapon"||weapon.system.location==="cargo"||weapon.system.personal)throw new Error("Choose an installed weapon.");
   const data=weapon.system;
   choice(hardware,Object.keys(MAGAZINE_HARDWARE),"magazine hardware");
   if(data.kind==="laser"||data.disposable)throw new Error("This weapon does not support magazine hardware.");
