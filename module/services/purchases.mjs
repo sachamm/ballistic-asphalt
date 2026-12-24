@@ -3,7 +3,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
-import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
 import {inventoryService,proposedInstallDesign} from "./inventory-service.mjs";
@@ -132,6 +132,20 @@ export async function purchaseSidecar(actor,payload,state,user,roll,designFor,re
   const context=purchaseContext(actor,payload,state,user);
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="sidecarFrame"))throw new Error("A sidecar frame is already waiting in the parts inventory; install it instead.");
   const {quote,part}=sidecarFrameRequest(actor,payload);
+  return stockAndInstall(actor,part,quote,context,{},roll,designFor,recalculate);
+}
+
+// A cycle or sidecar suspension upgrade (issue #23; Sacha's 2026-12-23 house rule, departing from p. 52): the new
+// suspension's p. 53 percentage of the frame cost plus the retrofit charge, checked against the design before any
+// money moves, then the ordinary purchase and resumable Easy installation. One kit waits in the inventory at a time.
+export function suspensionUpgradeRequest(actor,payload={}) {
+  const quote=suspensionUpgradeQuote({design:actor.system.design,target:payload.target,suspension:payload.suspension,sidecarAttached:actor.system.sidecar?.attached!==false});
+  return {quote,part:suspensionKitPart(quote)};
+}
+export async function purchaseSuspension(actor,payload,state,user,roll,designFor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="suspensionKit"))throw new Error("A suspension kit is already waiting in the parts inventory; install it instead.");
+  const {quote,part}=suspensionUpgradeRequest(actor,payload);
   return stockAndInstall(actor,part,quote,context,{},roll,designFor,recalculate);
 }
 

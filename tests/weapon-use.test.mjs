@@ -11,6 +11,7 @@ const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustSe
 NOT_WEAPON_USE.add("purchasePlant");
 NOT_WEAPON_USE.add("changeTireType");
 NOT_WEAPON_USE.add("purchaseSidecar");
+NOT_WEAPON_USE.add("purchaseSuspension");
 NOT_WEAPON_USE.add("clearDrowned");
 // The GM buys magazine hardware for a weapon (#23).
 NOT_WEAPON_USE.add("purchaseMagazine");
