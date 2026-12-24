@@ -1607,7 +1607,7 @@ async function startEncounter(user) {
     stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=startScene?linkedFoot(actor,startScene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
-    if(installedPlants.has(actor.uuid)&&!actor.system.installedPlant)await actor.update({"system.installedPlant":installedPlants.get(actor.uuid)});
+    if(installedPlants.has(actor.uuid)&&(!actor.system.installedPlant||!actor.system.originalPlant))await actor.update({"system.installedPlant":installedPlants.get(actor.uuid),"system.originalPlant":actor.system.originalPlant||installedPlants.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalMagazines?.recorded)await actor.update({"system.originalMagazines":magazinePlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});

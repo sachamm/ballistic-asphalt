@@ -37,7 +37,7 @@ import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sour
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
 import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
-import { BODIES, PLANTS, TIRES, FACINGS,ARMOR } from "../rules/construction.mjs";
+import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rules/construction.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -1708,6 +1708,7 @@ function requireCapturedCounter(uuid,actorUuid) {
 // The same family's power unit types, each with its price; the design's own type is selected.
 function plantPurchaseOffer(actor) {
   try{
+    installedPlantType(actor.system.design,actor.system.installedPlant);
     const {quote}=plantPurchaseRequest(actor),small=/^(cycle|trike)/.test(actor.system.design.body);
     const types=Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small).flatMap(key=>{
       try{const {quote:price}=plantPurchaseRequest(actor,{plant:key});return [{value:key,selected:key===actor.system.design.plant,label:`${key}${key===actor.system.design.plant?" (same type)":""}: $${price.total} ($${price.surcharge} retrofit surcharge)`}];}
