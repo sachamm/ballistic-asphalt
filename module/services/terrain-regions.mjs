@@ -7,6 +7,7 @@ import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs"
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
+import {drownPlant} from "./drowning.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -48,7 +49,7 @@ function noteText(step) {
   case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
   case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`}`;}
-  case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out and stops working until dried out (GM records this)`;
+  case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out`;
   case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
   case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
@@ -105,7 +106,11 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
       if(damaged)reports.push(...await tiresAt(tires,step.pose));
     } else if(step.type==="hazard") {
       reports.push(`${label}: D${step.difficulty} hazard; ${await hazardAt(step.difficulty,step.pose)}`);
-    } else reports.push(`${actor.name}, ${noteText(step)}`);
+    } else {
+      reports.push(`${actor.name}, ${noteText(step)}`);
+      // Drowning out (Classic p. 24): the power unit is drowned where the move stops.
+      if(step.code==="water-stall"){const line=await drownPlant(actor,phase);if(line)reports.push(line);}
+    }
   }
   return reports;
 }
@@ -242,7 +247,7 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
     if(!water.length)return [];
     const names=water.map(region=>region.name).join(", ");
     const result=waterTurnDeceleration({speed:actor.system.speed,depths:water.map(region=>region.depthFeet),suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"});
-    if(result.stalled)return [`${actor.name}, ${names}: ${result.depthFeet} ft of water is past its depth limit; it drowns out (GM records this), so no water speed loss is applied`];
+    if(result.stalled)return [`${actor.name}, ${names}: ${result.depthFeet} ft of water is past its depth limit; it drowns out, so no water speed loss is applied`];
     if(result.loss===null)return [`${actor.name}, ${names}: GM sets the speed loss for ${result.depthFeet} ft of water`];
     if(result.loss===0||result.speed===actor.system.speed)return [];
     if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];

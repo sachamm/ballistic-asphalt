@@ -44,6 +44,8 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {installArmor,purchaseAccessory,purchaseArmor,purchaseMagazine,purchasePlant,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer} from "./inventory-service.mjs";
+import {settleDrowning,clearDrowned,dryOutPlants} from "./drowning.mjs";
+import {plantDrowned} from "../rules/drowning.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
@@ -293,7 +295,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant","clearDrowned"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -494,6 +496,12 @@ export function registerGameplay() {
   for(const change of ["create","update","delete"])Hooks.on(`${change}RegionBehavior`,behavior=>{if(behavior?.parent)regionChanged(behavior.parent);});
   for(const change of ["create","update","delete"])Hooks.on(`${change}Region`,(document,...rest)=>{noteOutsideEdit(document,change==="update"?rest[1]:rest[0]);regionChanged(document,change==="update"?rest[0]:undefined);});
   for(const event of ["canvasReady","canvasTearDown","controlToken","updateUser"])Hooks.on(event,()=>clearPreview());
+  // Drowned power units dry out when the world clock reaches their time (Classic p. 24).
+  Hooks.on("updateWorldTime",worldTime=>{
+    if(!primaryGM())return;
+    serialGM(async()=>{const lines=await dryOutPlants(game.time?.worldTime??worldTime);if(lines.length)await ChatMessage.create({content:`<article class="ba-result"><h3>Ballistic Asphalt</h3>${lines.map(line=>`<p>${escape(line)}</p>`).join("")}</article>`});})
+      .catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt drying out",error);});
+  });
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
     serialGM(()=>commandGate(message.id,async () => {
@@ -1851,7 +1859,7 @@ async function advancePhase(user,payload) {
     // A rider's 2.5 mph push (Classic p. 14) is not engine-driven, so only a
     // missing or incapacitated rider stops it at the end of the turn.
     const riderPush=vehicleFamily(actor.system.design.body)==="cycle"&&actor.system.speed===-CYCLE_PUSH_SPEED;
-    const engineOut=!plant || plant.system.durability.value<=0 || actor.system.power.value<=0||actor.system.ignition?.running===false;
+    const engineOut=!plant || plant.system.durability.value<=0 || plantDrowned(plant) || actor.system.power.value<=0||actor.system.ignition?.running===false;
     if(wheelDisabled(actor))update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-30);
     else if(!driver || driver.system.health.value<2 || (engineOut&&!riderPush)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-5);
     // Classic pp. 15-16: a vehicle in flight cannot decelerate; it keeps its
@@ -1864,6 +1872,8 @@ async function advancePhase(user,payload) {
     if(newExplosion)await confirmExplosion();
     // A vehicle in flight is not in the water below it (and keeps its speed).
     if(actor.system.turnState?.airborne==null)summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
+    // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
+    summaries.push(...await settleDrowning(actor,{water:()=>{if(actor.system.turnState?.airborne!=null)return [];const token=encounterCounter(actor);return token?vehicleWater(token,{tokenPose}):null;},stamp:`${state.id}:${state.turn}`,roll}));
     await settleDependents(actor,fire.damage?armorLossFlags(actor.system.armor):{});
     if(fire.damage)for(const side of ["front","rear"])await settleAerodynamics(actor,side,1);
     if(fire.damage&&!fire.exploded)await burnWheelguards(actor);
@@ -2076,6 +2086,8 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="purchaseMagazine")return purchaseMagazine(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
+  // Drowning out (Classic p. 24): the GM may clear a drowned power unit at any time.
+  if(action==="clearDrowned"){requireGM(user);if(actor.type!=="vehicle")throw new Error("Only a vehicle has a power unit to clear.");return clearDrowned(actor);}
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
   if(action==="edgeCornerClear"){requireGM(user);return clearEdgeCorner(actor);}
   if(action==="edgeLandingClear"){requireGM(user);return clearEdgeLanding(actor);}

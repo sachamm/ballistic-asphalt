@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Drowning out (Classic p. 24; Sacha, 2026-12-23): the power unit's drowned
+// state is written by the active GM only: on entering deep water (a move's
+// water stop, or the end of a turn in it), on leaving it (the 1d6-hour drying
+// roll, saved with its dry-out world time in one write), when the world clock
+// reaches that time (updateWorldTime) and when the GM clears it by hand (a GM
+// query on the one queue). Each write carries the step that made it (`stamp`)
+// and is read back.
+import {DRY,drownedState,drownedRecord,dryingRecord,dryingDue} from "../rules/drowning.mjs";
+import {waterTravelResult} from "../rules/terrain.mjs";
+import {gmNotice,failureText} from "./gm-notice.mjs";
+
+const plantOf=actor=>actor?.items?.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")??null;
+
+// Seconds in an hour of the world's calendar (Foundry's default is 3600).
+export function secondsPerHour() {
+  const days=globalThis.game?.time?.calendar?.days,minutes=days?.minutesPerHour,seconds=days?.secondsPerMinute;
+  return Number.isFinite(minutes)&&Number.isFinite(seconds)&&minutes>0&&seconds>0?minutes*seconds:3600;
+}
+const worldTime=()=>{const time=globalThis.game?.time?.worldTime;return typeof time==="number"&&Number.isFinite(time)?time:null;};
+
+// Whether the deepest of these water Regions is past the vehicle's depth limit.
+export function pastDepthLimit(actor,water) {
+  if(!water?.length)return false;
+  const depthFeet=Math.max(...water.map(region=>region.depthFeet));
+  return waterTravelResult({depthFeet,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"}).stalled;
+}
+
+// Entering (or going back into) deep water. Returns a report line, or ""
+// when the unit was already drowned in the water (or there is no unit).
+export async function drownPlant(actor,stamp) {
+  const plant=plantOf(actor);
+  if(!plant)return "";
+  const before=drownedState(plant.system);
+  if(before?.wet)return "";
+  await plant.update({"system.drowned":drownedRecord(stamp)});
+  if(drownedState(plant.system)?.wet!==true)return `${actor.name}: the power unit's drowned state was not confirmed saved; GM checks the power unit`;
+  return before?`${actor.name}: back in deep water before drying out; the power unit is drowned again and its drying time is discarded`:`${actor.name}: the power unit is drowned (not damaged); no power until it dries out`;
+}
+
+// End of turn: a vehicle whose counter is in water past its depth limit is
+// drowned; a drowned one that is no longer in it rolls 1d6 hours to dry out
+// and saves the roll with the world time it dries out at. `water` is the
+// water under its counter (empty in flight, null with no counter); it may throw.
+export async function settleDrowning(actor,{water,stamp,roll}) {
+  if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
+  const plant=plantOf(actor);
+  if(!plant)return [];
+  try {
+    const regions=water();
+    if(regions==null)return [];
+    if(pastDepthLimit(actor,regions)){const line=await drownPlant(actor,stamp);return line?[line]:[];}
+    if(drownedState(plant.system)?.wet!==true)return [];
+    const now=worldTime();
+    if(now===null)return [`${actor.name}: left the deep water, but the world clock is unavailable; the power unit stays drowned until the GM clears it`];
+    const result=await roll("1d6"),hours=result.total;
+    const record=dryingRecord({worldTime:now,hours,secondsPerHour:secondsPerHour(),stamp});
+    await plant.update({"system.drowned":record});
+    const saved=drownedState(plant.system);
+    if(saved?.wet!==false||saved.dryAt!==record.dryAt)return [`${actor.name}: left the deep water and rolled ${hours} hours to dry out, but the drying time was not confirmed saved; GM checks the power unit`];
+    return [`${actor.name}: out of the deep water; the power unit dries out in ${hours} hours (1d6) of world time`];
+  } catch(error) {
+    console.warn("ballistic-asphalt | drowning step failed",error);
+    gmNotice(`${actor.name}: the drowned power unit was not settled: ${failureText(error)}.`);
+    return [`${actor.name}: the drowned power unit was not settled (the GM has the reason); GM checks it`];
+  }
+}
+
+// The GM's hand clear, at any time. Returns the report.
+export async function clearDrowned(actor) {
+  const plant=plantOf(actor);
+  if(!plant||!drownedState(plant.system))throw new Error("This vehicle's power unit is not drowned.");
+  await plant.update({"system.drowned":{...DRY}});
+  if(drownedState(plant.system))throw new Error("The cleared drowned state was not confirmed saved; check the power unit.");
+  return `${actor.name}: the GM cleared the drowned power unit; it works again.`;
+}
+
+// Every vehicle the world holds: world actors and unlinked counters' actors.
+function everyVehicle() {
+  const seen=new Set(),list=[];
+  const add=actor=>{if(actor?.type==="vehicle"&&!seen.has(actor.uuid)){seen.add(actor.uuid);list.push(actor);}};
+  for(const actor of globalThis.game?.actors??[])add(actor);
+  for(const scene of globalThis.game?.scenes??[])for(const token of scene.tokens??[])if(token.actorLink===false)add(token.actor);
+  return list;
+}
+
+// The world clock moved (updateWorldTime, active GM): every drying power unit
+// whose time has come dries out. Returns the report lines.
+export async function dryOutPlants(time=worldTime()) {
+  if(typeof time!=="number"||!Number.isFinite(time))return [];
+  const lines=[];
+  for(const actor of everyVehicle()) {
+    const plant=plantOf(actor);
+    if(!plant||!dryingDue(plant.system,time))continue;
+    try {
+      await plant.update({"system.drowned":{...DRY,stamp:`dried:${time}`}});
+      lines.push(drownedState(plant.system)?`${actor.name}: the power unit's drying time has passed, but its dry state was not confirmed saved; GM checks it`:`${actor.name}: the power unit has dried out and works again.`);
+    } catch(error) {
+      console.warn("ballistic-asphalt | drying out failed",error);
+      gmNotice(`${actor.name}: the power unit's drying time has passed, but it was not cleared: ${failureText(error)}.`);
+    }
+  }
+  return lines;
+}

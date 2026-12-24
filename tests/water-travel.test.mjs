@@ -134,7 +134,7 @@ test("off-road suspension counts only water over 1.5 ft, and depths the rules do
 test("water past the depth limit is noted for drowning out, not decelerated",async()=>{
   const {car}=await moving({speed:40});
   terrainRegion("River",{kind:"water",depthFeet:2},[AROUND]);
-  assert.match(await endTurn(car),/Car, River: 2 ft of water is past its depth limit; it drowns out \(GM records this\), so no water speed loss is applied/);
+  assert.match(await endTurn(car),/Car, River: 2 ft of water is past its depth limit; it drowns out, so no water speed loss is applied/);
   assert.equal(car.system.speed,35);
 });
 
