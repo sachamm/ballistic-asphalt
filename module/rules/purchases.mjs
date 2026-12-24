@@ -436,11 +436,16 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(kind!=="tire") {
     const plan=activePlan(originalAccessories)??activePlan(profile?.accessories)??{slots:[]};
     const key=accessoryDesignKey(item,design);
-    // Plans recorded before spike sets were keyed by end hold them under the general key, for either end.
-    const legacySpikes=kind==="bumperSpikes"?plan.slots.find(slot=>slot.key===LEGACY_SPIKE_KEY)?.count??0:0;
-    const originalCount=(plan.slots.find(slot=>slot.key===key)?.count??0)+legacySpikes;
-    const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&!other.system.personal&&accessoryDesignKey(other,design)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
-    originalMatch=installedCount<originalCount;
+    const slotCount=slotKey=>plan.slots.find(slot=>slot.key===slotKey)?.count??0;
+    const installedOf=slotKey=>installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&!other.system.personal&&accessoryDesignKey(other,design)===slotKey).reduce((count,other)=>count+(other.system.quantity??1),0);
+    let originalCount=slotCount(key);
+    if(kind==="bumperSpikes") {
+      // Plans recorded before spike sets were keyed by end hold them under the general key, for either end; a set
+      // already on the other end beyond that end's own slots takes one of them.
+      const otherKey=JSON.stringify([kind,(data.mount??"front")==="front"?"rear":"front"]);
+      originalCount+=Math.max(0,slotCount(LEGACY_SPIKE_KEY)-Math.max(0,installedOf(otherKey)-slotCount(otherKey)));
+    }
+    originalMatch=installedOf(key)<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
   const procedure=resolveInstallationProcedure(item);

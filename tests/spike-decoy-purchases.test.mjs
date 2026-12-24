@@ -79,6 +79,16 @@ test("an accessory plan recorded before spike sets were keyed by end counts its 
   a.system.originalAccessories={recorded:true,origin:"first-build",slots:[{key:JSON.stringify(["bumperSpikes",0,0,0,0]),count:1}]};
   await command("purchaseAccessory",a,{preset:"bumperSpikesRear",person:p.id,tools:"basic"});
   assert.equal(a.system.service.log.at(-2).retrofitCost,0);assert.equal(fundsBalance(a.system.service),920);
+  // That one legacy set is now taken by the rear, so a front set pays the charge.
+  await command("purchaseAccessory",a,{preset:"bumperSpikesFront",person:p.id,tools:"basic"});
+  assert.equal(a.system.service.log.at(-2).retrofitCost,8);assert.equal(fundsBalance(a.system.service),832);
+});
+
+test("a legacy spike set still fitted on one end leaves no waiver for the other end",async()=>{
+  const {p,a}=await car({fit:["bumperSpikesFront"]});
+  a.system.originalAccessories={recorded:true,origin:"legacy-current",slots:[{key:JSON.stringify(["bumperSpikes",0,0,0,0]),count:1}]};
+  await command("purchaseAccessory",a,{preset:"bumperSpikesRear",person:p.id,tools:"basic"});
+  assert.equal(a.system.service.log.at(-2).retrofitCost,8);assert.equal(fundsBalance(a.system.service),912);
 });
 
 test("spikes the design refuses (beside a real ram face) are refused before any charge",async()=>{
