@@ -2754,8 +2754,8 @@ in `tests/salvage-install-difficulty.test.mjs`. Still refused:
 - Decoy ram faces and bumper spikes, whose price follows the body and has no
   campaign quote yet (their installation would be Easy).
 
-Power plant replacement purchases are now wired (see "Replacement power
-units" below).
+Power plant replacement purchases are now wired (see the "Issue #23 replacement
+power units" entry below).
 
 Campaign GM purchases of
 component presets now share the weapon purchase path. They debit service funds,
