@@ -3,7 +3,7 @@ import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
-import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
@@ -95,6 +95,23 @@ export async function purchaseAccessory(actor,payload,state,user,roll,designFor,
   const part=accessoryPurchasePart(actor,payload);
   const quote=accessoryPurchaseQuote(actor,part);
   if(!quote.installSupported)throw new Error("This accessory has no verified installation difficulty; GM adjudication is required.");
+  return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
+}
+
+// A replacement power unit (Classic p. 49 price, p. 52 retrofit charge, p. 41 Hard job), bought only once the old
+// unit is out and installed through the same paid stock and resumable installation as other parts. Sacha,
+// 2026-12-23: it arrives fully charged, and the old unit's charge leaves with it (set when its installation finishes).
+// The active GM resolves it on the one queue (GM_QUERY_ACTIONS in gameplay.mjs).
+export function plantPurchaseRequest(actor) {
+  if(actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit before buying a replacement.");
+  if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="plant"&&entry.arrivesCharged===true))throw new Error("A bought power unit is already waiting in the parts inventory; install it instead.");
+  const part=purchasedPlantPart(actor.system.design);
+  return {part,quote:accessoryPurchaseQuote(actor,part)};
+}
+
+export async function purchasePlant(actor,payload,state,user,roll,designFor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  const {part,quote}=plantPurchaseRequest(actor);
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
 }
 

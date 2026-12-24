@@ -427,7 +427,11 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const plan=activePlan(originalAccessories)??activePlan(profile?.accessories)??{slots:[]};
     const key=accessoryDesignKey(item,design),originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
     const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&!other.system.personal&&accessoryDesignKey(other,design)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
-    originalMatch=installedCount<originalCount;
+    // A first build records its accessories before it creates the power unit, so a plan with no
+    // plant slot names none: the design's own plant is then the original one (p. 52 charges only
+    // parts that vary from the original design).
+    const plantOriginal=kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))?Number(key===accessoryDesignKey({type:"component",system:{kind:"plant"}},design)):0;
+    originalMatch=installedCount<Math.max(originalCount,plantOriginal);
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
   const procedure=resolveInstallationProcedure(item);
@@ -445,6 +449,22 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     batchSize,
     installSupported
   };
+}
+
+// Sacha, 2026-12-23: a newly bought replacement power plant arrives fully
+// charged, and the old plant's charge leaves with it. The bought unit is the
+// design's own plant (the only one the vehicle accepts), recorded as the first
+// build records it; its inventory entry carries arrivesCharged until installed.
+export function purchasedPlantPart(design) {
+  const plantKey=choice(design?.plant,Object.keys(PLANTS),"power plant"),plantDP=PLANTS[plantKey][3];
+  return {name:"Power unit",type:"component",arrivesCharged:true,system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
+}
+
+// The charge an installed part sets on the vehicle: full capacity for a bought
+// plant, none (the current charge stays) for any other part, a salvaged plant included.
+export function installedPlantCharge(stock,capacity) {
+  if(stock?.system?.kind!=="plant"||stock.arrivesCharged!==true)return null;
+  return finite(capacity,"Power unit capacity",{min:0,integer:true});
 }
 
 export function createPaidModificationStock(quote,item=null) {
