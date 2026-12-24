@@ -3191,7 +3191,10 @@ Implementation choices, not yet confirmed by Sacha:
 - **Retrofit charge.** It always applies, including when the vehicle returns
   to its first-build suspension.
 - **Sale.** A stored kit has no DP rating, so it sells for a quarter of its
-  base price (#236). Tests are in `tests/suspension-upgrade.test.mjs`.
+  base price (#236).
+- **Frame cost.** A kit records the frame cost it was priced for. It fits
+  only a cycle or sidecar of that frame cost, so a kit transferred to another
+  vehicle cannot fit a dearer frame than it was paid for. Tests are in `tests/suspension-upgrade.test.mjs`.
 
 Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
 the rules give no resale procedure). Anything bought, and anything taken off a

@@ -107,3 +107,15 @@ test("only the GM buys a suspension, through the GM query",async()=>{
   await assert.rejects(resolveGmQuery({action:"purchaseSuspension",actorUuid:a.uuid,payload},{user:owner}),/GM/);
   assert.match(await resolveGmQuery({action:"purchaseSuspension",actorUuid:a.uuid,payload},{user:gm}),/^Purchased Cycle suspension/);
 });
+
+test("a stored kit fits only a frame of the cost it was bought for, and a waiting kit blocks a second purchase (pre-review)",async()=>{
+  const {p,a,buy}=await cycle();
+  const cheap=suspensionKitPart(suspensionUpgradeQuote({design:{...a.system.design,body:"cycleLight"},target:"cycle",suspension:"offroad"}));
+  a.system.service.salvaged.push({...cheap,inventoryId:"kit-1"});
+  await assert.rejects(buy({target:"cycle",suspension:"offroad"}),/already waiting in the parts inventory/);
+  await assert.rejects(command("service",a,{operation:"installPart",target:"stock:kit-1",person:p.id,tools:"basic"}),/was bought for a \$200 frame and does not fit this \$400 frame/);
+  assert.equal(a.system.design.suspension,"heavy");
+  a.system.service.salvaged=[{...suspensionKitPart(suspensionUpgradeQuote({design:a.system.design,target:"cycle",suspension:"offroad"})),inventoryId:"kit-2"}];
+  assert.match(await command("service",a,{operation:"installPart",target:"stock:kit-2",person:p.id,tools:"basic"}),/installPart succeeded/);
+  assert.equal(a.system.design.suspension,"offroad");assert.equal(a.system.originalConstruction.suspension,"offroad");
+});

@@ -42,7 +42,7 @@ import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rule
 import {tireChangeOffer,tireChangeQuote} from "../rules/tire-change.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
-import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
 import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
@@ -1765,12 +1765,14 @@ function requireCapturedCounter(uuid,actorUuid) {
 function suspensionQuoteText(actor,request) {
   try {
     const {quote}=suspensionUpgradeRequest(actor,request);
-    return `$${quote.total}: ${quote.suspension} suspension at its share of the $${quote.frameCost} frame cost, $${quote.base}, plus $${quote.surcharge} retrofit${quote.downgrade?" (a downgrade; nothing is refunded)":""}; Easy installation.`;
+    return `$${quote.total}: ${SUSPENSION_LABELS[quote.suspension]} suspension at its share of the $${quote.frameCost} frame cost, $${quote.base}, plus $${quote.surcharge} retrofit${quote.downgrade?" (a downgrade; nothing is refunded)":""}; Easy installation.`;
   } catch(error) {return error.message;}
 }
 function suspensionUpgradeOffer(actor) {
   const targets=[{value:"cycle",label:"Cycle"},...(actor.system.design.sidecar?[{value:"sidecar",label:"Sidecar"}]:[])];
-  return {targets,suspensions:Object.keys(SIDECAR_SUSPENSIONS).map(value=>({value,label:value})),quote:suspensionQuoteText(actor,{target:"cycle",suspension:Object.keys(SIDECAR_SUSPENSIONS)[0]})};
+  // The first suspension the cycle doesn't already have is selected, so the opening quote is a real one.
+  const first=Object.keys(SIDECAR_SUSPENSIONS).find(value=>value!==(actor.system.design.suspension||"light"));
+  return {targets,suspensions:Object.keys(SIDECAR_SUSPENSIONS).map(value=>({value,label:SUSPENSION_LABELS[value],selected:value===first})),quote:suspensionQuoteText(actor,{target:"cycle",suspension:first})};
 }
 
 // A sidecar frame purchase for a cycle with none (issue #23): the choices, and the quote for a selection (the service

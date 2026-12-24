@@ -134,7 +134,9 @@ async function assertInstallable(actor,stock,stats,designFor) {
   }
   if(isSuspensionKit(stock)) {
     // Still a change this vehicle can take (the quote's checks), with the design passing on the new suspension.
-    suspensionUpgradeQuote({design:actor.system.design,target:stock.system.suspensionTarget,suspension:stock.system.suspension,sidecarAttached:actor.system.sidecar?.attached!==false});
+    const quote=suspensionUpgradeQuote({design:actor.system.design,target:stock.system.suspensionTarget,suspension:stock.system.suspension,sidecarAttached:actor.system.sidecar?.attached!==false});
+    // A kit is priced for the frame it was bought for, so it fits only a frame of that cost (a transfer may move it).
+    if(stock.system.frameCost!==undefined&&stock.system.frameCost!==quote.frameCost)throw new Error(`${stock.name} was bought for a $${stock.system.frameCost} frame and does not fit this $${quote.frameCost} frame.`);
     const proposed=proposedInstallDesign(actor,stock,designFor);
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);
