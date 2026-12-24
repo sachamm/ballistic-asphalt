@@ -8,8 +8,8 @@ import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.m
 import {characterSkill} from "../rules/characters.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {installationProcedure} from "../rules/purchases.mjs";
-import {armorRemovalPlan,storedArmorFit,storedArmorInstall} from "../rules/armor-removal.mjs";
-import {armorRecordWith,assertArmorWithinRecord} from "../rules/record-locks.mjs";
+import {armorRemovalPlan,assertBuiltArmor,storedArmorFit,storedArmorInstall} from "../rules/armor-removal.mjs";
+import {armorRecordWith} from "../rules/record-locks.mjs";
 import {resolvePortableShop} from "./portable-shop.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
@@ -39,12 +39,12 @@ async function refreshed(actor,report,recalculate,what) {
 // Takes up to three of the requested points off one facing's layer into the parts inventory.
 export async function removeArmor(actor,payload,person,roll,recalculate) {
   if(!actor.system.initialized)throw new Error("Before the first build, armor is a design choice; change it in the design.");
-  const check=()=>{assertArmorWithinRecord(actor.system);return armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:"check"});};
+  const check=()=>{assertBuiltArmor(actor.system);return armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:"check"});};
   check();
   const {tools,portableShop,attempt}=await roll2d6(actor,person,payload,roll);
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   const txId=nextTransactionId(),plan=armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:`armor-off-${txId}`});
-  assertArmorWithinRecord(actor.system);
+  assertBuiltArmor(actor.system);
   const service=serviceCopy(actor),effects={},shop=portableShopReport(portableShop),target=`${where(plan.section,plan.facing)} ${plan.layer} armor`;
   service.minutes+=attempt.minutes;
   const record={operation:"removeArmor",target,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
@@ -67,12 +67,14 @@ export async function removeArmor(actor,payload,person,roll,recalculate) {
 
 // Puts up to three points of stored armor back on the facing it came from, intact points first.
 export async function installStoredArmor(actor,payload,person,roll,designFor,recalculate) {
+  // Before the first build armor is a design choice, and the build records what is on.
+  if(!actor.system.initialized)throw new Error("Before the first build, armor is a design choice; add it in the design.");
   const inventoryId=payload.target.slice(6);
   const find=()=>{
     const entry=(actor.system.service?.salvaged??[]).find((part,index)=>(part.inventoryId??`legacy-${index}`)===inventoryId);
     if(!entry)throw new Error("The salvaged inventory entry has changed; select it again.");
     if(entry.transfer)throw new Error(`${entry.name} is being transferred to another vehicle; transfer it again to finish before installing it.`);
-    assertArmorWithinRecord(actor.system);
+    assertBuiltArmor(actor.system);
     const fit=storedArmorFit(entry,actor.system),step=storedArmorInstall(entry,fit);
     const cell=actor.system[fit.field][fit.facing];
     const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor)};

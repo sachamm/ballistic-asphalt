@@ -6,10 +6,11 @@
 // Classic p. 41, in our words: salvage takes the repair roll for the part, installing takes the same roll, and armor
 // is worked three points per successful roll; patching armor is a Medium job. So both directions here are Medium,
 // up to three points per roll. Pure helpers only.
-import {FACINGS} from "./construction.mjs";
+import {FACINGS,originalConstruction} from "./construction.mjs";
 import {installationProcedure} from "./purchases.mjs";
 import {choice,finite} from "./validation.mjs";
-import {STORED_ARMOR_KIND,metalUnit,plasticUnit,sectionArmorType,storedArmorEntry} from "./armor-type-change.mjs";
+import {STORED_ARMOR_KIND,builtArmorTypes,metalUnit,plasticUnit,sectionArmorType,storedArmorEntry} from "./armor-type-change.mjs";
+import {assertArmorWithinRecord} from "./record-locks.mjs";
 import {sectionMetalFinish} from "./metal-finish.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -18,6 +19,15 @@ const LAYERS={plastic:["value","max"],metal:["metal","metalMax"]};
 export const armorBatch=()=>installationProcedure({category:"armor"}).batchSize;
 export const ARMOR_REMOVAL_DIFFICULTY="medium";
 
+// A built vehicle's armor is read from its design only while the design is the one built: its body and sidecar frame
+// (the construction record), its armor types and metal finishes (the armor type record), and armor within its record.
+// Otherwise an edited design would price or match the points as something they are not.
+export function assertBuiltArmor(system) {
+  if(!system?.initialized)return;
+  originalConstruction(system.design,system.originalConstruction,true);
+  builtArmorTypes(system.design,system.armorTypes);
+  assertArmorWithinRecord(system);
+}
 const facingsOf=(design,section)=>section==="body"&&String(design?.body??"").startsWith("cycle")?["front","rear"]:FACINGS;
 function assertSection(system,section) {
   if(section==="sidecar"&&(!system.design?.sidecar||system.sidecar?.attached===false))throw new Error("This vehicle has no attached sidecar.");

@@ -6,10 +6,12 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
-import {execute,encounter,phaseKey,resolveGmQuery} from "../module/services/gameplay.mjs";
+import {designFor,execute,encounter,phaseKey,resolveGmQuery} from "../module/services/gameplay.mjs";
+import {ARMOR_TYPE_LOCKED,METAL_FINISH_LOCKED} from "../module/rules/armor-type-change.mjs";
+import {BODY_LOCKED} from "../module/rules/construction.mjs";
 import {ARMOR_EXCEEDS_RECORD} from "../module/rules/record-locks.mjs";
 import {armorRemovalPlan,storedArmorFit,storedArmorInstall} from "../module/rules/armor-removal.mjs";
-import {plasticUnit} from "../module/rules/armor-type-change.mjs";
+import {metalUnit,plasticUnit} from "../module/rules/armor-type-change.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 beforeEach(()=>{resetGameplay();ui.notifications.warn=()=>{};});
 
@@ -171,15 +173,62 @@ test("stored armor of another type, finish, body or sidecar frame is refused",as
   await assert.rejects(command("service",a,{...payload,operation:"installPart",target:"stock:missing"}),/has changed; select it again/);
 });
 
-test("installing stored armor over the design's limits is refused before the roll",async()=>{
+test("installing stored armor that the design can't carry is refused before the roll",async()=>{
   const {a,payload}=await car();
   await takeOff(a,payload);
   const [entry]=stored(a);
-  // A facing so heavy that three more points overload the chassis (record raised too, so only the design refuses).
+  // Load the front up to the most the design still carries, so only the stored points tip it over.
+  const passes=extra=>designFor(a,undefined,{armor:{...a.system.armor,front:{...a.system.armor.front,max:a.system.armor.front.max+extra,value:a.system.armor.front.value+extra}},sidecarArmor:a.system.sidecarArmor}).valid;
+  let extra=0;while(passes(extra+1))extra++;
+  assert.ok(extra>0&&passes(extra)&&!passes(extra+3));
+  a.system.armor.front.max+=extra;a.system.armor.front.value+=extra;a.system.installedArmor.body.front.plastic+=extra;
   const minutes=a.system.service.minutes;
-  a.system.installedArmor.body.front.plastic+=500;a.system.armor.front.max+=500;a.system.armor.front.value+=500;
   await assert.rejects(putOn(a,payload,entry),/Maximum chassis load exceeded/);
   assert.equal(a.system.service.minutes,minutes,"no roll was made");
+  assert.equal(stored(a).length,1);
+});
+
+// Pre-review: an edited design must not price or match armor as something it is not.
+test("armor is neither taken off nor put on while the design's body, armor type or metal finish differs from the built one",async()=>{
+  const {a,payload}=await car();
+  await takeOff(a,payload);
+  const [entry]=stored(a);
+  for(const [change,message] of [[{armorType:"fireproof"},ARMOR_TYPE_LOCKED],[{metalFinish:"reflective"},METAL_FINISH_LOCKED],[{body:"van"},BODY_LOCKED]]) {
+    const design=a.system.design;a.system.design={...design,...change};
+    await assert.rejects(takeOff(a,payload),error=>error.message===message,JSON.stringify(change));
+    await assert.rejects(putOn(a,payload,entry),error=>error.message===message,JSON.stringify(change));
+    a.system.design=design;
+  }
+  assert.equal(stored(a).length,1);
+});
+
+test("stored armor goes on only after the first build",async()=>{
+  const {a,payload}=await car();
+  await takeOff(a,payload);
+  const {a:fresh,payload:freshPay}=await car({build:false});
+  const [entry]=a.system.service.salvaged.splice(0,1);fresh.system.service.salvaged.push(entry);
+  await assert.rejects(putOn(fresh,freshPay,entry),/Before the first build, armor is a design choice/);
+});
+
+test("metal armor comes off named and priced by its finish, sells, and goes back on only where the metal has that finish",async()=>{
+  const {a,payload}=await car();
+  // A built vehicle with 4 points of reflective metal on the front, 1 destroyed.
+  Object.assign(a.system.armor.front,{metal:3,metalMax:4});a.system.installedArmor.body.front.metal=4;
+  a.system.design.metalFinish="reflective";a.system.armorTypes.bodyMetal="reflective";
+  await takeOff(a,payload,{layer:"metal"});
+  assert.deepEqual([a.system.armor.front.metalMax,a.system.armor.front.metal,a.system.installedArmor.body.front.metal],[1,0,1]);
+  const [entry]=stored(a),unit=metalUnit(a.system.design,"body","reflective");
+  assert.equal(entry.name,"Stored reflective metal armor (front, 3 points)");
+  assert.deepEqual([entry.storedArmor.metalFinish,entry.system.durability,entry.system.cost],["reflective",{value:3,max:3},Math.round(unit.cost*3*100)/100]);
+  assert.throws(()=>storedArmorFit(entry,{...a.system,design:{...a.system.design,metalFinish:"plain"}}),/has a reflective finish; this vehicle's metal is plain/);
+  await putOn(a,payload,entry);
+  assert.deepEqual([a.system.armor.front.metalMax,a.system.armor.front.metal,a.system.installedArmor.body.front.metal],[4,3,4]);
+  await command("build",a);
+  // A second removal sells at a quarter of its price.
+  await takeOff(a,payload,{layer:"metal",points:1});
+  const [one]=stored(a),before=fundsBalance(a.system.service),price=Math.round(one.system.cost/4*100)/100;
+  await resolveGmQuery({action:"sellInventory",actorUuid:a.uuid,payload:{target:`stock:${one.inventoryId}`}},{user:gm});
+  assert.equal(fundsBalance(a.system.service),before+price);
 });
 
 test("a stored entry larger than one roll goes on three points at a time, its price and damage shrinking with it",()=>{

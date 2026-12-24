@@ -5725,9 +5725,17 @@ So both directions are Medium, up to three points per successful roll
   - The entry is `Stored <type> armor (<facing>, <n> points)`. Its
     durability is its intact points over its points. It is priced at the
     layer's per-point price, so a sale pays a quarter, scaled by the damage.
-  - It is refused before the first build (armor is then a design choice), for
-    a player (the GM resolves service), on a layer with no points, and while
-    the armor is over its record.
+  - It is refused in these cases:
+    - before the first build, when armor is still a design choice;
+    - for a player, because the GM resolves service;
+    - on a layer with no points;
+    - while the armor is over its record;
+    - while the design's body, sidecar frame, armor type or metal finish
+      differs from the built one, because an edited design would price the
+      points as something they are not.
+
+    Reinstalling is refused in the same cases. Reinstalling is also refused
+    before the first build, when the build will record whatever armor is on.
   - A failed roll spends the time and moves nothing.
 - **Reinstalling.** Install selected stored part puts stored armor back on
   the facing it came from, up to three points per successful Medium roll. One
