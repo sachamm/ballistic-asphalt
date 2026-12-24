@@ -35,3 +35,16 @@ test("a shot through smoke at the y 3-4 in placement takes -2, not -3",async()=>
   const report=await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:0});
   assert.match(report,/"visibility":-2[,}]/);
 });
+
+test("a grenade launched through smoke at the y 3-4 in placement takes -2, not -3",async()=>{
+  const {PRESETS}=await import("../module/data/equipment.mjs"),{encounter}=await import("../module/services/gameplay.mjs");
+  const p=driver("Launcher gunner"),car=vehicle("Launcher car",p);game.actors.push(p,car);
+  await car.createEmbeddedDocuments("Item",[structuredClone(PRESETS.grenadeLauncher)]);
+  const launcher=car.items.find(item=>item.system.kind==="grenadeLauncher");
+  token(car,0,500,0);canvas.scene=scene;
+  await command("loadGrenadeLauncher",car,{itemId:launcher.id,rounds:["fragmentation"]});
+  await command("start");
+  roadDrawing({x:0,y:300,rotation:0,levels:["defaultLevel0000"],shape:{width:50,height:100},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+  await command("fireGrenadeLauncher",car,{itemId:launcher.id,x:0.25,y:2});
+  assert.equal(encounter().grenades.at(-1).modifiers.visibility,-2);
+});
