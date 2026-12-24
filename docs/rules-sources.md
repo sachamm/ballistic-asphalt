@@ -2762,9 +2762,9 @@ used by the GM-queued purchase and the resumable installation alike; tests are
 in `tests/salvage-install-difficulty.test.mjs`. Still refused:
 
 - Integral roll frames, which cannot be retrofitted.
-- Power plant replacement purchases: Classic gives the price (p. 49), the
-  retrofit charge (p. 52) and the Hard job (p. 41), but not whether a newly
-  bought plant comes charged, so they await that decision.
+
+Power plant replacement purchases are now wired (see the "Issue #23 replacement
+power units" entry below).
 
 Campaign GM purchases of
 component presets now share the weapon purchase path. They debit service funds,
@@ -2802,7 +2802,41 @@ the original profile in one update; a cancelled or rejected save charges
 nothing. Installation reads the stock and the vehicle again after its roll and
 saves the result in one update; a cancelled save changes nothing and the paid
 armor stays in stock. Armor keeps no saved roll, so a retry rolls again.
-Power plant replacement purchases are not wired yet (see "Still refused" above).
+
+Issue #23 replacement power units (Classic 2014 p. 49 for the unit's price,
+p. 52 for the ten-percent charge on parts that differ from the original
+design, p. 41 for the Hard power-unit job). Classic does not say what charge a
+newly bought unit holds. **Sacha decided on 2026-12-23 that a newly bought
+replacement unit arrives fully charged, and the old unit's charge leaves with
+it**, so no recharge service is needed. Built as follows:
+
+- The GM buys a unit of the design's own type (the only one the vehicle
+  accepts) between encounters, once the old unit has been salvaged. A
+  vehicle that still has a unit installed, or that already has a bought unit
+  waiting in its parts inventory, is refused before anything is charged.
+- The purchase uses the paid-part path: the charge and the paid unit are saved
+  together, and the Hard installation roll follows. A failed roll leaves the
+  unit in the parts inventory, to be installed later from the sheet with no
+  further charge.
+- The bought unit's inventory entry carries an `arrivesCharged` marker. When
+  its installation finishes, the vehicle's charge is set to the unit's full
+  capacity in the same save that releases the entry. The value is written as
+  a total, not an addition, so finishing a stopped installation again sets it
+  once. The marker is not copied onto the installed unit.
+- Reinstalling a salvaged unit keeps the vehicle's current charge, as before.
+- A first build records its accessories before it creates the power unit, so
+  a recorded accessory plan with no plant slot counts the design's own unit as
+  original and charges no retrofit premium for it. A plan that records a
+  different unit (a legacy plan, for example) makes the replacement pay the
+  ten percent. Limit: a design whose unit type was changed after its first
+  build is not told apart from its original.
+- The connected GM resolves the purchase as a GM query on the one command
+  queue (see the trust boundary in docs/architecture.md). Finishing a stored
+  installation goes through the ordinary service command on the same queue.
+
+The rules are `purchasedPlantPart` and `installedPlantCharge` in
+`module/rules/purchases.mjs`, and the command is `purchasePlant`. Tests are in
+`tests/plant-purchase.test.mjs`.
 
 Issue #23 paid sidecar armor (Classic 2014 p. 52 for the sidecar frames'
 per-point armor cost and weight, armor in all six locations and one material

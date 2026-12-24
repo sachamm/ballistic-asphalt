@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
-import {installationProcedure} from "../rules/purchases.mjs";
+import {installationProcedure,installedPlantCharge} from "../rules/purchases.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
@@ -35,14 +35,15 @@ async function assertPaid(actor,stock) {
 // The item an inventory entry becomes, without its inventory bookkeeping.
 function installedItem(stock) {
   const data=foundry.utils.deepClone(stock);
-  for(const key of ["_id","id","inventoryId","originActorUuid","purchaseCost","txId","paidOn","payment","installing","transfer"])delete data[key];
+  for(const key of ["_id","id","inventoryId","originActorUuid","purchaseCost","txId","paidOn","payment","installing","transfer","arrivesCharged"])delete data[key];
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
 
 // Finishes a saved successful installation: creates its item under the saved id unless it exists, then releases the
-// entry. Running it again after a stop neither rolls again nor makes a second item.
-async function completeInstallation(actor,inventoryId,recalculate) {
+// entry. Running it again after a stop neither rolls again nor makes a second item. A bought power unit's full charge
+// (Sacha, 2026-12-23) is saved with the release, as a value rather than an addition, so a rerun sets it only once.
+async function completeInstallation(actor,inventoryId,recalculate,stats) {
   const salvaged=foundry.utils.deepClone(actor.system.service?.salvaged??[]),index=salvaged.findIndex(part=>part?.inventoryId===inventoryId),stock=salvaged[index];
   const itemId=stock.installing.itemId,again="its successful roll is saved: install it again to finish, without another roll";
   if(!actor.items.get(itemId)) {
@@ -50,12 +51,15 @@ async function completeInstallation(actor,inventoryId,recalculate) {
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
   salvaged.splice(index,1);
-  const released=await privately(`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update({"system.service.salvaged":salvaged}));
+  const charge=installedPlantCharge(stock,stats?.powerCapacity);
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge})};
+  const released=await privately(`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
   if(!released)throw new Error(`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
+  const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;
   // Saved: a refresh failure is only a warning, its reason kept to the GM's notice.
   try{await recalculate?.();}
-  catch(error){gmNotice(`Refreshing ${actor.name}'s speed and handling after installing ${stock.name} failed: ${failureText(error)}.`);return " Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.";}
-  return "";
+  catch(error){gmNotice(`Refreshing ${actor.name}'s speed and handling after installing ${stock.name} failed: ${failureText(error)}.`);return `${charged} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
+  return charged;
 }
 
 // Whether a stored part can be installed on the vehicle as it is now.
@@ -86,7 +90,7 @@ async function resumeInstallation(actor,stock,stats,designFor,recalculate) {
       throw Object.assign(new Error(`${stock.name}: its saved installation can't be finished: ${failureText(error)}.`),{publicMessage:`${stock.name}: its saved installation can't be finished (the GM has the reason).`,cause:error});
     }
   }
-  return `${stock.name}: installation finished from its saved successful roll.${await completeInstallation(actor,stock.inventoryId,recalculate)}`;
+  return `${stock.name}: installation finished from its saved successful roll.${await completeInstallation(actor,stock.inventoryId,recalculate,stats)}`;
 }
 
 export async function inventoryService(actor,payload,person,roll,designFor,recalculate) {
@@ -153,7 +157,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   if(!saved||saved.cancelled)throw new Error(`${label}: the ${operation} attempt was cancelled before it was saved, so it changed nothing.`);
   const report=`${label}: ${operation} ${attempt.success?"succeeded":"failed"}; ${attempt.minutes} service minutes${portableShopReport(portableShop)}.`;
   if(!itemId)return report;
-  return report+await completeInstallation(actor,stock.inventoryId,recalculate);
+  return report+await completeInstallation(actor,stock.inventoryId,recalculate,stats);
 }
 
 // The part as the destination receives it: without the transfer marker, its origin kept, and a purchase receipt

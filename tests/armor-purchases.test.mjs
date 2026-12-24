@@ -234,7 +234,7 @@ test("a purchase and its installation succeed inside one command scope, and a re
 test("armor goes to the active GM by query, and is refused plainly with no GM connected",async()=>{
   const {a,payload}=await builtCar();
   game.users.activeGM=null;
-  await assert.rejects(requestGmQuery("purchaseArmor",a.uuid,payload),/A connected GM is required to buy or install armor; nothing was changed/);
+  await assert.rejects(requestGmQuery("purchaseArmor",a.uuid,payload),/A connected GM is required to buy or install armor or a power unit; nothing was changed/);
   assert.equal(fundsBalance(a.system.service),500);assert.equal(a.system.armor.front.max,20);
   // A player's request reaches the GM's handler (run here as the GM's client) with the player as the authenticated requester.
   const sent=[];game.users.activeGM=gm;game.user=owner;

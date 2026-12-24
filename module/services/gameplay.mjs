@@ -40,7 +40,7 @@ import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,f
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
-import {installArmor,purchaseAccessory,purchaseArmor,purchaseWeapon} from "./purchases.mjs";
+import {installArmor,purchaseAccessory,purchaseArmor,purchasePlant,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer} from "./inventory-service.mjs";
 import {accessoryPlan,armorPlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
@@ -291,7 +291,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor"]);
+const GM_QUERY_ACTIONS=new Set(["purchaseArmor","installArmor","purchasePlant"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -312,7 +312,7 @@ export async function resolveGmQuery(data,{user}={}) {
 }
 export async function requestGmQuery(action,actorUuid,payload={}) {
   const gm=game.users.activeGM;
-  if(!gm)throw new Error("A connected GM is required to buy or install armor; nothing was changed.");
+  if(!gm)throw new Error("A connected GM is required to buy or install armor or a power unit; nothing was changed.");
   const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
   return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
 }
@@ -2069,6 +2069,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="adjustServiceFunds")return adjustServiceFunds(actor,payload,state,user);
   if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="purchasePlant")return purchasePlant(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);
   // In or out of an encounter: a stale record would otherwise hold its HC penalty (#209).
