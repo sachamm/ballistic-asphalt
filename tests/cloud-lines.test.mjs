@@ -6,6 +6,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {CLOUD_DEPTH_FT,cloudLineDistance,cloudVolumes,firingHeight,targetHeight} from "../module/rules/cloud-lines.mjs";
 import {cloudDistance} from "../module/rules/hazards.mjs";
+import {sceneCloudVolumes} from "../module/services/cloud-lines.mjs";
 import {resetGameplay,driver,vehicle,token,gun,command,scene,roadDrawing} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -71,6 +72,13 @@ test("cloud volumes start at their level's floor; no level or every level starts
   assert.deepEqual(cloudVolumes([{polygon,levels:["gone"]}],floors),[{polygon,bottom:0,top:10}]);
   assert.deepEqual(cloudVolumes([{polygon,levels:["deck"]}],new Map([["ground",0],["deck",30],["roof",60]])),[{polygon,bottom:30,top:40}]);
   assert.deepEqual(cloudVolumes([{polygon,levels:["deck","roof"]}],new Map([["ground",0],["deck",30],["roof",60]])).map(volume=>volume.bottom),[30,60]);
+  // A one-level scene's cloud stays on that level's floor.
+  assert.deepEqual(cloudVolumes([{polygon,levels:["deck"]}],new Map([["deck",30]])),[{polygon,bottom:30,top:40}]);
+});
+
+test("a line touching a cloud only where its height band meets the footprint's edge crosses none of it",()=>{
+  // From 33 ft to 3 ft, the line drops below 10 ft at t = 23/30; a footprint ending there is only touched.
+  assert.equal(line(33,3,[ground(square(0,10*23/30))]),0);
 });
 
 // Through the real attack command: the fixture grid is 100 px to the inch. The firer's counter is centred at
@@ -106,4 +114,13 @@ test("a shot up to an overpass counts the ground smoke it starts in",async()=>{
   assert.equal(await shot({y:300,height:100},{targetElevation:30}),-1);
   // Smoke recorded on the overpass level fills 30-40 ft, which the climbing line reaches only near the target.
   assert.equal(await shot({y:300,height:100,level:UPPER},{targetElevation:30}),0);
+});
+
+test("the scene reader takes level ids from a Foundry collection that iterates its values",()=>{
+  // Foundry's Collection extends Map but yields its documents, not [id, document] pairs, when iterated.
+  class Collection extends Map {*[Symbol.iterator](){yield* this.values();}}
+  const levels=new Collection([["ground",{elevation:{bottom:0}}],["deck",{elevation:{bottom:30}}]]);
+  const zone=(id,levelIds)=>({data:{kind:"smoke"},levels:levelIds,pose:{x:0,y:0,rotation:0},length:1,width:1,id});
+  const volumes=sceneCloudVolumes({levels},1,()=>[zone("a",["deck"]),zone("b",[]),{data:{kind:"oil"},levels:[],pose:{x:0,y:0,rotation:0},length:1,width:1}]);
+  assert.deepEqual(volumes.map(volume=>[volume.bottom,volume.top]),[[30,40],[0,10]]);
 });

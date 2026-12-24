@@ -8,9 +8,10 @@ const CLOUD_KINDS=["smoke","paint","burningOil"];
 // Every smoke, paint and burning-oil cloud on the scene, on any level, as volumes from its level's floor
 // (Level.elevation.bottom). `roadZones` is gameplay's field reader, called without a counter so no level is filtered.
 export function sceneCloudVolumes(scene,scale,roadZones) {
-  // Scene.levels is a keyed collection: its keys are the level ids a Drawing's levels name.
+  // Scene.levels is a keyed collection: its keys are the level ids a Drawing's levels name. Foundry's Collection
+  // iterates its values, so the id and level pairs are read through entries().
   const floors=new Map();
-  for(const [id,level] of scene.levels instanceof Map?scene.levels:[]){const bottom=level?.elevation?.bottom;floors.set(id,Number.isFinite(bottom)?bottom:0);}
+  for(const [id,level] of scene.levels instanceof Map?scene.levels.entries():[]){const bottom=level?.elevation?.bottom;floors.set(id,Number.isFinite(bottom)?bottom:0);}
   const zones=roadZones(scene,scale).filter(zone=>CLOUD_KINDS.includes(zone.data.kind)).map(zone=>({polygon:counterCorners(zone.pose,zone.length,zone.width),levels:zone.levels}));
   return cloudVolumes(zones,floors);
 }

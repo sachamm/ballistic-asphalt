@@ -108,12 +108,12 @@ values:
   the body height, 3 ft.
 - The point aimed at sits at the same heights for its target: 3 ft on a
   vehicle (5 ft when its turret is targeted), 5 ft on a pedestrian, and the
-  counter's own elevation for a ground square.
+  firer's own elevation for a ground square.
 - Every cloud, whatever its kind, fills its footprint from the floor of the
   level it was laid on (`Level.elevation.bottom`) up to 10 ft above that
-  floor. A cloud with no recorded level, or recorded on every level of the
-  scene, starts at elevation 0. A level the scene no longer has counts as
-  floor 0.
+  floor. A cloud with no recorded level, or recorded on every level of a
+  scene with more than one, starts at elevation 0; on a one-level scene it
+  keeps that level's floor. A level the scene no longer has counts as floor 0.
 
 The counter's elevation is read as saved, so the GM's elevation edits count.
 Only the stretch of the line inside a cloud's footprint and between its floor

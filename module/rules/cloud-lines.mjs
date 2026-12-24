@@ -26,13 +26,13 @@ export function targetHeight({pedestrian=false,part="body",ground=false}={}) {
 }
 
 // Each cloud's volumes. `zones`: {polygon, levels} with levels the field's own level ids (none for every level);
-// `floors`: the scene's level ids mapped to their floor elevation. A cloud with no level, or on every level the
-// scene has, starts at elevation 0; otherwise each of its levels gives one volume from that floor. A level the scene
-// no longer has counts as floor 0.
+// `floors`: the scene's level ids mapped to their floor elevation. A cloud with no level, or on every level of a
+// scene that has more than one, starts at elevation 0 (a one-level scene's cloud keeps that level's floor);
+// otherwise each of its levels gives one volume from that floor. A level the scene no longer has counts as floor 0.
 export function cloudVolumes(zones,floors=new Map()) {
   return zones.flatMap(({polygon,levels})=>{
     const own=[...(levels??[])];
-    const everywhere=!own.length||(floors.size>0&&[...floors.keys()].every(id=>own.includes(id)));
+    const everywhere=!own.length||(floors.size>1&&[...floors.keys()].every(id=>own.includes(id)));
     const bottoms=everywhere?[0]:[...new Set(own.map(id=>{const floor=floors.get(id);return Number.isFinite(floor)?floor:0;}))];
     return bottoms.map(bottom=>({polygon,bottom,top:bottom+CLOUD_DEPTH_FT}));
   });
@@ -59,7 +59,8 @@ export function cloudLineDistance(start,end,volumes) {
     if(!band)continue;
     for(const [from,to] of polygonIntervals(start,end,polygon)) {
       const a=Math.max(from,band[0]),b=Math.min(to,band[1]);
-      if(a<b)intervals.push([a,b]);
+      // A line that only touches a cloud where its height band and footprint meet crosses none of it.
+      if(b-a>1e-12)intervals.push([a,b]);
     }
   }
   return mergedLength(intervals)*length;
