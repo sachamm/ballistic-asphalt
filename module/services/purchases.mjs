@@ -2,7 +2,7 @@
 import {conscious} from "../rules/personal-effects.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {FACINGS,originalConstruction} from "../rules/construction.mjs";
+import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceRequirements} from "../rules/maintenance.mjs";
 import {inventoryService} from "./inventory-service.mjs";
@@ -23,6 +23,7 @@ function purchaseContext(actor,payload,state,user) {
   if(state.active)throw new Error("Purchase and install campaign equipment between encounters.");
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
+  installedPlantType(actor.system.design,actor.system.installedPlant);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
@@ -71,7 +72,8 @@ export function accessoryPurchaseQuote(actor,part) {
 }
 
 async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,designFor,recalculate) {
-  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part]);
+  // A power unit of another type is checked against the design with that type, before anything is charged.
+  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),part],part.system.kind==="plant"&&part.system.plant?{plant:part.system.plant}:undefined);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   const {difficulty}=installationProcedure(part);
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty,tools,wounded:person.system.health.value===2});
@@ -149,20 +151,21 @@ export async function purchaseMagazine(actor,payload,state,user,roll,designFor,r
   return stockAndInstall(actor,part,quote,context,{"system.originalMagazines":original},roll,items=>designFor(items?.filter(item=>item!==part)),recalculate);
 }
 
-// A replacement power unit (Classic p. 49 price, p. 52 retrofit charge, p. 41 Hard job), bought only once the old
-// unit is out and installed through the same paid stock and resumable installation as other parts. Sacha,
-// 2026-12-23: it arrives fully charged, and the old unit's charge leaves with it (set when its installation finishes).
+// A power unit (Classic p. 49 price, p. 52 retrofit charge, p. 41 Hard job), bought only once the old unit is out and
+// installed through the same paid stock and resumable installation as other parts. Sacha, 2026-12-23: it may be the
+// design's type or another (`payload.plant`), and it arrives charged to its own full capacity; the old unit's charge
+// leaves with it (set when its installation finishes, with the new type). The design must pass with the new type.
 // The active GM resolves it on the one queue (GM_QUERY_ACTIONS in gameplay.mjs).
-export function plantPurchaseRequest(actor) {
+export function plantPurchaseRequest(actor,payload={}) {
   if(actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit before buying a replacement.");
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="plant"&&entry.arrivesCharged===true))throw new Error("A bought power unit is already waiting in the parts inventory; install it instead.");
-  const part=purchasedPlantPart(actor.system.design);
+  const part=purchasedPlantPart(actor.system.design,payload.plant||actor.system.design.plant);
   return {part,quote:accessoryPurchaseQuote(actor,part)};
 }
 
 export async function purchasePlant(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
-  const {part,quote}=plantPurchaseRequest(actor);
+  const {part,quote}=plantPurchaseRequest(actor,payload);
   return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
 }
 

@@ -533,13 +533,15 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   };
 }
 
-// Sacha, 2026-12-23: a newly bought replacement power plant arrives fully
-// charged, and the old plant's charge leaves with it. The bought unit is the
-// design's own plant (the only one the vehicle accepts), recorded as the first
-// build records it; its inventory entry carries arrivesCharged until installed.
-export function purchasedPlantPart(design) {
-  const plantKey=choice(design?.plant,Object.keys(PLANTS),"power plant"),plantDP=PLANTS[plantKey][3];
-  return {name:"Power unit",type:"component",arrivesCharged:true,system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
+// Sacha, 2026-12-23: a newly bought power plant arrives charged to its own full
+// capacity, and the old plant's charge leaves with it. It is the design's type
+// (a replacement) or another type (an upgrade or a change, also decided by Sacha
+// on 2026-12-23), named in system.plant so its price, retrofit charge (it varies
+// from the original design) and design check use that type; installing it sets
+// the design's type. Its inventory entry carries arrivesCharged until installed.
+export function purchasedPlantPart(design,plant=design?.plant) {
+  const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=PLANTS[plantKey][3];
+  return {name:plantKey===design?.plant?"Power unit":`Power unit (${plantKey})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }
 
 // The charge an installed part sets on the vehicle: full capacity for a bought

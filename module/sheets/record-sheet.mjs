@@ -347,7 +347,7 @@ function recordSheet(Base) {
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
-        purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1678,7 +1678,7 @@ function recordSheet(Base) {
           {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
-          {name:"plant",label:"Power unit",options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
+          {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
           {name:"tire",label:"Tire",options:choiceOptions(Object.keys(TIRES),document.system.design.tire)},
           {name:"armorType",label:"Armor material",options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)}
         ]:[],
@@ -1701,8 +1701,16 @@ function requireCapturedCounter(uuid,actorUuid) {
 }
 
 // The replacement power unit's price, or the reason it can't be bought now (the service checks again).
+// The same family's power unit types, each with its price; the design's own type is selected.
 function plantPurchaseOffer(actor) {
-  try{const {quote}=plantPurchaseRequest(actor);return {available:true,total:quote.total,surcharge:quote.surcharge};}
+  try{
+    const {quote}=plantPurchaseRequest(actor),small=/^(cycle|trike)/.test(actor.system.design.body);
+    const types=Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small).flatMap(key=>{
+      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key});return [{value:key,selected:key===actor.system.design.plant,label:`${key}${key===actor.system.design.plant?" (same type)":""}: $${price.total} ($${price.surcharge} retrofit surcharge)`}];}
+      catch{return [];}
+    });
+    return {available:true,total:quote.total,surcharge:quote.surcharge,types};
+  }
   catch(error){return {available:false,reason:error.message};}
 }
 
