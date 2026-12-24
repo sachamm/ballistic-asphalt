@@ -64,6 +64,13 @@ export function waterUnder(regions,poses,{length,width}) {
   return regions.filter(region=>region.kind==="water"&&footprints.some(footprint=>polygonsOverlapInterior(footprint,region.points))).map(({id,name,depthFeet})=>({id,name,depthFeet}));
 }
 
+// Water Regions containing a point (a tire's position): the tire rule is rated
+// tire by tire (Sacha's ruling, 2026-12-24).
+export function waterAtPoint(regions,point) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  return regions.filter(region=>region.kind==="water"&&pointInPolygon(point,region.points)).map(({id,name,depthFeet})=>({id,name,depthFeet}));
+}
+
 // Classic p. 24: no maneuver with an original, unmodified difficulty over D3
 // can be made in water. Braking is a maneuver on the deceleration chart
 // (p. 8), so braking harder than D3 is refused too. The sheet shows the first

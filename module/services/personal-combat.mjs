@@ -76,7 +76,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const side=person?"front":choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
   if(!person&&!component&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90)throw new Error("The requested armor facing is hidden.");
   const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
-  const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose}).modifier;
+  const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   if(part==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   // Classic p. 59 lets a light be targeted at -3 with no weapon restriction. It is
   // chosen before the roll and any write. p. 34 makes it a non-tire component, so

@@ -275,7 +275,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     throw new Error("The requested armor facing is hidden.");
   }
   const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
-  const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose}).modifier;
+  const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
   if (part === "turret" && !exposedTurret(target.actor.items.contents)) throw new Error("The target has no exposed installed turret.");
   const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
   const targetSpeed = person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);

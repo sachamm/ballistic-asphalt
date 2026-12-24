@@ -372,3 +372,13 @@ test("water added on a pending bootlegger's path after it began is flagged for t
   assert.match(report,/Car: this stage crosses water \(Flood\) that was not on its path when the bootlegger reversal began; GM rules on it/);
   assert.equal(car.system.speed,0);assert.equal(car.system.turnState.special,null);
 });
+
+test("the water at a point is every water Region containing it",async()=>{
+  const {waterAtPoint}=await import("../module/rules/terrain-scene.mjs");
+  const square=(id,kind,depthFeet,x,y)=>({id,name:id,kind,depthFeet,points:[{x,y},{x:x+1,y},{x:x+1,y:y+1},{x,y:y+1}]});
+  const regions=[square("pond","water",1,0,0),square("deep","water",2,0.5,0),square("mud","offroad",undefined,0,0)];
+  assert.deepEqual(waterAtPoint(regions,{x:0.75,y:0.5}).map(region=>region.id),["pond","deep"]);
+  assert.deepEqual(waterAtPoint(regions,{x:0.25,y:0.5}).map(region=>region.id),["pond"]);
+  assert.deepEqual(waterAtPoint(regions,{x:3,y:3}),[]);
+  assert.throws(()=>waterAtPoint(null,{x:0,y:0}),RangeError);
+});

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
+import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {drownPlant} from "./drowning.mjs";
-import {footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
+import {wheelPoint,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -248,12 +249,18 @@ export function vehicleWater(token,{tokenPose}) {
   return waterUnder(regions,[geometry.pose],geometry);
 }
 
-// Classic p. 24: the to-hit modifier for targeting a tire of the vehicle on
-// `token`: -2 in over 6 in of water, and a refusal in over a foot.
-// Interpretation: the deepest water Region its saved counter overlaps applies
-// to every tire. Returns {modifier, names, depthFeet}.
-export function tireWaterTargeting(token,{tokenPose}) {
-  const water=vehicleWater(token,{tokenPose});
+// Classic p. 24: the to-hit modifier for targeting tire `tire` (its index in
+// system.tires) of the vehicle on `token`: -2 in over 6 in of water, and a
+// refusal in over a foot. Each tire is rated by the water at its own position
+// on the saved counter (Sacha's ruling, 2026-12-24); the deepest water Region
+// there applies, and a tire on dry ground has no modifier. Returns
+// {modifier, names, depthFeet}.
+export function tireWaterTargeting(token,{tokenPose},tire) {
+  const geometry=tokenPose(token),system=token.actor.system,record=system.tires?.[tire];
+  if(!record)throw new RangeError("The targeted tire is not on this vehicle.");
+  const position=record.corner||wheelPositions(system.design,system.tires.length)[tire];
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  const water=waterAtPoint(regions,wheelPoint(geometry.pose,geometry,position));
   if(!water.length)return {modifier:0,names:[],depthFeet:0};
   const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
   const result=submergedTireTargeting(depthFeet);

@@ -366,9 +366,11 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   // 1.2 ft is two whole half feet; floating-point sums at exact half feet keep their full count.
   assert.equal(waterTravelResult({ depthFeet: 1.2, suspension: "standard" }).speedLossPerTurn, 10);
   assert.equal(waterTravelResult({ depthFeet: 0.49, suspension: "standard" }).speedLossPerTurn, 0);
-  assert.equal(waterTravelResult({ depthFeet: 0.1 + 0.2 + 0.2, suspension: "standard" }).speedLossPerTurn, 5);
-  assert.equal(waterTravelResult({ depthFeet: 0.7 + 0.8, suspension: "standard" }).speedLossPerTurn, 15);
-  assert.equal(waterTravelResult({ depthFeet: 1.1 + 1.4, suspension: "offroad" }).speedLossPerTurn, 10);
+  // These sums fall just short of a whole half foot in floating point.
+  assert.ok(0.3 + 0.3 + 0.3 + 0.1 < 1);
+  assert.equal(waterTravelResult({ depthFeet: 0.3 + 0.3 + 0.3 + 0.1, suspension: "standard" }).speedLossPerTurn, 10);
+  assert.ok(0.7 + 0.7 + 0.7 + 0.4 < 2.5);
+  assert.equal(waterTravelResult({ depthFeet: 0.7 + 0.7 + 0.7 + 0.4, suspension: "offroad" }).speedLossPerTurn, 10);
 
   const offroadStalled = waterTravelResult({ depthFeet: 3.5, suspension: "offroad" });
   assert.equal(offroadStalled.stalled, true);

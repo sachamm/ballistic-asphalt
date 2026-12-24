@@ -290,8 +290,9 @@ Regions in the order they are touched:
   off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph. In water past its limit the vehicle drowns out: its power unit gives
   no power until it dries out, 1d6 hours of world time after it leaves the
   water. The GM can clear it from the record sheet at any time.
-- Aiming at a tire of a vehicle whose counter is in water deeper than 6 inches
-  takes -2, and tires in over a foot of water cannot be targeted.
+- Aiming at a tire standing in water deeper than 6 inches takes -2, and a tire
+  in over a foot of water cannot be targeted. Each tire is judged by the water
+  at its own wheel position on the counter.
 - A dropped weapon used while the dropping vehicle's counter is in water: oil
   (and burning oil) has no effect, mines and spikes are placed hidden from
   players, and each use rolls a die; on 1 or 2 the weapon takes 1d-3 damage.

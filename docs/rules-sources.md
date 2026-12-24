@@ -543,6 +543,8 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   is checked by vehicle weapon attacks, hand-weapon attacks and tripod fire
   when a tire is the target. Over 6 in of water gives -2 (shown as `water` in
   the attack's modifiers); over a foot refuses the shot before anything is spent.
+  The depth is read at the targeted tire's own position on the saved counter
+  (see Sacha's ruling below).
 - **Dropped weapons** (`dropWeapon`): oil has no effect and burning oil
   disperses, so no field is placed, but the shot is used. Mines and spikes are
   placed as hidden drawings, and the report says only that they were dropped
@@ -554,15 +556,31 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   tire when the underbody lands. Tire damage from any formula is now floored
   at 0, so a negative roll never repairs a tire.
 
-Interpretations, flagged for Sacha on #13:
-- **Which water.** A tire is in the deepest water Region its vehicle's counter
-  overlaps; all tires count as equally deep. A dropped weapon is "used in
-  water" when the dropping vehicle's counter overlaps any water Region, at any
-  depth, wherever the field itself lands.
+Sacha's ruling, December 24, 2026 (recorded on #13): "each tire is
+independently rated for tire depth". This replaces the earlier reading that
+every tire took the deepest water under the whole counter.
+- **Which water, for tires (ruled).** Each tire is rated by the water at its
+  own position (`wheelPoint` in `module/rules/surface-footprint.mjs`, shared
+  with the mixed-surface rule, and `waterAtPoint` in
+  `module/rules/terrain-scene.mjs`). A car's or six-wheeler's tires stand at
+  the counter's corners, and a six-wheeler's second rear pair shares the rear
+  corners. A cycle's wheels, and a trike's single wheel, sit at the centre of
+  their end; a reversed trike has its pair at the front. The positions turn
+  with the counter. A tire on dry ground has no modifier. Where more than one
+  water Region covers the tire, the deepest applies. A sidecar's wheel is not
+  a separate tire target; shots at the sidecar target the sidecar. The speed
+  loss, the drown-out limit, the D3 limit and dropped weapons still use the
+  whole counter.
+
+Put to Sacha on December 24, 2026 and left unchanged (no comment given):
+- **Dropped weapons in water.** A dropped weapon is "used in water" when the
+  dropping vehicle's counter overlaps any water Region, at any depth, wherever
+  the field itself lands.
 - **Hidden mines and spikes** are Foundry-hidden drawings (seen by the GM, not
   by players); they trigger as usual.
-- **Off-road** means the vehicle's road-conditions surface is off-road (set by
-  hand or by a surface Region) when each roll step resolves.
+- **Smoke and paint**, which p. 24 doesn't mention, are placed as usual.
+- **Off-road rolls.** Off-road means the vehicle's road-conditions surface is
+  off-road (set by hand or by a surface Region) when each roll step resolves.
 
 Tests: `tests/water-offroad-combat.test.mjs`.
 

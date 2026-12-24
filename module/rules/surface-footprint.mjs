@@ -29,14 +29,21 @@ export const worstSurface=kinds=>kinds.reduce((worst,kind)=>worst===null||rank(k
 const INSET=1e-6;
 const inset=size=>Math.max(0,size/2-INSET);
 
+// Where each named wheel position (wheelPositions in rules/vehicles.mjs) sits on the counter, as forward and
+// right offsets in half lengths and half widths: corners, or the centre of an end for a single wheel.
+const WHEEL_OFFSETS={front:[1,0],rear:[-1,0],"front-left":[1,-1],"front-right":[1,1],"rear-left":[-1,-1],"rear-right":[-1,1]};
+// The counter point a named wheel stands on. A six-wheeler's second rear pair shares the rear corners.
+export function wheelPoint(pose,{length,width},position) {
+  const offset=WHEEL_OFFSETS[position];
+  if(!offset)throw new RangeError(`Unknown wheel position: ${position}.`);
+  return counterPoint(pose,offset[0]*inset(length),offset[1]*inset(width));
+}
 // The counter points its wheels stand on, front first. A trike has its single wheel at the front, or at the rear
 // when reversed (as wheelPositions names them).
 export function wheelPoints(pose,{length,width,body,reversed=false}) {
-  const forward=inset(length),side=inset(width),at=(f,r)=>counterPoint(pose,f*forward,r*side);
   const family=vehicleFamily(body);
-  if(family==="cycle")return [at(1,0),at(-1,0)];
-  if(family==="trike")return reversed?[at(1,-1),at(1,1),at(-1,0)]:[at(1,0),at(-1,-1),at(-1,1)];
-  return [at(1,-1),at(1,1),at(-1,-1),at(-1,1)];
+  const positions=family==="cycle"?["front","rear"]:family==="trike"?(reversed?["front-left","front-right","rear"]:["front","rear-left","rear-right"]):["front-left","front-right","rear-left","rear-right"];
+  return positions.map(position=>wheelPoint(pose,{length,width},position));
 }
 
 // Sample points over the counter (its corners, edge midpoints, quarter points and centre), used to find ground
