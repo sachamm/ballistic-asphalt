@@ -43,9 +43,9 @@ import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rule
 import {tireChangeOffer,tireChangeQuote} from "../rules/tire-change.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
-import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
-import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest} from "../services/purchases.mjs";
+import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {drownedText} from "../rules/drowning.mjs";
@@ -359,6 +359,7 @@ function recordSheet(Base) {
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
+        purchaseSuspension: function() {return this._command("purchaseSuspension",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._suspensionRequest()});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         sellInventory: function(event,target) {return this._command("sellInventory",{target:`stock:${target.dataset.stock}`});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
@@ -1379,6 +1380,12 @@ function recordSheet(Base) {
         for(const input of this.element.querySelectorAll('[data-input^="tireChange"]'))input.addEventListener("change",requote);
         requote();
       }
+      const suspensionQuote=this.element.querySelector("[data-suspension-quote]");
+      if(suspensionQuote) {
+        const requote=()=>{suspensionQuote.textContent=suspensionQuoteText(this.document,this._suspensionRequest());};
+        for(const input of this.element.querySelectorAll('[data-input^="suspension"]'))input.addEventListener("change",requote);
+        requote();
+      }
       const sidecarQuote=this.element.querySelector("[data-sidecar-frame-quote]");
       if(sidecarQuote) {
         const requote=()=>{sidecarQuote.textContent=sidecarFrameQuoteText(this.document,this._sidecarFrameRequest());};
@@ -1446,6 +1453,8 @@ function recordSheet(Base) {
     }
 
     _checked(key) {return this.element.querySelector(`[data-input="${key}"]`)?.checked===true;}
+    // The GM's suspension upgrade selection (issue #23).
+    _suspensionRequest() {return {target:this._input("suspensionTarget"),suspension:this._input("suspensionChoice")};}
     // The GM's sidecar frame selection (issue #23).
     _sidecarFrameRequest() {return {frame:this._input("sidecarFrame"),suspension:this._input("sidecarFrameSuspension"),side:this._input("sidecarFrameSide"),armorType:this._input("sidecarFrameArmor")};}
     // The GM's tire type change selection (issue #236).
@@ -1722,6 +1731,7 @@ function recordSheet(Base) {
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
         armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
+        suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
@@ -1750,6 +1760,20 @@ function requireCapturedCounter(uuid,actorUuid) {
   if(!uuid)return;
   let token=null;try{token=foundry.utils.fromUuidSync(uuid);}catch{token=null;}
   if(!token||token.actor?.uuid!==actorUuid)throw new Error("The counter chosen for this action is no longer available; select it again.");
+}
+
+// A cycle or sidecar suspension upgrade (issue #23, Sacha's house rule): the choices, and the quote for a selection.
+function suspensionQuoteText(actor,request) {
+  try {
+    const {quote}=suspensionUpgradeRequest(actor,request);
+    return `$${quote.total}: ${SUSPENSION_LABELS[quote.suspension]} suspension at its share of the $${quote.frameCost} frame cost, $${quote.base}, plus $${quote.surcharge} retrofit${quote.downgrade?" (a downgrade; nothing is refunded)":""}; Easy installation.`;
+  } catch(error) {return error.message;}
+}
+function suspensionUpgradeOffer(actor) {
+  const targets=[{value:"cycle",label:"Cycle"},...(actor.system.design.sidecar?[{value:"sidecar",label:"Sidecar"}]:[])];
+  // The first suspension the cycle doesn't already have is selected, so the opening quote is a real one.
+  const first=Object.keys(SIDECAR_SUSPENSIONS).find(value=>value!==(actor.system.design.suspension||"light"));
+  return {targets,suspensions:Object.keys(SIDECAR_SUSPENSIONS).map(value=>({value,label:SUSPENSION_LABELS[value],selected:value===first})),quote:suspensionQuoteText(actor,{target:"cycle",suspension:first})};
 }
 
 // A sidecar frame purchase for a cycle with none (issue #23): the choices, and the quote for a selection (the service
