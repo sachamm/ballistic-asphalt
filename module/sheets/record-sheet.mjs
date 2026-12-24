@@ -42,6 +42,7 @@ import {tireChangeOffer,tireChangeQuote} from "../rules/tire-change.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {inventoryRows} from "./inventory-rows.mjs";
 import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {drownedText} from "../rules/drowning.mjs";
@@ -354,6 +355,7 @@ function recordSheet(Base) {
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        sellInventory: function(event,target) {return this._command("sellInventory",{target:`stock:${target.dataset.stock}`});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
@@ -1681,7 +1683,7 @@ function recordSheet(Base) {
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
-        service:vehicle?document.system.service:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
+        service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:game.user?.isGM&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],

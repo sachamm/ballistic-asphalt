@@ -12,7 +12,8 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
-import {applyFundsTransaction} from "./funds.mjs";
+import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
+import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // Installation and transfer each write more than one document (an embedded Item and the vehicle, or two vehicles).
@@ -266,4 +267,27 @@ export async function clearStuckTransfer(actor,payload,user) {
   const saved=await privately(`The stuck transfer of ${entry.name} was not cleared`,()=>actor.update({"system.service":source}));
   if(!saved)throw new Error(`Clearing the stuck transfer of ${entry.name} was cancelled.`);
   return `${entry.name}: stuck transfer cleared; the part stays in ${actor.name}'s parts inventory.`;
+}
+
+// GM only, between encounters (issue #236): sells one inventory entry for a quarter of its list price, scaled by its
+// DP (inventorySaleQuote). The credit's ledger entry, the entry's removal and the sale's log record are one actor
+// update, so the sale is its own idempotency marker: once saved, the entry is gone and a repeat is refused. Entries
+// being installed or transferred are refused. Resolved on the GM query queue, one command at a time.
+export async function sellInventory(actor,payload,state,user) {
+  if(!user.isGM)throw new Error("The GM resolves sales from the parts inventory.");
+  if(actor?.type!=="vehicle")throw new Error("Choose a vehicle to sell from its parts inventory.");
+  if(state?.active)throw new Error("Sell parts between encounters.");
+  if(!actor.system.initialized)throw new Error("Complete the original design before selling parts from its inventory.");
+  assertSupportedRecord(actor);
+  if(typeof payload.target!=="string"||!payload.target.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");
+  const source=serviceCopy(actor),index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
+  if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
+  const entry=source.salvaged[index];
+  const {listPrice,condition,price}=inventorySaleQuote(entry,saleVehicle(actor));
+  const txId=nextTransactionId();
+  source.salvaged.splice(index,1);
+  source.log.push({operation:"sale",success:true,minutes:0,target:entry.name,inventoryId:entry.inventoryId,txId,listPrice,condition:condition.rated?`${condition.value}/${condition.max} DP`:"no DP rating",amount:price,part:entry});
+  const result=await privately(`The sale of ${entry.name} was not saved, so nothing was credited`,()=>applyFundsTransaction(actor,{txId,delta:price,kind:"sale",label:entry.name},{"system.service.salvaged":source.salvaged,"system.service.log":source.log}));
+  if(result?.cancelled)throw new Error(`The sale of ${entry.name} was cancelled; nothing was credited.`);
+  return `${actor.name}: sold ${entry.name} for $${price} (a quarter of its $${listPrice} list price${condition.rated?`, at ${condition.value}/${condition.max} DP`:", no DP rating"}); service funds $${result.after}.`;
 }

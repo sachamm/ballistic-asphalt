@@ -3050,6 +3050,41 @@ this kept one key for a part wherever it was mounted; they keep matching that
 way, so their original slots stay shared between the body and the sidecar as
 they always were. Tests are in `tests/sidecar-mount-purchases.test.mjs`.
 
+Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
+the rules give no resale procedure). Anything bought, and anything taken off a
+vehicle, waits in that vehicle's parts inventory. From there the GM can install
+it or sell it. A sale pays a quarter of the part's list price, scaled by its
+current DP over its full DP (`inventorySaleQuote`,
+`module/rules/inventory-sale.mjs`). Sacha confirmed that the price is the
+part's list price without the ten-percent retrofit charge, scaled by current
+DP over full DP; that a part with no DP rating sells for the full quarter;
+and that the money is credited to that vehicle's service funds through the
+funds ledger as an idempotent transaction. Implementation readings, not yet
+confirmed by Sacha:
+- **List price.** This is the price the campaign purchase quote gives for the
+  part on the vehicle that holds it, without the retrofit charge. A weapon's
+  list price is its hardware price; ammunition loaded in it is not included.
+  An ammunition entry's list price is its own price. A part whose price cannot
+  be worked out for that vehicle is not offered for sale, and the reason is
+  shown.
+- **Damage.** A destroyed part (0 DP) sells for nothing. Amounts are rounded
+  to the cent.
+
+How it is written:
+- **Payment.** The money goes to that vehicle's service funds. The ledger
+  credit, the removal of the entry and the sale's service-log record (list
+  price, condition, amount and the part as sold) are one actor update. A sale
+  is therefore its own idempotency marker: once it is saved, the entry is gone
+  and a repeat is refused.
+- **Who and when.** Only the GM sells, between encounters, on the vehicle's
+  record sheet (the parts inventory's Sell button shows the price). The sale
+  goes to the active GM as a query and runs on the same one-at-a-time queue
+  as purchases. Entries that are being installed or transferred are refused.
+
+Tests are in `tests/inventory-sale.test.mjs`. Moving a part to another of the
+player's vehicles stays the existing transfer, followed by a normal
+installation.
+
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
 weight (Classic pp. 49–52). This refresh changes no ammunition, power, armor,
