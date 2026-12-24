@@ -79,8 +79,10 @@ reinforced), spikes, oil, burning oil, smoke and paint.
 - Crossing and proximity contact, the oil and burning oil under a vehicle,
   pedestrian oil, spikes and paint, every mine blast (tires, underbody and the
   pedestrian burst, by contact or by remote control) and smoke, paint or
-  burning-oil clouds blocking a line of fire or light reach only counters on
-  the field's level. A vehicle on another level does not cover a pedestrian
+  burning-oil clouds blocking a searchlight's light or a grenade's throw or
+  launch reach only counters on the field's level. Lines of fire from vehicle
+  weapons, area sweeps, hand weapons and tripods are traced in 3D instead (see
+  "Lines of fire through clouds" below). A vehicle on another level does not cover a pedestrian
   from a mine burst.
 - A field saved before levels were recorded has an empty `levels` set and
   keeps affecting every level, as Foundry itself treats a Drawing with no
@@ -90,6 +92,44 @@ reinforced), spikes, oil, burning oil, smoke and paint.
   decision.
 
 Tests: `tests/road-field-levels.test.mjs`.
+
+**Lines of fire through clouds (Sacha's decision, December 23, 2026; Issue
+#225).** A shot checked against smoke, paint or burning-oil clouds follows
+its line of fire in 3D, and a cloud matters only where that line actually
+passes through it. This replaces the earlier reading (Issue #210) that
+counted every cloud on the firer's level and none on any other.
+
+Classic gives no heights for weapons or clouds. Sacha confirmed these house
+values:
+
+- A weapon fires from above its counter's own elevation: 3 ft for a
+  body-mounted weapon on a car, trike or cycle; 5 ft for a turret weapon or a
+  pedestrian's weapon. A hand weapon or tripod fired from inside a vehicle uses
+  the body height, 3 ft.
+- The point aimed at sits at the same heights for its target: 3 ft on a
+  vehicle (5 ft when its turret is targeted), 5 ft on a pedestrian, and the
+  firer's own elevation for a ground square.
+- Every cloud, whatever its kind, fills its footprint from the floor of the
+  level it was laid on (`Level.elevation.bottom`) up to 10 ft above that
+  floor. A cloud with no recorded level, or recorded on every level of a
+  scene with more than one, starts at elevation 0; on a one-level scene it
+  keeps that level's floor. A level the scene no longer has counts as floor 0.
+
+The counter's elevation is read as saved, so the GM's elevation edits count.
+Only the stretch of the line inside a cloud's footprint and between its floor
+and top is measured, by its ground distance, as the flat check did. Counters
+on the same level stay below the 10 ft top, so shots between them measure
+exactly as before. A counter whose elevation was left below its level's floor
+is measured from where it actually sits.
+
+This covers aimed vehicle weapons (and beam weapons blocked by a cloud), area
+sweeps, hand weapons and tripods. Grenade throws and launches and searchlight
+beams keep the level rule above. The geometry is `cloudLineDistance`,
+`cloudVolumes`, `firingHeight` and `targetHeight` in
+`module/rules/cloud-lines.mjs`; the scene reads are in
+`module/services/cloud-lines.mjs`. One volley's cloud volumes are read once
+per scene and grid scale, no longer per firer level. Tests:
+`tests/cloud-lines.test.mjs`.
 
 **Chronological zone resolution.** `processZones` resolves every zone event of
 a move in one path-ordered loop. Events are terrain Region entries, re-entries

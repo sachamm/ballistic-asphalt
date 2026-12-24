@@ -18,7 +18,7 @@ import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
-import { zoneContact, zoneEffect, cloudDistance, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
@@ -40,6 +40,8 @@ import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,f
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
+import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {installArmor,purchaseAccessory,purchaseArmor,purchasePlant,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer} from "./inventory-service.mjs";
 import {accessoryPlan,armorPlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
@@ -2642,8 +2644,11 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(data.burst&&!radius&&exposedPedestrians(source.parent,state).length)throw new Error("Set this custom weapon's verified burst radius before firing around pedestrians.");
   if(data.kind==="projectedSpikes"&&!ground&&!pedestrian&&payload.targetType!=="tire")throw new Error("Aim projected spikes at a tire, pedestrian or ground square.");
   const first=tokenPose(source).pose,second=ground?point:automaticSolution?.pose??tokenPose(target).pose,impact=automaticSolution?.point??second;
-  const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared,source);
-  const obscured=cloudDistance(first,impact,clouds);
+  // Issue #225: the line of fire is traced in 3D from the weapon's height to the target point's.
+  const clouds=sceneClouds(source.parent,tokenPose(source).scale,shared);
+  const firerHeight=counterElevation(source)+firingHeight({mount:data.mount});
+  const aimedHeight=(ground?counterElevation(source):counterElevation(target))+targetHeight({pedestrian,part:payload.targetType??"body",ground});
+  const obscured=cloudLineDistance({...first,z:firerHeight},{...impact,z:aimedHeight},clouds);
   if(energy&&beamThroughCloud({distance:obscured,infrared:data.infrared}).blocked)throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
   const arc=vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
@@ -2701,12 +2706,13 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   return keyed({burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
-// The smoke, paint and burning-oil clouds on a scene that reach the firer's level, as polygons; kept in `shared` for one synchronous plan.
-function sceneClouds(scene,scale,shared,source) {
-  const level=levelOf(source),kept=shared?.clouds;if(kept&&kept.scene===scene&&kept.scale===scale&&kept.level===level)return kept.polygons;
-  const polygons=roadZones(scene,scale,undefined,{token:source}).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  if(shared)shared.clouds={scene,scale,level,polygons};
-  return polygons;
+// The smoke, paint and burning-oil clouds on a scene, on every level, as 3D volumes (#225); kept in `shared` for one
+// synchronous plan. They no longer depend on the firer, so the scene and its scale are the whole key.
+function sceneClouds(scene,scale,shared) {
+  const kept=shared?.clouds;if(kept&&kept.scene===scene&&kept.scale===scale)return kept.volumes;
+  const volumes=sceneCloudVolumes(scene,scale,roadZones);
+  if(shared)shared.clouds={scene,scale,volumes};
+  return volumes;
 }
 
 // A possible obstruction's counter, read only; kept in `shared` for one synchronous plan.

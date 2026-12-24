@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Issue #225 (Sacha, 2026-12-23): a shot checked against smoke, paint or
+// burning-oil clouds traces its line of fire in 3D, and a cloud counts only
+// where that line passes through it. The source gives no heights, so these
+// house values, confirmed by Sacha, stand in: a body-mounted weapon fires from
+// 3 ft above its counter's elevation, a turret or a pedestrian's weapon from
+// 5 ft, and the target point sits at the same heights for its type. A cloud
+// fills its footprint from the floor of its level up to 10 ft above it.
+import {mergedLength,polygonIntervals} from "./hazards.mjs";
+import {finite} from "./validation.mjs";
+
+export const CLOUD_DEPTH_FT=10;
+export const BODY_HEIGHT_FT=3;
+export const RAISED_HEIGHT_FT=5;
+
+// The height of a firing weapon above its counter: a pedestrian's or a turret's 5 ft, a body mount's 3 ft.
+export function firingHeight({pedestrian=false,mount=""}={}) {
+  return pedestrian||mount==="turret"?RAISED_HEIGHT_FT:BODY_HEIGHT_FT;
+}
+
+// The height of the point aimed at above its counter: 5 ft for a pedestrian or a turret aimed at, none for a
+// ground square, 3 ft for any other vehicle part.
+export function targetHeight({pedestrian=false,part="body",ground=false}={}) {
+  if(ground)return 0;
+  return pedestrian||part==="turret"?RAISED_HEIGHT_FT:BODY_HEIGHT_FT;
+}
+
+// Each cloud's volumes. `zones`: {polygon, levels} with levels the field's own level ids (none for every level);
+// `floors`: the scene's level ids mapped to their floor elevation. A cloud with no level, or on every level of a
+// scene that has more than one, starts at elevation 0 (a one-level scene's cloud keeps that level's floor);
+// otherwise each of its levels gives one volume from that floor. A level the scene no longer has counts as floor 0.
+export function cloudVolumes(zones,floors=new Map()) {
+  return zones.flatMap(({polygon,levels})=>{
+    const own=[...(levels??[])];
+    const everywhere=!own.length||(floors.size>1&&[...floors.keys()].every(id=>own.includes(id)));
+    const bottoms=everywhere?[0]:[...new Set(own.map(id=>{const floor=floors.get(id);return Number.isFinite(floor)?floor:0;}))];
+    return bottoms.map(bottom=>({polygon,bottom,top:bottom+CLOUD_DEPTH_FT}));
+  });
+}
+
+// The fractions of the line where its height z(t)=z0+(z1-z0)t lies within [bottom, top].
+function heightInterval(z0,z1,bottom,top) {
+  const dz=z1-z0;
+  if(Math.abs(dz)<1e-12)return z0>=bottom&&z0<=top?[0,1]:null;
+  const a=(bottom-z0)/dz,b=(top-z0)/dz,from=Math.max(0,Math.min(a,b)),to=Math.min(1,Math.max(a,b));
+  return from<to?[from,to]:null;
+}
+
+// The ground distance (inches) of the line of fire that lies inside the clouds. `start` and `end` carry x, y in
+// inches and z in feet; only the part of the line inside a cloud's footprint and between its floor and top counts.
+// A line that stays within one volume's heights measures as the flat check does.
+export function cloudLineDistance(start,end,volumes) {
+  const z0=finite(start.z,"Line of fire start height"),z1=finite(end.z,"Line of fire end height");
+  const length=Math.hypot(end.x-start.x,end.y-start.y);
+  if(!length)return 0;
+  const intervals=[];
+  for(const {polygon,bottom,top} of volumes) {
+    const band=heightInterval(z0,z1,bottom,top);
+    if(!band)continue;
+    for(const [from,to] of polygonIntervals(start,end,polygon)) {
+      const a=Math.max(from,band[0]),b=Math.min(to,band[1]);
+      // A line that only touches a cloud where its height band and footprint meet crosses none of it.
+      if(b-a>1e-12)intervals.push([a,b]);
+    }
+  }
+  return mergedLength(intervals)*length;
+}
