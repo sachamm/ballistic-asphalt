@@ -3254,6 +3254,9 @@ Removal is refused while:
 - an encounter is running;
 - a replacement or saved installation is pending on a sidecar part;
 - paid sidecar armor stock is waiting.
+- magazine hardware bought for a sidecar weapon is waiting.
+
+A new sidecar cannot be fitted while a removal is unfinished.
 
 Implementation readings, not yet confirmed by Sacha:
 - **Jettison joining.** An installed jettison joining goes with the sidecar,
@@ -3264,9 +3267,28 @@ Implementation readings, not yet confirmed by Sacha:
   refit, because the parts' ids change.
 - **List price.** The entry is listed at the frame's price with its suspension
   and wheel, as the frame purchase prices it.
-- **Sale.** Until the combined sale price is added (a later #23 change), a
-  stored sidecar carrying armor or parts cannot be sold. An empty frame sells
-  as a bought one does.
+- **Sale.** An empty stored frame sells as a bought one does.
+
+**Selling a stored sidecar.** The price was agreed with the orchestrator for #23,
+extending Sacha's #236 rule (a quarter of the list price, scaled by damage). A
+stored sidecar that carries armor or parts sells as the sum of its pieces. The
+code is `storedSidecarSaleQuote` in `module/rules/inventory-sale.mjs`, and
+each line is a quarter of a list price:
+- **Frame.** The frame with its suspension and wheel, which has no DP rating.
+- **Armor.** Each facing's plastic and metal armor, priced at full points.
+  The per-point price is the one the sidecar armor purchase uses: the frame's
+  armor cost times the plastic type's factor or the metal finish's factor
+  (#246), with no retrofit charge. That amount is scaled by current points
+  over full points.
+- **Parts.** Each mounted part, scaled by its own DP, as it would sell alone.
+  A weapon's price is its hardware price, without loaded ammunition.
+  An armored accessory is priced with the sidecar's plastic type and metal
+  finish (p. 49).
+
+Each line is rounded to the cent before the lines are added. The sale
+message and the log record list every line. If any mounted part can't be
+priced, the whole sale is refused and names that part. The sale is still one
+ledger write, as for any other entry.
 
 Tests are in `tests/sidecar-removal.test.mjs`.
 

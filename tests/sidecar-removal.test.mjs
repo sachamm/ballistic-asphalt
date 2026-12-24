@@ -95,6 +95,8 @@ test("removal is refused with a passenger aboard, a detached sidecar, a pending 
   await assert.rejects(remove(),/sidecar armor stock/);a.system.service.armorStock=[];
   a.system.service.salvaged=[{inventoryId:"g",name:"Gun",installing:{itemId:"x"},system:{kind:"projectile",onSidecar:true}}];
   await assert.rejects(remove(),/saved installation of a part on the sidecar/);
+  a.system.service.salvaged=[{inventoryId:"m",name:"Magazine",system:{kind:"magazine",weaponId:"sidecarGun00001"}}];
+  await assert.rejects(remove(),/magazine hardware bought for a sidecar weapon/);
   a.system.service.salvaged=[{inventoryId:"j",name:"Jettison joining",installing:{itemId:"y"},system:{kind:"jettisonJoining"}}];
   await assert.rejects(remove(),/saved installation of a part on the sidecar/,"the joining goes with the sidecar");
   a.system.service.salvaged=[];
@@ -115,9 +117,15 @@ test("an interrupted removal keeps its saved roll; running it again finishes it 
   // A half-removed sidecar can't be installed, moved or sold.
   assert.equal(saleRefusal(entry),`${entry.name} is still coming off its cycle; run Remove sidecar on that cycle again to finish first.`);
   await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${entry.inventoryId}`,person:a.system.crew[0].actorId,tools:"basic"}),/still coming off/);
+  const other=vehicle("Other",driver("Other driver"));game.actors.push(other);
+  await assert.rejects(command("service",a,{operation:"transferStock",target:`stock:${entry.inventoryId}`,destinationUuid:other.uuid}),/still coming off/);
+  // Nor can another sidecar be fitted while this one's parts are still on the cycle.
+  a.system.service.salvaged.push({...structuredClone(entry),inventoryId:"other",removing:undefined});delete a.system.service.salvaged.at(-1).removing;
+  await assert.rejects(command("service",a,{operation:"installPart",target:"stock:other",person:a.system.crew[0].actorId,tools:"basic"}),/Finish the last sidecar's removal/);
+  a.system.service.salvaged.pop();
   a.deleteEmbeddedDocuments=remover;
   const rolls=a.system.service.log.length;
-  assert.match(await remove(),/finishing its removal from its saved successful roll/);
+  assert.match(await remove(),/removal finished from its saved successful roll/);
   assert.equal(a.system.service.log.length,rolls,"no second roll");
   assert.equal(stored(a).removing,undefined);assert.equal(a.items.get("sidecarGun00001"),undefined);
 });
@@ -186,14 +194,39 @@ test("a stored sidecar moves to another cycle and is refitted there",async()=>{
   assert.equal(designFor(second.a).valid,true);
 });
 
-test("a stored sidecar with armor or parts can't be sold yet; a bare one sells as a frame",async()=>{
-  const loaded=await sidecarCycle();
-  await loaded.remove();
-  const entry=stored(loaded.a);
-  assert.match(saleRefusal(entry),/carries armor or mounted parts; selling it with them is not supported yet \(issue #23\)/);
-  await assert.rejects(command("sellInventory",loaded.a,{target:`stock:${entry.inventoryId}`}),/not supported yet/);
+test("a stored sidecar with armor or parts sells as the sum of its pieces, each a quarter of its list price after damage",async()=>{
+  const {a,remove}=await sidecarCycle({metalFinish:"reflective"});
+  // Heavy sidecar armor is $5 a point: plastic at 1x, reflective metal at 2.75x (#246).
+  Object.assign(a.system.sidecarArmor.right,{value:3,max:6,metal:1,metalMax:2});
+  a.items.get("sidecarGun00001").system.durability.value=1;
+  await remove();
+  const entry=stored(a),frame=(SIDECAR_FRAMES.heavySidecar.cost*(1+SIDECAR_SUSPENSIONS.improved.costFactor)+50)/4;
+  const quote=inventorySaleQuote(entry,{design:a.system.design,armor:a.system.armor});
+  assert.deepEqual(quote.lines.map(line=>[line.label,line.listPrice,line.price]),[
+    ["frame",frame*4,frame],
+    ["right plastic armor",30,3.75],// 6 points at $5, 3 of 6 left
+    ["right metal armor",27.5,3.44],// 2 points at $13.75, 1 of 2 left
+    [PRESETS.gun.name,1000,83.33]// the gun's hardware price, 1 of 3 DP
+  ]);
+  assert.equal(quote.price,Math.round((frame+3.75+3.44+83.33)*100)/100);
+  assert.equal(saleRefusal(entry),null);
+  const report=await command("sellInventory",a,{target:`stock:${entry.inventoryId}`});
+  assert.match(report,/sold Sidecar \(heavy, improved suspension, right side\) for \$[\d.]+, a quarter of each piece's list price after damage: frame .*right plastic armor \$3\.75 \(quarter of \$30, 3\/6 points\).*1\/3 DP/);
+  assert.equal(fundsBalance(a.system.service),1000+quote.price);
+  assert.equal(stored(a),undefined);
+  const [log]=a.system.service.log.filter(record=>record.operation==="sale");
+  assert.equal(log.amount,quote.price);assert.equal(log.lines.length,4);
+});
+
+test("a bare stored sidecar sells as a frame",async()=>{
   const bare=await sidecarCycle({name:"Bare",armor:false,parts:[]});
   await bare.remove();
   const frame=stored(bare.a);
-  assert.equal(inventorySaleQuote(frame,{design:bare.a.system.design,armor:bare.a.system.armor}).price,frame.system.cost/4);
+  const quote=inventorySaleQuote(frame,{design:bare.a.system.design,armor:bare.a.system.armor});
+  assert.equal(quote.price,frame.system.cost/4);assert.equal(quote.lines,undefined);
+});
+
+test("a mounted part that can't be priced stops the whole sale",()=>{
+  const entry=storedSidecarEntry({design:{body:"cycleHeavy",tire:"standard",sidecar:"lightSidecar"},sidecarArmor:{},parts:[{name:"Mystery",type:"component",system:{kind:"notAPart",onSidecar:true,durability:{value:1,max:1}}}],inventoryId:"m"});
+  assert.throws(()=>inventorySaleQuote(entry,{design:{body:"cycleHeavy",tire:"standard",armorType:"plastic"},armor:{}}),/Mystery/);
 });
