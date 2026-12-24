@@ -345,6 +345,8 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   const again=tireTypeChange(actor.system.design,actor.system.tires,payload);
   if(again.total!==plan.total||again.count!==plan.count)throw new Error("The vehicle's tires changed while the change was being rolled; nothing was changed. Try again.");
+  const checked=designFor(undefined,{design:again.spec});
+  if(!checked.valid)throw new Error(`The vehicle changed while the change was being rolled, and the design no longer passes with these tires; nothing was changed. ${checked.errors.join(" ")}`);
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
