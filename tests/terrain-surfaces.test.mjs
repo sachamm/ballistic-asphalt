@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Surface Regions set the vehicle's road surface (#13). Expected values follow
 // the Classic (2014) road-condition and off-road rules (pp. 15, 23) recorded in
-// docs/rules-sources.md; the centre-point rule is this project's interpretation.
+// docs/rules-sources.md; which part of the counter counts is Sacha's house rule of 2026-12-23 (#245).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {surfaceAtPoint,SURFACE_KINDS} from "../module/rules/terrain-scene.mjs";
@@ -75,18 +75,18 @@ test("a gravel Region records gravel without a handling-class change",async()=>{
   assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.handlingClass,3);
 });
 
-test("surface Regions that disagree under the centre leave the surface to the GM",async()=>{
+test("overlapping surface Regions of different kinds give the worst of them (#245)",async()=>{
   const {car,move}=await moving();
   terrainRegion("Field",{kind:"offroad"},[END]);terrainRegion("Lot",{kind:"gravel"},[END]);
-  assert.match(await move(),/Car: the counter's centre is in surface Regions that disagree \(Field: Open country, Lot: Gravel\); road surface left as Paved, GM sets it/);
-  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
+  assert.match(await move(),/Car, Field, Lot: road surface Paved to Open country; handling class 0/);
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,0);
 });
 
-test("leaving a surface Region for uncovered ground keeps the recorded surface and says so",async()=>{
+test("leaving a surface Region for uncovered ground takes the scene's unmarked ground, road by default (#245)",async()=>{
   const {car,move}=await moving({surface:"offroad",handlingClass:0});
   terrainRegion("Field",{kind:"offroad"},[START]);
-  assert.match(await move(),/Car: left Field for ground no surface Region covers; road surface left as Open country, GM sets it/);
-  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handlingClass,0);
+  assert.match(await move(),/Car, unmarked ground \(road\): road surface Open country to Paved; handling class 3/);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
 });
 
 test("scenes without surface Regions leave the GM's road conditions alone",async()=>{
@@ -106,12 +106,16 @@ test("a terrain stop earlier in the move leaves the surface for the GM to set",a
   assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
 });
 
-test("the maneuver's control check uses the surface it started on; the new surface follows it",async()=>{
+test("a maneuver crossing from road onto a field takes the off-road +D1, the straddle +D1 and the off-road handling penalty (#245)",async()=>{
   const {car,move}=await moving();
   terrainRegion("Field",{kind:"offroad"},[rect(0,300,400,200)]);
   const report=await move({kind:"bend",angle:15});
-  assert.match(report,/handling 2; no control roll required.*Car, Field: road surface Paved to Open country; handling class 0/);
-  assert.equal(car.system.handling,-1);assert.equal(car.system.handlingClass,0);
+  // The bend is already off-road: its control roll uses handling 3 - 3 (off-road
+  // car) = 0, less D1 bend, +D1 off-road and +D1 straddling = -3. The recorded
+  // surface and handling class still change after the move, without counting the
+  // off-road difference twice.
+  assert.match(report,/handling -3; .*Car, Field: road surface Paved to Open country; handling class 0/);
+  assert.equal(car.system.handling,-3);assert.equal(car.system.handlingClass,0);
 });
 
 test("an unconfirmed surface write is reported, not assumed, and the GM action refuses with the same explanation",async()=>{

@@ -259,20 +259,87 @@ chooses. Surface Regions now choose it from the scene:
 - Terrain Regions' saved shapes and flags are part of the movement scene read
   set, so a Region edit during move preparation refuses the move.
 
-Interpretations, flagged for Sacha on #13:
-- **Centre point.** A vehicle is on the surface under its counter's centre. The
-  rules don't say how much of a counter must be off-road.
-- **Surface after the maneuver.** The new surface is recorded after the move's
-  maneuver control check. That maneuver uses the surface it started on, so
-  off-road handling applies from the next maneuver or hazard. Hazards met
-  during the move also use the surface recorded at its start.
-- **Kept when unsure.** The surface is not changed, and the GM is told, if
-  automation stopped earlier in the move, if surface Regions of different
-  kinds overlap under the centre, or if the vehicle left a surface Region for
-  ground no surface Region covers. Scenes without surface Regions keep the
-  GM's manual surface.
+The interpretations first flagged here on #13 ("centre point", "surface
+after the maneuver" and "kept when unsure") are replaced by Sacha's ruling of
+2026-12-23 (#245), described in the next section.
 
 Tests: `tests/terrain-surfaces.test.mjs` and the Region cases in
+`tests/movement-scene-inputs.test.mjs`.
+
+### Surfaces under the whole counter, December 23, 2026 (Issue #245)
+
+Classic (2014) has no rule for a vehicle on two surfaces at once (p. 23
+covers off-road driving, p. 6 the optional shoulders). Sacha ruled on
+2026-12-23, as a house rule:
+
+- **Any part counts, and the worst surface wins.** A vehicle is on the worst
+  surface under any part of its counter. Off-road is worse than gravel, and
+  gravel worse than paved. Overlapping surface Regions of different kinds no
+  longer stop automation: the worst applies.
+- **Straddling adds +D1, once.** When the vehicle's wheels are on different
+  surfaces, its maneuvers take one extra +D1, however many surfaces are
+  involved. Like off-road's own +D1 (p. 23), it never applies to straight
+  movement or to hazards.
+- **Wheels are at the counter's corners.** A car or six-wheeler has four
+  wheel points, at the corners. A trike has three: the single wheel at the
+  centre of its end (the front, or the rear on a reversed trike) and the pair
+  at the corners of the other end. A cycle has two, at the front and rear
+  centres.
+- **The move uses the surface it crosses onto.** A maneuver's control roll
+  uses the worst surface under any part of the counter anywhere along its
+  path. It takes the straddle +D1 if the wheel points are on different
+  surfaces at any point along it. A bend from road onto a field therefore
+  takes both the off-road +D1 and the straddle +D1. After the move, the
+  recorded surface is the worst under the counter where it ends, and the
+  record notes whether it ends straddling (the record sheet shows it).
+- **Unmarked ground follows the scene.** The GM sets "unmarked ground is" to
+  road or off-road in the scene's configuration, saved as the scene flag
+  `unmarkedGround`. Ground that no surface Region covers takes that surface.
+  This replaces keeping the last surface and telling the GM. With no setting,
+  unmarked ground is road.
+
+How it is built:
+
+- `module/rules/surface-footprint.mjs` holds the pure rules: the wheel points
+  per body type, the surface under a counter, the surface along a path, and
+  the straddle difficulty.
+- `planVehicleMove` works the surface out along the move's swept path. The
+  move's maneuver difficulty then uses that surface and the straddle +D1. The
+  scene setting, like the Regions, is part of the movement read set, so
+  changing it during move preparation refuses the move.
+- `settleSurfaceRegion` records the surface and the straddle under the saved
+  counter, with the same checked write and read-back as before. It still
+  leaves the surface to the GM when automation stopped earlier in the move, or
+  when the saved counter is not where the move ended.
+- A recorded straddle is cleared wherever the system does not settle the
+  surface: on a scene without surface rules, when the surface is left to the
+  GM or not confirmed saved, and when the GM sets the road conditions.
+
+My implementation readings, not confirmed by Sacha:
+
+- A scene with no surface Regions and no unmarked-ground setting keeps the
+  GM's recorded surface, as before. The road default applies once a scene has
+  a surface Region, so older scenes with hand-set surfaces are not reset.
+- Sacha's ruling: the move that crosses onto a worse surface already counts
+  as being on it. So the maneuver control check for that move uses the worst
+  surface along the move for its difficulty and also for its handling. That
+  means the off-road handling difference (p. 23), including the loss of the
+  radial-tire bonus, and the off-road crash-table modifier. The recorded
+  surface still changes only after the move, and the handling class and
+  handling status change with it then. The handling status saved by the check
+  is measured against the recorded surface, so the off-road difference is not
+  counted twice. Hazards met during the move still use the recorded surface.
+- A Region counts when it overlaps the counter's interior. A Region that only
+  meets the counter's edge does not count, as edge-to-edge contact counts for
+  nothing elsewhere in the terrain rules. Unmarked ground is found by testing
+  15 points spread over the counter (its corners, edge midpoints, quarter
+  points and centre), so a sliver of unmarked ground between those points
+  can be missed.
+- A counter in flight is off the ground and uses no surface.
+- Evening-out still checks only the surface under the counter's centre.
+
+Tests: `tests/surface-footprint.test.mjs`, the updated cases in
+`tests/terrain-surfaces.test.mjs`, and the unmarked-ground case in
 `tests/movement-scene-inputs.test.mjs`.
 
 ### Pedestrians in rubble, December 21, 2026 (Issue #13, slice d)
@@ -966,7 +1033,7 @@ Interpretations for confirmation:
   the counter's level, as ordinary movement treats them (a field with no
   recorded level on every level); terrain Regions follow the counter's level. The counter's centre also may not pass over or end on a
   different road surface anywhere along its path (the surface Regions under
-  the centre decide it, as for movement), because evening-out settles no road
+  the centre decide it), because evening-out settles no road
   conditions. Walls and
   scene bounds are checked with the same native endpoint check as ordinary
   movement, and a move they would shorten is refused.

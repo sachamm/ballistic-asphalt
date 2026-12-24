@@ -8,6 +8,9 @@ const translate = (pose, forward, right = 0) => {
   return { ...pose, x: pose.x + f.x * forward + r.x * right, y: pose.y + f.y * forward + r.y * right };
 };
 
+// A point `forward` inches ahead of the counter centre and `right` inches to its right.
+export const counterPoint = (pose, forward, right = 0) => { const { x, y } = translate(pose, forward, right); return { x, y }; };
+
 // Pose uses the counter center, north at zero degrees, clockwise-positive rotation.
 export function turnAtCorner(pose, angle, length = 1, width = 0.5, front = false) {
   finite(angle, "Turn angle");
