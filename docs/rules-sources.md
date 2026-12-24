@@ -2916,6 +2916,27 @@ bought and installed only while the sidecar is attached (an application
 choice: a detached sidecar is no longer part of the vehicle). Tests are in
 `tests/sidecar-armor-purchases.test.mjs`.
 
+Issue #23 sidecar-mounted parts (Classic 2014 p. 53 for what a sidecar may
+carry and where its weapons face; p. 52 for the ten-percent charge; p. 41 for
+the installation rolls, which are the same as for the part on the body). The
+GM's weapon and accessory purchases take a "Mount on the sidecar" choice on a
+vehicle with a sidecar. The part is marked as sidecar-mounted, and the design
+check applied before any charge enforces the sidecar's rules as construction
+does: a weapon faces front, rear or the sidecar's outer side (no turret), the
+sidecar's space and load limits hold, and parts that construction keeps off a
+sidecar (bumper spikes, body blades, brush blades) are refused. Wheelguards are
+bought only for the vehicle's built wheel positions, since no source rule fits
+one to the sidecar's wheel. A sidecar part is bought and installed only while
+the sidecar is attached; paid stock for a detached or missing sidecar waits in
+the inventory.
+
+Original weapon and accessory plans now record sidecar parts under their own
+keys (the plan carries `sidecarKeys`), so a sidecar part fills only an
+original sidecar slot and a body part only a body slot. Plans recorded before
+this kept one key for a part wherever it was mounted; they keep matching that
+way, so their original slots stay shared between the body and the sidecar as
+they always were. Tests are in `tests/sidecar-mount-purchases.test.mjs`.
+
 Successful stored-part installation and campaign component removal now refresh
 saved acceleration, powered speed limit and derived handling from current equipment
 weight (Classic pp. 49–52). This refresh changes no ammunition, power, armor,

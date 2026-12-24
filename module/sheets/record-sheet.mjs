@@ -334,8 +334,8 @@ function recordSheet(Base) {
         },
         clearPreview: function() {this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;clearPreview("Preview cleared. No movement committed.",{status:"cleared"});this._refreshMovementPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
-        purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
-        purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
@@ -1347,7 +1347,7 @@ function recordSheet(Base) {
           // Quote accessories with the same rules the GM purchase uses; only
           // parts with a verified installation roll can be bought here.
           try {
-            const price=accessoryPurchaseQuote(this.document,accessoryPurchasePart(this.document,{preset:select.value,corner:purchaseCorner?.value}));
+            const price=accessoryPurchaseQuote(this.document,accessoryPurchasePart(this.document,{preset:select.value,corner:purchaseCorner?.value,sidecar:this._checked("purchaseSidecar")}));
             purchaseAccessory.disabled=!price.installSupported||!this.isEditable;
             quoteOutput.textContent=price.installSupported?`$${price.total}: part $${price.base}, retrofit $${price.surcharge}; ${price.installDifficulty} installation. Failed installation leaves the purchased part in inventory.`:`$${price.total} quoted, but this accessory has no verified installation roll; the GM must adjudicate it.`;
           } catch(error) {quoteOutput.textContent=error.message;}
@@ -1355,6 +1355,10 @@ function recordSheet(Base) {
         }
         if(purchase.disabled){quoteOutput.textContent="Select a weapon or accessory preset for a campaign purchase.";return;}
         const part=foundry.utils.deepClone(preset);part.system.mount=purchaseMount.value;
+        if(this._checked("purchaseSidecar")) {
+          if(this.document.system.sidecar?.attached===false){quoteOutput.textContent="The sidecar is detached; buy parts for it once it is attached again.";return;}
+          part.system.onSidecar=true;
+        }
         const plan=this.document.system.originalWeapons?.recorded?this.document.system.originalWeapons:weaponPlan(this.document.items.contents,{legacy:true});
         const price=weaponPurchaseQuote(part,plan,this.document.items.contents);
         quoteOutput.textContent=`$${price.total}: weapon $${price.base}, ammunition $${price.ammunition}, retrofit $${price.surcharge}. Failed installation leaves the purchased part in inventory.`;
@@ -1367,7 +1371,7 @@ function recordSheet(Base) {
         this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
         quote();
       };
-      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
+      select.addEventListener("change",quote,listenerOptions);purchaseMount?.addEventListener("change",quote,listenerOptions);this.element.querySelector('[data-input="purchaseSidecar"]')?.addEventListener("change",quote,listenerOptions);purchaseCorner?.addEventListener("change",quote,listenerOptions);
       search.addEventListener("input",filter,listenerOptions);type.addEventListener("change",filter,listenerOptions);filter();
       this._bindPurchaseAvailability(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
@@ -1386,6 +1390,8 @@ function recordSheet(Base) {
       for(const key of ["armorSection","armorFacing","armorLayer","armorPoints"])this.element.querySelector(`[data-input="${key}"]`)?.addEventListener(key==="armorPoints"?"input":"change",quote,listenerOptions);
       quote();
     }
+
+    _checked(key) {return this.element.querySelector(`[data-input="${key}"]`)?.checked===true;}
 
     _input(key,numeric=false) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
