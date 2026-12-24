@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {metalFactors} from "./metal-finish.mjs";
+import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -236,7 +236,7 @@ export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
     if(cycle&&!["front","rear"].includes(facing)&&(plastic>0||metalPoints>0))throw new Error("Cycles use front and rear armor facings only.");
     facings[facing]={plastic,metal:metalPoints};
   }
-  return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,facings};
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",body,armorType,metalFinish:sectionMetalFinish(design,"body"),facings};
 }
 
 export function tireSpecKey(design) {
@@ -311,7 +311,10 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   const unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalArmor)??activePlan(profile?.armor);
   if(plan?.body&&body!==plan.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
-  const materialMatches=!plan||layer==="metal"||plan.armorType===resolvedArmorType;
+  // A metal point is original only in the original design's finish; a plan recorded before finishes existed had
+  // the current one (it changes only by a paid change, which records it).
+  const finish=metalFinish(design.metalFinish);
+  const materialMatches=!plan||(layer==="metal"?(plan.metalFinish||finish)===finish:plan.armorType===resolvedArmorType);
   const originalPoints=plan&&materialMatches?(plan.facings?.[facing]?.[layer]??0):0;
   const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
   const retrofitPoints=points-originalSlotPoints;
@@ -350,7 +353,7 @@ export function sidecarArmorPlan(design,sidecarArmor={},{legacy=false}={}) {
   const frame=choice(design?.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame");
   const armorType=choice(design.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type");
   const facings=Object.fromEntries(FACINGS.map(facing=>[facing,{plastic:armorFacingPoints(sidecarArmor,null,facing,"plastic"),metal:armorFacingPoints(sidecarArmor,null,facing,"metal")}]));
-  return {recorded:true,origin:legacy?"legacy-current":"first-build",frame,armorType,facings};
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",frame,armorType,metalFinish:sectionMetalFinish(design,"sidecar"),facings};
 }
 
 // Sidecar armor points (Classic pp. 41, 49 and 52): the frame's per-point cost and weight times the material factors
@@ -369,7 +372,8 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
   const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.sidecarMetalFinish):ARMOR[armorType];
   const unitCost=armorCost*costFactor,unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalSidecarArmor);
-  const original=plan&&plan.frame===frame&&(layer==="metal"||plan.armorType===armorType);
+  const finish=metalFinish(design.sidecarMetalFinish);
+  const original=plan&&plan.frame===frame&&(layer==="metal"?(plan.metalFinish||finish)===finish:plan.armorType===armorType);
   const originalPoints=original?(plan.facings?.[facing]?.[layer]??0):0;
   const originalSlotPoints=Math.min(points,Math.max(0,originalPoints-currentArmor));
   const retrofitPoints=points-originalSlotPoints;

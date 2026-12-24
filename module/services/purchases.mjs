@@ -13,7 +13,8 @@ import {portableShopReport} from "../rules/portable-shop.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
-import {armorTypeChangePlan,builtArmorTypes,storedArmorEntry} from "../rules/armor-type-change.mjs";
+import {armorTypeChangePlan,builtArmorTypes,changeKeys,storedArmorEntry} from "../rules/armor-type-change.mjs";
+import {sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
@@ -198,12 +199,16 @@ const ARMOR_LAYER_FIELDS={plastic:["value","max"],metal:["metal","metalMax"]};
 const ARMOR_SECTIONS={body:"armor",sidecar:"sidecarArmor"};
 const sectionOf=entry=>choice(entry?.section??"body",Object.keys(ARMOR_SECTIONS),"armor section");
 
+// A plan recorded before metal finishes existed gets the current finish: until a paid finish change, which records
+// the original finish in the plan, the finish is the one the vehicle was built with.
 export function originalArmorPlan(actor) {
-  return actor.system.originalArmor?.recorded?foundry.utils.deepClone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:true});
+  const plan=actor.system.originalArmor?.recorded?foundry.utils.deepClone(actor.system.originalArmor):armorPlan(actor.system.design,actor.system.armor,{legacy:true});
+  return {...plan,metalFinish:plan.metalFinish||sectionMetalFinish(actor.system.design,"body")};
 }
 
 export function originalSidecarArmorPlan(actor) {
-  return actor.system.originalSidecarArmor?.recorded?foundry.utils.deepClone(actor.system.originalSidecarArmor):sidecarArmorPlan(actor.system.design,actor.system.sidecarArmor,{legacy:true});
+  const plan=actor.system.originalSidecarArmor?.recorded?foundry.utils.deepClone(actor.system.originalSidecarArmor):sidecarArmorPlan(actor.system.design,actor.system.sidecarArmor,{legacy:true});
+  return {...plan,metalFinish:plan.metalFinish||sectionMetalFinish(actor.system.design,"sidecar")};
 }
 
 // Sidecar armor is worked on only while the vehicle has its sidecar attached.
@@ -355,30 +360,31 @@ export function armorTypeChangeRequest(actor,payload,stock=validatedStock(actor)
   const section=choice(payload.section||"body",Object.keys(ARMOR_SECTIONS),"armor section");
   if(section==="sidecar")assertSidecarPresent(actor);
   const original=section==="sidecar"?originalSidecarArmorPlan(actor):originalArmorPlan(actor);
-  const plan=armorTypeChangePlan({design:actor.system.design,section,armorType:payload.armorType,armor:actor.system[ARMOR_SECTIONS[section]],items:actor.items.contents,stock,original});
+  const plan=armorTypeChangePlan({design:actor.system.design,section,layer:payload.layer||"plastic",armorType:payload.armorType,armor:actor.system[ARMOR_SECTIONS[section]],items:actor.items.contents,stock,original});
   return {plan,original};
 }
 
 export async function changeArmorType(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
   const stock=validatedStock(actor),{plan,original}=armorTypeChangeRequest(actor,payload,stock);
-  const typeField=plan.section==="sidecar"?"sidecarArmorType":"armorType",field=ARMOR_SECTIONS[plan.section];
+  const keys=changeKeys(plan.section,plan.layer),typeField=keys.design,field=ARMOR_SECTIONS[plan.section],metal=plan.layer==="metal",change=metal?"metal finish change":"armor type change";
   const proposed=designFor(undefined,{design:{[typeField]:plan.to}});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   if(plan.facings.length)assertCanInstall(context.person,context.tools);
-  const where=plan.section==="sidecar"?"sidecar ":"",label=`${where}armor type change to ${plan.to} (${plan.points} points)`;
-  const insufficient=`The armor type change requires $${plan.total} from the vehicle's service funds ($${plan.surcharge} retrofit surcharge).`;
+  const where=plan.section==="sidecar"?"sidecar ":"",label=`${where}${change} to ${plan.to} (${plan.points} points)`;
+  const insufficient=`The ${change} requires $${plan.total} from the vehicle's service funds ($${plan.surcharge} retrofit surcharge).`;
   if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
   const txId=nextTransactionId(),service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));service.log??=[];
   const added=plan.quotes.map(quote=>({...createPaidModificationStock(quote),stockId:`refit-${txId}-${plan.section}-${quote.facing}`,txId,refit:txId}));
-  const stored=plan.facings.map(({facing,points,value})=>storedArmorEntry({design:actor.system.design,section:plan.section,facing,armorType:plan.from,points,value,unit:plan.storedUnit,inventoryId:`armor-${txId}-${plan.section}-${facing}`}));
+  const stored=plan.facings.map(({facing,points,value})=>storedArmorEntry({design:actor.system.design,section:plan.section,layer:plan.layer,facing,armorType:plan.from,points,value,unit:plan.storedUnit,inventoryId:`armor-${txId}-${plan.section}-${facing}`}));
   service.armorStock=[...stock,...added];service.salvaged.push(...stored);
-  service.log.push({operation:"changeArmorType",target:label,section:plan.section,from:plan.from,to:plan.to,txId,mechanicId:context.person.id,cost:plan.total,retrofitCost:plan.surcharge,baseCost:plan.base,stock:added.map(entry=>entry.stockId),stored:stored.map(entry=>entry.inventoryId),success:true,minutes:0});
-  const effects={[`system.design.${typeField}`]:plan.to,"system.armorTypes":{...builtArmorTypes(actor.system.design,actor.system.armorTypes),[plan.section]:plan.to},[plan.section==="sidecar"?"system.originalSidecarArmor":"system.originalArmor"]:original};
-  for(const {facing}of plan.facings){effects[`system.${field}.${facing}.max`]=0;effects[`system.${field}.${facing}.value`]=0;}
-  await privately("The armor type change was not saved, so nothing was charged",()=>applyFundsTransaction(actor,{txId,delta:plan.total?-plan.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
-  const head=`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} plastic armor from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old points are stored in the parts inventory; the new points are in stock, and the vehicle can't start an encounter until they are all installed.":" It carried no plastic points, so nothing was stored or stocked."}`;
+  service.log.push({operation:"changeArmorType",target:label,section:plan.section,layer:plan.layer,from:plan.from,to:plan.to,txId,mechanicId:context.person.id,cost:plan.total,retrofitCost:plan.surcharge,baseCost:plan.base,stock:added.map(entry=>entry.stockId),stored:stored.map(entry=>entry.inventoryId),success:true,minutes:0});
+  const effects={[`system.design.${typeField}`]:plan.to,"system.armorTypes":{...builtArmorTypes(actor.system.design,actor.system.armorTypes),[keys.record]:plan.to},[plan.section==="sidecar"?"system.originalSidecarArmor":"system.originalArmor"]:original};
+  const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
+  for(const {facing}of plan.facings){effects[`system.${field}.${facing}.${maxKey}`]=0;effects[`system.${field}.${facing}.${valueKey}`]=0;}
+  await privately(`The ${change} was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:plan.total?-plan.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
+  const head=metal?`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} metal armor finish from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old metal is stored in the parts inventory; the new metal is in stock, and the vehicle can't start an encounter until it is all installed.":" It carried no metal points, so nothing was stored or stocked."}`:`Changed the ${plan.section==="sidecar"?"sidecar's":"vehicle's"} plastic armor from ${plan.from} to ${plan.to}: $${plan.total} for ${plan.points} points, including $${plan.surcharge} retrofit surcharge.${plan.facings.length?" The old points are stored in the parts inventory; the new points are in stock, and the vehicle can't start an encounter until they are all installed.":" It carried no plastic points, so nothing was stored or stocked."}`;
   if(!added.length) {
     try{await recalculate?.();}catch(error){gmNotice(`Refreshing ${actor.name}'s speed and handling after an armor type change failed: ${failureText(error)}.`);return `${head} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
     return head;

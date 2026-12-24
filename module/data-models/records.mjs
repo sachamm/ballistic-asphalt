@@ -58,8 +58,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalAccessories:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
       originalMagazines:new SchemaField({recorded:flag(),origin:text(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
-      originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
-      originalSidecarArmor:new SchemaField({recorded:flag(),origin:text(),frame:text(),armorType:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
+      originalArmor:new SchemaField({recorded:flag(),origin:text(),body:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
+      originalSidecarArmor:new SchemaField({recorded:flag(),origin:text(),frame:text(),armorType:text(),metalFinish:text(),facings:new SchemaField(Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,new SchemaField({plastic:count(),metal:count()})])))}),
       // Preserve unsupported JSON values for export and fail-closed admission.
       // ObjectField casts malformed nonobjects to {}, which would imply legacy.
       tripMass:new AnyField({required:true,nullable:true,initial:()=>({})}),
