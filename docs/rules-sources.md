@@ -2730,7 +2730,12 @@ Issue #23 accessory installation verification (Classic 2014, p. 41; the
 Deluxe-era repair chart in the reference library gives the same categories):
 installing a part uses the same roll as repairing it. The chart names an Easy
 job for replacing a weapon link, so a purchased or stored trigger link
-(`weaponLink`) installs at Easy.
+(`weaponLink`) installs at Easy. Sacha decided on 2026-12-23 that this Easy
+job also covers a coordinated (smart) link (p. 58, `smartLink`): a smart link
+is treated like an ordinary link here, as it already is for what it may hold
+(#219), so its campaign purchase and any later installation from stock roll at
+Easy. It is priced like any other accessory: its $500 cost, plus ten percent
+unless it fills a vacant original slot.
 
 Sacha's decisions of 2026-12-23 (Classic 2014, p. 41) cover the accessories the
 repair chart does not name:
@@ -2756,9 +2761,6 @@ The lookup is `componentInstallDifficulty` in `module/rules/purchases.mjs`,
 used by the GM-queued purchase and the resumable installation alike; tests are
 in `tests/salvage-install-difficulty.test.mjs`. Still refused:
 
-- Coordinated (smart) links: p. 58 says they act as a regular link but also
-  allow cross-location aiming, so whether the Easy link job covers them awaits
-  Sacha's decision; they still need the GM's adjudication.
 - Integral roll frames, which cannot be retrofitted.
 - Power plant replacement purchases: Classic gives the price (p. 49), the
   retrofit charge (p. 52) and the Hard job (p. 41), but not whether a newly
@@ -2767,7 +2769,7 @@ in `tests/salvage-install-difficulty.test.mjs`. Still refused:
 Campaign GM purchases of
 component presets now share the weapon purchase path. They debit service funds,
 store the paid part, make the installation roll and leave the part in inventory
-if the roll fails. The service refuses the kinds still left to the GM (smart links) before spending anything.
+if the roll fails. Every purchasable accessory preset now has an installation difficulty.
 Tires, ammunition and magazines keep their own replacement and reload services.
 Wheelguards take the chosen built wheel position and the vehicle's armor
 material, and refuse a position that already has a guard. Vehicles record an

@@ -24,6 +24,7 @@ test("the lookup: a named repair difficulty is kept; otherwise the salvage diffi
   for(const key of ["extinguisher","turret1","safetySeat","brakeControl","searchlight","portableShopCase","bodyBlades"])assert.equal(componentInstallDifficulty(PRESETS[key].system),"easy",key);
   assert.equal(componentInstallDifficulty({kind:"plant"}),"hard","a power unit keeps its Hard repair");
   assert.equal(componentInstallDifficulty({kind:"radio"}),"hard");
+  assert.equal(componentInstallDifficulty({kind:"smartLink"}),"easy","a smart link has no repair entry of its own");
   assert.equal(componentInstallDifficulty({kind:"gadget",repairClass:"rocket"}),"hard","a listed repair class keeps its difficulty");
 });
 
@@ -53,8 +54,20 @@ test("a computer installs at Medium; a failed roll keeps the paid part, and inst
   assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
 });
 
-test("smart links still need the GM's adjudication and are refused before anything is spent",async()=>{
-  const {p,a}=await shop(3,400);
-  await assert.rejects(command("purchaseAccessory",a,{preset:"smartLink",person:p.id,tools:"basic"}),/no verified installation difficulty; GM adjudication is required/);
-  assert.equal(fundsBalance(a.system.service),400);assert.equal(a.system.service.log.length,0);
+// Sacha, 2026-12-23: a smart link installs at Easy, as a weapon link (p. 41).
+test("a smart link is bought at Easy; a failed roll keeps the paid link and a later roll installs it unconfigured",async()=>{
+  const {p,a}=await shop(0,600);
+  const report=await command("purchaseAccessory",a,{preset:"smartLink",person:p.id,tools:"basic"});
+  assert.match(report,/Purchased Coordinated trigger link: \$550, including \$50 retrofit surcharge/);
+  // Mechanic 0 with basic tools needs 9 for Easy; the fixture rolls 6.
+  assert.equal(lastInstall(a).threshold,9);assert.equal(lastInstall(a).success,false);
+  assert.equal(fundsBalance(a.system.service),50);assert.equal(a.system.service.salvaged.length,1);
+  assert.ok(!a.items.some(item=>item.system.kind==="smartLink"));
+  p.system.mechanic=2;
+  await command("service",a,{operation:"installPart",target:`stock:${a.system.service.salvaged[0].inventoryId}`,person:p.id,tools:"basic"});
+  assert.equal(lastInstall(a).threshold,5);assert.equal(lastInstall(a).success,true);
+  const link=a.items.find(item=>item.system.kind==="smartLink");
+  assert.ok(link);assert.deepEqual(link.system.linkMembers,[]);
+  assert.equal(fundsBalance(a.system.service),50);assert.equal(a.system.service.salvaged.length,0);
+  assert.equal(a.system.service.log.filter(entry=>entry.operation==="purchase").length,1);
 });
