@@ -348,11 +348,12 @@ Classic p. 37 lets pedestrians move through rubble at one square per second
 (one turn), moving only in phase 1. The pedestrian step command now applies
 this to rubble Regions:
 
-- A step counts as rubble movement when the pedestrian's quarter-inch square
-  overlaps a rubble Region's interior at the start, during or at the end of the
-  step. "During" is checked continuously with the terrain detector's swept
-  footprint, so a diagonal step that clips a Region's corner counts. Touching the
-  Region's edge does not count.
+- A step counts as rubble movement when the pedestrian's destination
+  quarter-inch square overlaps a rubble Region's interior: entering rubble, or
+  moving from rubble to rubble. Touching the Region's edge does not count.
+  (Replaced on December 24, 2026: this first counted a square in rubble at the
+  start of or during the step too, including a diagonal step clipping a
+  corner. See Sacha's rulings below.)
 - A rubble step is allowed only in phase 1, and only if the pedestrian has not
   moved, or finished moving, yet that turn. Finishing movement records an
   explicit marker for the turn, so a crawler that declines in phase 1 (where its
@@ -366,17 +367,21 @@ this to rubble Regions:
   turn's full movement budget. Turn-wide limits then treat it as a full move:
   melee, which needs no more than half the turn's movement, is refused after it.
 
-Interpretations for confirmation:
-- **Leaving rubble.** Stepping out of rubble is also moving through rubble, so
-  it takes the turn's phase-1 square.
-- **Earlier movement.** A pedestrian who has already moved this turn on open
-  ground cannot enter rubble until the next turn's phase 1.
-- **Crawling.** Crawlers normally move only in phases 2 and 4. Here they take
-  their rubble square in phase 1 like everyone else.
+Sacha's rulings, December 24, 2026:
+- **Leaving rubble (changed).** Only entering rubble or moving within it is
+  limited. A step that starts in rubble and ends wholly outside it is an
+  ordinary step at the pedestrian's pace. It does not use the phase-1 rubble
+  square and may be taken in any phase where the schedule allows a step. Only
+  the destination square decides, so a diagonal step that just clips a rubble
+  corner on the way is also ordinary movement.
+- **Earlier movement (confirmed).** A pedestrian who has already moved this
+  turn on open ground cannot enter rubble until the next turn's phase 1.
+- **Crawling (confirmed).** Crawlers normally move only in phases 2 and 4.
+  They still take their rubble square in phase 1 like everyone else.
 
-Limits: a pedestrian standing in rubble in phases 2-5 still shows its ordinary
-unspent movement, which may make slower movers wait. "Finish movement here"
-declines it. Building collapse does not create rubble Regions; the GM draws
+Limits: a pedestrian standing in rubble in phases 2-5 shows its ordinary
+unspent movement, which it may use to step out. Otherwise "Finish movement
+here" declines it. Building collapse does not create rubble Regions; the GM draws
 them. Rubble's attack modifiers are applied separately (below).
 
 Tests: `tests/pedestrian-rubble.test.mjs`.

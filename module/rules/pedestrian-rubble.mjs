@@ -19,7 +19,7 @@ export function rubbleUnder(regions,poses) {
   return rubble.filter(region=>touched.has(region));
 }
 
-// The refusal for a step that starts in or enters rubble, or null. `phase` is
+// The refusal for a step whose destination square is in rubble, or null. `phase` is
 // the encounter phase (1-5), `movedThisTurn` the distance already moved (or
 // declined) this turn, `declined` whether movement was declined earlier this
 // turn, and `canMove` whether the pedestrian's pace and condition allow
