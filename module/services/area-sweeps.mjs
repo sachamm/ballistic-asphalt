@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -163,7 +163,7 @@ export async function areaSweep(actor, payload, state, user, {
       maneuver: local.maneuver ?? 0,
       sustained: 0,
       target: "pedestrian",
-      visibility: personalImpairment(gunner.system).penalty + lit.night + lit.blinded + vision.paint - Math.ceil(entry.obscured / 0.5),
+      visibility: personalImpairment(gunner.system).penalty + lit.night + lit.blinded + vision.paint - cloudSteps(entry.obscured),
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
     });
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));

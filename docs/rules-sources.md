@@ -115,6 +115,12 @@ values:
   keeps that level's floor. A level the scene no longer has counts as floor 0.
 
 The counter's elevation is read as saved, so the GM's elevation edits count.
+Every in-cloud length becomes its half-inch steps through one rule,
+`cloudSteps` in `module/rules/combat.mjs`, which the visibility penalty and the
+infrared beam reduction share. A length within 1e-9 in of a step boundary
+counts as that step, so floating-point noise (a line measuring
+1.0000000000000002 in, Issue #231) gives the same penalty as an exact inch.
+No penalty value changes.
 Only the stretch of the line inside a cloud's footprint and between its floor
 and top is measured, by its ground distance, as the flat check did. Counters
 on the same level stay below the 10 ft top, so shots between them measure

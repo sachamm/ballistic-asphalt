@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Searchlight operation (Classic p. 59): one roll, one write to the light.
-import {attackModifiers,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
 import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
@@ -151,7 +151,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
-  const visibility=personalImpairment(operator.system).penalty+personalVision(operator,{night:false}).paint-Math.ceil(obscured/0.5)+ownBlinding;
+  const visibility=personalImpairment(operator.system).penalty+personalVision(operator,{night:false}).paint-cloudSteps(obscured)+ownBlinding;
   const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)});
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
