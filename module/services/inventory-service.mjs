@@ -43,14 +43,18 @@ const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock)}:undefine
 // record, with no armor and nothing mounted, and records it as the built sidecar, all in the one update that releases
 // its entry.
 const isSidecarFrame=stock=>stock?.system?.kind==="sidecarFrame";
-function sidecarFitting(stock) {
+const FACES=["front","rear","left","right","top","underbody"];
+function sidecarFitting(actor,stock) {
   const design=sidecarFrameDesign(stock),none={value:0,max:0,metal:0,metalMax:0};
   return {
     ...Object.fromEntries(Object.entries(design).map(([key,value])=>[`system.design.${key}`,value])),
     "system.sidecar":{attached:true,detachedSpeed:0,passengerId:"",frame:design.sidecar,side:design.sidecarSide,spaces:SIDECAR_FRAMES[design.sidecar].spaces},
-    "system.sidecarArmor":Object.fromEntries(["front","rear","left","right","top","underbody"].map(face=>[face,{...none}])),
+    "system.sidecarArmor":Object.fromEntries(FACES.map(face=>[face,{...none}])),
     // The paid fitting is now the built sidecar (Sacha, 2026-12-23).
-    "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":design.sidecar,"system.originalConstruction.sidecarSuspension":design.sidecarSuspension
+    "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":design.sidecar,"system.originalConstruction.sidecarSuspension":design.sidecarSuspension,
+    // A cycle built without a sidecar had no original fitting; recording that keeps a bought frame from being taken
+    // for one later (build and encounter start record an unrecorded sidecar as original).
+    ...(actor.system.originalSidecarArmor?.recorded?{}:{"system.originalSidecarArmor":{recorded:true,origin:"none-original",frame:"",armorType:"",facings:Object.fromEntries(FACES.map(face=>[face,{plastic:0,metal:0}]))}})
   };
 }
 // The design a stored part is checked against before it is bought or installed.
@@ -98,9 +102,9 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
   salvaged.splice(index,1);
   const charge=installedPlantCharge(stock,stats?.powerCapacity),plantType=plantTypeOf(stock);
   // The new type is saved with the release, so the design, the charge and the entry change together.
-  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(stock):{})};
-  const released=await privately(`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
-  if(!released)throw new Error(`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{})};
+  const released=await privately(isSidecarFrame(stock)?`${stock.name} was not fitted; ${again}`:`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
+  if(!released)throw new Error(isSidecarFrame(stock)?`${stock.name} was not fitted (the update was cancelled); ${again}.`:`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
   const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;
   // Saved: a refresh failure is only a warning, its reason kept to the GM's notice.
   try{await recalculate?.();}

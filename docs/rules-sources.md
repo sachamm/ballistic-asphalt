@@ -3074,7 +3074,10 @@ Implementation readings, not yet confirmed by Sacha:
   and mounted parts are bought separately with the existing sidecar armor and
   sidecar part purchases.
 - **Original fitting.** Only the frame is compared with the original fitting.
-  Suspension, side and armor material are not.
+  Suspension, side and armor material are not. A cycle built without a sidecar
+  has no original fitting. Fitting a bought frame records exactly that
+  (original sidecar armor with no frame), so a later build or encounter start
+  does not take the bought frame for an original one.
 - **Load.** An empty frame cannot exceed its own load, and the cycle's chassis
   load does not count the sidecar, so in practice the design check comes down
   to the body rule and any errors the vehicle already has.

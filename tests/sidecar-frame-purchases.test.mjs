@@ -130,3 +130,13 @@ test("an older vehicle takes its current sidecar as the built one at its next bu
   await command("start");
   assert.equal(a.system.originalConstruction.sidecarRecorded,true);assert.equal(a.system.originalConstruction.sidecarSuspension,"heavy");
 });
+
+test("a frame bought for a cycle built without a sidecar is never taken for an original fitting (pre-review)",async()=>{
+  const {a,buy}=await cycle();
+  await buy({frame:"heavySidecar"});
+  assert.deepEqual({recorded:a.system.originalSidecarArmor.recorded,frame:a.system.originalSidecarArmor.frame},{recorded:true,frame:""});
+  await command("build",a);await command("start");await command("end");
+  assert.equal(a.system.originalSidecarArmor.frame,"","neither a build nor an encounter start records the bought frame as original");
+  withoutSidecar(a);
+  assert.match(await buy({frame:"heavySidecar"}),/\$550, including \$50 retrofit surcharge/,"buying it again still pays the retrofit charge");
+});

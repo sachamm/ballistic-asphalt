@@ -1425,9 +1425,9 @@ function recordSheet(Base) {
     }
 
     _checked(key) {return this.element.querySelector(`[data-input="${key}"]`)?.checked===true;}
-    // The GM's tire type change selection (issue #236).
     // The GM's sidecar frame selection (issue #23).
     _sidecarFrameRequest() {return {frame:this._input("sidecarFrame"),suspension:this._input("sidecarFrameSuspension"),side:this._input("sidecarFrameSide"),armorType:this._input("sidecarFrameArmor")};}
+    // The GM's tire type change selection (issue #236).
     _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
 
     _input(key,numeric=false) {
