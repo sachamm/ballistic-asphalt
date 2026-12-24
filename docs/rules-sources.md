@@ -3192,6 +3192,9 @@ Removal is refused while:
 - an encounter is running;
 - a replacement or saved installation is pending on a sidecar part;
 - paid sidecar armor stock is waiting.
+- magazine hardware bought for a sidecar weapon is waiting.
+
+A new sidecar cannot be fitted while a removal is unfinished.
 
 Implementation readings, not yet confirmed by Sacha:
 - **Jettison joining.** An installed jettison joining goes with the sidecar,

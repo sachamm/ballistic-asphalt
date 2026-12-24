@@ -95,6 +95,8 @@ test("removal is refused with a passenger aboard, a detached sidecar, a pending 
   await assert.rejects(remove(),/sidecar armor stock/);a.system.service.armorStock=[];
   a.system.service.salvaged=[{inventoryId:"g",name:"Gun",installing:{itemId:"x"},system:{kind:"projectile",onSidecar:true}}];
   await assert.rejects(remove(),/saved installation of a part on the sidecar/);
+  a.system.service.salvaged=[{inventoryId:"m",name:"Magazine",system:{kind:"magazine",weaponId:"sidecarGun00001"}}];
+  await assert.rejects(remove(),/magazine hardware bought for a sidecar weapon/);
   a.system.service.salvaged=[{inventoryId:"j",name:"Jettison joining",installing:{itemId:"y"},system:{kind:"jettisonJoining"}}];
   await assert.rejects(remove(),/saved installation of a part on the sidecar/,"the joining goes with the sidecar");
   a.system.service.salvaged=[];
@@ -115,9 +117,15 @@ test("an interrupted removal keeps its saved roll; running it again finishes it 
   // A half-removed sidecar can't be installed, moved or sold.
   assert.equal(saleRefusal(entry),`${entry.name} is still coming off its cycle; run Remove sidecar on that cycle again to finish first.`);
   await assert.rejects(command("service",a,{operation:"installPart",target:`stock:${entry.inventoryId}`,person:a.system.crew[0].actorId,tools:"basic"}),/still coming off/);
+  const other=vehicle("Other",driver("Other driver"));game.actors.push(other);
+  await assert.rejects(command("service",a,{operation:"transferStock",target:`stock:${entry.inventoryId}`,destinationUuid:other.uuid}),/still coming off/);
+  // Nor can another sidecar be fitted while this one's parts are still on the cycle.
+  a.system.service.salvaged.push({...structuredClone(entry),inventoryId:"other",removing:undefined});delete a.system.service.salvaged.at(-1).removing;
+  await assert.rejects(command("service",a,{operation:"installPart",target:"stock:other",person:a.system.crew[0].actorId,tools:"basic"}),/Finish the last sidecar's removal/);
+  a.system.service.salvaged.pop();
   a.deleteEmbeddedDocuments=remover;
   const rolls=a.system.service.log.length;
-  assert.match(await remove(),/finishing its removal from its saved successful roll/);
+  assert.match(await remove(),/removal finished from its saved successful roll/);
   assert.equal(a.system.service.log.length,rolls,"no second roll");
   assert.equal(stored(a).removing,undefined);assert.equal(a.items.get("sidecarGun00001"),undefined);
 });

@@ -146,6 +146,8 @@ async function assertInstallable(actor,stock,stats,designFor) {
   if(isSidecarFrame(stock)) {
     if(!String(actor.system.design.body??"").startsWith("cycle"))throw new Error(`${stock.name} fits only a cycle.`);
     if(actor.system.design.sidecar)throw new Error(`This cycle already has a sidecar; ${stock.name} can be fitted once it is removed.`);
+    // The last sidecar's parts may still be on the cycle.
+    if((actor.system.service?.salvaged??[]).some(entry=>entry?.removing))throw new Error(`Finish the last sidecar's removal (run Remove sidecar again) before fitting ${stock.name}.`);
     const proposed=proposedInstallDesign(actor,stock,designFor);
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);

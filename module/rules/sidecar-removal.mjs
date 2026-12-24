@@ -35,6 +35,8 @@ export function sidecarRemovalRefusal(system,items) {
   if((system.service?.replacements??[]).some(replacement=>parts.has(replacement.itemId)))return "Finish the pending replacement installation on the sidecar first.";
   if((system.service?.armorStock??[]).some(stock=>stock?.section==="sidecar"))return "Install or resolve the paid sidecar armor stock first.";
   if((system.service?.salvaged??[]).some(entry=>entry?.installing&&isSidecarPart(entry.system)))return "Finish the saved installation of a part on the sidecar first.";
+  // Magazine hardware is bought for one weapon; a sidecar weapon's id changes when it comes off.
+  if((system.service?.salvaged??[]).some(entry=>entry?.system?.weaponId&&parts.has(entry.system.weaponId)))return "Install or remove the magazine hardware bought for a sidecar weapon first.";
   return null;
 }
 
