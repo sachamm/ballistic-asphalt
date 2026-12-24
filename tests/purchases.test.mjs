@@ -179,7 +179,7 @@ test("weapon modification quotes account for extra magazines, switches and grena
   assert.equal(loadedQuote.base,1050);assert.equal(loadedQuote.ammunition,140);assert.equal(loadedQuote.surcharge,105);assert.equal(loadedQuote.total,1295);assert.equal(loadedQuote.weight,235);
 });
 
-test("prohibited retrofits, invalid vehicle-family constraints and unverified installation tiers reject cleanly",()=>{
+test("prohibited retrofits and invalid vehicle-family constraints reject cleanly; unnamed accessories and smart links quote their installation tier",()=>{
   const design=midsizeDesign(),armor=sampleArmor();
   const profile=originalVehicleProfile({design,armor});
   // Integral roll frames cannot be retrofitted.

@@ -2723,7 +2723,7 @@ job for replacing a weapon link, so a purchased or stored trigger link
 job also covers a coordinated (smart) link (p. 58, `smartLink`): a smart link
 is treated like an ordinary link here, as it already is for what it may hold
 (#219), so its campaign purchase and any later installation from stock roll at
-Easy. It is priced like any other accessory: its $500, plus ten percent
+Easy. It is priced like any other accessory: its $500 cost, plus ten percent
 unless it fills a vacant original slot.
 
 Sacha's decisions of 2026-12-23 (Classic 2014, p. 41) cover the accessories the
