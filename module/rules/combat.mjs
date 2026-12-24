@@ -70,17 +70,21 @@ export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turn
   return { ammunition: ammunition - 1, lastFired: turnKey };
 }
 
-export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, collision = false, dice = [], burst = false }) {
+export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false }) {
   [amount, plastic, metal].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
   const initial = amount;
+  // Sacha, 2026-12-23 (#23, p. 49): a laser-reflective finish on metal halves a laser (rounded down) before it
+  // meets the metal. The dice, and so the metal's loss from 6s, are unchanged. Finished metal over reflective
+  // plastic halves the laser once in all. Metal worn to nothing protects nothing.
+  const metalHalved = laser && metalReflective && metal > 0;
+  if (metalHalved) amount = Math.floor(amount / 2);
   const stoppedByMetal = Math.min(amount, metal * (collision ? 3 : 1));
   const metalLoss = collision ? Math.min(Math.ceil(metal / 2), Math.ceil(stoppedByMetal / 3)) : Math.min(metal, dice.filter(value => value >= (burst ? 5 : 6)).length);
   amount -= stoppedByMetal;
-  // The supported reflective flag describes nonmetal armor, behind plain metal.
-  // An absent reflective layer cannot protect exposed internals. Polished metal
-  // needs its own definition and is not inferred from this nonmetal selection.
-  if (laser && reflective && plastic > 0) amount = Math.floor(amount / 2);
+  // The reflective flag describes the plastic layer, behind the metal. An absent
+  // reflective layer cannot protect exposed internals.
+  if (laser && reflective && plastic > 0 && !metalHalved) amount = Math.floor(amount / 2);
   const plasticLoss = Math.min(plastic, amount);
   amount -= plasticLoss;
   return { plastic: plastic - plasticLoss, metal: metal - metalLoss, remaining: amount, absorbed: initial - amount, plasticLoss, metalLoss };

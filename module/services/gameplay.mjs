@@ -1,3 +1,4 @@
+import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {counterChoiceBlocker,encounterCandidates,encounterSceneBlocker,gmViewBlocker} from "../rules/counter-choice.mjs";
 import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs";
 import {planVehicleMove} from "../rules/move-plan.mjs";
@@ -1169,7 +1170,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const internals=[plants,crew,cargo,rearPlants].filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
   const turret=weapons("turret");
-  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:side==="top"?turret:side==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:side==="underbody"?turret:side==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn};
 }
@@ -1178,7 +1179,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   // Facing and open-door eligibility come from the hit, never the inputs, so a record naming another facing never matches.
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
-  const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
+  const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
   const exposure=openDoorDamage(amount,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules});
   armor.remaining+=exposure.direct;
@@ -1620,7 +1621,7 @@ async function startEncounter(user) {
     stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=startScene?linkedFoot(actor,startScene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
-    if(actor.type==="vehicle"&&actor.system.initialized&&(!actor.system.armorTypes?.body||(actor.system.design.sidecar&&!actor.system.armorTypes?.sidecar)))await actor.update({"system.armorTypes":builtArmorTypes(actor.system.design,actor.system.armorTypes)});
+    if(actor.type==="vehicle"&&actor.system.initialized&&(!actor.system.armorTypes?.body||!actor.system.armorTypes?.bodyMetal||(actor.system.design.sidecar&&(!actor.system.armorTypes?.sidecar||!actor.system.armorTypes?.sidecarMetal))))await actor.update({"system.armorTypes":builtArmorTypes(actor.system.design,actor.system.armorTypes)});
     if(installedPlants.has(actor.uuid)&&(!actor.system.installedPlant||!actor.system.originalPlant))await actor.update({"system.installedPlant":installedPlants.get(actor.uuid),"system.originalPlant":actor.system.originalPlant||installedPlants.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalMagazines?.recorded)await actor.update({"system.originalMagazines":magazinePlan(actor.items.contents,{legacy:true})});

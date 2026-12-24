@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking, LINK_KINDS, armorLossFlags} from "../rules/equipment.mjs";
@@ -86,7 +87,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   // A queued hit's picks and dice are kept before the write and replayed on retry.
   const dice = progress ? stepDice(progress, "sidecar", roll) : null;
   // The vehicle as the step is worked out from, before its picks (stepBase), and its inputs: the sidecar, its armor type, attachment and items, its passenger aboard and their protection.
-  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: sidecarPresent(vehicle), attached: sidecarAttached(vehicle), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
+  const inputs = vehicle => {const live = vehicle.system.sidecar, rider = live?.passengerId && occupants ? occupants(vehicle, state).find(p => p.id === live.passengerId) ?? null : null; return {armorType: vehicle.system.design.sidecarArmorType ?? "plastic", metalFinish: vehicle.system.design.sidecarMetalFinish ?? "plain", items: vehicle.items.contents.filter(i => i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0).map(i => [i.id, i.system.durability.value, Boolean(i.system.rocketPod), i.system.rockets ?? 0]), present: sidecarPresent(vehicle), attached: sidecarAttached(vehicle), passenger: live?.passengerId ?? null, aboard: Boolean(rider), gear: rider && protectionGear ? protectionGear(rider) : null};};
   const base = progress ? stepBase(actor, inputs) : null;
   const pick = async length => length <= 1 ? 0 : dice ? (await dice(`1d${length}`)).total - 1 : randomIndex ? randomIndex(length) : 0;
   const sidecarArmor = structuredClone(actor.system.sidecarArmor ?? {});
@@ -99,6 +100,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     collision: Boolean(hit.collision),
     laser: Boolean(hit.laser),
     reflective: armorType.startsWith("reflective"),
+    metalReflective: reflectiveMetal(actor.system.design.sidecarMetalFinish),
     dice: hit.dice ?? [],
     burst: Boolean(hit.burst)
   });
@@ -185,6 +187,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       collision: false,
       laser: Boolean(hit.laser),
       reflective: data.design.armorType.startsWith("reflective"),
+      metalReflective: reflectiveMetal(data.design.metalFinish),
       dice: hit.dice ?? [],
       burst: Boolean(hit.burst)
     });

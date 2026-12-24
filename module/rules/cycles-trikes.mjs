@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {metalFactors} from "./metal-finish.mjs";
 import {choice, finite, nonnegative} from "./validation.mjs";
 import {inArc} from "./geometry.mjs";
 import {grenadeLauncherFeeds, grenadeRoundsCost, grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -48,6 +49,7 @@ export function sidecarConstruction({
   suspension = "light",
   armorType = "plastic",
   armorFactors = [1, 1],
+  metalFinish = "plain",
   armor = {},
   metal = {},
   tireCost = 50,
@@ -70,7 +72,7 @@ export function sidecarConstruction({
   const metalPoints = facings.reduce((sum, face) => sum + finite(metal[face] ?? 0, "Sidecar metal armor", {min: 0, integer: true}), 0);
 
   let weight = spec.weight + nonnegative(tireWeight, "Sidecar tire weight") + armorPoints * spec.armorWeight * weightFactor + metalPoints * spec.armorWeight * 5 + (passenger ? 150 : 0);
-  let cost = spec.cost * (1 + susp.costFactor) + nonnegative(tireCost, "Sidecar tire cost") + armorPoints * spec.armorCost * costFactor + metalPoints * spec.armorCost * 2.5;
+  let cost = spec.cost * (1 + susp.costFactor) + nonnegative(tireCost, "Sidecar tire cost") + armorPoints * spec.armorCost * costFactor + metalPoints * spec.armorCost * metalFactors(metalFinish)[0];
   let usedSpaces = passenger ? 2 : 0;
 
   for (const item of items) {
