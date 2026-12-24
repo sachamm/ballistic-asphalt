@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A tire type change between encounters (issue #236, Sacha's decision of
 // 2026-12-23). The system records one tire type per vehicle, so a change
-// swaps the whole set. The new set costs its normal price (pp. 50, 52) with no
+// swaps the whole set. The new set costs its normal price with no p. 52
 // retrofit charge and installs as a Trivial job (p. 41). Each tire taken off
 // becomes its own inventory entry with its own damage. Pure helpers only.
 import {TIRES} from "./construction.mjs";
@@ -44,4 +44,22 @@ export function tireTypeChange(design,tires,request={}) {
   if(tires.some(tire=>tire.wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
   const next={...design,...spec},unit=tireUnitProfile(next,{});
   return {spec,unit,count:tires.length,total:roundCurrency(unit.cost*tires.length),removed:tires.map((tire,index)=>({tire,index})).filter(({tire})=>!tire.missing)};
+}
+
+// The record sheet's offer: the tire types and options with the vehicle's own
+// selected, and the quote (or the reason it is refused) for a selection.
+export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof"};
+export function tireChangeQuote(design,tires,request) {
+  try {
+    const plan=tireTypeChange(design,tires,request),stored=plan.removed.length;
+    return `$${plan.total}: ${plan.count} tires at $${plan.unit.cost} each (${plan.unit.dp} DP), no retrofit charge; Trivial installation. ${stored} old tire${stored===1?" goes":"s go"} to the parts inventory with ${stored===1?"its":"their"} damage.`;
+  } catch(error) {return error.message;}
+}
+export function tireChangeOffer(design,tires) {
+  const current=currentTireSpec(design);
+  return {
+    types:Object.keys(TIRES).map(value=>({value,label:value,selected:value===current.tire})),
+    options:FLAGS.map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
+    quote:tireChangeQuote(design,tires,current)
+  };
 }
