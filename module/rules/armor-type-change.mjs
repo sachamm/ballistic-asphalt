@@ -92,7 +92,7 @@ export function storedArmorEntry({design,section,layer="plastic",facing,armorTyp
   const sidecar=section==="sidecar",metal=layer==="metal";
   return {
     inventoryId,
-    name:`Stored ${metal?`${armorType} metal`:armorType} armor (${sidecar?"sidecar ":""}${facing}, ${points} points)`,
+    name:`Stored ${metal?`${armorType} metal`:armorType} armor (${sidecar?"sidecar ":""}${facing}, ${points} point${points===1?"":"s"})`,
     type:"component",
     storedArmor:{section,facing,...(metal?{layer,armorType:"metal",metalFinish:armorType}:{armorType}),points,body:design.body,...(sidecar?{frame:design.sidecar}:{})},
     system:{kind:STORED_ARMOR_KIND,location:"cargo",cost:roundCurrency(unit.cost*points),weight:roundCurrency(unit.weight*points),spaces:0,durability:{value,max:points}}

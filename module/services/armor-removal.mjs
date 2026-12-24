@@ -43,8 +43,8 @@ export async function removeArmor(actor,payload,person,roll,recalculate) {
   check();
   const {tools,portableShop,attempt}=await roll2d6(actor,person,payload,roll);
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
-  const txId=nextTransactionId(),plan=armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:`armor-off-${txId}`});
   assertBuiltArmor(actor.system);
+  const txId=nextTransactionId(),plan=armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:`armor-off-${txId}`});
   const service=serviceCopy(actor),effects={},shop=portableShopReport(portableShop),target=`${where(plan.section,plan.facing)} ${plan.layer} armor`;
   service.minutes+=attempt.minutes;
   const record={operation:"removeArmor",target,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
@@ -61,7 +61,7 @@ export async function removeArmor(actor,payload,person,roll,recalculate) {
   const saved=await privately("The armor removal was not saved, so nothing changed",()=>applyFundsTransaction(actor,{txId,delta:0,kind:"service-removeArmor",label:"Armor removal"},{"system.service":service,...effects}));
   if(!saved||saved.cancelled)throw new Error("The armor removal was cancelled before it was saved, so nothing changed.");
   if(!attempt.success)return `Taking ${target} off failed (${attempt.total} against ${attempt.threshold}); ${attempt.minutes} service minutes${shop}.`;
-  const more=plan.requested>plan.taken&&plan.max>0?` ${Math.min(plan.requested-plan.taken,plan.max)} of the requested points are still on; each roll takes up to three.`:"";
+  const still=Math.min(plan.requested-plan.taken,plan.max),more=still>0?` ${still} of the requested points ${still===1?"is":"are"} still on; each roll takes up to three.`:"";
   return refreshed(actor,`${plan.entry.name}: taken off ${actor.name} into its parts inventory (${plan.intact} intact); ${attempt.minutes} service minutes${shop}.${more}`,recalculate,"an armor removal");
 }
 

@@ -17,7 +17,6 @@ const roundCurrency=value=>Math.round(value*100)/100;
 const FIELDS={body:"armor",sidecar:"sidecarArmor"};
 const LAYERS={plastic:["value","max"],metal:["metal","metalMax"]};
 export const armorBatch=()=>installationProcedure({category:"armor"}).batchSize;
-export const ARMOR_REMOVAL_DIFFICULTY="medium";
 
 // A built vehicle's armor is read from its design only while the design is the one built: its body and sidecar frame
 // (the construction record), its armor types and metal finishes (the armor type record), and armor within its record.
@@ -81,7 +80,7 @@ export function storedArmorInstall(entry,fit) {
   if(!left)return {applied,intactApplied,remaining:null};
   const share=left/fit.points,stored=entry.storedArmor;
   const remaining={...structuredClone(entry),
-    name:entry.name.replace(/\d+ points\)$/,`${left} points)`),
+    name:entry.name.replace(/\d+ points?\)$/,`${left} point${left===1?"":"s"})`),
     storedArmor:{...structuredClone(stored),points:left},
     system:{...structuredClone(entry.system),cost:roundCurrency(entry.system.cost*share),weight:roundCurrency(entry.system.weight*share),durability:{value:fit.intact-intactApplied,max:left}}};
   return {applied,intactApplied,remaining};
