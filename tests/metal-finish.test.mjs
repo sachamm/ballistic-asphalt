@@ -99,3 +99,15 @@ for(const [armorType,plastic,front,plant]of [["reflective",10,9,20],["plastic",0
   assert.equal(car.system.armor.front.value,front);assert.equal(car.system.armor.front.metal,3);
   assert.equal(car.items[0].system.durability.value,plant);
 });
+
+test("metal-only bumper spikes and metal aerodynamic parts take the finish; mixed facings use the plastic (pre-review)",()=>{
+  const armorCost=BODIES.midsize[5],plain={body:"midsize",armorType:"plastic",metalFinish:"plain"},lr={...plain,metalFinish:"reflective"};
+  const spikes={type:"component",system:{kind:"bumperSpikes",mount:"rear"}},metalOnly={armor:{rear:0},metal:{rear:3}},mixed={armor:{rear:2},metal:{rear:3}};
+  const base=(item,design,facing)=>partPurchaseQuote(item,{design,...facing}).base;
+  assert.equal(Math.round((base(spikes,lr,metalOnly)-base(spikes,plain,metalOnly))*100)/100,Math.round(5*armorCost*0.25*100)/100);
+  assert.equal(base(spikes,lr,mixed),base(spikes,plain,mixed));
+  const aero={type:"component",system:{kind:"spoiler",mount:"rear",armorType:"plastic",aeroMetal:true}};
+  assert.equal(Math.round((base(aero,lr,{})-base(aero,plain,{}))*100)/100,Math.round(25*armorCost*0.25*100)/100);
+  const built=finish=>construction({body:"midsize",metal:{rear:3},metalFinish:finish,items:[{type:"component",system:{kind:"bumperSpikes",mount:"rear",location:"equipment",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}}]});
+  assert.equal(Math.round((built("reflective").cost-built("plain").cost)*100)/100,Math.round(8*armorCost*0.25*100)/100);
+});
