@@ -1,11 +1,19 @@
 import { finite, nonnegative, choice } from "./validation.mjs";
 import { protectedInterior } from "./equipment.mjs";
 
+// The half-inch steps of a line inside smoke, paint or burning oil, each worth -1 to hit (and one point per die off
+// an infrared beam). A length a hair over a whole step, from floating-point noise (1.0000000000000002 in, Issue
+// #231), counts as that step: lengths within 1e-9 in of a boundary are snapped to it before rounding up.
+export function cloudSteps(distance = 0) {
+  nonnegative(distance, "Cloud distance");
+  return Math.ceil(Math.max(0, distance - 1e-9) / 0.5);
+}
+
 export function beamThroughCloud({distance = 0, infrared = false, damage = 0, dice = 0}) {
   nonnegative(distance, "Cloud distance");
   finite(damage, "Beam damage", {min: 0, integer: true});
   finite(dice, "Damage dice", {min: 0, integer: true});
-  const segments = Math.ceil(Math.max(0, distance - 1e-9) / 0.5);
+  const segments = cloudSteps(distance);
   const reduction = infrared ? segments * dice : 0;
   return {blocked: !infrared && distance > 1e-9, reduction, damage: Math.max(0, damage - reduction)};
 }
