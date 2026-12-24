@@ -99,6 +99,16 @@ test("a held grenade goes off where its holder is when the timer runs out",async
   await phases(1);assert.equal(b.system.health.value,0);
 });
 
+test("a held grenade whose holder has no counter left goes off where it was picked up",async()=>{
+  const {b,bToken,grenade}=await liveGrenade();
+  await phases(grenade.detonatesAt-now());
+  await command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5});
+  await scene.deleteEmbeddedDocuments("Token",[bToken.id]);
+  const report=await phases(1);
+  assert.match(report,/its holder has no counter on its scene; it goes off where it was picked up/);
+  assert.deepEqual(saved.grenadeHistory.at(-1).position,{x:0.375,y:1.625});
+});
+
 test("a holder who boards a vehicle before the timer runs out takes it inside that vehicle",async()=>{
   const {b,grenade}=await liveGrenade();
   const d=driver("Driver"),car=vehicle("Escape car",d);d.system.onFoot=false;d.system.seatedVehicle=car.uuid;game.actors.push(d,car);token(car,800,400,0);
