@@ -36,7 +36,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
-import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment} from "./wheelguards.mjs";
+import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
@@ -2059,7 +2059,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);
-  if(action==="removeEquipment")return removeEquipment(actor,payload.itemId,state);
+  if(action==="removeEquipment"){if(!mayRemoveEquipment(actor,user))throw new Error(REMOVE_AFTER_BUILD);return removeEquipment(actor,payload.itemId,state);}
   if(action==="configureLink")return configureLink(actor,payload,state);
   if(action==="deployEquipmentLink") {
     payload={itemId:payload.itemId,person:payload.person,phase:payload.phase,raised:payload.raised};
