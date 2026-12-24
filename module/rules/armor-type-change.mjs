@@ -39,8 +39,9 @@ export function plasticUnit(design,section,armorType) {
 }
 
 // Accessories whose armor is the vehicle's plastic type and which have their own points: plastic wheelguard armor
-// and plastic aerodynamic parts. A body type change is refused while they are fitted (p. 49: they must match).
-const plasticAccessory=item=>item?.system?.location!=="cargo"&&!item.system.onSidecar&&((item.system.kind==="wheelguard"&&(item.system.guardArmor?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&!item.system.aeroMetal));
+// and plastic aerodynamic parts, on the section being changed. The change is refused while they are fitted (p. 49:
+// they must match).
+const plasticAccessory=(item,sidecar)=>item?.system?.location!=="cargo"&&Boolean(item.system.onSidecar)===sidecar&&((item.system.kind==="wheelguard"&&(item.system.guardArmor?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&!item.system.aeroMetal));
 
 // The whole-layer change: what is replaced, what it costs, and what is stored. `armor` is the section's armor
 // record; `stock` the vehicle's paid armor stock; `original` the section's recorded original armor plan.
@@ -51,7 +52,7 @@ export function armorTypeChangePlan({design,section="body",armorType,armor={},it
   const from=sectionArmorType(design,section),to=choice(armorType,Object.keys(ARMOR),"armor type");
   if(to===from)throw new Error(`The ${sidecar?"sidecar's":"vehicle's"} plastic armor is already ${to}.`);
   if(stock.some(entry=>(entry?.section??"body")===section))throw new Error(`Install or resolve the paid armor already in stock for the ${sidecar?"sidecar":"vehicle body"} before changing its armor type.`);
-  if(!sidecar&&items.some(plasticAccessory))throw new Error("Wheelguards and spoilers or airdams with plastic armor share the vehicle's armor type; salvage them before changing it, and fit ones of the new type afterwards.");
+  if(items.some(item=>plasticAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with plastic armor share the ${sidecar?"sidecar's":"vehicle's"} armor type; salvage them before changing it, and fit ones of the new type afterwards.`);
   const facings=FACINGS.filter(facing=>(armor?.[facing]?.max??0)>0).map(facing=>({facing,points:armor[facing].max,value:Math.min(armor[facing].value??0,armor[facing].max)}));
   const quoteDesign={...design,[typeKey(section)]:to};
   const quotes=facings.map(({facing,points})=>sidecar

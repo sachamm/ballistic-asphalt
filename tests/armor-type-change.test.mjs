@@ -118,4 +118,25 @@ test("a sidecar's armor changes on its own, priced by its frame, and may differ 
   assert.deepEqual(a.system.armor.front,{value:10,max:10,metal:0,metalMax:0},"the cycle's own armor is untouched");
   assert.equal(stored(a).length,6);assert.ok(stored(a).every(entry=>entry.storedArmor.section==="sidecar"));
   assert.ok(refit(a).every(entry=>entry.section==="sidecar"&&entry.armorType==="fireproof"));
+  // The first batch went on at once, on the sidecar.
+  assert.match(report,/Installed 3 plastic armor points on the sidecar's front; 2 paid points remain in stock/);
+  assert.deepEqual(a.system.sidecarArmor.front,{value:3,max:3,metal:0,metalMax:0});
+});
+
+test("plastic accessories on the section being changed block it, wherever they are mounted (pre-review)",()=>{
+  const design={body:"cycleHeavy",armorType:"plastic",sidecar:"heavySidecar",sidecarArmorType:"plastic"},armor={front:{value:5,max:5}};
+  const spoiler=onSidecar=>({system:{kind:"spoiler",location:"equipment",onSidecar,aeroMetal:false}});
+  assert.throws(()=>armorTypeChangePlan({design,section:"sidecar",armorType:"fireproof",armor,items:[spoiler(true)]}),/share the sidecar's armor type/);
+  assert.equal(armorTypeChangePlan({design,section:"sidecar",armorType:"fireproof",armor,items:[spoiler(false)]}).to,"fireproof");
+  assert.throws(()=>armorTypeChangePlan({design,section:"body",armorType:"fireproof",armor,items:[spoiler(false)]}),/share the vehicle's armor type/);
+});
+
+test("a section with no plastic points changes type at no cost, storing and stocking nothing (pre-review)",async()=>{
+  const {a,payload}=await builtCar();
+  for(const facing of FACINGS)a.system.armor[facing]={value:0,max:0,metal:2,metalMax:2};
+  const report=await command("changeArmorType",a,payload);
+  assert.match(report,/\$0 for 0 points, including \$0 retrofit surcharge\. It carried no plastic points, so nothing was stored or stocked\./);
+  assert.equal(a.system.design.armorType,"fireproof");assert.equal(fundsBalance(a.system.service),5000);
+  assert.equal(stored(a).length,0);assert.equal(refit(a).length,0);
+  assert.deepEqual(a.system.armor.front,{value:0,max:0,metal:2,metalMax:2});
 });
