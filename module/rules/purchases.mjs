@@ -99,15 +99,17 @@ function weaponFeedsProfile(data) {
   return {hardwareCost:roundCurrency(hardwareCost),ammunitionCost:roundCurrency(ammunitionCost),weight:roundCurrency(weight)};
 }
 
-export const weaponDesignKey=item=>JSON.stringify([item.system.mount??"front",weaponType(item.system)]);
+// Plans recorded with sidecarKeys tell sidecar-mounted parts (Classic p. 53) apart from the body's; plans recorded
+// before that kept one key for both, which they still use, so their original slots stay shared as they were.
+export const weaponDesignKey=(item,{sidecarKeys=false}={})=>JSON.stringify(sidecarKeys&&item.system.onSidecar?[item.system.mount??"front",weaponType(item.system),"sidecar"]:[item.system.mount??"front",weaponType(item.system)]);
 
 export function weaponPlan(items,{legacy=false}={}) {
   const counts=new Map();
   for(const item of items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.personal)) {
-    const key=weaponDesignKey(item),quantity=finite(item.system.quantity??1,"Original weapon quantity",{min:1,integer:true});
+    const key=weaponDesignKey(item,{sidecarKeys:true}),quantity=finite(item.system.quantity??1,"Original weapon quantity",{min:1,integer:true});
     counts.set(key,(counts.get(key)??0)+quantity);
   }
-  return {recorded:true,origin:legacy?"legacy-current":"first-build",slots:[...counts].map(([key,count])=>({key,count}))};
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",sidecarKeys:true,slots:[...counts].map(([key,count])=>({key,count}))};
 }
 
 // Magazine hardware (Classic p. 57): an extra feed costs $50 and adds 15 lb, one interior space and one weapon DP
@@ -171,8 +173,9 @@ export function weaponPurchaseQuote(item,original,installed) {
   if(item.system?.personal)throw new Error("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   if((item.system.quantity??1)!==1)throw new Error("Buy one separately recorded weapon at a time.");
   const plan=activePlan(original);
-  const key=weaponDesignKey(item),originalCount=plan?.slots?.find(slot=>slot.key===key)?.count??0;
-  const installedCount=installed.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!other.system.personal&&weaponDesignKey(other)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
+  const keyed={sidecarKeys:Boolean(plan?.sidecarKeys)};
+  const key=weaponDesignKey(item,keyed),originalCount=plan?.slots?.find(slot=>slot.key===key)?.count??0;
+  const installedCount=installed.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!other.system.personal&&weaponDesignKey(other,keyed)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
   const originalMatch=installedCount<originalCount;
   const {hardwareCost:base,ammunitionCost:ammunition}=weaponFeedsProfile(item.system);
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
@@ -184,7 +187,12 @@ function hasDestroyedDurability(item) {
   return Boolean(durability&&(durability.max??0)>0&&(durability.value??0)<=0);
 }
 
-export function accessoryDesignKey(item,design=null) {
+export function accessoryDesignKey(item,design=null,{sidecarKeys=false}={}) {
+  const key=baseAccessoryKey(item,design);
+  return sidecarKeys&&(item.system??item).onSidecar?JSON.stringify(["sidecar",key]):key;
+}
+
+function baseAccessoryKey(item,design) {
   const data=item.system??item,kind=data.kind??"accessory";
   if(kind==="wheelguard") {
     const guardPlastic=data.guardArmor?.max??0,guardMetal=data.guardMetal?.max??0;
@@ -208,10 +216,10 @@ export function accessoryDesignKey(item,design=null) {
 export function accessoryPlan(items,{legacy=false,design=null}={}) {
   const counts=new Map();
   for(const item of items.filter(item=>item.type==="component"&&item.system.location!=="cargo"&&!item.system.personal&&!["tire","ammunition"].includes(item.system.kind))) {
-    const key=accessoryDesignKey(item,design),quantity=finite(item.system.quantity??1,"Original accessory quantity",{min:1,integer:true});
+    const key=accessoryDesignKey(item,design,{sidecarKeys:true}),quantity=finite(item.system.quantity??1,"Original accessory quantity",{min:1,integer:true});
     counts.set(key,(counts.get(key)??0)+quantity);
   }
-  return {recorded:true,origin:legacy?"legacy-current":"first-build",slots:[...counts].map(([key,count])=>({key,count}))};
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",sidecarKeys:true,slots:[...counts].map(([key,count])=>({key,count}))};
 }
 
 export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
@@ -492,9 +500,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   }
   if(kind!=="tire") {
     const plan=activePlan(originalAccessories)??activePlan(profile?.accessories)??{slots:[]};
-    const key=accessoryDesignKey(item,design);
+    const keyed={sidecarKeys:Boolean(plan.sidecarKeys)},key=accessoryDesignKey(item,design,keyed);
     const slotCount=slotKey=>plan.slots.find(slot=>slot.key===slotKey)?.count??0;
-    const installedOf=slotKey=>installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&!other.system.personal&&accessoryDesignKey(other,design)===slotKey).reduce((count,other)=>count+(other.system.quantity??1),0);
+    const installedOf=slotKey=>installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&!other.system.personal&&accessoryDesignKey(other,design,keyed)===slotKey).reduce((count,other)=>count+(other.system.quantity??1),0);
     let originalCount=slotCount(key);
     if(kind==="bumperSpikes") {
       // Plans recorded before spike sets were keyed by end hold them under the general key, for either end; a set
@@ -504,7 +512,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     }
     // A first build records its accessories before it creates the power unit, so a plan with no plant slot names
     // none: the design's own plant is then the original one (p. 52 charges only parts that vary from the original design).
-    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant"}},design))originalCount=Math.max(originalCount,1);
+    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant"}},design,keyed))originalCount=Math.max(originalCount,1);
     originalMatch=installedOf(key)<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);

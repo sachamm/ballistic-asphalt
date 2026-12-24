@@ -36,6 +36,16 @@ export function originalAccessoryPlan(actor) {
   return actor.system.originalAccessories?.recorded?foundry.utils.deepClone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design});
 }
 
+// A part bought for the sidecar (Classic p. 53) is marked onSidecar; the design check then applies the sidecar's
+// mounting, space and load rules. It needs the sidecar present and attached, at purchase and at installation.
+function mountOnSidecar(actor,part,payload) {
+  if(payload.sidecar!==true&&payload.sidecar!=="true")return part;
+  if(!actor.system.design.sidecar)throw new Error("This vehicle has no sidecar.");
+  if(actor.system.sidecar?.attached===false)throw new Error("The sidecar is detached; buy parts for it once it is attached again.");
+  part.system.onSidecar=true;
+  return part;
+}
+
 // Prepares a component preset for a campaign purchase. Wheelguards take the
 // chosen wheel position and the vehicle's armor material, as design setup does.
 export function accessoryPurchasePart(actor,payload) {
@@ -43,6 +53,11 @@ export function accessoryPurchasePart(actor,payload) {
   if(part.type!=="component")throw new Error("Choose a supported accessory preset for campaign installation.");
   if(SEPARATE_SERVICE_KINDS.includes(part.system.kind))throw new Error("Use the tire, reload or ammunition services for this part.");
   part.system.location="equipment";
+  if(payload.sidecar===true||payload.sidecar==="true") {
+    // A wheelguard belongs to a built wheel position; no source rule fits one to the sidecar's wheel.
+    if(part.system.kind==="wheelguard")throw new Error("Wheelguards are bought for one of the vehicle's wheel positions, not for the sidecar.");
+    mountOnSidecar(actor,part,payload);
+  }
   if(part.system.kind==="wheelguard") {
     const design=actor.system.design,corner=choice(payload.corner,[...new Set((actor.system.tires??[]).map(tire=>tire.corner))],"wheel position");
     if(actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===corner))throw new Error("This wheel position already has a shroud.");
@@ -85,6 +100,7 @@ export async function purchaseWeapon(actor,payload,state,user,roll,designFor,rec
   const part=foundry.utils.deepClone(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")]);
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
   part.system.mount=choice(payload.mount,["front","rear","left","right","turret"],"weapon mount");part.system.location="equipment";
+  mountOnSidecar(actor,part,payload);
   const original=actor.system.originalWeapons?.recorded?foundry.utils.deepClone(actor.system.originalWeapons):weaponPlan(actor.items.contents,{legacy:true});
   const quote=weaponPurchaseQuote(part,original,actor.items.contents);
   return stockAndInstall(actor,part,quote,context,{"system.originalWeapons":original},roll,designFor,recalculate);
