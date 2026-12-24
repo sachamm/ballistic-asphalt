@@ -5,6 +5,7 @@
 // A part with no DP rating sells for the full quarter. Pure helpers only.
 import {partPurchaseQuote} from "./purchases.mjs";
 import {finite} from "./validation.mjs";
+import {LOADED_SIDECAR_NOT_SALEABLE,REMOVAL_PENDING,sidecarCarries} from "./sidecar-removal.mjs";
 
 export const SALE_FRACTION=0.25;
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -14,6 +15,8 @@ export function saleRefusal(entry) {
   if(!entry||typeof entry!=="object"||!entry.system||typeof entry.system!=="object")return "The inventory entry cannot be read, so it cannot be sold.";
   if(entry.installing)return `${entry.name||"This part"} is being installed; finish the installation before selling anything.`;
   if(entry.transfer)return `${entry.name||"This part"} is being transferred to another vehicle; finish or clear the transfer before selling it.`;
+  if(entry.removing)return REMOVAL_PENDING(entry);
+  if(entry.system.kind==="sidecarFrame"&&sidecarCarries(entry))return LOADED_SIDECAR_NOT_SALEABLE(entry);
   return null;
 }
 
