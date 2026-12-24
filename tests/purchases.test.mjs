@@ -205,11 +205,11 @@ test("prohibited retrofits, invalid vehicle-family constraints and unverified in
   assert.equal(extQuote.installDifficulty,"easy");assert.equal(extQuote.installSupported,true);
   const compQuote=partPurchaseQuote(structuredClone(PRESETS.aimComputer),{design,armor,originalProfile:profile});
   assert.equal(compQuote.base,1000);assert.equal(compQuote.surcharge,100);assert.equal(compQuote.installDifficulty,"medium");assert.equal(compQuote.installSupported,true);
-  // Smart links still need the GM's adjudication, so they quote without a difficulty and cannot be stocked for installation.
+  // Smart links install at Easy, as a weapon link (Sacha, 2026-12-23), and are stocked like any accessory.
   const smartQuote=partPurchaseQuote(structuredClone(PRESETS.smartLink),{design,armor,originalProfile:profile});
-  assert.equal(smartQuote.installDifficulty,null);assert.equal(smartQuote.installSupported,false);
-  assert.throws(()=>installationProcedure(structuredClone(PRESETS.smartLink)),/no verified installation difficulty/);
-  assert.throws(()=>createPaidModificationStock(smartQuote,structuredClone(PRESETS.smartLink)),/no verified installation difficulty/);
+  assert.equal(smartQuote.base,500);assert.equal(smartQuote.surcharge,50);assert.equal(smartQuote.total,550);
+  assert.equal(smartQuote.installDifficulty,"easy");assert.equal(smartQuote.installSupported,true);
+  assert.equal(createPaidModificationStock(smartQuote,structuredClone(PRESETS.smartLink)).difficulty,"easy");
 });
 
 test("failed paid installations preserve armor and accessory stock across retries without double charging",()=>{
@@ -474,9 +474,7 @@ test("weapon links install at the Classic easy tier, computers at Medium and oth
   assert.equal(failed.success,false);assert.equal(failed.stockRetained,true);assert.equal(failed.installedItem,null);
   const installed=resolvePaidModificationInstall({stock,skill:0,dice:9});
   assert.equal(installed.success,true);assert.equal(installed.installedItem.system.kind,"weaponLink");assert.equal(installed.remainingStock,null);
-  assert.equal(partPurchaseQuote(structuredClone(PRESETS.smartLink),{design,armor,originalProfile:profile}).installSupported,false);
-  assert.throws(()=>installationProcedure(structuredClone(PRESETS.smartLink)),/no verified installation difficulty/);
-  for(const [key,difficulty] of [["aimComputer","medium"],["precisionSingleComputer","medium"],["neuralAim","medium"],["vehicleComputer","medium"],["extinguisher","easy"],["turret1","easy"],["safetySeat","easy"],["portableShopCase","easy"],["bumperSpikesFront","easy"]]) {
+  for(const [key,difficulty] of [["smartLink","easy"],["aimComputer","medium"],["precisionSingleComputer","medium"],["neuralAim","medium"],["vehicleComputer","medium"],["extinguisher","easy"],["turret1","easy"],["safetySeat","easy"],["portableShopCase","easy"],["bumperSpikesFront","easy"]]) {
     assert.deepEqual(installationProcedure(structuredClone(PRESETS[key])),{difficulty,batchSize:1},key);
     if(PRESETS[key].system.cost>0)assert.equal(partPurchaseQuote(structuredClone(PRESETS[key]),{design,armor,originalProfile:profile}).installDifficulty,difficulty,key);
   }

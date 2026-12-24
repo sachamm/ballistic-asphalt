@@ -57,7 +57,6 @@ const cases=[
   ["an invalid weapon mount","weapon",async()=>({mount:"underbody"})],
   ["exceeding turret capacity","weapon",async()=>({mount:"turret"})],
   ["a weapon preset for an accessory purchase","accessory",async()=>({preset:"gun"})],
-  ["an accessory without a verified installation","accessory",async()=>({preset:"smartLink"})],
   ["an integral roll frame","accessory",async()=>({preset:"rollCage"})],
   ["a decoy face","accessory",async()=>({preset:"decoyRamplate"})],
   ["an unknown wheel position","accessory",async()=>({corner:"middle"})],
