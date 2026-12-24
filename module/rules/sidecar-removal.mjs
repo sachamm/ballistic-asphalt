@@ -20,8 +20,9 @@ const plain=item=>item?.toObject?.()??item;
 // The parts that come off with the sidecar: everything mounted on it, and the jettison joining that holds it on
 // (construction allows one only with an attached sidecar).
 export function sidecarParts(items) {
-  return items.filter(item=>{const data=plain(item).system??{};return Boolean(data.onSidecar)||data.kind==="jettisonJoining";});
+  return items.filter(item=>isSidecarPart(plain(item).system));
 }
+const isSidecarPart=data=>Boolean(data?.onSidecar)||(data?.kind==="jettisonJoining"&&data.location!=="cargo");
 
 // Why the sidecar cannot come off now, or null.
 export function sidecarRemovalRefusal(system,items) {
@@ -32,7 +33,7 @@ export function sidecarRemovalRefusal(system,items) {
   const parts=new Set(sidecarParts(items).map(item=>plain(item)._id));
   if((system.service?.replacements??[]).some(replacement=>parts.has(replacement.itemId)))return "Finish the pending replacement installation on the sidecar first.";
   if((system.service?.armorStock??[]).some(stock=>stock?.section==="sidecar"))return "Install or resolve the paid sidecar armor stock first.";
-  if((system.service?.salvaged??[]).some(entry=>entry?.installing&&entry.system?.onSidecar))return "Finish the saved installation of a part on the sidecar first.";
+  if((system.service?.salvaged??[]).some(entry=>entry?.installing&&isSidecarPart(entry.system)))return "Finish the saved installation of a part on the sidecar first.";
   return null;
 }
 

@@ -19,9 +19,9 @@ const FACINGS=["front","rear","left","right","top","underbody"];
 const gun=(id,extra={})=>({...structuredClone(PRESETS.gun),_id:id,system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"right",onSidecar:true,...extra}});
 // A heavy cycle with a heavy sidecar on the right, armored and carrying a gun. The fixture's 2d6 always rolls 6, so a
 // Mechanic+3 passes an Easy job (and a Mechanic+0 fails it).
-async function sidecarCycle({mechanic=3,name="Cycle",sidecar="heavySidecar",armor=true,parts=[gun("sidecarGun00001")]}={}) {
+async function sidecarCycle({mechanic=3,name="Cycle",sidecar="heavySidecar",armor=true,armorType="plastic",parts=[gun("sidecarGun00001")]}={}) {
   const p=driver(`${name} mechanic`),a=vehicle(name,p);p.system.mechanic=mechanic;
-  a.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar,sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:"plastic"};
+  a.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar,sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:armorType};
   a.system.tires=[{label:"Tire 1",corner:"front",value:4,max:4},{label:"Tire 2",corner:"rear",value:4,max:4}];
   a.system.armor=Object.fromEntries(FACINGS.map(side=>[side,{value:["front","rear"].includes(side)?10:0,max:["front","rear"].includes(side)?10:0,metal:0,metalMax:0}]));
   a.system.sidecarArmor=Object.fromEntries(FACINGS.map(side=>[side,{value:0,max:armor&&side==="right"?6:0,metal:0,metalMax:0}]));
@@ -63,7 +63,7 @@ test("the GM takes the sidecar off with an Easy roll: stored with armor, damage 
   assert.deepEqual(entry.system.sidecarArmor.right,{value:4,max:6,metal:0,metalMax:0});
   assert.deepEqual(entry.system.mountedParts.map(part=>[part.name,part.system.durability.value,part.system.onSidecar]),[[PRESETS.gun.name,1,true]]);
   assert.equal(a.items.get("sidecarGun00001"),undefined,"the gun came off with the sidecar");
-  assert.equal(a.system.design.sidecar,"");assert.equal(a.system.sidecar.attached,false);
+  assert.deepEqual(a.system.sidecar,{attached:false,detachedSpeed:0,passengerId:"",frame:"",side:"",spaces:0});assert.equal(a.system.design.sidecar,"");
   assert.ok(FACINGS.every(face=>a.system.sidecarArmor[face].max===0));
   assert.deepEqual({recorded:a.system.originalConstruction.sidecarRecorded,sidecar:a.system.originalConstruction.sidecar,suspension:a.system.originalConstruction.sidecarSuspension},{recorded:true,sidecar:"",suspension:""});
   const [log]=a.system.service.log.filter(record=>record.operation==="removeSidecar");
@@ -93,7 +93,10 @@ test("removal is refused with a passenger aboard, a detached sidecar, a pending 
   a.system.service.armorStock=[{stockId:"s",section:"sidecar",facing:"right",layer:"plastic",remainingPoints:3,totalPoints:3}];
   await assert.rejects(remove(),/sidecar armor stock/);a.system.service.armorStock=[];
   a.system.service.salvaged=[{inventoryId:"g",name:"Gun",installing:{itemId:"x"},system:{kind:"projectile",onSidecar:true}}];
-  await assert.rejects(remove(),/saved installation of a part on the sidecar/);a.system.service.salvaged=[];
+  await assert.rejects(remove(),/saved installation of a part on the sidecar/);
+  a.system.service.salvaged=[{inventoryId:"j",name:"Jettison joining",installing:{itemId:"y"},system:{kind:"jettisonJoining"}}];
+  await assert.rejects(remove(),/saved installation of a part on the sidecar/,"the joining goes with the sidecar");
+  a.system.service.salvaged=[];
   await command("start",a);
   await assert.rejects(remove(),/between encounters/);
   assert.equal(a.system.design.sidecar,"heavySidecar");
@@ -118,22 +121,24 @@ test("an interrupted removal keeps its saved roll; running it again finishes it 
   assert.equal(stored(a).removing,undefined);assert.equal(a.items.get("sidecarGun00001"),undefined);
 });
 
-test("a link on the cycle drops the sidecar's weapons; the stored link is emptied",async()=>{
+test("a link on the cycle drops the sidecar's weapons and stops aiming at one; the stored link is emptied",async()=>{
   const {a,remove}=await sidecarCycle();
-  await a.createEmbeddedDocuments("Item",[{_id:"bodyGun00000001",...gun("bodyGun00000001",{onSidecar:false,mount:"front"})},{_id:"bodyLink0000001",name:"Link",type:"component",system:{kind:"weaponLink",location:"equipment",linkMembers:["bodyGun00000001","sidecarGun00001"],linkAimedWeapon:"bodyGun00000001"}}],{keepId:true});
+  await a.createEmbeddedDocuments("Item",[{_id:"bodyGun00000001",...gun("bodyGun00000001",{onSidecar:false,mount:"front"})},{_id:"bodyLink0000001",name:"Link",type:"component",system:{kind:"weaponLink",location:"equipment",linkMembers:["bodyGun00000001","sidecarGun00001"],linkAimedWeapon:"sidecarGun00001"}},{_id:"bodyLink0000002",name:"Aim only",type:"component",system:{kind:"smartLink",location:"equipment",linkMembers:["bodyGun00000001"],linkAimedWeapon:"sidecarGun00001"}}],{keepId:true});
   await remove();
-  assert.deepEqual(a.items.get("bodyLink0000001").system.linkMembers,["bodyGun00000001"]);
+  assert.deepEqual([a.items.get("bodyLink0000001").system.linkMembers,a.items.get("bodyLink0000001").system.linkAimedWeapon],[["bodyGun00000001"],""]);
+  assert.deepEqual([a.items.get("bodyLink0000002").system.linkMembers,a.items.get("bodyLink0000002").system.linkAimedWeapon],[["bodyGun00000001"],""]);
   assert.equal(stored(a).system.mountedParts.length,1);
 });
 
 test("refitting on the same cycle is an Easy roll at no charge that restores the armor, its damage, the parts and the lock",async()=>{
-  const {a,remove,install}=await sidecarCycle();
+  const {a,remove,install}=await sidecarCycle({armorType:"fireproof"});
   a.system.sidecarArmor.right.value=3;
   await remove();
   const entry=stored(a);
+  a.system.design.sidecarArmorType="plastic";// the stored entry, not the cycle's leftover field, sets the material
   assert.match(await install(entry.inventoryId),/installPart succeeded/);
   assert.equal(fundsBalance(a.system.service),1000,"a stored sidecar refits free");
-  assert.deepEqual({sidecar:a.system.design.sidecar,suspension:a.system.design.sidecarSuspension,side:a.system.design.sidecarSide},{sidecar:"heavySidecar",suspension:"improved",side:"right"});
+  assert.deepEqual({sidecar:a.system.design.sidecar,suspension:a.system.design.sidecarSuspension,side:a.system.design.sidecarSide,armorType:a.system.design.sidecarArmorType},{sidecar:"heavySidecar",suspension:"improved",side:"right",armorType:"fireproof"});
   assert.equal(a.system.sidecar.attached,true);
   assert.deepEqual(a.system.sidecarArmor.right,{value:3,max:6,metal:0,metalMax:0});
   const refitted=[...a.items.filter(item=>item.system.onSidecar)];

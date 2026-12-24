@@ -3191,10 +3191,11 @@ Removal is refused while:
 - paid sidecar armor stock is waiting.
 
 Implementation readings, not yet confirmed by Sacha:
-- **Jettison joining.** The jettison joining goes with the sidecar, since
-  construction allows it only with an attached sidecar.
-- **Links.** A link that stays on the cycle drops the sidecar's weapons. A link
-  mounted on the sidecar is stored empty. The GM sets links up again after a
+- **Jettison joining.** An installed jettison joining goes with the sidecar,
+  since construction allows it only with an attached sidecar. A saved
+  installation of one also blocks the removal.
+- **Links.** A link that stays on the cycle drops the sidecar's weapons, and
+  stops aiming at one of them. A link mounted on the sidecar is stored empty. The GM sets links up again after a
   refit, because the parts' ids change.
 - **List price.** The entry is listed at the frame's price with its suspension
   and wheel, as the frame purchase prices it.

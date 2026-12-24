@@ -43,7 +43,7 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
     service.salvaged.push(entry);
     service.log.push({...record,target:entry.name,txId,inventoryId:entry.inventoryId,itemIds});
     Object.assign(effects,{
-      "system.design.sidecar":"","system.sidecar":{attached:false},
+      "system.design.sidecar":"","system.sidecar":{attached:false,detachedSpeed:0,passengerId:"",frame:"",side:"",spaces:0},
       "system.sidecarArmor":Object.fromEntries(FACINGS.map(face=>[face,{value:0,max:0,metal:0,metalMax:0}])),
       // The cycle now has no sidecar, and that is what is built (Sacha, 2026-12-23).
       "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":"","system.originalConstruction.sidecarSuspension":""
@@ -60,9 +60,13 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
 async function finishRemoval(actor,inventoryId,recalculate) {
   const entry=(actor.system.service?.salvaged??[]).find(part=>part?.inventoryId===inventoryId);
   const removed=new Set(entry.removing.itemIds),again="run Remove sidecar again to finish";
-  const links=actor.items.filter(item=>LINK_KINDS.includes(item.system.kind)&&!removed.has(item.id)&&(item.system.linkMembers??[]).some(id=>removed.has(id)))
-    .map(item=>({_id:item.id,"system.linkMembers":item.system.linkMembers.filter(id=>!removed.has(id))}));
-  if(links.length)await privately(`The links holding the sidecar's weapons were not updated; ${again}`,()=>actor.updateEmbeddedDocuments("Item",links));
+  // A link staying on the cycle drops the sidecar's weapons, and stops aiming at one of them.
+  const stale=()=>actor.items.filter(item=>LINK_KINDS.includes(item.system.kind)&&!removed.has(item.id)&&((item.system.linkMembers??[]).some(id=>removed.has(id))||removed.has(item.system.linkAimedWeapon)));
+  const links=stale().map(item=>({_id:item.id,"system.linkMembers":(item.system.linkMembers??[]).filter(id=>!removed.has(id)),...(removed.has(item.system.linkAimedWeapon)?{"system.linkAimedWeapon":""}:{})}));
+  if(links.length) {
+    await privately(`The links holding the sidecar's weapons were not updated; ${again}`,()=>actor.updateEmbeddedDocuments("Item",links));
+    if(stale().length)throw new Error(`The links holding the sidecar's weapons were not updated (the update was cancelled); ${again}.`);
+  }
   const left=[...removed].filter(id=>actor.items.get(id));
   if(left.length) {
     await privately(`The sidecar's parts were not taken off the cycle; ${again}`,()=>actor.deleteEmbeddedDocuments("Item",left));
