@@ -29,6 +29,13 @@ export function equipmentContextRefusal(system,state,{participant,checkAction=tr
   return null;
 }
 
+// Whether a pending personal operation takes a driver away from the controls.
+// Setting a grenade timer does not (Sacha, 2026-12-23, #17): it costs the
+// driver's firing action for the turn, not control of the vehicle. Every other
+// operation keeps the busy-crew rule, and the timer setting still blocks
+// everything else that needs the character's action or hands.
+export const operationBlocksDriving=system=>Boolean(system?.personalOperation?.encounter)&&system.personalOperation.kind!=="grenadeSetting";
+
 // A grenade that can be thrown or have its timer set.
 export function grenadeItemRefusal(item) {
   const data=item?.system;
@@ -66,10 +73,8 @@ export function vehicleTimerRefusal(person,state,actors) {
   if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
   if(system.personalOperation?.encounter||system.boarding?.encounter||resting(system.pedestrian??{}))return "Finish the pending action or rest before setting a grenade timer.";
   if(system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
-  const {refusal,role}=occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it");
-  if(refusal)return refusal;
-  if(role==="driver")return "A driver cannot set a grenade timer during combat; set it between encounters.";
-  return null;
+  // Drivers may set one in combat (Sacha, 2026-12-23).
+  return occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it").refusal;
 }
 
 export const LAUNCHER_ON_FOOT="Hand-held grenade launchers currently fire only from on-foot participants.";

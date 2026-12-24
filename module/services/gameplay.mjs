@@ -83,11 +83,13 @@ import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {changePortableKit,finishPersonalGear} from "./personal-gear.mjs";
 import {obstacleAction,pickUpChoices,finishRecordedObstacleOperations,orphanedEntry,CARRIED_OBSTACLES} from "./obstacle-carrying.mjs";
 import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProgress,endTurnFireDone,clearPhaseDebris,beginEndTurnFire,confirmPhaseEnd,recordEndTurnFire,PHASE_DEBRIS,damageBaselines,explosionDebrisNote,incompleteExplosionNote} from "./debris-production.mjs";
-import {throwGrenade,throwOutGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
+import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons} from "../rules/weapon-use.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
+import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
+import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
 import {conscious,controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction} from "./personal-effects.mjs";
 import {createCommandGate} from "./command-lock.mjs";
@@ -196,7 +198,7 @@ const sidecarRiderId=actor=>(sidecarAttached(actor)&&actor.system.sidecar?.passe
 const occupants=(actor,state)=>[...new Set([...actor.system.crew.map(member=>member.actorId),sidecarRiderId(actor)].filter(Boolean))].map(id=>game.actors.get(id)).filter(person=>person&&!outsideCrew(person,state)&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid));
 function vehicleDriver(actor,state) {
   const person=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
-  return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!person.system.personalOperation?.encounter&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
+  return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
 // Drivers with a pending personal operation, once each by UUID.
 const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.encounter).map(actor=>[actor.uuid,actor])).values()];
@@ -204,7 +206,8 @@ const withOperations=actors=>[...new Map(actors.filter(actor=>actor?.type==="dri
 // empty: only the GM's record authorises them, so any such mirror is checked.
 const withObstacleMirrors=actors=>[...new Map(actors.filter(actor=>actor?.type==="driver"&&actor.system.personalOperation?.kind==="obstacleCarry").map(actor=>[actor.uuid,actor])).values()];
 
-function crewActor(actor, id, role) {
+// driving: the speed command, which a driver setting a grenade timer may still give (operationBlocksDriving).
+function crewActor(actor, id, role, {driving=false}={}) {
   const member = actor.system.crew.find(member => id ? member.actorId === id : member.role === role);
   const scId = sidecarRiderId(actor);
   const person = member ? game.actors.get(member.actorId) : (id && id === scId ? game.actors.get(scId) : undefined);
@@ -213,7 +216,7 @@ function crewActor(actor, id, role) {
   if(outsideCrew(person,encounter()))throw new Error("This crew member is on foot.");
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==actor.uuid)throw new Error("This crew member occupies another vehicle.");
   if(person.system.boarding?.encounter)throw new Error("This crew member is busy with a door or seat action.");
-  if(person.system.personalOperation?.encounter)throw new Error("This crew member is busy with personal equipment.");
+  if(driving?operationBlocksDriving(person.system):person.system.personalOperation?.encounter)throw new Error("This crew member is busy with personal equipment.");
   if(resting(person.system.pedestrian??{}))throw new Error("This crew member must finish resting.");
   return person;
 }
@@ -252,7 +255,7 @@ function prepareSpeedChange(actor,payload,state) {
   const pushing=vehicleFamily(actor.system.design.body)==="cycle"&&cyclePushTarget(payload.speed)<0;
   if(wheelDisabled(actor))throw new Error("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.");
   if(state.movementStarted)throw new Error("Change speed before movement starts in this phase.");
-  crewActor(actor,null,"driver");
+  crewActor(actor,null,"driver",{driving:true});
   if(!pushing&&Math.abs(payload.speed)>Math.abs(actor.system.speed)&&(!installedWorking(actor.items.contents,"plant")||actor.system.power.value<=0||actor.system.ignition?.running===false))throw new Error("Acceleration requires a running operational power unit with fuel remaining.");
   // A push is limited by the 2.5 mph rule, not by the engine: reverse travel is
   // capped at one fifth of the top speed passed here.
@@ -293,6 +296,10 @@ const facing = (source,target) => {
   return angle < 45 || angle > 315 ? "front" : angle < 135 ? "right" : angle < 225 ? "rear" : "left";
 };
 
+// Live timed grenades on the ground within a character's reach, for the sheet (grenadePickupRefusal).
+export function liveGrenadeChoices(token,state=encounter()) {
+  try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,center:pose}));}catch{return [];}
+}
 // Movable obstacles within reach of a character's counter, for the sheet.
 export function obstacleChoices(token,{gm=false}={}) {
   // Regions a pick-up would refuse (unfinished transfers, data loss, no
@@ -2027,6 +2034,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="selectSweepCasualties")return selectSweepCasualties(actor,payload,encounter(),user,{saveEncounter});
   if(["applyPersonalExposure","elapsePersonalEffects"].includes(action))return personalEffectAction(actor,action,payload,encounter(),user,roll);
   if(action==="throwGrenade")return throwGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
+  if(action==="pickUpGrenade")return pickUpGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="throwOutGrenade")return throwOutGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter});
   if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
   if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,saveEncounter,readEncounter:encounter});

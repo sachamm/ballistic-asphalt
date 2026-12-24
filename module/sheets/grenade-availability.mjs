@@ -60,3 +60,14 @@ export function insideGrenadeRows({sheetId,person,state,actors=[]}) {
   return (state.grenades??[]).filter(grenade=>grenade.insideVehicle&&grenade.insideVehicle===carrier.uuid).map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade inside ${carrier.name}; ${grenade.fuse==="impact"?"impact fuse":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`,
     helpId:`${sheetId}-grenade-out-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable:quietly(()=>weaponUseRefusal(person.system)??vehicleThrowRefusal(person,state,actors))}));
 }
+
+// Live timed grenades within a pedestrian's reach (liveGrenadeChoices), each
+// with Pick up and throw's explanation: the dispatcher's weapon check, then
+// the on-foot equipment checks and weapon controls the service makes.
+export function liveGrenadeRows({sheetId,person,state,grenades=[]}) {
+  if(!state?.active||person?.type!=="driver")return [];
+  const participant=Boolean(state.participants?.includes(person.uuid));
+  if(!representedOnFoot(person.system,participant))return [];
+  const unavailable=quietly(()=>weaponUseRefusal(person.system)??equipmentContextRefusal(person.system,state,{participant})??(controlsAvailable(person.system)?null:NO_CONTROLS));
+  return grenades.map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade in reach; timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`,helpId:`${sheetId}-grenade-pick-up-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable}));
+}

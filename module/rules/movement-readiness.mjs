@@ -8,6 +8,7 @@
 // Each reason is the service's exact refusal. Remedies are generic rule
 // statements; they never predict a later phase, distance or speed outcome.
 import {changeSpeed,consumeMovement,movementSchedule} from "./movement.mjs";
+import {operationBlocksDriving} from "./grenade-readiness.mjs";
 import {installedWorking} from "./equipment.mjs";
 import {tireCondition} from "./tires.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
@@ -45,7 +46,7 @@ function driverCommandBlocker({vehicle,driver,vehicleUuid,state}) {
   if(outsideCrew(person,state))return blocker("This crew member is on foot.","The driver must board this vehicle first.");
   if(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid)return blocker("This crew member occupies another vehicle.","The driver must leave the other vehicle and board this one.");
   if(person.system.boarding?.encounter)return blocker("This crew member is busy with a door or seat action.","The driver's door or seat action must finish first.");
-  if(person.system.personalOperation?.encounter)return blocker("This crew member is busy with personal equipment.","The driver's personal equipment action must finish first.");
+  if(operationBlocksDriving(person.system))return blocker("This crew member is busy with personal equipment.","The driver's personal equipment action must finish first.");
   if(resting(person.system.pedestrian??{}))return blocker("This crew member must finish resting.","The driver must complete the required rest first.");
   return null;
 }
@@ -53,7 +54,7 @@ function driverCommandBlocker({vehicle,driver,vehicleUuid,state}) {
 // Mirrors the move planner's driver inputs: an able driver at the controls.
 function driverAtControls({vehicle,driver,vehicleUuid,state}) {
   const person=driverMember(vehicle)?driver:null;
-  if(!person||!controlsAvailable(person.system)||outsideCrew(person,state)||person.system.personalOperation?.encounter||resting(person.system.pedestrian??{})||(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid))return {available:false,busy:false};
+  if(!person||!controlsAvailable(person.system)||outsideCrew(person,state)||operationBlocksDriving(person.system)||resting(person.system.pedestrian??{})||(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid))return {available:false,busy:false};
   return {available:person.system.health?.value>=2,busy:Boolean(person.system.boarding?.encounter)};
 }
 
