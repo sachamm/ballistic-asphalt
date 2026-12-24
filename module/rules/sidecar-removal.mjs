@@ -8,13 +8,12 @@ import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "./cycles-trikes.mjs";
 import {LINK_KINDS} from "./equipment.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
-import {metalFinish} from "./metal-finish.mjs";
+import {metalFactors,metalFinish} from "./metal-finish.mjs";
+import {ARMOR} from "./construction.mjs";
 
 const FACINGS=["front","rear","left","right","top","underbody"];
 // The refusal for anything done to a stored sidecar whose removal is not finished.
 export const REMOVAL_PENDING=entry=>`${entry?.name||"This sidecar"} is still coming off its cycle; run Remove sidecar on that cycle again to finish first.`;
-// Selling a stored sidecar with its armor and parts is a later change (issue #23); a bare frame sells as one.
-export const LOADED_SIDECAR_NOT_SALEABLE=entry=>`${entry?.name||"This sidecar"} carries armor or mounted parts; selling it with them is not supported yet (issue #23). Refit it, or sell it once that is added.`;
 const roundCurrency=value=>Math.round(value*100)/100;
 const plain=item=>item?.toObject?.()??item;
 
@@ -62,6 +61,19 @@ export function storedSidecarEntry({design,sidecarArmor,parts,inventoryId}) {
 export function sidecarCarries(entry) {
   const data=entry?.system??{};
   return (data.mountedParts?.length??0)>0||FACINGS.some(face=>(data.sidecarArmor?.[face]?.max??0)>0||(data.sidecarArmor?.[face]?.metalMax??0)>0);
+}
+
+// The armor on a stored sidecar, one row per facing and layer that has points: its full points, its current points
+// and its list price (full points at the sidecar's per-point price, as the sidecar armor purchase prices them, without
+// the retrofit charge).
+export function storedSidecarArmor(entry) {
+  const data=entry.system,frame=choice(data.sidecarFrame,Object.keys(SIDECAR_FRAMES),"sidecar frame");
+  const plastic=choice(data.sidecarArmorType||"plastic",Object.keys(ARMOR),"sidecar armor type"),{armorCost}=SIDECAR_FRAMES[frame];
+  const unit={plastic:armorCost*ARMOR[plastic][0],metal:armorCost*metalFactors(data.sidecarMetalFinish)[0]};
+  return FACINGS.flatMap(facing=>[["plastic","max","value"],["metal","metalMax","metal"]].map(([layer,maxKey,valueKey])=>{
+    const max=Number(data.sidecarArmor?.[facing]?.[maxKey]??0),value=Math.min(Math.max(Number(data.sidecarArmor?.[facing]?.[valueKey]??0),0),max);
+    return {facing,layer,armorType:layer==="metal"?"metal":plastic,max,value,listPrice:roundCurrency(max*unit[layer])};
+  }).filter(row=>Number.isFinite(row.max)&&row.max>0));
 }
 
 // Ids for a refitted sidecar's parts, derived from its installation's saved item id so a rerun finds the ones it made.
