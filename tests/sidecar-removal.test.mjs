@@ -19,9 +19,9 @@ const FACINGS=["front","rear","left","right","top","underbody"];
 const gun=(id,extra={})=>({...structuredClone(PRESETS.gun),_id:id,system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"right",onSidecar:true,...extra}});
 // A heavy cycle with a heavy sidecar on the right, armored and carrying a gun. The fixture's 2d6 always rolls 6, so a
 // Mechanic+3 passes an Easy job (and a Mechanic+0 fails it).
-async function sidecarCycle({mechanic=3,name="Cycle",sidecar="heavySidecar",armor=true,armorType="plastic",parts=[gun("sidecarGun00001")]}={}) {
+async function sidecarCycle({mechanic=3,name="Cycle",sidecar="heavySidecar",armor=true,armorType="plastic",metalFinish="plain",parts=[gun("sidecarGun00001")]}={}) {
   const p=driver(`${name} mechanic`),a=vehicle(name,p);p.system.mechanic=mechanic;
-  a.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar,sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:armorType};
+  a.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar,sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:armorType,sidecarMetalFinish:metalFinish};
   a.system.tires=[{label:"Tire 1",corner:"front",value:4,max:4},{label:"Tire 2",corner:"rear",value:4,max:4}];
   a.system.armor=Object.fromEntries(FACINGS.map(side=>[side,{value:["front","rear"].includes(side)?10:0,max:["front","rear"].includes(side)?10:0,metal:0,metalMax:0}]));
   a.system.sidecarArmor=Object.fromEntries(FACINGS.map(side=>[side,{value:0,max:armor&&side==="right"?6:0,metal:0,metalMax:0}]));
@@ -65,6 +65,7 @@ test("the GM takes the sidecar off with an Easy roll: stored with armor, damage 
   assert.equal(a.items.get("sidecarGun00001"),undefined,"the gun came off with the sidecar");
   assert.deepEqual(a.system.sidecar,{attached:false,detachedSpeed:0,passengerId:"",frame:"",side:"",spaces:0});assert.equal(a.system.design.sidecar,"");
   assert.ok(FACINGS.every(face=>a.system.sidecarArmor[face].max===0));
+  assert.deepEqual([a.system.armorTypes.sidecar,a.system.armorTypes.sidecarMetal],["",""],"no sidecar armor material is recorded");
   assert.deepEqual({recorded:a.system.originalConstruction.sidecarRecorded,sidecar:a.system.originalConstruction.sidecar,suspension:a.system.originalConstruction.sidecarSuspension},{recorded:true,sidecar:"",suspension:""});
   const [log]=a.system.service.log.filter(record=>record.operation==="removeSidecar");
   assert.equal(log.threshold,maintenanceRequirements({skill:3,difficulty:"easy",tools:"basic"}).threshold,"rolled as an Easy job");
@@ -167,7 +168,7 @@ test("an interrupted refit creates its parts only once",async()=>{
 });
 
 test("a stored sidecar moves to another cycle and is refitted there",async()=>{
-  const first=await sidecarCycle({name:"First"});
+  const first=await sidecarCycle({name:"First",armorType:"fireproof",metalFinish:"reflective"});
   const second=await sidecarCycle({name:"Second",sidecar:"",armor:false});
   await first.remove();
   const entry=stored(first.a);
@@ -179,6 +180,9 @@ test("a stored sidecar moves to another cycle and is refitted there",async()=>{
   assert.deepEqual(second.a.system.sidecarArmor.right,{value:6,max:6,metal:0,metalMax:0});
   assert.equal(second.a.items.filter(item=>item.system.onSidecar).length,1);
   assert.equal(second.a.system.originalConstruction.sidecar,"heavySidecar");
+  assert.deepEqual([second.a.system.design.sidecarArmorType,second.a.system.design.sidecarMetalFinish],["fireproof","reflective"]);
+  assert.deepEqual([second.a.system.armorTypes.sidecar,second.a.system.armorTypes.sidecarMetal],["fireproof","reflective"],"recorded as the built sidecar armor");
+  await command("build",second.a);// the armor type and sidecar locks accept the refitted sidecar
   assert.equal(designFor(second.a).valid,true);
 });
 

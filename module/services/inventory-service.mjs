@@ -56,6 +56,8 @@ function sidecarFitting(actor,stock) {
     ...Object.fromEntries(Object.entries(design).map(([key,value])=>[`system.design.${key}`,value])),
     "system.sidecar":{attached:true,detachedSpeed:0,passengerId:"",frame:design.sidecar,side:design.sidecarSide,spaces:SIDECAR_FRAMES[design.sidecar].spaces},
     "system.sidecarArmor":storedSidecarArmor(stock),
+    // Its armor material and metal finish are the sidecar's built ones (the #241 armor type lock).
+    "system.armorTypes.sidecar":design.sidecarArmorType,"system.armorTypes.sidecarMetal":design.sidecarMetalFinish,
     // The paid fitting is now the built sidecar (Sacha, 2026-12-23).
     "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":design.sidecar,"system.originalConstruction.sidecarSuspension":design.sidecarSuspension,
     // A cycle built without a sidecar had no original fitting; recording that keeps a bought frame from being taken

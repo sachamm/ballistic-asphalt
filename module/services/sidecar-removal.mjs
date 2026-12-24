@@ -46,7 +46,9 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
       "system.design.sidecar":"","system.sidecar":{attached:false,detachedSpeed:0,passengerId:"",frame:"",side:"",spaces:0},
       "system.sidecarArmor":Object.fromEntries(FACINGS.map(face=>[face,{value:0,max:0,metal:0,metalMax:0}])),
       // The cycle now has no sidecar, and that is what is built (Sacha, 2026-12-23).
-      "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":"","system.originalConstruction.sidecarSuspension":""
+      "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":"","system.originalConstruction.sidecarSuspension":"",
+      // Nor has it a sidecar armor material or metal finish; a refit records the stored sidecar's.
+      "system.armorTypes.sidecar":"","system.armorTypes.sidecarMetal":""
     });
   } else service.log.push({...record,target:"Sidecar"});
   const saved=await privately("The sidecar removal was not saved, so nothing changed",()=>applyFundsTransaction(actor,{txId,delta:0,kind:"service-removeSidecar",label:"Sidecar removal"},{"system.service":service,...effects}));

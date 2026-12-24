@@ -3169,7 +3169,7 @@ sheet), between encounters, with the mechanic and tools chosen there
 
 The stored entry keeps:
 - the frame, suspension and side;
-- the armor material;
+- the armor material and metal finish;
 - each facing's armor with its damage (current and full points, plastic and
   metal);
 - the parts mounted on the sidecar (#234), each with its own damage.
@@ -3181,7 +3181,10 @@ again finishes it without another roll. A marked entry cannot be installed,
 transferred or sold. Refitting creates the parts first, under ids derived from
 the installation's saved id, so a stopped refit makes none twice. It then sets
 the design, the live sidecar, the stored armor and the lock record in the
-update that releases the entry.
+update that releases the entry. Removal clears the sidecar's recorded armor
+material and metal finish (the armor type lock, #241 and #246). Any sidecar
+fitting records the fitted ones, so a refitted sidecar of another material
+passes the next build or encounter start.
 
 Removal is refused while:
 - someone rides in the sidecar;

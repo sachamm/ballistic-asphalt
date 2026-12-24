@@ -8,6 +8,7 @@ import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "./cycles-trikes.mjs";
 import {LINK_KINDS} from "./equipment.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
+import {metalFinish} from "./metal-finish.mjs";
 
 const FACINGS=["front","rear","left","right","top","underbody"];
 // The refusal for anything done to a stored sidecar whose removal is not finished.
@@ -52,7 +53,7 @@ export function storedSidecarEntry({design,sidecarArmor,parts,inventoryId}) {
     return data;
   });
   const label=`${frame==="heavySidecar"?"heavy":"light"}, ${suspension} suspension, ${side} side`;
-  return {inventoryId,name:`Sidecar (${label})`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:frame,sidecarSuspension:suspension,sidecarSide:side,sidecarArmorType:design.sidecarArmorType||"plastic",weight:spec.weight+wheel.weight,cost:roundCurrency(spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost),spaces:0,durability:{value:0,max:0},sidecarArmor:armor,mountedParts}};
+  return {inventoryId,name:`Sidecar (${label})`,type:"component",system:{kind:"sidecarFrame",location:"equipment",sidecarFrame:frame,sidecarSuspension:suspension,sidecarSide:side,sidecarArmorType:design.sidecarArmorType||"plastic",sidecarMetalFinish:metalFinish(design.sidecarMetalFinish),weight:spec.weight+wheel.weight,cost:roundCurrency(spec.cost*(1+SIDECAR_SUSPENSIONS[suspension].costFactor)+wheel.cost),spaces:0,durability:{value:0,max:0},sidecarArmor:armor,mountedParts}};
 }
 
 // Whether a stored sidecar carries anything beyond its bare frame.
