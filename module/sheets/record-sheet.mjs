@@ -1058,10 +1058,11 @@ function recordSheet(Base) {
       // The obstacle select's status follows the GM's own choice too.
       this.element?.querySelector?.('[data-obstacle-group] [data-input="obstacleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       this.element?.querySelector?.('[data-ditch-group] [data-input="ditchRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
+      this.element?.querySelector?.('[data-rubble-group] [data-input="rubbleRegion"]')?.addEventListener?.("change",()=>this._refreshFixedObstacles(),options);
       // The type, facing and DM choices change only the preview; a Region
       // change has already refreshed it above.
-      const regionInputs=new Set(["obstacleRegion","ditchRegion"]);
-      for(const group of ["[data-obstacle-group]","[data-ditch-group]"])this.element?.querySelector?.(group)?.addEventListener?.("change",event=>{if(!regionInputs.has(event?.target?.dataset?.input))this._refreshObstaclePreviews();},options);
+      const regionInputs=new Set(["obstacleRegion","ditchRegion","rubbleRegion"]);
+      for(const group of ["[data-obstacle-group]","[data-ditch-group]","[data-rubble-group]"])this.element?.querySelector?.(group)?.addEventListener?.("change",event=>{if(!regionInputs.has(event?.target?.dataset?.input))this._refreshObstaclePreviews();},options);
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{

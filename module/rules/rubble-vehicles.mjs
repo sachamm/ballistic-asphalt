@@ -44,51 +44,56 @@ export function vehicleRubbleRefusal(names) {
 }
 
 // Where a forced move along `path` stops at rubble, or null when it reaches
-// none. The move is cut at the first rubble it reaches from outside (or at
-// its start, when it starts in rubble and stays in it): the stop is the last
-// pose along the path where the full counter does not yet overlap the rubble,
-// so the counter rests against its edge. Returns {region:{id,name}, index (a
-// fractional index into sampleMovementPath(path)), pose, path (the poses up
-// to the stop), moved (whether the counter moves farther than a saved
-// position's rounding, or turns)}.
+// none. The move is cut at the first rubble it reaches from outside, tested
+// with the rubble footprint; the stop is the last pose before that entry
+// where the full counter does not overlap the rubble, so the counter rests
+// against its edge. A counter that starts in rubble and never leaves it stays
+// where it is (`inside`). Returns {region:{id,name}, index (a fractional index
+// into sampleMovementPath(path)), pose, path (the poses up to the stop; the
+// stop alone when the counter stays inside), moved (whether the counter moves
+// farther than a saved position's rounding, or turns), inside}.
 export function rubbleStop(path,geometry,regions) {
   const contacts=rubbleContacts(path,geometry,regions);
   let first=null;
   for(const contact of contacts) {
-    const index=contact.entryPoints[0]?.index??null;
-    const at=contact.persistedFromStart&&contact.endedInside?0:index;
+    // An actual entry counts first: a counter that leaves one arm of the
+    // rubble and enters another is stopped at that entry, not at its start.
+    const at=contact.entryPoints[0]?.index??(contact.persistedFromStart&&contact.endedInside?0:null);
     if(at===null)continue;
     if(!first||at<first.at)first={at,contact};
   }
   if(!first)return null;
   const samples=sampleMovementPath(path),region=first.contact.region;
   const overlaps=pose=>polygonsOverlapInterior(counterCorners(pose,geometry.length,geometry.width),region.points);
-  const stop=lastClear(samples,overlaps,first.at);
+  const inside=first.at===0,stop=inside?{index:0,pose:samples[0]}:lastClear(samples,overlaps,first.at);
   const kept=samples.slice(0,Math.floor(stop.index)+1);
   const end=kept.at(-1);
   const truncated=end&&end.x===stop.pose.x&&end.y===stop.pose.y&&end.rotation===stop.pose.rotation?kept:[...kept,stop.pose];
-  return {region:{id:first.contact.id,name:region.name||first.contact.id},index:stop.index,pose:stop.pose,path:truncated.length>1?truncated:[stop.pose,{...stop.pose}],moved:Math.hypot(stop.pose.x-samples[0].x,stop.pose.y-samples[0].y)>savedPositionTolerance(geometry.scale)||Math.abs(((stop.pose.rotation-samples[0].rotation)%360+540)%360-180)>1e-6};
+  const moved=Math.hypot(stop.pose.x-samples[0].x,stop.pose.y-samples[0].y)>savedPositionTolerance(geometry.scale)||Math.abs(((stop.pose.rotation-samples[0].rotation)%360+540)%360-180)>1e-6;
+  return {region:{id:first.contact.id,name:region.name||first.contact.id},index:stop.index,pose:stop.pose,path:inside?[stop.pose]:truncated.length>1?truncated:[stop.pose,{...stop.pose}],moved,inside};
 }
 
-// The last pose before `limit` (a fractional sample index) at which
-// `overlaps` does not hold, found by scanning between samples and bisecting
-// toward the first overlap. When the start already overlaps, the start.
+// The last pose before `limit` (a fractional sample index, where the rubble
+// footprint enters) at which `overlaps` (the full counter) does not hold. It
+// is searched backward from `limit` in sixteenths of a sample and refined by
+// bisection, so an overlap within a saved position's rounding earlier in the
+// move (a counter that started against the edge) does not hold the counter
+// at its start. When the full counter overlaps all the way back to the start
+// (sliding within that rounding), the stop is the footprint's own entry.
 function lastClear(samples,overlaps,limit) {
-  const at=(a,b,t)=>{const delta=((b.rotation-a.rotation+180)%360+360)%360-180;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360};};
-  if(overlaps(samples[0]))return {index:0,pose:samples[0]};
-  const end=Math.min(samples.length-1,Math.ceil(limit));
-  for(let index=1;index<=end;index++) {
-    const a=samples[index-1],b=samples[index];
-    let low=null,high=null;
-    for(let step=1;step<=16;step++)if(overlaps(at(a,b,step/16))){low=(step-1)/16;high=step/16;break;}
-    if(high===null)continue;
-    for(let round=0;round<40;round++){const mid=(low+high)/2;if(overlaps(at(a,b,mid)))high=mid;else low=mid;}
-    return {index:index-1+low,pose:at(a,b,low)};
+  const between=(a,b,t)=>{const delta=((b.rotation-a.rotation+180)%360+360)%360-180;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360};};
+  const poseAt=index=>{const whole=Math.min(Math.floor(index),samples.length-1),fraction=index-whole;return fraction>0&&whole+1<samples.length?between(samples[whole],samples[whole+1],fraction):samples[whole];};
+  const step=1/16;
+  for(let high=limit;high>0;) {
+    const low=Math.max(0,high-step);
+    if(!overlaps(poseAt(low))) {
+      let clear=low,over=high;
+      for(let round=0;round<40;round++){const mid=(clear+over)/2;if(overlaps(poseAt(mid)))over=mid;else clear=mid;}
+      return {index:clear,pose:poseAt(clear)};
+    }
+    high=low;
   }
-  // The shrunk footprint touched, but the full one never overlapped before it:
-  // stop at the rubble footprint's own entry.
-  const whole=Math.min(Math.floor(limit),samples.length-1),fraction=limit-whole;
-  return {index:limit,pose:fraction>0&&whole+1<samples.length?at(samples[whole],samples[whole+1],fraction):samples[whole]};
+  return {index:limit,pose:poseAt(limit)};
 }
 
 // Classic p. 22 with Sacha's 2026-12-23 reading for rubble: an immovable

@@ -880,6 +880,11 @@ for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
   no forced move is ever refused, a vehicle can never be stuck with movement
   it is not allowed to make. A vault passes over ground counters, as it does
   for other vehicles, so the GM adjudicates a vault into rubble.
+  The cut is at the first real entry, so a counter saved half a pixel into
+  the edge, or one leaving one arm of a rubble Region, still moves until it
+  meets the rubble. A counter that starts in rubble and would stay in it (the
+  GM placed it there, or it landed there) stays where it is, and the report
+  asks the GM to resolve the collision or reposition it.
 - **The collision.** The GM resolves it from the record sheet's GM adjudication
   panel (the `rubbleCollision` command), through the same fixed-object
   collision path as ditch falls. Rubble is an immovable object (p. 22) that
