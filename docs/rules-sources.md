@@ -5394,3 +5394,32 @@ hides the button from anyone who may not use it. "First build" uses the same
 marker as the other first-build locks, the vehicle's `initialized` flag.
 
 Tests: `tests/tire-change.test.mjs`, `tests/remove-after-build.test.mjs`.
+
+**Tire lock and Add to design after the first build (issue #23).** The
+closing audit for #23 found two free routes around the paid modifications.
+The orchestrator ruled that both follow from rulings Sacha has already made.
+
+- **Tire lock.** This follows the power unit (#237) and sidecar (#242) locks.
+  - The first build records the tire type and tire options (steelbelted,
+    radial, off-road, fireproof) in `installedTires` (`builtTires`,
+    `module/rules/tire-change.mjs`).
+  - After that, a rebuild, an encounter start or a campaign purchase is
+    refused while the design's tires differ from the record.
+  - The paid tire type change updates the record in the same ledger write as
+    the new set.
+  - A same-type tire salvage or replacement is not a change, so it works as
+    before.
+  - Tire salvage and replacement are refused while the design's tires differ
+    from the record, because a replacement fits the design's type.
+  - A vehicle built before the record takes its current tires as the built
+    ones at its next build or encounter start.
+  - The sheet shows the tire choices as locked after the first build.
+- **Add to design.** This matches Sacha's Remove ruling above.
+  - Before the first build, anyone who may edit the vehicle can add
+    equipment outright.
+  - After it, only the GM can, as a correction tool.
+  - A player's request is refused on the server, with a message that points
+    to the paid campaign purchase. The sheet hides the button from them.
+
+The body, wheel count and reversed-trike flag are still free after the first
+build. They wait on Sacha's ruling. Tests: `tests/tire-lock.test.mjs`.

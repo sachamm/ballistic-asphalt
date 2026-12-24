@@ -16,6 +16,7 @@ import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptP
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
+import {builtTires} from "../rules/tire-change.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
@@ -38,7 +39,7 @@ import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
-import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD} from "./wheelguards.mjs";
+import {interceptWheelguard,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
 import {prepareLinkedDeployment,startLinkedDeployment,recordCrewAction,saveVehicle,mechanismUnits} from "./linked-deployments.mjs";
 import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
@@ -1520,6 +1521,8 @@ async function buildVehicle(actor,state) {
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
   // Likewise its plastic armor types (Classic p. 49; a paid type change only).
   const armorTypes=builtArmorTypes(actor.system.design,actor.system.initialized?actor.system.armorTypes:{});
+  // And its tire type and options (issue #23; a paid tire type change only).
+  const installedTires=builtTires(actor.system.design,actor.system.initialized?actor.system.installedTires:{});
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
@@ -1557,7 +1560,7 @@ async function buildVehicle(actor,state) {
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {
@@ -1601,6 +1604,7 @@ async function startEncounter(user) {
   // A vehicle part-way through an armor type change, or whose armor type was edited, can't take part.
   for(const actor of actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized)) {
     builtArmorTypes(actor.system.design,actor.system.armorTypes);
+    builtTires(actor.system.design,actor.system.installedTires);
     const left=(actor.system.service?.armorStock??[]).filter(refitStock).reduce((sum,entry)=>sum+(entry.remainingPoints??0),0);
     if(left)throw new Error(`${actor.name} is part-way through an armor type change: install the remaining ${left} paid armor points before starting an encounter.`);
   }
@@ -1622,6 +1626,7 @@ async function startEncounter(user) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=startScene?linkedFoot(actor,startScene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.type==="vehicle"&&actor.system.initialized&&(!actor.system.armorTypes?.body||!actor.system.armorTypes?.bodyMetal||(actor.system.design.sidecar&&(!actor.system.armorTypes?.sidecar||!actor.system.armorTypes?.sidecarMetal))))await actor.update({"system.armorTypes":builtArmorTypes(actor.system.design,actor.system.armorTypes)});
+    if(actor.type==="vehicle"&&actor.system.initialized&&!actor.system.installedTires?.tire)await actor.update({"system.installedTires":builtTires(actor.system.design,{})});
     if(installedPlants.has(actor.uuid)&&(!actor.system.installedPlant||!actor.system.originalPlant))await actor.update({"system.installedPlant":installedPlants.get(actor.uuid),"system.originalPlant":actor.system.originalPlant||installedPlants.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalMagazines?.recorded)await actor.update({"system.originalMagazines":magazinePlan(actor.items.contents,{legacy:true})});
@@ -2127,7 +2132,7 @@ export async function execute({version,action,actorUuid,payload={}},user) {
   if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
   if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,occupants,assertMovementComplete,applyControl,refreshInstalledPerformance,saveEncounter});
   if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,localState,assertMovementComplete,roll,applyControl,saveEncounter});
-  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");const preset=INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
+  if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")];if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");

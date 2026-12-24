@@ -5,7 +5,7 @@ import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
-import {removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
+import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
 import {inventoryService,proposedInstallDesign} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -28,6 +28,7 @@ function purchaseContext(actor,payload,state,user) {
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
   installedPlantType(actor.system.design,actor.system.installedPlant);
   builtArmorTypes(actor.system.design,actor.system.armorTypes);
+  builtTires(actor.system.design,actor.system.installedTires);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
@@ -437,6 +438,8 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
     const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`));
     service.salvaged.push(...stored);
     for(const [key,value] of Object.entries(again.spec))effects[`system.design.${key}`]=value;
+    // The new set is the installed one (the tire lock, issue #23).
+    effects["system.installedTires"]=tireRecord(again.spec);
     effects["system.tires"]=actor.system.tires.map(tire=>({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false}));
     service.log.push({operation:"changeTires",target:label,txId,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:again.total,unitCost:again.unit.cost,retrofitCost:0,stored:stored.map(entry=>entry.inventoryId),success:true,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
   } else service.log.push({operation:"changeTires",target:label,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,success:false,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});

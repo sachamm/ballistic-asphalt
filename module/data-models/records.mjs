@@ -54,6 +54,8 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
       // refitted with (builtArmorTypes).
       armorTypes:new SchemaField({body:text(),sidecar:text(),bodyMetal:text(),sidecarMetal:text()}),
+      // The tire type and options the vehicle was built or last refitted with (builtTires); an empty tire means unrecorded.
+      installedTires:new SchemaField({tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag()}),
       // The original design's power unit type, for the p. 52 retrofit charge after a type change.
       originalPlant:text(),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),

@@ -17,6 +17,18 @@ const flag=(value,label)=>{
   throw new RangeError(`${label} must be on or off.`);
 };
 
+// After the first build the tire type and tire options are locked (issue #23, following Sacha's rulings for the
+// power unit type and the sidecar): only the paid tire type change alters them, and it updates the record in the same
+// write. A same-type tire replacement is not a change. The record is {tire, steelbelt, radial, offroad,
+// tireFireproof}; an empty record (a vehicle built before it existed) adopts the design's tires.
+export const TIRES_LOCKED="After the first build, the tire type and tire options change only through a paid tire type change; set the design's tires back to the installed ones.";
+export const tireRecord=design=>Object.fromEntries(TIRE_SPEC_KEYS.map(key=>[key,key==="tire"?String(design?.[key]??""):Boolean(design?.[key])]));
+export function builtTires(design,recorded) {
+  const now=tireRecord(design);
+  if(recorded?.tire&&TIRE_SPEC_KEYS.some(key=>now[key]!==(key==="tire"?recorded[key]:Boolean(recorded[key]))))throw new Error(TIRES_LOCKED);
+  return now;
+}
+
 // The vehicle's current tire specification, as stored tires record it.
 export function currentTireSpec(design) {
   return {...Object.fromEntries(TIRE_SPEC_KEYS.map(key=>[key,key==="tire"?design[key]:Boolean(design[key])])),cycle:String(design.body??"").startsWith("cycle")};
