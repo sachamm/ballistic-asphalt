@@ -5668,7 +5668,9 @@ A vehicle that is already built takes its current values as the built ones.
   construction, power unit, armor type, armor, tire, weapon and armor
   originals, and the service ledger. It also refuses a non-GM's changes to
   parts made through the vehicle's own update (`items`). It reads Foundry's
-  replace and delete key prefixes (`==` and `-=`) as edits of the field.
+  replace and delete key prefixes (`==` and `-=`), and a
+  non-recursive update, as changes to the whole subtree they replace or
+  delete. Both hooks use this reading.
 - **Adding or removing a part directly.** The `preCreateItem` and
   `preDeleteItem` hooks stop a player creating or deleting a built vehicle's
   part directly, for example by dropping an item on the sheet. This extends

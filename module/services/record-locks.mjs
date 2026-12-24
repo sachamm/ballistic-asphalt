@@ -12,6 +12,6 @@ function refuse(reason) {
   globalThis.ui?.notifications?.warn(reason);
   return false;
 }
-export const checkVehicleUpdate=(actor,changes,options,userId)=>refuse(vehicleUpdateRefusal(actor,changes,userOf(userId)));
-export const checkItemUpdate=(item,changes,options,userId)=>refuse(itemUpdateRefusal(item,changes,userOf(userId)));
+export const checkVehicleUpdate=(actor,changes,options,userId)=>refuse(vehicleUpdateRefusal(actor,changes,userOf(userId),options));
+export const checkItemUpdate=(item,changes,options,userId)=>refuse(itemUpdateRefusal(item,changes,userOf(userId),options));
 export const checkItemPresence=(item,dataOrOptions,optionsOrUserId,userId)=>refuse(itemPresenceRefusal(item,userOf(typeof optionsOrUserId==="string"?optionsOrUserId:userId)));

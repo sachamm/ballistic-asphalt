@@ -172,11 +172,17 @@ test("the paid sidecar fitting records its side",async()=>{
 test("the update paths are read from both dotted and nested changes, without Foundry's replace and delete prefixes",()=>{
   assert.deepEqual(changedSystemPaths({"system.armor.front.max":3,name:"x"}),["armor.front.max"]);
   assert.deepEqual(changedSystemPaths({system:{power:{max:4},notes:"n"}}).sort(),["notes","power.max"]);
-  assert.deepEqual(changedSystemPaths({"system.==armor":{front:{max:50}}}),["armor.front.max"]);
+  assert.deepEqual(changedSystemPaths({"system.==armor":{front:{max:50}}}),["armor","armor.front.max"]);
   assert.deepEqual(changedSystemPaths({"system.power.==value":99,"system.-=weight":null}).sort(),["power.value","weight"]);
-  assert.deepEqual(changedSystemPaths({system:{"==damage":"9d6"}}),["damage"]);
+  assert.deepEqual(changedSystemPaths({system:{"==damage":"9d6"}}),["damage"]);// a leaf: itself only
   class Operator {constructor(value){this.value=value;}}
   assert.deepEqual(changedSystemPaths({system:{armor:new Operator({})}}),["armor"],"an operator instance changes its whole path");
+  // A replaced or deleted subtree is reported as itself, not only as the keys given under it.
+  assert.deepEqual(changedSystemPaths({"==system":{notes:"x"}}).sort(),["","notes"]);
+  assert.deepEqual(changedSystemPaths({"==system.notes":"x"}).sort(),["","notes"],"the prefix replaces system itself");
+  assert.deepEqual(changedSystemPaths({"system.==power":{other:1}}).sort(),["power","power.other"]);
+  assert.deepEqual(changedSystemPaths({"-=system":null}),[""]);
+  assert.deepEqual(changedSystemPaths({system:{notes:"x"}},{recursive:false}).sort(),["","notes"],"a non-recursive update replaces system");
 });
 
 test("a player's replace or delete operator on a locked field is refused like a plain edit",async()=>{
@@ -187,6 +193,14 @@ test("a player's replace or delete operator on a locked field is refused like a 
   assert.equal(checkVehicleUpdate(a,{"system.power.==value":99},{},owner.id),false);
   assert.equal(checkItemUpdate(gun,{"system.==damage":"9d6"},{},owner.id),false);
   assert.equal(checkItemUpdate(gun,{"system.-=weight":null},{},owner.id),false);
+  for(const changes of [{"==system":{notes:"x"}},{"-=system":null},{"==system":{}},{system:new (class Operator {})()}]) {
+    assert.equal(checkVehicleUpdate(a,changes,{},owner.id),false,JSON.stringify(changes));
+    assert.equal(checkItemUpdate(gun,changes,{},owner.id),false,JSON.stringify(changes));
+  }
+  assert.equal(checkVehicleUpdate(a,{"system.==power":{other:1}},{},owner.id),false);
+  assert.equal(checkItemUpdate(gun,{"system.==durability":{other:1}},{},owner.id),false);
+  assert.equal(checkItemUpdate(gun,{system:{notes:"x"}},{recursive:false},owner.id),false,"a non-recursive update replaces every stat");
+  assert.equal(checkItemUpdate(gun,{system:{notes:"x"}},{},owner.id),true,"notes alone stay open");
 });
 
 test("after the first build a player can't rewrite the vehicle's records or change its parts through the vehicle's update; the GM can",async()=>{
