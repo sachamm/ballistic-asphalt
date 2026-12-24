@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What a built vehicle's owner may still type in (issue #23; Sacha's rulings of 2026-12-24). Sacha's phases are
+// design, build, fight, then repair/refit and fight again: armor and components change after the build only through
+// the campaign services (buy, install from inventory, sell, take off), and the vehicle's structure does not change.
+// Pure helpers only; the hooks in module/services/record-locks.mjs apply them to document saves.
+const FACINGS=["front","rear","left","right","top","underbody"];
+const SECTIONS={body:"armor",sidecar:"sidecarArmor"};
+
+// --- Armor points: a record of the points built and paid for ----------------------------------------------------
+// {recorded:true, body:{front:{plastic,metal},...}, sidecar:{...}}: each facing's installed plastic and metal points.
+// The first build records them; a paid installation adds to them and an armor type change, a sidecar removal or
+// refit (and, later, taking points off) set them, each in the same write as the armor itself. A rebuild or
+// encounter start is refused while any facing has more installed points than the record. Combat damage and repair
+// change only current points, which the record does not hold.
+export const ARMOR_EXCEEDS_RECORD="After the first build, armor points are added only through a paid armor purchase and installation; set the armor back to the points built and paid for.";
+const points=value=>{const number=Number(value);return Number.isFinite(number)&&number>0?Math.floor(number):0;};
+export function armorRecord(system) {
+  return {recorded:true,...Object.fromEntries(Object.entries(SECTIONS).map(([section,field])=>[section,Object.fromEntries(FACINGS.map(face=>[face,{plastic:points(system?.[field]?.[face]?.max),metal:points(system?.[field]?.[face]?.metalMax)}]))]))};
+}
+// The vehicle's armor checked against its record; returns the record to save (the current installed points, so a
+// GM's correction downward lowers it too). An unrecorded vehicle adopts its current armor.
+export function builtArmor(system,recorded) {
+  const now=armorRecord(system);
+  if(!recorded?.recorded)return now;
+  for(const section of Object.keys(SECTIONS))for(const face of FACINGS)for(const layer of ["plastic","metal"])
+    if(now[section][face][layer]>points(recorded[section]?.[face]?.[layer]))throw new Error(ARMOR_EXCEEDS_RECORD);
+  return now;
+}
+// The armor a vehicle has installed: a cycle without a sidecar has no sidecar armor, whatever stale values it keeps.
+export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{}});
+// Refuse to work from armor over its record: a service that moves or adds armor points must not turn typed-in points
+// into recorded or stored ones. An unbuilt or unrecorded vehicle has nothing to check.
+export function assertArmorWithinRecord(system) {
+  if(system?.initialized&&system.installedArmor?.recorded)builtArmor(installedArmorView(system),system.installedArmor);
+}
+// A whole section's record as {facing:{plastic,metal}} from a facing map of {max,metalMax}.
+export const sectionRecord=armor=>Object.fromEntries(FACINGS.map(face=>[face,{plastic:points(armor?.[face]?.max),metal:points(armor?.[face]?.metalMax)}]));
+
+// --- Fields a player may not type in after the first build ------------------------------------------------------
+// Vehicle fields from the sheet's records panel. Calculated from the design by the build and refresh (Sacha: "movement
+// and power fields should be calculated"): handling class, acceleration, top speed and power capacity. Those are
+// read-only for everyone. Live state the game tracks (current speed, handling status, power left, current armor) and
+// the installed armor points are corrected by hand only by the GM after the first build.
+export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed","power.max"];
+export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value"];
+// The build, construction and service records the system keeps, and the flag that says the first build happened:
+// written only by the system's own commands (on the GM), never typed in by a player after the first build.
+export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalArmor","originalSidecarArmor","service"];
+// A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
+// or selling): GM-only after the first build. Its notes stay open.
+export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
+  "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
+  "automatic","explosive","burst","disposable","infrared","rocketPod","armorType","aeroMetal"];
+
+// Dotted system paths an update touches (both {"system.a.b":1} and {system:{a:{b:1}}} forms), "" for the whole of
+// system. Foundry's "==" (replace) and "-=" (delete) key prefixes change the whole subtree at their segment, so that
+// path is reported as well as the keys under it; so does a value that isn't a plain object (an operator instance), and
+// a non-recursive update replaces system outright.
+const plain=value=>value&&typeof value==="object"&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
+const bare=key=>String(key).split(".").map(part=>part.replace(/^(==|-=)/,"")).join(".");
+export function changedSystemPaths(changes,options={}) {
+  const out=[];
+  const add=segments=>{if(segments[0]==="system")out.push(segments.slice(1).join("."));};
+  const walk=(value,segments)=>{
+    if(plain(value)&&Object.keys(value).length){for(const [key,child] of Object.entries(value))walk(child,extend(segments,key));}
+    else add(segments);
+  };
+  const extend=(segments,key)=>{
+    const next=[...segments];
+    for(const part of String(key).split(".")){next.push(part.replace(/^(==|-=)/,""));if(/^(==|-=)/.test(part))add(next);}
+    return next;
+  };
+  for(const [key,value] of Object.entries(changes??{})) {
+    const segments=extend([],key);
+    if(options?.recursive===false&&segments[0]==="system")add(["system"]);
+    walk(value,segments);
+  }
+  return [...new Set(out)];
+}
+// Embedded documents changed through the parent's update ({items:[...]}), which skips the item hooks.
+const EMBEDDED=["items"];
+const embeddedChange=changes=>Object.keys(changes??{}).some(key=>EMBEDDED.includes(bare(key)));
+// The whole of system ("") touches every field.
+const touches=(paths,fields)=>paths.some(path=>path===""||fields.some(field=>path===field||path.startsWith(`${field}.`)||field.startsWith(`${path}.`)));
+export const LOCKED_VEHICLE_RECORD="After the first build, a vehicle's build and service records and its parts are changed only by the game and the campaign services; only the GM corrects them by hand.";
+export const LOCKED_VEHICLE_FIELD="After the first build, armor points, movement and power are changed by the game and the campaign services; only the GM corrects them by hand.";
+export const LOCKED_ITEM_FIELD="After the vehicle's first build, a part's own stats change only by buying, installing from inventory or selling; only the GM edits them by hand.";
+export const LOCKED_ITEM_ADD="After the vehicle's first build only the GM can add or remove its parts outright. Ask the GM to buy, install or salvage the part instead.";
+
+// Why this user may not save these changes to this vehicle, or null.
+export function vehicleUpdateRefusal(actor,changes,user,options={}) {
+  if(actor?.type!=="vehicle"||!actor.system?.initialized||user?.isGM)return null;
+  const paths=changedSystemPaths(changes,options);
+  if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
+  if(paths.some(path=>/^(armor|sidecarArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
+  return null;
+}
+const builtParent=item=>item?.parent?.type==="vehicle"&&Boolean(item.parent.system?.initialized);
+// Why this user may not save these changes to a part on a built vehicle, or null.
+export function itemUpdateRefusal(item,changes,user,options={}) {
+  if(!builtParent(item)||user?.isGM)return null;
+  return touches(changedSystemPaths(changes,options),ITEM_STAT_FIELDS)?LOCKED_ITEM_FIELD:null;
+}
+// Why this user may not create or delete a part on this vehicle outright, or null (Add and Remove, #243 and #252).
+export function itemPresenceRefusal(item,user) {
+  return builtParent(item)&&!user?.isGM?LOCKED_ITEM_ADD:null;
+}

@@ -128,7 +128,7 @@ test("installing on a damaged facing adds the new points without repairing exist
 
 test("starting an encounter records a legacy armor profile for an older built vehicle",async()=>{
   const {a}=await builtCar();
-  a.system.originalArmor={recorded:false,origin:"",body:"",armorType:"",facings:{}};a.system.armor.rear.max=24;a.system.armor.rear.value=24;
+  a.system.originalArmor={recorded:false,origin:"",body:"",armorType:"",facings:{}};a.system.installedArmor={};a.system.armor.rear.max=24;a.system.armor.rear.value=24;
   await command("start");
   assert.equal(a.system.originalArmor.origin,"legacy-current");assert.deepEqual(a.system.originalArmor.facings.rear,{plastic:24,metal:0});
 });

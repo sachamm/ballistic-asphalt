@@ -27,8 +27,11 @@ export const ARMOR = { plastic: [1,1], fireproof: [2,1], reflective: [1.1,1.1], 
 // The built chassis and suspension, and (issue #23; Sacha, 2026-12-23) the built sidecar frame and sidecar
 // suspension, which after the first build change only through a paid campaign job that updates this record in the
 // same write. A record from before the sidecar was recorded (no sidecarRecorded) adopts the current sidecar.
-export const SIDECAR_LOCKED="After the first build, the sidecar frame and its suspension change only through a paid campaign purchase, removal or upgrade.";
+export const SIDECAR_LOCKED="After the first build, the sidecar frame, its suspension and its side change only through a paid campaign purchase, removal or upgrade.";
 export const builtSidecar=design=>({sidecar:design.sidecar??"",sidecarSuspension:design.sidecar?(design.sidecarSuspension||"light"):""});
+// Sacha, 2026-12-24: the sidecar's side (left or right) locks with its frame and suspension. A record from before
+// this (no sidecarSideRecorded) adopts the current side.
+export const builtSidecarSide=design=>design.sidecar?(design.sidecarSide||"right"):"";
 // Sacha, 2026-12-24: the body, the wheel count and the reversed-trike layout are locked after the first build too.
 // p. 52 fixes the chassis and suspension; p. 49 prices six wheels and p. 54 prices a reversed trike as chassis
 // options, so they are chassis choices; and changing the body means building a different vehicle. The wheel count is
@@ -44,6 +47,8 @@ export function originalConstruction(design,record={},legacy=false) {
       const now=builtSidecar(design);
       if(now.sidecar!==(record.sidecar??"")||now.sidecarSuspension!==(record.sidecarSuspension??""))throw new Error(SIDECAR_LOCKED);
     }
+    if(!record.sidecarSideRecorded)next={...next,sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design)};
+    else if(builtSidecarSide(design)!==(record.sidecarSide??""))throw new Error(SIDECAR_LOCKED);
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
     else {
       const now=builtBody(design);
@@ -51,7 +56,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return next;
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),bodyRecorded:true,...builtBody(design)};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design)};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by

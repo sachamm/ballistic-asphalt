@@ -5584,3 +5584,105 @@ Before the first build, all three are free design choices. A record from
 before this lock takes the current values as the built ones at the next build
 or encounter start, as the sidecar record did (#242). Tests:
 `tests/body-lock.test.mjs`.
+
+## Record locks after the first build, December 24, 2026 (Issue #23)
+
+**Sacha's rulings (2026-12-24).** A campaign runs in phases: design, build,
+fight, repair and refit, then fight again. Sacha: "Armor and components can be
+changed after build phase, car structural components can generally not be
+changed after the design phase (chassis, axels, body)." For the four routes
+that the #23 close-out audit found still open, Sacha ruled:
+- **Armor points.** After the first build, a player can't type in new armor
+  values. Points are added through the paid armor purchase. Combat damage and
+  repairs work as before. The server keeps a record of the points built and
+  paid for, and refuses a rebuild or encounter start that goes over it. This
+  includes the sidecar's armor.
+- **A part's own stats.** These are GM-only after the first build: cost,
+  weight, durability, damage, to-hit, range, ammunition cost and weight,
+  power per shot, the property checkboxes, and a spoiler's or airdam's armor
+  material. The server enforces this and the sheet disables the fields,
+  matching #243 and #252. The system's own writes still go through: damage,
+  ammunition, repairs and purchases.
+- **Movement and power.** Fields calculated from the design are shown
+  read-only. A manual correction to live state is GM-only after the first
+  build.
+- **Sidecar side.** Left or right locks with the sidecar's frame and
+  suspension.
+
+A vehicle that is already built takes its current values as the built ones.
+
+**How it works.**
+- **The armor record.** `system.installedArmor` holds plastic and metal points
+  per facing for the body and the sidecar (`armorRecord` and `builtArmor`,
+  `module/rules/record-locks.mjs`).
+  - The first build records the points. After that, every build and
+    encounter start refuses a design whose maximum points exceed the record
+    in any cell (`ARMOR_EXCEEDS_RECORD`). This holds for the GM too. A
+    rebuild with fewer points lowers the record.
+  - Current points (damage and repair) aren't recorded, so combat and the
+    repair service work as before.
+  - In the same write as the points, the paid armor installation raises the
+    record, the armor type change zeros the replaced facings, and the sidecar
+    removal and the paid sidecar fitting move the sidecar's record.
+  - A vehicle built before the record adopts its current points at its next
+    build or encounter start.
+  - Every campaign purchase and installation, the armor type change and the
+    sidecar removal refuse to start while the armor is over its record. This
+    stops typed-in points from being recorded by the next paid installation,
+    or stored as inventory. A cycle's sidecar armor counts only while it has
+    a sidecar.
+- **Field classification** for the record and resources panel
+  (`module/rules/record-locks.mjs`):
+  - Calculated from the design at each build: handling class, acceleration,
+    top speed and power capacity (`power.max`). The build already computes
+    these (`module/services/gameplay.mjs`), so no new formula was needed. The
+    sheet shows them read-only to everyone, the GM included, because the next
+    build overwrites them.
+  - Live state: speed, handling, current power, and each facing's current
+    plastic and metal points. These are GM-only by hand after the first
+    build. The game's own commands change them.
+  - Armor maximums are the paid-for points covered by the armor record.
+    They are GM-only by hand after the first build.
+- **The sidecar side.** This is recorded in `originalConstruction` as
+  `sidecarSideRecorded` and `sidecarSide` (`builtSidecarSide`,
+  `module/rules/construction.mjs`). A changed side is refused with
+  `SIDECAR_LOCKED`, which applies to the frame and suspension. A record
+  from before this lock adopts the current side. A sidecar removal records
+  no side, and the paid fitting records the fitted one.
+
+**My implementation choices (not rulings).**
+- **Where the locks are enforced.** Foundry has no server-side system code.
+  Three things enforce the locks:
+  - The GM-side rebuild and encounter-start checks, which are
+    authoritative for armor and the sidecar side.
+  - Pre-save hooks (`preUpdateActor` and `preUpdateItem`,
+    `module/services/record-locks.mjs`). These refuse a non-GM's direct edit
+    of the locked fields. They follow the trusted-hook model and the edge-wall
+    precedent in `docs/architecture.md`.
+  - The sheet, which disables the same fields.
+
+  System commands run on the active GM, so the hooks don't block them.
+
+  The vehicle hook also refuses a non-GM's changes to the build and service
+  records, and to the flag marking the first build. These are the
+  construction, power unit, armor type, armor, tire, weapon and armor
+  originals, and the service ledger. It also refuses a non-GM's changes to
+  parts made through the vehicle's own update (`items`). It reads Foundry's
+  replace and delete key prefixes (`==` and `-=`), and a
+  non-recursive update, as changes to the whole subtree they replace or
+  delete. Both hooks use this reading.
+- **Adding or removing a part directly.** The `preCreateItem` and
+  `preDeleteItem` hooks stop a player creating or deleting a built vehicle's
+  part directly, for example by dropping an item on the sheet. This extends
+  the #252 Add-to-design and Remove rulings to that route.
+- **Extra part stats locked.** Beyond Sacha's list, these part stats are also
+  GM-only by hand after the first build: spaces, quantity, mount, location,
+  kind, repair class, capacity, burst radius, rocket count, fire modifier,
+  burn duration, link, and current ammunition and durability. Each one is a
+  design value or live state that the game's own commands change.
+- **How the GM adds armor.** The GM gets no typed-in exception for adding
+  armor. Adding points goes through the paid purchase for everyone, as the
+  chassis lock has no GM bypass. A GM can still lower the points by hand,
+  which lowers the record at the next rebuild.
+
+Tests: `tests/record-locks.test.mjs`.

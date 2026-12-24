@@ -37,7 +37,7 @@ test("the record holds the body, the wheel count (or its family default) and the
   assert.throws(()=>originalConstruction({...design,body:"luxury"},record),locked);
   // A record from before the body was recorded adopts the current values.
   const legacy={chassis:"standard",suspension:"heavy",origin:"first-build",sidecarRecorded:true,sidecar:"",sidecarSuspension:""};
-  assert.deepEqual(originalConstruction({...design,wheels:6},legacy),{...legacy,bodyRecorded:true,body:"midsize",wheels:6,reversed:false});
+  assert.deepEqual(originalConstruction({...design,wheels:6},legacy),{...legacy,sidecarSideRecorded:true,sidecarSide:"",bodyRecorded:true,body:"midsize",wheels:6,reversed:false});
 });
 
 for(const [label,change,changed] of CHANGES) {

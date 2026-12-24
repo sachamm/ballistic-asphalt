@@ -3,6 +3,7 @@ import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
+import {builtSidecarSide} from "../rules/construction.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
@@ -18,6 +19,9 @@ import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
 import {STORED_ARMOR_KIND,STORED_ARMOR_NOT_INSTALLABLE} from "../rules/armor-type-change.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
+import {armorRecord,sectionRecord} from "../rules/record-locks.mjs";
+// The vehicle's armor record, or its current armor for a vehicle not yet recorded.
+const installedArmorOf=actor=>actor.system.installedArmor?.recorded?foundry.utils.deepClone(actor.system.installedArmor):armorRecord(actor.system);
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // Installation and transfer each write more than one document (an embedded Item and the vehicle, or two vehicles).
@@ -61,6 +65,9 @@ function sidecarFitting(actor,stock) {
     "system.armorTypes.sidecar":design.sidecarArmorType,"system.armorTypes.sidecarMetal":design.sidecarMetalFinish,
     // The paid fitting is now the built sidecar (Sacha, 2026-12-23).
     "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":design.sidecar,"system.originalConstruction.sidecarSuspension":design.sidecarSuspension,
+    "system.originalConstruction.sidecarSideRecorded":true,"system.originalConstruction.sidecarSide":builtSidecarSide(design),
+    // Its armor (none for a bought frame, the stored points for a refit) is what is built and paid for.
+    "system.installedArmor":{...installedArmorOf(actor),sidecar:sectionRecord(storedSidecarArmor(stock))},
     // A cycle built without a sidecar had no original fitting; recording that keeps a bought frame from being taken
     // for one later (build and encounter start record an unrecorded sidecar as original).
     ...(actor.system.originalSidecarArmor?.recorded?{}:{"system.originalSidecarArmor":{recorded:true,origin:"none-original",frame:"",armorType:"",facings:Object.fromEntries(FACES.map(face=>[face,{plastic:0,metal:0}]))}})

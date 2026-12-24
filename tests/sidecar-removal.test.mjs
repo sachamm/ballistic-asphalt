@@ -198,6 +198,7 @@ test("a stored sidecar with armor or parts sells as the sum of its pieces, each 
   const {a,remove}=await sidecarCycle({metalFinish:"reflective"});
   // Heavy sidecar armor is $5 a point: plastic at 1x, reflective metal at 2.75x (#246).
   Object.assign(a.system.sidecarArmor.right,{value:3,max:6,metal:1,metalMax:2});
+  a.system.installedArmor={};// set up by hand, so built without an armor record (#23)
   a.items.get("sidecarGun00001").system.durability.value=1;
   await remove();
   const entry=stored(a),frame=(SIDECAR_FRAMES.heavySidecar.cost*(1+SIDECAR_SUSPENSIONS.improved.costFactor)+50)/4;

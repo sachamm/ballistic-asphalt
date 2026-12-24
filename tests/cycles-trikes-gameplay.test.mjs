@@ -295,6 +295,8 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   // Rebuilding between encounters reattaches the sidecar, restores combined HC (3), and preserves sidecar damage
   await command("end");
   cycle.system.sidecarArmor = Object.fromEntries(["front", "rear", "left", "right", "top", "underbody"].map(f => [f, {value: f === "front" ? 6 : 0, max: f === "front" ? 10 : 0, metal: 0, metalMax: 0}]));
+  // As if those 10 points had been bought and installed (#23: armor beyond the record is refused).
+  cycle.system.installedArmor.sidecar.front.plastic = 10;
   await command("build", cycle);
   assert.equal(cycle.system.sidecar.attached, true);
   assert.equal(cycle.system.handlingClass, 3, "rebuilding after jettison recalculates HC for the reattached sidecar");
@@ -304,7 +306,7 @@ test("jettisonSidecar detaches sidecar, breaks cycle-sidecar links, disables sid
   // Removing the sidecar from the design and rebuilding clears stale runtime attachment
   await cycle.deleteEmbeddedDocuments("Item", [scGun.id, cycle.items.find(i => i.system.kind === "jettisonJoining").id]);
   // As a paid removal does, the built-sidecar record changes with the design (Sacha, 2026-12-23).
-  await cycle.update({"system.design.sidecar": "", "system.originalConstruction.sidecar": "", "system.originalConstruction.sidecarSuspension": ""});
+  await cycle.update({"system.design.sidecar": "", "system.originalConstruction.sidecar": "", "system.originalConstruction.sidecarSuspension": "", "system.originalConstruction.sidecarSide": ""});
   await command("build", cycle);
   assert.equal(cycle.system.sidecar.attached, false, "clearing design.sidecar resets stale sidecar attachment on rebuild");
 });

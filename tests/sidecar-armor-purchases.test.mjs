@@ -90,6 +90,7 @@ test("an older vehicle records its sidecar's current armor as a labeled legacy p
   const {a,payload}=await builtCycle();
   a.system.originalSidecarArmor={recorded:false,origin:"",frame:"",armorType:"",facings:{}};
   a.system.sidecarArmor.left={value:2,max:7,metal:0,metalMax:0};
+  a.system.installedArmor={};// an older vehicle has no armor record either (#23)
   await command("purchaseArmor",a,payload);
   assert.equal(a.system.originalSidecarArmor.origin,"legacy-current");assert.deepEqual(a.system.originalSidecarArmor.facings.left,{plastic:7,metal:0});
   a.system.originalSidecarArmor={recorded:false,origin:"",frame:"",armorType:"",facings:{}};

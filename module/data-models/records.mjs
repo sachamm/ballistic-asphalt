@@ -48,12 +48,14 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
       // refitted with (builtArmorTypes).
       armorTypes:new SchemaField({body:text(),sidecar:text(),bodyMetal:text(),sidecarMetal:text()}),
+      // The armor points built and paid for, per section, facing and layer (builtArmor); unrecorded until the first build.
+      installedArmor:state(),
       // The tire type and options the vehicle was built or last refitted with (builtTires); an empty tire means unrecorded.
       installedTires:new SchemaField({tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag()}),
       // The original design's power unit type, for the p. 52 retrofit charge after a type change.

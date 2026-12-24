@@ -8,6 +8,17 @@ import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, 
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {mayAddEquipment,mayRemoveEquipment} from "../services/wheelguards.mjs";
+import {CALCULATED_VEHICLE_FIELDS,ITEM_STAT_FIELDS} from "../rules/record-locks.mjs";
+// The records panel after the first build (issue #23; Sacha, 2026-12-24): fields calculated from the design are
+// read-only for everyone; a built vehicle's armor and live state, and the stats of a part on it, are the GM's to correct.
+const builtVehicle=document=>document?.type==="vehicle"&&Boolean(document.system?.initialized);
+function recordFieldLocked(document,path,user) {
+  if(document.documentName==="Actor"&&document.type==="vehicle"&&CALCULATED_VEHICLE_FIELDS.includes(path))return true;
+  if(user?.isGM)return false;
+  if(document.documentName==="Actor")return builtVehicle(document);
+  return builtVehicle(document.parent)&&ITEM_STAT_FIELDS.some(field=>path===field||path.startsWith(`${field}.`));
+}
+const partStatsLocked=(document,user)=>document.documentName==="Item"&&!user?.isGM&&builtVehicle(document.parent);
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
@@ -1636,7 +1647,7 @@ function recordSheet(Base) {
           label: game.i18n.localize(group.label),
           fields: group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path, label, type, min, step]) => ({
             name: `system.${path}`, label: game.i18n.localize(label), type, min, step,
-            value: foundry.utils.getProperty(document.system, path),locked:state.active&&!game.user.isGM||wornArmorItem&&path.startsWith("durability")
+            value: foundry.utils.getProperty(document.system, path),locked:state.active&&!game.user.isGM||wornArmorItem&&path.startsWith("durability")||recordFieldLocked(document,path,game.user)
           }))
         })),
         hasEquipment: document.documentName === "Actor" && document.type === "vehicle",
@@ -1758,7 +1769,7 @@ function recordSheet(Base) {
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
-        weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM,
+        weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]
       };
     }
