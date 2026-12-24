@@ -3220,6 +3220,8 @@ each line is a quarter of a list price:
   over full points.
 - **Parts.** Each mounted part, scaled by its own DP, as it would sell alone.
   A weapon's price is its hardware price, without loaded ammunition.
+  An armored accessory is priced with the sidecar's plastic type and metal
+  finish (p. 49).
 
 Each line is rounded to the cent before the lines are added. The sale
 message and the log record list every line. If any mounted part can't be

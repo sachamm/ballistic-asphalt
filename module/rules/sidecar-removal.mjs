@@ -71,7 +71,7 @@ export function storedSidecarArmor(entry) {
   const plastic=choice(data.sidecarArmorType||"plastic",Object.keys(ARMOR),"sidecar armor type"),{armorCost}=SIDECAR_FRAMES[frame];
   const unit={plastic:armorCost*ARMOR[plastic][0],metal:armorCost*metalFactors(data.sidecarMetalFinish)[0]};
   return FACINGS.flatMap(facing=>[["plastic","max","value"],["metal","metalMax","metal"]].map(([layer,maxKey,valueKey])=>{
-    const max=Number(data.sidecarArmor?.[facing]?.[maxKey]??0),value=Math.min(Math.max(Number(data.sidecarArmor?.[facing]?.[valueKey]??0),0),max);
+    const max=Number(data.sidecarArmor?.[facing]?.[maxKey]??0),current=Number(data.sidecarArmor?.[facing]?.[valueKey]??0),value=Math.min(Math.max(Number.isFinite(current)?current:0,0),max);
     return {facing,layer,armorType:layer==="metal"?"metal":plastic,max,value,listPrice:roundCurrency(max*unit[layer])};
   }).filter(row=>Number.isFinite(row.max)&&row.max>0));
 }

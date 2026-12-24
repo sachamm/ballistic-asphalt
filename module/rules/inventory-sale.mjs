@@ -57,11 +57,13 @@ export function inventorySaleQuote(entry,vehicle) {
 // that part would sell on its own. Each line is rounded to the cent, then added up.
 export function storedSidecarSaleQuote(entry,vehicle) {
   const frame=inventoryListPrice({...entry,system:{...entry.system,mountedParts:[],sidecarArmor:{}}},vehicle);
-  const lines=[{label:"frame",listPrice:frame,condition:{rated:false,value:null,max:null,fraction:1},price:roundCurrency(frame*SALE_FRACTION)}];
-  for(const row of storedSidecarArmor(entry))lines.push({label:`${row.facing} ${row.armorType} armor`,listPrice:row.listPrice,condition:{rated:true,value:row.value,max:row.max,fraction:row.value/row.max},price:roundCurrency(row.listPrice*SALE_FRACTION*row.value/row.max)});
+  const lines=[{label:"frame",unit:"",listPrice:frame,condition:{rated:false,value:null,max:null,fraction:1},price:roundCurrency(frame*SALE_FRACTION)}];
+  for(const row of storedSidecarArmor(entry))lines.push({label:`${row.facing} ${row.armorType} armor`,unit:"points",listPrice:row.listPrice,condition:{rated:true,value:row.value,max:row.max,fraction:row.value/row.max},price:roundCurrency(row.listPrice*SALE_FRACTION*row.value/row.max)});
+  // An armored accessory on the sidecar takes the sidecar's plastic type and metal finish (p. 49).
+  const onSidecar={...vehicle,design:{...vehicle?.design,armorType:entry.system.sidecarArmorType||"plastic",metalFinish:entry.system.sidecarMetalFinish||"plain"}};
   for(const part of entry.system.mountedParts??[]) {
-    const quote=inventorySaleQuote(part,vehicle);
-    lines.push({label:part.name||"mounted part",listPrice:quote.listPrice,condition:quote.condition,price:quote.price});
+    const quote=inventorySaleQuote(part,onSidecar);
+    lines.push({label:part.name||"mounted part",unit:"DP",listPrice:quote.listPrice,condition:quote.condition,price:quote.price});
   }
   const sum=key=>roundCurrency(lines.reduce((total,line)=>total+line[key],0));
   const listPrice=sum("listPrice"),price=sum("price");

@@ -360,7 +360,7 @@ export async function sellInventory(actor,payload,state,user) {
   const entry=source.salvaged[index];
   const {listPrice,condition,price,lines}=inventorySaleQuote(entry,saleVehicle(actor));
   // A stored sidecar sells as the sum of its frame, armor and mounted parts; each line is logged.
-  const lineText=line=>`${line.label} $${line.price} (quarter of $${line.listPrice}${line.condition.rated?`, ${line.condition.value}/${line.condition.max}${/armor$/.test(line.label)?" points":" DP"}`:""})`;
+  const lineText=line=>`${line.label} $${line.price} (quarter of $${line.listPrice}${line.condition.rated?`, ${line.condition.value}/${line.condition.max} ${line.unit}`:""})`;
   const conditionText=lines?`combined: ${lines.map(lineText).join("; ")}`:condition.rated?`${condition.value}/${condition.max} DP`:"no DP rating";
   const txId=nextTransactionId();
   source.salvaged.splice(index,1);
