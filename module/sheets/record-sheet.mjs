@@ -2,6 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
+import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
 import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
@@ -357,6 +358,7 @@ function recordSheet(Base) {
         purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearDrowned: function() {return this._command("clearDrowned");},
         changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        changeMetalFinish: function() {return this._command("changeArmorType",{section:this._input("metalChangeSection")||"body",layer:"metal",armorType:this._input("metalChangeFinish"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1732,6 +1734,7 @@ function recordSheet(Base) {
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
         armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
+        metalFinishChange:vehicle&&document.system.initialized&&game.user.isGM?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
@@ -1806,6 +1809,14 @@ function sidecarFrameOffer(actor) {
 
 // The replacement power unit's price, or the reason it can't be bought now (the service checks again).
 // The plastic armor types for a whole-layer change, each with the body's price for it (Classic p. 49).
+// Slice B (issue #23): the metal finish change, on the armor type change's path.
+function metalFinishChangeOffer(actor) {
+  const design=actor.system.design,quote=finish=>{try{return armorTypeChangeRequest(actor,{section:"body",layer:"metal",armorType:finish}).plan;}catch{return null;}};
+  const finishes=Object.keys(METAL_FINISHES).map(finish=>{const plan=quote(finish);return {value:finish,label:plan?`${finish}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:finish};});
+  const points=FACINGS.reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.metalMax??0),0);
+  return {finishes,text:`Replaces every metal armor point of the chosen section (the body has ${points} points with a ${design.metalFinish||"plain"} finish${design.sidecar?`; the sidecar's metal is ${design.sidecarMetalFinish||"plain"}`:""}) with metal of the new finish at its per-point price (a reflective finish costs a tenth more), plus the 10% retrofit charge on points beyond the original design's. The old metal goes to the parts inventory. The vehicle can't start an encounter until every new point is installed. After the first build the finish changes only this way.`};
+}
+
 function armorTypeChangeOffer(actor) {
   const design=actor.system.design,section=type=>{try{return armorTypeChangeRequest(actor,{section:"body",armorType:type}).plan;}catch{return null;}};
   // Every type is listed: the sidecar's type may differ from the body's; the command refuses an unchanged type.
