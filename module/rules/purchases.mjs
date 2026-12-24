@@ -20,7 +20,8 @@ const HARD_INSTALL_KINDS=["plant","radio"];
 // (p. 58) too, since they are allowed wherever an ordinary link is.
 // Sacha, 2026-12-23 (#23): fitting or removing a sidecar frame is an Easy job,
 // under the rule that an unlisted part installs at its salvage difficulty.
-const EASY_INSTALL_KINDS=["weaponLink","smartLink","sidecarFrame"];
+// Sacha, 2026-12-23 (#23, a house rule): a cycle or sidecar suspension upgrade is Easy too, under the same rule.
+const EASY_INSTALL_KINDS=["weaponLink","smartLink","sidecarFrame","suspensionKit"];
 
 // Sacha, 2026-12-23 (Classic p. 41): a component with no repair difficulty
 // installs at its salvage difficulty. That is Medium for a computer (its
@@ -428,10 +429,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   if(item.type!=="component")throw new Error("Choose a supported weapon or component for campaign modification.");
   const data=item.system??{},kind=data.kind??"accessory";
   if(kind==="rollCage")throw new Error("An integral roll frame cannot be retrofitted after initial construction.");
-  // A stored sidecar frame's list price is the base price it was bought or built at.
-  if(kind==="sidecarFrame") {
-    const base=finite(data.cost,"Sidecar frame price",{min:0});
-    return {category:"sidecarFrame",base,ammunition:0,surcharge:0,total:base,originalMatch:false,weight:data.weight,installDifficulty:"easy",batchSize:1,installSupported:true};
+  // A stored sidecar frame or suspension kit lists at the base price it was bought at.
+  if(kind==="sidecarFrame"||kind==="suspensionKit") {
+    const base=finite(data.cost,"Stored part price",{min:0});
+    return {category:kind,base,ammunition:0,surcharge:0,total:base,originalMatch:false,weight:data.weight,installDifficulty:"easy",batchSize:1,installSupported:true};
   }
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
@@ -690,4 +691,39 @@ export function sidecarFramePart(quote) {
 export function sidecarFrameDesign(stock) {
   const data=stock?.system??{};
   return {sidecar:choice(data.sidecarFrame,Object.keys(SIDECAR_FRAMES),"sidecar frame"),sidecarSide:choice(data.sidecarSide,["left","right"],"sidecar side"),sidecarSuspension:choice(data.sidecarSuspension,Object.keys(SIDECAR_SUSPENSIONS),"sidecar suspension"),sidecarArmorType:choice(data.sidecarArmorType??"plastic",Object.keys(ARMOR),"sidecar armor type")};
+}
+
+// A suspension upgrade for a cycle or its sidecar after the first build (issue #23). Sacha, 2026-12-23: a deliberate
+// house rule departing from Classic p. 52's suspension lock, for cycles and sidecars only (car and trike bodies stay
+// as built). The new suspension costs its p. 53 percentage of the frame's cost (Improved 100%, Heavy 200%, Off-road
+// 300%; Light 0%) plus the ten-percent retrofit charge (p. 52), and fitting it is an Easy job. A cycle's frame cost
+// is its body's base price; a sidecar's is its frame's. A downgrade is allowed and refunds nothing: it costs the
+// lesser suspension's own percentage, like any fitting. Handling stays the sum of the cycle's and the sidecar's (p. 53).
+export const SUSPENSION_TARGETS=["cycle","sidecar"];
+export const SUSPENSION_LABELS={light:"Light",improved:"Improved",heavy:"Heavy",offroad:"Off-road"};
+export function suspensionUpgradeQuote({design,target,suspension,sidecarAttached=true}) {
+  const body=choice(design?.body,Object.keys(BODIES),"body");
+  choice(target,SUSPENSION_TARGETS,"suspension to change");
+  if(!body.startsWith("cycle"))throw new Error("Only a cycle's or sidecar's suspension can be changed after it is built; car and trike suspensions stay as built (Classic p. 52).");
+  choice(suspension,Object.keys(SIDECAR_SUSPENSIONS),"suspension");
+  let frameCost,current;
+  if(target==="cycle") {frameCost=BODIES[body][0];current=design.suspension||"light";}
+  else {
+    if(!design.sidecar)throw new Error("This cycle has no sidecar.");
+    if(!sidecarAttached)throw new Error("The sidecar is detached; change its suspension once it is attached again.");
+    frameCost=SIDECAR_FRAMES[choice(design.sidecar,Object.keys(SIDECAR_FRAMES),"sidecar frame")].cost;current=design.sidecarSuspension||"light";
+  }
+  if(suspension===current)throw new Error(`The ${target} already has ${SUSPENSION_LABELS[suspension].toLowerCase()} suspension.`);
+  const base=roundCurrency(frameCost*SIDECAR_SUSPENSIONS[suspension].costFactor),surcharge=roundCurrency(base*0.1);
+  const downgrade=SIDECAR_SUSPENSIONS[suspension].costFactor<SIDECAR_SUSPENSIONS[current].costFactor;
+  return {category:"suspensionKit",target,suspension,current,frameCost,base,ammunition:0,surcharge,total:roundCurrency(base+surcharge),downgrade,originalMatch:false,weight:0,installDifficulty:"easy",batchSize:1,installSupported:true};
+}
+// The inventory entry a suspension purchase stocks: no DP rating, no weight of its own.
+export function suspensionKitPart(quote) {
+  return {name:`${quote.target==="cycle"?"Cycle":"Sidecar"} suspension (${SUSPENSION_LABELS[quote.suspension]})`,type:"component",system:{kind:"suspensionKit",location:"equipment",suspensionTarget:quote.target,suspension:quote.suspension,frameCost:quote.frameCost,weight:0,cost:quote.base,spaces:0,durability:{value:0,max:0}}};
+}
+// The design field and value a stored suspension kit sets when fitted.
+export function suspensionKitDesign(stock) {
+  const data=stock?.system??{},target=choice(data.suspensionTarget,SUSPENSION_TARGETS,"suspension to change");
+  return {[target==="cycle"?"suspension":"sidecarSuspension"]:choice(data.suspension,Object.keys(SIDECAR_SUSPENSIONS),"suspension")};
 }
