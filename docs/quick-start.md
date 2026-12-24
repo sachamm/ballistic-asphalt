@@ -288,7 +288,9 @@ Regions in the order they are touched:
   counter is in water. At the end of each turn, a vehicle whose counter is in
   water loses 5 mph per half foot of the deepest water it is in (with off-road
   suspension, only water over 1.5 ft counts). The GM sets the loss for other
-  depths and records a vehicle that drowns out.
+  depths. In water past its limit the vehicle drowns out: its power unit gives
+  no power until it dries out, 1d6 hours of world time after it leaves the
+  water. The GM can clear it from the record sheet at any time.
 - Aiming at a tire of a vehicle whose counter is in water deeper than 6 inches
   takes -2, and tires in over a foot of water cannot be targeted.
 - A dropped weapon used while the dropping vehicle's counter is in water: oil

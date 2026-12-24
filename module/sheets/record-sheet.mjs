@@ -43,6 +43,8 @@ import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest} from "../services/purchases.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
+import {drownedText} from "../rules/drowning.mjs";
+import {secondsPerHour} from "../services/drowning.mjs";
 import {linkCommandHelp,legacyLinkAvailabilityContext} from "./link-availability.mjs";
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill} from "../rules/characters.mjs";
@@ -347,6 +349,7 @@ function recordSheet(Base) {
         purchaseWeapon: function() {return this._command("purchaseWeapon",{preset:this._input("preset"),mount:this._input("purchaseMount"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseAccessory: function() {return this._command("purchaseAccessory",{preset:this._input("preset"),corner:this._input("purchaseCorner"),sidecar:this._checked("purchaseSidecar"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseMagazine: function(event,target) {return this._command("purchaseMagazine",{itemId:target.dataset.itemId,hardware:target.dataset.hardware,person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        clearDrowned: function() {return this._command("clearDrowned");},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
@@ -1633,6 +1636,7 @@ function recordSheet(Base) {
         medicalResponsive:document.system.medical?.responsive??false,
         boardingPending:document.system.boarding?.encounter?`${document.system.boarding.action}: ${state.active?Math.max(0,document.system.boarding.at-phaseStamp(state))+" phases remaining":"unfinished; a new encounter cancels the action"}`:null,
         ignitionStatus:vehicle?(document.system.ignition.operation?.encounter?"Starting":document.system.ignition.running?"Running":"Switched off"):null,
+        plantDrowned:vehicle?drownedText(document.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo")?.system,game.time?.worldTime,secondsPerHour()):"",
         openDoors:vehicle?["left","right"].filter(side=>document.system.doors[side]).join(", "):null,
         ...(document.type==="driver"?meleeAvailabilityContext({sheetId:this.id,person:document,state,owner:document.testUserPermission(game.user,"OWNER")}):{}),
         firstAidHelpId:`${this.id}-first-aid-unavailable`,
