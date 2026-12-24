@@ -332,7 +332,7 @@ export async function resolveGmQuery(data,{user}={}) {
 }
 export async function requestGmQuery(action,actorUuid,payload={}) {
   const gm=game.users.activeGM;
-  if(!gm)throw new Error("A connected GM is required to buy or install armor or a power unit; nothing was changed.");
+  if(!gm)throw new Error("A connected GM is required for this work: the GM's client checks the rules, makes the rolls and moves the money. Nothing was changed.");
   const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
   return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
 }

@@ -11,7 +11,7 @@ import {maintenanceRequirements} from "../module/rules/maintenance.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../module/rules/cycles-trikes.mjs";
 import {SIDECAR_LOCKED} from "../module/rules/construction.mjs";
 import {designFor,resolveGmQuery} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const FACINGS=["front","rear","left","right","top","underbody"];
@@ -98,7 +98,7 @@ test("a frame waiting in the inventory is fitted later with the ordinary Easy in
 test("only the GM buys a sidecar frame, through the GM query",async()=>{
   const {p,a}=await cycle();
   const payload={person:p.id,tools:"basic",frame:"lightSidecar"};
-  await assert.rejects(resolveGmQuery({action:"purchaseSidecar",actorUuid:a.uuid,payload},{user:owner}),/GM/);
+  await assert.rejects(resolveGmQuery({action:"purchaseSidecar",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   assert.match(await resolveGmQuery({action:"purchaseSidecar",actorUuid:a.uuid,payload},{user:gm}),/^Purchased Sidecar frame/);
 });
 

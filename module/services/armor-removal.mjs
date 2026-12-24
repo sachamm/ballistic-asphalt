@@ -37,14 +37,24 @@ async function refreshed(actor,report,recalculate,what) {
 }
 
 // Takes up to three of the requested points off one facing's layer into the parts inventory.
-export async function removeArmor(actor,payload,person,roll,recalculate) {
+// The design with a plan's points taken off must still pass, so a removal can't leave a vehicle that won't build.
+function assertDesignWithout(actor,plan,designFor) {
+  if(!designFor)return;
+  const armor={armor:foundry.utils.deepClone(actor.system.armor),sidecarArmor:foundry.utils.deepClone(actor.system.sidecarArmor)};
+  Object.assign(armor[plan.field][plan.facing],{[plan.maxKey]:plan.max,[plan.valueKey]:plan.value});
+  const proposed=designFor(undefined,armor);
+  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+}
+
+export async function removeArmor(actor,payload,person,roll,recalculate,designFor) {
   if(!actor.system.initialized)throw new Error("Before the first build, armor is a design choice; change it in the design.");
-  const check=()=>{assertBuiltArmor(actor.system);return armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:"check"});};
+  const check=()=>{assertBuiltArmor(actor.system);const plan=armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:"check"});assertDesignWithout(actor,plan,designFor);return plan;};
   check();
   const {tools,portableShop,attempt}=await roll2d6(actor,person,payload,roll);
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   assertBuiltArmor(actor.system);
   const txId=nextTransactionId(),plan=armorRemovalPlan({system:actor.system,section:payload.section,facing:payload.facing,layer:payload.layer,points:payload.points,inventoryId:`armor-off-${txId}`});
+  assertDesignWithout(actor,plan,designFor);
   const service=serviceCopy(actor),effects={},shop=portableShopReport(portableShop),target=`${where(plan.section,plan.facing)} ${plan.layer} armor`;
   service.minutes+=attempt.minutes;
   const record={operation:"removeArmor",target,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};
@@ -106,6 +116,6 @@ export async function installStoredArmor(actor,payload,person,roll,designFor,rec
   const saved=await privately(`${entry.name}: the installation was not saved, so nothing changed`,()=>applyFundsTransaction(actor,{txId,delta:0,kind:"service-installStoredArmor",label:entry.name},{"system.service":service,...effects}));
   if(!saved||saved.cancelled)throw new Error(`${entry.name}: the installation was cancelled before it was saved, so nothing changed.`);
   if(!attempt.success)return `${entry.name}: installation failed (${attempt.total} against ${attempt.threshold}); ${attempt.minutes} service minutes${shop}. It stays in the parts inventory.`;
-  const left=step.remaining?`; ${step.remaining.storedArmor.points} points stay in the parts inventory`:"";
+  const kept=step.remaining?.storedArmor.points,left=step.remaining?`; ${kept} point${kept===1?" stays":"s stay"} in the parts inventory`:"";
   return refreshed(actor,`Installed ${step.applied} stored ${fit.layer} armor points on the ${where(fit.section,fit.facing)} (${step.intactApplied} intact)${left}; ${attempt.minutes} service minutes${shop}.`,recalculate,"an armor installation");
 }

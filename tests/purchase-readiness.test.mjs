@@ -47,7 +47,8 @@ test("legal weapon and accessory purchases have no explanation and the service b
 });
 
 const cases=[
-  ["only the GM purchases","weapon",async()=>({}),{user:owner}],
+  ["a mechanic the player doesn't own","weapon",async f=>{f.mechanic.testUserPermission=(user,level)=>user.isGM||level==="OBSERVER";return {};},{user:owner}],
+  ["garage tools for a player","weapon",async()=>({tools:"garage"}),{user:owner}],
   ["an unconscious mechanic","weapon",async f=>{f.mechanic.system.health.value=1;return {};}],
   ["a missing mechanic","accessory",async()=>({person:""})],
   ["portable tools without a shop case","weapon",async()=>({tools:"portable"}),{remedy:/^Choose other tools, or carry a working portable shop case on this vehicle\.$/}],
@@ -135,7 +136,8 @@ test("the sheet adapter explains only the button matching the preset, and select
   const personal=Object.keys(PRESETS).find(key=>!["weapon","component"].includes(PRESETS[key].type));
   if(personal)assert.deepEqual(view({preset:personal}),{weapon:"",accessory:""});
   assert.deepEqual(view({preset:""}),{weapon:"",accessory:""});
-  assert.deepEqual(view({},owner),{weapon:"",accessory:"Buy accessory unavailable for this selection: The GM resolves campaign equipment purchases."});
+  // The vehicle's owner gets the same explanation as the GM (Sacha, 2026-12-24).
+  assert.deepEqual(view({},owner),view());
   const permission=f.car.testUserPermission;f.car.testUserPermission=()=>false;
   const unowned=view().accessory;
   assert.equal(unowned,"Buy accessory unavailable for this selection: You must own this vehicle.");
@@ -177,7 +179,7 @@ test("an unknown purchase kind is a caller error, not a refusal",()=>{
 
 test("the sheet connects each explanation to its Buy button",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/\{\{#if gm\}\}\{\{#if initialized\}\}<p id="\{\{purchaseHelpIds\.weapon\}\}" class="ba-action-unavailable" data-purchase-unavailable="weapon" hidden><\/p><p id="\{\{purchaseHelpIds\.accessory\}\}" class="ba-action-unavailable" data-purchase-unavailable="accessory" hidden><\/p><div class="ba-controls"><label>Purchased weapon mount/);
+  assert.match(template,/\{\{#if refitAllowed\}\}\{\{#if initialized\}\}<p id="\{\{purchaseHelpIds\.weapon\}\}" class="ba-action-unavailable" data-purchase-unavailable="weapon" hidden><\/p><p id="\{\{purchaseHelpIds\.accessory\}\}" class="ba-action-unavailable" data-purchase-unavailable="accessory" hidden><\/p><div class="ba-controls"><label>Purchased weapon mount/);
   for(const action of Object.values(PURCHASE_ACTIONS))assert.ok(template.includes(`data-action="${action}"`),action);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/purchaseHelpIds:\{weapon:`\$\{this\.id\}-purchase-weapon-unavailable`,accessory:`\$\{this\.id\}-purchase-accessory-unavailable`\}/);

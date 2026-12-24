@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
+import {assertOwnedMechanic,assertRefitRequester,toolsRefusal} from "../rules/refit-access.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "../rules/maintenance.mjs";
 import {FACINGS,PLANTS} from "../rules/construction.mjs";
@@ -19,18 +20,21 @@ import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
-  if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
+  // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
+  assertRefitRequester(actor,user);
   if(state.active)throw new Error("Resolve service work between encounters.");
   const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
+  assertOwnedMechanic(person,user);
   assertSupportedRecord(actor);assertSupportedRecord(person);
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
+  const garage=toolsRefusal(payload.tools,user);if(garage)throw new Error(garage);
   assertPortableShop(actor,payload.tools);
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   if(action==="removeSidecar")return removeSidecar(actor,payload,person,roll,recalculate);
-  if(action==="removeArmor")return removeArmor(actor,payload,person,roll,recalculate);
+  if(action==="removeArmor")return removeArmor(actor,payload,person,roll,recalculate,designFor);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
   const facingArmor=payload.target?.startsWith("armor:"),armor=Boolean(facingArmor||guardTarget);

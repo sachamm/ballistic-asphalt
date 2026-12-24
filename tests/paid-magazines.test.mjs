@@ -10,7 +10,7 @@ import {designFor,execute} from "../module/services/gameplay.mjs";
 import {magazineHardwareKey,magazinePlan,magazinePurchaseQuote} from "../module/rules/purchases.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {resetGameplay,driver,vehicle,gun,command,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,gun,command,owner,observer} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 // The fixture's 2d6 always totals 6.
@@ -113,7 +113,7 @@ test("magazine hardware is refused for beam and cargo weapons and players, and c
   await weapon.update({"system.location":"cargo"});
   await assert.rejects(buy("magazine"),/installed weapon/);
   await weapon.update({"system.location":"equipment"});
-  await assert.rejects(execute({action:"purchaseMagazine",actorUuid:a.uuid,payload:{itemId:weapon.id,hardware:"magazine",person:p.id,tools:"basic"}},owner),/GM resolves/);
+  await assert.rejects(execute({action:"purchaseMagazine",actorUuid:a.uuid,payload:{itemId:weapon.id,hardware:"magazine",person:p.id,tools:"basic"}},observer),/You must own this vehicle/);
   assert.equal(fundsBalance(a.system.service),1000);
   // A failed Easy selector roll leaves stock bound to the weapon.
   await buy("selector");

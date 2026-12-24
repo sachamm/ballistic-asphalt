@@ -61,6 +61,8 @@ export function storedArmorFit(entry,system) {
   const section=choice(stored.section??"body",["body","sidecar"],"armor section"),layer=stored.layer==="metal"?"metal":"plastic";
   assertSection(system,section);
   const design=system.design??{};
+  // An entry from before stored armor recorded its body or frame can't be matched to a vehicle; it can still be sold.
+  if(!(section==="sidecar"?stored.frame:stored.body))throw new Error(`${entry.name} doesn't record the ${section==="sidecar"?"sidecar frame":"body"} it was made for, so it can't be matched to a vehicle; it can still be sold or transferred.`);
   if(section==="sidecar"?stored.frame!==design.sidecar:stored.body!==design.body)throw new Error(`${entry.name} was made for ${section==="sidecar"?`a ${stored.frame} sidecar`:`a ${stored.body} body`} and fits only the same ${section==="sidecar"?"sidecar frame":"body"}.`);
   const facing=choice(stored.facing,facingsOf(design,section),"armor facing");
   if(layer==="metal") {

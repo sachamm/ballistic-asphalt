@@ -4,7 +4,7 @@
 // design must still pass with it, and after the first build the type changes only this way, never by a design edit.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {PLANTS,installedPlantType,PLANT_TYPE_LOCKED} from "../module/rules/construction.mjs";
 import {purchasedPlantPart} from "../module/rules/purchases.mjs";
@@ -95,7 +95,7 @@ test("a same-type replacement keeps its #227 behaviour; the GM query refuses a p
   assert.equal(plantPurchaseRequest(a).quote.surcharge,0);
   assert.equal(plantPurchaseRequest(a,{plant:"car4"}).quote.surcharge,PLANTS.car4[0]*0.1);
   assert.equal(purchasedPlantPart({plant:"car3"}).name,"Power unit");
-  await assert.rejects(resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload:{...payload,plant:"car4"}},{user:owner}),/The GM resolves campaign equipment purchases/);
+  await assert.rejects(resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload:{...payload,plant:"car4"}},{user:observer}),/You must own this vehicle/);
   assert.match(await resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload},{user:gm}),/Purchased Power unit: \$2000, including \$0 retrofit surcharge/);
   assert.equal(a.system.design.plant,"car3");
 });
