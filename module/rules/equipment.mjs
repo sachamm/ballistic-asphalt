@@ -72,7 +72,7 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
   if(!aids.length)return legacy;
   const position=crewPosition(crew.find(member=>member.actorId===personId));
   if(!position)return 0;
-  const powered=items.some(item=>item.system.kind==="plant"&&item.system.durability.value>0&&!plantDrowned(item));
+  const powered=installedWorking(items,"plant");
   return Math.max(0,...aids.filter(item=>{
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;

@@ -109,7 +109,10 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
     } else {
       reports.push(`${actor.name}, ${noteText(step)}`);
       // Drowning out (Classic p. 24): the power unit is drowned where the move stops.
-      if(step.code==="water-stall"){const line=await drownPlant(actor,phase);if(line)reports.push(line);}
+      if(step.code==="water-stall"){
+        try{const line=await drownPlant(actor,phase);if(line)reports.push(line);}
+        catch(error){console.warn("ballistic-asphalt | drowning write failed",error);gmNotice(`${actor.name}: the power unit was not drowned: ${failureText(error)}.`);reports.push(`${actor.name}: the power unit's drowned state was not saved (the GM has the reason); GM checks the power unit`);}
+      }
     }
   }
   return reports;

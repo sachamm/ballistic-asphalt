@@ -78,6 +78,9 @@ test("a move stopped by deep water drowns the power unit at once",async()=>{
   assert.match(report,/Lake \(water\): 2 ft exceeds the 1.5 ft limit; the vehicle drowns out/);
   assert.match(report,/the power unit is drowned \(not damaged\)/);
   assert.equal(plantOf(car).system.drowned.wet,true);
+  // The stop leaves the counter in the water, so the turn's end keeps it drowned and rolls no drying time.
+  const end=await endTurn(car);
+  assert.doesNotMatch(end,/dries out/);assert.equal(plantOf(car).system.drowned.wet,true);
 });
 
 test("leaving the deep water rolls 1d6 hours and saves them with the dry-out world time in one write, once",async()=>{
