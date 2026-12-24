@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
@@ -94,7 +94,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const vision=personalVision(actor,{night:state.nightCombat});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
-  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(crossed/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
+  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
   if(waterTire)modifiers.water=waterTire;
   // Fired from aboard a vehicle in flight: -2, as for its own weapons.
   const airborne=carrier?airborneFireModifier(local):0;

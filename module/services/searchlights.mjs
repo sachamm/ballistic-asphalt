@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Searchlight operation (Classic p. 59): one roll, one write to the light.
-import {attackModifiers,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
 import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
-import {cloudDistance} from "../rules/hazards.mjs";
+import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
 import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
@@ -137,9 +138,10 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
     const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
     if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the light.`);
   }
-  const zones=roadZones(source.parent,scale,undefined,{token:source});
-  const shapes=kinds=>zones.filter(zone=>kinds.includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  const obscured=cloudDistance(first,second,shapes(["smoke","paint","burningOil"])),smoke=cloudDistance(first,second,shapes(["smoke"]));
+  // Issue #229: the beam is traced in 3D from the lamp's mount height (a searchlight records no mount, so the 3 ft
+  // body height unless it is turret-mounted) to the target's point (#225 heights).
+  const beam=volumes=>cloudLineDistance({...first,z:counterElevation(source)+firingHeight({mount:light.system.mount})},{...second,z:counterElevation(target)+targetHeight({pedestrian})},volumes);
+  const obscured=beam(sceneCloudVolumes(source.parent,scale,roadZones)),smoke=beam(sceneCloudVolumes(source.parent,scale,roadZones,{kinds:["smoke"]}));
   // Reject before rolling; searchlightAttempt repeats the check.
   if(mode==="blind"&&smoke>1e-9)throw new Error("A searchlight cannot blind through smoke.");
   const targetSpeed=pedestrian?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed),firerSpeed=Math.abs(actor.system.speed);
@@ -149,7 +151,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   // All normal modifiers except darkness: the operator's own impairment, paint
   // and any searchlight blinding them still count; the night entry does not.
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
-  const visibility=personalImpairment(operator.system).penalty+personalVision(operator,{night:false}).paint-Math.ceil(obscured/0.5)+ownBlinding;
+  const visibility=personalImpairment(operator.system).penalty+personalVision(operator,{night:false}).paint-cloudSteps(obscured)+ownBlinding;
   const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)});
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
