@@ -17,7 +17,7 @@ import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetra
 import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
-import {builtArmor} from "../rules/record-locks.mjs";
+import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
@@ -1542,8 +1542,7 @@ async function buildVehicle(actor,state) {
   const installedTires=builtTires(actor.system.design,actor.system.initialized?actor.system.installedTires:{});
   // And its armor points: no more than were built and paid for (issue #23; Sacha, 2026-12-24). A vehicle with no
   // sidecar has no sidecar armor (the build clears it).
-  const armorView={armor:actor.system.armor,sidecarArmor:actor.system.design.sidecar?actor.system.sidecarArmor:{}};
-  const installedArmor=builtArmor(armorView,actor.system.initialized?actor.system.installedArmor:{});
+  const installedArmor=builtArmor(installedArmorView(actor.system),actor.system.initialized?actor.system.installedArmor:{});
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
@@ -1626,7 +1625,7 @@ async function startEncounter(user) {
   for(const actor of actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized)) {
     builtArmorTypes(actor.system.design,actor.system.armorTypes);
     builtTires(actor.system.design,actor.system.installedTires);
-    builtArmor(actor.system,actor.system.installedArmor);
+    builtArmor(installedArmorView(actor.system),actor.system.installedArmor);
     const left=(actor.system.service?.armorStock??[]).filter(refitStock).reduce((sum,entry)=>sum+(entry.remainingPoints??0),0);
     if(left)throw new Error(`${actor.name} is part-way through an armor type change: install the remaining ${left} paid armor points before starting an encounter.`);
   }
@@ -1648,7 +1647,7 @@ async function startEncounter(user) {
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=startScene?linkedFoot(actor,startScene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
     if(actor.type==="vehicle"&&actor.system.initialized&&(!actor.system.armorTypes?.body||!actor.system.armorTypes?.bodyMetal||(actor.system.design.sidecar&&(!actor.system.armorTypes?.sidecar||!actor.system.armorTypes?.sidecarMetal))))await actor.update({"system.armorTypes":builtArmorTypes(actor.system.design,actor.system.armorTypes)});
-    if(actor.type==="vehicle"&&actor.system.initialized&&!actor.system.installedArmor?.recorded)await actor.update({"system.installedArmor":builtArmor(actor.system,{})});
+    if(actor.type==="vehicle"&&actor.system.initialized&&!actor.system.installedArmor?.recorded)await actor.update({"system.installedArmor":builtArmor(installedArmorView(actor.system),{})});
     if(actor.type==="vehicle"&&actor.system.initialized&&!actor.system.installedTires?.tire)await actor.update({"system.installedTires":builtTires(actor.system.design,{})});
     if(installedPlants.has(actor.uuid)&&(!actor.system.installedPlant||!actor.system.originalPlant))await actor.update({"system.installedPlant":installedPlants.get(actor.uuid),"system.originalPlant":actor.system.originalPlant||installedPlants.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});

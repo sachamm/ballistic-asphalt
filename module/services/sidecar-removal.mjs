@@ -9,7 +9,7 @@ import {characterSkill} from "../rules/characters.mjs";
 import {LINK_KINDS} from "../rules/equipment.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
 import {sidecarParts,sidecarRemovalRefusal,storedSidecarEntry} from "../rules/sidecar-removal.mjs";
-import {armorRecord,sectionRecord} from "../rules/record-locks.mjs";
+import {armorRecord,assertArmorWithinRecord,sectionRecord} from "../rules/record-locks.mjs";
 import {resolvePortableShop} from "./portable-shop.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
@@ -27,6 +27,8 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
   if(pending)return `${pending.name}: removal finished from its saved successful roll.${await finishRemoval(actor,pending.inventoryId,recalculate)}`;
   const refusal=sidecarRemovalRefusal(actor.system,actor.items.contents);
   if(refusal)throw new Error(refusal);
+  // The sidecar's armor goes into storage as it is; points typed in over the record must be set back first.
+  assertArmorWithinRecord(actor.system);
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
   maintenanceRequirements({skill,difficulty:"easy",tools:payload.tools,wounded});
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
@@ -34,6 +36,7 @@ export async function removeSidecar(actor,payload,person,roll,recalculate) {
   // Read again after the rolls; the update is built from this read with no wait before it is saved.
   const again=sidecarRemovalRefusal(actor.system,actor.items.contents);
   if(again)throw new Error(`The sidecar changed while its removal was being rolled; nothing was changed. ${again}`);
+  assertArmorWithinRecord(actor.system);
   const service=serviceCopy(actor),txId=nextTransactionId(),effects={},shop=portableShopReport(portableShop);
   service.minutes+=attempt.minutes;
   const record={operation:"removeSidecar",mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),success:attempt.success,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes};

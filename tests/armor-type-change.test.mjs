@@ -134,6 +134,7 @@ test("plastic accessories on the section being changed block it, wherever they a
 test("a section with no plastic points changes type at no cost, storing and stocking nothing (pre-review)",async()=>{
   const {a,payload}=await builtCar();
   for(const facing of FACINGS)a.system.armor[facing]={value:0,max:0,metal:2,metalMax:2};
+  a.system.installedArmor={};// set up by hand, so built without an armor record (#23)
   const report=await command("changeArmorType",a,payload);
   assert.match(report,/\$0 for 0 points, including \$0 retrofit surcharge\. It carried no plastic points, so nothing was stored or stocked\./);
   assert.equal(a.system.design.armorType,"fireproof");assert.equal(fundsBalance(a.system.service),5000);

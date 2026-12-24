@@ -5626,6 +5626,11 @@ A vehicle that is already built takes its current values as the built ones.
     removal and the paid sidecar fitting move the sidecar's record.
   - A vehicle built before the record adopts its current points at its next
     build or encounter start.
+  - Every campaign purchase and installation, the armor type change and the
+    sidecar removal refuse to start while the armor is over its record. This
+    stops typed-in points from being recorded by the next paid installation,
+    or stored as inventory. A cycle's sidecar armor counts only while it has
+    a sidecar.
 - **Field classification** for the record and resources panel
   (`module/rules/record-locks.mjs`):
   - Calculated from the design at each build: handling class, acceleration,
@@ -5657,6 +5662,13 @@ A vehicle that is already built takes its current values as the built ones.
   - The sheet, which disables the same fields.
 
   System commands run on the active GM, so the hooks don't block them.
+
+  The vehicle hook also refuses a non-GM's changes to the build and service
+  records, and to the flag marking the first build. These are the
+  construction, power unit, armor type, armor, tire, weapon and armor
+  originals, and the service ledger. It also refuses a non-GM's changes to
+  parts made through the vehicle's own update (`items`). It reads Foundry's
+  replace and delete key prefixes (`==` and `-=`) as edits of the field.
 - **Adding or removing a part directly.** The `preCreateItem` and
   `preDeleteItem` hooks stop a player creating or deleting a built vehicle's
   part directly, for example by dropping an item on the sheet. This extends

@@ -26,8 +26,13 @@ export function builtArmor(system,recorded) {
     if(now[section][face][layer]>points(recorded[section]?.[face]?.[layer]))throw new Error(ARMOR_EXCEEDS_RECORD);
   return now;
 }
-// The record path for one section, facing and layer, for writers that change installed points.
-export const armorRecordPath=(section,facing,layer)=>`system.installedArmor.${section}.${facing}.${layer==="metal"?"metal":"plastic"}`;
+// The armor a vehicle has installed: a cycle without a sidecar has no sidecar armor, whatever stale values it keeps.
+export const installedArmorView=system=>({armor:system?.armor,sidecarArmor:system?.design?.sidecar?system?.sidecarArmor:{}});
+// Refuse to work from armor over its record: a service that moves or adds armor points must not turn typed-in points
+// into recorded or stored ones. An unbuilt or unrecorded vehicle has nothing to check.
+export function assertArmorWithinRecord(system) {
+  if(system?.initialized&&system.installedArmor?.recorded)builtArmor(installedArmorView(system),system.installedArmor);
+}
 // A whole section's record as {facing:{plastic,metal}} from a facing map of {max,metalMax}.
 export const sectionRecord=armor=>Object.fromEntries(FACINGS.map(face=>[face,{plastic:points(armor?.[face]?.max),metal:points(armor?.[face]?.metalMax)}]));
 
@@ -38,27 +43,38 @@ export const sectionRecord=armor=>Object.fromEntries(FACINGS.map(face=>[face,{pl
 // the installed armor points are corrected by hand only by the GM after the first build.
 export const CALCULATED_VEHICLE_FIELDS=["handlingClass","acceleration","topSpeed","power.max"];
 export const LIVE_VEHICLE_FIELDS=["speed","handling","power.value"];
-const ARMOR_FIELD=/^(armor|sidecarArmor)\.(front|rear|left|right|top|underbody)\.(value|max|metal|metalMax)$/;
+// The build, construction and service records the system keeps, and the flag that says the first build happened:
+// written only by the system's own commands (on the GM), never typed in by a player after the first build.
+export const VEHICLE_RECORD_FIELDS=["initialized","originalConstruction","installedPlant","originalPlant","armorTypes","installedArmor","installedTires","originalWeapons","originalArmor","originalSidecarArmor","service"];
 // A part's own stats and settings on a built vehicle (Sacha: components change by buying, installing from inventory
 // or selling): GM-only after the first build. Its notes stay open.
 export const ITEM_STAT_FIELDS=["weight","cost","spaces","quantity","mount","location","kind","repairClass","capacity","durability.value","durability.max",
   "damage","toHit","maxRange","ammoCost","ammoWeight","energyCost","burstRadius","rockets","fireModifier","burnDuration","link","ammunition.value","ammunition.max",
   "automatic","explosive","burst","disposable","infrared","rocketPod","armorType","aeroMetal"];
 
-// Dotted system paths an update touches (both {"system.a.b":1} and {system:{a:{b:1}}} forms).
+// Dotted system paths an update touches (both {"system.a.b":1} and {system:{a:{b:1}}} forms). Foundry's "==" (replace)
+// and "-=" (delete) key prefixes are dropped from each segment, and a value that isn't a plain object (an operator
+// instance, say) counts as a change to its whole path.
+const plain=value=>value&&typeof value==="object"&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
+const bare=key=>String(key).split(".").map(part=>part.replace(/^(==|-=)/,"")).join(".");
 export function changedSystemPaths(changes) {
   const out=[];
   const walk=(value,prefix)=>{
-    if(value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length){for(const [key,child] of Object.entries(value))walk(child,prefix?`${prefix}.${key}`:key);}
+    if(plain(value)&&Object.keys(value).length){for(const [key,child] of Object.entries(value))walk(child,prefix?`${prefix}.${bare(key)}`:bare(key));}
     else out.push(prefix);
   };
-  for(const [key,value] of Object.entries(changes??{})) {
+  for(const [raw,value] of Object.entries(changes??{})) {
+    const key=bare(raw);
     if(key==="system")walk(value,"");
     else if(key.startsWith("system."))walk(value,key.slice(7));
   }
   return out;
 }
+// Embedded documents changed through the parent's update ({items:[...]}), which skips the item hooks.
+const EMBEDDED=["items"];
+const embeddedChange=changes=>Object.keys(changes??{}).some(key=>EMBEDDED.includes(bare(key)));
 const touches=(paths,fields)=>paths.some(path=>fields.some(field=>path===field||path.startsWith(`${field}.`)||field.startsWith(`${path}.`)));
+export const LOCKED_VEHICLE_RECORD="After the first build, a vehicle's build and service records and its parts are changed only by the game and the campaign services; only the GM corrects them by hand.";
 export const LOCKED_VEHICLE_FIELD="After the first build, armor points, movement and power are changed by the game and the campaign services; only the GM corrects them by hand.";
 export const LOCKED_ITEM_FIELD="After the vehicle's first build, a part's own stats change only by buying, installing from inventory or selling; only the GM edits them by hand.";
 export const LOCKED_ITEM_ADD="After the vehicle's first build only the GM can add or remove its parts outright. Ask the GM to buy, install or salvage the part instead.";
@@ -67,7 +83,8 @@ export const LOCKED_ITEM_ADD="After the vehicle's first build only the GM can ad
 export function vehicleUpdateRefusal(actor,changes,user) {
   if(actor?.type!=="vehicle"||!actor.system?.initialized||user?.isGM)return null;
   const paths=changedSystemPaths(changes);
-  if(paths.some(path=>ARMOR_FIELD.test(path)||/^(armor|sidecarArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
+  if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
+  if(paths.some(path=>/^(armor|sidecarArmor)(\.|$)/.test(path)||path==="")||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;
 }
 const builtParent=item=>item?.parent?.type==="vehicle"&&Boolean(item.parent.system?.initialized);

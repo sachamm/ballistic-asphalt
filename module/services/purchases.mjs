@@ -6,7 +6,7 @@ import {FACINGS,originalConstruction,installedPlantType} from "../rules/construc
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
-import {armorRecord} from "../rules/record-locks.mjs";
+import {armorRecord,assertArmorWithinRecord} from "../rules/record-locks.mjs";
 
 // The armor record with some cells set to new installed points: [[section, facing, layer, points], ...]. A vehicle
 // not yet recorded starts from its current armor.
@@ -38,6 +38,7 @@ function purchaseContext(actor,payload,state,user) {
   installedPlantType(actor.system.design,actor.system.installedPlant);
   builtArmorTypes(actor.system.design,actor.system.armorTypes);
   builtTires(actor.system.design,actor.system.installedTires);
+  assertArmorWithinRecord(actor.system);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
   assertSupportedRecord(actor);assertSupportedRecord(person);
@@ -348,6 +349,7 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   const dice=(await roll("2d6")).total;
   // Read again after the rolls; the update below is built from this read with no wait before it is saved.
   const {stock,index,entry}=installPlan(actor,payload.stock,designForArmor);
+  assertArmorWithinRecord(actor.system);
   const result=resolvePaidModificationInstall({stock:entry,skill:characterSkill(person.system,"mechanic"),tools:used,wounded:person.system.health.value===2,dice,design:actor.system.design});
   const log=[...foundry.utils.deepClone(actor.system.service?.log??[]),{operation:"installArmor",stockId:entry.stockId,txId:entry.txId,target:`${sectionOf(entry)==="sidecar"?"sidecar ":""}${entry.facing} ${entry.layer} armor`,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,appliedPoints:result.appliedPoints,success:result.success,threshold:result.threshold,total:result.total,minutes:result.minutes}];
   const update={"system.service.minutes":(actor.system.service?.minutes??0)+result.minutes,"system.service.log":log};

@@ -8,7 +8,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
-import {ARMOR_EXCEEDS_RECORD,CALCULATED_VEHICLE_FIELDS,LIVE_VEHICLE_FIELDS,ITEM_STAT_FIELDS,LOCKED_ITEM_ADD,LOCKED_ITEM_FIELD,LOCKED_VEHICLE_FIELD,armorRecord,builtArmor,changedSystemPaths} from "../module/rules/record-locks.mjs";
+import {ARMOR_EXCEEDS_RECORD,CALCULATED_VEHICLE_FIELDS,LIVE_VEHICLE_FIELDS,ITEM_STAT_FIELDS,LOCKED_ITEM_ADD,LOCKED_ITEM_FIELD,LOCKED_VEHICLE_FIELD,LOCKED_VEHICLE_RECORD,VEHICLE_RECORD_FIELDS,armorRecord,builtArmor,changedSystemPaths} from "../module/rules/record-locks.mjs";
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "../module/services/record-locks.mjs";
 import {SIDECAR_LOCKED} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
@@ -123,6 +123,28 @@ test("removing and refitting a sidecar moves its armor's record with it",async()
   await command("build",a);
 });
 
+// Pre-review (#23 PR A): a service must not turn typed-in points into recorded or stored ones.
+test("armor typed in over the record is refused by the paid armor installation, the armor type change and the sidecar removal",async()=>{
+  const {a,payload}=await car();
+  a.system.armor.front.max+=10;a.system.armor.front.value+=10;
+  const before=structuredClone(a.system.installedArmor);
+  await assert.rejects(command("purchaseArmor",a,{...payload,facing:"front",layer:"plastic",points:1}),exceeds);
+  await assert.rejects(command("changeArmorType",a,{...payload,armorType:"fireproof"}),exceeds);
+  assert.deepEqual(a.system.installedArmor,before,"the record is unchanged");
+  const {a:bike,payload:bikePay}=await cycle();
+  bike.system.sidecarArmor.front.max+=5;
+  await assert.rejects(command("service",bike,{...bikePay,operation:"removeSidecar"}),exceeds);
+  assert.equal(bike.system.design.sidecar,"heavySidecar","the sidecar stays on");
+  assert.equal(bike.system.service.salvaged.length,0,"and nothing went into storage");
+});
+
+test("stale sidecar armor on a cycle without a sidecar is not installed armor",async()=>{
+  const {a}=await car();
+  a.system.installedArmor={};a.system.sidecarArmor={front:{max:9,value:9,metal:0,metalMax:0}};
+  await command("start",a);
+  assert.deepEqual(a.system.installedArmor.sidecar.front,{plastic:0,metal:0});
+});
+
 // --- Sidecar side --------------------------------------------------------------------------------------------------
 test("after the first build the sidecar side is locked with its frame; before it, it is free",async()=>{
   const {a}=await cycle();
@@ -147,9 +169,40 @@ test("the paid sidecar fitting records its side",async()=>{
 });
 
 // --- Typing in fields (the pre-save hooks) --------------------------------------------------------------------------
-test("the update paths are read from both dotted and nested changes",()=>{
+test("the update paths are read from both dotted and nested changes, without Foundry's replace and delete prefixes",()=>{
   assert.deepEqual(changedSystemPaths({"system.armor.front.max":3,name:"x"}),["armor.front.max"]);
   assert.deepEqual(changedSystemPaths({system:{power:{max:4},notes:"n"}}).sort(),["notes","power.max"]);
+  assert.deepEqual(changedSystemPaths({"system.==armor":{front:{max:50}}}),["armor.front.max"]);
+  assert.deepEqual(changedSystemPaths({"system.power.==value":99,"system.-=weight":null}).sort(),["power.value","weight"]);
+  assert.deepEqual(changedSystemPaths({system:{"==damage":"9d6"}}),["damage"]);
+  class Operator {constructor(value){this.value=value;}}
+  assert.deepEqual(changedSystemPaths({system:{armor:new Operator({})}}),["armor"],"an operator instance changes its whole path");
+});
+
+test("a player's replace or delete operator on a locked field is refused like a plain edit",async()=>{
+  const {a}=await car();
+  await command("preset",a,{preset:"gun"});
+  const gun=a.items.find(item=>item.type==="weapon");
+  assert.equal(checkVehicleUpdate(a,{"system.==armor":{front:{max:50,value:50}}},{},owner.id),false);
+  assert.equal(checkVehicleUpdate(a,{"system.power.==value":99},{},owner.id),false);
+  assert.equal(checkItemUpdate(gun,{"system.==damage":"9d6"},{},owner.id),false);
+  assert.equal(checkItemUpdate(gun,{"system.-=weight":null},{},owner.id),false);
+});
+
+test("after the first build a player can't rewrite the vehicle's records or change its parts through the vehicle's update; the GM can",async()=>{
+  const {a}=await car();
+  await command("preset",a,{preset:"gun"});
+  const gun=a.items.find(item=>item.type==="weapon");
+  const warnings=[];ui.notifications.warn=text=>warnings.push(text);
+  for(const field of VEHICLE_RECORD_FIELDS)assert.equal(checkVehicleUpdate(a,{[`system.${field}`]:{}},{},owner.id),false,field);
+  assert.equal(checkVehicleUpdate(a,{"system.initialized":false},{},owner.id),false);
+  assert.equal(checkVehicleUpdate(a,{"system.installedArmor.body.front.plastic":999},{},owner.id),false);
+  assert.equal(checkVehicleUpdate(a,{"system.originalConstruction.sidecarSide":"left"},{},owner.id),false);
+  assert.equal(checkVehicleUpdate(a,{items:[{_id:gun.id,"system.damage":"9d6"}]},{},owner.id),false);
+  assert.equal(checkVehicleUpdate(a,{items:[]},{},owner.id),false);
+  assert.ok(warnings.every(text=>text===LOCKED_VEHICLE_RECORD));
+  assert.equal(checkVehicleUpdate(a,{"system.initialized":false},{},gm.id),true);
+  assert.equal(checkVehicleUpdate(a,{items:[]},{},gm.id),true);
 });
 
 test("after the first build a player can't type in armor, movement or power on the vehicle; the GM can, and before the build anyone can",async()=>{
