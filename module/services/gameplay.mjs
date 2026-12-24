@@ -13,7 +13,7 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
-import { construction, FACINGS,originalConstruction } from "../rules/construction.mjs";
+import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
 import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs";
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
@@ -135,13 +135,15 @@ function setPreviewFeedback(value) {
   Hooks.callAll?.("ballisticAsphaltMovementPreview",previewFeedback.actorUuid);
 }
 
-// `design` overrides design fields for a proposed change (a tire type change, issue #236).
-export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,design:designOverride}={}) {
+// `plant` checks the design with another power unit type (a type change being
+// bought); `design` overrides design fields for a proposed change (a tire type
+// change, issue #236).
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,plant,design:designOverride}={}) {
   const crew = actor.system.crew;
   const hasSidecar = Boolean(actor.system.design.sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
   const scArmor = hasSidecar ? (sidecarArmorOverride ?? actor.system.sidecarArmor ?? {}) : {};
-  return construction({ ...actor.system.design,...designOverride,conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
+  return construction({ ...actor.system.design,...designOverride,...(plant?{plant}:{}),conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: crew.filter(member => member.role === "passenger").length,
@@ -1510,6 +1512,8 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
 async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
+  // A built vehicle keeps its power unit type unless a paid purchase changes it.
+  const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
   const stats = designFor(actor, undefined, {sidecarAttached: Boolean(actor.system.design.sidecar)});
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
@@ -1547,7 +1551,7 @@ async function buildVehicle(actor,state) {
   // The sidecar's original armor is recorded the same way, once a sidecar is part of the build.
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
-  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
+  await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":stats.acceleration,"system.topSpeed":stats.topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
   const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
   if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
   else {
@@ -1588,6 +1592,7 @@ async function startEncounter(user) {
   const records=[...actors,...resetPeople].flatMap(actor=>ruleDocuments(actor));
   const rules=encounterRules(records.map(record=>record.system));
   const originals=new Map(actors.filter(actor=>actor.type==="vehicle"&&(actor.system.initialized||actor.system.originalConstruction?.chassis)).map(actor=>[actor.uuid,originalConstruction(actor.system.design,actor.system.originalConstruction,true)]));
+  const installedPlants=new Map(actors.filter(actor=>actor.type==="vehicle"&&actor.system.initialized).map(actor=>[actor.uuid,installedPlantType(actor.system.design,actor.system.installedPlant)]));
   // hitRecords: hits use the GM-only store (a valid one is kept); stepHits: light and tire hits are steps (old flag markers unread).
   const state = {active:true,id:foundry.utils.randomID(),...(startScene?.id?{scene:startScene.id}:{}),rules,turn:1,phase:1,participants:actors.map(actor=>actor.uuid),pending:[],hitRecords:true,stepHits:true,...(isValidStore(previous.hitStore)?{hitStore:previous.hitStore}:{}),reconcile:Array.isArray(previous.reconcile)?previous.reconcile:[],pendingSweeps:[],movementStarted:false,grenades:[],grenadeHistory:[],nightCombat:previous.nightCombat??false};
   const reflexReports=[];
@@ -1604,6 +1609,7 @@ async function startEncounter(user) {
     stillStarting();
     if(actor.type==="driver"){await startPedestrian(actor,state);const token=startScene?linkedFoot(actor,startScene):undefined;if(token&&pedestrianRoadKinds(token,state).has("paint"))await markPersonalPaint(actor);continue;}
     if(originals.has(actor.uuid))await actor.update({"system.originalConstruction":originals.get(actor.uuid)});
+    if(installedPlants.has(actor.uuid)&&(!actor.system.installedPlant||!actor.system.originalPlant))await actor.update({"system.installedPlant":installedPlants.get(actor.uuid),"system.originalPlant":actor.system.originalPlant||installedPlants.get(actor.uuid)});
     if(actor.system.initialized&&!actor.system.originalWeapons?.recorded)await actor.update({"system.originalWeapons":weaponPlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalMagazines?.recorded)await actor.update({"system.originalMagazines":magazinePlan(actor.items.contents,{legacy:true})});
     if(actor.system.initialized&&!actor.system.originalAccessories?.recorded)await actor.update({"system.originalAccessories":accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design})});
@@ -2081,10 +2087,10 @@ export async function execute({version,action,actorUuid,payload={}},user) {
     return startLinkedDeployment(actor,plan,person,state,()=>revalidate(true));
   }
   if(action==="adjustServiceFunds")return adjustServiceFunds(actor,payload,state,user);
-  if(action==="service")return performService(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="service")return performService(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseWeapon")return purchaseWeapon(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="changeTireType")return changeTireType(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
-  if(action==="purchasePlant")return purchasePlant(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
+  if(action==="purchasePlant")return purchasePlant(actor,payload,state,user,roll,(items,options)=>designFor(actor,items,options),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseMagazine")return purchaseMagazine(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="purchaseAccessory")return purchaseAccessory(actor,payload,state,user,roll,items=>designFor(actor,items),()=>refreshInstalledPerformance(actor));
   if(action==="clearStuckTransfer")return clearStuckTransfer(actor,payload,user);

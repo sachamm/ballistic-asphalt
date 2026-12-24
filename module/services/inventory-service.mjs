@@ -32,10 +32,16 @@ async function assertPaid(actor,stock) {
   if(paid?.kind!=="purchase"||paid.delta!==-stock.purchaseCost)throw new Error(`${stock.name} has no matching purchase payment in its paying vehicle's funds ledger; resolve it before installing it.`);
 }
 
+// A bought power unit names its type (system.plant; Sacha, 2026-12-23, a type change). Its installation is checked
+// against the design with that type, and finishing it sets the design's type. Older entries name none: the design's.
+const plantTypeOf=stock=>stock?.system?.kind==="plant"&&typeof stock.system.plant==="string"&&stock.system.plant?stock.system.plant:null;
+const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock)}:undefined;
+
 // The item an inventory entry becomes, without its inventory bookkeeping.
 function installedItem(stock) {
   const data=foundry.utils.deepClone(stock);
   for(const key of ["_id","id","inventoryId","originActorUuid","purchaseCost","txId","paidOn","payment","installing","transfer","arrivesCharged"])delete data[key];
+  if(data.system.kind==="plant")delete data.system.plant;
   if(LINK_KINDS.includes(data.system.kind))Object.assign(data.system,{linkMembers:[],linkAimedWeapon:""});
   return data;
 }
@@ -68,8 +74,9 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
   salvaged.splice(index,1);
-  const charge=installedPlantCharge(stock,stats?.powerCapacity);
-  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge})};
+  const charge=installedPlantCharge(stock,stats?.powerCapacity),plantType=plantTypeOf(stock);
+  // The new type is saved with the release, so the design, the charge and the entry change together.
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{})};
   const released=await privately(`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
   if(!released)throw new Error(`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
   const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;
@@ -97,7 +104,7 @@ async function assertInstallable(actor,stock,stats,designFor) {
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);
   }
-  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock]);
+  const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   await assertPaid(actor,stock);
 }
@@ -126,7 +133,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const operation=payload.operation;
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
-  const stats=designFor(),tires=foundry.utils.deepClone(actor.system.tires);
+  let stats=designFor();const tires=foundry.utils.deepClone(actor.system.tires);
   const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,actor.system.design[key]??false]).concat([["cycle",actor.system.design.body.startsWith("cycle")]]));
   let stock,index,tire,cost=0,difficulty="trivial";
   if(operation==="installPart") {
@@ -134,6 +141,8 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     index=service.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
     if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
     stock=service.salvaged[index];
+    // A power unit of another type is checked, charged and installed with that type's values.
+    if(plantTypeOf(stock))stats=designFor(undefined,plantOptions(stock));
     if(stock.transfer)throw new Error(`${stock.name} is being transferred to another vehicle; transfer it again to finish before installing it.`);
     if(stock.installing)return resumeInstallation(actor,stock,stats,designFor,recalculate);
     await assertInstallable(actor,stock,stats,designFor);

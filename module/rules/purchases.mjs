@@ -399,7 +399,8 @@ export function sidecarArmorPurchaseQuote({design,facing,layer="plastic",points,
   };
 }
 
-export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[]}={}) {
+// `originalPlant` is the power unit type of the original design (the design's own type when none is recorded).
+export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfile=null,originalWeapons=null,originalAccessories=null,installed=[],originalPlant=""}={}) {
   const profile=activePlan(originalProfile);
   if(profile&&design)assertOriginalProfile(design,profile);
   if((item.system?.quantity??1)!==1)throw new Error("Buy one separately recorded part at a time.");
@@ -511,8 +512,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       originalCount+=Math.max(0,slotCount(LEGACY_SPIKE_KEY)-Math.max(0,installedOf(otherKey)-slotCount(otherKey)));
     }
     // A first build records its accessories before it creates the power unit, so a plan with no plant slot names
-    // none: the design's own plant is then the original one (p. 52 charges only parts that vary from the original design).
-    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant"}},design,keyed))originalCount=Math.max(originalCount,1);
+    // none: the original design's plant is then the original one (p. 52 charges only parts that vary from the original
+    // design). After a type change that is the recorded original type, not the design's current one.
+    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:originalPlant||design.plant}},design,keyed))originalCount=Math.max(originalCount,1);
     originalMatch=installedOf(key)<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
@@ -533,13 +535,15 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   };
 }
 
-// Sacha, 2026-12-23: a newly bought replacement power plant arrives fully
-// charged, and the old plant's charge leaves with it. The bought unit is the
-// design's own plant (the only one the vehicle accepts), recorded as the first
-// build records it; its inventory entry carries arrivesCharged until installed.
-export function purchasedPlantPart(design) {
-  const plantKey=choice(design?.plant,Object.keys(PLANTS),"power plant"),plantDP=PLANTS[plantKey][3];
-  return {name:"Power unit",type:"component",arrivesCharged:true,system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
+// Sacha, 2026-12-23: a newly bought power plant arrives charged to its own full
+// capacity, and the old plant's charge leaves with it. It is the design's type
+// (a replacement) or another type (an upgrade or a change, also decided by Sacha
+// on 2026-12-23), named in system.plant so its price, retrofit charge (it varies
+// from the original design) and design check use that type; installing it sets
+// the design's type. Its inventory entry carries arrivesCharged until installed.
+export function purchasedPlantPart(design,plant=design?.plant) {
+  const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=PLANTS[plantKey][3];
+  return {name:plantKey===design?.plant?"Power unit":`Power unit (${plantKey})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }
 
 // The charge an installed part sets on the vehicle: full capacity for a bought
