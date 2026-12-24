@@ -107,6 +107,17 @@ test("cycles and trikes rate each wheel at its own position, a single wheel at t
   assert.doesNotMatch(await shoot(2),/"water"/);
 });
 
+test("water along one front edge reaches a reversed trike's front corner wheel but not a trike's centred front wheel",async()=>{
+  const {b,fire}=await duel();const shoot=firing(fire);
+  // Only the left front edge (x 0.4-1 in, y 0.5-1.1 in): the centre line x = 0.25 in stays dry.
+  water("Bank",1.5,rect(40,50,60,60));
+  b.system.design.body="lightTrike";b.system.design.wheels=3;tiresAt(b,["front","rear-left","rear-right"]);
+  assert.doesNotMatch(await shoot(0),/"water"/);
+  b.system.design.reversed=true;tiresAt(b,["front-left","front-right","rear"]);
+  await assert.rejects(fire({targetType:"tire",tire:0}),/over a foot of water/);
+  assert.doesNotMatch(await shoot(1),/"water"/);
+});
+
 test("a tire without a recorded position takes the one its wheel count gives",async()=>{
   const {b,fire}=await duel();tiresAt(b,CORNERS);b.system.tires[3].corner="";
   water("Ditch",0.75,rect(0,0,25,50));

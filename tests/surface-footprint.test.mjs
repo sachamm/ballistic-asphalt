@@ -165,4 +165,5 @@ test("a named wheel position is a point a hair inside the counter, turned with i
   near(wheelPoint({x:2,y:2,rotation:90},shape,"front-left"),{x:2.5,y:1.75});
   near(wheelPoint({x:2,y:2,rotation:90},shape,"rear-right"),{x:1.5,y:2.25});
   assert.throws(()=>wheelPoint({x:0,y:0,rotation:0},shape,"middle"),/Unknown wheel position/);
+  assert.throws(()=>wheelPoint({x:0,y:0,rotation:0},shape,"constructor"),/Unknown wheel position/);
 });

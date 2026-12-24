@@ -34,7 +34,7 @@ const inset=size=>Math.max(0,size/2-INSET);
 const WHEEL_OFFSETS={front:[1,0],rear:[-1,0],"front-left":[1,-1],"front-right":[1,1],"rear-left":[-1,-1],"rear-right":[-1,1]};
 // The counter point a named wheel stands on. A six-wheeler's second rear pair shares the rear corners.
 export function wheelPoint(pose,{length,width},position) {
-  const offset=WHEEL_OFFSETS[position];
+  const offset=Object.hasOwn(WHEEL_OFFSETS,position)?WHEEL_OFFSETS[position]:null;
   if(!offset)throw new RangeError(`Unknown wheel position: ${position}.`);
   return counterPoint(pose,offset[0]*inset(length),offset[1]*inset(width));
 }
