@@ -5041,6 +5041,84 @@ encounter or outside it.
 
 Tests: `tests/remote-mines.test.mjs`.
 
+## Armor type changes, December 23, 2026 (Issue #23, slice A)
+
+Sacha decided on 2026-12-23 that a campaign changes a vehicle's armor type
+under Classic p. 49. Our reading of p. 49, checked against the 2014 text:
+
+- A vehicle's armor locations and its armored accessories all use one armor
+  type.
+- The only exception is one metal type layered over one non-metal type, each
+  the same everywhere on the vehicle.
+- The non-metal types are normal plastic, fireproof (FP), laser-reflective
+  (LR) and LRFP. Metal may be left plain or given an LR finish, which costs
+  10% more and weighs nothing extra.
+- A cycle's armor is one type, and so is its sidecar's, but an attached
+  sidecar may use a different type from its cycle.
+
+The system already records one plastic type for the body (`design.armorType`)
+and one for the sidecar (`design.sidecarArmorType`), so the one-type rule is
+part of the data. A change is therefore a job on a whole layer. Slice A
+(this one) changes the plastic layer:
+
+- **What changes.** The GM chooses the body or the sidecar and a new plastic
+  type. Every plastic point of that section is replaced. Metal is untouched.
+- **Price.** The new type's per-point price (p. 49 for the body, p. 52's frame
+  price for a sidecar) for every point, plus p. 52's 10% on the points beyond
+  the original design's. The existing armor quote is used with the new type,
+  so returning to the original design's type pays no surcharge on the
+  original points.
+- **Checks before any money moves.**
+  - The new type must differ from the current one.
+  - The sidecar must be present and attached.
+  - Nothing of that section may be in paid armor stock.
+  - For the body, no plastic-armored wheelguards, spoilers or airdams may be
+    fitted, since they share the vehicle's type (p. 49). They are salvaged
+    first, and new ones of the new type are fitted afterwards.
+  - The design must pass with the new type.
+  - The mechanic must be able to attempt Medium, and the funds must cover it.
+- **One write.** A single funds-ledger update, keyed by the payment's id,
+  saves all of this:
+  - the section's new type and its recorded type;
+  - every facing's plastic points at 0;
+  - one paid stock entry per facing for all its points of the new type,
+    marked as part of the change (`refit`);
+  - each facing's old points in the parts inventory;
+  - the original armor plan and the log.
+
+  A retry finds the type already changed and is refused, so it can't charge
+  twice.
+- **Installation.** The new points go on through the existing paid armor
+  installation, facing by facing, three points per successful Medium roll
+  (p. 41). The first batch is attempted at once.
+- **Mid-refit.** Until every point is on, the section's material is already
+  the new type, the unfitted points are in stock, and starting an encounter
+  is refused for that vehicle.
+- **Old armor** (issue #236). Each facing's old points become one inventory
+  entry of the old type, with their damage (current points over full
+  points), priced at the old type's per-point price. It can be sold for a
+  quarter of that, scaled by the damage, or transferred. Installing it as a
+  part is refused with a message: armor of another type goes on only through
+  a type change, which buys new points.
+- **No longer a free design edit.** After the first build the armor type works
+  like the power unit type and the chassis.
+  - The build records the body's and the sidecar's types (`armorTypes`), and
+    the sheet's armor material select is disabled.
+  - Building, starting an encounter and campaign purchases are refused while
+    the design's type differs from the recorded one.
+  - A vehicle built before the record adopts its design's types at its next
+    build or encounter start.
+- Additions and removals point by point within the current types are
+  unchanged.
+
+**Slice B (open).** The LR metal finish isn't modelled yet, so the metal
+layer has no other type to change to. It needs Sacha's reading of how the
+finish acts on laser hits, and whether it changes the repair price, before it
+is built on this slice's path.
+
+Code: `module/rules/armor-type-change.mjs`, `changeArmorType` in
+`module/services/purchases.mjs`. Tests: `tests/armor-type-change.test.mjs`.
+
 ## Tire type changes and removed parts, December 23, 2026 (Issue #236)
 
 Sacha's decision recorded in issue #236 (2026-12-23):

@@ -10,6 +10,8 @@ const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustSe
 // The GM buys a replacement power unit (#23).
 NOT_WEAPON_USE.add("purchasePlant");
 NOT_WEAPON_USE.add("changeTireType");
+// The GM changes a vehicle's plastic armor type (#23).
+NOT_WEAPON_USE.add("changeArmorType");
 NOT_WEAPON_USE.add("clearDrowned");
 // The GM buys magazine hardware for a weapon (#23).
 NOT_WEAPON_USE.add("purchaseMagazine");
