@@ -371,9 +371,10 @@ Sacha's rulings, December 24, 2026:
 - **Leaving rubble (changed).** Only entering rubble or moving within it is
   limited. A step that starts in rubble and ends wholly outside it is an
   ordinary step at the pedestrian's pace. It does not use the phase-1 rubble
-  square and may be taken in any phase where the schedule allows a step. Only
-  the destination square decides, so a diagonal step that just clips a rubble
-  corner on the way is also ordinary movement.
+  square and may be taken in any phase where the schedule allows a step.
+- **Corner clips (confirmed).** Only the destination square decides. A
+  diagonal step that crosses a corner of rubble but ends on open ground is an
+  ordinary move.
 - **Earlier movement (confirmed).** A pedestrian who has already moved this
   turn on open ground cannot enter rubble until the next turn's phase 1.
 - **Crawling (confirmed).** Crawlers normally move only in phases 2 and 4.
