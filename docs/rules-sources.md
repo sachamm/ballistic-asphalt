@@ -2925,8 +2925,8 @@ it**, so no recharge service is needed. Built as follows:
   a recorded accessory plan with no plant slot counts the design's own unit as
   original and charges no retrofit premium for it. A plan that records a
   different unit (a legacy plan, for example) makes the replacement pay the
-  ten percent. Limit: a design whose unit type was changed after its first
-  build is not told apart from its original.
+  ten percent. After a type change (below), "the design's own unit" means the
+  original design's type (`originalPlant`), not the current one.
 - The connected GM resolves the purchase as a GM query on the one command
   queue (see the trust boundary in docs/architecture.md). Finishing a stored
   installation goes through the ordinary service command on the same queue.
@@ -2934,6 +2934,45 @@ it**, so no recharge service is needed. Built as follows:
 The rules are `purchasedPlantPart` and `installedPlantCharge` in
 `module/rules/purchases.mjs`, and the command is `purchasePlant`. Tests are in
 `tests/plant-purchase.test.mjs`.
+
+Issue #23 power units of another type (same pages). **Sacha decided on
+2026-12-23 that a campaign may buy a power unit of a different type, an upgrade
+or a change, and that it arrives charged to its own full capacity**, as a
+same-type replacement does. Built as follows:
+
+- The GM picks the type when buying (the sheet lists the vehicle family's
+  types with their prices). The old unit must have been salvaged first, as for
+  a replacement. The price is the new type's p. 49 price. The p. 52
+  ten-percent charge applies unless the type is the original design's. The
+  first build records that type (`originalPlant`). A vehicle built before the
+  record existed takes its installed type, and the record is saved before its
+  first type change. So a vehicle that upgraded from car3 to car4 still pays
+  the charge for another car4 unit, and pays none to go back to car3.
+  Installation is the Hard power-unit job, on the same paid stock and
+  resumable installation as a replacement.
+- The design must still pass with the new type: space, weight, load and the
+  body's family (a cycle or trike unit only on a cycle or trike). A type that
+  fails is refused before anything is charged, and the same check runs again
+  when stored stock is installed later.
+- The bought unit's entry names its type (`system.plant`). When its
+  installation finishes, the design's type, the recorded installed type, and
+  the new full charge and capacity are saved in the same update that releases
+  the entry. The unit's DP comes from its type. Top speed and acceleration are
+  then recalculated from the new type. The installed item does not keep the
+  type field; the design holds it.
+- **The type is no longer a free design edit after the first build.** This
+  works like the chassis and suspension lock, the only other construction
+  choice the system locks; weapons, accessories and armor have no such lock.
+  The first build records the type (`installedPlant`), and the sheet's power
+  unit select is then disabled. Building, starting an encounter, and any
+  campaign purchase are refused while the design's type differs from the
+  recorded one. A vehicle built before the record existed adopts its design's
+  type at its next build or encounter start.
+- Limit: a salvaged unit carries no type, so reinstalling an old unit after
+  a type change is checked only against the current type's DP.
+
+The lock is `installedPlantType` in `module/rules/construction.mjs`. Tests are
+in `tests/plant-type-change.test.mjs`.
 
 Issue #23 paid magazine hardware (Classic 2014 p. 57 for the extra feed's $50,
 15 lb, one space and one weapon DP and the $250 selector; p. 41 for the

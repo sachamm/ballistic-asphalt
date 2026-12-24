@@ -31,6 +31,16 @@ export function originalConstruction(design,record={},legacy=false) {
   return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build"};
 }
 
+// Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
+// buying and installing a unit of the new type (Classic pp. 41, 49, 52), never by
+// editing the design. `recorded` is the type it was built or refitted with (none
+// on a vehicle built before this was recorded: its design's type is adopted).
+export const PLANT_TYPE_LOCKED="The power unit type changes only by buying a power unit of the new type; set the design's power unit back to the installed one.";
+export function installedPlantType(design,recorded="") {
+  if(recorded&&design.plant!==recorded)throw new Error(PLANT_TYPE_LOCKED);
+  return recorded||design.plant;
+}
+
 export function performance(power, weight) {
   nonnegative(power, "Power factors"); finite(weight, "Weight", { min: Number.EPSILON });
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
