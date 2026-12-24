@@ -46,7 +46,11 @@ test("per-turn water deceleration follows the depth, the suspension and the deep
   assert.equal(waterTurnDeceleration({speed:-10,depths:[0.5]}).speed,-5);
   assert.deepEqual(waterTurnDeceleration({speed:40,depths:[2.5],suspension:"offroad"}),{depthFeet:2.5,stalled:false,loss:10,speed:30});
   assert.equal(waterTurnDeceleration({speed:40,depths:[1],suspension:"offroad"}).loss,0);
-  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[0.75]}),{depthFeet:0.75,stalled:false,loss:null,speed:40});
+  // Only whole half feet count (Sacha's ruling, 2026-12-24).
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[0.75]}),{depthFeet:0.75,stalled:false,loss:5,speed:35});
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[1.2]}),{depthFeet:1.2,stalled:false,loss:10,speed:30});
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[0.25]}),{depthFeet:0.25,stalled:false,loss:0,speed:40});
+  assert.deepEqual(waterTurnDeceleration({speed:40,depths:[2.2],suspension:"offroad"}),{depthFeet:2.2,stalled:false,loss:5,speed:35});
   assert.deepEqual(waterTurnDeceleration({speed:40,depths:[2]}),{depthFeet:2,stalled:true,loss:null,speed:40});
   assert.throws(()=>waterTurnDeceleration({speed:40,depths:[]}),RangeError);
 });
@@ -120,15 +124,25 @@ test("a vehicle in water at the end of the turn loses 5 mph per half foot, once 
   assert.equal(car.system.speed,25);assert.equal(car.system.turnState.turnStartSpeed,25);
 });
 
-test("off-road suspension counts only water over 1.5 ft, and depths the rules don't give go to the GM",async()=>{
+test("off-road suspension counts only water over 1.5 ft, and only whole half feet count",async()=>{
   const first=await moving({speed:40,suspension:"offroad"});
   terrainRegion("Ford",{kind:"water",depthFeet:2},[AROUND]);
   assert.match(await endTurn(first.car),/Car, Ford: 2 ft of water, speed 35 to 30 mph/);
   resetGameplay();
   const second=await moving({speed:40});
   terrainRegion("Puddle",{kind:"water",depthFeet:0.75},[AROUND]);
-  assert.match(await endTurn(second.car),/Car, Puddle: GM sets the speed loss for 0.75 ft of water/);
-  assert.equal(second.car.system.speed,35);
+  assert.match(await endTurn(second.car),/Car, Puddle: 0.75 ft of water, speed 35 to 30 mph/);
+  assert.equal(second.car.system.speed,30);
+  resetGameplay();
+  const third=await moving({speed:40,suspension:"offroad"});
+  terrainRegion("Ford",{kind:"water",depthFeet:2.2},[AROUND]);
+  assert.match(await endTurn(third.car),/Car, Ford: 2.2 ft of water, speed 35 to 30 mph/);
+  resetGameplay();
+  // Less than one whole half foot costs nothing and is not reported.
+  const fourth=await moving({speed:40});
+  terrainRegion("Puddle",{kind:"water",depthFeet:0.25},[AROUND]);
+  assert.doesNotMatch(await endTurn(fourth.car),/Puddle/);
+  assert.equal(fourth.car.system.speed,35);
 });
 
 test("water past the depth limit is noted for drowning out, not decelerated",async()=>{
