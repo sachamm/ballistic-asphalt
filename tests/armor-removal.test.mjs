@@ -170,6 +170,8 @@ test("stored armor of another type, finish, body or sidecar frame is refused",as
   const metal={...entry,storedArmor:{...entry.storedArmor,layer:"metal",armorType:"metal",metalFinish:"reflective"}};
   assert.throws(()=>storedArmorFit(metal,system),/has a reflective finish; this vehicle's metal is plain/);
   assert.throws(()=>storedArmorFit({...entry,storedArmor:{...entry.storedArmor,section:"sidecar",frame:"lightSidecar"}},system),/no attached sidecar/);
+  const sidecarEntry={...entry,storedArmor:{...entry.storedArmor,section:"sidecar",frame:"lightSidecar"}};
+  assert.throws(()=>storedArmorFit(sidecarEntry,{...system,design:{...system.design,sidecar:"heavySidecar"},sidecar:{attached:true}}),/made for a lightSidecar sidecar and fits only the same sidecar frame/);
   await assert.rejects(command("service",a,{...payload,operation:"installPart",target:"stock:missing"}),/has changed; select it again/);
 });
 
