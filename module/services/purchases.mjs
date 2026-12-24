@@ -4,7 +4,8 @@ import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction} from "../rules/construction.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
-import {maintenanceRequirements} from "../rules/maintenance.mjs";
+import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
+import {removedTireEntry,tireTypeChange} from "../rules/tire-change.mjs";
 import {inventoryService} from "./inventory-service.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -316,5 +317,45 @@ export async function installArmor(actor,payload,state,user,roll,designForArmor,
   // Saved: a refresh failure is only a warning, its reason kept to the GM's notice.
   try {await recalculate?.();}
   catch(error) {gmNotice(`Refreshing ${actor.name}'s speed and handling after an armor installation failed: ${failureText(error)}.`);return `${report} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
+  return report;
+}
+
+// A tire type change (issue #236, Sacha 2026-12-23): the whole set is swapped for the requested type at its normal
+// price, with no retrofit charge, as a Trivial job (p. 41). Every tire still on a wheel goes to the parts inventory
+// with its own damage. The design check, the funds check and the roll come first; then the new design, the new
+// tires, the stored old tires, the service log and the payment's ledger entry are one actor update, so a change is
+// applied once or not at all. Resolved by the active GM on the one-at-a-time query queue.
+export async function changeTireType(actor,payload,state,user,roll,designFor,recalculate) {
+  const {person,tools}=purchaseContext(actor,payload,state,user);
+  const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
+  const proposed=designFor(undefined,{design:plan.spec});
+  if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+  maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools,wounded:person.system.health.value===2});
+  const insufficient=`The new set of ${plan.count} tires costs $${plan.total} from the vehicle's service funds.`;
+  if(fundsBalance(actor.system.service)<plan.total)throw new Error(insufficient);
+  const {tools:used,portableShop}=await resolvePortableShop(actor,person,tools,roll);
+  const attempt=maintenanceAttempt({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools:used,dice:(await roll("2d6")).total,wounded:person.system.health.value===2});
+  // Read again after the rolls; the update is built from this read with no wait before it is saved.
+  const again=tireTypeChange(actor.system.design,actor.system.tires,payload);
+  if(again.total!==plan.total||again.count!==plan.count)throw new Error("The vehicle's tires changed while the change was being rolled; nothing was changed. Try again.");
+  const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
+  service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
+  service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
+  const label=`${again.count} ${again.spec.tire} tires${["steelbelt","radial","offroad","tireFireproof"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof"}[key]}`).join("")}`;
+  const txId=nextTransactionId(),effects={};
+  if(attempt.success) {
+    const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`));
+    service.salvaged.push(...stored);
+    for(const [key,value] of Object.entries(again.spec))effects[`system.design.${key}`]=value;
+    effects["system.tires"]=actor.system.tires.map(tire=>({...(tire.toObject?.()??tire),value:again.unit.dp,max:again.unit.dp,missing:false,wheelLost:false}));
+    service.log.push({operation:"changeTires",target:label,txId,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:again.total,unitCost:again.unit.cost,retrofitCost:0,stored:stored.map(entry=>entry.inventoryId),success:true,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
+  } else service.log.push({operation:"changeTires",target:label,mechanicId:person.id,tools:used,...(portableShop?{portableShop}:{}),cost:0,success:false,threshold:attempt.threshold,total:attempt.total,minutes:attempt.minutes});
+  const saved=await privately(`The tire change was not saved, so nothing was charged`,()=>applyFundsTransaction(actor,{txId,delta:attempt.success?-again.total:0,kind:"purchase",label,insufficient},{"system.service":service,...effects}));
+  if(!saved||saved.cancelled)throw new Error("The tire change was cancelled before it was saved, so nothing was charged.");
+  const shop=portableShopReport(portableShop);
+  if(!attempt.success)return `Changing to ${label} failed (${attempt.total} against ${attempt.threshold}); ${attempt.minutes} service minutes${shop}. Nothing was charged.`;
+  const report=`Fitted ${label} for $${again.total} ($${again.unit.cost} each, no retrofit charge); ${again.removed.length} old tire${again.removed.length===1?"":"s"} stored in the parts inventory; ${attempt.minutes} service minutes${shop}.`;
+  try {await recalculate?.();}
+  catch(error) {gmNotice(`Refreshing ${actor.name}'s speed and handling after a tire change failed: ${failureText(error)}.`);return `${report} Refreshing speed and handling failed (the GM has the reason); refresh the vehicle before play.`;}
   return report;
 }
