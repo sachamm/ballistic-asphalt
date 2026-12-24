@@ -65,7 +65,7 @@ export function rubbleStop(path,geometry,regions) {
   if(!first)return null;
   const samples=sampleMovementPath(path),region=first.contact.region;
   const overlaps=pose=>polygonsOverlapInterior(counterCorners(pose,geometry.length,geometry.width),region.points);
-  const inside=first.at===0,stop=inside?{index:0,pose:samples[0]}:lastClear(samples,overlaps,first.at);
+  const inside=first.at===0,stop=inside?{index:0,pose:samples[0]}:lastClear(samples,overlaps,first.at)??noDeeperThanStart(samples,geometry,region,first.at);
   const kept=samples.slice(0,Math.floor(stop.index)+1);
   const end=kept.at(-1);
   const truncated=end&&end.x===stop.pose.x&&end.y===stop.pose.y&&end.rotation===stop.pose.rotation?kept:[...kept,stop.pose];
@@ -79,7 +79,7 @@ export function rubbleStop(path,geometry,regions) {
 // bisection, so an overlap within a saved position's rounding earlier in the
 // move (a counter that started against the edge) does not hold the counter
 // at its start. When the full counter overlaps all the way back to the start
-// (sliding within that rounding), the stop is the footprint's own entry.
+// (sliding within that rounding), it returns null.
 function lastClear(samples,overlaps,limit) {
   const between=(a,b,t)=>{const delta=((b.rotation-a.rotation+180)%360+360)%360-180;return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,rotation:((a.rotation+delta*t)%360+360)%360};};
   const poseAt=index=>{const whole=Math.min(Math.floor(index),samples.length-1),fraction=index-whole;return fraction>0&&whole+1<samples.length?between(samples[whole],samples[whole+1],fraction):samples[whole];};
@@ -93,7 +93,20 @@ function lastClear(samples,overlaps,limit) {
     }
     high=low;
   }
-  return {index:limit,pose:poseAt(limit)};
+  return null;
+}
+
+// The stop for a counter that overlaps the rubble within a saved position's
+// rounding all the way from its start to the footprint's entry (it slides
+// along the edge before turning in, or presses straight in). The counter is
+// shrunk only as far as needed to clear the rubble at its start, and the stop
+// is the last pose before the entry where that counter is clear: the counter
+// ends no deeper in the rubble than it started, so saving it cannot creep in.
+function noDeeperThanStart(samples,geometry,region,limit) {
+  const shrunk=inset=>pose=>polygonsOverlapInterior(counterCorners(pose,Math.max(geometry.length-2*inset,geometry.length/2),Math.max(geometry.width-2*inset,geometry.width/2)),region.points);
+  let clear=savedPositionTolerance(geometry.scale),over=0;
+  for(let round=0;round<40;round++){const mid=(clear+over)/2;if(shrunk(mid)(samples[0]))over=mid;else clear=mid;}
+  return lastClear(samples,shrunk(clear),limit)??{index:0,pose:samples[0]};
 }
 
 // Classic p. 22 with Sacha's 2026-12-23 reading for rubble: an immovable

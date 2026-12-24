@@ -2539,8 +2539,9 @@ async function continueSpecial(actor,payload,state,user) {
 // decides whether the vehicle got as far as the rubble.
 function rubbleStopReport(actor,token,halt,state,halted=null) {
   const where=`${actor.name}, ${halt.region.name} (rubble)`,stopped=halt.moved?"stops at its edge":"stays against its edge";
-  if(halt.inside)return `${where}: the vehicle is in the rubble, and vehicles cannot move through rubble, so it stays where it is. Resolve the collision with the rubble collision control in the GM adjudication panel, or reposition the counter`;
   let prior=null;try{prior=findContact(state.collisionContacts,actor.uuid,regionReference(token.parent.id,halt.region.id));}catch{prior=null;}
+  if(halt.inside&&prior)return `${where}: the vehicle is in the rubble, and vehicles cannot move through rubble, so it stays where it is. It has stayed in contact since the collision recorded in turn ${prior.turn}, phase ${prior.phase}, so this is not a new collision; reposition the counter`;
+  if(halt.inside)return `${where}: the vehicle is in the rubble, and vehicles cannot move through rubble, so it stays where it is. Resolve the collision with the rubble collision control in the GM adjudication panel, or reposition the counter`;
   if(prior)return `${where}: vehicles cannot enter rubble, so the vehicle ${stopped}. It has stayed in contact since the collision recorded in turn ${prior.turn}, phase ${prior.phase}, so this is not a new collision`;
   return `${where}: vehicles cannot enter rubble, so the vehicle ${stopped}. ${halted?`Automation stopped earlier at ${halted}, so the GM decides whether the vehicle got this far before resolving`:"Resolve"} the collision with the rubble collision control in the GM adjudication panel (Head-On or Sideswipe; the rubble does not break)`;
 }

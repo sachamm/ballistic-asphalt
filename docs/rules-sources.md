@@ -906,7 +906,11 @@ for a vehicle that is pushed or slides into it. Sacha decided on 2026-12-23
   edge may be saved up to half a pixel into the rubble. Vehicle checks for
   being in rubble use the counter shrunk by that rounding on every side
   (`rubbleFootprint`), so a counter resting at the edge never counts as in the
-  rubble, while one moved any real distance into it does.
+  rubble, while one moved any real distance into it does. A forced move that
+  starts saved that slightly into the rubble stops no deeper in it than it
+  started, so repeated saves cannot creep the counter in. A counter in rubble
+  that has already collided with it is told that the contact continues, not
+  offered a second collision.
 
 Pedestrians are not affected: they still move through rubble one square per
 turn in phase 1 (see Pedestrians in rubble). A vehicle that lands in rubble at

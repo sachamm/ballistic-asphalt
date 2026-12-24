@@ -69,7 +69,11 @@ test("a counter saved a rounding gap into the rubble, or leaving one arm of it, 
   const wide={...heap,points:[{x:0,y:-3},{x:4,y:-3},{x:4,y:-2},{x:0,y:-2}]},sliver={x:0.5,y:-1.505,rotation:0};
   const slide=rubbleStop([sliver,{...sliver,x:3},{x:3,y:-2.5,rotation:0}],car,[wide]);
   assert.equal(slide.moved,true);assert.equal(slide.inside,false);
-  assert.ok(Math.abs(slide.pose.x-3)<1e-6&&slide.pose.y<=-1.5+1e-6&&slide.pose.y>-1.52,`stopped at the turn-in (${JSON.stringify(slide.pose)})`);
+  assert.ok(Math.abs(slide.pose.x-3)<1e-6&&slide.pose.y<=-1.5+1e-6&&slide.pose.y>=sliver.y-1e-9,`stopped at the turn-in, no deeper than it started (${JSON.stringify(slide.pose)})`);
+  // Pressing straight in from that sliver: the counter goes no deeper than it started.
+  const press=rubbleStop(sweptPoses(sliver,{...sliver,y:-2.5}),car,[wide]);
+  assert.equal(press.moved,false);assert.equal(press.inside,false);
+  assert.ok(press.pose.y>=sliver.y-1e-9&&press.pose.y<=sliver.y+1e-6,`held at its start (${press.pose.y})`);
   // A U-shaped rubble Region: the counter starts in its lower arm, leaves it and meets the upper arm.
   const cup={...heap,points:[{x:0,y:-6},{x:1,y:-6},{x:1,y:0},{x:0,y:0},{x:0,y:-0.2},{x:0.9,y:-0.2},{x:0.9,y:-5.8},{x:0,y:-5.8}]};
   const out=rubbleStop(sweptPoses({x:0.3,y:-0.4,rotation:0},{x:0.3,y:-5.5,rotation:0}),{length:1,width:0.5,scale:100},[cup]);
@@ -177,6 +181,18 @@ test("a forced move that starts in rubble stays put with one report, not a secon
   assert.match(report,/Car, Heap \(rubble\): the vehicle is in the rubble, and vehicles cannot move through rubble, so it stays where it is\. Resolve the collision with the rubble collision control in the GM adjudication panel, or reposition the counter/);
   assert.equal(report.match(/Heap \(rubble\)/g).length,1,"one report for the rubble");
   assert.doesNotMatch(report,/Automation stopped earlier/);
+});
+
+test("a counter in rubble that already collided with it is told so, not offered a second collision (pre-review)",async()=>{
+  const {car,counter,skid,collide}=await setup({shape:rect(140,450,70,200)});registerGameplay();
+  await skid();
+  await collide({type:"sideswipe",side:"left"});
+  await command("skipMovement",car,{tokenUuid:counter.uuid,phase:phaseKey(saved)});
+  await command("next");
+  const again=await skid(0.25);
+  assert.equal(counter.y,500);
+  assert.match(again,/Car, Heap \(rubble\): the vehicle is in the rubble, and vehicles cannot move through rubble, so it stays where it is\. It has stayed in contact since the collision recorded in turn \d+, phase 1, so this is not a new collision; reposition the counter/);
+  assert.doesNotMatch(again,/Resolve the collision/);
 });
 
 test("the rubble collision is refused for a counter not at the rubble, or for another kind of Region",async()=>{
