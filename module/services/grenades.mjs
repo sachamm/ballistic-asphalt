@@ -4,6 +4,7 @@ import {controlsAvailable,personalImpairment} from "../rules/personal-effects.mj
 import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSetting,grenadeSchedule,grenadePhaseStatus,grenadeDeviation,grenadeDirection,grenadeSquares,grenadePlacement,grenadeLanding,grenadeBounce,grenadeClampBehindThrower,grenadeFirstImpact} from "../rules/grenades.mjs";
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
 import {interiorBlastPayload} from "../rules/grenade-interior.mjs";
+import {grenadePickupRefusal,timerEndsWhileHeld} from "../rules/grenade-pickup.mjs";
 import {cycleRiderBlastPlan} from "../rules/grenade-interactions.mjs";
 import {loadGrenadeFeed,consumeGrenadeRound} from "../rules/grenade-launcher.mjs";
 import {cloudSteps,spendShot} from "../rules/combat.mjs";
@@ -55,25 +56,62 @@ function obstacles(scene,tokenPose,excludeActorUuid=null,levels=[]) {
   }
   return segments;
 }
-export async function throwGrenade(actor,payload,state,user,deps) {
-  if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return throwFromVehicle(actor,payload,state,user,deps);
+// The on-foot throw's checks and aim: check(pose, token) for what is thrown (it
+// may settle the command itself by returning {settled}), then the target,
+// placement and modifiers.
+async function aimOnFoot(actor,payload,state,user,deps,check) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Throw grenades from an on-foot participant in the current encounter.");
   if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
-  const item=ready(actor,payload.itemId),origin={x:pose.x,y:pose.y},target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})};
-  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,range=Math.hypot(target.x-origin.x,target.y-origin.y);
+  const token=await deps.tokenFor(actor,payload.tokenUuid,user),scene=token.parent,origin={x:pose.x,y:pose.y};
+  const checked=check(pose,token);if(checked?.settled)return {checked,token,scene,origin};
+  const target={x:finite(payload.x,"Grenade target X",{min:0}),y:finite(payload.y,"Grenade target Y",{min:0})},range=Math.hypot(target.x-origin.x,target.y-origin.y);
   const rangeModifier=grenadeRangeModifier(range);
   if(scene.width&&target.x*pose.scale>scene.width||scene.height&&target.y*pose.scale>scene.height)throw new Error("Choose a target square within the scene.");
-  const placed=grenadePlacement(origin,target),schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
+  const placed=grenadePlacement(origin,target);
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,height:firingHeight({pedestrian:true})});
   const vision=personalVision(actor,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose}),modifiers={range:rangeModifier,skill:grenadeSkill(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  return {checked,token,scene,origin,target,placed,modifiers,lit};
+}
+export async function throwGrenade(actor,payload,state,user,deps) {
+  if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return throwFromVehicle(actor,payload,state,user,deps);
+  const {checked:item,token,scene,origin,target,placed,modifiers,lit}=await aimOnFoot(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
+  const schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",origin,target,placed,modifiers,...schedule,status:"flying"};
   await item.update({"system.charges.value":0,"system.ge":0});await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
   const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
   return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
+}
+// A person on foot may pick up a live timed grenade in reach and throw it with
+// one action (Sacha, 2026-12-23): no roll to pick it up, a normal throw, and
+// the timer it was armed with keeps running. When that timer runs out at the
+// end of this phase, there is no time to throw it: it goes off in the holder's
+// hands, at their position, and they take its full effect.
+export async function pickUpGrenade(actor,payload,state,user,deps) {
+  if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))throw new Error("Only a person on foot can pick up a live grenade.");
+  const now=state.active?phaseStamp(state):null;let grenade=null;
+  const aimed=await aimOnFoot(actor,payload,state,user,deps,(pose,token)=>{
+    grenade=(state.grenades??[]).find(entry=>entry.id===payload.grenadeId)??null;
+    const refusal=grenadePickupRefusal(grenade,{scene:token.parent.id,level:levelOf(token)??null,center:pose});if(refusal)throw new Error(refusal);
+    return timerEndsWhileHeld(grenade,now)?{settled:true,pose}:null;
+  });
+  const {token,scene}=aimed;
+  for(const key of ["position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","heldBy","vehicle","fromVehicle","thrownOut","level"])delete grenade[key];
+  Object.assign(grenade,{actor:actor.uuid,scene:scene.id,...levelRecord(token),pickedUp:true});
+  if(aimed.checked?.settled) {
+    Object.assign(grenade,{position:{x:aimed.origin.x,y:aimed.origin.y},heldBy:actor.uuid,status:"landed"});
+    await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});await deps.saveEncounter(state);
+    return `${actor.name}: picked up the ${grenade.type} grenade, but its timer runs out at the end of this phase, before it can be thrown; it goes off in ${actor.name}'s hands.`;
+  }
+  const {origin,target,placed,modifiers,lit}=aimed;
+  Object.assign(grenade,{origin,target,placed,modifiers,activatedAt:now,landsAt:now+(placed?0:GRENADE_FLIGHT_PHASES),status:"flying"});
+  await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});await deps.saveEncounter(state);
+  const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
+  const left=grenade.detonatesAt-now;
+  return `${actor.name}: picked up the ${grenade.type} grenade and ${placed?"placed it without a landing roll":`threw it; landing roll in five phases${grenadeLightNote(lit)}`}; its timer keeps running${!placed&&left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down and goes off at the end of the phase ${left} phase${left===1?"":"s"} from now`:""}.${reports.length?` ${reports.join("; ")}`:""}`;
 }
 function occupiedVehicle(actor,state,purpose="throwing a grenade from it") {
   const {refusal,carrier,role}=occupiedVehicleRefusal(actor,state,game.actors,purpose);
@@ -147,8 +185,9 @@ export async function setGrenadeTimer(actor,payload,state,user,deps) {
   return `${actor.name}: setting grenade timer; completes in five phases without activating it.`;
 }
 // Classic p. 34: changing the delay takes one second, and any occupant may use a
-// hand weapon in a turn without vehicle fire. Drivers are refused because a busy
-// driver leaves the vehicle without an available driver, which Classic does not address.
+// hand weapon in a turn without vehicle fire. A driver may too (Sacha,
+// 2026-12-23): it is their action for the turn, and like anyone setting a timer
+// they are busy until it completes, so the vehicle has no available driver meanwhile.
 async function setTimerInVehicle(actor,payload,state,user,deps) {
   if(!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to set a grenade timer.");
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
@@ -269,7 +308,7 @@ async function blast(grenade,scene,state,deps) {
       }
       if(struck.has(actor.uuid))continue;
     }
-    if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
+    if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
     if(grenadeFirstImpact(origin,shape.pose,others))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);

@@ -5049,9 +5049,53 @@ attached-sidecar passenger) in an active encounter. Sources and choices:
   position. Sacha decided its effects on 2026-12-23; see "Grenades dropped
   inside the vehicle" below.
 - Not yet covered: velocity carry (live in-flight obstacle history is described
-  below), ground retrieval, and status payloads gated on #19. `tests/grenade-vehicle-throws.test.mjs`
+  below) and status payloads gated on #19. Picking up a grenade from the ground
+  is described under "Picking up a live grenade" below. `tests/grenade-vehicle-throws.test.mjs`
   covers the saved workflow in the gameplay fixture. It has not been verified
   live in Foundry v14.
+
+### Picking up a live grenade
+
+Classic gives no rule for picking up a live grenade. Sacha decided a house rule
+on 2026-12-23 (issue #17), implemented by the `pickUpGrenade` command and
+`module/rules/grenade-pickup.mjs`:
+
+- Only a person on foot may pick up a grenade, and only a live timed grenade
+  lying on the ground (not in flight, not inside a vehicle) on their scene and
+  level.
+- Reach is the reach the obstacle pick-up uses (`obstacleInReach`, unchanged):
+  the grenade's point must lie strictly inside the 0.75-inch square centred on
+  the pedestrian, which is their own quarter-inch square and the eight around
+  it. A point on that square's boundary is out of reach. Along an axis this
+  reaches 0.375 inch from the pedestrian's centre, and towards a corner about
+  0.53 inch. Sacha was earlier told "touching or within a quarter inch"; the
+  coordinator chose to reuse the obstacle reach as it is.
+- One action covers picking it up and throwing it. There is no roll to pick it
+  up. The throw follows every normal on-foot throwing rule: the five-inch range,
+  the modifiers, placement without a landing roll in the thrower's own or an
+  adjacent square, the landing roll and the firing action.
+- The timer it was armed with keeps running. If it runs out while the grenade
+  is held, it goes off at the holder's position and the holder takes its full
+  effect.
+
+Implementation choices, flagged for review:
+
+- The pick-up and the throw are one action in one phase, so the grenade is held
+  at a timer's end only when the pick-up happens in the phase whose end the
+  timer runs out at. Then there is no time left to throw it: it goes off in the
+  holder's hands at the end of that phase, and the target entered is not used.
+  This differs from Throw grenade out, which in that phase still throws the
+  grenade and it comes down where its landing roll puts it.
+- "Full effect" means the holder is struck whatever cover they are in. The
+  outside blast otherwise skips a pedestrian in safe or peeking cover.
+- When the timer runs out during the new flight, the grenade comes down where
+  its landing roll puts it and goes off at the end of that phase, as for a
+  grenade thrown out of a vehicle.
+- The older unwired `evaluateGrenadeRetrieval` helper (above) is not used. Its
+  reach and safety assumptions predate this decision.
+- `tests/grenade-pickup.test.mjs` covers these through the throw, phase-advance
+  and pick-up commands in the gameplay fixture, plus the sheet's rows. It has
+  not been verified live in Foundry v14.
 
 ### Grenades dropped inside the vehicle
 
@@ -5105,7 +5149,7 @@ Implementation choices, flagged for review:
 
 ### Setting a grenade timer while seated
 
-The `setGrenadeTimer` command now accepts a seated gunner, passenger or
+The `setGrenadeTimer` command now accepts a seated driver, gunner, passenger or
 attached-sidecar passenger in an active encounter. Sources and choices:
 
 - Classic p. 34 says setting or changing a grenade's delay takes one second, and
@@ -5117,10 +5161,16 @@ attached-sidecar passenger in an active encounter. Sources and choices:
 - While the operation runs, the occupant is busy with personal equipment, so
   they cannot fire vehicle weapons, throw or take other crew actions. A moving
   vehicle must finish the phase's movement first, as for a throw.
-- Interpretation: drivers are refused during combat. The existing busy-crew rule
-  would leave the vehicle without an available driver for five phases, and
-  Classic does not say what happens to the vehicle meanwhile. A driver can still
-  set a timer between encounters and throw a pre-set grenade.
+- Sacha decided on 2026-12-23 (issue #17) that a driver may set a grenade timer
+  in combat, using their action for the turn as anyone else does. Until then
+  drivers were refused.
+- Interpretation, flagged for review: "as for anyone else" is read literally. A
+  driver setting a timer runs the same five-phase operation as any occupant and
+  is busy until it completes, so under the existing busy-crew rule the vehicle
+  has no available driver meanwhile: driver commands such as speed changes are
+  refused, and the move planner treats the driver as unavailable. The other
+  reading would keep the driver at the controls and spend only the firing
+  action.
 - The operation and the firing action are recorded in one actor update, which is
   re-read; an update cancelled by a hook is reported and nothing is claimed.
 - `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay

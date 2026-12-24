@@ -66,10 +66,8 @@ export function vehicleTimerRefusal(person,state,actors) {
   if(!controlsAvailable(system))return "This character cannot operate weapon controls.";
   if(system.personalOperation?.encounter||system.boarding?.encounter||resting(system.pedestrian??{}))return "Finish the pending action or rest before setting a grenade timer.";
   if(system.lastFired===turnKey(state))return "This character has already used this turn's firing action.";
-  const {refusal,role}=occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it");
-  if(refusal)return refusal;
-  if(role==="driver")return "A driver cannot set a grenade timer during combat; set it between encounters.";
-  return null;
+  // Drivers may set one in combat (Sacha, 2026-12-23).
+  return occupiedVehicleRefusal(person,state,actors,"setting a grenade timer in it").refusal;
 }
 
 export const LAUNCHER_ON_FOOT="Hand-held grenade launchers currently fire only from on-foot participants.";

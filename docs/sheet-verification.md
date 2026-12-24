@@ -1025,8 +1025,8 @@ says Unavailable.
 - Seated, throwing: weapon controls unavailable, a pending action, the
   firing action spent, no single recorded occupied vehicle or a destroyed
   one, and a maneuver or crash that stops aimed fire. Setting a timer: the
-  same checks with resting, and a driver's refusal (set it between
-  encounters).
+  same checks with resting. Drivers are no longer refused (Sacha,
+  2026-12-23, issue #17).
 - Launcher: a seated character, the encounter checks, an overloaded
   carried load, and a launcher already fired this turn. A stacked launcher
   shows no Fire button, so it is not explained.
@@ -1037,6 +1037,11 @@ says Unavailable.
   button aimed by the grenade target fields. Its sentence is the weapon-use
   refusal, then the seated throwing checks above. A character not seated in
   that vehicle sees no row.
+- Pick up and throw (issue #17): an on-foot participant's sheet lists each
+  live timed grenade on the ground within their reach, with a **Pick up and
+  throw** button aimed by the grenade target fields. Its sentence is the
+  weapon-use refusal, then the on-foot equipment checks and weapon controls
+  above. Grenades out of reach get no row.
 
 `module/rules/grenade-readiness.mjs` holds these checks in the services'
 order. The throw, timer and launcher services and `personalEquipmentContext`

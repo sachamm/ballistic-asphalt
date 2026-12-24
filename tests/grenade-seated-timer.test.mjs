@@ -27,10 +27,15 @@ test("a seated gunner sets a grenade timer over five phases without activating i
   assert.equal(item.system.charges.value,1);assert.equal(saved.grenades?.length??0,0);
 });
 
-test("a seated driver is refused and nothing is recorded",async()=>{
-  const {d,driverItem}=await seatedCrew();await command("start");
-  await assert.rejects(command("setGrenadeTimer",d,{itemId:driverItem.id,delay:4}),/driver cannot set a grenade timer/);
-  idle(d);assert.equal(d.system.lastFired,"");assert.equal(driverItem.system.grenadeDelay,1);
+// Sacha, 2026-12-23 (#17): a driver may set a timer in combat as their action for the turn.
+test("a seated driver sets a grenade timer as their action and is busy at the controls until it completes",async()=>{
+  const {d,a,driverItem}=await seatedCrew();await command("start");
+  const report=await command("setGrenadeTimer",d,{itemId:driverItem.id,delay:4});
+  assert.match(report,/Wheelman: setting grenade timer in Timer car; completes in five phases/);
+  assert.equal(d.system.personalOperation.kind,"grenadeSetting");assert.equal(d.system.lastFired,`${saved.id}:${saved.turn}`);
+  await assert.rejects(command("speed",a,{speed:10}),/busy with personal equipment/);
+  await phases(4);assert.equal(driverItem.system.grenadeDelay,1);
+  await phases(1);assert.equal(driverItem.system.grenadeDelay,4);idle(d);
 });
 
 test("the seated setting shares the turn's firing action and needs a recorded vehicle",async()=>{
