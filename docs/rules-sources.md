@@ -3389,8 +3389,9 @@ How it is written:
   price, condition, amount and the part as sold) are one actor update. A sale
   is therefore its own idempotency marker: once it is saved, the entry is gone
   and a repeat is refused.
-- **Who and when.** Only the GM sells, between encounters, on the vehicle's
-  record sheet (the parts inventory's Sell button shows the price). The sale
+- **Who and when.** The vehicle's owner or the GM sells (owners since
+  2026-12-24; see "Players run refit on their own cars"), between encounters,
+  on the vehicle's record sheet (the parts inventory's Sell button shows the price). The sale
   goes to the active GM as a query and runs on the same one-at-a-time queue
   as purchases. Entries that are being installed or transferred are refused.
 
@@ -5734,7 +5735,8 @@ So both directions are Medium, up to three points per successful roll
 (`module/rules/armor-removal.mjs`).
 
 **How it works.**
-- **Taking armor off.** The GM runs it from the paid armor controls, using the
+- **Taking armor off.** The vehicle's owner or the GM runs it from the paid
+  armor controls (owners since 2026-12-24), using the
   facing, layer and points chosen there, with the mechanic and tools of the
   campaign service. Each roll takes up to three of the requested points off one
   facing's plastic or metal layer, on the body or the attached sidecar.
@@ -5750,7 +5752,7 @@ So both directions are Medium, up to three points per successful roll
     layer's per-point price, so a sale pays a quarter, scaled by the damage.
   - It is refused in these cases:
     - before the first build, when armor is still a design choice;
-    - for a player, because the GM resolves service;
+    - for a non-GM who doesn't own both the vehicle and the mechanic;
     - on a layer with no points;
     - while the armor is over its record;
     - while the design's body, sidecar frame, armor type or metal finish
@@ -5808,3 +5810,67 @@ So both directions are Medium, up to three points per successful roll
 
 Code: `module/rules/armor-removal.mjs` and `module/services/armor-removal.mjs`.
 Tests: `tests/armor-removal.test.mjs`.
+
+## Players run refit on their own cars, December 24, 2026 (Issue #23)
+
+**Sacha's ruling (2026-12-24, recorded on #23).** "Players run refit on their
+own cars. They can buy, install, take off, sell and repair between fights. The
+GM's client still checks every rule, makes the rolls and moves the money, so
+nothing is free. A GM needs to be connected. Corrections and free edits stay
+GM-only."
+
+**How it works.**
+- **One shared check** (`module/rules/refit-access.mjs`): the requester is a
+  GM or owns the vehicle. It opens these, which were GM-only before:
+  - every campaign purchase (`purchaseContext`): weapons, accessories,
+    magazines, power units, sidecar frames, suspension kits and armor;
+  - the paid armor installation;
+  - the armor type and metal finish changes, and the tire type change;
+  - every service operation (`performService`): repair, jury-rig, salvage,
+    reload, launcher replacement, installing a stored part, tire salvage and
+    replacement, transfers, sidecar removal and taking armor off;
+  - sales from the parts inventory.
+- **Who the requester is.** The requester is the authenticated user Foundry
+  names: the chat command's creator, or the GM query's sender. It is never a
+  payload field.
+- **Where the work runs.** Unchanged: on the active GM's client, through the
+  one command queue, and between encounters only. Prices, difficulties, rolls
+  and results come from the GM's side. The payload only chooses what to do,
+  for example the preset, facing, points or target. Each choice is checked
+  against the vehicle as it is.
+- **A GM must be connected.** Without one, a request is refused with a
+  message saying why, and the sheet's campaign service panel says so too.
+- **GM-only still:** these are corrections, free grants or the GM's
+  judgement:
+  - service funds adjustments;
+  - clearing a stuck transfer;
+  - adjudicating a lost wheel;
+  - departure mass;
+  - Add to design and Remove after the first build;
+  - clearing a drowned power unit. Classic p. 24: once the vehicle is out of
+    the water, the unit dries out and works again in 1d hours. Clearing it
+    records the GM's judgement that this has happened, with no roll, cost or
+    service time, so it stays a GM grant rather than refit work.
+
+**Defaults and choices (the orchestrator's and ours, not Sacha's rulings).**
+- **A player's mechanic must be one of their own characters.** The GM may use
+  anyone. The mechanic's tools come from that character and any portable
+  shop from the vehicle, so no other document in the payload is used.
+- **Both cars in a transfer must be owned by the player.** The transfer
+  already required an owned destination.
+- **Garage work.** A player can't claim work in a garage (+2, p. 41), because
+  where the vehicle is is the GM's call. The GM can run garage work.
+- **Service records can't be hand-edited by players.** A player can't edit
+  service funds, the funds ledger or the parts inventory, including a stored
+  part's price, by hand. This holds before the first build as well as after
+  it, and is enforced in the pre-save hook (`LOCKED_SERVICE`,
+  `module/rules/record-locks.mjs`). As with #256's locks, that hook runs on
+  the player's own client. Foundry runs no system code on its server, so the
+  hook is a trusted-client check; the GM's work and checks stay
+  authoritative.
+- **Taking armor off runs the design check.** It now checks the design
+  before and after the roll, so a removal can't leave a vehicle that won't
+  build.
+
+Tests: `tests/player-refit.test.mjs`, and the earlier player refusals in the
+purchase, service and sale tests, which now check a non-owner instead.

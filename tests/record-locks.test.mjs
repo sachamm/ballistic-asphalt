@@ -8,7 +8,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
-import {ARMOR_EXCEEDS_RECORD,CALCULATED_VEHICLE_FIELDS,LIVE_VEHICLE_FIELDS,ITEM_STAT_FIELDS,LOCKED_ITEM_ADD,LOCKED_ITEM_FIELD,LOCKED_VEHICLE_FIELD,LOCKED_VEHICLE_RECORD,VEHICLE_RECORD_FIELDS,armorRecord,builtArmor,changedSystemPaths} from "../module/rules/record-locks.mjs";
+import {ARMOR_EXCEEDS_RECORD,CALCULATED_VEHICLE_FIELDS,LIVE_VEHICLE_FIELDS,ITEM_STAT_FIELDS,LOCKED_ITEM_ADD,LOCKED_ITEM_FIELD,LOCKED_VEHICLE_FIELD,LOCKED_VEHICLE_RECORD,LOCKED_SERVICE,VEHICLE_RECORD_FIELDS,armorRecord,builtArmor,changedSystemPaths} from "../module/rules/record-locks.mjs";
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "../module/services/record-locks.mjs";
 import {SIDECAR_LOCKED} from "../module/rules/construction.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
@@ -214,7 +214,8 @@ test("after the first build a player can't rewrite the vehicle's records or chan
   assert.equal(checkVehicleUpdate(a,{"system.originalConstruction.sidecarSide":"left"},{},owner.id),false);
   assert.equal(checkVehicleUpdate(a,{items:[{_id:gun.id,"system.damage":"9d6"}]},{},owner.id),false);
   assert.equal(checkVehicleUpdate(a,{items:[]},{},owner.id),false);
-  assert.ok(warnings.every(text=>text===LOCKED_VEHICLE_RECORD));
+  // The service ledger and inventory have their own, earlier message (they are locked before the build too).
+  assert.ok(warnings.every(text=>text===LOCKED_VEHICLE_RECORD||text===LOCKED_SERVICE));
   assert.equal(checkVehicleUpdate(a,{"system.initialized":false},{},gm.id),true);
   assert.equal(checkVehicleUpdate(a,{items:[]},{},gm.id),true);
 });

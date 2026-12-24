@@ -10,6 +10,7 @@
 // never permits or blocks a command. Paid armor purchases are not covered.
 // Record admission (rules profiles) is checked by the caller before this.
 import {conscious} from "./personal-effects.mjs";
+import {mechanicRefusal,toolsRefusal} from "./refit-access.mjs";
 import {choice} from "./validation.mjs";
 import {originalConstruction} from "./construction.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
@@ -23,12 +24,14 @@ const plain=item=>item?.toObject?.()??item;
 
 // Mirrors purchaseContext.
 function contextChecks({user,active,system,items,mechanic,tools}) {
-  if(!user?.isGM)refuse("The GM resolves campaign equipment purchases.");
+  // The vehicle's owner or the GM asks (Sacha, 2026-12-24); the sheet checks ownership before this.
   if(active)refuse("Purchase and install campaign equipment between encounters.","Purchases resume once the encounter ends.");
   if(!system.initialized)refuse("Complete the original design before purchasing campaign modifications.");
   originalConstruction(system.design,system.originalConstruction,true);
   if(mechanic?.type!=="driver"||!conscious(mechanic.system))refuse("Choose a conscious mechanic.");
+  const unowned=mechanicRefusal(mechanic,user);if(unowned)refuse(unowned);
   const chosen=mechanicToolChoice(mechanic.items?.contents??mechanic.items??[],tools);
+  const garage=toolsRefusal(chosen,user);if(garage)refuse(garage);
   portableShop(items,chosen);
   return chosen;
 }

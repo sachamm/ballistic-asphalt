@@ -42,7 +42,8 @@ test("a legal repair has no explanation and the service attempts it",async()=>{
 });
 
 const cases=[
-  ["only the GM resolves service",async f=>({}),{user:owner,remedy:/^$/}],
+  ["a mechanic the player doesn't own",async f=>{f.mechanic.testUserPermission=(user,level)=>user.isGM||level==="OBSERVER";return {};},{user:owner,remedy:/^$/}],
+  ["garage tools for a player",async f=>({tools:"garage"}),{user:owner,remedy:/^$/}],
   ["an unconscious mechanic",async f=>{f.mechanic.system.health.value=1;return {};}],
   ["a missing mechanic",async f=>({person:""})],
   ["portable tools without a shop case",async f=>({tools:"portable"}),{remedy:/Choose other tools/}],
@@ -143,7 +144,8 @@ test("the sheet adapter prefixes the explanation and explains selected-record ad
   const send=extra=>service(f,{operation:extra.operation??"repair",target:extra.target??f.weapon.id,person:extra.mechanic??f.mechanic.id,tools:extra.tools??"basic",tire:Number(extra.tire??1)-1,destinationUuid:extra.destination??""})();
   assert.equal(view(),"Attempt service unavailable for this selection: This component is undamaged.");
   assert.equal(view({tools:"portable"}),"Attempt service unavailable for this selection: This vehicle carries no working portable shop case. Choose other tools, or carry a working portable shop case on this vehicle.");
-  assert.equal(view({},owner),"Attempt service unavailable for this selection: The GM resolves campaign service attempts.");
+  // The vehicle's owner gets the same explanation as the GM (Sacha, 2026-12-24).
+  assert.equal(view({},owner),view());
   const permission=f.car.testUserPermission;f.car.testUserPermission=()=>false;
   const unowned=view();
   assert.equal(unowned,"Attempt service unavailable for this selection: You must own this vehicle.");

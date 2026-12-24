@@ -17,6 +17,7 @@ import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
 import {STORED_ARMOR_KIND} from "../rules/armor-type-change.mjs";
+import {assertRefitRequester} from "../rules/refit-access.mjs";
 import {installStoredArmor} from "./armor-removal.mjs";
 import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
@@ -364,7 +365,8 @@ export async function clearStuckTransfer(actor,payload,user) {
 // update, so the sale is its own idempotency marker: once saved, the entry is gone and a repeat is refused. Entries
 // being installed or transferred are refused. Resolved on the GM query queue, one command at a time.
 export async function sellInventory(actor,payload,state,user) {
-  if(!user.isGM)throw new Error("The GM resolves sales from the parts inventory.");
+  // The vehicle's owner sells from its inventory too (Sacha, 2026-12-24); the GM's client prices and pays the sale.
+  assertRefitRequester(actor,user);
   if(actor?.type!=="vehicle")throw new Error("Choose a vehicle to sell from its parts inventory.");
   if(state?.active)throw new Error("Sell parts between encounters.");
   if(!actor.system.initialized)throw new Error("Complete the original design before selling parts from its inventory.");

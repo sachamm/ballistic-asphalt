@@ -898,7 +898,7 @@ test("purchase preflight rejects unsupported parts, inadequate skill, funds and 
   await assert.rejects(command("purchaseWeapon",a,{...payload,mount:"turret"}),/Turret capacity/);
   a.system.service.funds=100;await assert.rejects(command("purchaseWeapon",a,payload),/\$1600/);
   assert.equal(fundsBalance(a.system.service),100);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
-  await assert.rejects(execute({action:"purchaseWeapon",actorUuid:a.uuid,payload},owner),/GM resolves/);
+  await assert.rejects(execute({action:"purchaseWeapon",actorUuid:a.uuid,payload},observer),/You must own this vehicle/);
 });
 test("recalculating a built vehicle preserves damage, ammunition and power",async()=>{
   const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);
@@ -1192,7 +1192,7 @@ test("campaign service saves repairs, failed-attempt time and one-time jury rigs
 test("salvage transfers a component to saved inventory and enforces campaign authority",async()=>{
   const person=driver("Mechanic"),car=vehicle("Car",person);person.system.mechanic=3;game.actors.push(person,car);
   const weapon=await gun(car);const payload={operation:"salvage",target:weapon.id,person:person.id,tools:"basic"};
-  await assert.rejects(execute({action:"service",actorUuid:car.uuid,payload},owner),/GM/);
+  await assert.rejects(execute({action:"service",actorUuid:car.uuid,payload},observer),/You must own this vehicle/);
   await command("service",car,payload);assert.equal(car.items.length,0);
   assert.equal(car.system.service.salvaged[0].name,"Test gun");
   assert.equal(car.system.service.salvaged[0].system.ammunition.value,20);
@@ -2309,7 +2309,7 @@ test("replacing an original wheelguard in its vacant slot avoids the retrofit pr
   assert.equal(a.items.filter(item=>item.system.kind==="wheelguard").length,1);
 });
 
-test("accessory purchase preflight rejects weapons, separate services, skill, funds and players without expenditure",async()=>{
+test("accessory purchase preflight rejects weapons, separate services, skill, funds and non-owners without expenditure",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);a.system.service={funds:40,minutes:0,log:[],salvaged:[]};
   const payload={preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"};
   // Every accessory preset now has an installation difficulty (#23), so these reach the funds check.
@@ -2319,5 +2319,5 @@ test("accessory purchase preflight rejects weapons, separate services, skill, fu
   await assert.rejects(command("purchaseAccessory",a,payload),/cannot be attempted/);p.system.mechanic=3;
   await assert.rejects(command("purchaseAccessory",a,payload),/\$55/);
   assert.equal(fundsBalance(a.system.service),40);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.equal(a.system.service.salvaged.length,0);
-  await assert.rejects(execute({action:"purchaseAccessory",actorUuid:a.uuid,payload},owner),/GM resolves/);
+  await assert.rejects(execute({action:"purchaseAccessory",actorUuid:a.uuid,payload},observer),/You must own this vehicle/);
 });
