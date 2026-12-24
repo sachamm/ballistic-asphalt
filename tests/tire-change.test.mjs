@@ -70,7 +70,7 @@ test("a tire change the funds cannot cover is refused before anything is written
   assert.deepEqual({design:a.system.design,tires:a.system.tires,service:a.system.service},before);
 });
 
-test("only the GM changes tires, through the GM query",async()=>{
+test("only the owner or the GM changes tires, through the GM query",async()=>{
   const {a,payload}=await car();
   await assert.rejects(resolveGmQuery({action:"changeTireType",actorUuid:a.uuid,payload:{...payload,tire:"reinforced"}},{user:observer}),/You must own this vehicle/);
   assert.match(await resolveGmQuery({action:"changeTireType",actorUuid:a.uuid,payload:{...payload,tire:"reinforced"}},{user:gm}),/^Fitted \d+ reinforced tires/);

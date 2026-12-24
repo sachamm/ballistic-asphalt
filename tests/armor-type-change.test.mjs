@@ -81,7 +81,7 @@ test("stored old armor can be sold under the #236 rule, but not installed under 
   assert.equal(fundsBalance(a.system.service),before+56);
 });
 
-test("refusals come before any money moves: a player, short funds, a sidecar-less vehicle",async()=>{
+test("refusals come before any money moves: a non-owner, short funds, a sidecar-less vehicle",async()=>{
   const {a,payload}=await builtCar({funds:1000});
   await assert.rejects(resolveGmQuery({action:"changeArmorType",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   await assert.rejects(command("changeArmorType",a,payload),/requires \$4224 from the vehicle's service funds \(\$384 retrofit surcharge\)/);

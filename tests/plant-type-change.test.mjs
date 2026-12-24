@@ -90,7 +90,7 @@ test("a failed Hard roll keeps the paid unit of the new type, and its later inst
   assert.deepEqual(a.system.power,{value:capacity,max:capacity});
 });
 
-test("a same-type replacement keeps its #227 behaviour; the GM query refuses a player",async()=>{
+test("a same-type replacement keeps its #227 behaviour; the GM query refuses a non-owner",async()=>{
   const {a,payload}=await carWithoutPlant();
   assert.equal(plantPurchaseRequest(a).quote.surcharge,0);
   assert.equal(plantPurchaseRequest(a,{plant:"car4"}).quote.surcharge,PLANTS.car4[0]*0.1);

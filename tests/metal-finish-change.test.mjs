@@ -70,7 +70,7 @@ test("after the first build the metal finish is not a free design edit",async()=
   await assert.rejects(command("purchaseArmor",a,{facing:"front",layer:"metal",points:1,person:payload.person,tools:"basic"}),error=>error.message===METAL_FINISH_LOCKED);
 });
 
-test("refusals come before any money moves: a player, short funds, paid stock waiting, metal accessories",async()=>{
+test("refusals come before any money moves: a non-owner, short funds, paid stock waiting, metal accessories",async()=>{
   const {a,payload}=await builtCar({funds:100});
   await assert.rejects(resolveGmQuery({action:"changeArmorType",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   await assert.rejects(command("changeArmorType",a,payload),/The metal finish change requires \$193\.6 from the vehicle's service funds/);

@@ -118,7 +118,7 @@ test("the charge rule fills only a bought unit",()=>{
   assert.throws(()=>purchasedPlantPart({plant:"warp"}),/power plant/);
 });
 
-test("the purchase is resolved by the active GM's query handler, refusing a player as requester",async()=>{
+test("the purchase is resolved by the active GM's query handler, refusing a non-owner as requester",async()=>{
   const {a,payload}=await carWithoutPlant();
   await assert.rejects(resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   assert.equal(fundsBalance(a.system.service),3000);assert.equal(plants(a).length,0);

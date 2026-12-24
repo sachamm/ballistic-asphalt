@@ -105,7 +105,7 @@ test("a saved successful roll whose weapon update was cancelled is finished by i
   assert.equal(a.system.service.salvaged.length,0);
 });
 
-test("magazine hardware is refused for beam and cargo weapons and players, and can't be transferred or fitted once its weapon is gone",async()=>{
+test("magazine hardware is refused for beam and cargo weapons and non-owners, and can't be transferred or fitted once its weapon is gone",async()=>{
   const {p,a,weapon,buy}=await armed({mechanic:0});
   await a.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.laser),_id:"beamWeapon000001",system:{...structuredClone(PRESETS.laser.system),location:"equipment"}}],{keepId:true});
   const beam=a.items.get("beamWeapon000001");

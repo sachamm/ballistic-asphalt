@@ -29,7 +29,7 @@ export function assertRefitRequester(actor,user) {
 // portable shop are read from the mechanic and the vehicle, both checked here, so no other payload document is used.
 export function mechanicRefusal(person,user) {
   if(user?.isGM)return null;
-  if(!person||!person.testUserPermission?.(user,OWNER))return MECHANIC_NOT_OWNED;
+  if(!user||!person||!person.testUserPermission?.(user,OWNER))return MECHANIC_NOT_OWNED;
   return null;
 }
 export function assertOwnedMechanic(person,user) {

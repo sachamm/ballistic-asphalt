@@ -95,7 +95,7 @@ test("a frame waiting in the inventory is fitted later with the ordinary Easy in
   assert.deepEqual(a.system.service.salvaged,[]);
 });
 
-test("only the GM buys a sidecar frame, through the GM query",async()=>{
+test("only the owner or the GM buys a sidecar frame, through the GM query",async()=>{
   const {p,a}=await cycle();
   const payload={person:p.id,tools:"basic",frame:"lightSidecar"};
   await assert.rejects(resolveGmQuery({action:"purchaseSidecar",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);

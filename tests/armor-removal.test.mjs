@@ -91,7 +91,7 @@ test("armor typed in over its record can't be taken off into the inventory",asyn
   assert.equal(stored(a).length,0);
 });
 
-test("taking armor off is refused before the first build, for a player, on an empty layer and on a cycle's side",async()=>{
+test("taking armor off is refused before the first build, for a non-owner, on an empty layer and on a cycle's side",async()=>{
   const {a,payload}=await car({build:false});
   await assert.rejects(takeOff(a,payload),/Before the first build, armor is a design choice/);
   const {a:built,payload:pay}=await car();

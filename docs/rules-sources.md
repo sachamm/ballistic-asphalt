@@ -5729,7 +5729,7 @@ So both directions are Medium, up to three points per successful roll
     layer's per-point price, so a sale pays a quarter, scaled by the damage.
   - It is refused in these cases:
     - before the first build, when armor is still a design choice;
-    - for a user who owns neither the vehicle nor the mechanic;
+    - for a non-GM who doesn't own both the vehicle and the mechanic;
     - on a layer with no points;
     - while the armor is over its record;
     - while the design's body, sidecar frame, armor type or metal finish

@@ -2309,7 +2309,7 @@ test("replacing an original wheelguard in its vacant slot avoids the retrofit pr
   assert.equal(a.items.filter(item=>item.system.kind==="wheelguard").length,1);
 });
 
-test("accessory purchase preflight rejects weapons, separate services, skill, funds and players without expenditure",async()=>{
+test("accessory purchase preflight rejects weapons, separate services, skill, funds and non-owners without expenditure",async()=>{
   const p=driver("Mechanic"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);a.system.service={funds:40,minutes:0,log:[],salvaged:[]};
   const payload={preset:"wheelguard",corner:"front-left",person:p.id,tools:"basic"};
   // Every accessory preset now has an installation difficulty (#23), so these reach the funds check.

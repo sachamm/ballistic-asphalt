@@ -179,5 +179,7 @@ test("the sheet shows refit controls to the owner, keeps GM corrections GM-only 
   assert.match(template,/\{\{#if gm\}\}\{\{#if plantDrowned\}\}<div class="ba-buttons"><button type="button" data-action="clearDrowned">/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/refitAllowed:vehicle&&refitRefusal\(document,game\.user\)===null,gmConnected:Boolean\(game\.users\?\.activeGM\)/);
+  // The owner can choose what to buy: the preset selector is shown to them after the first build too.
+  assert.match(sheet,/presetAllowed:mayAddEquipment\(document,game\.user\)\|\|game\.user\.isGM\|\|refitRefusal\(document,game\.user\)===null/);
   assert.match(sheet,/mechanics:game\.actors\.filter\(actor=>actor\.type==="driver"&&mechanicRefusal\(actor,game\.user\)===null\)/);
 });

@@ -101,7 +101,7 @@ test("a suspension change the vehicle can't take is refused before any money mov
   assert.equal(poor.a.system.design.suspension,"heavy");assert.deepEqual(poor.a.system.service.salvaged,[]);
 });
 
-test("only the GM buys a suspension, through the GM query",async()=>{
+test("only the owner or the GM buys a suspension, through the GM query",async()=>{
   const {p,a}=await cycle();
   const payload={person:p.id,tools:"basic",target:"cycle",suspension:"offroad"};
   await assert.rejects(resolveGmQuery({action:"purchaseSuspension",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
