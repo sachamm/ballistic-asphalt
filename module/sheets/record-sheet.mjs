@@ -1743,7 +1743,7 @@ function recordSheet(Base) {
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
         facings:FACINGS.map(value=>({value,label:value})),
         designChoices:vehicle?[
-          {name:"body",label:"Body",options:choiceOptions(Object.keys(BODIES),document.system.design.body)},
+          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES),document.system.design.body)},
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:choiceOptions(Object.keys(PLANTS),document.system.design.plant)},
@@ -1753,7 +1753,7 @@ function recordSheet(Base) {
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])
         ]:[],
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name!=="reversed"&&Boolean(document.system.initialized)})):[],
+        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM,
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]

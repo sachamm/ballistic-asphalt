@@ -721,7 +721,7 @@ test("plant loss cancels starting and a fresh encounter clears the unfinished st
 
 test("first-build chassis and suspension choices cannot change during later recalculation",async()=>{
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);await command("build",a);
-  assert.deepEqual(a.toObject().system.originalConstruction,{chassis:"standard",suspension:"heavy",origin:"first-build",sidecarRecorded:true,sidecar:"",sidecarSuspension:""});
+  assert.deepEqual(a.toObject().system.originalConstruction,{chassis:"standard",suspension:"heavy",origin:"first-build",sidecarRecorded:true,sidecar:"",sidecarSuspension:"",bodyRecorded:true,body:"midsize",wheels:4,reversed:false});
   a.system.power.value=12;a.system.armor.front.value=7;
   a.system.design.chassis="heavy";await assert.rejects(command("build",a),/original chassis and suspension/);
   assert.equal(a.system.power.value,12);assert.equal(a.system.armor.front.value,7);assert.equal(a.system.originalConstruction.chassis,"standard");
@@ -733,7 +733,7 @@ test("legacy initialized vehicles record current choices without inventing histo
   const p=driver("Pilot"),a=vehicle("Car",p);game.actors.push(p,a);a.system.initialized=true;a.system.design.chassis="heavy";a.system.power.value=9;
   await a.createEmbeddedDocuments("Item",[{name:"Old plant",type:"component",system:{kind:"plant",durability:{value:6,max:10}}}]);
   await command("build",a);
-  assert.deepEqual(a.system.originalConstruction,{chassis:"heavy",suspension:"heavy",origin:"legacy-current",sidecarRecorded:true,sidecar:"",sidecarSuspension:""});assert.equal(a.system.power.value,9);assert.equal(a.items[0].system.durability.value,6);
+  assert.deepEqual(a.system.originalConstruction,{chassis:"heavy",suspension:"heavy",origin:"legacy-current",sidecarRecorded:true,sidecar:"",sidecarSuspension:"",bodyRecorded:true,body:"midsize",wheels:4,reversed:false});assert.equal(a.system.power.value,9);assert.equal(a.items[0].system.durability.value,6);
   a.system.design.chassis="standard";await assert.rejects(command("build",a),/original chassis and suspension/);
 });
 
