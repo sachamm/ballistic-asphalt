@@ -407,7 +407,7 @@ to-hit table's +1 for a pedestrian braced against a solid object. P. 38 gives
 - **Firer**: a pedestrian on foot in rubble firing a hand or tripod weapon
   gets `braced: +1`.
 
-Interpretations, flagged for Sacha on #13:
+Confirmed by Sacha on December 24, 2026, as built:
 - **The GM's other cover wins.** A pedestrian the GM marked peeking from, or
   completely behind, solid cover keeps that effect (-2, or untargetable) even
   when its square is in a rubble Region; rubble applies only with open or
