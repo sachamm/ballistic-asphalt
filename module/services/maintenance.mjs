@@ -5,6 +5,7 @@ import {maintenanceAttempt,serviceDifficulty,restoreDurability,repairPartsCost,A
 import {FACINGS,PLANTS} from "../rules/construction.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
 import {inventoryService,transferInventory} from "./inventory-service.mjs";
+import {removeSidecar} from "./sidecar-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
@@ -18,7 +19,7 @@ import {applyFundsTransaction} from "./funds.mjs";
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   if(!user.isGM)throw new Error("The GM resolves campaign service attempts.");
   if(state.active)throw new Error("Resolve service work between encounters.");
-  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock"],"service operation");
+  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
@@ -26,6 +27,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   payload={...payload,tools:mechanicToolChoice(person.items.contents,payload.tools)};
   assertPortableShop(actor,payload.tools);
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
+  if(action==="removeSidecar")return removeSidecar(actor,payload,person,roll,recalculate);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
   const facingArmor=payload.target?.startsWith("armor:"),armor=Boolean(facingArmor||guardTarget);

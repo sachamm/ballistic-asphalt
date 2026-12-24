@@ -142,7 +142,8 @@ function setPreviewFeedback(value) {
 // change, issue #236).
 export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,plant,design:designOverride}={}) {
   const crew = actor.system.crew;
-  const hasSidecar = Boolean(actor.system.design.sidecar);
+  // A design override that names a sidecar (a stored sidecar being refitted) checks it with its own armor.
+  const hasSidecar = Boolean((designOverride && "sidecar" in designOverride ? designOverride : actor.system.design).sidecar);
   const sc = hasSidecar ? (actor.system.sidecar ?? {}) : {};
   const scArmor = hasSidecar ? (sidecarArmorOverride ?? actor.system.sidecarArmor ?? {}) : {};
   return construction({ ...actor.system.design,...designOverride,...(plant?{plant}:{}),conditions:actor.system.conditions,speed:actor.system.speed, crew: crew.filter(member => member.role !== "passenger").length || 1,

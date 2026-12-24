@@ -11,6 +11,8 @@ const NOT_WEAPON_USE=new Set(["adjudicateMedical","clearStuckTransfer","adjustSe
 NOT_WEAPON_USE.add("purchasePlant");
 NOT_WEAPON_USE.add("changeTireType");
 NOT_WEAPON_USE.add("purchaseSidecar");
+// The GM takes a sidecar off its cycle into the parts inventory (#23).
+NOT_WEAPON_USE.add("removeSidecar");
 // The GM changes a vehicle's plastic armor type (#23).
 NOT_WEAPON_USE.add("changeArmorType");
 NOT_WEAPON_USE.add("clearDrowned");

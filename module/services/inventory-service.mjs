@@ -16,6 +16,7 @@ import {fundsBalance,withoutFunds} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction,nextTransactionId} from "./funds.mjs";
 import {inventorySaleQuote,saleVehicle} from "../rules/inventory-sale.mjs";
 import {STORED_ARMOR_KIND,STORED_ARMOR_NOT_INSTALLABLE} from "../rules/armor-type-change.mjs";
+import {REMOVAL_PENDING,refitPartIds} from "../rules/sidecar-removal.mjs";
 import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 
 // Installation and transfer each write more than one document (an embedded Item and the vehicle, or two vehicles).
@@ -41,16 +42,20 @@ const plantTypeOf=stock=>stock?.system?.kind==="plant"&&typeof stock.system.plan
 const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock)}:undefined;
 
 // A sidecar frame (issue #23) is not an item: fitting it sets the design's sidecar fields and the sidecar's live
-// record, with no armor and nothing mounted, and records it as the built sidecar, all in the one update that releases
-// its entry.
+// record, and records it as the built sidecar, all in the one update that releases its entry. A bought frame has no
+// armor and nothing mounted; a sidecar taken off a cycle (sidecar-removal.mjs) brings back its armor, with its damage,
+// and its mounted parts, which are created first under ids derived from the installation's saved id.
 const isSidecarFrame=stock=>stock?.system?.kind==="sidecarFrame";
 const FACES=["front","rear","left","right","top","underbody"];
+const storedSidecarArmor=stock=>Object.fromEntries(FACES.map(face=>{const facing=stock.system.sidecarArmor?.[face]??{};return [face,{value:facing.value??0,max:facing.max??0,metal:facing.metal??0,metalMax:facing.metalMax??0}];}));
+const mountedParts=stock=>Array.isArray(stock.system.mountedParts)?stock.system.mountedParts:[];
+const refitParts=(stock,itemId)=>{const parts=mountedParts(stock),ids=refitPartIds(itemId,parts.length);return parts.map((part,index)=>({...foundry.utils.deepClone(part),_id:ids[index]}));};
 function sidecarFitting(actor,stock) {
-  const design=sidecarFrameDesign(stock),none={value:0,max:0,metal:0,metalMax:0};
+  const design=sidecarFrameDesign(stock);
   return {
     ...Object.fromEntries(Object.entries(design).map(([key,value])=>[`system.design.${key}`,value])),
     "system.sidecar":{attached:true,detachedSpeed:0,passengerId:"",frame:design.sidecar,side:design.sidecarSide,spaces:SIDECAR_FRAMES[design.sidecar].spaces},
-    "system.sidecarArmor":Object.fromEntries(FACES.map(face=>[face,{...none}])),
+    "system.sidecarArmor":storedSidecarArmor(stock),
     // The paid fitting is now the built sidecar (Sacha, 2026-12-23).
     "system.originalConstruction.sidecarRecorded":true,"system.originalConstruction.sidecar":design.sidecar,"system.originalConstruction.sidecarSuspension":design.sidecarSuspension,
     // A cycle built without a sidecar had no original fitting; recording that keeps a bought frame from being taken
@@ -60,7 +65,12 @@ function sidecarFitting(actor,stock) {
 }
 // The design a stored part is checked against before it is bought or installed.
 export function proposedInstallDesign(actor,stock,designFor) {
-  if(isSidecarFrame(stock))return designFor(undefined,{design:sidecarFrameDesign(stock),sidecarAttached:true});
+  if(isSidecarFrame(stock)) {
+    // Its mounted parts not yet created (a rerun finds the ones it made) are checked with it.
+    const made=stock.installing?refitParts(stock,stock.installing.itemId):mountedParts(stock);
+    const parts=made.filter(part=>!part._id||!actor.items.get(part._id));
+    return designFor([...actor.items.contents.map(item=>item.toObject()),...parts],{design:sidecarFrameDesign(stock),sidecarAttached:true,sidecarArmor:storedSidecarArmor(stock)});
+  }
   return designFor([...actor.items.contents.map(item=>item.toObject()),stock],plantOptions(stock));
 }
 
@@ -96,7 +106,13 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
       await privately(`${stock.name} was not fitted; ${again}`,()=>weapon.update(fields));
       if(!hardwareFitted(actor,stock))throw new Error(`${stock.name} was not fitted (the weapon update was cancelled); ${again}.`);
     }
-  } else if(!isSidecarFrame(stock)&&!actor.items.get(itemId)) {
+  } else if(isSidecarFrame(stock)) {
+    const parts=refitParts(stock,itemId).filter(part=>!actor.items.get(part._id));
+    if(parts.length) {
+      const created=await privately(`${stock.name}: its mounted parts were not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",parts,{keepId:true}));
+      if(parts.some(part=>!created?.some(item=>item?.id===part._id)))throw new Error(`${stock.name}: its mounted parts were not created (their creation was cancelled); ${again}.`);
+    }
+  } else if(!actor.items.get(itemId)) {
     const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...installedItem(stock),_id:itemId}],{keepId:true}));
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
@@ -180,6 +196,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     // A power unit of another type is checked, charged and installed with that type's values.
     if(plantTypeOf(stock))stats=designFor(undefined,plantOptions(stock));
     if(stock.transfer)throw new Error(`${stock.name} is being transferred to another vehicle; transfer it again to finish before installing it.`);
+    if(stock.removing)throw new Error(REMOVAL_PENDING(stock));
     if(stock.installing)return resumeInstallation(actor,stock,stats,designFor,recalculate);
     await assertInstallable(actor,stock,stats,designFor);
     if(stock.system.kind==="tire") {
@@ -261,6 +278,7 @@ export async function transferInventory(actor,payload,user) {
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   if(resuming&&payload.destinationUuid&&payload.destinationUuid!==resuming.destinationUuid)throw new Error(`${entry.name} is already being transferred to ${destination.name}; transfer it there to finish.`);
   if(entry.installing)throw new Error(`${entry.name} has a saved installation; install it again to finish before transferring it.`);
+  if(entry.removing)throw new Error(REMOVAL_PENDING(entry));
   if(isHardware(entry))throw new Error(`${entry.name} was bought for a weapon on this vehicle; install it here or remove the entry.`);
   validateRulesContext(entry.system.rules);
   const transferId=resuming?.id??foundry.utils.randomID(16);

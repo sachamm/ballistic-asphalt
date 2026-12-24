@@ -3152,13 +3152,57 @@ that, build, encounter start and campaign purchases refuse any design whose
 sidecar frame or suspension differs from the record (`SIDECAR_LOCKED`),
 including adding or removing a sidecar by a design edit. The paid frame
 fitting updates the record in the same write that releases its inventory
-entry. The paid removal and the paid suspension upgrade will do the same. A
-vehicle recorded before this takes its current sidecar as the built one at
-its next build or encounter start.
-
-Removing a sidecar into the parts inventory, with its armor, mounted parts and
-damage, is a separate slice. Tests are in
+entry. Removal and refitting (below) do the same, and the paid suspension
+upgrade will too. A vehicle recorded before this takes its current sidecar as
+the built one at its next build or encounter start. Tests are in
 `tests/sidecar-frame-purchases.test.mjs`.
+
+**Sidecar removal and refitting.** Sacha (2026-12-23): taking a sidecar off a
+cycle is an Easy job. The sidecar goes into the cycle's parts inventory as one
+entry, and installing that entry refits it with an Easy roll, to the same
+cycle or to another eligible cycle after the usual transfer. Sacha's inventory
+rule is that a player can install a stored part on one of their cars, so a
+stored sidecar refits free, like every other stored part, with no retrofit
+charge. The removal is GM campaign service ("Remove sidecar" on the record
+sheet), between encounters, with the mechanic and tools chosen there
+(`module/rules/sidecar-removal.mjs`, `module/services/sidecar-removal.mjs`).
+
+The stored entry keeps:
+- the frame, suspension and side;
+- the armor material;
+- each facing's armor with its damage (current and full points, plastic and
+  metal);
+- the parts mounted on the sidecar (#234), each with its own damage.
+
+The roll's result, the stored entry, the cleared sidecar and the lock record
+are one ledger write. Deleting the parts from the cycle is a second write. The
+entry keeps a `removing` marker until the parts are gone. Running the removal
+again finishes it without another roll. A marked entry cannot be installed,
+transferred or sold. Refitting creates the parts first, under ids derived from
+the installation's saved id, so a stopped refit makes none twice. It then sets
+the design, the live sidecar, the stored armor and the lock record in the
+update that releases the entry.
+
+Removal is refused while:
+- someone rides in the sidecar;
+- the sidecar is detached or jettisoned;
+- an encounter is running;
+- a replacement or saved installation is pending on a sidecar part;
+- paid sidecar armor stock is waiting.
+
+Implementation readings, not yet confirmed by Sacha:
+- **Jettison joining.** The jettison joining goes with the sidecar, since
+  construction allows it only with an attached sidecar.
+- **Links.** A link that stays on the cycle drops the sidecar's weapons. A link
+  mounted on the sidecar is stored empty. The GM sets links up again after a
+  refit, because the parts' ids change.
+- **List price.** The entry is listed at the frame's price with its suspension
+  and wheel, as the frame purchase prices it.
+- **Sale.** Until the combined sale price is added (a later #23 change), a
+  stored sidecar carrying armor or parts cannot be sold. An empty frame sells
+  as a bought one does.
+
+Tests are in `tests/sidecar-removal.test.mjs`.
 
 Issue #236 selling from the parts inventory (Sacha's decision of 2026-12-23;
 the rules give no resale procedure). Anything bought, and anything taken off a
