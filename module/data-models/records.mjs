@@ -48,7 +48,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or

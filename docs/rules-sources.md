@@ -5488,5 +5488,31 @@ The orchestrator ruled that both follow from rulings Sacha has already made.
   - A player's request is refused on the server, with a message that points
     to the paid campaign purchase. The sheet hides the button from them.
 
-The body, wheel count and reversed-trike flag are still free after the first
-build. They wait on Sacha's ruling. Tests: `tests/tire-lock.test.mjs`.
+Tests: `tests/tire-lock.test.mjs`.
+
+**Body, wheel count and reversed-trike lock (issue #23).** Sacha ruled on
+2026-12-24 that the body, the wheel count and the reversed-trike layout lock
+after the first build, like the chassis and suspension. The rule basis:
+- p. 52 fixes the chassis and suspension from the original design.
+- p. 49 prices a six-wheeled chassis, and p. 54 prices the reversed trike as
+  an addition to the chassis price. Both are treated as chassis choices.
+- Changing the body means building a different vehicle. This is Sacha's
+  ruling.
+
+The values sit in the existing `originalConstruction` record, under
+`bodyRecorded`, `body`, `wheels` and `reversed` (`builtBody` and
+`BODY_LOCKED`, `module/rules/construction.mjs`). The recorded wheel count is
+the design's own, or its body family's default.
+
+The lock mirrors the chassis lock exactly:
+- The sheet disables the body, wheels and reversed controls once the
+  construction is recorded.
+- Every rebuild, encounter start and campaign purchase refuses a changed
+  design. This holds for players and the GM alike. As with the chassis, the
+  GM has no bypass, so a direct edit of the document must be set back before
+  the next rebuild.
+
+Before the first build, all three are free design choices. A record from
+before this lock takes the current values as the built ones at the next build
+or encounter start, as the sidecar record did (#242). Tests:
+`tests/body-lock.test.mjs`.

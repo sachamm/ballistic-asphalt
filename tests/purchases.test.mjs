@@ -64,7 +64,7 @@ test("original vehicle profile locks body, chassis and suspension and records ar
   assert.doesNotThrow(()=>assertOriginalProfile(design,profile));
   assert.throws(()=>assertOriginalProfile({...design,chassis:"heavy"},profile),/original chassis and suspension/);
   assert.throws(()=>assertOriginalProfile({...design,suspension:"offroad"},profile),/original chassis and suspension/);
-  assert.throws(()=>assertOriginalProfile({...design,body:"sedan"},profile),/original vehicle body/);
+  assert.throws(()=>assertOriginalProfile({...design,body:"sedan"},profile),/the body, the wheel count and the reversed-trike layout cannot be changed/);
   assert.throws(()=>armorPlan(midsizeDesign({body:"cycleHeavy",plant:"cycle3",wheels:2}),{front:10,left:5}),/front and rear armor/);
 });
 
