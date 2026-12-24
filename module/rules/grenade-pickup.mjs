@@ -16,6 +16,7 @@ export function grenadePickupRefusal(grenade,{scene,level=null,center}) {
   if(!grenade)return "Choose a live grenade lying on the ground.";
   if(grenade.insideVehicle)return "That grenade lies inside a vehicle; only its occupants can throw it out.";
   if(grenade.status!=="landed")return "A grenade in flight can't be picked up.";
+  if(grenade.heldBy)return "That grenade is already in someone's hands.";
   if(grenade.fuse!=="timer")return "Only a timed grenade can be picked up.";
   if(grenade.scene!==scene||(grenade.level??null)!==(level??null))return "That grenade is not on this character's scene and level.";
   if(!grenadeInReach(center,grenade.position))return "That grenade is out of reach: it must lie in this character's quarter-inch square or an adjacent one.";

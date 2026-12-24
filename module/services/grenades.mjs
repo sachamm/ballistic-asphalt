@@ -99,16 +99,19 @@ export async function pickUpGrenade(actor,payload,state,user,deps) {
     return timerEndsWhileHeld(grenade,now)?{settled:true,pose}:null;
   });
   const {token,scene}=aimed;
+  // The action is spent first, so a refused update leaves the grenade as it was.
+  await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
   for(const key of ["position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","heldBy","vehicle","fromVehicle","thrownOut","level"])delete grenade[key];
   Object.assign(grenade,{actor:actor.uuid,scene:scene.id,...levelRecord(token),pickedUp:true});
   if(aimed.checked?.settled) {
-    Object.assign(grenade,{position:{x:aimed.origin.x,y:aimed.origin.y},heldBy:actor.uuid,status:"landed"});
-    await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});await deps.saveEncounter(state);
+    const at={x:aimed.origin.x,y:aimed.origin.y};
+    Object.assign(grenade,{origin:at,target:at,placed:true,position:at,heldBy:actor.uuid,activatedAt:now,landsAt:now,status:"landed"});
+    await deps.saveEncounter(state);
     return `${actor.name}: picked up the ${grenade.type} grenade, but its timer runs out at the end of this phase, before it can be thrown; it goes off in ${actor.name}'s hands.`;
   }
   const {origin,target,placed,modifiers,lit}=aimed;
   Object.assign(grenade,{origin,target,placed,modifiers,activatedAt:now,landsAt:now+(placed?0:GRENADE_FLIGHT_PHASES),status:"flying"});
-  await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});await deps.saveEncounter(state);
+  await deps.saveEncounter(state);
   const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
   const left=grenade.detonatesAt-now;
   return `${actor.name}: picked up the ${grenade.type} grenade and ${placed?"placed it without a landing roll":`threw it; landing roll in five phases${grenadeLightNote(lit)}`}; its timer keeps running${!placed&&left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down and goes off at the end of the phase ${left} phase${left===1?"":"s"} from now`:""}.${reports.length?` ${reports.join("; ")}`:""}`;

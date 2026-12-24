@@ -70,6 +70,11 @@ test("a grenade picked up as its timer runs out goes off in the holder's hands w
   const report=await command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5});
   assert.match(report,/its timer runs out at the end of this phase, before it can be thrown; it goes off in Picker's hands/);
   assert.equal(saved.grenades[0].heldBy,b.uuid);assert.deepEqual(saved.grenades[0].position,{x:0.375,y:1.625});
+  // Nobody can take a held grenade from the holder, and no sheet offers it.
+  const c=driver("Snatcher");c.system.pedestrian={pace:"stationary"};game.actors.push(c);const cToken=token(c,0,100,0);saved.participants.push(c.uuid);
+  assert.deepEqual(liveGrenadeChoices(cToken,saved),[]);
+  await assert.rejects(command("pickUpGrenade",c,{grenadeId:grenade.id,x:0.375,y:4.5}),/already in someone's hands/);
+  assert.equal(saved.grenades[0].heldBy,b.uuid);
   await phases(2);
   assert.equal(saved.grenades.length,0);assert.deepEqual(saved.grenadeHistory.at(-1).position,{x:0.375,y:1.625});
   assert.equal(b.system.health.value,0);

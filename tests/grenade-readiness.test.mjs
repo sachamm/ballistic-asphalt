@@ -67,7 +67,7 @@ for(const [label,set,controls] of [
   }
 });
 
-test("seated, the driver's timer, a missing vehicle record and a crash's aimed-fire stop are explained",async()=>{
+test("seated, a driver may set a timer, and a missing vehicle record and a crash's aimed-fire stop are explained",async()=>{
   let s=await seatedCrew();
   // Sacha, 2026-12-23 (#17): drivers may set timers in combat.
   assert.equal(help(s.d,s.driverItem).timerUnavailable,"","the driver may set a timer");
