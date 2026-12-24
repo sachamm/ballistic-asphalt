@@ -4980,3 +4980,42 @@ effect), cutting a control cable, and remote control of fields laid before the
 encounter or outside it.
 
 Tests: `tests/remote-mines.test.mjs`.
+
+## Tire type changes and removed parts, December 23, 2026 (Issue #236)
+
+Sacha's decision recorded in issue #236 (2026-12-23):
+
+- **Tire type change.** The system records one tire type per vehicle, so a
+  change swaps the whole set. The new set costs the new tires' normal price
+  (the construction tire table, with p. 50's options) for every wheel, with
+  no p. 52 retrofit charge, and installs as a Trivial job (p. 41). It is GM
+  only, between encounters, through the GM query. The design must still pass
+  with the new tires. The charge, the new set at full DP, the stored old
+  tires and the service log are saved in one ledger update, so a retry
+  cannot charge twice. Repeating the request is refused ("already has these
+  tires"), and a failed roll charges nothing.
+- **Old tires.** Each tire still on a wheel becomes its own parts-inventory
+  entry with its current damage, in the shape tire salvage already stores.
+  It can be transferred, sold or installed like any stored tire. A missing
+  tire has nothing to store, though its wheel still gets a new tire. A stored
+  tire fits only a vehicle with the same tire specification (the existing
+  installation check).
+- **Every removal path stores the old part.** Audit of the existing paths:
+  - Tire and power-unit replacement need the old part salvaged first, and
+    salvage already stores it with its damage.
+  - Disposable replacement already stores the spent part.
+  - An armor purchase adds points and discards nothing.
+  - The tire type change was the remaining gap and now stores the old tires.
+
+My implementation readings, not confirmed by Sacha:
+
+- A wheel the GM has not yet recorded as replaced (a lost wheel) blocks the
+  change.
+- Radial and off-road tires cannot be combined, as in construction.
+
+**Open question for Sacha.** The free **Remove** button on an initialized
+vehicle still deletes the part rather than storing it. Making it store would
+turn Remove into a salvage with no roll, and the maintenance salvage action
+would then serve no purpose. Left as it is until Sacha decides.
+
+Tests: `tests/tire-change.test.mjs`.

@@ -52,7 +52,7 @@ function bodyTurretCapacity(body) {
   return 2;
 }
 
-function tireUnitProfile(design,spec={}) {
+export function tireUnitProfile(design,spec={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const isCycle=body.startsWith("cycle");
   if(spec.cycle!==undefined&&Boolean(spec.cycle)!==isCycle)throw new Error("The tire specification does not match the vehicle family.");
