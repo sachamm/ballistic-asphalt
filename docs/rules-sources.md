@@ -739,7 +739,7 @@ touches. The pure rule is `ditchFallCollision` in
   20–21). The contact is recorded like a fixed-obstacle contact and kept while
   the counter touches the ditch, so a fall is not repeated in place.
 
-Interpretations for Sacha to confirm:
+Interpretations confirmed by Sacha on 2026-12-23, as built:
 - **The far wall does not break.** p. 24 gives no DP for it and says the
   vehicle takes "full damage for its speed". Here the wall is a fixed object
   (p. 22) with no DP limit, so the vehicle takes all the ram damage it gives and
@@ -750,9 +750,11 @@ Interpretations for Sacha to confirm:
   own damage, which the "full damage for its speed" wording does not suggest,
   so they are not rolled.
 - **The GM triggers the fall.** Movement still stops at the ditch and reports
-  the fall; the GM then resolves it from the record sheet. Where the counter
-  rests in the ditch, and how the vehicle gets out, stay with the GM, since
-  p. 24 does not say.
+  the fall; the GM then resolves it from the record sheet. Sacha added that
+  striking the ditch's opposite side brings the car to a halt, which is what
+  the command already does (final speed 0, reported as stopping in the
+  ditch). Where the counter rests in the ditch, and how the vehicle gets out,
+  stay with the GM, since p. 24 does not say.
 
 Limits: the command uses the vehicle's speed when the GM resolves the fall,
 which is the speed movement reported unless the GM changed it in between. A
