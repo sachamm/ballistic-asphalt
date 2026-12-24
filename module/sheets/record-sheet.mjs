@@ -1354,7 +1354,11 @@ function recordSheet(Base) {
           return;
         }
         if(purchase.disabled){quoteOutput.textContent="Select a weapon or accessory preset for a campaign purchase.";return;}
-        const part=foundry.utils.deepClone(preset);part.system.mount=purchaseMount.value;if(this._checked("purchaseSidecar"))part.system.onSidecar=true;
+        const part=foundry.utils.deepClone(preset);part.system.mount=purchaseMount.value;
+        if(this._checked("purchaseSidecar")) {
+          if(this.document.system.sidecar?.attached===false){quoteOutput.textContent="The sidecar is detached; buy parts for it once it is attached again.";return;}
+          part.system.onSidecar=true;
+        }
         const plan=this.document.system.originalWeapons?.recorded?this.document.system.originalWeapons:weaponPlan(this.document.items.contents,{legacy:true});
         const price=weaponPurchaseQuote(part,plan,this.document.items.contents);
         quoteOutput.textContent=`$${price.total}: weapon $${price.base}, ammunition $${price.ammunition}, retrofit $${price.surcharge}. Failed installation leaves the purchased part in inventory.`;

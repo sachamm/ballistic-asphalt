@@ -81,6 +81,30 @@ test("first build keys sidecar parts apart: refilling an original sidecar slot i
   assert.equal(a.system.service.log.at(-2).retrofitCost,0);assert.equal(a.system.service.log.at(-2).originalMatch,true);
 });
 
+test("an original sidecar accessory slot is refilled without the charge, while the body's copy pays it",async()=>{
+  const {p,a,buy}=await sidecarCycle();
+  await a.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.extinguisher),_id:"sidecarExting001",system:{...structuredClone(PRESETS.extinguisher.system),location:"equipment",onSidecar:true}}],{keepId:true});
+  a.system.originalAccessories={recorded:false,origin:"",sidecarKeys:false,slots:[]};
+  await command("start");await command("end");
+  assert.equal(a.system.originalAccessories.sidecarKeys,true);
+  await command("removeEquipment",a,{itemId:"sidecarExting001"});
+  await buy("purchaseAccessory",{preset:"extinguisher"});
+  assert.equal(a.system.service.log.at(-2).retrofitCost,30);
+  await buy("purchaseAccessory",{preset:"extinguisher",sidecar:true});
+  assert.equal(a.system.service.log.at(-2).retrofitCost,0);
+  void p;
+});
+
+test("a sidecar part that overfills the sidecar is refused before any charge",async()=>{
+  const {a,buy}=await sidecarCycle();
+  await a.createEmbeddedDocuments("Item",[{_id:"sidecarFiller001",name:"Sidecar filler",type:"component",system:{kind:"accessory",location:"equipment",onSidecar:true,weight:0,cost:0,spaces:3,durability:{value:1,max:1}}}],{keepId:true});
+  await assert.rejects(buy("purchaseAccessory",{preset:"extinguisher",sidecar:true}),/Sidecar interior space exceeded/);
+  assert.equal(fundsBalance(a.system.service),5000);assert.deepEqual(a.system.service.salvaged,[]);
+  // The body still has room for the same part.
+  await buy("purchaseAccessory",{preset:"extinguisher"});
+  assert.equal(a.items.find(item=>item.system.kind==="extinguisher").system.onSidecar,undefined);
+});
+
 test("a plan recorded before sidecar keys keeps sharing its slots between the body and the sidecar",()=>{
   const gun=(extra)=>({type:"weapon",system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"front",...extra}});
   const legacy={recorded:true,origin:"first-build",slots:[{key:weaponDesignKey(gun({onSidecar:true})),count:1}]};
