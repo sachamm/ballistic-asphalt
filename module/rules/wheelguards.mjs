@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "./validation.mjs";
+import {metalFactors} from "./metal-finish.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
 
 export function wheelguardProfile(design,corner) {
@@ -16,7 +17,7 @@ export function wheelguardConstruction(design,data,factors=[1,1]) {
   if(plastic+metal===0)throw new Error("Install at least one wheelguard armor point.");
   const profile=wheelguardProfile(design,data.guardCorner),weight=profile.weightPerPoint*(plastic*factors[1]+metal*5);
   if(weight>profile.weightLimit+1e-8)throw new Error(`Wheelguard armor exceeds its ${profile.weightLimit} lb limit.`);
-  return {...profile,weight,cost:10*(plastic*factors[0]+metal*2.5)};
+  return {...profile,weight,cost:10*(plastic*factors[0]+metal*metalFactors(design.metalFinish)[0])};
 }
 
 export function workingWheelguards(items) {

@@ -34,7 +34,7 @@ test("p. 49's one-type rule: a change covers the whole layer and is refused when
   assert.throws(()=>armorTypeChangePlan({design,armorType:"fireproof",armor,items:[{system:{kind:"wheelguard",location:"equipment",guardArmor:{max:2}}}]}),/salvage them before changing it/);
   assert.throws(()=>armorTypeChangePlan({design,section:"sidecar",armorType:"fireproof",armor}),/no sidecar/);
   assert.throws(()=>armorTypeChangePlan({design,armorType:"steel",armor}),/armor type/);
-  assert.deepEqual(builtArmorTypes({armorType:"fireproof"},{}),{body:"fireproof",sidecar:""});
+  assert.deepEqual(builtArmorTypes({armorType:"fireproof"},{}),{body:"fireproof",sidecar:"",bodyMetal:"plain",sidecarMetal:""});
   assert.throws(()=>builtArmorTypes({armorType:"fireproof"},{body:"plastic"}),error=>error.message===ARMOR_TYPE_LOCKED);
 });
 
@@ -92,7 +92,7 @@ test("refusals come before any money moves: a player, short funds, a sidecar-les
 
 test("after the first build the armor type is not a free design edit",async()=>{
   const {a,payload}=await builtCar();
-  assert.deepEqual(a.system.armorTypes,{body:"plastic",sidecar:""});
+  assert.deepEqual(a.system.armorTypes,{body:"plastic",sidecar:"",bodyMetal:"plain",sidecarMetal:""});
   a.system.design.armorType="fireproof";
   await assert.rejects(command("build",a),error=>error.message===ARMOR_TYPE_LOCKED);
   await assert.rejects(command("start"),error=>error.message===ARMOR_TYPE_LOCKED);
@@ -114,7 +114,7 @@ test("a sidecar's armor changes on its own, priced by its frame, and may differ 
   const report=await command("changeArmorType",a,{section:"sidecar",armorType:"fireproof",person:p.id,tools:"basic"});
   assert.match(report,/Changed the sidecar's plastic armor from plastic to fireproof: \$330 for 30 points, including \$30 retrofit surcharge\./);
   assert.equal(a.system.design.sidecarArmorType,"fireproof");assert.equal(a.system.design.armorType,"plastic");
-  assert.deepEqual(a.system.armorTypes,{body:"plastic",sidecar:"fireproof"});
+  assert.deepEqual(a.system.armorTypes,{body:"plastic",sidecar:"fireproof",bodyMetal:"plain",sidecarMetal:"plain"});
   assert.deepEqual(a.system.armor.front,{value:10,max:10,metal:0,metalMax:0},"the cycle's own armor is untouched");
   assert.equal(stored(a).length,6);assert.ok(stored(a).every(entry=>entry.storedArmor.section==="sidecar"));
   assert.ok(refit(a).every(entry=>entry.section==="sidecar"&&entry.armorType==="fireproof"));

@@ -1160,8 +1160,9 @@ test("guard repair failures keep damage and funds while recording time",async()=
   await assert.rejects(command("service",a,{operation:"juryRig",target:`guard:${guard.id}:plastic`,person:p.id,tools:"basic"}),/repair only/);
 });
 
-for(const [material,cost,remaining]of [["plastic",166.67,833.33],["reflective",333.33,666.67]])test(`guard metal repair charges its ${material} material parts price`,async()=>{
-  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);a.system.design.armorType=material;a.system.armor.front.metalMax=1;
+// Sacha, 2026-12-23 (#23): the metal's own finish sets its repair price; reflective plastic beside it does not.
+for(const [material,finish,cost,remaining]of [["plastic","plain",166.67,833.33],["reflective","plain",166.67,833.33],["plastic","reflective",333.33,666.67]])test(`guard metal repair charges ${finish} metal's parts price over ${material} plastic`,async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);a.system.design.armorType=material;a.system.design.metalFinish=finish;a.system.armor.front.metalMax=1;
   await command("preset",a,{preset:"wheelguard"});const guard=a.items[0];await command("configureWheelguard",a,{itemId:guard.id,corner:"rear-left",plastic:0,metal:2});
   guard.system.guardMetal.value=0;guard.system.durability.value=0;a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
   await command("service",a,{operation:"repair",target:`guard:${guard.id}:metal`,person:p.id,tools:"basic"});
