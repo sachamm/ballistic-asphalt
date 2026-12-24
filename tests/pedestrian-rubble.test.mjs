@@ -74,10 +74,15 @@ test("stepping out of rubble in a later phase is an ordinary step",async()=>{
 });
 
 test("rubble to rubble is still limited to the phase-1 square",async()=>{
-  const {t,x0,step}=await walker();
-  await step(1);await command("next");await toPhase(2);
+  const {p,t,x0,step}=await walker();
+  await step(1);
+  // The rubble square is still the whole turn, even back onto open ground.
+  await assert.rejects(step(-1),/No quarter-inch step remains/);
+  await command("next");await assert.rejects(step(-1),/No quarter-inch step remains/);
+  // A fresh turn: rubble to rubble outside phase 1 is refused.
+  await toPhase(1);await finishTo(p,2);
   await assert.rejects(step(1),/only in phase 1/);
-  await command("next");await toPhase(1);
+  await finishTo(p,1);
   await step(1);assert.equal(t.x,x0+50);
   await assert.rejects(step(1),/one square per turn/);
 });
