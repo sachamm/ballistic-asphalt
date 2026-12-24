@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
-import {installationProcedure,installedPlantCharge} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge} from "../rules/purchases.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
@@ -43,10 +43,27 @@ function installedItem(stock) {
 // Finishes a saved successful installation: creates its item under the saved id unless it exists, then releases the
 // entry. Running it again after a stop neither rolls again nor makes a second item. A bought power unit's full charge
 // (Sacha, 2026-12-23) is saved with the release, as a value rather than an addition, so a rerun sets it only once.
+// Magazine hardware (Classic p. 57) is fitted to the weapon it was bought for: the feed takes the saved id, so a
+// rerun finds it already fitted; a selector is a flag, set once.
+const isHardware=stock=>MAGAZINE_HARDWARE_KINDS.includes(stock?.system?.kind);
+const hardwareWeapon=(actor,stock)=>actor.items.get(stock.system.weaponId);
+function hardwareFitted(actor,stock) {
+  const data=hardwareWeapon(actor,stock)?.system;
+  return hardwareOfKind(stock.system.kind)==="selector"?data?.magazineSwitch===true:Boolean(data?.magazines?.some(feed=>feed?.id===stock.installing.itemId));
+}
+const installedAlready=(actor,stock)=>isHardware(stock)?hardwareFitted(actor,stock):Boolean(actor.items.get(stock.installing.itemId));
+
 async function completeInstallation(actor,inventoryId,recalculate,stats) {
   const salvaged=foundry.utils.deepClone(actor.system.service?.salvaged??[]),index=salvaged.findIndex(part=>part?.inventoryId===inventoryId),stock=salvaged[index];
   const itemId=stock.installing.itemId,again="its successful roll is saved: install it again to finish, without another roll";
-  if(!actor.items.get(itemId)) {
+  if(isHardware(stock)) {
+    if(!hardwareFitted(actor,stock)) {
+      const weapon=hardwareWeapon(actor,stock),data=fitMagazineHardware(weapon,hardwareOfKind(stock.system.kind),itemId);
+      const fields=hardwareOfKind(stock.system.kind)==="selector"?{"system.magazineSwitch":true}:{"system.magazines":data.magazines,"system.durability.value":data.durability.value,"system.durability.max":data.durability.max};
+      await privately(`${stock.name} was not fitted; ${again}`,()=>weapon.update(fields));
+      if(!hardwareFitted(actor,stock))throw new Error(`${stock.name} was not fitted (the weapon update was cancelled); ${again}.`);
+    }
+  } else if(!actor.items.get(itemId)) {
     const created=await privately(`${stock.name} was not created; ${again}`,()=>actor.createEmbeddedDocuments("Item",[{...installedItem(stock),_id:itemId}],{keepId:true}));
     if(!created?.some(item=>item?.id===itemId))throw new Error(`${stock.name} was not created (its creation was cancelled); ${again}.`);
   }
@@ -72,6 +89,14 @@ async function assertInstallable(actor,stock,stats,designFor) {
   if(stock.system.kind==="wheelguard"&&actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))throw new Error("This wheel position already has a shroud.");
   if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
   if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)throw new Error("The salvaged power unit does not match the design.");
+  if(isHardware(stock)) {
+    const weapon=hardwareWeapon(actor,stock);
+    if(!weapon)throw new Error(`The weapon ${stock.name} was bought for is no longer on this vehicle; remove this entry.`);
+    const data=fitMagazineHardware(weapon,hardwareOfKind(stock.system.kind),stock.installing?.itemId??"install-check");
+    const proposed=designFor(actor.items.contents.map(item=>item.id===weapon.id?{...item.toObject(),system:data}:item.toObject()));
+    if(!proposed.valid)throw new Error(proposed.errors.join(" "));
+    return assertPaid(actor,stock);
+  }
   const proposed=designFor([...actor.items.contents.map(item=>item.toObject()),stock]);
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   await assertPaid(actor,stock);
@@ -80,7 +105,7 @@ async function assertInstallable(actor,stock,stats,designFor) {
 // A saved successful roll is finished only if the part still fits the vehicle as it is now (another part may have
 // taken its place meanwhile); otherwise it stops for the GM. Once its item exists, only the release is left.
 async function resumeInstallation(actor,stock,stats,designFor,recalculate) {
-  if(!actor.items.get(stock.installing.itemId)) {
+  if(!installedAlready(actor,stock)) {
     try{
       // An item created by this run and then salvaged (its id logged) is not created again.
       if((actor.system.service?.log??[]).some(record=>record?.operation==="salvage"&&record.success&&record.itemId===stock.installing.itemId))throw new Error("Its item was already created and later salvaged; remove this entry instead of installing it again");
@@ -191,6 +216,7 @@ export async function transferInventory(actor,payload,user) {
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   if(resuming&&payload.destinationUuid&&payload.destinationUuid!==resuming.destinationUuid)throw new Error(`${entry.name} is already being transferred to ${destination.name}; transfer it there to finish.`);
   if(entry.installing)throw new Error(`${entry.name} has a saved installation; install it again to finish before transferring it.`);
+  if(isHardware(entry))throw new Error(`${entry.name} was bought for a weapon on this vehicle; install it here or remove the entry.`);
   validateRulesContext(entry.system.rules);
   const transferId=resuming?.id??foundry.utils.randomID(16);
   if(!resuming) {

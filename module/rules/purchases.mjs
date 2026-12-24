@@ -6,6 +6,7 @@ import {wheelguardConstruction} from "./wheelguards.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
+import {extraMagazine} from "./ammunition.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
@@ -109,6 +110,62 @@ export function weaponPlan(items,{legacy=false}={}) {
     counts.set(key,(counts.get(key)??0)+quantity);
   }
   return {recorded:true,origin:legacy?"legacy-current":"first-build",sidecarKeys:true,slots:[...counts].map(([key,count])=>({key,count}))};
+}
+
+// Magazine hardware (Classic p. 57): an extra feed costs $50 and adds 15 lb, one interior space and one weapon DP
+// (it arrives empty; its rounds are bought by reloading); a selector costs $250. Bought for one installed weapon,
+// it is held as paid stock bound to that weapon. A feed installs as a Trivial job (the p. 41 salvage list names
+// magazines); a selector, which no list names, at Easy (Sacha, 2026-12-23: salvage difficulty).
+export const MAGAZINE_HARDWARE={
+  magazine:{kind:"magazine",label:"Extra magazine",cost:50,weight:15,spaces:1},
+  selector:{kind:"magazineSelector",label:"Magazine selector",cost:250,weight:0,spaces:0}
+};
+export const MAGAZINE_HARDWARE_KINDS=Object.values(MAGAZINE_HARDWARE).map(entry=>entry.kind);
+export const hardwareOfKind=kind=>Object.keys(MAGAZINE_HARDWARE).find(key=>MAGAZINE_HARDWARE[key].kind===kind)??null;
+// Original hardware is counted per weapon design slot (mount and type), like original weapons.
+export const magazineHardwareKey=(weapon,hardware)=>JSON.stringify([weaponDesignKey(weapon),hardware]);
+const hardwareCount=(data,hardware)=>hardware==="magazine"?(data.magazines?.length??0):(data.magazineSwitch?1:0);
+
+export function magazinePlan(items,{legacy=false}={}) {
+  const counts=new Map();
+  for(const item of items.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.personal)) {
+    for(const hardware of Object.keys(MAGAZINE_HARDWARE)) {
+      const count=hardwareCount(item.system,hardware)*(item.system.quantity??1);
+      if(count)counts.set(magazineHardwareKey(item,hardware),(counts.get(magazineHardwareKey(item,hardware))??0)+count);
+    }
+  }
+  return {recorded:true,origin:legacy?"legacy-current":"first-build",slots:[...counts].map(([key,count])=>({key,count}))};
+}
+
+// Whether a weapon can take this hardware now; returns the weapon data with it fitted.
+export function fitMagazineHardware(weapon,hardware,id) {
+  if(weapon?.type!=="weapon"||weapon.system.location==="cargo"||weapon.system.personal)throw new Error("Choose an installed weapon.");
+  const data=weapon.system;
+  choice(hardware,Object.keys(MAGAZINE_HARDWARE),"magazine hardware");
+  if(data.kind==="laser"||data.disposable)throw new Error("This weapon does not support magazine hardware.");
+  if((data.durability?.value??0)<=0)throw new Error("The weapon is destroyed.");
+  if(data.juryRigged)throw new Error("Replace the jury-rigged weapon before adding hardware.");
+  if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records first.");
+  if(hardware==="selector") {
+    if(data.magazineSwitch)throw new Error("A magazine selector is already installed.");
+    return {...structuredClone(data),magazineSwitch:true};
+  }
+  const feed=extraMagazine(data,id);
+  return {...structuredClone(data),magazines:[...structuredClone(data.magazines??[]),feed],durability:{value:data.durability.value+1,max:data.durability.max+1}};
+}
+
+// The p. 52 ten-percent charge applies unless the hardware fills a vacant original slot: the weapon slot's original
+// hardware outnumbers what its weapons now carry plus hardware already bought and waiting (pending).
+export function magazinePurchaseQuote(weapon,hardware,{original=null,installed=[],pending=0}={}) {
+  fitMagazineHardware(weapon,hardware,"quote-check");
+  const spec=MAGAZINE_HARDWARE[hardware],key=magazineHardwareKey(weapon,hardware);
+  const plan=activePlan(original)??{slots:[]};
+  const originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
+  const fitted=installed.filter(item=>item.type==="weapon"&&item.system.location!=="cargo"&&!item.system.personal&&weaponDesignKey(item)===weaponDesignKey(weapon)).reduce((sum,item)=>sum+hardwareCount(item.system,hardware)*(item.system.quantity??1),0);
+  const originalMatch=fitted+finite(pending,"Pending magazine hardware",{min:0,integer:true})<originalCount;
+  const base=spec.cost,surcharge=originalMatch?0:roundCurrency(base*0.1);
+  const {difficulty,batchSize}=installationProcedure({type:"component",system:{kind:spec.kind}});
+  return {category:"magazine",hardware,key,base,ammunition:0,surcharge,originalMatch,total:roundCurrency(base+surcharge),weight:spec.weight,installDifficulty:difficulty,batchSize,installSupported:true};
 }
 
 export function weaponPurchaseQuote(item,original,installed) {

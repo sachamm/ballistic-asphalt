@@ -2828,7 +2828,8 @@ Campaign GM purchases of
 component presets now share the weapon purchase path. They debit service funds,
 store the paid part, make the installation roll and leave the part in inventory
 if the roll fails. Every purchasable accessory preset now has an installation difficulty.
-Tires, ammunition and magazines keep their own replacement and reload services.
+Tires and ammunition keep their own replacement and reload services; magazine
+hardware has its own paid purchase (see "Issue #23 paid magazine hardware").
 Wheelguards take the chosen built wheel position and the vehicle's armor
 material, and refuse a position that already has a guard. Vehicles record an
 original accessory plan at first build, or a labeled `legacy-current` plan for
@@ -2895,6 +2896,41 @@ it**, so no recharge service is needed. Built as follows:
 The rules are `purchasedPlantPart` and `installedPlantCharge` in
 `module/rules/purchases.mjs`, and the command is `purchasePlant`. Tests are in
 `tests/plant-purchase.test.mjs`.
+
+Issue #23 paid magazine hardware (Classic 2014 p. 57 for the extra feed's $50,
+15 lb, one space and one weapon DP and the $250 selector; p. 41 for the
+installation rolls; p. 52 for the ten-percent charge). Between encounters the
+GM can buy an extra feed or a selector for one installed weapon from the
+weapon's row on the vehicle sheet. It goes through the paid-part path: the
+charge and a paid stock entry bound to that weapon are saved together, then
+the installation roll follows, and a failed roll leaves the entry in the parts
+inventory to be installed later with no further charge.
+
+- A feed installs as a Trivial job, because the p. 41 salvage list names
+  magazines. A selector installs at Easy, its salvage difficulty under
+  Sacha's 2026-12-23 rule for parts the lists do not name.
+- A bought feed arrives empty; its rounds are bought by reloading. It adds one
+  DP to the weapon, as a feed fitted at construction does.
+- Installing fits the hardware to the weapon instead of creating an item. A
+  feed takes the installation's saved id, so finishing a stopped installation
+  again finds it fitted and adds no second feed; the selector is a flag set
+  once. A weapon that is gone, destroyed, jury-rigged, grouped or already has
+  a selector refuses the installation before the roll; a beam or single-use
+  weapon cannot take hardware at all. Hardware bound to a weapon cannot be
+  transferred to another vehicle.
+- The vehicle records its original hardware per weapon slot (mount and weapon
+  type) at first build, or the hardware fitted when the record is first needed
+  on an older vehicle (`legacy-current`). Hardware that refills a vacant
+  original slot (for example on a replacement weapon in an original weapon's
+  slot) pays no retrofit charge; hardware already bought and waiting counts as
+  fitted, so two purchases cannot both claim one waiver. Only one selector per
+  weapon can wait in the inventory.
+- The design check counts the new feed, and any feeds already bought for the
+  weapon, before anything is charged.
+- The free "Add empty magazine" and "Install selector" buttons remain design
+  tools, like the other design and setup tools.
+
+Tests are in `tests/paid-magazines.test.mjs`.
 
 Issue #23 paid sidecar armor (Classic 2014 p. 52 for the sidecar frames'
 per-point armor cost and weight, armor in all six locations and one material
