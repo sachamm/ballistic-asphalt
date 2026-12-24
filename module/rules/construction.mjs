@@ -34,7 +34,7 @@ export const builtSidecar=design=>({sidecar:design.sidecar??"",sidecarSuspension
 // options, so they are chassis choices; and changing the body means building a different vehicle. The wheel count is
 // the design's, or its body family's default. A record from before this (no bodyRecorded) adopts the current values.
 export const BODY_LOCKED="After the first build, the body, the wheel count and the reversed-trike layout cannot be changed on this vehicle; like the chassis, they are part of the original design.";
-export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels??(body.startsWith("cycle")?2:body.startsWith("trike")?3:4)),reversed:Boolean(design.reversed)};};
+export const builtBody=design=>{const body=String(design.body??"");return {body,wheels:Number(design.wheels)||(body.startsWith("cycle")?2:body.startsWith("trike")?3:4),reversed:Boolean(design.reversed)};};
 export function originalConstruction(design,record={},legacy=false) {
   if(record.chassis||record.suspension) {
     if(design.chassis!==record.chassis||design.suspension!==record.suspension)throw new Error("The original chassis and suspension cannot be changed on this vehicle.");
@@ -47,7 +47,7 @@ export function originalConstruction(design,record={},legacy=false) {
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
     else {
       const now=builtBody(design);
-      if(now.body!==record.body||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
+      if(now.body!==(record.body??"")||now.wheels!==Number(record.wheels)||now.reversed!==Boolean(record.reversed))throw new Error(BODY_LOCKED);
     }
     return next;
   }

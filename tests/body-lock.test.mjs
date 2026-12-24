@@ -29,6 +29,7 @@ const CHANGES=[
 test("the record holds the body, the wheel count (or its family default) and the reversed flag",()=>{
   assert.deepEqual(builtBody({body:"midsize",wheels:6}),{body:"midsize",wheels:6,reversed:false});
   assert.deepEqual(builtBody({body:"cycleHeavy"}),{body:"cycleHeavy",wheels:2,reversed:false});
+  assert.deepEqual(builtBody({body:"midsize",wheels:""}),{body:"midsize",wheels:4,reversed:false},"an empty count is the family default");
   assert.deepEqual(builtBody({body:"trikeMedium",reversed:true}),{body:"trikeMedium",wheels:3,reversed:true});
   const design={body:"midsize",chassis:"standard",suspension:"heavy",wheels:4};
   const record=originalConstruction(design);
