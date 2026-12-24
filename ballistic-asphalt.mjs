@@ -36,9 +36,9 @@ Hooks.on("getHeaderControlsRegionConfig",addTerrainHeaderControl);
 // Scene edges (#209): edge fields on the Wall form, checked before each save.
 Hooks.on("renderWallConfig",addEdgeWallFields);
 Hooks.on("preCreateWall",checkEdgeWallCreate);
+Hooks.on("preUpdateWall",checkEdgeWallUpdate);
 // Road surfaces (#245): the unmarked-ground setting on the Scene form.
 Hooks.on("renderSceneConfig",addUnmarkedGroundField);
-Hooks.on("preUpdateWall",checkEdgeWallUpdate);
 Hooks.on("preCreateToken",normalizeCounter);
 Hooks.on("updateActor",(actor,changes)=>{if(inspectionRightsChanged.actor(actor,changes))closeConcealedRecords();});
 Hooks.on("updateUser",(user,changes)=>{if(inspectionRightsChanged.user(user,changes))closeConcealedRecords();});

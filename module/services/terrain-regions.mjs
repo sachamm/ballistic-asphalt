@@ -200,11 +200,11 @@ async function settleSurface(actor,token,{tokenPose,refresh,to=null,halted=null}
   const snapshot=conditionsRecord(actor),geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   const setting=sceneUnmarkedGround(token.parent);
-  if(!surfaceRulesApply(regions,setting))return [];
+  if(!surfaceRulesApply(regions,setting))return clearStraddling(actor);
   const current=roadConditions(actor.system.conditions).surface,kept=`road surface left as ${SURFACES[current]}`;
-  if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`];
+  if(halted)return [`${actor.name}: ${kept}; automation stopped at ${halted}, so the GM sets the surface once the vehicle is placed`,...await clearStraddling(actor)];
   const at=geometry.pose;
-  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>SAME_PLACE)return [`${actor.name}: the counter is not where this move ended; ${kept}, GM sets it`];
+  if(to&&Math.hypot(at.x-to.x,at.y-to.y)>SAME_PLACE)return [`${actor.name}: the counter is not where this move ended; ${kept}, GM sets it`,...await clearStraddling(actor)];
   const design=actor.system.design??{};
   const end=footprintSurface(regions,at,{length:geometry.length,width:geometry.width,body:design.body,reversed:Boolean(design.reversed)},setting);
   const unmarked=`unmarked ground (${(setting??DEFAULT_UNMARKED_GROUND)==="offroad"?"off-road":"road"})`;
@@ -212,13 +212,12 @@ async function settleSurface(actor,token,{tokenPose,refresh,to=null,halted=null}
   const reports=[];
   if(end.surface!==current) {
     const result=await writeRoadConditions(actor,{surface:end.surface},{snapshot});
-    if(result.reason==="inconsistent")reports.push(`${actor.name}, ${names}: road surface change to ${SURFACES[end.surface]} needs review. ${CONDITIONS_INCONSISTENT}`);
-    else if(!result.saved)reports.push(`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`);
-    else {
-      // The move is already committed: a failed refresh is reported, not thrown.
-      try{await refresh(actor);reports.push(`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`);}
-      catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);reports.push(`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`);}
-    }
+    // An unsaved surface leaves the record to the GM, so the straddle is not recorded against it either.
+    if(result.reason==="inconsistent")return [`${actor.name}, ${names}: road surface change to ${SURFACES[end.surface]} needs review. ${CONDITIONS_INCONSISTENT}`,...await clearStraddling(actor)];
+    if(!result.saved)return [`${actor.name}, ${names}: road surface not changed to ${SURFACES[end.surface]}. ${result.reason==="changed"?CONDITIONS_CHANGED:CONDITIONS_UNCONFIRMED}`,...await clearStraddling(actor)];
+    // The move is already committed: a failed refresh is reported, not thrown.
+    try{await refresh(actor);reports.push(`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; handling class ${actor.system.handlingClass}`);}
+    catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);reports.push(`${actor.name}, ${names}: road surface ${SURFACES[current]} to ${SURFACES[end.surface]}; equipment handling was not refreshed. ${EQUIPMENT_UNREFRESHED}`);}
   }
   return [...reports,...await recordStraddling(actor,end)];
 }
@@ -226,12 +225,20 @@ async function settleSurface(actor,token,{tokenPose,refresh,to=null,halted=null}
 // Whether the vehicle ends with its wheels on different surfaces (#245), saved for the record sheet; maneuvers
 // work it out again along their own path. Reported while it straddles; an unconfirmed save is reported too.
 async function recordStraddling(actor,end) {
-  const surfaces=[...new Set(end.wheels)].map(kind=>SURFACES[kind]).join(" and ");
-  const note=end.straddling?[`${actor.name} straddles ${surfaces}: its maneuvers take +D1 while it does`]:[];
-  if(Boolean(actor.system.straddling)===end.straddling)return note;
-  try{await actor.update({"system.straddling":end.straddling});}
+  const names=[...new Set(end.wheels)].map(kind=>SURFACES[kind]);
+  const surfaces=names.length>1?`${names.slice(0,-1).join(", ")} and ${names.at(-1)}`:names.join("");
+  return saveStraddling(actor,end.straddling,end.straddling?[`${actor.name} straddles ${surfaces}: its maneuvers take +D1 while it does`]:[]);
+}
+// Where the system does not settle the surface (no surface rules on the scene, automation stopped, or the GM
+// sets it), a straddle saved earlier no longer describes the vehicle and is cleared.
+export async function clearStraddling(actor) {
+  return actor.system.straddling?saveStraddling(actor,false,[]):[];
+}
+async function saveStraddling(actor,value,note) {
+  if(Boolean(actor.system.straddling)===value)return note;
+  try{await actor.update({"system.straddling":value});}
   catch(error){console.warn("ballistic-asphalt | straddling record rejected",error);}
-  return Boolean(actor.system.straddling)===end.straddling?note:[...note,`${actor.name}: whether it straddles surfaces was not confirmed saved; the next maneuver still works it out from its path`];
+  return Boolean(actor.system.straddling)===value?note:[...note,`${actor.name}: whether it straddles surfaces was not confirmed saved; the next maneuver still works it out from its path`];
 }
 
 // Water Regions the saved counter is in.

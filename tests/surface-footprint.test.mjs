@@ -131,3 +131,26 @@ test("a move that stays on its recorded surface changes nothing and writes nothi
   assert.doesNotMatch(await move(),/road surface|straddles/);
   assert.equal(writes,0);assert.equal(car.system.conditions.surface,"gravel");assert.equal(car.system.handlingClass,3);
 });
+
+test("a saved straddle is cleared when the vehicle stops straddling, on a scene without surface rules, and by the GM (pre-review)",async()=>{
+  const {car,move}=await moving();
+  car.system.straddling=true;
+  // No surface Regions and no setting: the system no longer settles the surface, so the old straddle goes.
+  await move();assert.equal(car.system.straddling,false);
+  resetGameplay();
+  const paved=await moving();paved.car.system.straddling=true;
+  terrainRegion("Highway",{kind:"paved"},[rect(0,0,600,800)]);
+  assert.doesNotMatch(await paved.move(),/straddles/);assert.equal(paved.car.system.straddling,false);
+  paved.car.system.straddling=true;
+  assert.match(await command("conditions",paved.car,{surface:"gravel",weather:"dry",bank:"flat"}),/gravel/);
+  assert.equal(paved.car.system.straddling,false);
+});
+
+test("an unsaved surface change records no straddle either (pre-review)",async()=>{
+  const {car,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[rect(175,380,100,120)]);
+  const update=car.update;car.update=async function(patch,...rest){return Object.hasOwn(patch,"system.conditions")?undefined:update.call(this,patch,...rest);};
+  const report=await move();
+  assert.match(report,/road surface not changed to Open country/);assert.doesNotMatch(report,/straddles/);
+  assert.ok(!car.system.straddling);
+});

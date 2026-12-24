@@ -311,6 +311,9 @@ How it is built:
   counter, with the same checked write and read-back as before. It still
   leaves the surface to the GM when automation stopped earlier in the move, or
   when the saved counter is not where the move ended.
+- A recorded straddle is cleared wherever the system does not settle the
+  surface: on a scene without surface rules, when the surface is left to the
+  GM or not confirmed saved, and when the GM sets the road conditions.
 
 My implementation readings, not confirmed by Sacha:
 
