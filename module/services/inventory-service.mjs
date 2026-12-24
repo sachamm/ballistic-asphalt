@@ -146,6 +146,8 @@ async function assertInstallable(actor,stock,stats,designFor) {
   if(isSidecarFrame(stock)) {
     if(!String(actor.system.design.body??"").startsWith("cycle"))throw new Error(`${stock.name} fits only a cycle.`);
     if(actor.system.design.sidecar)throw new Error(`This cycle already has a sidecar; ${stock.name} can be fitted once it is removed.`);
+    // The last sidecar's parts may still be on the cycle.
+    if((actor.system.service?.salvaged??[]).some(entry=>entry?.removing))throw new Error(`Finish the last sidecar's removal (run Remove sidecar again) before fitting ${stock.name}.`);
     const proposed=proposedInstallDesign(actor,stock,designFor);
     if(!proposed.valid)throw new Error(proposed.errors.join(" "));
     return assertPaid(actor,stock);
@@ -356,11 +358,15 @@ export async function sellInventory(actor,payload,state,user) {
   const source=serviceCopy(actor),index=source.salvaged.findIndex(part=>part.inventoryId===payload.target.slice(6));
   if(index<0)throw new Error("The salvaged inventory entry has changed; select it again.");
   const entry=source.salvaged[index];
-  const {listPrice,condition,price}=inventorySaleQuote(entry,saleVehicle(actor));
+  const {listPrice,condition,price,lines}=inventorySaleQuote(entry,saleVehicle(actor));
+  // A stored sidecar sells as the sum of its frame, armor and mounted parts; each line is logged.
+  const lineText=line=>`${line.label} $${line.price} (quarter of $${line.listPrice}${line.condition.rated?`, ${line.condition.value}/${line.condition.max} ${line.unit}`:""})`;
+  const conditionText=lines?`combined: ${lines.map(lineText).join("; ")}`:condition.rated?`${condition.value}/${condition.max} DP`:"no DP rating";
   const txId=nextTransactionId();
   source.salvaged.splice(index,1);
-  source.log.push({operation:"sale",success:true,minutes:0,target:entry.name,inventoryId:entry.inventoryId,txId,listPrice,condition:condition.rated?`${condition.value}/${condition.max} DP`:"no DP rating",amount:price,part:entry});
+  source.log.push({operation:"sale",success:true,minutes:0,target:entry.name,inventoryId:entry.inventoryId,txId,listPrice,condition:conditionText,...(lines?{lines}:{}),amount:price,part:entry});
   const result=await privately(`The sale of ${entry.name} was not saved, so nothing was credited`,()=>applyFundsTransaction(actor,{txId,delta:price,kind:"sale",label:entry.name},{"system.service.salvaged":source.salvaged,"system.service.log":source.log}));
   if(result?.cancelled)throw new Error(`The sale of ${entry.name} was cancelled; nothing was credited.`);
+  if(lines)return `${actor.name}: sold ${entry.name} for $${price}, a quarter of each piece's list price after damage: ${lines.map(lineText).join("; ")}; service funds $${result.after}.`;
   return `${actor.name}: sold ${entry.name} for $${price} (a quarter of its $${listPrice} list price${condition.rated?`, at ${condition.value}/${condition.max} DP`:", no DP rating"}); service funds $${result.after}.`;
 }

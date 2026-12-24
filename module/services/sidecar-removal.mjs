@@ -23,7 +23,7 @@ const serviceCopy=actor=>{
 
 export async function removeSidecar(actor,payload,person,roll,recalculate) {
   const pending=(actor.system.service?.salvaged??[]).find(entry=>entry?.removing);
-  if(pending)return `${pending.name}: finishing its removal from its saved successful roll.${await finishRemoval(actor,pending.inventoryId,recalculate)}`;
+  if(pending)return `${pending.name}: removal finished from its saved successful roll.${await finishRemoval(actor,pending.inventoryId,recalculate)}`;
   const refusal=sidecarRemovalRefusal(actor.system,actor.items.contents);
   if(refusal)throw new Error(refusal);
   const skill=characterSkill(person.system,"mechanic"),wounded=person.system.health.value===2;
