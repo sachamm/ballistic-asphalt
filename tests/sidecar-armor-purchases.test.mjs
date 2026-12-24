@@ -78,7 +78,8 @@ test("paid sidecar stock is refused once the sidecar is detached or replaced, be
   const stockId=a.system.service.armorStock[0].stockId,log=a.system.service.log.length;
   a.system.sidecar.attached=false;
   await assert.rejects(command("installArmor",a,{stock:stockId,person:p.id,tools:"basic"}),/sidecar is detached/);
-  a.system.sidecar.attached=true;a.system.design.sidecar="lightSidecar";
+  // A replaced frame (as a paid removal and purchase leave it).
+  a.system.sidecar.attached=true;a.system.design.sidecar="lightSidecar";a.system.originalConstruction.sidecar="lightSidecar";
   await assert.rejects(command("installArmor",a,{stock:stockId,person:p.id,tools:"basic"}),/does not match the vehicle's sidecar/);
   // The unmatched stock also blocks body armor purchases until resolved, as body stock does.
   await assert.rejects(command("purchaseArmor",a,{...payload,section:"body",facing:"front"}),/does not match the vehicle's sidecar/);
