@@ -9,7 +9,9 @@ import {personalLoad,personalLoadedPrice} from "../rules/personal-equipment.mjs"
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
-import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
@@ -288,8 +290,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   });
   const local = carrier ? localState(carrier, state) : {};
   if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-  const clouds = roadZones(source.parent, sourceShape.scale, undefined, {token: source}).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
-  const crossedCloud = cloudDistance(first, second, clouds);
+  // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from its body, 3 ft) to the target point.
+  const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
+  const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...second, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
   if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke or paint cloud blocks this beam weapon.");
   const cloudMeasures = Math.ceil(crossedCloud / 0.5);
   const key = `${state.id}:${state.turn}`;

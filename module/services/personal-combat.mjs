@@ -5,7 +5,9 @@ import {airborneFireModifier} from "../rules/airborne.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {personalLoad,personalGunnery,personalDamage} from "../rules/personal-equipment.mjs";
 import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/pedestrians.mjs";
-import {phaseStamp,cloudDistance} from "../rules/hazards.mjs";
+import {phaseStamp} from "../rules/hazards.mjs";
+import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -84,13 +86,15 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const firerArc=facing(second,first),targetArc=facing(first,second),relative=effectiveTargetSpeed({firerSpeed:speed,targetSpeed,firerInTargetArc:["left","right"].includes(firerArc)?"side":firerArc,targetInFirerArc:["left","right"].includes(targetArc)?"side":targetArc,approaching:headingsApproaching(first.rotation,second.rotation)});
   const local=carrier?localState(carrier,state):{};
   if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
-  const clouds=roadZones(source.parent,tokenPose(source).scale,undefined,{token:source}).filter(zone=>["smoke","paint","burningOil"].includes(zone.data.kind)).map(zone=>counterCorners(zone.pose,zone.length,zone.width));
-  if(data.personalBeam&&cloudDistance(first,second,clouds)>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
+  // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from its body, 3 ft) to the target point.
+  const clouds=sceneCloudVolumes(source.parent,tokenPose(source).scale,roadZones);
+  const crossed=cloudLineDistance({...first,z:counterElevation(source)+firingHeight({pedestrian:!carrier})},{...second,z:counterElevation(target)+targetHeight({pedestrian:person,part})},clouds);
+  if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const vision=personalVision(actor,{night:state.nightCombat});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
-  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(cloudDistance(first,second,clouds)/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
+  const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-Math.ceil(crossed/0.5),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
   if(waterTire)modifiers.water=waterTire;
   // Fired from aboard a vehicle in flight: -2, as for its own weapons.
   const airborne=carrier?airborneFireModifier(local):0;

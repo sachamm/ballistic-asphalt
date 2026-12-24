@@ -6,7 +6,8 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
-import {cloudDistance} from "../rules/hazards.mjs";
+import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
+import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -81,7 +82,9 @@ export async function areaSweep(actor, payload, state, user, {
   if (!Array.isArray(targetUuids) || targetUuids.length < 2) {
     throw new Error("An area-effect sweep requires at least two pedestrian targets.");
   }
-  const clouds = roadZones(source.parent, sourceShape.scale, undefined, {token: source}).filter(zone => ["smoke", "paint", "burningOil"].includes(zone.data.kind)).map(zone => counterCorners(zone.pose, zone.length, zone.width));
+  // Issue #225: each line of fire is traced in 3D, from the weapon's mount height to the pedestrian's.
+  const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
+  const firerHeight = counterElevation(source) + firingHeight({mount: data.mount});
   const targetRecords = [];
   const seenActors = new Set();
   for (const uuid of targetUuids) {
@@ -112,7 +115,7 @@ export async function areaSweep(actor, payload, state, user, {
         if (distance > 0 && distance < range) throw new Error(`${other.name ?? other.actor.name} blocks the firing line.`);
       }
     }
-    const obscured = cloudDistance(first, second, clouds);
+    const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
     if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
       throw new Error("A smoke or paint cloud blocks this beam weapon.");
     }

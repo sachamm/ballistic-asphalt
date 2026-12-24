@@ -65,24 +65,29 @@ function inside(point,polygon) {
   }
   return true;
 }
-export function cloudDistance(start,end,polygons) {
-  const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
-  if(!length)return 0;
-  const intervals=[];
-  for(const polygon of polygons) {
-    const points=[0,1];
-    for(let i=0;i<polygon.length;i++) {
-      const a=polygon[i],b=polygon[(i+1)%polygon.length],ex=b.x-a.x,ey=b.y-a.y,denominator=dx*ey-dy*ex;
-      if(Math.abs(denominator)<1e-9)continue;
-      const ox=a.x-start.x,oy=a.y-start.y,t=(ox*ey-oy*ex)/denominator,u=(ox*dy-oy*dx)/denominator;
-      if(t>=0&&t<=1&&u>=0&&u<=1)points.push(t);
-    }
-    points.sort((a,b)=>a-b);
-    for(let i=1;i<points.length;i++){const mid=(points[i-1]+points[i])/2;if(inside({x:start.x+dx*mid,y:start.y+dy*mid},polygon))intervals.push([points[i-1],points[i]]);}
+// The fractions of the segment start-end (0 at start, 1 at end) inside one convex polygon.
+export function polygonIntervals(start,end,polygon) {
+  const dx=end.x-start.x,dy=end.y-start.y,points=[0,1],intervals=[];
+  for(let i=0;i<polygon.length;i++) {
+    const a=polygon[i],b=polygon[(i+1)%polygon.length],ex=b.x-a.x,ey=b.y-a.y,denominator=dx*ey-dy*ex;
+    if(Math.abs(denominator)<1e-9)continue;
+    const ox=a.x-start.x,oy=a.y-start.y,t=(ox*ey-oy*ex)/denominator,u=(ox*dy-oy*dx)/denominator;
+    if(t>=0&&t<=1&&u>=0&&u<=1)points.push(t);
   }
-  intervals.sort((a,b)=>a[0]-b[0]);let total=0,previous=[0,0];
-  for(const interval of intervals){if(interval[0]>previous[1]){total+=previous[1]-previous[0];previous=interval;}else previous[1]=Math.max(previous[1],interval[1]);}
-  return (total+previous[1]-previous[0])*length;
+  points.sort((a,b)=>a-b);
+  for(let i=1;i<points.length;i++){const mid=(points[i-1]+points[i])/2;if(inside({x:start.x+dx*mid,y:start.y+dy*mid},polygon))intervals.push([points[i-1],points[i]]);}
+  return intervals;
+}
+// The total length of overlapping fractions, each [from, to] within [0, 1].
+export function mergedLength(intervals) {
+  const sorted=[...intervals].sort((a,b)=>a[0]-b[0]);let total=0,previous=[0,0];
+  for(const interval of sorted){if(interval[0]>previous[1]){total+=previous[1]-previous[0];previous=[...interval];}else previous[1]=Math.max(previous[1],interval[1]);}
+  return total+previous[1]-previous[0];
+}
+export function cloudDistance(start,end,polygons) {
+  const length=Math.hypot(end.x-start.x,end.y-start.y);
+  if(!length)return 0;
+  return mergedLength(polygons.flatMap(polygon=>polygonIntervals(start,end,polygon)))*length;
 }
 
 // The key a detonated mine field is recorded under in the encounter: the
