@@ -28,6 +28,7 @@ import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {grenadeRowHelp,insideGrenadeRows} from "./grenade-availability.mjs";
 import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
+import {sidecarRemovalRefusal} from "../rules/sidecar-removal.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
@@ -358,6 +359,7 @@ function recordSheet(Base) {
         changeArmorType: function() {return this._command("changeArmorType",{section:this._input("armorChangeSection")||"body",armorType:this._input("armorChangeType"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchasePlant: function() {return this._command("purchasePlant",{person:this._input("mechanic"),tools:this._input("serviceTools"),plant:this._input("purchasePlantType")});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
+        removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
         purchaseSuspension: function() {return this._command("purchaseSuspension",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._suspensionRequest()});},
         purchaseArmor: function() {return this._command("purchaseArmor",{section:this._input("armorSection"),facing:this._input("armorFacing"),layer:this._input("armorLayer"),points:this._input("armorPoints",true),person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -1732,6 +1734,7 @@ function recordSheet(Base) {
         armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
+        sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar?sidecarFrameOffer(document):null,
         purchaseCorners:vehicle?[...new Set((document.system.tires??[]).map(tire=>tire.corner))]:[],
         serviceTargets:vehicle?[...FACINGS.map(side=>({value:`armor:${side}`,label:`${side} armor`})),...document.items.contents.map(item=>({value:item.id,label:item.name})),...document.items.filter(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo").flatMap(item=>["plastic","metal"].filter(layer=>item.system[layer==="metal"?"guardMetal":"guardArmor"].max>0).map(layer=>({value:`guard:${item.id}:${layer}`,label:`${item.name} · ${item.system.guardCorner} ${layer} armor`}))),...document.system.tires.map((tire,index)=>({value:`tire:${index}`,label:`${tire.label}${tire.missing?" (removed)":""}`})),...(document.system.service?.salvaged??[]).map((part,index)=>({value:`stock:${part.inventoryId??`legacy-${index}`}`,label:`${part.purchaseCost?"Purchased":"Salvage"}: ${part.name}`}))]:[],
@@ -1780,6 +1783,12 @@ function suspensionUpgradeOffer(actor) {
 
 // A sidecar frame purchase for a cycle with none (issue #23): the choices, and the quote for a selection (the service
 // checks it again).
+// Taking the sidecar off (issue #23), or finishing a removal whose parts are not yet off the cycle.
+function sidecarRemovalOffer(actor) {
+  if((actor.system.service?.salvaged??[]).some(entry=>entry?.removing))return {pending:true,refusal:""};
+  if(!String(actor.system.design.body).startsWith("cycle")||!actor.system.design.sidecar)return null;
+  return {pending:false,refusal:sidecarRemovalRefusal(actor.system,actor.items.contents)??""};
+}
 function sidecarFrameQuoteText(actor,request) {
   try {
     const {quote}=sidecarFrameRequest(actor,request);
