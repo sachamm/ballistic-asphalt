@@ -137,7 +137,8 @@ test("stock that no longer fits is refused before the roll and keeps its points"
   const {p,a,payload}=await builtCar({mechanic:0});
   await command("purchaseArmor",a,payload);p.system.mechanic=3;
   const stock=a.system.service.armorStock[0],minutes=a.system.service.minutes;
-  a.system.design.armorType="fireproof";
+  // A vehicle with no recorded armor type (built before the record), so the stock check, not the type lock, refuses it.
+  a.system.design.armorType="fireproof";a.system.armorTypes={body:"",sidecar:""};
   await assert.rejects(command("installArmor",a,{stock:stock.stockId,person:p.id,tools:"basic"}),/must match the vehicle's installed armor material/);
   a.system.design.armorType="plastic";
   await assert.rejects(command("installArmor",a,{stock:"",person:p.id,tools:"basic"}),/stock entry is not on the vehicle/);
@@ -156,7 +157,8 @@ test("a failed performance refresh after a saved installation is not reported as
 test("pending stock that no longer fits blocks quotes and purchases before any charge",async()=>{
   const {a,payload}=await builtCar({mechanic:0});
   await command("purchaseArmor",a,payload);
-  a.system.design.armorType="fireproof";
+  // A vehicle with no recorded armor type (built before the record), so the stock check, not the type lock, refuses it.
+  a.system.design.armorType="fireproof";a.system.armorTypes={body:"",sidecar:""};
   assert.throws(()=>armorPurchaseRequest(a,payload),/must match the vehicle's installed armor material/);
   const funds=fundsBalance(a.system.service),log=a.system.service.log.length;
   await assert.rejects(command("purchaseArmor",a,{...payload,layer:"metal",points:1}),/must match the vehicle's installed armor material/);
