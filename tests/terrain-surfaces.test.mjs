@@ -106,12 +106,15 @@ test("a terrain stop earlier in the move leaves the surface for the GM to set",a
   assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
 });
 
-test("a maneuver crossing from road onto a field takes the off-road +D1 and the straddle +D1 (#245)",async()=>{
+test("a maneuver crossing from road onto a field takes the off-road +D1, the straddle +D1 and the off-road handling penalty (#245)",async()=>{
   const {car,move}=await moving();
   terrainRegion("Field",{kind:"offroad"},[rect(0,300,400,200)]);
   const report=await move({kind:"bend",angle:15});
-  // D1 for the bend, +D1 off-road and +D1 straddling on the way: handling 3 - 3 = 0.
-  assert.match(report,/handling 0; no control roll required.*Car, Field: road surface Paved to Open country; handling class 0/);
+  // The bend is already off-road: its control roll uses handling 3 - 3 (off-road
+  // car) = 0, less D1 bend, +D1 off-road and +D1 straddling = -3. The recorded
+  // surface and handling class still change after the move, without counting the
+  // off-road difference twice.
+  assert.match(report,/handling -3; .*Car, Field: road surface Paved to Open country; handling class 0/);
   assert.equal(car.system.handling,-3);assert.equal(car.system.handlingClass,0);
 });
 

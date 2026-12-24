@@ -320,10 +320,15 @@ My implementation readings, not confirmed by Sacha:
 - A scene with no surface Regions and no unmarked-ground setting keeps the
   GM's recorded surface, as before. The road default applies once a scene has
   a surface Region, so older scenes with hand-set surfaces are not reset.
-- Within the move only the difficulty uses the new surface. The off-road
-  handling class change (p. 23) still comes with the recorded surface after
-  the move, as does its effect on handling status. Hazards met during the move
-  still use the recorded surface.
+- Sacha's ruling: the move that crosses onto a worse surface already counts
+  as being on it. So the maneuver control check for that move uses the worst
+  surface along the move for its difficulty and also for its handling. That
+  means the off-road handling difference (p. 23), including the loss of the
+  radial-tire bonus, and the off-road crash-table modifier. The recorded
+  surface still changes only after the move, and the handling class and
+  handling status change with it then. The handling status saved by the check
+  is measured against the recorded surface, so the off-road difference is not
+  counted twice. Hazards met during the move still use the recorded surface.
 - A Region counts when it overlaps the counter's interior. A Region that only
   meets the counter's edge does not count, as edge-to-edge contact counts for
   nothing elsewhere in the terrain rules. Unmarked ground is found by testing
