@@ -9,6 +9,7 @@ import {choice,finite,nonnegative} from "./validation.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
+const LEGACY_SPIKE_KEY=JSON.stringify(["bumperSpikes",0,0,0,0]);
 const ARMOR_ACCESSORY_KINDS=["wheelguard","ramplate","spoiler","airdam"];
 const TRIVIAL_INSTALL_KINDS=["tire","magazine","ammunition"];
 const HARD_INSTALL_KINDS=["plant","radio"];
@@ -137,6 +138,8 @@ export function accessoryDesignKey(item,design=null) {
   }
   if(AERO_KINDS.includes(kind))return JSON.stringify([kind,data.mount??(kind==="airdam"?"front":"rear"),data.aeroMetal?"metal":(data.armorType||"plastic")]);
   if(kind==="ramplate")return JSON.stringify([kind,data.mount??"front"]);
+  // Spike sets are told apart by their end, so a set on the other end never fills an original slot.
+  if(kind==="bumperSpikes")return JSON.stringify([kind,data.mount??"front"]);
   // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
   if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
@@ -370,6 +373,16 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
     base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*2.5));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
+  } else if(kind==="decoyRamplate"||kind==="bumperSpikes") {
+    // Sacha, 2026-12-23: priced as at construction (p. 57), from the facing's installed armor when bought: five
+    // points of the vehicle's material, or of metal when the facing carries only metal (a mixed facing uses the
+    // material).
+    if(kind==="decoyRamplate"&&(data.mount??"front")!=="front")throw new Error("A decoy ram face mounts only at the front.");
+    const facing=kind==="decoyRamplate"?"front":choice(data.mount??"front",["front","rear"],"bumper spike end");
+    const metalOnly=armorFacingPoints(armor,metal,facing,"plastic")===0&&armorFacingPoints(armor,metal,facing,"metal")>0;
+    const [unitCost,unitWeight]=metalOnly?[2.5,5]:[costFactor,weightFactor];
+    base=roundCurrency(5*armorCost*unitCost);
+    weight=roundCurrency(5*armorWeight*unitWeight);
   } else if(kind==="bodyBlades") {
     if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);
@@ -425,7 +438,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
   }
   if(kind!=="tire") {
     const plan=activePlan(originalAccessories)??activePlan(profile?.accessories)??{slots:[]};
-    const key=accessoryDesignKey(item,design),originalCount=plan.slots.find(slot=>slot.key===key)?.count??0;
+    const key=accessoryDesignKey(item,design);
+    // Plans recorded before spike sets were keyed by end hold them under the general key, for either end.
+    const legacySpikes=kind==="bumperSpikes"?plan.slots.find(slot=>slot.key===LEGACY_SPIKE_KEY)?.count??0:0;
+    const originalCount=(plan.slots.find(slot=>slot.key===key)?.count??0)+legacySpikes;
     const installedCount=installed.filter(other=>other.type==="component"&&other.system.location!=="cargo"&&!other.system.personal&&accessoryDesignKey(other,design)===key).reduce((count,other)=>count+(other.system.quantity??1),0);
     originalMatch=installedCount<originalCount;
   }

@@ -8,7 +8,6 @@ import {partPurchaseQuote} from "../module/rules/purchases.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene} from "./support/gameplay-fixture.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
-import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 beforeEach(resetGameplay);
 
 const decoy=(extra={})=>({type:"component",system:{...structuredClone(PRESETS.decoyRamplate.system),...extra}});
@@ -88,14 +87,7 @@ test("depleting the front facing destroys an installed decoy face during play",a
   assert.equal(face.system.durability.value,0);
 });
 
-test("campaign retrofits reject a decoy face instead of quoting a zero price",()=>{
-  assert.throws(()=>partPurchaseQuote(structuredClone(PRESETS.decoyRamplate),{design:{body:"midsize",armorType:"plastic"},armor:{front:10}}),/purchase price/);
-});
-
-test("the campaign accessory purchase command refuses a decoy face without spending funds or stocking it",async()=>{
-  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);await command("build",a);
-  a.system.service={funds:1000,minutes:0,log:[],salvaged:[]};
-  await assert.rejects(command("purchaseAccessory",a,{preset:"decoyRamplate",person:p.id,tools:"basic"}),/purchase price/);
-  assert.equal(fundsBalance(a.system.service),1000);assert.deepEqual(a.system.service.log,[]);assert.deepEqual(a.system.service.salvaged,[]);
-  assert(!a.items.some(item=>item.system.kind==="decoyRamplate"));
+// Campaign pricing (Sacha, 2026-12-23) is tested in tests/spike-decoy-purchases.test.mjs.
+test("campaign retrofits quote a decoy face at its construction price, never zero",()=>{
+  assert.equal(partPurchaseQuote(structuredClone(PRESETS.decoyRamplate),{design:{body:"midsize",armorType:"plastic"},armor:{front:10}}).base,80);
 });
