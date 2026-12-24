@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- A driver can set a grenade timer during an encounter. It uses their action
-  for the turn, and they are busy at the controls until it completes.
+- A driver can set a grenade timer during an encounter. It uses their firing
+  action for the turn; they keep driving while it completes.
 - A person on foot can pick up a live timed grenade lying in their square or
   an adjacent one and throw it with one action (Pick up and throw). Its timer
   keeps running; picked up as the timer runs out, it goes off in their hands.

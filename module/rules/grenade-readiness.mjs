@@ -29,6 +29,13 @@ export function equipmentContextRefusal(system,state,{participant,checkAction=tr
   return null;
 }
 
+// Whether a pending personal operation takes a driver away from the controls.
+// Setting a grenade timer does not (Sacha, 2026-12-23, #17): it costs the
+// driver's firing action for the turn, not control of the vehicle. Every other
+// operation keeps the busy-crew rule, and the timer setting still blocks
+// everything else that needs the character's action or hands.
+export const operationBlocksDriving=system=>Boolean(system?.personalOperation?.encounter)&&system.personalOperation.kind!=="grenadeSetting";
+
 // A grenade that can be thrown or have its timer set.
 export function grenadeItemRefusal(item) {
   const data=item?.system;

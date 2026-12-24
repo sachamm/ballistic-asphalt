@@ -5095,6 +5095,14 @@ Implementation choices, flagged for review:
   grenade and it comes down where its landing roll puts it.
 - "Full effect" means the holder is struck whatever cover they are in. The
   outside blast otherwise skips a pedestrian in safe or peeking cover.
+- "At the holder's position" is read when the timer runs out, not at the
+  pick-up: if the holder is moved or knocked back during the phase, it goes off
+  at their counter then. If the holder has boarded a vehicle meanwhile, it goes
+  off inside that vehicle as a grenade dropped inside it ("Grenades dropped
+  inside the vehicle" below), so the holder takes it as an occupant. If the
+  holder has no counter left on the grenade's scene, it goes off where it was
+  picked up and the report says so.
+- No one else can pick up a grenade that is already held.
 - When the timer runs out during the new flight, the grenade comes down where
   its landing roll puts it and goes off at the end of that phase, as for a
   grenade thrown out of a vehicle.
@@ -5169,15 +5177,18 @@ attached-sidecar passenger in an active encounter. Sources and choices:
   they cannot fire vehicle weapons, throw or take other crew actions. A moving
   vehicle must finish the phase's movement first, as for a throw.
 - Sacha decided on 2026-12-23 (issue #17) that a driver may set a grenade timer
-  in combat, using their action for the turn as anyone else does. Until then
-  drivers were refused.
-- Interpretation, flagged for review: "as for anyone else" is read literally. A
-  driver setting a timer runs the same five-phase operation as any occupant and
-  is busy until it completes, so under the existing busy-crew rule the vehicle
-  has no available driver meanwhile: driver commands such as speed changes are
-  refused, and the move planner treats the driver as unavailable. The other
-  reading would keep the driver at the controls and spend only the firing
-  action.
+  in combat: "Setting the timer uses the driver's action for the turn, the same
+  as it does for anyone else. The driver gives up firing that turn to do it."
+  Until then drivers were refused.
+- So the cost is the firing action, not control of the vehicle. The setting
+  takes the same five phases as for any occupant. Throughout, the driver stays
+  the vehicle's available driver: speed changes, maneuvers, movement, control
+  rolls and hazards treat them as at the controls (`operationBlocksDriving`).
+  Everything else a pending operation blocks for any occupant (vehicle or hand
+  weapon fire, throws, other personal actions) still blocks the driver.
+- The exception covers only the grenade-timer operation. Every other personal
+  equipment operation keeps the busy-crew rule and leaves the vehicle without
+  an available driver until it completes.
 - The operation and the firing action are recorded in one actor update, which is
   re-read; an update cancelled by a hook is reported and nothing is claimed.
 - `tests/grenade-seated-timer.test.mjs` covers the workflow in the gameplay

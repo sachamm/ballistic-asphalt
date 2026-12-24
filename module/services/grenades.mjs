@@ -190,8 +190,8 @@ export async function setGrenadeTimer(actor,payload,state,user,deps) {
 }
 // Classic p. 34: changing the delay takes one second, and any occupant may use a
 // hand weapon in a turn without vehicle fire. A driver may too (Sacha,
-// 2026-12-23): it is their action for the turn, and like anyone setting a timer
-// they are busy until it completes, so the vehicle has no available driver meanwhile.
+// 2026-12-23): it costs their firing action for the turn, and they stay the
+// vehicle's available driver while it completes (operationBlocksDriving).
 async function setTimerInVehicle(actor,payload,state,user,deps) {
   if(!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to set a grenade timer.");
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
@@ -365,6 +365,19 @@ async function detonate(grenade,scene,state,deps) {
   commit();
   return `${report}${report?" ":""}${grenade.type} grenade: ${size}-inch field placed${grenade.type==="burningOil"?"; ignites next phase":""}.`;
 }
+// A held grenade goes off where its holder is when the timer runs out (Sacha,
+// 2026-12-23): on foot, at their counter now; seated in a vehicle they boarded
+// meanwhile, inside that vehicle, as a grenade dropped inside it. With no
+// counter left on its scene, where they picked it up, and the GM is told.
+function followHolder(grenade,scene,state,deps) {
+  const holder=game.actors?.find?.(actor=>actor.uuid===grenade.heldBy)??scene.tokens.contents.find(token=>token.actor?.uuid===grenade.heldBy)?.actor;
+  if(holder&&!representedOnFoot(holder.system,state.participants?.includes(holder.uuid))&&holder.system.seatedVehicle){grenade.insideVehicle=holder.system.seatedVehicle;return "";}
+  const token=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.heldBy);
+  if(!token)return `${grenade.type} grenade: its holder has no counter on its scene; it goes off where it was picked up.`;
+  const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};delete grenade.coverOrigin;
+  const level=levelOf(token);if(level==null)delete grenade.level;else grenade.level=level;
+  return "";
+}
 export async function resolveGrenades(state,deps,{endPhase=false}={}) {
   const reports=[],completed=new Set();
   for(const grenade of state.grenades??[]) {
@@ -379,6 +392,7 @@ export async function resolveGrenades(state,deps,{endPhase=false}={}) {
     const recovered=phaseStatus.shouldLand?recordedBlastPosition(scene,grenade):null;
     if(recovered){grenade.position=recovered.position;if(recovered.coverOrigin)grenade.coverOrigin=recovered.coverOrigin;else delete grenade.coverOrigin;grenade.status="landed";grenade.landingReport="landing restored from its recorded blast";reports.push(`${grenade.type} grenade: landing restored from its recorded blast; landed (${recovered.position.x.toFixed(3)}, ${recovered.position.y.toFixed(3)}).`);}
     else if(phaseStatus.shouldLand)reports.push(await land(grenade,scene,deps));
+    if(phaseStatus.shouldDetonate&&grenade.heldBy){const followed=followHolder(grenade,scene,state,deps);if(followed)reports.push(followed);}
     if(phaseStatus.shouldDetonate) {
       reports.push(await detonate(grenade,scene,state,deps));completed.add(grenade.id);state.grenadeHistory=[...(state.grenadeHistory??[]),{...grenade,completedAt:phaseStamp(state)}].slice(-50);
     }

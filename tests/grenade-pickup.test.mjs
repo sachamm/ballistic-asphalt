@@ -88,6 +88,28 @@ test("a grenade picked up as its timer runs out goes off in the holder's hands w
   assert.equal(b.system.health.value,0);
 });
 
+test("a held grenade goes off where its holder is when the timer runs out",async()=>{
+  const {b,bToken,grenade}=await liveGrenade();
+  await phases(grenade.detonatesAt-now());
+  await command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5});
+  // Knocked back before the phase ends: it goes off at the counter, not where it was picked up.
+  bToken.y=200;
+  await phases(1);
+  const at=saved.grenadeHistory.at(-1).position;assert.equal(at.x,0.375);assert.ok(at.y>1.625+0.4,`went off at ${JSON.stringify(at)}`);assert.equal(saved.grenadeHistory.at(-1).completedAt,grenade.detonatesAt);
+  await phases(1);assert.equal(b.system.health.value,0);
+});
+
+test("a holder who boards a vehicle before the timer runs out takes it inside that vehicle",async()=>{
+  const {b,grenade}=await liveGrenade();
+  const d=driver("Driver"),car=vehicle("Escape car",d);d.system.onFoot=false;d.system.seatedVehicle=car.uuid;game.actors.push(d,car);token(car,800,400,0);
+  await phases(grenade.detonatesAt-now());
+  await command("pickUpGrenade",b,{grenadeId:grenade.id,x:0.375,y:4.5});
+  b.system.onFoot=false;b.system.seatedVehicle=car.uuid;car.system.crew.push({actorId:b.id,role:"passenger"});
+  const report=await phases(1);
+  assert.match(report,/went off inside Escape car/);assert.equal(saved.grenadeHistory.at(-1).insideVehicle,car.uuid);
+  await phases(1);assert.equal(b.system.health.value,0);assert.equal(d.system.health.value,0);
+});
+
 test("a grenade thrown late in its timer comes down and goes off when the timer runs out",async()=>{
   const {b,grenade}=await liveGrenade(),timer=grenade.detonatesAt;
   await phases(timer-now()-2);
