@@ -12,7 +12,7 @@ import {ARMOR,BODIES,FACINGS} from "./construction.mjs";
 import {SIDECAR_FRAMES} from "./cycles-trikes.mjs";
 import {armorPurchaseQuote,sidecarArmorPurchaseQuote} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
-import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
+import {METAL_FINISHES,metalFactors,sectionMetalFinish} from "./metal-finish.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 export const ARMOR_SECTIONS=["body","sidecar"];
@@ -69,7 +69,7 @@ export function armorTypeChangePlan({design,section="body",layer="plastic",armor
   const sidecar=section==="sidecar",metal=layer==="metal",whose=sidecar?"sidecar's":"vehicle's";
   if(sidecar&&!design?.sidecar)throw new Error("This vehicle has no sidecar.");
   const from=metal?sectionMetalFinish(design,section):sectionArmorType(design,section);
-  const to=metal?metalFinish(armorType):choice(armorType,Object.keys(ARMOR),"armor type");
+  const to=choice(armorType,Object.keys(metal?METAL_FINISHES:ARMOR),metal?"metal finish":"armor type");
   if(to===from)throw new Error(metal?`The ${whose} metal armor already has a ${to} finish.`:`The ${whose} plastic armor is already ${to}.`);
   if(stock.some(entry=>(entry?.section??"body")===section))throw new Error(`Install or resolve the paid armor already in stock for the ${sidecar?"sidecar":"vehicle body"} before changing its ${metal?"metal finish":"armor type"}.`);
   if(metal&&items.some(item=>metalAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with metal armor share the ${whose} metal finish; salvage them before changing it, and fit ones of the new finish afterwards.`);
@@ -77,6 +77,8 @@ export function armorTypeChangePlan({design,section="body",layer="plastic",armor
   const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
   const facings=FACINGS.filter(facing=>(armor?.[facing]?.[maxKey]??0)>0).map(facing=>({facing,points:armor[facing][maxKey],value:Math.min(armor[facing][valueKey]??0,armor[facing][maxKey])}));
   const quoteDesign={...design,[changeKeys(section,layer).design]:to};
+  // A plan recorded before finishes existed had the current finish (pre-review).
+  if(metal&&original&&!original.metalFinish)original={...original,metalFinish:from};
   const quotes=facings.map(({facing,points})=>sidecar
     ?sidecarArmorPurchaseQuote({design:quoteDesign,facing,layer,points,currentArmor:0,originalSidecarArmor:original})
     :armorPurchaseQuote({design:quoteDesign,facing,layer,points,currentArmor:0,originalArmor:original}));

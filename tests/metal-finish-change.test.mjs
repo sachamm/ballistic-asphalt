@@ -93,3 +93,13 @@ test("a sidecar's metal finish changes on its own, priced by its frame",()=>{
   assert.deepEqual({points:plan.points,base:plan.base,surcharge:plan.surcharge,total:plan.total,from:plan.from,storedUnit:plan.storedUnit.cost},{points:6,base:82.5,surcharge:8.28,total:90.78,from:"plain",storedUnit:12.5});
   assert.ok(plan.quotes.every(quote=>quote.section==="sidecar"&&quote.layer==="metal"));
 });
+
+test("a legacy plan's finish is the current one, and the new finish must be named (pre-review)",()=>{
+  const design={body:"midsize",metalFinish:"plain"},armor={front:{value:0,max:0,metal:2,metalMax:2}};
+  const original={recorded:true,body:"midsize",armorType:"plastic",metalFinish:"",facings:{front:{plastic:0,metal:2}}};
+  // 2 x $44 = $88, with the 10% charge on both points: the original metal was plain.
+  assert.equal(armorTypeChangePlan({design,layer:"metal",armorType:"reflective",armor,original}).total,96.8);
+  assert.throws(()=>armorTypeChangePlan({design:{...design,metalFinish:"reflective"},layer:"metal",armorType:"",armor}),/metal finish/);
+  const spoiler={system:{kind:"spoiler",location:"equipment",aeroMetal:true}};
+  assert.throws(()=>armorTypeChangePlan({design,layer:"metal",armorType:"reflective",armor,items:[spoiler]}),/share the vehicle's metal finish/);
+});
