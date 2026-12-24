@@ -2,7 +2,7 @@
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterCovers,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
@@ -246,6 +246,17 @@ export function vehicleWater(token,{tokenPose}) {
   const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   return waterUnder(regions,[geometry.pose],geometry);
+}
+
+// The water under a dropped weapon's field on the dropping counter's scene and
+// level (Sacha's ruling, 2026-12-24: the field's own area decides). `pose` is
+// the field's centre and heading in inches; `shape` its {length, width}.
+// Returns {water, touches, covered}.
+export function droppedFieldWater(token,{tokenPose},pose,shape) {
+  const geometry=tokenPose(token);
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  const water=waterUnder(regions,[pose],shape);
+  return {water,touches:water.length>0,covered:water.length>0&&waterCovers(regions,pose,shape)};
 }
 
 // Classic p. 24: the to-hit modifier for targeting a tire of the vehicle on

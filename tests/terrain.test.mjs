@@ -17,6 +17,7 @@ import {
   waterManeuverAllowed,
   submergedTireTargeting,
   waterDroppedWeaponEffect,
+  deepWaterDropRefusal,
   evaluateTerrainContacts
 } from "../module/rules/terrain.mjs";
 
@@ -379,12 +380,24 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   assert.deepEqual(submergedTireTargeting(1), { targetable: true, toHitModifier: -2 });
   assert.deepEqual(submergedTireTargeting(1.25), { targetable: false, toHitModifier: null });
 
-  assert.deepEqual(waterDroppedWeaponEffect("oil", 0), { inWater: false, effective: true, hidden: false, dispersed: false });
-  assert.deepEqual(waterDroppedWeaponEffect("oil", 1), { inWater: true, effective: false, hidden: false, dispersed: false });
-  assert.deepEqual(waterDroppedWeaponEffect("burningOil", 1), { inWater: true, effective: false, hidden: false, dispersed: true });
-  assert.deepEqual(waterDroppedWeaponEffect("mine", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
-  assert.deepEqual(waterDroppedWeaponEffect("improvedMine", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
-  assert.deepEqual(waterDroppedWeaponEffect("spikes", 1), { inWater: true, effective: true, hidden: true, dispersed: false });
+  // The field's own area decides (Sacha's ruling, 2026-12-24).
+  const dryField = { touches: false, covered: false }, part = { touches: true, covered: false }, whole = { touches: true, covered: true };
+  assert.deepEqual(waterDroppedWeaponEffect("oil", dryField), { inWater: false, partial: false, effective: true, hidden: false, dispersed: false });
+  assert.deepEqual(waterDroppedWeaponEffect("oil", whole), { inWater: true, partial: false, effective: false, hidden: false, dispersed: false });
+  assert.deepEqual(waterDroppedWeaponEffect("oil", part), { inWater: true, partial: true, effective: true, hidden: false, dispersed: false });
+  assert.deepEqual(waterDroppedWeaponEffect("burningOil", whole), { inWater: true, partial: false, effective: false, hidden: false, dispersed: true });
+  assert.deepEqual(waterDroppedWeaponEffect("burningOil", part), { inWater: true, partial: true, effective: true, hidden: false, dispersed: false });
+  for (const kind of ["mine", "improvedMine", "spikes"]) {
+    assert.deepEqual(waterDroppedWeaponEffect(kind, whole), { inWater: true, partial: false, effective: true, hidden: true, dispersed: false });
+    assert.deepEqual(waterDroppedWeaponEffect(kind, part), { inWater: true, partial: true, effective: true, hidden: false, dispersed: false });
+  }
+  // Smoke and paint: refused only past the vehicle's own depth limit.
+  assert.equal(deepWaterDropRefusal("smoke", 1.5), null);
+  assert.match(deepWaterDropRefusal("smoke", 2), /Smoke works only in water the vehicle can drive in; this vehicle is in 2 ft of water \(its limit is 1.5 ft\)/);
+  assert.equal(deepWaterDropRefusal("paint", 3, "offroad"), null);
+  assert.match(deepWaterDropRefusal("paint", 3.5, "offroad"), /^Paint works only/);
+  assert.equal(deepWaterDropRefusal("oil", 5), null);
+  assert.equal(deepWaterDropRefusal("smoke", 0), null);
 });
 
 test("evaluateTerrainContacts caps debris once per phase while preserving separate checks for multiple obstacles", () => {

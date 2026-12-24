@@ -729,13 +729,32 @@ export function offroadRollDamage(damage, offroad) {
 }
 
 // Classic p. 24: oil/burning oil ineffective in water; mines and spikes remain active and hidden.
-export function waterDroppedWeaponEffect(kind, depthFeet) {
+// Sacha's ruling (2026-12-24): a dropped weapon is affected only where its
+// result touches water, so the field's own area decides, not the vehicle's.
+// `touches`: some of the field is in water; `covered`: all of it is.
+// Readings (the coordinator's, 2026-12-24): oil and burning oil do nothing in
+// water, so a field wholly in water has no effect (burning oil disperses) and a
+// partly wet one is still placed; mines and spikes are hidden only when the
+// whole field is in water.
+export function waterDroppedWeaponEffect(kind, { touches = false, covered = false } = {}) {
   choice(kind, WATER_DROPPED_WEAPONS, "dropped weapon");
+  if (!touches) return { inWater: false, partial: false, effective: true, hidden: false, dispersed: false };
+  const whole = Boolean(covered);
+  if (kind === "oil") return { inWater: true, partial: !whole, effective: !whole, hidden: false, dispersed: false };
+  if (kind === "burningOil") return { inWater: true, partial: !whole, effective: !whole, hidden: false, dispersed: whole };
+  return { inWater: true, partial: !whole, effective: true, hidden: whole, dispersed: false };
+}
+
+// Sacha's ruling (2026-12-24): smoke and paint work normally in drivable water.
+// Reading (the coordinator's): water past the vehicle's depth limit (1.5 ft, or
+// 3 ft with off-road suspension) is not drivable, so the drop is refused there.
+export const DRIVABLE_WATER_DROPS = ["smoke", "paint"];
+export function deepWaterDropRefusal(kind, depthFeet, suspension = "standard") {
+  if (!DRIVABLE_WATER_DROPS.includes(kind)) return null;
   nonnegative(depthFeet, "Water depth");
-  if (depthFeet <= 0) return { inWater: false, effective: true, hidden: false, dispersed: false };
-  if (kind === "oil") return { inWater: true, effective: false, hidden: false, dispersed: false };
-  if (kind === "burningOil") return { inWater: true, effective: false, hidden: false, dispersed: true };
-  return { inWater: true, effective: true, hidden: true, dispersed: false };
+  if (depthFeet <= 0) return null;
+  const { stalled, maxDepthFeet } = waterTravelResult({ depthFeet, suspension });
+  return stalled ? `${kind === "smoke" ? "Smoke" : "Paint"} works only in water the vehicle can drive in; this vehicle is in ${depthFeet} ft of water (its limit is ${maxDepthFeet} ft).` : null;
 }
 
 export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "standard", debrisTriggeredThisPhase = false } = {}) {

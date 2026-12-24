@@ -121,8 +121,63 @@ test("a flooded port's 1d-3 never repairs the weapon, and smoke from water is pl
   water("Creek",1,AT_DROPPER);
   const durability=weapon.system.durability.value;
   dice(1,1);
-  assert.match(await drop(),/placed smoke field from water \(Creek\); port roll 1: water backs up, 1d6-3 \[1\] = [-0-9]+, 0 damage to the weapon/);
+  assert.match(await drop(),/placed smoke field in water \(Creek\); port roll 1: water backs up, 1d6-3 \[1\] = [-0-9]+, 0 damage to the weapon/);
   assert.equal(weapon.system.durability.value,durability);assert.equal(scene.drawings[0].hidden,undefined);
+});
+
+// Sacha's ruling (2026-12-24): only where the field lands matters. The dropper
+// faces north at y 4-5 in; a rear drop while stationary lands behind it: oil at
+// y 5-6 in, mines and spikes at y 5-5.5 in, all 0.5 in wide (x 0-0.5 in).
+test("a field dropped on dry ground from a vehicle in water is unaffected, with no port roll",async()=>{
+  const {weapon,drop}=await dropper("oil");
+  water("Creek",1,rect(0,380,100,110));
+  const durability=weapon.system.durability.value;dice(1,6);
+  const report=await drop();
+  assert.match(report,/^A: placed oil field; ammunition/);assert.doesNotMatch(report,/port roll|water/);
+  assert.equal(scene.drawings.length,1);assert.equal(weapon.system.durability.value,durability);
+});
+
+test("a field dropped into water from a vehicle on dry ground is affected, and the port roll is made",async()=>{
+  const {weapon,drop}=await dropper("oil");
+  water("Pond",1,rect(0,500,100,100));
+  const ammunition=weapon.system.ammunition.value;dice(2,6);
+  assert.match(await drop(),/^A: oil dropped in water \(Pond\) spreads and has no effect; port roll 2: water backs up, 1d6-3 \[6\] = 3, 3 damage to the weapon; ammunition /);
+  assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
+});
+
+test("oil partly in water is placed and works on its dry part; the report names the water",async()=>{
+  const {drop}=await dropper("oil");
+  water("Pond",1,rect(0,550,100,100));
+  assert.match(await drop(),/^A: placed oil field, partly in water \(Pond\); it has no effect on the part in water, which the GM applies if a vehicle meets it there; port roll 3: no water backs up; ammunition/);
+  assert.equal(scene.drawings.length,1);assert.equal(scene.drawings[0].hidden,undefined);
+});
+
+test("mines are hidden only when the whole field is in water",async()=>{
+  const {drop}=await dropper("mine");
+  water("Pond",1,rect(0,525,100,100));
+  assert.match(await drop(),/placed mines field partly in water \(Pond\); port roll 3/);
+  assert.equal(scene.drawings[0].hidden,undefined);
+  resetGameplay();
+  const again=await dropper("mine");
+  water("Pond",1,rect(0,500,100,50));
+  assert.match(await again.drop(),/placed mines field, hidden \(dropped in water: Pond\)/);
+  assert.equal(scene.drawings[0].hidden,true);
+});
+
+test("smoke and paint work in water the vehicle can drive in and are refused past its depth limit, nothing spent",async()=>{
+  for(const [preset,suspension,depth,refused] of [["smoke","heavy",1.5,false],["smoke","heavy",2,true],["paint","heavy",1.5,false],["paint","heavy",1.75,true],["smoke","offroad",3,false],["smoke","offroad",3.5,true],["paint","offroad",2,false],["paint","offroad",3.25,true]]) {
+    resetGameplay();
+    const {a,weapon,drop}=await dropper(preset);a.system.design.suspension=suspension;
+    water("River",depth,AT_DROPPER);
+    const ammunition=weapon.system.ammunition.value,label=`${preset}, ${suspension}, ${depth} ft`;
+    if(refused) {
+      await assert.rejects(drop(),new RegExp(`works only in water the vehicle can drive in; this vehicle is in ${depth} ft of water \\(its limit is ${suspension==="offroad"?3:1.5} ft\\)`),label);
+      assert.equal(weapon.system.ammunition.value,ammunition,label);assert.equal(scene.drawings.length,0,label);
+    } else {
+      assert.match(await drop(),new RegExp(`placed ${preset} field in water \\(River\\); port roll`),label);
+      assert.equal(scene.drawings.length,1,label);
+    }
+  }
 });
 
 test("dropped weapons out of water are unchanged",async()=>{
