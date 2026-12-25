@@ -107,6 +107,7 @@ test("21 points, or any lost metal armor, leave an obstacle instead",async()=>{
   assert.match(await command("next"),/B produced an obstacle \(21 damage this phase\), placed in front of it/);
   assert.deepEqual(produced().map(region=>({...region.toObject().flags[ID].terrain})),[{kind:"obstacle"}]);
   assert.equal(carriedRegionLoss(produced()[0].toObject()),null,"a pedestrian can carry a produced obstacle");
+  assert.deepEqual(bounds(produced()[0]),[0,100,50,150],"Sacha (2026-12-24): an obstacle is 1/2 in by 1/2 in, touching the car's front edge");
   // Metal added during a phase is no loss; losing 3 of it in the next phase is.
   await b.update({"system.armor.front":{value:9,max:30,metal:5,metalMax:5}});
   assert.doesNotMatch(await command("next"),/produced/);
@@ -122,7 +123,7 @@ test("top damage goes behind the car, a lost wheel goes at its side, and an uncl
   assert.deepEqual(bounds(produced()[0]),[0,-25,50,0],"behind a south-facing car is north of it");
   await b.update({"system.tires":[{label:"Tire 1",corner:"front-left",value:0,max:9,wheelLost:true,missing:true}]});
   assert.match(await command("next"),/B produced an obstacle \(9 damage this phase, a wheel lost\), placed on the left of it/);
-  assert.deepEqual(bounds(produced()[1]),[50,25,75,75],"the car's left is east when it faces south");
+  assert.deepEqual(bounds(produced()[1]),[50,25,100,75],"the car's left is east when it faces south; an obstacle is 1/2 in square");
   await b.update({"system.armor.front.value":14,"system.armor.rear.value":14});
   assert.match(await command("next"),/B produced debris \(12 damage this phase\), placed behind it \(the point hit is unclear, so the GM may move it\)/);
 });
@@ -537,7 +538,7 @@ test("an exploding car tells the GM to drop five debris counters",async()=>{
   globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
   try{
     const report=await command("next");
-    assert.match(report,/B exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region/);
+    assert.match(report,/B exploded: its five debris counters were scattered around the wreck/);
   }finally{globalThis.Roll=Fixed;}
 });
 
@@ -554,7 +555,7 @@ test("the explosion reminder survives a failed phase save and clears with the ad
   finally{globalThis.Roll=Fixed;game.settings.set=set;}
   assert.deepEqual({...saved.explosionReminders},{[b.uuid]:"B"},"saved before the advance");
   // The retry rolls ordinary dice, so nothing explodes again.
-  assert.match(await command("next"),/B exploded: drop five debris counters/);
+  assert.match(await command("next"),/B exploded: its five debris counters were scattered/);
   assert.deepEqual({...saved.explosionReminders},{});
   assert.equal(saved.turn,2);
   assert.equal(saved.exploded[b.uuid],true,"recorded with the reminder, before the advance");
@@ -651,7 +652,7 @@ test("one explosion gives exactly one instruction across two turn ends, even if 
   try{for(let phase=0;phase<10;phase++)reports.push(await command("next"));}
   finally{globalThis.Roll=Fixed;}
   assert.equal(saved.turn,3);
-  assert.equal(reports.join(" ").match(/B exploded: drop five debris counters/g).length,1);
+  assert.equal(reports.join(" ").match(/B exploded: its five debris counters were scattered/g).length,1);
 });
 
 test("a lost save after the explosion destroyed the vehicle is completed by the retry from the vehicle's mark",async()=>{
@@ -672,7 +673,7 @@ test("a lost save after the explosion destroyed the vehicle is completed by the 
   // the explosion record without rolling anything again.
   assert.match(await command("confirmPhaseEnd"),/Phase end confirmed applied/);
   const report=await command("next");
-  assert.match(report,/B exploded: drop five debris counters/);
+  assert.match(report,/B exploded: its five debris counters were scattered/);
   assert.doesNotMatch(report,/Possible incomplete explosion/);
   assert.equal(saved.exploded[b.uuid],true);
   // Another explosion roll on the wreck next turn gives no second instruction.
@@ -850,7 +851,7 @@ test("discarding and re-running a phase end drops its own explosion, so a later 
   await b.update({"system.burning":true});
   for(let phase=1;phase<5;phase++)await command("next");
   globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
-  try{assert.match(await command("next"),/B exploded: drop five debris counters/);}
+  try{assert.match(await command("next"),/B exploded: its five debris counters were scattered/);}
   finally{globalThis.Roll=Fixed;}
 });
 
@@ -1088,7 +1089,7 @@ test("an explosion interrupted before it destroys the vehicle does not hide a la
   await assert.rejects(command("next"),/An earlier attempt at this phase end began the end-of-turn effects \(handling recovery, fire, speed losses, deceleration and the rest\) but did not confirm them/);
   await command("discardPhaseDebris");
   // The re-run explodes again: one reminder, and now the wreck is recorded.
-  try{assert.equal((await command("next")).match(/B exploded: drop five debris counters/g).length,1);}
+  try{assert.equal((await command("next")).match(/B exploded: its five debris counters were scattered/g).length,1);}
   finally{globalThis.Roll=Fixed;}
   assert.equal(b.system.destroyed,true);
   assert.equal(saved.exploded[b.uuid],true);

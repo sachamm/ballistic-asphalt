@@ -555,17 +555,17 @@ export function phaseDamageTaken(before, after) {
   return { phaseDamage, metalArmorLost, wholeWheelLost, hitLocation: located ? sides[0] : "rear", located };
 }
 
-// Where a produced debris or obstacle counter goes: a 1/2" by 1/4" counter
-// (Classic p. 22, the debris counter size; the obstacle size is not given, so
-// the same counter is used) touching the middle of the vehicle's side, its
-// long edge along that side. Pose and sizes in inches; returns the counter's
-// corners in inches.
-export const PRODUCED_COUNTER = Object.freeze({ long: 0.5, short: 0.25 });
-export function producedCounterCorners(pose, placement, { length = 1, width = 0.5 } = {}) {
+// Where a produced debris or obstacle counter goes: touching the middle of the
+// vehicle's side, its long edge along that side. Pose and sizes in inches;
+// returns the counter's corners in inches.
+// Produced counter sizes in inches (Sacha, 2026-12-24, #13): debris 1/4 x 1/2
+// (Classic p. 22), an obstacle 1/2 x 1/2.
+export const PRODUCED_COUNTER = Object.freeze({ debris: Object.freeze({ long: 0.5, short: 0.25 }), obstacle: Object.freeze({ long: 0.5, short: 0.5 }) });
+export function producedCounterCorners(pose, placement, { length = 1, width = 0.5, kind = "debris" } = {}) {
   const at = validPose(pose, "Vehicle pose");
   choice(placement, DAMAGE_PLACEMENTS, "counter placement");
   finite(length, "Length", { min: Number.EPSILON }); finite(width, "Width", { min: Number.EPSILON });
-  const { long, short } = PRODUCED_COUNTER;
+  const { long, short } = PRODUCED_COUNTER[choice(kind, Object.keys(PRODUCED_COUNTER), "counter kind")];
   const forward = placement === "front" ? 1 : placement === "rear" ? -1 : 0, right = placement === "right" ? 1 : placement === "left" ? -1 : 0;
   const angle = at.rotation * Math.PI / 180;
   const ahead = { x: Math.sin(angle), y: -Math.cos(angle) }, aside = { x: Math.cos(angle), y: Math.sin(angle) };

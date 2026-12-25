@@ -6,7 +6,11 @@
 // the phase end compares them with the vehicle now.
 import {mutateEncounter} from "./encounter-store.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
-import {phaseDamageTaken,producedCounterCorners,debrisOrObstacleGenerated} from "../rules/terrain.mjs";
+import {phaseDamageTaken,producedCounterCorners,debrisOrObstacleGenerated,PRODUCED_COUNTER} from "../rules/terrain.mjs";
+import {counterCorners} from "../rules/geometry.mjs";
+import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
+import {placeScatter,SCATTER_COUNT,SCATTER_MAX_DROPS} from "../rules/debris-scatter.mjs";
+import {terrainRegionSources} from "./terrain-regions.mjs";
 
 const ID="ballistic-asphalt";
 const SIDES=["front","rear","left","right","top","underbody"];
@@ -96,7 +100,9 @@ const isPlain=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(val
 // The digest covers the phase mark too, so a record whose mark was changed
 // (to another phase or to nothing) fails its check instead of passing as
 // some other phase's record.
-const recordDigest=({stamp,step,fire,baseline,summaries,placements,vehicles})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements,vehicles])}`);
+// A begun debris step may also hold an explosion's scatter, drawn before
+// its Regions are made; a record without one keeps its earlier digest.
+const recordDigest=({stamp,step,fire,baseline,summaries,placements,vehicles,scatter})=>producedRegionId(`ledger:${json([stamp,step,fire,baseline,summaries,placements,vehicles,...(scatter===undefined?[]:[scatter])])}`);
 const discardDigest=stamp=>producedRegionId(`discarded:${stamp}`);
 const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
 // A record holds this phase end's end-of-turn effects (phase 5), its debris,
@@ -106,6 +112,7 @@ const wholeRecord=record=>{try{
   const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
   const debris=["baseline","summaries","placements"].filter(key=>key in record);
   if(record.step==="discard")return typeof record.stamp==="string"&&texts(record.vehicles)&&record.fire===undefined&&debris.length===0&&record.digest===recordDigest(record);
+  if(record.scatter!==undefined&&(record.step!=="debris"||!isPlain(record.scatter)||!Object.values(record.scatter).every(isPlain)))return false;
   if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&record.vehicles===undefined&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
   const debrisOk=debris.length===0?record.fire!==undefined:debris.length===3&&isPlain(record.baseline)&&texts(record.summaries)&&Array.isArray(record.placements)&&record.placements.every(isPlain);
   return typeof record.stamp==="string"&&fireOk&&debrisOk&&record.digest===recordDigest(record);
@@ -307,11 +314,23 @@ export async function phaseEndDebris(state,options) {
   }
   // The step is marked begun, so play in the old phase stays refused if it
   // stops part-way (a counter picked up then would be placed again).
-  const fire=ledger?.fire?{fire:ledger.fire}:{},begun={stamp,step:"debris",...fire};
+  // An explosion's scatter drawn by an earlier attempt is kept, so the retry
+  // places the same counters instead of scattering them again.
+  const fire=ledger?.fire?{fire:ledger.fire}:{},drawn=status==="debrisStarted"&&ledger.scatter?{scatter:ledger.scatter}:{},begun={stamp,step:"debris",...fire,...drawn};
   begun.digest=recordDigest(begun);
   const unmarked=await saveLedger(begun);
   if(unmarked)throw new Error(`The debris step could not be marked as begun (${unmarked}), so no debris was placed; advance again.`);
   const {summaries,placements}=await produceDebrisDetailed(state,options);
+  // The scatter comes after this phase's own counters, so it avoids them too.
+  // Its drops are saved with the begun mark before any of its Regions is made.
+  const saveDrops=async scatter=>{
+    const marked={stamp,step:"debris",...fire,scatter};marked.digest=recordDigest(marked);
+    const problem=await saveLedger(marked);
+    if(problem)throw new Error(`The explosion debris could not be recorded before it was scattered (${problem}), so no explosion debris was placed and the phase was not advanced; advance again.`);
+  };
+  const scattered=await scatterExplosions(state,options,{saved:begun.scatter,save:saveDrops});
+  for(const placement of scattered.placements)placements.push({...placement,index:summaries.length+placement.index});
+  summaries.push(...scattered.summaries);
   // The end-of-turn record is kept, so a retry skips those effects as well.
   const record={stamp,...fire,baseline:state.damageBaseline,summaries:[...summaries],placements};
   record.digest=recordDigest(record);
@@ -385,7 +404,7 @@ const staleCounter=(actor,taken,flags)=>`${actor.name}'s damage this phase (${ta
 // exactly its elevation, as terrainRegionSources reads them), so a road above
 // or below is unaffected.
 function counterRequest(token,result,{actor,state,source,tokenPose}) {
-  const shape=tokenPose(token),corners=producedCounterCorners(shape.pose,result.placement,{length:shape.length,width:shape.width});
+  const shape=tokenPose(token),corners=producedCounterCorners(shape.pose,result.placement,{length:shape.length,width:shape.width,kind:result.kind});
   const position=token.toObject(true),elevation=Number.isFinite(position.elevation)?position.elevation:0;
   return {
     _id:producedRegionId(source),
@@ -451,9 +470,155 @@ async function placeCounter(actor,result,taken,{state,source,found,placed,proble
   return {text:`${produced}, placed ${where}`,check:{sceneId:scene.id,regionId:request._id,request,note:recheck}};
 }
 
-// Classic p. 22: an exploding car scatters five random debris counters.
-// Dropping them from a foot above the table is left to the GM.
+// Classic p. 22: an exploding car scatters five debris counters. When they
+// cannot be scattered automatically, the GM drops them by hand.
 export const explosionDebrisNote=name=>`${name} exploded: drop five debris counters from a foot above the explosion site, redrop any that miss the board or land on another counter, and mark each where it lands as a debris Region`;
+
+// One scatter per vehicle per encounter: its counters' sources name the
+// encounter and vehicle, not the phase, and each Region's id derives from its
+// source, so neither a retry nor a re-run after a discard scatters twice.
+const scatterSources=(state,uuid)=>Array.from({length:SCATTER_COUNT},(_,index)=>`${state.id}:explosion:${uuid}:${index}`);
+// Foundry's own uniform source when present; a value outside [0, 1) is not trusted.
+function uniformDraw() {
+  let value=NaN;
+  try{value=CONFIG?.Dice?.randomUniform?.();}catch{value=NaN;}
+  return typeof value==="number"&&value>=0&&value<1?value:Math.random();
+}
+const tokenLevel=token=>token.toObject?.(true)?.level??token.level??null;
+// The playable board in inches (Foundry token coordinates include padding).
+function boardInches(scene,scale) {
+  const rect=scene.dimensions?.sceneRect;
+  const board=rect?.width&&rect?.height?{x:rect.x??0,y:rect.y??0,width:rect.width,height:rect.height}:scene.width&&scene.height?{x:0,y:0,width:scene.width,height:scene.height}:null;
+  return board&&{x:board.x/scale,y:board.y/scale,width:board.width/scale,height:board.height/scale};
+}
+const COMPASS=["north","north-east","east","south-east","south","south-west","west","north-west"];
+const inches=value=>`${Math.round(value*100)/100}"`;
+// Where a counter went, from the middle of the wreck.
+const bearing=(blast,at)=>{
+  const dx=at.x-blast.x,dy=at.y-blast.y,distance=Math.hypot(dx,dy);
+  if(distance<1e-9)return "on the blast point";
+  const heading=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;
+  return `${inches(distance)} ${COMPASS[Math.round(heading/45)%8]}`;
+};
+
+/**
+ * The drops for one wreck, in inches on its counter's scene and floor. The
+ * counters on the table are every vehicle and pedestrian counter on that
+ * level (the wreck included) and every debris and obstacle Region on that
+ * level and elevation; counters already placed for this scatter are kept
+ * (`kept`), and only the rest are dropped. `planned` lists the counters
+ * other wrecks' saved drops will place, by scene, level and elevation.
+ */
+function scatterPlan(token,{tokenPose,uniform,kept,planned}) {
+  const scene=token.parent,shape=tokenPose(token),position=token.toObject(true),level=position.level??null;
+  const blockers=[];
+  for(const other of scene.tokens) {
+    if(!other.actor||!["vehicle","driver"].includes(other.actor.type)||(other.actor.type==="driver"&&other.actor.system.onFoot===false)||tokenLevel(other)!==level)continue;
+    const body=tokenPose(other);blockers.push(counterCorners(body.pose,body.length,body.width));
+  }
+  // Only debris and obstacle Regions are counters; one whose shape cannot be read is reported.
+  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(scene,token).filter(source=>["debris","obstacle"].includes(source.terrain?.kind)),shape.scale);
+  for(const region of regions)blockers.push(region.points);
+  const unread=unsupported.length,elevation=Number.isFinite(position.elevation)?position.elevation:0;
+  for(const other of planned)if(other.sceneId===scene.id&&other.level===level&&other.elevation===elevation)blockers.push(...other.corners);
+  const blast={x:shape.pose.x,y:shape.pose.y},missing=kept.filter(keep=>!keep).length;
+  const {placed}=placeScatter({center:blast,bounds:boardInches(scene,shape.scale),blockers,uniform,count:missing});
+  const counters=kept.map(keep=>keep?"kept":placed.shift());
+  return {sceneId:scene.id,scale:shape.scale,blast,level,elevation,counters,unread};
+}
+// The Region for one scattered counter, as its saved drop describes it.
+const dropCorners=at=>counterCorners({x:at.x,y:at.y,rotation:at.rotation},PRODUCED_COUNTER.debris.long,PRODUCED_COUNTER.debris.short);
+// The counters a saved plan places, in inches, for the next wreck to avoid.
+const plannedCounters=plan=>({sceneId:plan.sceneId,level:plan.level,elevation:plan.elevation,corners:(plan.counters??[]).filter(at=>at&&at!=="kept").map(dropCorners)});
+function scatterRequest(plan,at,{name,state,source}) {
+  const corners=dropCorners(at);
+  return {
+    _id:producedRegionId(source),
+    name:`Debris from ${name}'s explosion (turn ${state.turn})`,
+    shapes:[{type:"polygon",points:corners.flatMap(point=>[point.x*plan.scale,point.y*plan.scale])}],
+    elevation:{bottom:plan.elevation,top:plan.elevation,topInclusive:true},
+    ...(plan.level!=null?{levels:[plan.level]}:{}),
+    flags:{[ID]:{terrain:{kind:"debris"},producedBy:{source,placement:"scatter"}}}
+  };
+}
+
+/**
+ * Scatters the five debris counters of each vehicle that exploded at this
+ * phase end (`state.explosionReminders`), on the active GM's client. The
+ * drops are made first and saved through `save` before any Region is made;
+ * drops in `saved` (an earlier attempt's) are used instead of new ones.
+ * Returns the reports, one per vehicle, and the Regions to check when a
+ * report is repeated (`index` counts within these reports).
+ */
+async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniformDraw},{saved,save}) {
+  const uuids=Object.keys(state.explosionReminders??{}),summaries=[],placements=[];
+  if(!uuids.length)return {summaries,placements};
+  const plans={...(saved??{})},wrecks=[];
+  for(const uuid of uuids) {
+    const name=String(state.explosionReminders[uuid]??"A vehicle");
+    let actor=null;
+    try{actor=await fromUuid(uuid);}catch(error){wrecks.push({uuid,name,failure:readFailure(error,`${name}'s vehicle could not be read to scatter its debris`)});continue;}
+    wrecks.push({uuid,name,actor,found:actor?findCounter(counter,actor):{token:null}});
+  }
+  const all=scenes?.()??[],searched=[...new Set([...wrecks.map(({uuid})=>all.find(scene=>scene?.id===plans[uuid]?.sceneId)),...wrecks.map(({found})=>found?.token?.parent),...all].filter(Boolean))];
+  const earlier=phaseRegions(searched,uuids.flatMap(uuid=>scatterSources(state,uuid)));
+  let drawn=false;
+  for(const wreck of wrecks) {
+    if(plans[wreck.uuid]||wreck.failure)continue;
+    // Without a full check of earlier counters, a scatter could duplicate them.
+    if(earlier.problem){wreck.failure=`the scenes' Regions could not all be checked for counters already scattered (${earlier.problem}); check them first`;continue;}
+    const token=wreck.found?.token;
+    if(!token){wreck.failure=`its counter could not be found${wreck.found?.error?` (${wreck.found.error})`:" on any scene"}`;continue;}
+    // Two wrecks scattering at once avoid each other's counters too.
+    try{plans[wreck.uuid]=scatterPlan(token,{tokenPose,uniform,kept:scatterSources(state,wreck.uuid).map(source=>earlier.found.has(source)),planned:Object.values(plans).map(plannedCounters)});drawn=true;}
+    catch(error){wreck.failure=`it could not be worked out (${readFailure(error,`${wreck.name}'s debris could not be scattered`)})`;}
+  }
+  if(drawn)await save(plans);
+  for(const wreck of wrecks) {
+    const plan=plans[wreck.uuid];
+    if(!plan){summaries.push(`${explosionDebrisNote(wreck.name)} (it could not be scattered automatically: ${wreck.failure})`);continue;}
+    const sources=scatterSources(state,wreck.uuid),scene=all.find(candidate=>candidate?.id===plan.sceneId)??wreck.found?.token?.parent;
+    const went=[],dropped=[],kept=[],extra=[],gone=[],unchecked=[],unconfirmed=[],checks=[];
+    for(let index=0;index<sources.length;index++) {
+      const source=sources[index],at=plan.counters?.[index],placed=earlier.found.get(source),label=`counter ${index+1}`;
+      let request=null;
+      try{if(at&&at!=="kept")request=scatterRequest(plan,at,{name:wreck.name,state,source});}catch{request=null;}
+      if(placed) {
+        let matches=false;
+        try{matches=Boolean(request)&&placed.scene?.id===plan.sceneId&&matchesRequest(placed.data,request);}catch{matches=false;}
+        if(matches){went.push(`${label} ${bearing(plan.blast,at)}`);checks.push({sceneId:plan.sceneId,regionId:placed.id,request});}
+        else kept.push(label);
+        if(placed.others)extra.push(label);
+        continue;
+      }
+      // A saved plan is used even when the scenes could not all be checked, but
+      // nothing is created that might duplicate a Region on them.
+      if(at===null){dropped.push(label);continue;}
+      if(earlier.problem){unchecked.push(label);continue;}
+      if(at==="kept"){gone.push(label);continue;}
+      if(!request){unconfirmed.push(label);continue;}
+      let created=null;
+      try{if(!scene?.regions)throw new Error("its scene is unavailable");[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
+      catch(error){readFailure(error,`${wreck.name}: debris ${label} could not be placed`);unconfirmed.push(label);continue;}
+      let confirmed=false;
+      try{confirmed=created?.id===request._id&&matchesRequest(scene.regions.get(request._id)?.toObject(true),request);}catch{confirmed=false;}
+      if(!confirmed){unconfirmed.push(label);continue;}
+      went.push(`${label} ${bearing(plan.blast,at)}`);checks.push({sceneId:plan.sceneId,regionId:request._id,request});
+    }
+    const parts=[`${wreck.name} exploded: its five debris counters were scattered around the wreck${went.length?` (from its middle: ${went.join(", ")})`:kept.length||gone.length?"":", but none could be placed automatically"}`];
+    if(dropped.length)parts.push(`${dropped.join(", ")} could not be placed after ${SCATTER_MAX_DROPS} drops each (off the board or on another counter): drop ${dropped.length===1?"it":"them"} by hand from a foot above the wreck and mark where ${dropped.length===1?"it lands":"they land"} as debris`);
+    if(kept.length)parts.push(`a Region was already placed for ${kept.join(", ")} by an earlier attempt and was kept: check ${kept.length===1?"it":"them"}`);
+    if(extra.length)parts.push(`more than one Region records ${extra.join(", ")}: keep one of each and remove the others by hand`);
+    if(gone.length)parts.push(`a Region placed for ${gone.join(", ")} by an earlier attempt is no longer there: drop ${gone.length===1?"it":"them"} by hand if still wanted`);
+    if(unchecked.length)parts.push(`${unchecked.join(", ")} ${unchecked.length===1?"was":"were"} not placed because the scenes' Regions could not all be checked (${earlier.problem}): check them and drop any missing by hand`);
+    if(unconfirmed.length)parts.push(`${unconfirmed.join(", ")} could not be confirmed placed: check the scene and drop ${unconfirmed.length===1?"it":"them"} by hand if missing`);
+    if(plan.unread)parts.push(`${plan.unread} debris or obstacle Region${plan.unread===1?"":"s"} on that floor could not be read and ${plan.unread===1?"was":"were"} not avoided`);
+    const note=`${wreck.name} exploded and its debris counters were scattered, but they could not all be found as placed when this report was repeated; check the debris around the wreck${dropped.length?`; ${dropped.join(", ")} could not be placed automatically and ${dropped.length===1?"is":"are"} to be dropped by hand`:""}`;
+    for(const check of checks)placements.push({index:summaries.length,...check,note});
+    summaries.push(parts.join("; "));
+  }
+  return {summaries,placements};
+}
 // An explosion rolled by an earlier attempt at this phase end whose effects
 // were not confirmed (the vehicle was not saved as destroyed).
 export const incompleteExplosionNote=name=>`Possible incomplete explosion: an earlier attempt at this phase end rolled an explosion for ${name}, but its effects were not confirmed; check this vehicle (destroyed, components and occupants) and whether to drop five debris counters`;

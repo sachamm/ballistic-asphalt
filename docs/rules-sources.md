@@ -725,9 +725,9 @@ and the service `module/services/debris-production.mjs`:
   a reordered tire list neither adds nor hides damage. Limit: a produced
   obstacle picked up before its phase end is retried loses its source record,
   so the retry places another; the GM removes it.
-- **Explosions.** The phase-end report tells the GM to drop the five debris
-  counters (the one-foot drop is done at the table, not simulated), once per
-  vehicle per encounter. When a vehicle's first explosion is rolled, a
+- **Explosions.** The five debris counters are scattered automatically by
+  the debris step on the active GM's client, once per vehicle per encounter
+  (see Explosion scatter below), and the report says where each went. When a vehicle's first explosion is rolled, a
   pending note (`explosionPending`) is saved before its effects. The vehicle
   update that destroys it also marks the vehicle with this encounter, turn
   and phase (`turnState.explosion`). Once that update is confirmed, one save
@@ -755,34 +755,86 @@ and the service `module/services/debris-production.mjs`:
   movement and casualty selection (what the advance needs first) stay
   possible; other play waits for the advance.
 
-Interpretations, flagged for Sacha on #13:
-- **What counts as damage.** Plastic and metal armor (sidecar armor and
+- **Explosion scatter (December 24, 2026).** Sacha's ruling 5 below, with
+  the pure rule `placeScatter` (`module/rules/debris-scatter.mjs`). Each
+  wreck in `explosionReminders` is scattered after the phase's own debris and
+  obstacles are placed, so it avoids them too. The drops are saved in the
+  begun debris record (`phaseDebris.scatter`, inside its digest) before any
+  of their Regions is made; a retry reuses them and draws nothing. Each
+  counter's source is the encounter, the vehicle and the counter's index
+  (no turn or phase), and its Region id derives from that source and is
+  created with that id, so a retry or a re-run after a discard finds the
+  Regions already there, keeps them and drops only missing ones. A repeated
+  report checks every Region it says is in place. Classic p. 22: a counter
+  that misses the board or lands on another counter is dropped again, and
+  counters line up with the road grid as closely as possible. The Regions
+  go on the wreck's scene, level and elevation, as other produced debris.
+  A wreck whose counter cannot be found, or whose scenes cannot all be
+  checked, gets the by-hand instruction instead.
+
+Ruled by Sacha on #13 (December 24, 2026; these replace the interpretations
+flagged there):
+- **1. What counts as damage.** Armor, parts and tires all count towards the
+  10 or 20 points; occupant injuries and personal gear do not. Plastic and metal armor (sidecar armor and
   wheelguard armor included; a wheelguard's metal counts as lost metal armor,
   and its loss is placed at its wheel's side), every other item's DP except
   personal gear stowed in the vehicle (any item marked personal, tripod gear included), and tire DP. A wheelguard's own DP is a
   marker that stays 1 while its armor lasts, so it is not counted. Only
   losses count, value by value: a part added or a value raised in the phase
   does not offset damage elsewhere. Occupant injuries are not vehicle damage.
+- **2. One counter per phase.** A car that qualifies for both debris and an
+  obstacle in one phase leaves only the obstacle.
 - **Known limit.** The phase end compares values with the phase start, not
   each write, value by value: no gain offsets a loss elsewhere. A single
   value that is raised and then damaged in the same phase counts only its
   net loss. No command raises a vehicle value during an encounter (magazine
   hardware, repairs and parts are fitted between encounters), so only a GM
   edit can do this; Classic has no repairs within a phase.
-- **The point hit** is the side whose armor (a sidecar's sides count as the
+- **3. The point hit** is the side whose armor (a sidecar's sides count as the
   vehicle's) and tires lost the most in the phase (top and underbody count as behind; a tire counts on its own side, or
   at the front or back for a centre wheel). Component damage has no side. A
   wheel lost with no armor or tire loss on any side (its tire was already at
   0 DP) puts the counter at that wheel's side. Otherwise, with
   no armor or tire loss, or a tie, the counter goes behind the vehicle and the
   report says the point is unclear so the GM can move it.
-- **Counter size.** Debris counters are 1/2 in by 1/4 in (p. 22). The rules
-  pick a random counter whose drawing may fill one or two squares; one size is
-  used. The obstacle counter's size is not given, so the same size is used.
+- **4. Counter size.** Debris is 1/4 in by 1/2 in (p. 22); an obstacle is
+  1/2 in by 1/2 in. Only newly produced counters use the obstacle size:
+  Regions already in a scene keep their shapes, and picking up, carrying and
+  putting down an obstacle keep the Region's own shape. No other code makes
+  or assumes an obstacle size.
+- **5. Explosion scatter.** The system places an exploding car's five debris
+  counters at random on the map, in a circular spread centred on the blast,
+  widely spread, with the most likely distance about 1 in from the blast.
+
+Implementation choices:
+- **Scatter distance** (the coordinator's choice). Uniform direction, and a
+  distance in inches from a gamma distribution with shape 2 and scale 1:
+  mode 1 in, mean 2 in, standard deviation about 1.4 in. It is drawn as
+  -ln((1-u1)(1-u2)) from two uniform draws in [0, 1), so a draw of 0 gives a
+  finite distance. The blast point is the middle of the wreck's counter.
+  Draws come from Foundry's `CONFIG.Dice.randomUniform` when present.
+- **What a counter is, for the redrop.** Every vehicle and pedestrian
+  counter on the wreck's scene level (the wreck itself included; occupants
+  inside a vehicle have no counter of their own), and every debris and
+  obstacle Region on that level and elevation, including this phase's own
+  counters and earlier counters of the same scatter, and the counters of
+  another wreck scattered at the same phase end. A retry that cannot check
+  every scene's Regions creates nothing that might duplicate one. Rubble, fixed obstacles,
+  ditches, water and road fields are not counters, so a counter may land on
+  them. A debris or obstacle Region whose shape cannot be read is not
+  avoided, and the report says so. Touching a counter's edge is not landing
+  on it.
+- **Grid alignment.** Each dropped counter turns to the nearer of
+  north-south or east-west (an even chance), then moves to the nearest
+  position with its edges on the quarter-inch grid (counted from the
+  canvas's upper-left); an exact tie goes north or west.
+- **Redrop cap.** A counter is dropped up to 25 times. One still not placed
+  is reported for the GM to drop by hand; the others stay placed.
+- **The board** is the scene's playable rectangle (without padding).
 - **Explosion damage** also counts as phase damage, so an exploding car gets
   its own counter at the point hit as well as the five scattered ones.
 
-Tests: `tests/debris-production.test.mjs`.
+Tests: `tests/debris-production.test.mjs`, `tests/debris-scatter.test.mjs`.
 
 ## Collision geometry and conforming movement helpers
 
