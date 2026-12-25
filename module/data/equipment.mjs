@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Original preset names. Bare mechanics verified against Classic pp. 55-58.
-import {smokeLineCounters} from "../rules/smoke-rockets.mjs";
+import {smokeLineCounters,STREAMER_COUNTERS} from "../rules/smoke-rockets.mjs";
 import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
@@ -151,6 +151,11 @@ Object.assign(PRESETS, {
   // Ice dispensers (p. 79): a patch of ice on the road; the heavy-duty one lays a counter twice as long and wide.
   iceDropper: compendiumWeapon(79,"Ice patch dispenser",7,"0",750,50,2,3,25,20,2,{kind: "ice",mount: "rear"}),
   heavyIceDropper: compendiumWeapon(79,"Heavy-duty ice patch dispenser",7,"0",1000,100,3,4,10,100,10,{kind: "ice",mount: "rear",heavyField: true}),
+  // Cloud streamers (p. 79): one weapon sold with one of three loads, two shots of the same load. A shot lays a
+  // straight line of five 1 by 1/2 inch cloud counters out from its mount side, aimed inside that side's arc.
+  smokeStreamer: compendiumWeapon(79,"Cloud streamer, smoke",7,"0",100,50,1,1,2,50,25,{smokeLine: STREAMER_COUNTERS,lineKind: "smoke"}),
+  tearGasStreamer: compendiumWeapon(79,"Cloud streamer, tear gas",7,"0",100,50,1,1,2,100,25,{smokeLine: STREAMER_COUNTERS,lineKind: "irritant",gasLoad: true}),
+  paintStreamer: compendiumWeapon(79,"Cloud streamer, paint",7,"0",100,50,1,1,2,50,10,{smokeLine: STREAMER_COUNTERS,lineKind: "paint"}),
   scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a

@@ -16,8 +16,13 @@ export function smokeLineCounters(damage) {
 
 // Whether this weapon lays a smoke line when fired, and how many counters long.
 export const smokeLineLength=data=>Number.isInteger(data?.smokeLine)&&data.smokeLine>0?data.smokeLine:0;
-// The field its counters are: tear gas when so loaded, else smoke.
-export const smokeLineKind=data=>data?.gasLoad===true?"irritant":"smoke";
+// A cloud streamer (Compendium 1990, p. 79) lays a line this many counters long from the side it is mounted on.
+export const STREAMER_COUNTERS=5;
+export const STREAMER_LOADS=Object.freeze(["smoke","irritant","paint"]);
+// Whether this weapon is a cloud streamer: it names the field its line is made of.
+export const cloudStreamer=data=>STREAMER_LOADS.includes(data?.lineKind)&&smokeLineLength(data)>0;
+// The field its counters are: a streamer's own load; for a rocket, tear gas when so loaded, else smoke.
+export const smokeLineKind=data=>STREAMER_LOADS.includes(data?.lineKind)?data.lineKind:data?.gasLoad===true?"irritant":"smoke";
 
 // How far along the line the vehicle's counter reaches, measured from its center, within the strip the smoke
 // counters cover. The first smoke counter starts there, so it touches the vehicle and never overlaps it. The

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cloud streamers (Compendium, second edition, 1990, p. 79), for worlds that
+  allow it: a one-space weapon with two shots of smoke, tear gas or paint.
+  A shot lays a straight cloud 5 inches long from its mount side, in a
+  direction chosen inside that side's arc. Automatic fire is not supported.
 - Two ice patch dispensers (Compendium, second edition, 1990, p. 79), for
   worlds that allow it. Driving onto a patch is a D2 hazard, a maneuver or
   another hazard on it is D4 harder, and burning oil melts it.
