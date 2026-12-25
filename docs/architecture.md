@@ -306,6 +306,15 @@ Only when that cancel also fails is the error marked `partial`: the
 operation is started, the action is unrecorded, and the GM reviews both.
 Nothing is replayed.
 
+Completion at phase end (`finishTurretOperations`, `finishGuardOperations`)
+and set-up between encounters (`configureTurret`, `configureGuardPair`) are
+one write each, read back (`mechanismWrite`). A wheelguard pair's shrouds and
+its actuators are Items of one vehicle, so their new position and the finished
+operation go in one vehicle update: a pair never reads as moved while its
+operation still runs. A completion that is not saved is reported as still
+moving; its operation is still recorded, so the next phase end completes it.
+Set-up that is not saved changes nothing and says so.
+
 ## Ordinary move writes (issue #98)
 
 An ordinary ground move saves three things in three documents: the vehicle's

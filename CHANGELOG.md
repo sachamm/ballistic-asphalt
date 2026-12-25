@@ -60,6 +60,10 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- A turret or wheelguard pair that finishes moving at a phase end is reported
+  as raised, concealed or retracted only once that was saved. If the save is
+  refused, the report says it is still moving and the next phase end finishes
+  it. Setting their starting positions is checked the same way.
 - Raising or concealing a pop-up turret, or moving a wheelguard pair, now
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,
