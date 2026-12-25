@@ -1,6 +1,6 @@
 # Third-party reference acquisitions
 
-Checked December 2, 2026. Sacha explicitly requested extending the search beyond
+Checked December 2, 2026; editions and gaps rechecked December 25, 2026. Sacha explicitly requested extending the search beyond
 publisher sources to scans, archives and mirrors for the confirmed owned collection.
 This acquisition record covers the stated starting collection.
 
@@ -49,43 +49,54 @@ they are not necessarily the publications' printed page counts.
 
 ## Identity and quality findings
 
+- The 2035 and 2038 catalogue scans each lack printed p. 40, the second half of the index. The
+  [scan audit](scan-audit.md) records completeness and page maps source by source.
 - The generic Corebook filename is Classic's 1990 Fourth Edition, not an original
   Pocket Box scan. Retain the existing Classic (2014) profile and compare differences.
-- The Compendium scan is an earlier 1990 version with ISBN 1-55634-145-8 and a
-  number line beginning at 3. It is distinct from the current publisher preview;
-  it has not been identified as the first-edition Compendium.
+- The Compendium scan is the **second edition**: its cover says so. It has copyright
+  dates 1989 and 1990, ISBN 1-55634-145-8 and a number line beginning at 3. The current
+  publisher preview is a later, longer printing with copyright dates through 1998.
 - The Deluxe scan's cover and credits identify Deluxe Edition with copyright
   dates through 1985. Its initial reference pages shift PDF-to-printed pagination.
-- Sunday Drivers is explicitly second edition, copyright 1982. Treat it as an
-  earlier Crash City-related reference; do not silently label it an exact match.
+- Sunday Drivers is explicitly second edition, copyright 1982, and is Crash City under
+  its earlier name. The publisher's Crash City preview has the same title page apart from
+  the title and trademark notice, the same edition and contents list, and a p. 2 that still
+  calls the game Sunday Drivers. The other pages of Crash City have not been compared.
 - The acquired Dueltrack is the 1986 rules supplement with Chassis & Crossbow.
   The archive also lists a similarly named adventure gamebook, which was not acquired.
-- Truck Stop contains two-page spreads. Vehicle Guide 3 needs a cover/spread audit.
+- Truck Stop contains two-page spreads. The Vehicle Guide 3 file is damaged: nine pages are missing and three are
+  damaged or blank, so the book still needs a good copy. See the [scan audit](scan-audit.md).
   Image-only files and imperfect OCR require rendered-page checks before entering data.
 
 ## Remaining acquisition gaps
 
-No verified matching full PDF was acquired for the original Pocket Box rules,
-first-edition Compendium, Boat Wars, Aeroduel, Best of ADQ Volume 1, Road Atlas 5
-or 7, or Expansion Sets 7 and 8. Keep the existing publisher previews/listings
-and continue the acquisition checklist without marking those books complete.
-The exact Crash City edition also remains unmatched; the earlier Sunday Drivers
-reference above is available for comparison.
+The library files were opened again on December 25, 2026. "Preview" means the
+publisher's free sample of a few pages, which never counts as the book. Sacha confirmed
+[owning physical copies](sourcebooks.md#confirmed-starting-collection) of every title in
+the table, so these are gaps in the digital library, not necessarily books to buy.
 
-Public read-online leads, not acquired PDF files:
+| Title | In the library | Need |
+| --- | --- | --- |
+| Aeroduel | Preview, 9 PDF pages | **First.** No full book here has its construction and movement rules for airplanes, airships, autogyros and gliders. Catalog from Hell covers only equipment, and the Compendium covers only helicopters. |
+| Boat Wars, second edition | Preview, 6 PDF pages | High. The Compendium already has boat, hovercraft and aquabike rules, but a text search found no sharks, which Boat Wars covers under sea life. Needed to compare the two. |
+| AADA Vehicle Guide 3 | Damaged file: 25 of 34 PDF pages open | High. A working copy is needed for its vehicle designs. |
+| Best of ADQ, volume 1 | Nothing | Medium. The publisher says it draws on ADQ volume 1, Space Gamer 45 and Deluxe. |
+| Road Atlas 5: The Midwest | Preview, 7 PDF pages | Medium. Fortress-town section and mini-scenarios; the rest is mostly setting and GURPS. |
+| Road Atlas 7: Mountain West | Preview, 7 PDF pages | Medium. Mini-scenarios; the rest is mostly setting and GURPS. |
+| Expansion Set 7: Off-Road Duelling | Preview, 4 PDF pages | Can wait. Maps, counters and scenarios; the off-road rules are in the Deluxe and Compendium scans. |
+| Expansion Set 8: Chopper Challenge | Preview, 4 PDF pages | Can wait. Maps, counters and scenarios; the helicopter rules are in the Deluxe and Compendium scans. |
+| Crash City, second edition | Preview, 6 PDF pages, and the full Sunday Drivers rulebook | Can be dropped. Only the maps appear to be missing. |
+| Compendium, first edition (1989) | Different edition: the full second edition (1990) | Can be dropped. The second edition replaces it. |
+| Original Pocket Box rules (1981) | Different edition: the full Fourth Edition (1990) and Classic (2014) | Can be dropped unless a rules history is wanted. |
 
-- [Truck Stop booklet](https://www.scribd.com/document/1057067286/Car-Wars-Truck-Stop-Booklet).
-- [Dueltrack](https://www.scribd.com/document/1057063727/Car-Wars-1302-Dueltrack).
-- [2035 catalogue](https://www.scribd.com/document/804731302/Car-Wars-Uncle-Albert-s-2035-Catalog).
-- [2036 catalogue](https://www.scribd.com/document/804731294/Car-Wars-Uncle-Albert-s-2036-Catalog-Update).
-- [2038 catalogue](https://www.scribd.com/document/804731289/Car-Wars-Uncle-Albert-s-2038-Catalog-Update).
-- [2039 catalogue](https://www.scribd.com/document/804731295/Car-Wars-Uncle-Albert-s-2039-Catalog-Update).
-- [Road Atlas 5](https://www.scribd.com/document/527405178/AADA-Road-Atlas-5-Midwest-1988).
+Lawful sources, prices and the buying order are in the shopping list on
+[issue #24](https://github.com/sachamm/ballistic-asphalt/issues/24). The publisher sells PDFs of
+every title above except the Best of ADQ (print only), the first-edition Compendium and the
+original Pocket Box rules. Its current Classic PDF is the 1990 Fourth Edition, not the original.
 
-Scribd reading/download availability may depend on its current account controls;
-no restricted download was obtained. Two Internet Archive candidates were rejected:
-`carwars_rules` describes the card game and `car-wars-1981` is a Texas Instruments
-computer-game manual. Their names alone do not establish Classic rules coverage.
+Two Internet Archive candidates were rejected: `carwars_rules` describes the card game
+and `car-wars-1981` is a Texas Instruments computer-game manual. Their names alone do not
+establish Classic rules coverage.
 
 ## Implementation use
 

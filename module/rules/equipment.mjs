@@ -7,6 +7,9 @@ const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
+// The road field a dropped weapon lays: its own kind, or a tear gas cloud from a
+// smoke dispenser loaded with tear gas (Classic p. 33).
+export const droppedFieldKind=data=>data.kind==="smoke"&&data.gasLoad===true?"irritant":data.kind;
 export const AERO_KINDS=["spoiler","airdam"];
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).
 export const RAM_FACE_KINDS=["ramplate","decoyRamplate"];
@@ -27,7 +30,7 @@ export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.pa
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 // Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
 export const BLADE_KINDS=["cycleBlades","bodyBlades"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
@@ -61,7 +64,18 @@ export function protectedCrew(items,personId) {
 export const crewPosition=member=>member?.role==="driver"?"driver":member?.role==="gunner"?`gunner:${member.actorId}`:"";
 
 export function weaponType(data) {
-  return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),Boolean(data.disposable),...(data.mineTrigger&&data.mineTrigger!=="contact"?[data.mineTrigger]:[])]);
+  return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),Boolean(data.disposable),...(data.mineTrigger&&data.mineTrigger!=="contact"?[data.mineTrigger]:[]),...(data.gasLoad?["tearGas"]:[])]);
+}
+
+// The place a weapon is mounted. A sidecar has its own front, rear and side
+// mounts (Classic p. 53), distinct from the cycle's.
+export const weaponPosition=data=>`${data.onSidecar?"sidecar ":""}${data.mount??""}`;
+// The position a type-limited aid was set to at installation (p. 58). One saved
+// before sidecar positions were told apart holds a bare mount; the weapon it was
+// set up with, while still aboard, says whether that was on the sidecar.
+export function aidPosition(items,data) {
+  const saved=data.aimingMount??"",chosen=data.assignedWeapon&&items.find(item=>itemId(item)===data.assignedWeapon);
+  return chosen&&chosen.system.onSidecar&&!saved.startsWith("sidecar ")?`sidecar ${saved}`:saved;
 }
 
 export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false}) {
@@ -76,7 +90,7 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
   return Math.max(0,...aids.filter(item=>{
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;
-    if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||data.aimingMount!==weapon.system.mount))return false;
+    if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||aidPosition(items,data)!==weaponPosition(weapon.system)))return false;
     if(data.kind==="neuralAim"&&(data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
     return true;
   }).map(item=>item.system.capacity));
@@ -92,7 +106,7 @@ export function planAimingAssignment(items,crew,{itemId:aidId,person,weaponId}={
   const weapon=items.find(item=>itemId(item)===weaponId);
   if(!weapon||weapon.type!=="weapon"||weapon.system.location==="cargo")throw new Error("Choose an installed weapon for this aiming aid.");
   if(DROPPED_KINDS.includes(weapon.system.kind))throw new Error("Dropped weapons cannot use an aiming aid.");
-  return {aid,member,position,weapon,update:{"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":itemId(weapon),"system.aimingWeaponType":weaponType(weapon.system),"system.aimingMount":weapon.system.mount??""}};
+  return {aid,member,position,weapon,update:{"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":itemId(weapon),"system.aimingWeaponType":weaponType(weapon.system),"system.aimingMount":weaponPosition(weapon.system)}};
 }
 
 export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harness}={}) {
@@ -111,6 +125,35 @@ export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
   return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
+}
+
+// Classic p. 53: a link between a cycle weapon and a sidecar weapon is broken
+// when the sidecar comes loose, and must be replaced. The links to break, each
+// checked through any links it contains.
+export function sidecarSpanningLinks(items) {
+  const byId=new Map(items.map(item=>[itemId(item),item]));
+  const weapons=(id,seen)=>{
+    const item=byId.get(id);
+    if(!item||seen.has(id))return [];
+    seen.add(id);
+    if(item.type==="weapon")return [item];
+    return LINK_KINDS.includes(item.system.kind)?(item.system.linkMembers??[]).flatMap(member=>weapons(member,seen)):[];
+  };
+  return items.filter(item=>LINK_KINDS.includes(item.system.kind)).map(itemId).filter(id=>{
+    const found=weapons(id,new Set());
+    return found.some(weapon=>weapon.system.onSidecar)&&found.some(weapon=>!weapon.system.onSidecar);
+  });
+}
+// A link broken that way is marked, which tells it from one destroyed by damage.
+// It can't be restored, only replaced.
+export const BROKEN_LINK_MESSAGE="This link is broken; replace it with a new link.";
+export const brokenLink=item=>LINK_KINDS.includes(item?.system?.kind)&&item.system.linkBroken===true;
+// What losing the sidecar does to the vehicle's items: spanning links break, and
+// a type-limited aid saved with a bare mount records that it was the sidecar's,
+// since the weapon that told so is no longer among the working items.
+export function sidecarLossUpdates(items) {
+  return [...sidecarSpanningLinks(items).map(id=>({_id:id,system:{linkMembers:[],linkAimedWeapon:"",linkBroken:true,durability:{value:0}}})),
+    ...items.filter(item=>item.system.kind==="singleComputer"&&aidPosition(items,item.system)!==(item.system.aimingMount??"")).map(item=>({_id:itemId(item),system:{aimingMount:aidPosition(items,item.system)}}))];
 }
 
 // A raise/lower mechanism a link can start (Classic p. 58): a retractable

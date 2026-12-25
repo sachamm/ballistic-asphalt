@@ -21,7 +21,9 @@ test("grenade launcher rules validate payloads, exact FIFO order, and per-round 
   assert.equal(grenadeRoundsWeight(tenMixed), 10 * GRENADE_LAUNCHER_ROUND_WEIGHT);
   assert.equal(grenadeRoundsCost(tenMixed), 20 + 20 + 75 + 5 + 25 + 20 + 100 + 75 + 20 + 25);
 
-  assert.throws(() => validateGrenadeRounds(["foam"]), /grenade payload/);
+  assert.throws(() => validateGrenadeRounds(["napalm"]), /grenade payload/);
+  assert.deepEqual(validateGrenadeRounds(["foam"]), ["foam"]);
+  assert.equal(grenadeRoundsCost(["foam"]), 30);
   assert.deepEqual(validateGrenadeRounds(["flash"]), ["flash"]);
   assert.equal(grenadeRoundsCost(["flash"]), 150);
   assert.deepEqual(validateGrenadeRounds(["irritant"]), ["irritant"]);

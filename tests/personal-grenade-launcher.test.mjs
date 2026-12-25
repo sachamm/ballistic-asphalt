@@ -18,7 +18,6 @@ test("the hand-held launcher preset carries the p. 47 values and is sold empty",
   assert.equal(preset.system.ge,2);assert.equal(preset.system.toHit,7);assert.equal(preset.system.cost,300);
   assert.deepEqual(preset.system.ammunition,{value:0,max:PERSONAL_LAUNCHER_CAPACITY});assert.deepEqual(preset.system.grenadeRounds,[]);
   assert.equal(personalLoadedPrice(preset),300);assert.equal(personalLoad([preset]),2);
-  assert.throws(()=>personalClip("grenadeLauncher"),/does not use ammunition clips/);
 });
 
 test("launcher loading keeps exact order, enforces five rounds and charges only added grenades",()=>{
@@ -28,7 +27,7 @@ test("launcher loading keeps exact order, enforces five rounds and charges only 
   assert.deepEqual(paid.nextRounds,["smoke","fragmentation:impact","thermal","paint:impact"]);assert.equal(paid.addedCost,100+20+50);
   assert.throws(()=>planPersonalLauncherLoad(loaded(paid.nextRounds),{rounds:["smoke","smoke"],paid:true}),/5-round capacity/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:Array(6).fill("smoke")}),/at most 5/);
-  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["foam"]}),/grenade payload/);
+  assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:["napalm"]}),/grenade payload/);
   assert.throws(()=>planPersonalLauncherLoad(empty(),{rounds:[],paid:true}),/at least one/);
   assert.throws(()=>personalLauncherRounds({...empty(),ammunition:{value:1,max:5}}),/exact grenade load order/);
   assert.throws(()=>personalLauncherRounds({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/single five-round load/);
@@ -95,7 +94,7 @@ test("launcher purchases and firing reject unsafe or unsupported states without 
   await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:30}),/twenty|20 inches/);
   assert.equal(item.system.ammunition.value,1);
   p.system.onFoot=false;
-  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot/);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/Record this character's occupied vehicle/);
   assert.deepEqual(item.system.grenadeRounds,["thermal"]);
 });
 
@@ -301,7 +300,7 @@ test("the sheet readout separates invalid launcher records from repairable load 
   const {personalLauncherSummary}=await import("../module/rules/personal-grenade-launcher.mjs");
   assert.match(personalLauncherSummary({...empty(),ammunition:{value:0,max:6}}),/^Invalid launcher record \(Launcher capacity must be/);
   assert.match(personalLauncherSummary({...empty(),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),/^Invalid launcher record \(Hand-held grenade launchers use a single five-round load\.\)/);
-  assert.equal(personalLauncherSummary({...empty(),ammunition:{value:1,max:5},grenadeRounds:["foam"]}),"Load order needs repair: replace it during setup");
+  assert.equal(personalLauncherSummary({...empty(),ammunition:{value:1,max:5},grenadeRounds:["napalm"]}),"Load order needs repair: replace it during setup");
 });
 
 const ledgerKey=changes=>Object.keys(changes).some(key=>key.startsWith("system.campaign.ledger."));
@@ -458,7 +457,7 @@ test("the sheet shows the launcher's effective to-hit number and range from the 
   assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:12},{origin:{x:0,y:0},target:{x:0,y:13}}),/12 inches/);
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/On foot only: \{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
+  assert.match(template,/<p>\{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
   assert.doesNotMatch(template,/twenty-inch maximum, landing roll against 7/);
 });
 
@@ -568,7 +567,7 @@ test("a character who boards during the token lookup cannot fire the launcher",a
   const {p,item}=await launcherInEncounter();
   const active=p.getActiveTokens.bind(p);let calls=0;
   p.getActiveTokens=(...args)=>{if(++calls===1)p.system.onFoot=false;return active(...args);};
-  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/on-foot participant/);
+  await assert.rejects(command("firePersonalGrenadeLauncher",p,{itemId:item.id,x:0.25,y:2.5}),/changed position/);
   assert.equal(calls,1);assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);assert.equal(p.system.lastFired,"");assert.equal(saved.grenades?.length??0,0);
 });
 
@@ -619,7 +618,7 @@ test("the sheet offers no launcher actions for a stored, destroyed or stacked la
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
-  assert.match(template,/<p>Retrieve, repair or separate this launcher before loading it\.<\/p>/);
+  assert.match(template,/<p>Retrieve, repair or separate this \{\{#if launcher\}\}launcher\{\{else\}\}clip\{\{\/if\}\} before loading it\{\{#if launcher\}\} or adding a spare clip\{\{\/if\}\}\.<\/p>/);
 });
 
 test("a setup load is undone when an encounter starts while the launcher write is pending",async()=>{
@@ -656,11 +655,11 @@ test("a launcher refilled while the firing-action write is pending records no gr
 test("the setup control is labelled as replacing the load",async()=>{
   const {readFileSync}=await import("node:fs");
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{weaponActionLabel\}\}">Replace load during setup<\/button>/);
+  assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{launcherLoadLabel\}\}">Replace load during setup<\/button>/);
 });
 
 test("a character who boards or a launcher destroyed during the shot's writes records no grenade",async()=>{
-  for(const [change] of [[(p)=>{p.system.onFoot=false;},/on-foot participants/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
+  for(const [change] of [[(p)=>{p.system.onFoot=false;},/changed position/],[(p,item)=>{item.system.durability.value=0;},/destroyed/],[(p,item)=>{item.system.storedIn="pack";},/Retrieve this launcher|Repair the invalid backpack/],[(p,item)=>{item.system.magazines=[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}];},/single five-round load/],[(p,item)=>{item.system.ge=40;},/Reduce this loadout/]]) {
     resetGameplay();
     const {p,item}=await launcherInEncounter();
     const update=p.update.bind(p);let armed=true;

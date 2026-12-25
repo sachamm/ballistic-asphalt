@@ -5,7 +5,7 @@ import {grenadeSkill,grenadeRangeModifier,vehicleGrenadeThrow,grenadeTimerSettin
 import {GRENADE_BLASTS,grenadeBlastDamage} from "../rules/grenade-payloads.mjs";
 import {interiorBlastPayload} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal,timerEndsWhileHeld} from "../rules/grenade-pickup.mjs";
-import {cycleRiderBlastPlan} from "../rules/grenade-interactions.mjs";
+import {cycleRiderBlastPlan,foamGrenadeEffect,FOAM_GRENADE} from "../rules/grenade-interactions.mjs";
 import {concussionExposure,concussionOutcome} from "../rules/concussion-grenade.mjs";
 import {flashExposure} from "../rules/flash-grenade.mjs";
 import {PERSONAL_EFFECTS} from "../rules/personal-effects.mjs";
@@ -15,10 +15,11 @@ import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
-import {phaseStamp,hazardTiming,hazardState,zoneDistance,tirePoint} from "../rules/hazards.mjs";
+import {operationalItems} from "./equipment.mjs";
+import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
 import {firingHeight,cloudLineDistance} from "../rules/cloud-lines.mjs";
 import {groundTargetCloudDistance,sceneCloudVolumes,counterElevation,levelFloor} from "./cloud-lines.mjs";
-import {counterCorners,targetBearing,inArc} from "../rules/geometry.mjs";
+import {counterCorners,counterPoint,targetBearing,inArc} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -30,6 +31,7 @@ import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./gre
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {arenaWallSegments,lowWallShields} from "./scene-walls.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function ready(actor,itemId) {
   const item=actor.items.get(itemId),refusal=grenadeItemRefusal(item);
@@ -45,7 +47,8 @@ function walls(scene,levels=[]) {
     if(wall.move===0||wall.door&&wall.ds===1||!levelsMeet(levels,wall.levels))continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
-  return segments;
+  // Heavy arena walls (#12) are solid like a Foundry wall.
+  return [...segments,...arenaWallSegments({scene,levels},scale)];
 }
 // Foundry 14.371 edge sense types (CONST.EDGE_SENSE_TYPES).
 const SENSE={NONE:0,LIMITED:10,NORMAL:20,PROXIMITY:30,DISTANCE:40};
@@ -335,7 +338,7 @@ async function blast(grenade,scene,state,deps) {
       if(struck.has(actor.uuid))continue;
     }
     if(!radius||zoneDistance(point,{pose:shape.pose,length:person?0.25:shape.length,width:person?0.25:shape.width})>radius+1e-8||person&&grenade.heldBy!==actor.uuid&&["safe","peeking"].includes(actor.system.pedestrian?.cover))continue;
-    if(grenadeFirstImpact(origin,shape.pose,others))continue;
+    if(grenadeFirstImpact(origin,shape.pose,others)||person&&lowWallShields(scene,levels,origin,shape.pose,actor.system))continue;
     const amount=grenadeBlastDamage(grenade.type,damage.total,person?"person":"vehicle");
     struck.add(actor.uuid);
     if(person){hits.push({actorUuid:actor.uuid,amount,dice:damage.dice,personalBurst:true,cause:"grenade blast"});reports.push(`${actor.name}: ${amount} personal damage queued`);continue;}
@@ -385,10 +388,10 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     // window +3; the best single bonus applies.
     const all=obstacles(scene,deps.tokenPose,null,levels),gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),solid=all.filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
     const own=(segments,token)=>segments.filter(segment=>segment.id!==token.uuid);
-    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
+    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))||lowWallShields(scene,levels,origin,pose,token.actor.system)?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
     // An open door never shields: walls() leaves it out, so someone within 1"
     // through a doorway takes the 1 point. A window is a wall line and shields.
-    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)));
+    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)))||lowWallShields(scene,levels,origin,pose,token.actor.system);
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
       const shape=deps.tokenPose(token);
@@ -461,7 +464,7 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     // has one), to the eyes: 5 ft above their counter for a person on foot, the body height
     // for people aboard a vehicle.
     const lineOf=(token,pose,pedestrian)=>{
-      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid)))return "blocked";
+      if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid))||pedestrian&&lowWallShields(scene,levels,origin,pose,token.actor.system))return "blocked";
       return clouds.length&&cloudLineDistance({...point,z:levelFloor(scene,grenade.level)},{x:pose.x,y:pose.y,z:counterElevation(token)+firingHeight({pedestrian})},clouds)>1e-9?"blocked":"clear";
     };
     for(const token of scene.tokens.contents) {
@@ -487,16 +490,98 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
   }
   return {hits,report:`flash grenade${where}: ${reports.length?reports.join("; "):"no one blinded"}.`};
 }
+// A burning-oil field's distance from a point: to its dry cells when it has them.
+function fieldDistance(point,zone) {
+  const dry=zone.data?.dry;
+  if(!Array.isArray(dry))return zoneDistance(point,zone);
+  return Math.min(...dry.map(cell=>zoneDistance(point,{pose:{...counterPoint(zone.pose,cell.forward,cell.right),rotation:zone.pose.rotation},length:cell.length,width:cell.width})));
+}
+// The roll a foam grenade already recorded on a field it put out, so a
+// detonation resolved again after a failed write keeps it.
+// `fields` counts the fields that carry the record, for the report.
+function recordedFoamRoll(scene,grenade) {
+  let kept=null;
+  for(const drawing of scene.drawings?.contents??scene.drawings??[]) {
+    const foam=drawing.getFlag?.("ballistic-asphalt","hazard")?.foam;
+    if(!foam||grenade.id==null||foam.grenade!==grenade.id)continue;
+    kept??={total:foam.roll,dice:foam.dice??[foam.roll],fields:0};kept.fields++;
+  }
+  return kept;
+}
+/**
+ * Foam (Classic pp. 33, 36; Sacha, 2026-12-24, Q5, "follow the book"). With a
+ * fire within 1/2", one 1d6 for the grenade: on a 1 every burning vehicle and
+ * every burning-oil field in the 1" square around the blast is put out. The
+ * fires the system records are a vehicle's burning flag and burning-oil
+ * fields. Separately, every vehicle within 1/2" with no solid object between
+ * has its windows foamed: the paint penalty, the rest of this turn and three
+ * more, not added to paint. Vehicle writes are queued hits (one marked update
+ * each); a field is put out here in one update that records the grenade and
+ * its roll. `inside`: the vehicle token it went off inside; only that
+ * vehicle's fire can go out, and its windows are not foamed.
+ */
+async function foam(grenade,scene,state,deps,{inside=null}={}) {
+  const cause="foam grenade",until=state.turn+FOAM_GRENADE.visibilityTurns,rolled=result=>`1d6 [${result.dice.join(", ")}] = ${result.total}`;
+  if(inside) {
+    const plan=foamGrenadeEffect({mode:"interior",distance:0,firePresent:inside.actor.system.burning===true});
+    if(plan.status!=="needs-roll")return {hits:[],report:`foam grenade went off inside ${inside.actor.name}: no fire aboard, no effect.`};
+    const result=await deps.roll("1d6"),out=foamGrenadeEffect({mode:"interior",distance:0,firePresent:true,roll:result.total}).extinguished;
+    return {hits:out?[{actorUuid:inside.actor.uuid,foam:{extinguish:true},inside:inside.actor.uuid,cause}]:[],report:`foam grenade went off inside ${inside.actor.name}: ${rolled(result)}: ${out?"its fire is put out (queued)":"the fire keeps burning"}.`};
+  }
+  const point=grenade.position,origin=grenade.coverOrigin??point,levels=blastLevels(grenade.level),scale=scene.grid.size*15/scene.grid.distance,stamp=phaseStamp(state);
+  const square={pose:{x:point.x,y:point.y,rotation:0},length:FOAM_GRENADE.areaSize,width:FOAM_GRENADE.areaSize};
+  const segments=obstacles(scene,deps.tokenPose,null,levels);
+  const vehicles=scene.tokens.contents.filter(token=>token.actor?.type==="vehicle"&&fieldReachesLevel(levels,levelOf(token))).map(token=>{
+    const shape=deps.tokenPose(token);
+    return {token,actor:token.actor,shape,distance:zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width})};
+  });
+  const fields=(deps.roadZones?deps.roadZones(scene,scale,state):[]).filter(zone=>zone.data.kind==="burningOil"&&levelsMeet(levels,zone.levels));
+  const burning=vehicles.filter(entry=>entry.actor.system.burning===true);
+  const near=FOAM_GRENADE.fireRadius+1e-8,kept=recordedFoamRoll(scene,grenade);
+  const fireNear=burning.some(entry=>entry.distance<=near)||fields.some(zone=>fieldDistance(point,zone)<=near);
+  const targets=new Map(),parts=[];
+  if(kept||fireNear) {
+    const result=kept??await deps.roll("1d6"),out=foamGrenadeEffect({mode:"area",distance:0,firePresent:true,roll:result.total}).extinguished;
+    if(out) {
+      // Fields this grenade put out before an earlier save failed are named again.
+      const names=Array.from({length:kept?.fields??0},()=>"a burning-oil field (already put out)");
+      for(const zone of fields) {
+        // In the square, or exactly 1/2" away and touching its edge: a fire that allows the roll can always be put out.
+        if(!zoneContact([square.pose],square.length-1e-8,square.width-1e-8,zone)&&fieldDistance(point,zone)>near)continue;
+        // One update per field: the fire ends now, as a burnt-out fire does, and the field records this grenade's roll.
+        const saved=await zone.drawing.update({fillColor:"#737b89","flags.ballistic-asphalt.hazard":{...zone.drawing.getFlag("ballistic-asphalt","hazard"),burnsOut:stamp,foam:{grenade:grenade.id,roll:result.total,dice:result.dice}}});
+        if(saved===undefined)throw new Error("A burning-oil field's foam update was cancelled before it saved; the grenade remains pending.");
+        names.push("a burning-oil field");
+      }
+      for(const entry of burning) {
+        if(!zoneContact([entry.shape.pose],entry.shape.length-1e-8,entry.shape.width-1e-8,square)&&entry.distance>near)continue;
+        targets.set(entry.actor.uuid,{actorUuid:entry.actor.uuid,foam:{extinguish:true},cause});names.push(entry.actor.name);
+      }
+      parts.push(`${rolled(result)}${kept?" (recorded)":""}: ${names.length?`put out ${names.join(", ")}`:"no fire in its 1-inch square"}`);
+    } else parts.push(`${rolled(result)}: the fire keeps burning`);
+  } else parts.push("no fire within 1/2 inch, no roll");
+  const foamed=[];
+  for(const entry of vehicles) {
+    if(!foamGrenadeEffect({mode:"offensive",distance:Math.max(0,entry.distance-1e-8)}).painted)continue;
+    if(grenadeFirstImpact(origin,entry.shape.pose,segments.filter(segment=>segment.id!==entry.token.uuid)))continue;
+    const hit=targets.get(entry.actor.uuid)??{actorUuid:entry.actor.uuid,foam:{},cause};
+    hit.foam.foamedUntil=until;targets.set(entry.actor.uuid,hit);foamed.push(entry.actor.name);
+  }
+  if(foamed.length)parts.push(`windows foamed (-2 to hit through turn ${until}): ${foamed.join(", ")}`);
+  return {hits:[...targets.values()],report:`foam grenade: ${parts.join("; ")}.`};
+}
 // Inside the vehicle (Sacha, 2026-12-23): one 1d6 roll. Each occupant takes the
 // payload's personal damage as a personal hit, so the vehicle's armor gives no
 // protection and their own body armor and gear still do; for blast-damage
 // payloads every interior component takes the full roll as one interior hit.
 // Payloads with no blast damage do no damage there. No cloud or fire is placed.
+// Payloads resolved as queued hits, with no cloud of their own.
+const STATUS_BURSTS={concussion,flash,foam};
 async function detonateInside(grenade,scene,state,deps) {
   const token=scene.tokens.contents.find(token=>token.actor?.uuid===grenade.insideVehicle),carrier=token?.actor;
   if(!carrier)return `${grenade.type} grenade went off inside a vehicle that is no longer on its scene; GM resolves its effects.`;
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};
-  if(grenade.type==="concussion"||grenade.type==="flash"){const planned=await (grenade.type==="flash"?flash:concussion)(grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
+  if(STATUS_BURSTS[grenade.type]){const planned=await STATUS_BURSTS[grenade.type](grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
   // Tear gas inside a vehicle has no ruling yet: nothing is applied or placed.
   if(grenade.type==="irritant")return `irritant grenade went off inside ${carrier.name}: tear gas inside a vehicle is not automated (Classic p. 36 describes a cloud in the open); GM resolves its occupants' exposure. No cloud is placed.`;
   if(!interiorBlastPayload(grenade.type))return `${grenade.type} grenade went off inside ${carrier.name}; it does no blast damage, so nothing is damaged; GM resolves any other effect inside (no automatic cloud).`;
@@ -515,7 +600,7 @@ async function detonate(grenade,scene,state,deps) {
   if(grenade.insideVehicle)return detonateInside(grenade,scene,state,deps);
   const scale=scene.grid.size*15/scene.grid.distance,point=grenade.position,size=grenade.type==="burningOil"?0.5:1,profile=GRENADE_BLASTS[grenade.type];
   if(point.x<0||point.y<0||scene.width&&point.x*scale>scene.width||scene.height&&point.y*scale>scene.height)return `${grenade.type} grenade detonated outside the scene; GM resolves off-scene effects.`;
-  if(grenade.type==="concussion"||grenade.type==="flash"){const planned=await (grenade.type==="flash"?flash:concussion)(grenade,scene,state,deps);state.pending.push(...planned.hits);return planned.report;}
+  if(STATUS_BURSTS[grenade.type]){const planned=await STATUS_BURSTS[grenade.type](grenade,scene,state,deps);state.pending.push(...planned.hits);return planned.report;}
   const planned=profile?await blast(grenade,scene,state,deps):null,report=planned?.report??"";
   const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
   if(profile&&!profile.cloud){commit();return report;}
@@ -625,7 +710,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   // Issue #229: launched from the weapon's mount height (3 ft, or 5 ft from a turret).
   const crossed=groundTargetCloudDistance({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount})});
   const vision=personalVision(gunner,{night:state.nightCombat}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:actor.uuid,tokenPose});
-  const computer=aimingBonus({items:actor.items.contents,crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
+  const computer=aimingBonus({items:operationalItems(actor),crew:actor.system.crew,personId:gunner.id,weapon,legacy:gunner.system.computer??0});
   const modifiers={
     range:range<1?4:-Math.floor(range/4),
     skill:vehicleGunnery(gunner.system),

@@ -40,7 +40,7 @@ Exact physical printings still need to be recorded when comparing page reference
 | Original Car Wars / Pocket Box | Reprint bundles listed; edition audit pending. |
 | Car Wars Classic | Publisher's 2014 PDF available; partially implemented. Check earlier printings separately. |
 | Car Wars Deluxe Edition | Digital edition listed; physical printing and rules audit pending. |
-| Car Wars Compendium, first and second editions | Digital Compendium listed; exact edition/printing and page checks pending. |
+| Car Wars Compendium, first and second editions | Second edition (1990) owned as a full scan, [reconciled with Classic](reconciliation/compendium-1990.md). First edition not acquired. |
 | Truck Stop | Listed; reference and rules audit pending. |
 | Crash City | Listed; reference and rules audit pending. |
 | Dueltrack, including Chassis & Crossbow | Listed; reference and rules audit pending. |
@@ -96,6 +96,9 @@ Atlases also support GURPS; identify Classic mechanical content separately from
 setting prose and GURPS procedures. Audit other periodicals and official errata
 in a further bibliography pass rather than assuming ADQ is exhaustive.
 
+The [guide and road atlas audit](guide-atlas-audit.md) records which of these titles
+have been audited, the rules found in them and what is still missing.
+
 ## Scenarios, arenas and map supplements
 
 - Convoy; Mean Streets; The AADA Duel Circuit: L'Outrance.
@@ -127,3 +130,19 @@ implemented procedures in [rules-sources.md](rules-sources.md).
 
 Check edition compatibility even when a store groups a product under Classic.
 GURPS procedures and other Car Wars systems are not silently merged into Classic.
+
+## Publication labels
+
+Every catalogue entry carries `flags["ballistic-asphalt"].source` with a `publication` id and the printed `page`.
+The ids are registered in `module/rules/publications.mjs`: `classic-2014` is the base and
+`compendium-2e-1990` the first optional one. Add an id there before entering items from another book; the
+preset audit rejects an entry whose publication is not registered or whose page is missing.
+
+- Classic (2014) is always allowed. Each other publication has a GM-only world setting, "Allow equipment from …",
+  which is off in new and existing worlds.
+- While a publication is hidden, its entries are left out of the equipment lists, and installing, buying or
+  equipping one is refused for everyone, the GM included.
+- Hiding never touches saved data. An item already on a vehicle or character keeps its label and keeps working.
+- An item with no source label is a custom item and is never hidden.
+- Item sheets show the label as "Rules reference": publication and page.
+- A field taken from a second book is listed under `supplementalSources` and does not change the entry's publication.

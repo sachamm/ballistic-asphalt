@@ -12,7 +12,7 @@
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount} from "./turrets.mjs";
-import {installedWorking,linkedWeapons} from "./equipment.mjs";
+import {brokenLink,BROKEN_LINK_MESSAGE,installedWorking,linkedWeapons} from "./equipment.mjs";
 import {planLinkedDeployment} from "./linked-deployments.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {fireTurnKey,vehicleWeaponFireBlocker} from "./weapon-readiness.mjs";
@@ -71,7 +71,7 @@ function unaimedMemberBlocker({weapon,items,vehicle,state}) {
 export function fireLinkBlocker({link,items=[],vehicle,state,trike=false,mixed=false}) {
   const wrecked=destroyed(vehicle);
   if(wrecked)return wrecked;
-  if(link.system.durability.value<=0)return blocker("This weapon link is disabled.","Repair the link between encounters.");
+  if(link.system.durability.value<=0)return blocker("This weapon link is disabled.",brokenLink(link)?BROKEN_LINK_MESSAGE:"Repair the link between encounters.");
   let group;
   try{group=linkedWeapons(items,identity(link),{trike,operational:true,withMechanisms:mixed});}
   catch(error){

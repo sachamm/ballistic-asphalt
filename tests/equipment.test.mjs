@@ -136,3 +136,11 @@ test("equipment references survive cloning without sharing installed state",()=>
     assert(preset.system.durability.value>0);
   }
 });
+
+// Classic p. 30 names flamethrowers, flaming oil jets, rockets or missiles and the anti-tank gun as what can make a
+// burning vehicle explode. Mines and the vehicle grenade launcher are not on it (issue #25 page audit).
+test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
+  const explosive=Object.entries(PRESETS).filter(([,preset])=>preset.system.explosive).map(([key])=>key).sort();
+  assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());
+  for(const key of ["mine","improvedMine","remoteMine","dualMine","grenadeLauncher"])assert(PRESETS[key]&&!PRESETS[key].system.explosive,key);
+});

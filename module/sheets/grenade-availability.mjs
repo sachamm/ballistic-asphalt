@@ -9,7 +9,7 @@
 import {weaponUseRefusal} from "../rules/weapon-use.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
-import {equipmentContextRefusal,grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal,launcherFiringRefusal,LAUNCHER_ON_FOOT} from "../rules/grenade-readiness.mjs";
+import {equipmentContextRefusal,grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal,vehicleLauncherRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
 
 const NO_CONTROLS="This character cannot operate weapon controls.";
 const LAUNCHER_FIRED="This launcher has already fired this turn.";
@@ -29,11 +29,10 @@ function grenadeRefusal(person,item,state,actors,action) {
   return equipmentContextRefusal(system,state,{participant})??(controlsAvailable(system)?null:NO_CONTROLS)??grenadeItemRefusal(item);
 }
 
-function launcherRefusal(person,item,state) {
+function launcherRefusal(person,item,state,actors) {
   const system=person.system,participant=Boolean(state.participants?.includes(person.uuid));
   const weapons=weaponUseRefusal(system);if(weapons)return weapons;
-  if(system.onFoot===false)return LAUNCHER_ON_FOOT;
-  return equipmentContextRefusal(system,state,{participant})??launcherFiringRefusal(system,person.items?.contents??person.items??[],item)??(item.system.lastFired===`${state.id}:${state.turn}`?LAUNCHER_FIRED:null);
+  return (representedOnFoot(system,participant)?equipmentContextRefusal(system,state,{participant}):vehicleLauncherRefusal(person,state,actors))??launcherFiringRefusal(system,person.items?.contents??person.items??[],item)??(item.system.lastFired===`${state.id}:${state.turn}`?LAUNCHER_FIRED:null);
 }
 
 // The explanations for one personal equipment row. `actors` is the world's
@@ -46,7 +45,7 @@ export function grenadeRowHelp({sheetId,person,item,state,actors=[],shown={grena
     help.throwUnavailable=quietly(()=>grenadeRefusal(person,item,state,actors,"throw"));
     help.timerUnavailable=quietly(()=>grenadeRefusal(person,item,state,actors,"timer"));
   }
-  if(item.system?.kind==="personalGrenadeLauncher"&&shown.launcher)help.launcherFireUnavailable=quietly(()=>launcherRefusal(person,item,state));
+  if(item.system?.kind==="personalGrenadeLauncher"&&shown.launcher)help.launcherFireUnavailable=quietly(()=>launcherRefusal(person,item,state,actors));
   return help;
 }
 

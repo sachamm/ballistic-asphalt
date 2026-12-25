@@ -9,6 +9,7 @@
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot} from "./combat.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
+import {personalLauncherItem,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {phaseStamp} from "./hazards.mjs";
@@ -102,6 +103,8 @@ export function personalReloadBlocker({person,weapon,spares=[],state,actors=[]})
   const data=weapon.system;
   if(data.storedIn)return blocker("Retrieve the weapon and spare from their backpacks before reloading.","Use Move equipment to carry it ready.");
   if(weapon.type!=="weapon"||!data.personal||data.durability.value<=0)return blocker("The weapon or loaded spare is unavailable.",data.durability.value<=0?"This weapon is destroyed. Repair or replace it between encounters.":"");
+  // A launcher whose load order does not match its count cannot give up its clip.
+  if(personalLauncherItem(weapon)){try{personalLauncherRounds(data);}catch(error){return blocker(error.message,"Set its load again between encounters.");}}
   if(data.personalProfile==="bazooka"&&data.ammunition.value>0&&spares.some(clip=>compatibleSpare(data,clip)))return blocker("The anti-armor tube is already loaded.","Fire it before loading another shell.");
   return null;
 }

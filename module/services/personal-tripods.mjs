@@ -12,6 +12,7 @@ import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/p
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
@@ -22,7 +23,11 @@ import {
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {chargeCampaign} from "./funds.mjs";
-import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
+import {wallStance} from "../rules/arena-walls.mjs";
+import {PRESETS} from "../data/equipment.mjs";
+import {requireAllowedPreset} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -61,6 +66,8 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     return {scene: tok.parent.id, level: wallsAt(tok).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
   };
   if (["setupTripod", "buyTripod"].includes(action)) {
+    // A new tripod mounts only weapons from publications the world allows (#27).
+    for (const key of [payload.preset].flat()) if (typeof key === "string" && Object.hasOwn(PRESETS, key)) requireAllowedPreset(PRESETS[key], worldPublications());
     const item = tripodWeapon(payload.preset, {
       gunshieldArmor: payload.gunshieldArmor ?? 0,
       wearMode: payload.initialMode ?? "carried"
@@ -259,6 +266,9 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   }
   const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
   const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
+  // Arena walls (#12), as for hand weapons.
+  const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part, target: person ? wallStance(target.actor.system) : {}, firer: carrier ? {} : wallStance(actor.system)});
+  if (wallRefusal) throw new Error(wallRefusal);
   if (wallBlocksSight(wallsAt(source), origin, destination)) {
     throw new Error("A wall blocks the line of fire.");
   }
@@ -316,6 +326,10 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
   if (waterTire) modifiers.water = waterTire;
+  // Classic p. 37: only universal turrets and hand weapons escape the limit on
+  // steep shots, so a tripod's vehicular weapon keeps it.
+  const height = shotHeightModifier(source, target, {range});
+  if (height) modifiers.height = height;
   // Classic p. 37: a pedestrian firing from rubble is braced.
   const braced = foot ? rubbleBraced(actor.system, {inRubble: pedestrianInRubble(source, {tokenPose})}) : 0;
   if (braced) modifiers.braced = braced;

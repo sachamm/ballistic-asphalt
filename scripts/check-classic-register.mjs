@@ -164,7 +164,7 @@ export function compareFooters(pages, observations) {
 export function reconcile({register, files}, ledgerBytes, footerBytes) {
   fields(register, "schemaVersion revision status profile externalLedgerSha256 pins counts procedures facets entries");
   assert.equal(register.schemaVersion, 2);
-  assert.equal(register.revision, 2);
+  assert.equal(register.revision, 3);
   assert.equal(register.status, "discovery");
   const pins = inputPins(files);
   const drift = pinDrift(register, files);
@@ -192,13 +192,14 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   const pilotFacets = index(pilot.groups.flatMap(group => group.facets));
   checkGraph(register, candidates, pilotFacets);
 
-  // Revision 2 is closed. Even structurally valid edits require a new reviewed
+  // Revision 3 is closed. Even structurally valid edits require a new reviewed
   // snapshot (including variant removals, additional status fields or repins).
-  assert.equal(hash(JSON.stringify(register)), "cfca8fcb5f944b7e4f2c57542347618336d257a8faf65555d6a02f916b573dd0", "Discovery revision changed");
+  assert.equal(hash(JSON.stringify(register)), "6ca706ff051292f35403427b18ddfc6e1f110e294c6d703e9b2cee2bec247dc4", "Discovery revision changed");
 
   const consumers = id => register.facets.filter(f => f.candidates.includes(id)).map(f => f.owner);
   const conflicts = inventory.sourceConflicts.map(conflict => {
     assert(["unresolved", "ruled"].includes(conflict.status), "Unknown conflict status");
+    assert(conflict.status !== "ruled" || (conflict.ruling?.owner && conflict.ruling.date && conflict.ruling.choice), "Ruling missing: " + conflict.id);
     const direct = [...new Set(conflict.affectedCandidateIds.flatMap(id => {
       const users = consumers(id);
       assert(users.length, "Unallocated conflict " + id);
@@ -239,7 +240,7 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   };
 }
 
-const targetDigest = "22e0b4c803097211d967c9b3e628f2dfc3f1a604c5fac16e5647d29e30b2b594";
+const targetDigest = "6fa1ace9e42dc3f641fabfcef9db105af5480dcd7463246fe7764e4e7ea637db";
 
 export function checkTarget(data) {
   const {target, register, files} = data;

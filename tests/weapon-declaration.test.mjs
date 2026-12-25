@@ -18,7 +18,7 @@ test("every catalogue vehicle weapon falls under its pp. 55-56 heading",()=>{
     flamethrower:["flame"],
     droppedSolid:["mine","improvedMine","remoteMine","dualMine","remoteImprovedMine","dualImprovedMine","spikes"],
     droppedLiquid:["oil","burningOil"],
-    droppedGas:["paint","smoke"]
+    droppedGas:["paint","smoke","tearGasSmoke"]
   };
   const weaponKeys=Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon").sort();
   assert.deepEqual(Object.values(expected).flat().sort(),weaponKeys);

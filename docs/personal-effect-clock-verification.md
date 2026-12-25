@@ -173,9 +173,11 @@ installed-core check passed for the pinned input. Documentation passed
 No external-reference prose comparison
 was rerun; this slice changes no mechanics, schemas, profiles or runtime behavior.
 
-Task #19 remains open for automatic payload exposure and its required source,
-interaction and native acceptance. Grenade delivery, automatic area exposure,
-foam, rider/vehicle geometry, all random outcomes, source certification, human/AT,
+When this record was made, task #19 was open for automatic payload exposure.
+That exposure has since been built (concussion, flash, tear gas and foam
+grenades; see docs/rules-sources.md), with automated tests only: its live
+Foundry checks are listed in #186 and have not been run. Grenade delivery,
+automatic area exposure, foam, rider/vehicle geometry, all random outcomes, source certification, human/AT,
 durable recovery and release approval are not supplied by these cases. The
 [historical record](live-verification.md#temporary-personal-effects-automated-and-core-checks-only)
 retains its original narrower batch; this follow-up adds the stated native evidence.

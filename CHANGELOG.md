@@ -2,12 +2,32 @@
 
 ## Unreleased
 
+- Missed shots can hit someone else (Classic p. 37). The GM marks a scenario as
+  having buildings, and the gunner may then let a level miss from a vehicle
+  weapon carry on. The next vehicle or pedestrian exactly in the line of fire
+  is rolled for at its own range and a further -2, and takes normal damage.
+- Every catalogue entry now records the publication it comes from as well as
+  its page, and item sheets show both. A world always has Classic (2014). The
+  GM allows each other publication in the system settings; until then its
+  equipment is not listed, installed or sold. Items already on a vehicle or
+  character stay and keep working. No equipment from another publication is
+  included yet.
+- Foam grenades work: a fire foam capsule (or launcher round) that goes off
+  within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
+  vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
+  inch, with nothing solid between, has its windows foamed: -2 to hit, as for
+  paint, for the rest of the turn and three more. Inside a vehicle, the same
+  roll puts out only that vehicle's fire. All four status grenades are now
+  available.
 - Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
   1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
   rolls once, at the end of their first phase inside: knocked out for five
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
+  Its cloud hampers fire like smoke and affects people on foot or on cycles
+  exactly as a tear gas grenade's cloud does.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
@@ -19,16 +39,29 @@
   that GM's page next loads, it closes the request, says that part of it may
   have been saved, and asks the GM to check before it is sent again. Nothing
   is re-run automatically.
+- Dropping a sidecar breaks any link between its weapons and the cycle's for
+  good: the link must be replaced, not just set up again. A single-weapon aiming
+  computer now treats the sidecar's mounts as different positions from the
+  cycle's, and an aiming aid on a lost sidecar no longer helps area sweeps or
+  the grenade launcher.
 - Concussion grenades now handle every kind of cover themselves: an open door,
   a window or a "peeking" mark adds 3 to the effect roll, as does armor worn
   down to nothing on the side the blast hits; a sidecar's own armor protects
   its passenger, and "rubble" gives nothing. Only armor that can't be read is
   still left to the GM.
+- A step on foot is no longer reported as made when its counter did not move
+  or its movement was not saved (for example because a module refused the
+  update). Nothing is spent in that case and the step can be made again; if
+  the counter ended up somewhere else, the GM is asked to check it.
 - Concussion grenades work: a concussion charge (or launcher round) knocks out
   or stuns people within 2 inches on the Classic table and does 1 point to
   those on foot or on a cycle within 1 inch. Occupants behind intact armor
   are safe, a wall between helps, and cases the rules leave open are reported
   for the GM. Flash, tear gas and foam grenades are still unavailable.
+- Height counts in attacks: firing at a target on a higher level is at -1 for
+  every ten feet (saved token elevations), and vehicle and tripod weapons
+  cannot reach a target 30 ft or more up unless it is farther away than it is
+  high. Universal turrets and hand weapons have no such limit.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is
@@ -48,9 +81,18 @@
   takes its personal damage with no vehicle armor between (body armor still
   counts), and a blast payload damages every interior component by the full
   roll.
+- A hand-held grenade launcher can be fired from inside a vehicle, through the
+  side you choose (cycle drivers any way). While the vehicle moves, the driver
+  takes -3 and anyone else aboard -1. It can't be dropped inside like a thrown
+  grenade.
 - A ramp marker can be saved only with an angle that can launch a jump (15–45
   degrees). The vehicle sheet's takeoff angle starts with the marker's angle
   under the counter, and the GM can change it.
+- Hand-held grenade launchers take spare clips: $50 plus five grenades in the
+  order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
+  weapon, and the removed clip keeps the grenades it still holds.
+- Characters can carry a hand-held two-way radio ($250, 1 GE, three-mile range).
+  The rules give it no dice or actions: the table decides what is said.
 - During an encounter, a character's vest, backpack, face-equipment and Move
   equipment controls explain why the command would be refused, and link that
   sentence to the control for screen readers.

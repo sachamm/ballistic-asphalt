@@ -11,6 +11,7 @@
 // Record admission (rules profiles) is checked by the caller before this.
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {conscious} from "./personal-effects.mjs";
+import {brokenLink,BROKEN_LINK_MESSAGE} from "./equipment.mjs";
 import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
 import {facingArmorRepair,isFacingArmorTarget} from "./armor-repair.mjs";
 import {choice,finite} from "./validation.mjs";
@@ -149,6 +150,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     requireFunds(fundsRecord,cost,`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
+  if(!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))refuse(BROKEN_LINK_MESSAGE);
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});

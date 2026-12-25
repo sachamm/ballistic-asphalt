@@ -49,7 +49,8 @@ import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
-import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
+import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
+import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rules/construction.mjs";
@@ -70,7 +71,7 @@ import {SKILLS,CLIMBING_TASKS,CONTEST_KINDS,characterSkill} from "../rules/chara
 import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
 import {searchlightStatus} from "../rules/searchlights.mjs";
-import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,linkedWeapons,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
+import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,weaponPosition,aidPosition,linkedWeapons,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
 import {wheelPositions,vehicleFamily} from "../rules/vehicles.mjs";
 import {medicalStatus} from "../rules/medical.mjs";
 import {pedestrianAllowance,pedestrianSpent,pedestrianSpeed,restRequired,normalRunningSpeed} from "../rules/pedestrians.mjs";
@@ -80,11 +81,13 @@ import {remoteMineFields} from "./remote-mine-fields.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
+import {worldPublications} from "../services/publications.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
 import {personalLoad,personalLoadedPrice,personalPresetAmmoNote} from "../rules/personal-equipment.mjs";
-import {personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse,personalLauncherHasRoom} from "../rules/personal-grenade-launcher.mjs";
+import {personalLauncherClip,personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse,personalLauncherHasRoom} from "../rules/personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 import {reflexEvidence} from "./reflex-evidence.mjs";
@@ -98,6 +101,7 @@ import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
+import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
@@ -186,6 +190,8 @@ function personalReloadSpares(items,weapon) {
 function launcherLimits(launcher,data) {
   if(!launcher)return {};
   const launcherUsable=!data.storedIn&&(data.quantity??1)===1&&data.durability?.value>0;
+  // A spare clip is loaded like the launcher but has no firing values.
+  if(personalLauncherClip({system:data}))return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherCapacity:data.ammunition?.max,launcherFireable:false};
   try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
 
@@ -201,12 +207,13 @@ function paidHardwareContext(actor,weapon) {
 export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(),actors=game.actors}={}) {
   const rows=document.items.filter(item=>item.system.personal),grenadeLabels=grenadeActionLabels(rows),weaponLabels=itemActionLabels(rows.filter(item=>item.type==="weapon"),{noun:"Weapon",fallback:"Unnamed weapon"});
   const kitLabels=itemActionLabels(rows.filter(item=>item.system.kind==="personalPortableMedikit"),{noun:"Medical kit",fallback:"Unnamed medical kit"});
+  const clipLabels=itemActionLabels(rows.filter(personalLauncherClip),{noun:"Clip",fallback:"Unnamed clip"});
   return rows.map(item=>{
     const spares=personalReloadSpares(document.items.contents,item);
     const spareLabels=itemActionLabels(spares,{noun:"Spare",fallback:"Unnamed spare"});
-    const data=item.system,launcher=data.kind==="personalGrenadeLauncher",vest=data.kind==="personalVest",blade=Boolean(data.personalMelee),attachment=data.attachedTo?document.items.get(data.attachedTo)?.name:null,backpack=data.kind==="personalBackpack",stored=data.storedIn?document.items.get(data.storedIn)?.name:null,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",portableKit=data.kind==="personalPortableMedikit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||portableKit&&data.wearMode==="worn";
-    const resource=launcher?personalLauncherSummary(data):data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
-    const row={id:item.id,name:item.name,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,...launcherLimits(launcher,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!launcher&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!launcher&&!data.disposable&&!data.personalBeam,ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
+    const data=item.system,launcher=data.kind==="personalGrenadeLauncher",launcherClip=personalLauncherClip(item),vest=data.kind==="personalVest",blade=Boolean(data.personalMelee),attachment=data.attachedTo?document.items.get(data.attachedTo)?.name:null,backpack=data.kind==="personalBackpack",stored=data.storedIn?document.items.get(data.storedIn)?.name:null,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",portableKit=data.kind==="personalPortableMedikit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||portableKit&&data.wearMode==="worn";
+    const resource=launcher||launcherClip?personalLauncherSummary(data):data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalRadio"?"Voice contact within 3 miles":data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
+    const row={id:item.id,name:item.name,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,launcherLoad:launcher||launcherClip,launcherLoadLabel:(launcherClip?clipLabels:weaponLabels).get(item.id)?.label,...launcherLimits(launcher||launcherClip,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!launcher&&!launcherClip&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!data.disposable&&!data.personalBeam,clipsOffered:item.type==="weapon"&&!blade&&!data.disposable&&!data.personalBeam&&(!launcher||launcherLimits(launcher,data).launcherUsable),ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
       reloadError:reloadErrors?.get(item.id)??"",reloadErrorId:`${id}-reload-${item.id}-error`,
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
       portableKitPosition:data.wearMode==="worn"?"worn":data.wearMode==="carried"?"carried by hand":"unrecorded",portableKitHelpId:`${id}-portable-kit-${item.id}-help`,
@@ -308,14 +315,15 @@ function recordSheet(Base) {
         applyPersonalExposure: function() {return this._command("applyPersonalExposure",{kind:this._input("personalExposure"),cover:this._input("concussionCover")});},
         elapsePersonalEffects: function() {return this._command("elapsePersonalEffects",{seconds:this._input("personalEffectSeconds",true)});},
         throwGrenade: function(event,target) {return this._command("throwGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
-        loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:String(this._input(`launcherRounds-${target.dataset.itemId}`)??"").split(",").map(entry=>entry.trim()).filter(Boolean)});},
-        firePersonalGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
+        loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:this._launcherRounds(target.dataset.itemId)});},
+        firePersonalGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("firePersonalGrenadeLauncher",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide"),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
         pickUpGrenade: function(event,target) {return this._command("pickUpGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true)});},
         throwOutGrenade: function(event,target) {return this._command("throwOutGrenade",{grenadeId:target.dataset.grenadeId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
         setGrenadeTimer: function(event,target) {return this._command("setGrenadeTimer",{itemId:target.dataset.itemId,delay:this._input("grenadeDelay",true)});},
         wearPersonalVision: function(event,target) {return this._command("wearPersonalVision",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         recordPersonalPaint: function() {return this._command("recordPersonalPaint");},
         cleanPersonalVision: function(event,target) {return this._command("cleanPersonalVision",{itemId:target.dataset.itemId,note:this._input("personalFaceCleanReason")});},
+        setBuildingScenario: function() {return this._command("setBuildingScenario",{enabled:this._checked("buildingScenario")});},
         setNightCombat: function() {return this._command("setNightCombat",{enabled:this.element.querySelector('[data-input="nightCombat"]').checked});},
         acknowledgeReconciliation: function(event,target) {return this._command("acknowledgeReconciliation",{id:target.dataset.note});},
         discardPendingHit: function(event,target) {return this._command("discardPendingHit",{key:target.dataset.key});},
@@ -325,8 +333,8 @@ function recordSheet(Base) {
         changePortableKit: function(event,target) {return this._command("changePortableKit",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         usePortableExtinguisher: function(event,target) {return this._command("usePortableExtinguisher",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,fireType:this._input("portableFireType")});},
         refillPortableExtinguisher: function(event,target) {return this._command("refillPortableExtinguisher",{itemId:target.dataset.itemId});},
-        setupPersonalClip: function(event,target) {return this._command("setupPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
-        buyPersonalClip: function(event,target) {return this._command("buyPersonalClip",{itemId:target.dataset.itemId,clipType:this._input("personalClipType")});},
+        setupPersonalClip: function(event,target) {return this._command("setupPersonalClip",this._clipInput(target));},
+        buyPersonalClip: function(event,target) {return this._command("buyPersonalClip",this._clipInput(target));},
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
         recordPersonalCharge: function(event,target) {return this._command("recordPersonalCharge",{itemId:target.dataset.itemId,note:this._input("personalChargeReason")});},
         reloadPersonal: function(event,target) {return this._command("reloadPersonal",{itemId:target.dataset.itemId,clipId:this._input(`personalSpare_${target.dataset.itemId}`),person:this._input("personalReloadHelper")});},
@@ -398,7 +406,7 @@ function recordSheet(Base) {
         magazine: function(event,target) {return this._command("magazine",{itemId:target.dataset.itemId,operation:target.dataset.operation,magazineId:target.closest("li").querySelector("[data-magazine-select]")?.value});},
         assign: function() {return this._command("crew",{person:this._input("person"),role:this._input("role")});},
         removeCrew: function(event,target) {return this._command("removeCrew",{person:target.dataset.person});},
-        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
+        fire: function(event,target) {return this._command("attack",{itemId:target.dataset.itemId,single:target.dataset.single==="true",...(target.dataset.raised===undefined?{}:{raised:target.dataset.raised==="true"}),aimedWeaponId:target.closest("li").querySelector('[data-link-aimed]')?.value,person:this._input("firer"),...(this._checked("carryMiss")?{carryMiss:true}:{}),targetUuid:game.user.targets.first()?.document.uuid,side:this._input("facing"),targetType:this._input("targetType"),tire:this._input("tire",true)-1,searchlight:this._input("searchlightNumber",true)-1,modifier:this._input("modifier",true),dropMount:this._input("dropMount"),groundX:this._input("groundX",true),groundY:this._input("groundY",true)});},
         automatic: function(event,target) {return this._command("automatic",{itemId:target.dataset.itemId,person:this._input("firer"),groundRange:this._input("automaticGroundRange",true)});},
         damage: function() {return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true)});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
@@ -462,6 +470,8 @@ function recordSheet(Base) {
       this._movementAvailabilityHooks=undefined;
       for(const [event,id]of this._utilityHelpHooks??[])Hooks.off(event,id);
       this._utilityHelpHooks=undefined;
+      for(const [event,id]of this._phaseStatusHooks??[])Hooks.off(event,id);
+      this._phaseStatusHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
@@ -842,6 +852,7 @@ function recordSheet(Base) {
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
       if(token?.parent)try{view=fixedObstacleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
       const notes=[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
+      if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is needed; the vehicle takes half its crash damage.");
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
@@ -1246,6 +1257,38 @@ function recordSheet(Base) {
       this._movementAvailabilitySignature=JSON.stringify(view);
       return view;
     }
+    // The "This phase" panel: who moves next, what is still due and what
+    // blocks the phase. Other participants' records change without rendering
+    // this sheet, so the panel's text is replaced in place when one of them
+    // updates. View-only; no command is enabled, disabled or sent here.
+    _phaseStatusView(state=encounter()) {
+      const document=this.document;
+      if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
+      let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm:game.user.isGM,phaseEndWaiting});
+      this._phaseStatusSignature=phaseStatusSignature(view);
+      return view;
+    }
+    _refreshPhaseStatus() {
+      const panel=this.element?.querySelector("[data-phase-status]");if(!panel)return;
+      const before=this._phaseStatusSignature,view=this._phaseStatusView();
+      if(!view||this._phaseStatusSignature===before)return;
+      const set=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
+      set(panel.querySelector("[data-phase-title]"),view.title);
+      const own=panel.querySelector("[data-phase-own]");set(own,view.own);if(own)own.hidden=!view.own;
+      const list=panel.querySelector("[data-phase-lines]");
+      if(list)list.replaceChildren(...view.lines.map(text=>{const item=list.ownerDocument.createElement("li");item.textContent=text;return item;}));
+    }
+    _bindPhaseStatus() {
+      if(this._phaseStatusHooks||this.document?.documentName!=="Actor"||!["vehicle","driver"].includes(this.document.type))return;
+      const refresh=actor=>{
+        if(this._closing||!this.rendered||this._phaseStatusQueued)return;
+        const state=encounter();if(!state?.active||!actor||!state.participants?.includes(actor.uuid))return;
+        this._phaseStatusQueued=true;
+        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
+      };
+      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
+    }
     _bindMovementAvailability() {
       if(this._movementAvailabilityHooks||this.document?.type!=="vehicle")return;
       const refresh=actor=>{
@@ -1344,6 +1387,7 @@ function recordSheet(Base) {
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindPhaseStatus();
       this._bindUtilityHelp();
       this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
@@ -1364,6 +1408,7 @@ function recordSheet(Base) {
       this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindPhaseStatus();
       this._bindUtilityHelp();
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
@@ -1446,7 +1491,7 @@ function recordSheet(Base) {
       };
       const filter=()=>{
         this._equipmentQuery=search.value;this._equipmentType=type.value;
-        const choices=searchEquipment(search.value,type.value),selected=select.value;
+        const choices=searchEquipment(search.value,type.value,{allowed:worldPublications()}),selected=select.value;
         select.replaceChildren(...choices.map(({value,label})=>new Option(label,value,false,value===selected)));
         this.element.querySelector('[data-equipment-count]').textContent=`${choices.length} equipment choices`;
         this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
@@ -1472,7 +1517,7 @@ function recordSheet(Base) {
       quote();
     }
 
-    _checked(key) {return this.element.querySelector(`[data-input="${key}"]`)?.checked===true;}
+    _checked(key) {return this.element?.querySelector(`[data-input="${key}"]`)?.checked===true;}
     // The GM's suspension upgrade selection (issue #23).
     _suspensionRequest() {return {target:this._input("suspensionTarget"),suspension:this._input("suspensionChoice")};}
     // The GM's sidecar frame selection (issue #23).
@@ -1484,6 +1529,10 @@ function recordSheet(Base) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
       return numeric?Number(input?.value??0):input?.value??"";
     }
+    // The typed grenades, in load order, for a launcher or one of its clips.
+    _launcherRounds(itemId) {return String(this._input(`launcherRounds-${itemId}`)??"").split(",").map(entry=>entry.trim()).filter(Boolean);}
+    // A launcher's clip takes the grenades listed beside the launcher and has one size.
+    _clipInput(target) {const itemId=target.dataset.itemId;return target.dataset.launcher==="true"?{itemId,clipType:"standard",rounds:this._launcherRounds(itemId)}:{itemId,clipType:this._input("personalClipType")};}
     _tokenUuid() {return this.document?.type==="vehicle"?sceneSourceView(this._sceneSourceState()).uuid:this._characterCounter();}
     // A character acts through its own (unlinked) counter, its one selected
     // counter, or its only counter on the viewed scene. Otherwise (several and
@@ -1621,7 +1670,7 @@ function recordSheet(Base) {
         personalInjuryKinds:injuryKind.options,personalInjuryKindSummary:injuryKind.summary,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
-        attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
+        maxFallInches:MAX_FALL_INCHES,attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
         ...this._movementAvailabilityView(state),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
@@ -1641,7 +1690,7 @@ function recordSheet(Base) {
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
-        rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
+        rulesReference:sourceLabel(source),
         burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
         turretElevation:document.documentName==="Item"?turretElevationText(document.system):null,
         hardwareStatus:configurationRecord&&!personalItem?(document.system.durability.value>0?"Installed":"Disabled"):null,
@@ -1683,16 +1732,16 @@ function recordSheet(Base) {
             linkSummary:(item.system.linkMembers??[]).map(id=>linkLabels.get(id)?.label??"Missing installed item").join(", ")||"Choose supported equipment or other links",
             linkAimChoices:explicitLink?document.items.filter(other=>other.type==="weapon"&&other.system.location!=="cargo"&&!DROPPED_KINDS.includes(other.system.kind)).map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.linkAimedWeapon})):[],
             linkChoices:explicitLink?linkableItems.filter(other=>other.id!==item.id).map(other=>({value:other.id,label:linkLabels.get(other.id).label,checked:(item.system.linkMembers??[]).includes(other.id)})):[],
-            aimingAid,aimingNeedsWeapon:["singleComputer","neuralAim"].includes(item.system.kind),aimingSummary:member?`Assigned: ${game.actors.get(member.actorId)?.name??"Missing crew"}${item.system.aimingMount?`, ${item.system.aimingMount}`:""}`:"Choose an aiming assignment",
+            aimingAid,aimingNeedsWeapon:["singleComputer","neuralAim"].includes(item.system.kind),aimingSummary:member?`Assigned: ${game.actors.get(member.actorId)?.name??"Missing crew"}${item.system.aimingMount?`, ${aidPosition(document.items.contents,item.system)}`:""}`:"Choose an aiming assignment",
             aimingPeople:aimingAid?(document.system.crew??[]).filter(member=>crewPosition(member)).map(person=>({value:person.actorId,label:`${game.actors.get(person.actorId)?.name??"Missing crew"} · ${person.role}`,selected:person.actorId===(item.system.kind==="aimingComputer"||item.system.kind==="vehicleComputer"?member?.actorId:item.system.assignedCrew)})):[],
-            aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${other.system.mount}`,selected:other.id===item.system.assignedWeapon})):[],
+            aimingWeapons:aimingAid?document.items.filter(other=>other.type==="weapon").map(other=>({value:other.id,label:`${other.name} · ${weaponPosition(other.system)}`,selected:other.id===item.system.assignedWeapon})):[],
             feeds:feeds.map((feed,index)=>({value:feed.id,label:`${index?`Extra ${index}`:"Built-in"} (${feed.ammunition.value}/${feed.ammunition.max})`,selected:feed.id===(item.system.selectedMagazine??"")}))};
         }) ?? [],document.items?.contents??[],{inspector}),
         weaponsConcealed:vehicle&&weaponsConcealed(document.items?.contents,{inspector}),
-        combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
+        combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
-        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",
@@ -1700,7 +1749,7 @@ function recordSheet(Base) {
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
-        personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
+        personalPresets:Object.entries(PERSONAL_PRESETS).filter(([,item])=>presetAllowed(item,worldPublications())).map(([value,item])=>({value,label:`${presetListLabel(item)} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade","personalGrenadeLauncher"].includes(item.system.kind))),
@@ -1751,7 +1800,7 @@ function recordSheet(Base) {
         refitAllowed:vehicle&&refitRefusal(document,game.user)===null,gmConnected:this._gmConnected,
         mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
-        presets:searchEquipment(),
+        presets:searchEquipment("","",{allowed:worldPublications()}),
         service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,

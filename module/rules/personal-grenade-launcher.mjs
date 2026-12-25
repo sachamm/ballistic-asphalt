@@ -8,14 +8,18 @@ export const PERSONAL_LAUNCHER_KIND="personalGrenadeLauncher";
 export const PERSONAL_LAUNCHER_CAPACITY=5;
 export const PERSONAL_LAUNCHER_MAX_RANGE=20;
 
+// A spare launcher clip (p. 45): the shared personalClip kind with this profile.
+export const personalLauncherClip=item=>Boolean(item?.system?.personal&&item.system.kind==="personalClip"&&item.system.personalProfile==="grenadeLauncher");
 export const personalLauncherItem=item=>Boolean(item?.system?.personal&&item.system.kind===PERSONAL_LAUNCHER_KIND);
 
 function launcherCapacity(data) {
-  if(data?.kind!==PERSONAL_LAUNCHER_KIND)throw new Error("Choose a hand-held grenade launcher.");
+  if(data?.kind!==PERSONAL_LAUNCHER_KIND&&!personalLauncherClip({system:data}))throw new Error("Choose a hand-held grenade launcher.");
   if((data.magazines??[]).length)throw new Error("Hand-held grenade launchers use a single five-round load.");
   return finite(data.ammunition?.max,"Launcher capacity",{min:0,max:PERSONAL_LAUNCHER_CAPACITY,integer:true});
 }
 // The saved round list is the single source of truth; the loaded count must match it.
+// p. 45: a clip costs $50 plus the grenades it holds.
+export const personalLauncherClipCost=rounds=>50+grenadeRoundsCost(rounds,PERSONAL_LAUNCHER_CAPACITY);
 export function personalLauncherRounds(data) {
   const capacity=launcherCapacity(data);
   const rounds=validateGrenadeRounds(data.grenadeRounds??[],capacity);
@@ -44,9 +48,17 @@ export function personalLauncherLimits(data) {
     maxRange:Math.min(PERSONAL_LAUNCHER_MAX_RANGE,finite(data.maxRange??PERSONAL_LAUNCHER_MAX_RANGE,"Launcher maximum range",{min:0}))
   };
 }
+// Firing from a vehicle: p. 34 takes 3 from the driver of a moving vehicle and 1
+// from anyone else aboard, with any hand weapon. The -2 and the natural 2 or 3
+// mishap on p. 35 are for thrown grenades. The vehicle's maneuver, crash and
+// airborne penalties apply as they do to its other hand weapons.
+export function vehicleLauncherModifiers({speed=0,role="passenger",maneuver=0,firePenalty=0,airborne=0}={}) {
+  [speed,maneuver,firePenalty,airborne].forEach(value=>finite(value,"Vehicle firing modifier"));
+  return {vehicle:speed===0?0:role==="driver"?-3:-1,maneuver:-maneuver||0,...(firePenalty?{crash:firePenalty}:{}),...(airborne?{airborne}:{})};
+}
 // Pops the next round in load order and builds the landing-roll modifiers. Launched
 // grenades activate on firing (p. 34); range penalties follow the hand-weapon table.
-export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=0,other=0,delay=1,fuse}={}) {
+export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=0,other=0,delay=1,fuse,aboard={}}={}) {
   const {rounds}=personalLauncherRounds(data);
   if(!rounds.length)throw new Error("The grenade launcher is empty.");
   const range=Math.hypot(finite(target?.x,"Grenade target X")-finite(origin?.x,"Launcher X"),finite(target?.y,"Grenade target Y")-finite(origin?.y,"Launcher Y"));
@@ -60,7 +72,7 @@ export function planPersonalLauncherShot(data,{origin,target,skill=0,visibility=
     round:next.type,fuse:next.fuse,delay:timer,range,required,
     remainingRounds:rounds.slice(1),
     ammunition:{...data.ammunition,value:rounds.length-1},
-    modifiers:{range:range<1?4:-Math.floor(range/4)||0,skill,visibility,other}
+    modifiers:{range:range<1?4:-Math.floor(range/4)||0,skill,visibility,other,...aboard}
   };
 }
 
@@ -71,7 +83,7 @@ export function personalLauncherFireable(data) {
 // Whether rounds can be bought: a consistent load with spare capacity on a launcher that
 // could fire them.
 export function personalLauncherHasRoom(data) {
-  try { personalLauncherLimits(data);const {capacity,rounds}=personalLauncherRounds(data);return rounds.length<capacity; } catch { return false; }
+  try { if(!personalLauncherClip({system:data}))personalLauncherLimits(data);const {capacity,rounds}=personalLauncherRounds(data);return rounds.length<capacity; } catch { return false; }
 }
 // Fuse of the round that fires next ("impact" or "timer"), or "" when the launcher cannot fire.
 export function personalLauncherNextFuse(data) {
@@ -81,7 +93,7 @@ export function personalLauncherNextFuse(data) {
 // round list that disagrees with the loaded count can be repaired by a setup replacement;
 // an invalid capacity, extra magazines or the wrong kind need the record itself corrected.
 export function personalLauncherSummary(data) {
-  try { launcherCapacity(data);personalLauncherLimits(data); }
+  try { launcherCapacity(data);if(!personalLauncherClip({system:data}))personalLauncherLimits(data); }
   catch(error) { return `Invalid launcher record (${error.message}); correct the item record or replace the launcher`; }
   try {
     const {capacity,rounds}=personalLauncherRounds(data);

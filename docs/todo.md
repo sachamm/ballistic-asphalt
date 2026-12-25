@@ -37,6 +37,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and phase-end personal armor/injury; direct hits do not create a road field.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition and other accessories.
+  The [equipment audit](classic-equipment-audit.md) lists each entry's state,
+  what is left and the rulings it waits on.
   The [selected component values](vehicle-component-values-contract.md) have an
   independent source-approved numeric oracle; broader operational and catalogue
   scope remains open.
@@ -45,9 +47,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Implement extra magazines, feed selection, paid reloads and staged disposable
   launcher replacement; keep service actions separate from design recalculation.
 - [x] Track mixed grenade ammunition in exact load order and resolve each round's
-  effect as part of the remaining equipment work (eight supported payloads on the
-  vehicle grenade launcher; unimplemented status grenades stay excluded until #19,
-  and sheet UI/live verification remain separate).
+  effect as part of the remaining equipment work (twelve supported payloads on the
+  vehicle grenade launcher, the four status grenades included since #19; sheet UI
+  and live verification remain separate).
 - [ ] Complete linked equipment, aiming aids and their crew/weapon assignments,
   dependency destruction, wheel protection, roll cages, seats and aerodynamic aids.
 - [x] Add station/type-limited/neural aiming aids with crew and weapon assignment,
@@ -60,7 +62,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and immediate unaimed shots from the others, including no-target expenditure.
 - [x] Fire ordinary links that mix weapons with concealed turrets or guard
   actuators (p. 57), starting the mechanisms in the same firing action; smart
-  links with mechanisms await the p. 58 decision.
+  links take mechanisms under the same rules (p. 58; Sacha, 2026-12-23, #219).
 - [x] Add night searchlights (plain and armored): per-turn tracking that removes
   the darkness penalty, blinding at −10 to fire, and −3 shots at the light
   (vehicle and hand weapons; hand weapons damage the light only through their
@@ -104,14 +106,19 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Add concealed turret construction and timed crew deployment, prevent hidden
   turret fire/targeting, reject unavailable mounts and stop legacy automatic mounts.
 - [x] Add universal turret variants (+$1,000, no weight or space) and the street-level
-  elevated-target check they bypass; apply it to attacks once scenes model elevation.
+  elevated-target check they bypass, applied to attacks from the counters' saved
+  elevations together with the −1 per ten feet to a higher target (p. 37).
 - [x] Add searchable equipment selection with combined text/kind queries, weapon
   and component filters, match counts and an empty-result installation guard.
 
 ## Remaining Classic workflows
 
-- [ ] Complete advanced maneuvers, jumping/falling, terrain and obstacles with
-  sourced rules, deterministic checks and scene controls.
+- [x] Complete advanced maneuvers, jumping/falling, terrain and obstacles with
+  sourced rules, deterministic checks and scene controls (#12). Later slices:
+  fall heights between and beyond the printed rows (#282), arena walls and
+  pedestrian bunkers (#290), curbs, crash barriers and banked turns (#292),
+  and the arena wall follow-ups. Live Foundry verification is separate, listed
+  under #186.
 - [x] Add two-stage bootlegger reversals and T-stops with saved turn-start speed,
   diagram-based geometry, tire wear, control/crash modifiers and persistent continuation.
 - [x] Add D0 evening-out onto the quarter-inch grid after a maneuver (Classic p. 14).
@@ -125,14 +132,16 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
 - [x] Check ordinary car off-road wear at turn beginnings, honor equipment
   exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
-- [ ] Add terrain-region detection and the remaining water,
+- [x] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
   cap, ditch falls, vehicles and rubble, pedestrian rubble movement and fire, the GM Region terrain form, tire
   targeting and dropped weapons in water, off-road roll damage, and debris and
-  obstacles produced by damage, and drowning out are done.
-  Live Foundry v14 verification remains under #13.)
+  obstacles produced by damage, drowning out, once-per-phase repeat entries, water
+  on a running bootlegger or T-stop, and pedestrians in water and ditches (#278)
+  are done; see docs/rules-sources.md. Live Foundry v14 verification remains
+  separate, listed under #186.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,
@@ -156,8 +165,12 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Complete carried/medical gear, blades and grenade flight/fuses;
   ordinary firearms and body armor do not cover these.
 - [x] Add the p. 47 hand-held grenade launcher: ordered five-round loads, paid
-  rounds, on-foot firing through the shared grenade flight/landing/fuse lifecycle
-  (firing from inside a vehicle and live verification remain open).
+  rounds, spare five-round clips with the one-turn reload (p. 45), on-foot
+  firing through the shared grenade flight/landing/fuse lifecycle
+  and firing from a vehicle at the p. 34 hand-weapon penalties (live
+  verification remains open).
+- [x] Add the p. 47 walkie-talkie as carried gear with its price, bulk and range;
+  Classic gives it no action or procedure to automate.
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.
@@ -166,21 +179,29 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   effects and encounter-end guards for unresolved projectiles.
 - [ ] Complete explosive/status grenade payloads, moving-vehicle throws,
   in-flight solid-object history, retrieval and launcher ammunition/load order.
+  The status payloads are done (#19).
 - [x] Add fragmentation, needle, thermal and smoke/fire grenade blast profiles,
   shared actual payload dice, physical cover, nearby tires, phase-end injury and fire.
-- [ ] Finish concussion/flash/irritant/foam payloads, exposed riders and grenade
-  interactions with buildings and other destructible scene objects.
+- [ ] Finish exposed riders and grenade interactions with buildings and other
+  destructible scene objects.
   Flechette blasts now reach exposed cycle riders (#18), and structural blasts
   damage DP-rated fixed-obstacle Regions; explosive/thermal/white-phosphorus
-  rider exposure, open-top crews, status/foam payloads (#19) and buildings remain.
+  rider exposure, open-top crews and buildings remain. Concussion, flash, tear gas
+  and foam payloads are automatic (#19 slices 1 to 4).
 - [x] Verify concussion cover/duration, flash/night-optic duration and irritant
   severity clocks, including later stun time and non-stacking gas penalties.
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,
   provide GM-adjudicated exposure and elapsed time, and interrupt unavailable reloads.
-- [ ] Connect automatic payload exposure before exposing the remaining status grenades;
-  [native saved-effect controls and clocks](personal-effect-clock-verification.md)
-  now have bounded exposure/time/admission/reload evidence; automatic payloads
-  and source/manual acceptance remain open. The [internal on-foot proposal planner](status-exposure-plan-contract.md)
+- [x] Connect automatic payload exposure before exposing the remaining status grenades
+  (#19): concussion, flash, tear gas and foam grenades apply their effects
+  automatically and are sold as presets and launcher rounds. Left with the GM or
+  unbuilt: tear gas going off inside a vehicle (reported to the GM, nothing
+  applied), open-top crews as exposed riders, and fires the system does not
+  record (burning tires, people and buildings), which foam cannot put out.
+  [Native saved-effect controls and clocks](personal-effect-clock-verification.md)
+  have bounded exposure/time/admission/reload evidence; live Foundry
+  verification of the automatic payloads and clocks has not been run and is
+  tracked in #186. The [internal on-foot proposal planner](status-exposure-plan-contract.md)
   is tested without production adoption or new inventory.
 - [x] Add full-load medical kits and carried mechanic tool cases/compact tools,
   actual working-item bonuses and damage-dependent availability.
@@ -286,19 +307,23 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Broaden the search to third-party archives and acquire 19 reference PDFs;
   record edition findings, text extraction status and checksums outside Git.
 - [ ] Finish the [remaining reference acquisitions](third-party-references.md),
-  including original Pocket Box, first Compendium, exact Crash City, Boat Wars,
-  Aeroduel, Best of ADQ, atlases 5/7 and Expansion Sets 7/8.
+  Aeroduel, Boat Wars and a working Vehicle Guide 3 first, then Best of ADQ and atlases 5/7. Expansion Sets 7/8
+  can wait; original Pocket Box, first Compendium and Crash City can be dropped.
 - [x] OCR image-only and poor-text references and prepare information-only copies:
   [46 sources, 737 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
 - [x] Prepare Sacha's supplied Catalog from Hell as information-only text and
   per-book ingestion chunks, with printed/PDF page references and distinct joke-equipment flags.
 - [x] Centralize originals, OCR, ingestion copies and acquisition research in
   `C:\Users\sacha\Projects\references\ballistic-asphalt`; update internal paths and indexes.
-- [ ] Audit acquired scans for completeness and printed/PDF page mappings;
+- [x] Audit acquired scans for completeness and printed/PDF page mappings;
   verify numeric data and filtering decisions against rendered pages before implementation.
+  All 21 full PDFs and 25 previews were viewed; the [scan audit](scan-audit.md) has the results. The numeric check covers
+  figures the system already uses. Check any new figure against its page before entering it. Vehicle Guide 3 needs a better copy.
 - [ ] Reconcile the owned Compendium and 2035/2036/2038/2039 catalogues first, then
   audit the other owned supplements for additional mechanics and equipment. Keep
   differing editions in explicit profiles rather than replacing Classic (2014).
+  Done: the Compendium, the 2035 Catalog and the 2036 update. See the
+  [reconciliation index](reconciliation/README.md) for progress and the work lists.
 - [ ] Add data from **all classic sourcebooks**, publication by publication:
   neutral AI-assisted names, independently written descriptions, verified fields,
   original examples/art, page references, errata decisions and focused tests.
@@ -308,6 +333,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Audit guides, atlases, scenarios and magazines for unique mechanics. Record
   duplicate or expressive material explicitly; renaming a stock design, map,
   story or copied description does not make an original replacement.
+  Vehicle Guides 1 and 2, Combat Showcase and Road Atlases 1–4 and 6 are done: see the
+  [guide and road atlas audit](guide-atlas-audit.md). Vehicle Guide 3 has missing pages, Road Atlases 5
+  and 7 and Expansion Sets 7 and 8 are only previews, and there is no copy of Best of ADQ.
 - [x] Establish an [external publication/section/page ledger](coverage-ledger.md)
   with explicit review states, acquisition gaps, source checksums and separate
   preview identities; continue filling it as each source is audited.
@@ -333,7 +361,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   ([architecture](architecture.md), #190). A foreign error rethrown unchanged
   still shows its own message on the card.
 - [ ] Prepare hosting/update channels and release automation when requested,
-  following [the release policy](releasing.md).
+  following [the release policy](releasing.md). The scripts and the
+  [release checklist](release-checklist.md) are ready; hosting, the first version
+  and publication await Sacha's decisions (#32).
 - [x] Prepare [automated checks and identified candidate bundles](release-automation.md),
   separate channel metadata, matching-source archive audits and verification records.
 

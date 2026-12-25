@@ -22,8 +22,8 @@ test("auditEquipmentPresets verifies all Classic installable presets are classif
   assert.deepEqual(report.unclassifiedPresets, []);
   assert.deepEqual(report.exposedBlockedGrenades, []);
   assert.deepEqual(report.invalidGateEntries, []);
-  assert.deepEqual(report.partiallyGatedPresets, ["grenadeLauncher", "vehicleComputer"]);
-  assert.equal(report.readyOnlyCount, report.totalPresets - 2);
+  assert.deepEqual(report.partiallyGatedPresets, ["vehicleComputer"]);
+  assert.equal(report.readyOnlyCount, report.totalPresets - 1);
   assert.equal(Object.keys(CLASSIC_EQUIPMENT_GATES).length, Object.keys(INSTALLABLE_PRESETS).length);
 });
 
@@ -55,16 +55,19 @@ test("special-action readiness allows implemented equipment actions and fails cl
   }
 
   // Partially gated presets fail closed on unimplemented special actions with explicit blockers
+  // The launcher's status-payload gate went away with foam (#19 slice 4); the
+  // retired action name is now unknown and still fails closed.
   const launcherStatus = isSpecialActionAllowed("grenadeLauncher", "statusGrenadePayload");
   assert.equal(launcherStatus.allowed, false);
-  assert.equal(launcherStatus.blocker, "#19");
-  assert.throws(() => assertSpecialActionAllowed("grenadeLauncher", "statusGrenadePayload"), /status grenade payloads/i);
+  assert.throws(() => assertSpecialActionAllowed("grenadeLauncher", "statusGrenadePayload"));
 
   for (const actionId of ["utilityComputerAutopilot", "communications"]) {
     const verdict = isSpecialActionAllowed("vehicleComputer", actionId);
     assert.equal(verdict.allowed, false);
-    assert.equal(verdict.blocker, "#9");
-    assert.throws(() => assertSpecialActionAllowed("vehicleComputer", actionId), /gated/i);
+    // Classic has no rule for these, so no issue is waiting to build them.
+    assert.equal(verdict.blocker, null);
+    assert.match(verdict.reason, /^Classic /);
+    assert.throws(() => assertSpecialActionAllowed("vehicleComputer", actionId), /^Error: Classic /);
   }
 
   // Non-concealed turret cannot use toggleConcealedTurret; direct weapon cannot drop hazards
@@ -81,22 +84,18 @@ test("special-action readiness allows implemented equipment actions and fails cl
   assert.equal(isSpecialActionAllowed("gun", "ejectionSeat").allowed, false);
 });
 
-test("grenade payload exposure permits the eleven supported payloads (concussion, flash and tear gas included) and blocks foam", () => {
+test("grenade payload exposure permits the twelve supported payloads (concussion, flash, tear gas and foam included) and refuses unknown ones", () => {
   const supported = Object.keys(SUPPORTED_LAUNCHER_GRENADES);
-  assert.equal(supported.length, 11);
-  assert.ok(["concussion","flash","irritant"].every(payload=>supported.includes(payload)));
+  assert.equal(supported.length, 12);
+  assert.ok(["concussion","flash","irritant","foam"].every(payload=>supported.includes(payload)));
   for (const payload of supported) {
     assert.equal(isGrenadePayloadExposed(payload, {context: "launcher"}).exposed, true, `launcher:${payload}`);
     assert.equal(isGrenadePayloadExposed(payload, {context: "personal"}).exposed, true, `personal:${payload}`);
   }
 
-  assert.deepEqual(BLOCKED_STATUS_GRENADES, ["foam"]);
-  for (const payload of BLOCKED_STATUS_GRENADES) {
-    for (const context of ["launcher", "personal"]) {
-      const verdict = isGrenadePayloadExposed(payload, {context});
-      assert.equal(verdict.exposed, false, `${context}:${payload}`);
-      assert.equal(verdict.blocker, "#19");
-    }
+  assert.deepEqual(BLOCKED_STATUS_GRENADES, []);
+  for (const context of ["launcher", "personal"]) {
+    assert.equal(isGrenadePayloadExposed("napalm", {context}).exposed, false, `${context}:napalm`);
   }
 
   assert.equal(isGrenadePayloadExposed("unknownPayload").exposed, false);
@@ -128,16 +127,16 @@ test("auditEquipmentPresets catches unclassified accessories, missing source pag
 
   const withBlockedGrenade = {
     ...PERSONAL_PRESETS,
-    foamGrenade: {
-      name: "Foam charge",
+    napalmGrenade: {
+      name: "Unbuilt charge",
       type: "component",
-      system: {personal: true, kind: "personalGrenade", grenadeType: "foam", charges: {value: 1, max: 1}, durability: {value: 1, max: 1}}
+      system: {personal: true, kind: "personalGrenade", grenadeType: "napalm", charges: {value: 1, max: 1}, durability: {value: 1, max: 1}}
     }
   };
   const grenadeAudit = auditEquipmentPresets(INSTALLABLE_PRESETS, withBlockedGrenade);
   assert.equal(grenadeAudit.ok, false);
-  assert.deepEqual(grenadeAudit.exposedBlockedGrenades, ["personal:foamGrenade"]);
-  assert.equal(auditEquipmentPresets(INSTALLABLE_PRESETS, PERSONAL_PRESETS).ok, true, "the concussion, flash and tear gas presets are exposed with their effects");
+  assert.deepEqual(grenadeAudit.exposedBlockedGrenades, ["personal:napalmGrenade"]);
+  assert.equal(auditEquipmentPresets(INSTALLABLE_PRESETS, PERSONAL_PRESETS).ok, true, "the concussion, flash, tear gas and foam presets are exposed with their effects");
 });
 
 test("searchReadyEquipment filters installable equipment by ready special actions and never exposes gated actions", () => {

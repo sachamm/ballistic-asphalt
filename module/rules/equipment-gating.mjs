@@ -4,13 +4,12 @@ import {INSTALLABLE_PRESETS, searchEquipment} from "../data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {SUPPORTED_LAUNCHER_GRENADES} from "./grenade-launcher.mjs";
 import {choice} from "./validation.mjs";
+import {sourceOf,validSource} from "./publications.mjs";
 
-// Blocked until automatic status-grenade payload exposure (#19) is complete.
-// Concussion, flash and tear gas left the list with #19 slices 1 to 3, when
-// their effects became automatic.
-export const BLOCKED_STATUS_GRENADES = Object.freeze([
-  "foam"
-]);
+// Grenade payloads with no automatic effect yet, refused everywhere.
+// Empty since #19 slice 4: concussion, flash, tear gas and foam are all
+// applied automatically. A payload added here is refused everywhere.
+export const BLOCKED_STATUS_GRENADES = Object.freeze([]);
 
 export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   standardFire: "Direct-fire weapon attack resolution",
@@ -30,26 +29,24 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   passive: "Passive construction, handling, protection, or turn-end component effect"
 });
 
+// Actions that are not offered. A blocker names the issue that would build one;
+// null means Classic has no rule for it, so nothing is waiting to be built.
 export const GATED_SPECIAL_ACTIONS = Object.freeze({
-  statusGrenadePayload: Object.freeze({
-    blocker: "#19",
-    reason: "Status grenade payloads (foam) remain gated until automatic payload exposure is implemented."
-  }),
   utilityComputerAutopilot: Object.freeze({
-    blocker: "#9",
-    reason: "Non-aiming utility computer actions remain gated until their Classic procedures are implemented."
+    blocker: null,
+    reason: "Classic (p. 58) leaves a vehicular computer's other programs to the referee, so only its targeting bonus is automated."
   }),
   communications: Object.freeze({
-    blocker: "#9",
-    reason: "Classic communications and radio actions remain gated until their procedures are implemented."
+    blocker: null,
+    reason: "Classic lists no vehicle radio to buy and no rule for using one, so none is offered."
   }),
   ejectionSeat: Object.freeze({
-    blocker: "#9",
-    reason: "Ejection-seat launch and landing actions remain gated until their Classic procedures are implemented."
+    blocker: null,
+    reason: "Classic has no ejection seat, so none is offered."
   }),
   sensorScan: Object.freeze({
-    blocker: "#9",
-    reason: "Sensor and radar scanning actions remain gated until their Classic procedures are implemented."
+    blocker: null,
+    reason: "Classic has no radar or sensor equipment, so none is offered."
   })
 });
 
@@ -88,7 +85,6 @@ function classifyPreset(presetId, preset) {
       readyActions = ["projectSpikes"];
     } else if (kind === "grenadeLauncher") {
       readyActions = ["loadGrenadeLauncher", "fireGrenadeLauncher"];
-      gatedActions = ["statusGrenadePayload"];
       supportedPayloads = Object.freeze(Object.keys(SUPPORTED_LAUNCHER_GRENADES));
     }
   } else if (preset?.type === "component") {
@@ -151,7 +147,7 @@ export function isSpecialActionAllowed(presetId, actionId) {
   }
   if (gate.gatedActions.includes(actionId)) {
     const gated = GATED_SPECIAL_ACTIONS[actionId];
-    return {allowed: false, reason: gated?.reason ?? `Special action "${actionId}" is gated.`, blocker: gated?.blocker ?? "#9"};
+    return {allowed: false, reason: gated?.reason ?? `Special action "${actionId}" is gated.`, blocker: gated ? gated.blocker : "#9"};
   }
   if (gate.readyActions.includes(actionId)) {
     return {allowed: true, reason: "", blocker: null};
@@ -181,8 +177,8 @@ export function isGrenadePayloadExposed(payload, {context = "launcher"} = {}) {
   if (BLOCKED_STATUS_GRENADES.includes(payload)) {
     return {
       exposed: false,
-      reason: GATED_SPECIAL_ACTIONS.statusGrenadePayload.reason,
-      blocker: GATED_SPECIAL_ACTIONS.statusGrenadePayload.blocker
+      reason: "This grenade payload is not applied automatically yet.",
+      blocker: "#19"
     };
   }
   if (context === "launcher") {
@@ -208,10 +204,9 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
   const errors = [];
 
   for (const [presetId, preset] of Object.entries(presets)) {
-    const source = preset?.flags?.["ballistic-asphalt"]?.source;
-    if (!source || source.publication !== "classic-2014" || !Number.isSafeInteger(source.page)) {
+    if (!validSource(sourceOf(preset))) {
       invalidGateEntries.push(presetId);
-      errors.push(`Preset "${presetId}" is missing a valid classic-2014 page reference.`);
+      errors.push(`Preset "${presetId}" is missing a registered publication and page reference.`);
     }
     const gate = classifyPreset(presetId, preset);
     if (!gate) {
@@ -245,9 +240,10 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
     }
   }
   for (const [key, preset] of Object.entries(personalPresets)) {
-    if (preset?.system?.kind === "personalGrenade" && BLOCKED_STATUS_GRENADES.includes(preset.system.grenadeType)) {
+    // A payload with no automatic effect counts as blocked, listed or not.
+    if (preset?.system?.kind === "personalGrenade" && (BLOCKED_STATUS_GRENADES.includes(preset.system.grenadeType) || !Object.hasOwn(SUPPORTED_LAUNCHER_GRENADES, preset.system.grenadeType))) {
       exposedBlockedGrenades.push(`personal:${key}`);
-      errors.push(`Blocked status grenade "${preset.system.grenadeType}" must not be exposed in PERSONAL_PRESETS (${key}).`);
+      errors.push(`Grenade payload "${preset.system.grenadeType}" has no automatic effect and must not be exposed in PERSONAL_PRESETS (${key}).`);
     }
   }
 

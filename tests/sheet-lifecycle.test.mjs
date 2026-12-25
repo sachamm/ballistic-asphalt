@@ -1511,3 +1511,52 @@ test("a mixed link's fire buttons send their direction, and other fire buttons s
   try{for(const raised of ["true","false",undefined])BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},target(raised));}finally{game.user=prior;}
   assert.deepEqual(sent.map(payload=>payload.raised),[true,false,undefined]);assert.equal("raised" in sent[2],false);
 });
+
+test("a fire button sends the missed-shot choice only when its box is ticked",()=>{
+  const sent=[],target={dataset:{itemId:"gun"},closest:()=>({querySelector:()=>null})},prior=game.user;game.user={...prior,targets:{first:()=>undefined}};
+  try{for(const checked of [true,false,null]) {
+    const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{_input:()=>undefined,_command:(action,payload)=>sent.push(payload)});
+    Object.defineProperty(sheet,"element",{value:{querySelector:selector=>selector==='[data-input="carryMiss"]'&&checked!==null?{checked}:null}});
+    BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},target);
+  }}finally{game.user=prior;}
+  assert.deepEqual(sent.map(payload=>payload.carryMiss),[true,undefined,undefined]);assert.equal("carryMiss" in sent[1],false);
+});
+
+test("the phase summary is replaced in place when another participant updates, and its hook stops with the sheet",async()=>{
+  const previous={Hooks:globalThis.Hooks,settings:game.settings,user:game.user,fromUuidSync:foundry.utils.fromUuidSync};
+  const hooks=new Map();let hookId=0;
+  globalThis.Hooks={on:(event,callback)=>{hooks.set(++hookId,{event,callback});return hookId;},off:(_,id)=>hooks.delete(id)};
+  const record=(name,speed)=>({uuid:`Actor.${name}`,documentName:"Actor",name,type:"vehicle",system:{speed,destroyed:false,turnState:{}}});
+  const fast=record("Fast",50),slow=record("Slow",20),outsider=record("Outsider",40);
+  const state={active:true,id:"e",turn:1,phase:1,participants:[fast.uuid,slow.uuid],pending:[]};
+  game.settings={get:(scope,key)=>key==="encounter"?state:{}};game.user={isGM:false};
+  foundry.utils.fromUuidSync=uuid=>[fast,slow].find(actor=>actor.uuid===uuid);
+  try{
+    const text=value=>({textContent:value,hidden:false});
+    const title=text(""),own=text(""),list={items:[],ownerDocument:{createElement:()=>({textContent:""})},replaceChildren(...items){this.items=items;}};
+    const panel={querySelector:selector=>({"[data-phase-title]":title,"[data-phase-own]":own,"[data-phase-lines]":list})[selector]};
+    const sheet=new BallisticActorSheet();sheet.id="sheet";sheet.document=slow;sheet.element={querySelector:selector=>selector==="[data-phase-status]"?panel:null};
+    const rendered=sheet._phaseStatusView();
+    assert.equal(rendered.own,"This vehicle still has 1″ to move, after Fast.");
+    sheet._bindPhaseStatus();sheet._bindPhaseStatus();
+    assert.deepEqual([...hooks.values()].map(hook=>hook.event),["updateActor"],"bound once");
+    const [{callback}]=hooks.values();
+    // A record outside the encounter and an unchanged participant change nothing.
+    callback(outsider);callback(fast);await Promise.resolve();
+    assert.equal(own.textContent,"");assert.equal(list.items.length,0);
+    // Fast finishes moving: two updates in one tick make one replacement.
+    fast.system.turnState={phase:"e:1:1",spent:1};let replaced=0;const replace=list.replaceChildren.bind(list);list.replaceChildren=(...items)=>{replaced++;replace(...items);};
+    callback(fast);callback(fast);await Promise.resolve();
+    assert.equal(replaced,1);
+    assert.equal(title.textContent,"Turn 1, phase 1");
+    assert.equal(own.textContent,"This vehicle is next to move: 1″ still to resolve this phase.");assert.equal(own.hidden,false);
+    assert.deepEqual(list.items.map(item=>item.textContent),["Next to move: Slow (1″ left).","The phase cannot end until this is resolved: movement by Slow."]);
+    // An unsupported record shows no panel and binds nothing new.
+    const unsupported=new BallisticActorSheet();unsupported.document=slow;unsupported._rulesSupported=false;assert.equal(unsupported._phaseStatusView(),null);
+    const item=new BallisticActorSheet();item.document={documentName:"Item",type:"weapon"};item._bindPhaseStatus();assert.equal(hooks.size,1);
+    sheet.isEditable=false;await sheet.close();
+    assert.equal(hooks.size,0,"the hook is removed when the sheet closes");
+    slow.system.turnState={phase:"e:1:1",spent:1};callback(slow);await Promise.resolve();
+    assert.equal(replaced,1,"a closed sheet ignores a late update");
+  }finally{globalThis.Hooks=previous.Hooks;game.settings=previous.settings;game.user=previous.user;foundry.utils.fromUuidSync=previous.fromUuidSync;}
+});

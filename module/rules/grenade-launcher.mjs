@@ -7,12 +7,13 @@ export const GRENADE_LAUNCHER_ROUND_WEIGHT = 4;
 export const IMPACT_FUSE_COST = 50;
 
 // Supported payloads match module/services/grenades.mjs and Classic (2014) p. 36.
-// Concussion, flash and tear gas are applied automatically (#19; p. 35 $40,
-// p. 36 $150 and $30); the foam grenade stays excluded.
+// Concussion, flash, tear gas and foam are applied automatically (#19; p. 35
+// $40, p. 36 $150, $30 and $30).
 export const SUPPORTED_LAUNCHER_GRENADES = Object.freeze({
   concussion: 40,
   flash: 150,
   irritant: 30,
+  foam: 30,
   smoke: 20,
   paint: 20,
   burningOil: 75,

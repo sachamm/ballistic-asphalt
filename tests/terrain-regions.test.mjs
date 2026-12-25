@@ -5,9 +5,9 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {sceneTerrainRegions,terrainRegionData,terrainMovementPlan,terrainEventResolver,terrainEventCandidates,orderByPosition,precedes,regionElevationIncludes} from "../module/rules/terrain-scene.mjs";
 import {detectTerrainRegions} from "../module/rules/terrain.mjs";
-import {configureTerrainRegion,terrainRegionSources,resolveTerrainEvent} from "../module/services/terrain-regions.mjs";
+import {configureTerrainRegion,terrainRegionSources,resolveTerrainEvent,surfaceReader} from "../module/services/terrain-regions.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,owner,RegionDocument,mergePath,roadDrawing,gmNotices} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -835,4 +835,37 @@ test("a jump landing's ground is fresh, and what it reaches is added to the phas
   const pond=resolver.next({contact:{id:"pond",kind:"water",region:{name:"Pond",depthFeet:1}},index:2,pose,first:true});
   assert.equal(pond.steps[0].difficulty,2);assert.deepEqual(pond.counted,["hole","pond"]);
   assert.deepEqual(resolver.counted,["hole","pond"]);
+});
+
+// Notes from #284's review (Refs #13).
+test("a roll records the Regions under the counter where it began, so a later move that phase does not count them again",async()=>{
+  const {car,counter}=await moving({speed:10});
+  const hole=terrainRegion("Pothole",{kind:"obstacle"},[rect(0,300,600,400)]);
+  car.system.turnState={...car.system.turnState,phase:phaseKey(saved),crash:{kind:"roll",total:11,direction:1,travelHeading:0,damage:"1d6",firePenalty:null}};
+  const report=await command("crash",car,{tokenUuid:counter.uuid});
+  assert.doesNotMatch(report,/Pothole/);
+  assert.deepEqual(car.system.turnState.terrainCounted,{phase:phaseKey(saved),ids:[hole.id]});
+});
+
+test("an unconfirmed record of terrain met is still reported when the move's terrain effects then fail",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Hole",{kind:"obstacle"},[rect(160,470,30,10)]);
+  const notices=gmNotices();
+  const update=car.update;car.update=async function(patch,...rest){return Object.hasOwn(patch,"system.turnState.terrainCounted")?undefined:update.call(this,patch,...rest);};
+  // The obstacle's tire roll fails after the record was written without saving.
+  const Base=Roll;globalThis.Roll=class extends Base{async evaluate(){if(this.formula==="1d6")throw new Error("dice tray closed");return super.evaluate();}};
+  try{await assert.rejects(move(1),/dice tray closed/);}finally{globalThis.Roll=Base;}
+  assert.deepEqual(notices.filter(text=>/not confirmed saved/.test(text)),["Car: the terrain it has met this phase was not confirmed saved; a later move this phase may count it again, so the GM checks repeat entries."]);
+});
+
+test("a surface that cannot be read at one hazard falls back to the recorded surface, once, without stopping the move",async()=>{
+  const {car,counter}=await moving({speed:10});
+  terrainRegion("Lot",{kind:"gravel"},[rect(0,0,600,800)]);
+  const notices=gmNotices();
+  const reader=surfaceReader(car,counter,{tokenPose:()=>({scale:100,length:1,width:0.5,pose:{x:1.75,y:5.5,rotation:0}})});
+  assert.equal(reader({x:1.75,y:5,rotation:0}),"gravel");
+  // A position that cannot be read: no surface, so the caller keeps the recorded one; later hazards do too.
+  assert.equal(reader({x:NaN,y:5,rotation:0}),null);
+  assert.equal(reader({x:1.75,y:5,rotation:0}),null);
+  assert.equal(notices.length,1);assert.match(notices[0],/^Car: the surface under a hazard could not be read \(.+\); the recorded surface was used\.$/);
 });

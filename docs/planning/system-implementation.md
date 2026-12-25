@@ -65,18 +65,26 @@ order. A disputed rule blocks only the affected operation and its dependents.
 - **Done:** the architecture comparison, shared movement planner, browser movement
   benchmark, and GM/player draft and render checks. The retain-or-replace decision
   is settled: keep the native modules, four data models and ApplicationV2 sheets.
-- **Left:** characterization traces for a move, a declaration, phase settlement and
-  a conditional miss that fail when a write is omitted or a cost is charged twice;
-  the legality and preview timing matrix (#97); the partial-render comparison; and
-  independently derived expected results.
+  [Adapter traces](../architecture-spike.md#adapter-traces) for a move, a
+  declaration, phase settlement and a conditional miss run against current code and
+  fail when a write is omitted or a cost is charged twice (#303). Their expected
+  values were written by hand from the fixture, not by a referee.
+- **Left:**
+  - the legality and preview timing matrix on the current planner. The
+    [#97 figures](../public-movement-timing.md) are for the December 15 planner,
+    and the fixture has no terrain, water, rubble, jump or searchlight case. It
+    needs a quiet machine;
+  - the partial-render comparison, which needs a live Foundry runtime (#186);
+  - independently derived expected results, which need a rules checker other than
+    the author (question 3 below).
 - **Accept when:** each trace runs against current code, the budgets in the reviewed
   design are measured with their raw samples kept, and each architecture decision
   has recorded evidence. Expected results come from a referee, never from the output
   of the code under test.
 
-#95 compares a plan made from saved data with the real document adapter. It stays in
-`experiments/`. Re-pin it to the current service, since `main` now prepares and
-rechecks moves through its own input snapshots. Drop any part those already cover.
+#95 compares a plan made from saved data with the real document adapter. The
+[movement comparison](../shadow-movement.md) stays in `experiments/` and checks one
+straight move against today's service, including each write failing.
 
 ### P1 · Rule inventory and profiles, #34
 
@@ -101,8 +109,8 @@ material and extracts in the external library.
   terrain writes; and a gate that stops a duplicate or interrupted chat command from
   running twice in one browser.
 - **Left:** operations that still write several documents without a marker or a
-  visible stop. #98 covers ground moves. On-foot steps write the Actor and then the
-  Token in the same unchecked way and belong in this audit.
+  visible stop. Ordinary ground moves (#98) and on-foot steps (#35) now confirm
+  each write; special-maneuver stages and crash movement do not yet.
 
 Audit each remaining multi-write operation and give it the first row that fits:
 
@@ -120,8 +128,9 @@ Audit each remaining multi-write operation and give it the first row that fits:
   compare-and-set, and only one responding GM client. Automatic takeover by another
   GM is not promised.
 
-The #35 replay, archive and handoff experiments are lab evidence. Keep only what
-the audit needs. The paused campaign command modules have only a read-only
+The #35 replay and reservation rehearsals are on `main` as
+[lab evidence](../recovery-v2.md), outside the install. Its filesystem archive and
+handoff experiments were not landed; that page says why. The paused campaign command modules have only a read-only
 review in the interface. Retiring or adopting them is part of closing P2.
 
 ### P3 · Accessible play, #36
@@ -131,13 +140,18 @@ application. #96 is a practice fixture and stays outside the install.
 
 - **Done:** refusal explanations, text movement previews, collision previews on the
   sheet and canvas, targeting without the canvas, draft conflicts, focus
-  restoration, and forced-colors and reflow styling.
+  restoration, forced-colors and reflow styling, and a phase summary on both
+  sheets: who moves next, what is still due, what blocks the phase, and the
+  interrupted results waiting for the GM. A [headless-browser
+  check](../rendered-sheet-verification.md) of the record sheet measures contrast,
+  forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, and
+  every command is a native button with no pointer-only path.
 - **Left:**
-  - a clear next obligation: who acts, what is still due and what blocks the phase;
-  - an unresolved outcome that can be found even if its chat card is gone;
-  - the same legal choices and results by keyboard as by pointer, including ground
-    points;
-  - rendered contrast, forced colors, 200% text zoom and 320 px reflow;
+  - a sheet control for area-sweep casualty selection, which blocks the phase and
+    today has only its command;
+  - the same measurements inside Foundry, where its own chrome supplies the colors
+    of ordinary text and fields, and on the practice, review and Region windows;
+  - the same results by keyboard as by pointer in a live encounter;
   - screen-reader and human sessions.
 - **Accept when** the original two-car practice encounter passes, with a GM and a
   player on separate clients:

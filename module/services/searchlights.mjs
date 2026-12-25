@@ -4,6 +4,7 @@ import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} fro
 import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {heightModifier} from "../rules/turrets.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {pointInPolygon} from "../rules/terrain.mjs";
 import {cycleTrikeSizeModifier} from "../rules/cycles-trikes.mjs";
@@ -154,6 +155,9 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const ownBlinding=searchlightConditions(state,{firerVehicleUuid:actor.uuid}).blinded;
   const visibility=sightPenalty(operator.system,ownBlinding)+personalVision(operator,{night:false}).paint-cloudSteps(obscured);
   const modifiers=attackModifiers({range,firerSpeed,targetSpeed,effectiveSpeed:relative,skill:vehicleGunnery(operator.system),maneuver:local.maneuver??0,target:pedestrian?"pedestrian":"body",size,visibility,other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(local.firePenalty??0)+(local.paintedUntil>=state.turn?-2:0)});
+  // Classic p. 59 applies the normal modifiers, so p. 37's height penalty too. A light is not a weapon: no elevation limit.
+  const height=heightModifier(counterElevation(target)-counterElevation(source));
+  if(height)modifiers.height=height;
   const dice=(await roll("2d6")).total;
   const attempt=searchlightAttempt({mode,dice,modifiers,night:true,smokeBetween:smoke>1e-9});
   const targetName=target.name??target.actor.name;

@@ -291,6 +291,46 @@ aliased `set` function would pass it.
   write, or arrive after the read-back, and one of the two writes can then be
   lost without being detected. As for funds, keep one responding GM client.
 
+## Ordinary move writes (issue #98)
+
+An ordinary ground move saves three things in three documents: the vehicle's
+turn state (Actor), the counter's position (Token) and the encounter's record
+that movement has begun (world setting). Foundry cannot save them in one
+update, so the move is planned and checked first, and each write is then
+judged by reading the saved value back
+(`module/services/ground-move.mjs`, `moveOnGround`). An update can resolve
+without saving anything (a hook cancelled it), save something other than
+requested, or save and still reject; the update's result is not trusted.
+
+- Turn state not saved as requested: it is put back if it changed, the counter
+  is not moved, and the move fails. Nothing is spent.
+- Counter still where it started: the previous turn state is restored and
+  confirmed, and the move fails. Nothing is spent, no road effect is resolved,
+  and the move can be made again.
+- Counter saved somewhere other than requested: the move fails with the whole
+  move spent, movement is recorded as begun, and no road effect is resolved.
+  The GM reconciles the counter.
+- A turn state that cannot be put back: the move fails and says so. The GM
+  reviews the vehicle before it moves again.
+- Encounter save not confirmed (see Encounter writer): the move fails and
+  says the turn state and counter are saved. The GM checks the phase and the
+  road effects along the move.
+
+A failed move is never reported as complete and is never replayed. A write
+that saved and then reported an error counts as saved. Limits: this is
+detection and a best-effort restore, not a transaction; another client's
+change between the two writes is not excluded; a hook that restores the old
+value after the read-back is not seen. Special-maneuver stages and crash
+movement on the ground still write without this confirmation; a jump flight
+has its own (`moveInFlight`).
+
+An on-foot step (`movePedestrian`, issue #35) goes through the same helper
+with the pedestrian's movement record (`system.pedestrian`) in place of the
+turn state, and ends the same ways. Its counter patch is not cleaned to whole
+pixels beforehand, so the saved position is compared within the Token's pixel
+rounding instead of exactly. The other on-foot actions (pace, prone, standing,
+cover, a ditch climb, declining movement) each write one document.
+
 ## Encounter scene
 
 An encounter records the scene it runs on (`scene`, a Scene id) when `start`

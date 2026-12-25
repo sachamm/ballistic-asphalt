@@ -181,6 +181,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       automatic: flag(), explosive: flag(), burst: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
+      // A smoke dispenser loaded with tear gas (Classic p. 33).
+      gasLoad:flag(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
@@ -190,7 +192,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 
 export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    return {...equipmentFields(),ammunition:resource(),requiresPlant:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),
+    // grenadeRounds: the load order of a hand-held launcher's spare clip.
+    return {...equipmentFields(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       // A power unit's drowned state (Classic p. 24; module/rules/drowning.mjs).
       drowned:new SchemaField({wet:flag(),hours:count(),dryAt:new NumberField({required:true,nullable:true,initial:null}),stamp:text()})};
   }
