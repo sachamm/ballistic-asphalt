@@ -10265,6 +10265,7 @@ Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
 - The page says the fuse cannot be detected. Foundry sends the field's data to every player, so that is kept at
   the table, not in the data.
 - A stationary vehicle beside a field that arms is not rolled for: fields are checked when something moves.
+- The vehicle that laid fused mines is not exempt from them once they arm; the arming time is its protection.
 - Wide-trigger mines keep their half inch; a fuse does not shorten it.
 - Mines set off by remote control or by fire are not held back by an unarmed fuse.
 

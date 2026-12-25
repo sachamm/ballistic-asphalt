@@ -109,6 +109,14 @@ test("in play the layer's field carries its arming phase",async()=>{
   await command("build",a);await command("preset",a,{preset:"mineProximityFuse"});const layer=a.items.at(-1);
   await command("start");await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});
   assert.deepEqual(scene.drawings.at(-1).getFlag(ID,"hazard").fuse,{armsAt:2});
+  assert.deepEqual(scene.drawings.at(-1).getFlag(ID,"hazard").checked,[],"the arming time is what keeps the layer safe: it is not exempt afterwards");
+});
+
+test("in play a fused dummy field a person steps on stays where it is",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"run"};game.actors.push(p);token(p,100,400,0);canvas.scene=scene;
+  roadDrawing({x:130,y:425,rotation:0,shape:{width:50,height:50},flags:hazard({kind:"mine",load:"dummy",fuse:{armsAt:0}})});
+  await command("start");
+  assert.doesNotMatch(String(await command("movePedestrian",p,{dx:1,dy:0})),/goes off/);assert.equal(mines(),1);
 });
 
 test("a world that has not allowed the Compendium does not sell them",async()=>{
