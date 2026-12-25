@@ -475,7 +475,14 @@ final position (see Scene edges), once the surface there has been recorded, so
 it already uses the surface at its own point. A maneuver's own control check keeps the
 surface along its path, as before.
 
-My choice: the scene's surface Regions are read only when the first hazard of
+My choices: a hazard met on a better surface than the recorded one (the road,
+after leaving a field) is checked at the handling the road gives, with the -6
+floor applied there. The saved status is that result less the off-road
+difference, so it can sit below -6 until the move ends and the surface change
+adds the difference back (pre-review finding). Otherwise a vehicle at -6 off-road
+would lose nothing to a hazard on the road. If automation stops before the
+surface is settled, the GM's road-conditions change adds it back the same way.
+The scene's surface Regions are read only when the first hazard of
 the move needs them. If they cannot be read, the hazard falls back to the
 recorded surface and the GM is told once.
 - Evening-out (Sacha's ruling of 2026-12-24, see Evening-out below) may
@@ -662,7 +669,12 @@ The coordinator's readings, as built:
   when the stage begins counts as reached at the start position.
 - The speed used is the speed the stage began at for a bootlegger. For a
   T-stop it is that speed less 20 mph for each inch slid before the water.
-  That speed is also the saved speed.
+  That speed is also the saved speed. (My choice: the slide is counted in whole
+  quarter inches, the movement step, so the speed stays a multiple of 5 mph. A
+  final T-stop stage that would have stopped the car keeps its earlier stop
+  record and speed-change turn.)
+- The crash roll uses the surface under the car at the water (#245), so water
+  on off-road ground brings the off-road crash-table modifier.
 - Water speed loss and drowning work as before. The pending stage is cancelled
   as any other crash cancels it. A retry is refused because no stage is
   pending, so the loss is never applied twice.

@@ -516,3 +516,16 @@ test("a maneuver in water on off-road ground takes the off-road level and nothin
   }
   assert.equal(results[0],results[1]);
 });
+test("a T-stop final stage that would have stopped the car but reaches water keeps neither its stop nor its speed change (pre-review)",async()=>{
+  // 35 mph: the first stage leaves 15 mph and the second 5 mph; the third, next turn, would end the slide.
+  const {car,stage}=await pendingSpecial("tStop",35,rect(3000,0,10,10));
+  await stage();assert.equal(car.system.speed,5);
+  const before={stopStamp:car.system.turnState.stopStamp??null,speedChangedTurn:car.system.turnState.speedChangedTurn??null};
+  saved.turn+=1;saved.phase=1;
+  terrainRegion("Pond",{kind:"water",depthFeet:1},[rect(0,0,800,1000)]);
+  const report=await stage();
+  assert.match(report,/^Car: sideways stop ends in a crash; 5 mph\. Car, Pond \(water\): in the water as this stage begins, so the vehicle loses control; control lost; no control die; crash table 1 at D4, 5 mph; /);
+  assert.equal(car.system.speed,5);assert.ok(car.system.turnState.crash);
+  assert.equal(car.system.turnState.stopStamp??null,before.stopStamp);assert.equal(car.system.turnState.speedChangedTurn??null,before.speedChangedTurn);
+  assert.equal(car.system.turnState.stoppedTurn??false,false);
+});

@@ -221,3 +221,16 @@ test("debris in a field the car has just entered uses the off-road handling diff
     assert.equal(car.system.conditions.surface,"offroad");
   }
 });
+
+test("debris on the road after a field at handling -6 still costs its level once the surface settles (pre-review)",async()=>{
+  // Recorded off-road (class 3 - 3 = 0) at handling -6, its rear on the field; the debris is on the road.
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  car.system.handling=-6;
+  terrainRegion("Field",{kind:"offroad"},[rect(0,598,600,200)]);
+  terrainRegion("Highway",{kind:"paved"},[rect(0,0,600,598)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+  // Checked on the road at -6 + 3 = -3, the D1 debris leaves -4; ending on the road keeps it.
+  const report=await move();
+  assert.match(report,/Car, Scrap \(debris\): D1 hazard; handling -4; /,report);
+  assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);assert.equal(car.system.handling,-4);
+});
