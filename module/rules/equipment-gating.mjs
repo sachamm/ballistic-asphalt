@@ -33,6 +33,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
   triggerCapacitors: "Surge capacitors triggered by a crew member as a firing action",
+  deployStation: "Satellite station set up in two turns, or stowed, by a crew member",
   passive: "Passive construction, handling, protection, or turn-end component effect",
   carried: "Bought, carried and damaged like any part; the book gives it no game effect, so its use is the referee's to judge"
 });
@@ -115,6 +116,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["configureSeat", "passive"];
     } else if (kind === "wheelguard") {
       readyActions = ["configureWheelguard", "passive"];
+    } else if (kind === "earthStation") {
+      readyActions = ["deployStation", "passive"];
     } else if (kind === "guardActuator") {
       readyActions = ["toggleWheelguardPair"];
     } else if (kind === "turret") {
