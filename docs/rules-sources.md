@@ -7781,6 +7781,29 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## Where a vault lands (Classic p. 18)
+
+A vault flies 1-6 inches and turns two sides for each, so after an odd number it
+lands on its roof and after an even number on its wheels. Before, it always
+landed on its roof, and all its tires took the vaulting damage.
+- Only the tires on the side it goes over take 3d6 each. A cycle's two tires and
+  a trike's single one are on both sides.
+- The side that lands takes collision damage at the speed the vault began at.
+- It then rolls on from the side it landed on. The driver can't change its speed
+  once the vault is due.
+
+*Our readings:* the crash's left or right die gives the side it goes over. On its
+wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;
+with no tires left the underbody takes it.
+
+*Open, for Sacha:* the page has a vehicle flip end over end, from its front tires,
+after "a tight bend or a hard swerve", without saying how tight or hard. The
+landing side is the same either way; only the tires damaged differ. Every vault
+goes over its side for now. The vehicle's own weight still sets the damage
+modifier, as before (see "Vault audit boundary").
+
+Pure rules: `module/rules/crash-endings.mjs`. Tests: `tests/vault-landing.test.mjs`.
+
 ## How spinouts and rolls end (Classic p. 18)
 
 A spinout or roll is over once the vehicle has stopped. Before, the record

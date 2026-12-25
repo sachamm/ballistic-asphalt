@@ -16,6 +16,11 @@ export function rollEnding({family,quarters,direction,tires}) {
 }
 export const rolledReason=ending=>ending.side==="wheels"?"This vehicle can't be driven after its roll: a cycle never can, and others need tires on at least three corners.":`This vehicle lies on its ${ending.side} after a roll and can't be driven until the GM records it righted.`;
 
+// Classic p. 18: a vault turns two sides for every inch flown. Null for a flight saved before the inches were kept.
+export const vaultQuarters=inches=>inches==null?null:2*inches;
+// The tires that vault it: those on the side it goes over (direction 1 right, -1 left), and any on the center line.
+export const vaultTire=direction=>tire=>!tire.corner.endsWith(direction>0?"left":"right");
+
 // A driver's attempt to end a spinout: a control roll at handling -6.
 export function spinRecovery({speed,roll}) {
   const target=controlTarget(speed,-6);
