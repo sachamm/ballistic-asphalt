@@ -24,6 +24,7 @@ import {
 import {searchlightConditions} from "./searchlights.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {chargeCampaign} from "./funds.mjs";
+import {addPersonItem} from "./person-update.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
@@ -85,7 +86,7 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     if (action === "buyTripod") {
       await chargeCampaign(actor, {cost: price, kind: "personalPurchase", name: item.name, insufficient: `Insufficient campaign funds; loaded tripod costs $${price}.`});
     }
-    await actor.createEmbeddedDocuments("Item", [item]);
+    await addPersonItem(actor, item, action === "buyTripod" ? price : 0);
     return `${actor.name}: ${item.name} added${action === "buyTripod" ? ` for $${price}` : " during loadout setup"}.`;
   }
   if (["setupTripodMagazine", "buyTripodMagazine"].includes(action)) {
@@ -101,7 +102,7 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     if (action === "buyTripodMagazine") {
       await chargeCampaign(actor, {cost: mag.system.cost, kind: "personalPurchase", name: mag.name, insufficient: `Insufficient campaign funds; loaded tripod magazine costs $${mag.system.cost}.`});
     }
-    await actor.createEmbeddedDocuments("Item", [mag]);
+    await addPersonItem(actor, mag, action === "buyTripodMagazine" ? mag.system.cost : 0);
     return `${actor.name}: ${mag.name} added${action === "buyTripodMagazine" ? ` for $${mag.system.cost}` : " during loadout setup"}.`;
   }
   throw new Error("Unsupported tripod equipment action.");

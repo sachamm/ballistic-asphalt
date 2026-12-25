@@ -157,6 +157,10 @@
   reported as done when the counter did not move or the vehicle's state was
   not saved. Nothing is applied in that case and the step can be taken again;
   if the counter ended up somewhere else, the GM is asked to put it right.
+- Adding or removing a character's equipment is no longer reported as done
+  when it was refused. If something was bought and then couldn't be added, the
+  message says how much was charged so it isn't bought twice. A reusable tube
+  whose reload wasn't saved keeps its spare shell.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint

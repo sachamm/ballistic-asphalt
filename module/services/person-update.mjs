@@ -37,3 +37,25 @@ export async function tryPerson(actor,update,saved) {
   if(result.error)gmNotice(`${actor.name}: a personal action's update failed (${failureText(result.error)}).`);
   return result.error?"could not be saved (the GM has the reason)":"could not be saved (the update was refused)";
 }
+// A new Item on a character, which no Actor update can create: read back by its new id, whether or not the call threw.
+// charged: what was already paid for it (its own keyed funds entry), named so that it is not bought twice.
+export async function addPersonItem(actor,data,charged=0) {
+  const before=new Set(actor.items.map(item=>item.id));
+  const result=await confirmedWrite(()=>actor.createEmbeddedDocuments("Item",[data]),()=>actor.items.some(item=>!before.has(item.id)));
+  if(result.saved) {
+    if(result.error)console.warn("ballistic-asphalt | personal item added with an error",result.error);
+    return;
+  }
+  const text=reason=>charged
+    ?`${actor.name}: $${charged} was charged, but ${data.name} could not be added (${reason}). Do not buy it again: the GM adds it or refunds the charge.`
+    :`${actor.name}: ${data.name} could not be added (${reason}); nothing changed.`;
+  const error=result.error?reasonedError(result.error,text):new Error(text("the creation was refused"));
+  throw charged?Object.assign(error,{committed:true}):error;
+}
+// Takes one of a character's Items off their record and reads it back.
+export async function removePersonItem(actor,item) {
+  const result=await confirmedWrite(()=>actor.deleteEmbeddedDocuments("Item",[item.id]),()=>!actor.items.get(item.id));
+  if(result.saved)return;
+  const text=reason=>`${actor.name}: ${item.name} could not be removed (${reason}); nothing changed.`;
+  throw result.error?reasonedError(result.error,text):new Error(text("the deletion was refused"));
+}
