@@ -7515,3 +7515,27 @@ The mark is saved with the damage in the same update
 
 Pure rules: `module/rules/component-fire.mjs`. Tests:
 `tests/component-fire.test.mjs`.
+
+## What an explosion does to others (Classic p. 31)
+
+A vehicle that explodes does one die of damage to each vehicle and pedestrian
+within 2 inches, on the side toward it. The hits join the queue at the end of
+that turn and resolve before the phase changes.
+- The 2 inches run from counter to counter, edge to edge.
+- Each target gets its own die. *Our reading;* the page doesn't say whether one
+  die serves for all.
+- The page lets the owner pick when two sides are exposed. The system takes the
+  side that faces the wreck, as it does for grenades.
+- A wall that blocks sight between the two counters, or complete cover for a
+  pedestrian, stops the damage. Other vehicles don't. *Our reading.*
+- Only counters on the wreck's scene level are reached. Vehicles already
+  destroyed are skipped.
+- A vehicle damaged this way can lose control as from any hit. It isn't "enemy
+  fire", so it makes no component fire check.
+
+**Retries.** The hits are queued in the same save that records the explosion, so
+a repeated phase end neither loses nor doubles them. Discarding an unfinished
+phase end removes them with the explosion.
+
+Pure rules: `module/rules/explosion-blast.mjs`. Tests:
+`tests/explosion-blast.test.mjs`.
