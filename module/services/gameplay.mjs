@@ -3320,12 +3320,13 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const lineCounters=smokeLineLength(data);
   if(ground&&data.kind!=="projectedSpikes"&&!lineCounters)throw new Error("This weapon has no supported ground effect.");
   if(lineCounters&&!ground)throw new Error("Choose a ground point: a smoke rocket lays its line from the vehicle's side toward that point.");
-  const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
+  // A spike counter must lie on the scene; a smoke line's point gives only a direction and may be any point.
+  const point=!ground?null:lineCounters?{x:finite(payload.groundX,"Ground X"),y:finite(payload.groundY,"Ground Y"),rotation:0}:{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0};
   if(lineCounters) {
     // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
-    const counter=tokenPose(source);
+    const counter=tokenPose(source),laid=smokeLine(counter,point,lineCounters);
     if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw new Error("The chosen direction is outside the weapon's firing arc.");
-    return keyed({type:"line",weapon,payload,automatic,source,scale:counter.scale,laid:smokeLine(counter,point,lineCounters),fieldKind:smokeLineKind(data)});
+    return keyed({type:"line",weapon,payload,automatic,source,scale:counter.scale,laid,fieldKind:smokeLineKind(data)});
   }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
@@ -3536,7 +3537,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
   // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
   if(data.kind==="projectedSpikes"||smokeLineLength(data)) {
-    // The smoke line's point gives only its direction, so it is taken close to the center and cannot leave the scene.
+    // The smoke line's point gives only its direction, so it is taken close to the center.
     const point=movementPreview(ray,{distance:smokeLineLength(data)?0.01:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
     try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
     catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message);}

@@ -51,7 +51,7 @@ test("the line starts where its direction leaves the counter and runs on end to 
   const car={pose:{x:10,y:10,rotation:0},length:1,width:0.5};
   // Straight ahead of a counter facing up the page: out of its front edge.
   let line=smokeLine(car,{x:10,y:2},3);
-  assert.equal(Math.abs(line.bearing),0);assert.equal(line.edge,0.5);
+  assert.equal(line.bearing,0);assert.equal(line.edge,0.5);
   assert.deepEqual(line.counters.map(point=>[point.x,point.y]),[[10,9],[10,8],[10,7]]);
   // To its right: out of its side, a quarter inch from the center.
   line=smokeLine(car,{x:20,y:10},2);
@@ -71,10 +71,9 @@ test("the line starts where its direction leaves the counter and runs on end to 
   for(let degrees=0;degrees<360;degrees+=7) {
     const radians=degrees*Math.PI/180,aim={x:10+Math.sin(radians)*5,y:10-Math.cos(radians)*5},laid=smokeLine(car,aim,1),[first]=laid.counters;
     const ux=Math.sin(radians),uy=-Math.cos(radians);
-    let nearest=Infinity;
     for(const [forward,right] of [[0.5,0.25],[0.5,-0.25],[-0.5,-0.25],[-0.5,0.25]]) {
       const corner={x:10+right,y:10-forward},along=(corner.x-first.x)*ux+(corner.y-first.y)*uy,across=Math.abs((corner.x-first.x)*-uy+(corner.y-first.y)*ux);
-      if(across<0.25-1e-9){assert.ok(along<=-0.5+1e-9,`corner inside the counter at ${degrees} degrees`);nearest=Math.min(nearest,-0.5-along);}
+      if(across<0.25-1e-9)assert.ok(along<=-0.5+1e-9,`corner inside the counter at ${degrees} degrees`);
     }
     assert.ok(laid.edge>=0.25-1e-9&&laid.edge<=Math.hypot(0.5,0.25)+1e-9,`reach at ${degrees} degrees`);
   }
@@ -131,7 +130,7 @@ test("a six-rocket smoke pod lays its overlapped two-inch line once and is used 
 });
 
 test("an ordinary rocket still refuses a ground point",async()=>{
-  const {p,a,t,weapon}=await armed("mediumRocket");
+  const {p,a,weapon}=await armed("mediumRocket");
   await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetType:"ground",groundX:6,groundY:3}),/no supported ground effect/);
 });
 
@@ -146,7 +145,7 @@ test("fired unaimed along its fixed line, a right-mounted smoke rocket lays its 
   assert.equal(weapon.system.ammunition.value,0);
 });
 
-test("an unaimed smoke rocket beside the scene's edge still lays the counters that fit",async()=>{
+test("an unaimed smoke rocket beside the scene's edge still lays its whole line",async()=>{
   allow();
   const p=driver("Gunner"),a=vehicle("Edge car",p);game.actors.push(p,a);
   // The car's center is 1.25 inches from the scene's left edge.
@@ -157,4 +156,24 @@ test("an unaimed smoke rocket beside the scene's edge still lays the counters th
   let report="";for(let phase=0;phase<5&&!scene.drawings.length;phase++)report=await phases(1);
   assert.match(report,/smoke line of 2 counters/);assert.doesNotMatch(report,/unaimed shot spent/);
   assert.deepEqual([...scene.drawings].map(drawing=>[Math.round(drawing.x+drawing.shape.width/2),Math.round(drawing.rotation)]),[[50,270],[-50,270]]);
+});
+
+test("a direction point may lie anywhere: against the scene's edge the rocket still fires, aimed or unaimed",async()=>{
+  allow();
+  const p=driver("Gunner"),a=vehicle("Edge car",p);game.actors.push(p,a);
+  // Flush against the left edge and turned one degree toward it.
+  const t=token(a,0,500,359);canvas.scene=scene;
+  await command("preset",a,{preset:"launcherSmokeRocket"});const weapon=a.items.at(-1);
+  await command("build",a);await command("start");
+  // A point within a quarter inch of the edge is a direction like any other.
+  const aimed=await command("attack",a,{itemId:weapon.id,person:p.id,targetType:"ground",groundX:0.1,groundY:2});
+  assert.match(aimed,/smoke line of 4 counters/);assert.equal(scene.drawings.length,4);
+  await phases(5);
+  await command("automatic",a,{itemId:weapon.id,person:p.id});
+  let report="";for(let phase=0;phase<5&&scene.drawings.length<8;phase++)report=await phases(1);
+  assert.match(report,/smoke line of 4 counters/);assert.doesNotMatch(report,/unaimed shot spent/);
+  assert.equal(scene.drawings.length,8);
+  // The center itself gives no direction, whatever the mount.
+  await phases(5);weapon.system.automatic=false;weapon.system.mount="rear";
+  await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetType:"ground",groundX:0.25,groundY:5.5}),/away from the vehicle's center/);
 });

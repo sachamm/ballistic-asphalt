@@ -8888,9 +8888,9 @@ repeats the entry and adds that sentence. Hidden in a world until its GM allows 
 Weights are the plain rocket's or round's.
 
 **The rule.** A rocket marked `smokeLine` does no damage and rolls nothing. Fired at a ground point, it lays that
-many ordinary smoke counters (1 inch by 1/2 inch) end to end. The line starts where its direction leaves the
-firing vehicle's counter and runs toward the chosen point; the point gives only the direction, and it must lie in
-the weapon's arc. Each counter is an ordinary smoke or tear gas field and lasts as one does. Rules:
+many ordinary smoke counters (1 inch by 1/2 inch) end to end. The first counter touches the firing vehicle's counter
+without overlapping it, and the line runs toward the chosen point; the point gives only the direction, and it must
+lie in the weapon's arc. Each counter is an ordinary smoke or tear gas field and lasts as one does. Rules:
 `module/rules/smoke-rockets.mjs`.
 
 **Decisions.**
