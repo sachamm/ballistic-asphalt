@@ -7494,3 +7494,24 @@ incendiary rounds and rockets (less damage to fireproof armor), tracer (a third 
 smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
 
 Tests: `tests/ammunition-variants.test.mjs`.
+
+## Fire from a damaged power plant or flame weapon (Classic pp. 30-31)
+
+When enemy fire takes DP from a vehicle's power plant, flamethrower or flaming
+oil jet, one die is rolled for that vehicle at the end of the turn. It catches
+fire on 1-2, or on 1-4 if a laser, a flamethrower or flaming oil did the
+damage. This is besides a weapon's own fire modifier.
+- One roll a turn, at the highest chance any hit gave. *Our reading:* the page
+  gives a chance for the turn, not one for each hit.
+- The component must lose DP. Fireproof armor doesn't help, because damage that
+  got this far has already breached it (p. 31).
+- "Enemy fire" is a weapon hit, whoever fired it, or burning oil on the road.
+  Collisions, mines and grenades don't count. *Our reading.*
+- Fire extinguishers, fire damage and explosions then follow as for any fire.
+- A sidecar's own flame weapon counts for the cycle it is attached to.
+
+The mark is saved with the damage in the same update
+(`turnState.componentFire`), so a retried hit can't lose or double it.
+
+Pure rules: `module/rules/component-fire.mjs`. Tests:
+`tests/component-fire.test.mjs`.
