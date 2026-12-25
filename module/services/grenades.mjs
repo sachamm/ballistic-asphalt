@@ -28,7 +28,9 @@ import {vehicleFamily} from "../rules/vehicles.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {GRENADE_FLIGHT_PHASES,grenadeFlightImpacts,recordGrenadeFlightCounters,resolveGrenadeFlightHistory} from "../rules/grenades.mjs";
-import {privately} from "./gm-notice.mjs";
+import {reasonedError,amendError} from "./gm-notice.mjs";
+import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
+import {recordCrewAction} from "./linked-deployments.mjs";
 import {blastFixedObstacles,recordedBlastRoll,recordedBlastPosition} from "./grenade-obstacles.mjs";
 import {grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal} from "../rules/grenade-readiness.mjs";
 import {fieldReachesLevel,fieldLevelData,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
@@ -107,9 +109,9 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   const {checked:item,token,scene,origin,target,placed,modifiers,lit}=await aimOnFoot(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
   const schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse:item.system.grenadeFuse??"timer",placed});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",origin,target,placed,modifiers,...schedule,status:"flying"};
-  await item.update({"system.charges.value":0,"system.ge":0});await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
-  state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
-  const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
+  await spendGrenade(actor,item,`${state.id}:${state.turn}`,{"system.pedestrian.pace":"stationary"});
+  state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
+  const reports=await resolveGrenades(state,deps);await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was ${placed?"placed":"thrown"}`,"what it did next");
   return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
 // A person on foot may pick up a live timed grenade in reach and throw it with
@@ -178,8 +180,8 @@ async function throwFromVehicle(actor,payload,state,user,deps) {
   const {checked:item,carrier,token,scene,origin,target,plan,modifiers,airborne,lit}=await aimFromVehicle(actor,payload,state,user,deps,()=>ready(actor,payload.itemId));
   const fuse=item.system.grenadeFuse??"timer",schedule=grenadeSchedule(state,{delay:item.system.grenadeDelay??1,fuse,placed:false});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse,origin,target,placed:false,modifiers,...schedule,status:"flying"};
-  await item.update({"system.charges.value":0,"system.ge":0});await actor.update({"system.lastFired":`${state.id}:${state.turn}`});
-  state.grenades=[...(state.grenades??[]),grenade];await deps.saveEncounter(state);
+  await spendGrenade(actor,item,`${state.id}:${state.turn}`);
+  state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
   return `${actor.name}: ${item.name} thrown from ${carrier.name}${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; ${fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}.`;
 }
 // A live timed grenade dropped inside a vehicle (Classic p. 35, natural 2 or 3)
@@ -191,14 +193,28 @@ export async function throwOutGrenade(actor,payload,state,user,deps) {
   const grenade=(state.grenades??[]).find(entry=>entry.id===payload.grenadeId&&entry.insideVehicle);
   if(!grenade)throw new Error("Choose a live grenade lying inside a vehicle.");
   const {carrier,token,scene,origin,target,plan,modifiers,airborne,lit}=await aimFromVehicle(actor,payload,state,user,deps,carrier=>{if(carrier.uuid!==grenade.insideVehicle)throw new Error("Only an occupant of the vehicle it lies in can throw this grenade out.");});
-  await actor.update({"system.lastFired":`${state.id}:${state.turn}`});
+  const key=`${state.id}:${state.turn}`;
+  await savePerson(actor,{"system.lastFired":key},()=>actor.system.lastFired===key,"the action of throwing the grenade out");
   // The new flight starts now; the timer it was armed with keeps running.
-  const now=phaseStamp(state);
+  const now=phaseStamp(state),before=structuredClone(grenade);
   for(const key of ["insideVehicle","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","level"])delete grenade[key];
   Object.assign(grenade,{actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),origin,target,placed:false,modifiers,activatedAt:now,landsAt:now+GRENADE_FLIGHT_PHASES,status:"flying",thrownOut:true});
-  await deps.saveEncounter(state);
+  // Unsaved, the encounter still has the grenade lying inside the vehicle with its timer running: say so, and keep this copy the same.
+  try{await deps.saveEncounter(state);}
+  catch(error) {
+    for(const key of Object.keys(grenade))delete grenade[key];
+    Object.assign(grenade,before);
+    throw Object.assign(reasonedError(error,reason=>`${actor.name}: the action is used, but throwing the grenade out was not saved (${reason}). The grenade is still recorded inside ${carrier.name} with its timer running: do not repeat the action; the GM moves or resolves it by hand.`),{committed:true});
+  }
   const left=grenade.detonatesAt-now;
   return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; its timer keeps running${left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down and goes off at the end of ${left===0?"this phase":`the phase ${left} phase${left===1?"":"s"} from now`}`:""}.`;
+}
+// A grenade leaves its thrower in one update of the character (the grenade is their Item), read back (#35): unsaved, nothing was thrown.
+const spendGrenade=(actor,item,key,extra={})=>savePerson(actor,{"system.lastFired":key,...extra,items:[itemPatch(item,{"system.charges.value":0,"system.ge":0})]},()=>item.system.charges?.value===0&&actor.system.lastFired===key,`the throw of ${item.name}`);
+// The grenade is spent or launched; a flight that cannot be saved is named for the GM, never reported as in the air.
+async function saveFlight(save,who,what,lost="its flight") {
+  try{await save();}
+  catch(error){throw Object.assign(reasonedError(error,reason=>`${who}: ${what}, but ${lost} was not saved (${reason}). Do not repeat it: the GM resolves this grenade by hand.`),{committed:true});}
 }
 const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1});
 // One actor write records the operation and spends the firing action together.
@@ -211,7 +227,7 @@ async function startTimerSetting(actor,item,plan,state,extra={}) {
 export async function setGrenadeTimer(actor,payload,state,user,deps) {
   if(state.active&&actor?.type==="driver"&&!representedOnFoot(actor.system,state.participants.includes(actor.uuid)))return setTimerInVehicle(actor,payload,state,user,deps);
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);if(state.active&&!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");const item=ready(actor,payload.itemId),plan=timerPlan(item,payload,state);
-  if(!state.active){await item.update({"system.grenadeDelay":plan.delay});return `${actor.name}: grenade timer set to ${plan.delay} seconds; one-second setting action recorded between encounters.`;}
+  if(!state.active){await savePerson(actor,{items:[itemPatch(item,{"system.grenadeDelay":plan.delay})]},()=>item.system.grenadeDelay===plan.delay,"the grenade's new timer");return `${actor.name}: grenade timer set to ${plan.delay} seconds; one-second setting action recorded between encounters.`;}
   await startTimerSetting(actor,item,plan,state,pose.scene?{"system.pedestrian.pace":"stationary"}:{});
   return `${actor.name}: setting grenade timer; completes in five phases without activating it.`;
 }
@@ -233,13 +249,16 @@ async function setTimerInVehicle(actor,payload,state,user,deps) {
 export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   const operation=actor.system.personalOperation??{};if(operation.kind!=="grenadeSetting")return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
-  let report;
+  let report,set=null;
   try {
     if(reset||operation.encounter!==state.id||!controlsAvailable(actor.system))throw new Error("unfinished timer setting interrupted");
     const item=ready(actor,operation.item);if(item.system.grenadeFuse==="impact"||item.system.grenadeDelay!==operation.previous)throw new Error("the grenade fuse changed");
-    await privately("the new timer could not be confirmed saved",()=>item.update({"system.grenadeDelay":operation.delay}));report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
+    set=item;report=`${actor.name}: timer now ${operation.delay} seconds; grenade remains inactive.`;
   }catch(error){report=`${actor.name}: timer setting cancelled; ${error.message}.`;}
-  await actor.update({"system.personalOperation":replace({})});return report;
+  // The new timer and the finished operation in one update of the character, read back (#35). Unsaved, the setting is still recorded
+  // and the next phase end tries it again.
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.kind&&(!set||set.system.grenadeDelay===operation.delay));
+  return unsaved?`${actor.name}: the end of the timer setting ${unsaved}; ${reset?"it is still recorded on the character":"it stays pending and is tried again at the next phase end"}.`:report;
 }
 async function land(grenade,scene,deps) {
   let position=grenade.target,report="placed in the chosen square";
@@ -676,7 +695,10 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
   if(paid)await applyFundsTransaction(actor,{delta:-plan.addedCost,kind:"loadGrenadeLauncher",label:weapon.name,insufficient},{
     "system.service.log":[...(actor.system.service?.log??[]),{operation:"loadGrenadeLauncher",item:weapon.name,magazineId:plan.feedId,rounds:plan.addedRounds,cost:plan.addedCost}]
   });
-  await weapon.update({"system.ammunition":plan.ammunition,"system.grenadeRounds":plan.grenadeRounds,"system.magazines":plan.magazines});
+  // The load is one update of the vehicle (the launcher is its Item), read back (#35). The payment above is already saved.
+  const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+  const unloaded=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":plan.ammunition,"system.grenadeRounds":plan.grenadeRounds,"system.magazines":plan.magazines})]},()=>same(weapon.system.ammunition,plan.ammunition)&&same(weapon.system.grenadeRounds,plan.grenadeRounds)&&same(weapon.system.magazines,plan.magazines));
+  if(unloaded)throw paid?Object.assign(new Error(`${actor.name}, ${weapon.name}: $${plan.addedCost} was paid, but the grenades ${unloaded.replace("could not be saved","could not be loaded")}. Do not buy them again: the GM loads them or refunds the payment.`),{committed:true}):new Error(`${actor.name}, ${weapon.name}: the grenades ${unloaded.replace("could not be saved","could not be loaded")}; nothing changed.`);
   if(actor.system.initialized&&recalculate)await recalculate();
   return `${actor.name}, ${weapon.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:""}.`;
 }
@@ -740,16 +762,14 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     ...schedule,
     status:"flying"
   };
-  await weapon.update({
-    "system.ammunition":consumed.ammunition,
-    "system.grenadeRounds":consumed.grenadeRounds,
-    "system.magazines":consumed.magazines,
-    "system.selectedMagazine":consumed.selectedMagazine,
-    "system.lastFired":`${state.id}:${state.turn}`
-  });
-  await gunner.update({"system.lastFired":`${state.id}:${state.turn}`});
+  // As for ordinary fire (#35): the crew member's action first, then the launcher's round and stamp in one update of the vehicle, read back.
+  const key=`${state.id}:${state.turn}`;
+  try{await recordCrewAction(gunner,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was launched.`);}
+  const unspent=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":consumed.ammunition,"system.grenadeRounds":consumed.grenadeRounds,"system.magazines":consumed.magazines,"system.selectedMagazine":consumed.selectedMagazine,"system.lastFired":key})]},
+    ()=>weapon.system.lastFired===key&&JSON.stringify(weapon.system.ammunition??null)===JSON.stringify(consumed.ammunition??null));
+  if(unspent)throw Object.assign(new Error(`${actor.name}, ${weapon.name}: the launch ${unspent}. Nothing was launched; this firing action is used.`),{committed:true});
   if(actor.system.initialized&&recalculate)await recalculate();
   state.grenades=[...(state.grenades??[]),grenade];
-  await saveEncounter(state);
+  await saveFlight(()=>saveEncounter(state),`${actor.name}, ${weapon.name}`,`a ${consumed.round} grenade was launched`);
   return `${actor.name}, ${weapon.name}: launched ${consumed.round} grenade${grenadeLightNote(lit)} (to hit ${data.toHit}, landing in five phases; ${fuse==="impact"?"impact fuse":`${delay}-second timer`}).`;
 }

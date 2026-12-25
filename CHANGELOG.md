@@ -136,6 +136,11 @@
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,
   instead of reporting that it started.
+- Throwing a grenade, setting its timer, and loading or firing a vehicle's
+  grenade launcher are no longer reported as done when the save is refused.
+  The grenade or round stays where it was and the message says what was used.
+  If a grenade is spent but its flight can't be saved, the message tells the
+  GM to resolve it by hand rather than repeat it.
 - Switching a weapon to or from automatic fire now takes effect only if both
   the weapon and the crew member's action were saved; otherwise nothing
   changes. An encounter no longer starts if a vehicle's record could not be

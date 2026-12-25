@@ -449,6 +449,37 @@ Still separate, unchecked writes: a reusable tube's reload completion (weapon
 update, then the spare shell's deletion) and buying or removing equipment
 (charge, then Item creation or deletion).
 
+## Grenade writes (issue #35)
+
+A hand grenade is an Item on its thrower, and a vehicle's grenade launcher is
+an Item on its vehicle, so each spend goes in one Actor update that is read
+back (`module/services/grenades.mjs`, through `savePerson` and `tryPerson`).
+
+- A throw, on foot or from a vehicle, saves the spent grenade and the
+  thrower's action together. Unsaved, the grenade stays in hand, the action is
+  unspent and nothing flies.
+- The grenade in flight is part of the encounter, a second document saved
+  after the spend. If that save fails, the error is marked `committed`, says
+  the grenade was thrown or launched and tells the GM to resolve it by hand;
+  it is never replayed. The save after a placed or thrown grenade's first
+  resolution is reported the same way.
+- Throwing a live grenade back out saves the action first, then the flight.
+  If the flight is not saved, the encounter still has the grenade inside the
+  vehicle with its timer running, and the `committed` error says so.
+- A timer set between encounters is read back. During one, the new timer and
+  the finished operation are saved together at the phase end; unsaved, the
+  operation stays pending and the next phase end tries again.
+- Loading a vehicle's launcher is read back. If the grenades were paid for
+  and the load is then not saved, the error says how much was paid and that
+  the GM loads them or refunds it (`committed`).
+- Firing a vehicle's launcher records the crew member's action first (a second
+  Actor); unsaved, nothing is launched. The round and the firing stamp are
+  then one vehicle update; unsaved, nothing is launched and the action stays
+  used, which the `committed` error says. The flight follows as above.
+
+Picking a grenade up, foam grenades and the personal grenade launcher already
+confirmed their writes and are unchanged.
+
 ## Encounter scene
 
 An encounter records the scene it runs on (`scene`, a Scene id) when `start`
