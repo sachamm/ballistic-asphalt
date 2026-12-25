@@ -85,6 +85,13 @@ export const onFootDamage = (amount, data) => data?.antipersonnel ? amount * 2 :
 // rolled, nothing bursts and nothing is queued.
 export const trainingRound = data => data?.training === true;
 
+// Whether a hit's fire modifier takes hold. Fireproof armor stops it until the hit gets through (`breached`). A
+// napalm mine's fire is stopped only by fireproof armor and fireproof tires together (Compendium 1990, p. 81).
+export function fireTakes(hit, {armorType = "", tireFireproof = false, breached = false} = {}) {
+  const fireproof = String(armorType ?? "").toLowerCase().includes("fireproof");
+  if (!hit?.fireModifier) return false;
+  return hit.napalm ? !(fireproof && tireFireproof) : !fireproof || breached;
+}
 // What an incendiary hit loses against this armor (Compendium 1990, p. 81): its `fireproofLess` points when the
 // armor is a fireproof kind, nothing otherwise.
 export const fireproofLessFor = (hit, armorType) => String(armorType ?? "").toLowerCase().includes("fireproof") ? hit?.fireproofLess ?? 0 : 0;

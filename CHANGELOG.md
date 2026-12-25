@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Napalm mines for the two mine layers (Compendium, second edition, 1990,
+  p. 81), for worlds that allow them. They leave a fire modifier of 4 for
+  three turns on the vehicle over them, unless it has fireproof armor and
+  fireproof tires. They go off when they end a phase under burning oil or a
+  burning flame cloud, and their blast melts ice within an inch.
 - Oil and paint bag launchers (Compendium, second edition, 1990, p. 77),
   with igniting-oil and ice bags for the oil launcher (pp. 80-81), for
   worlds that allow them. Aimed at a ground square, a hit lays a 1 by 1 inch
@@ -10,7 +15,6 @@
   paint penalty for ten turns.
 - A vehicle already coated for longer keeps that coat when it drives through
   paint.
-
 - Bursting smoke bomb (Compendium, second edition, 1990, p. 79), for worlds
   that allow it: one shot, $1,000. It lays a heavy-duty smoke cloud. On a
   roll of 6 or more the cloud bursts two phases later: two dice to every

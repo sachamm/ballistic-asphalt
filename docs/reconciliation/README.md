@@ -67,7 +67,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    circle that eases night fire). Smoke and tear gas rockets are entered with theirs (a line of counters from the vehicle's
    side). The 1992 catalogue's four
    weapons are sold with the rounds that book gives them. Loads for the
-   droppers are entered with their rules: explosive spikes, dummy, wide-trigger and flat-charge mines, and
+   droppers are entered with their rules: explosive spikes, dummy, wide-trigger, flat-charge and napalm mines, and
    high-temperature fuel for the igniting oil dispenser, and glow paint for the paint dispenser. The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** the heavy-duty smoke, paint, oil and igniting oil dispensers are entered with
@@ -78,8 +78,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side and, in pairs,
    for a cycle's wheels. Not built: metal hubs.
 6. **Laser guidance:** the targeting laser, guidance tuning and guided rockets are entered (pp. 78, 83).
-7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Not built:
-   mines set off by a burning cloud. The cloud bomb (p. 79) is entered with its burst.
+7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Napalm mines under
+   a burning cloud go off; other mines are not set off by flame. The cloud bomb (p. 79) is entered with its burst.
 8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for the
    four single rockets are entered (pp. 82, 84), and so are paired side weapon pods and rocket pods with their
    armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). A pod is struck first in a collision, torn off

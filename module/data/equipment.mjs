@@ -350,6 +350,10 @@ Object.assign(AMMUNITION_VARIANTS, {
   wideTriggerMines: {label: "wide-trigger mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 150, ammoWeight: 10, damage: "2d6", fieldLoad: "wideTrigger"},
   // 1d+3 to tires, 1d-2 to the underbody.
   flatChargeMines: {label: "flat-charge mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 100, ammoWeight: 10, damage: "1d6-2", fieldLoad: "flatCharge"},
+  // 1d to tires; 1d to the underbody from the plain layer and 2d from the reinforced one; fire modifier 4 for three
+  // turns; volatile like a flame weapon (p. 81).
+  napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine"], perDie: 0, fieldLoad: "napalm", explosive: true,
+    byWeapon: {mine: {ammoCost: 60, ammoWeight: 5, damage: "1d6"}, improvedMine: {ammoCost: 150, ammoWeight: 10, damage: "2d6"}}},
   // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
   glowPaint: {label: "glow paint", page: 80, weapons: ["paint", "heavyPaint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
 });
@@ -399,6 +403,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   preset.flags["ballistic-asphalt"] = {...kept, source: {...(spec.source ?? {publication: COMPENDIUM, page: spec.page})}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
   data.damage = spec.damage ?? damageWithDieBonus(data.damage, spec.perDie);
   if (spec.fieldLoad) data.fieldLoad = spec.fieldLoad;
+  if (spec.explosive) data.explosive = true;
   if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);
   // A printed price and weight for the round replace the factors.
   if ((spec.ammoCost === undefined) !== (spec.ammoWeight === undefined)) throw new Error(`${weaponKey} ${variant} needs both a price and a weight for its round.`);
