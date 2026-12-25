@@ -171,7 +171,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Anti-theft system | New | Dischargers | No | 87 |
 | Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | No | 87 |
 | Autopilot and its software | New | Computer-driven movement with its own handling | No | 87–88 |
-| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | No | 88 |
+| Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner; no software package, no roll for confused orders | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
 | Bulk ammunition box | New | Armored cargo container for ammunition | No | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |
