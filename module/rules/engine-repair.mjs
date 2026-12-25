@@ -4,7 +4,7 @@
 // and fuel faults, tank repair and upkeep, which the Compendium leaves out). Our readings are in
 // docs/rules-sources.md. Pure rules.
 import {choice,die,finite} from "./validation.mjs";
-import {ENGINE_FAULTS,engineFaults} from "./gasoline.mjs";
+import {ENGINE_FAULTS,engineFaults,engineRuined} from "./gasoline.mjs";
 
 export const DUELTRACK="dueltrack-1986";
 export const DUELTRACK_REPAIR_SOURCE=Object.freeze({publication:DUELTRACK,page:9});
@@ -37,7 +37,7 @@ export const TANK_REPAIR=Object.freeze({difficulty:"easy",share:0.1});
 export const tankRepairCost=tankPrice=>cents(finite(tankPrice,"Tank price",{min:0})*TANK_REPAIR.share);
 // Engine upkeep each month (Dueltrack p. 9): $100 for a duelling vehicle, $500 for a racing one.
 export const ENGINE_UPKEEP=Object.freeze({duelling:100,racing:500});
-export function engineUpkeep({racing=false,months=1}) {
+export function engineUpkeep({racing=false,months=1}={}) {
   finite(months,"Months",{min:1,max:120,integer:true});
   return ENGINE_UPKEEP[racing?"racing":"duelling"]*months;
 }
@@ -47,8 +47,10 @@ export function engineUpkeep({racing=false,months=1}) {
 export function engineCareView(engine,{enginePrice,racing=false,dueltrack=false}={}) {
   if(!engine)return null;
   try {
+    const dead=engineRuined(engine)||(engine.system?.durability?.value??1)<=0;
     const faults=engineFaults(engine).map(fault=>{
       let repair;
+      if(dead)return {value:fault.key,label:`${ENGINE_FAULT_NAMES[fault.key]} (engine ruined or destroyed: no repair)`};
       try{const spec=faultRepair(fault.key,{dueltrack}),{most}=faultRepairCost(spec,enginePrice);repair=`${JOB_NAMES[spec.difficulty]} job${spec.garage?", garage only":""}${most?`, ${spec.shareDie?"up to ":""}$${most}`:""}`;}
       catch(error){repair=error.message;}
       return {value:fault.key,label:`${ENGINE_FAULT_NAMES[fault.key]} (${repair})`};

@@ -153,6 +153,7 @@ test("the sheet lists an engine's faults with their repair and the upkeep",async
   const view=engineCareView(f.engine,{enginePrice:6600,dueltrack:true});
   assert.deepEqual(view.faults.map(fault=>fault.label),["Transmission fault (Hard job, garage only)","Fuel system fault (Medium job, up to $3960)","Breakdown (A breakdown cannot be repaired: the engine must be replaced.)"]);
   assert.equal(view.upkeep,100);assert.equal(engineCareView(f.engine,{enginePrice:6600}).upkeep,null);assert.equal(engineCareView(null),null);
+  f.engine.system.gas.faults=[{key:"oil",ran:2,slick:false}];f.engine.system.gas.ruined=true;assert.match(engineCareView(f.engine,{enginePrice:6600}).faults[0].label,/ruined or destroyed: no repair/);f.engine.system.gas.ruined=false;
   f.engine.system.gas.faults=[{key:"oil"}];assert.match(engineCareView(f.engine,{enginePrice:6600}).error,/cannot be read/);
   const sheet=readFileSync("templates/record-sheet.hbs","utf8");
   for(const name of ["repairEngineFault","engineFaultEngine","payEngineUpkeep","upkeepMonths"])assert.ok(sheet.includes(name),name);

@@ -42,7 +42,7 @@ export async function fuelService(actor,payload) {
     const racing=isRacingBody(actor.system.design.body),cost=engineUpkeep({racing,months}),label=`engine upkeep, ${months} month${months===1?"":"s"}`;
     service.log.push({operation:"upkeep",target:label,months,cost,minutes:0,success:true});
     const result=await applyFundsTransaction(actor,{delta:-cost,kind:"service-upkeep",label,insufficient:`${months===1?"A month":`${months} months`} of engine upkeep requires $${cost} from the vehicle's service funds.`},{"system.service":service});
-    if(result?.cancelled||actor.system.service?.log?.at(-1)?.operation!=="upkeep")throw new Error(`${actor.name}: the upkeep was not confirmed saved; check its funds before trying again.`);
+    if(result?.cancelled||actor.system.service?.log?.length!==service.log.length||actor.system.service.log.at(-1)?.operation!=="upkeep")throw new Error(`${actor.name}: the upkeep was not confirmed saved; check its funds before trying again.`);
     return `${actor.name}: paid $${cost} for ${label} (${racing?"racing":"duelling"} vehicle, $${cost/months} a month).`;
   }
   const tanks=usableTanks(items);

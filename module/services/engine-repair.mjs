@@ -48,7 +48,7 @@ export async function repairEngineFault(actor,payload,person,roll,recalculate) {
   // A repaired fuel fault lets a stopped engine start again.
   const patches=attempt.success?[itemPatch(engine,{"system.gas.faults":left,...(key==="fuel"?{"system.gas.stalled":false}:{})})]:[];
   const result=await applyFundsTransaction(actor,{delta:-paid,kind:"service-repairFault",label:target,insufficient:short(cost)},{"system.service":service,...(patches.length?{items:patches}:{})});
-  const saved=!result?.cancelled&&(!attempt.success||!engineFaults(engine).some(fault=>fault.key===key));
+  const saved=!result?.cancelled&&actor.system.service?.log?.length===service.log.length&&(!attempt.success||!engineFaults(engine).some(fault=>fault.key===key));
   if(!saved)throw new Error(`${target}: the repair could not be saved (the update was refused); nothing changed.`);
   // A transmission fault's lost speed comes back with its repair.
   if(attempt.success)await recalculate?.();
