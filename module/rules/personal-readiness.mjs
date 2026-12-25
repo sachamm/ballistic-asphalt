@@ -9,6 +9,7 @@
 import {conscious,controlsAvailable} from "./personal-effects.mjs";
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {tripodItem,tripodMagazineItem,tripodGearItem,chargedTripodBatteries} from "./personal-tripods.mjs";
+import {takingOffBattery} from "./personal-gear.mjs";
 import {beamPowerWorking} from "./equipment.mjs";
 import {personalLoad,personalClip} from "./personal-equipment.mjs";
 import {personalLauncherItem,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
@@ -206,7 +207,7 @@ function tripodHandlingBlocker(person,state) {
 export function tripodChangeBlocker({person,item,mode,items=[],state}) {
   const handling=state?.active?tripodHandlingBlocker(person,state):null;
   if(handling)return handling;
-  if(!tripodGearItem(item)||(item.system.quantity??1)!==1||!(item.system.durability?.value>0))return blocker("Choose an available individual tripod weapon, magazine or battery.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
+  if(!tripodGearItem(item)||(item.system.quantity??1)!==1||(!(item.system.durability?.value>0)&&!takingOffBattery(item,mode)))return blocker("Choose an available individual tripod weapon, magazine or battery.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
   if(item.system.wearMode===mode)return blocker("This tripod equipment is already in that position.");
   if(mode==="worn"&&item.system.kind!=="tripodBattery")return blocker("Only a tripod battery can be worn on the back.");
   const id=item.id??item._id;

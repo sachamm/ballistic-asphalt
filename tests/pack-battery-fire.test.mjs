@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,token,command,phases,scene,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
 import {injurePerson} from "../module/services/medical.mjs";
-import {PACK_BATTERY,packBatteryItem,wornPackBattery,wornPortableKit,backUnitStrikeOn,batteryIgnites,validatePortableKits} from "../module/rules/personal-gear.mjs";
+import {PACK_BATTERY,takingOffBattery,batteryFireChecks,packBatteryItem,wornPackBattery,wornPortableKit,backUnitStrikeOn,batteryIgnites,validatePortableKits} from "../module/rules/personal-gear.mjs";
 import {personalInterception} from "../module/rules/personal-vests.mjs";
 import {TRIPOD_BATTERY_MODES,tripodModes,tripodCarryBulk} from "../module/rules/personal-tripods.mjs";
 import {tripodChangeBlocker} from "../module/rules/personal-readiness.mjs";
@@ -61,7 +61,6 @@ test("in play the battery is put on and taken off as a firing action, and only a
   await command("start");
   assert.match(await f.change("carried"),/now carried; firing action used/);
   await assert.rejects(f.change("worn"),/already|fired|action/i);
-  await command("setupTripod",f.p,{preset:"lightLaser"}).catch(()=>{});
   resetGameplay();
   const g=await wearer();
   await command("setupTripod",g.p,{preset:"lightLaser",initialMode:"laidDown"});const tripod=g.p.items.at(-1);
@@ -134,4 +133,52 @@ test("in play a battery worn by someone aboard a vehicle is checked and burns to
   const health=p.system.health.value;
   assert.match(String(await phases(5)),/worn and on fire/);
   assert.equal(p.system.health.value,health-1);
+});
+
+test("in play a destroyed battery can still be taken off, which stops the burning and frees the back",async()=>{
+  const f=await wearer();await f.change("worn");await command("start");
+  f.cell.system.durability.value=0;f.cell.system.packBurning=true;
+  const health=f.p.system.health.value;
+  await phases(5);
+  assert.equal(f.p.system.health.value,health-1,"destroyed and alight, it still burns its wearer");
+  assert.equal(tripodChangeBlocker({person:f.p,item:f.cell,mode:"carried",items:f.p.items,state:encounter()}),null);
+  assert.match(await f.change("carried"),/now carried/);
+  await phases(5);
+  assert.equal(f.p.system.health.value,health-1);
+  // Destroyed, it cannot be put back on or set down from the hands.
+  f.p.system.lastFired="";
+  await assert.rejects(f.change("worn"),/Choose an available individual tripod weapon, magazine or battery/);
+  await assert.rejects(f.change("laidDown"),/Choose an available individual tripod weapon, magazine or battery/);
+  assert.deepEqual([takingOffBattery(battery("b",{wearMode:"worn"}),"carried"),takingOffBattery(battery("b",{wearMode:"worn"}),"laidDown"),takingOffBattery(battery("b"),"laidDown"),takingOffBattery(battery("b",{wearMode:"worn"}),"worn")],[true,true,false,false]);
+  // The back is free again for another battery.
+  assert.doesNotThrow(()=>validatePortableKits([battery("old",{wearMode:"carried",durability:{value:0,max:2}}),battery("new",{wearMode:"worn"})]));
+});
+
+test("in play a fire check left from an earlier turn or encounter is dropped without a roll",async()=>{
+  assert.deepEqual([batteryFireChecks(battery("b",{fireChecks:2,fireTurn:"e:3"}),"e:3"),batteryFireChecks(battery("b",{fireChecks:2,fireTurn:"e:2"}),"e:3"),batteryFireChecks(battery("b",{fireChecks:2}),"e:3")],[2,0,0]);
+  const f=await wearer();await f.change("worn");await command("start");
+  f.cell.system.fireChecks=3;f.cell.system.fireTurn="another-encounter:1";
+  dice(1);
+  const report=String(await phases(5));
+  assert.doesNotMatch(report,/was struck this turn/);
+  assert.deepEqual([f.cell.system.fireChecks,f.cell.system.packBurning??false],[0,false]);
+  // A hit in this turn starts the count again from one.
+  f.cell.system.fireChecks=3;f.cell.system.fireTurn="another-encounter:1";
+  await injurePerson(f.p,1,encounter(),{weaponHit:true,kitInterceptionDie:1});
+  assert.deepEqual([f.cell.system.fireChecks,f.cell.system.fireTurn],[1,`${encounter().id}:${encounter().turn}`]);
+  // Outside an encounter a hit makes no fire check.
+  resetGameplay();
+  const g=await wearer();await g.change("worn");
+  await injurePerson(g.p,1,encounter(),{weaponHit:true,kitInterceptionDie:1});
+  assert.deepEqual([g.cell.system.durability.value,g.cell.system.fireChecks??0],[1,0]);
+});
+
+test("in play a worn battery powers the tripod as a carried one does",async()=>{
+  const f=await wearer();
+  const q=driver("Target");q.system.pedestrian={pace:"stationary"};game.actors.push(q);const target=token(q,0,0,0);
+  await command("setupTripod",f.p,{preset:"lightLaser",initialMode:"laidDown"});const weapon=f.p.items.at(-1);
+  await f.change("worn");
+  await command("start");
+  await command("fireTripod",f.p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10});
+  assert.equal(f.cell.system.power.value,11);
 });

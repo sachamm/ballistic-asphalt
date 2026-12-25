@@ -10,7 +10,7 @@ import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
-import {wornPortableKit,fieldRadioItem,packBatteryItem,backUnitStrikeOn} from "../rules/personal-gear.mjs";
+import {wornPortableKit,fieldRadioItem,packBatteryItem,backUnitStrikeOn,batteryFireChecks} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {stepDone,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {savePerson,tryPerson} from "./person-update.mjs";
@@ -43,7 +43,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   if(kit) {
     const die=finite(kitInterceptionDie??(await new Roll("1d6").evaluate()).total,"Portable kit interception die",{min:1,max:6,integer:true}),absorbed=die<=backUnitStrikeOn(kit)?Math.min(kit.system.durability.value,amount):0;
     // A struck pack battery may catch fire (2035 Catalog p. 33): the check is counted here and rolled at the turn's end.
-    if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed,...(packBatteryItem(kit)&&state.active&&kit.system.packBurning!==true?{"system.fireChecks":(kit.system.fireChecks??0)+1}:{})});amount-=absorbed;
+    if(absorbed)change(kit,{"system.durability.value":kit.system.durability.value-absorbed,...(packBatteryItem(kit)&&state.active&&kit.system.packBurning!==true?{"system.fireChecks":batteryFireChecks(kit,`${state.id}:${state.turn}`)+1,"system.fireTurn":`${state.id}:${state.turn}`}:{})});amount-=absorbed;
     kitReport=`${packBatteryItem(kit)?"pack battery":fieldRadioItem(kit)?"field radio":"portable kit"} 1d6 ${die}, ${absorbed} damage intercepted`;
   }
   const vest=!bypassArmor&&weaponHit&&amount>0?wornArmoredVest(person):null;

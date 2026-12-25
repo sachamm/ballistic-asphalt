@@ -159,7 +159,7 @@ import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-wa
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
-import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,PACK_BATTERY} from "../rules/personal-gear.mjs";
+import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
@@ -1411,9 +1411,12 @@ async function packBatteryTurn(person,state) {
   const burning=wornPackBattery(person);
   if(burning?.system.packBurning===true&&person.system.medical?.dead!==true)reports.push(`${burning.name}, worn and on fire: ${await injurePerson(person,PACK_BATTERY.burn,state,{cause:"burning pack battery"})}`);
   for(const battery of batteries.filter(item=>(item.system.fireChecks??0)>0)) {
+    // Checks left from another turn or encounter are cleared without a roll.
+    const due=batteryFireChecks(battery,turnKey(state));
+    if(!due){await confirmedWrite(()=>battery.update({"system.fireChecks":0,"system.fireTurn":""}),()=>(battery.system.fireChecks??0)===0);continue;}
     const dice=[];let alight=battery.system.packBurning===true;
-    for(let check=0;check<battery.system.fireChecks&&!alight;check++){const die=(await roll("1d6")).total;dice.push(die);alight=batteryIgnites(die);}
-    const patch={"system.fireChecks":0,...(alight?{"system.packBurning":true}:{})};
+    for(let check=0;check<due&&!alight;check++){const die=(await roll("1d6")).total;dice.push(die);alight=batteryIgnites(die);}
+    const patch={"system.fireChecks":0,"system.fireTurn":"",...(alight?{"system.packBurning":true}:{})};
     const saved=await confirmedWrite(()=>battery.update(patch),()=>(battery.system.fireChecks??0)===0&&(!alight||battery.system.packBurning===true));
     reports.push(`${person.name}: ${battery.name} was struck this turn, 1d6 = ${dice.join(", ")}: ${alight?"it catches fire":"no fire"}${saved.saved?"":"; that could not be saved, and the GM records it"}.`);
   }

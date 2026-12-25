@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {takingOffBattery} from "../rules/personal-gear.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained,trainingRound} from "../rules/combat.mjs";
@@ -136,7 +137,7 @@ async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, ass
 export async function changeTripod(actor, payload, state, user, deps) {
   const pose = await onFootPose(actor, payload, state, user, deps);
   const item = actor.items.get(payload.itemId);
-  if (!tripodGearItem(item) || (item.system.quantity ?? 1) !== 1 || item.system.durability.value <= 0) {
+  if (!tripodGearItem(item) || (item.system.quantity ?? 1) !== 1 || (item.system.durability.value <= 0 && !takingOffBattery(item, payload.mode))) {
     throw new Error("Choose an available individual tripod weapon, magazine or battery.");
   }
   if (payload.mode === "worn" && !tripodBatteryItem(item)) throw new Error("Only a tripod battery can be worn on the back.");

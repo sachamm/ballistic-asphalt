@@ -17,6 +17,11 @@ export const packBatteryItem=item=>Boolean(item?.system?.personal&&item.system.k
 export const wornPackBattery=person=>person.items.find(item=>packBatteryItem(item)&&item.system.wearMode==="worn");
 // The highest roll of the die on which a hit strikes this worn back unit first.
 export const backUnitStrikeOn=item=>packBatteryItem(item)?PACK_BATTERY.strikeOn:1;
+// A destroyed battery still on the back can be taken off (to the hands or the ground), though no other destroyed
+// tripod gear can be moved.
+export const takingOffBattery=(item,mode)=>packBatteryItem(item)&&item.system.wearMode==="worn"&&mode!=="worn";
+// The fire checks a battery has waiting for this turn's end. Checks counted in another turn or encounter are stale.
+export const batteryFireChecks=(item,turn)=>item.system.fireTurn===turn?item.system.fireChecks??0:0;
 export const batteryIgnites=die=>{if(!Number.isSafeInteger(die)||die<1||die>6)throw new Error("Battery fire die must be 1 to 6.");return die<=PACK_BATTERY.fireOn;};
 export const backUnitBulk=(item,mode)=>fieldRadioItem(item)?(choice(mode,["carried","worn"],"field radio mode"),FIELD_RADIO_BULK):portableKitBulk(mode);
 const noun=item=>fieldRadioItem(item)?"field radio":"portable medical kit";
