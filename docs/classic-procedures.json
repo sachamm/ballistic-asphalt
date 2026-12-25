@@ -85,6 +85,28 @@
       15
     ]
   },
+  "sourceReread": {
+    "reviewer": "Claude, T3 thread on claude/34-procedure-register",
+    "date": "2026-12-24",
+    "sourceSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+    "pdfPageRange": [
+      5,
+      62
+    ],
+    "candidates": 356,
+    "corrected": [
+      "construction.tire-values",
+      "effects.flash-grenade"
+    ],
+    "extended": [
+      "character.vehicle-skill-benefits",
+      "handling.crash-followup",
+      "movement.braking-difficulty",
+      "movement.phase-distance"
+    ],
+    "scope": "Every recorded fact was compared with its cited pages, and pages 5 through 62 were read for rules no candidate records. The text layer was used throughout, with rendered pages for 18, 36, 41, 47, 50, 54 and 61.",
+    "limits": "Not verified: diagrams and their angles, large numeric tables cell by cell, sample vehicle entries and the wording of open questions. One reviewer; it approves no contract, grouping, option list or denominator."
+  },
   "procedures": [
     {
       "id": "foundation.dice-resolution",
@@ -1565,7 +1587,7 @@
         "The printed page 62 value for its high curb is D1; the project uses D3 by ruling."
       ],
       "unresolved": [
-        "Occupant and family interactions, including pedestrians, need review."
+        "First-contact handling, speed, and occupant and family interactions, including pedestrians, need review."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -1722,7 +1744,8 @@
       "knownRandomness": [],
       "knownEffects": [
         "Use the printed five-phase schedule in tabletop inches; reverse direction does not create a different magnitude clock.",
-        "Use the chart’s prescribed movement phases; movement outside those phases is not permitted. A half-move component is straight travel without a maneuver, except the separately allowed pivot. This restriction also applies to the half component accompanying whole inches in a phase."
+        "Use the chart’s prescribed movement phases; movement outside those phases is not permitted. A half-move component is straight travel without a maneuver, except the separately allowed pivot. This restriction also applies to the half component accompanying whole inches in a phase.",
+        "A speed between two chart rows, such as 12.5 mph, moves on the higher row's phases but covers only a quarter inch in the half-move phase."
       ],
       "unresolved": [
         "Thirty intermediate speeds with an explicit half-entry replacement are separately supported; thirty other interpolation cases remain source-clarification domains.",
@@ -2171,12 +2194,14 @@
       },
       "knownDecisions": [],
       "knownRandomness": [
-        "A source-required table-one follow-up has its own actual 2d6."
+        "A source-required table-one follow-up has its own actual 2d6.",
+        "A fishtail result picks left or right at random."
       ],
       "knownEffects": [
         "Table-two totals nine through ten select the minor fishtail before a table-one follow-up.",
         "A table-two remaining-turn aimed-fire prohibition survives a mild follow-up.",
-        "The severe-skid continuation includes a later minor skid with five mph deceleration, without repeating initial tire wear."
+        "The severe-skid continuation includes a later minor skid with five mph deceleration, without repeating initial tire wear.",
+        "Table-two totals one through four give a minor fishtail and five through eight a major one, without a table-one roll. Eleven through fourteen give a major fishtail, and fifteen or more a major and a minor one the same way, each followed by a table-one roll."
       ],
       "unresolved": [
         "Counter pivots, grid geometry, half-move caps, timing, recovery, roll/vault continuation and legacy queued outcomes need separate contracts.",
@@ -2350,7 +2375,8 @@
         "Tire damage uses the expression required by the selected braking amount."
       ],
       "knownEffects": [
-        "Selected printed decelerations from fifteen through forty-five mph and ordinary zero/five/ten cases have independently checked difficulty and tire expressions."
+        "Selected printed decelerations from fifteen through forty-five mph and ordinary zero/five/ten cases have independently checked difficulty and tire expressions.",
+        "Slowing by more than forty-five mph in one turn needs a special device; its difficulty continues the printed progression."
       ],
       "unresolved": [
         "Fractional unprinted decelerations, equipment eligibility, tire allocation and exceptions require complete contracts."
@@ -4026,7 +4052,7 @@
         "The selected list gives D3 for curb/obstacle/pedestrian contact, D1 for loose debris, D1/D2/D3 for enemy damage bands one-to-five/six-to-nine/ten-or-more, and D2 for driver injury or death."
       ],
       "unresolved": [
-        "Which damage stage, component/occupant scope, zero damage, repetition and concurrent events need complete contracts."
+        "Which damage stage, component/occupant scope, zero damage, repetition of hazards other than curbs and concurrent events need complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -10699,7 +10725,7 @@
       "knownDecisions": [],
       "knownRandomness": [],
       "knownEffects": [
-        "At night, a person within two inches and with line of sight is blinded for one second. Wearing infrared goggles doubles the effect. Smoke/paint block sight for this flash test."
+        "At night, a person within two inches and with line of sight is blinded for one second. Wearing light-intensifier goggles doubles the effect. Smoke/paint block sight for this flash test."
       ],
       "unresolved": [
         "Distance/height, goggles eligibility, partial clouds, exact blind duration and daytime/vehicle exposure need contracts."
@@ -12336,7 +12362,8 @@
         "Each Driver level adds to the encounter reflex die, adds to HC for per-turn recovery and subtracts from crash-table rolls. Reflex five grants one HC and six grants two for the encounter."
       ],
       "unresolved": [
-        "Raw versus adjusted reflex wording, trike overlap, skill-specific versus generic untrained rules and HC/recovery limits need complete contracts."
+        "Raw versus adjusted reflex wording, trike overlap, skill-specific versus generic untrained rules and HC/recovery limits need complete contracts.",
+        "Page forty puts handling recovery at the beginning of each turn, while page nine puts it at the end."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -16600,7 +16627,7 @@
       "knownEffects": [
         "Base fields are price/pounds/DP: standard50/30/4, heavy-duty100/40/6, puncture-resistant200/50/9, solid500/75/12.",
         "Steel reinforcement raises price and mass fifty percent and DP twenty-five percent, rounding DP down. Radial then adds one hundred fifty percent to price and twenty percent to mass, subtracting one DP. Radials on every wheel give plus one HC.",
-        "Off-road modification adds twenty percent to price and fifteen pounds, applies after steel reinforcement, and cannot combine with radial. Off-road tires on every wheel give plus one off-road HC and prevent normal off-road terrain tire damage, with no highway benefit. Fireproofing doubles final modified price without extra weight."
+        "Off-road modification adds twenty percent to price and five pounds, applies after steel reinforcement, and cannot combine with radial. Off-road tires on every wheel give plus one off-road HC and prevent normal off-road terrain tire damage, with no highway benefit. Fireproofing doubles final modified price without extra weight."
       ],
       "unresolved": [
         "Percentage bases, cost/weight rounding stages, destroyed/steel DP, family tire mass, complete sets and all equipment interactions need contracts.",
