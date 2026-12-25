@@ -43,6 +43,7 @@ weapons.
 
 | Entry | Against Classic | Needs | Support | Page |
 | --- | --- | --- | --- | --- |
+| Every vehicle weapon in Classic (pp. 55–56), including infrared lasers | Same | – | Yes | 34–35, 76–80 |
 | Flechette gun | New | Damage only to people and tires | No | 76 |
 | Magnetic needle gun | New | Projectile weapon that also draws plant or battery power | No | 76 |
 | Vehicle shotgun | New | – | Data | 76 |
@@ -151,7 +152,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Component armor | New | Armor around one internal component | No | 85 |
 | Fire insulation for components | New | Fire and flame damage by component | No | 86 |
 | Armored wheel hubs | New | A second guard roll after the wheelguard, from the side only | No | 85 |
-| Fake wheelguards and hubs | New | – | No | 86 |
+| Fake wheelguards and hubs | New | Look real but stop no damage; lost to the first hit | No | 86 |
 | Wheelguards | Same | – | Yes | 87 |
 | Retractable wheelguards, roll cage, safety seat | Same | – | Yes | 86 |
 | Fire extinguisher, improved extinguisher | Same, plus a lower chance against gasoline fires | Gasoline engines | Part | 86 |

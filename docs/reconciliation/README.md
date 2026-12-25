@@ -40,6 +40,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    allow or hide each publication in a world.
 2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
    flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48).
+   Then the accessories, carried gear and referee skills marked *Data* in the Compendium tables.
 3. **Ammunition variants** (pp. 80–81). One mechanism, a variant that changes damage, burst, fire values, price and
    weight, covers most of that table. Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
