@@ -30,6 +30,10 @@
   fuel at $40 a gallon and recharge a beam battery for $10 (Compendium, second
   edition, 1990, pp. 52 and 83). All three are under Campaign service on the
   vehicle sheet.
+- A battery for tripod beam weapons ($1,000, 3 GE, twelve power units), from
+  the 2035 Catalog (1985, p. 33), a new publication switch. Before, nothing
+  could create one, so a tripod laser could not fire on foot. Firing or moving
+  tripod gear is now saved in one update.
 - Three racing bodies from the Compendium, second edition (1990, p. 75), for
   worlds that allow it: an open-wheel racer, a two-seat sports racer and a
   short-track racer, with handling class 5 or 6 before tires.

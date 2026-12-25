@@ -135,7 +135,8 @@ GURPS procedures and other Car Wars systems are not silently merged into Classic
 
 Every catalogue entry carries `flags["ballistic-asphalt"].source` with a `publication` id and the printed `page`.
 The ids are registered in `module/rules/publications.mjs`: `classic-2014` is the base, and the optional ones
-are `compendium-2e-1990`, `catalog-2039-1989`, `catalog-from-hell-1992`, `dueltrack-1986` and `catalog-2036-1986`. Add an id there before entering items from another book; the
+are `compendium-2e-1990`, `catalog-2039-1989`, `catalog-from-hell-1992`, `dueltrack-1986`, `catalog-2036-1986`
+and `catalog-2035-1985`. Add an id there before entering items from another book; the
 preset audit rejects an entry whose publication is not registered or whose page is missing.
 
 - Classic (2014) is always allowed. Each other publication has a GM-only world setting, "Allow equipment from …",
