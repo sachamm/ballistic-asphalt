@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An exploding car now scatters its five debris counters automatically at the
+  phase end: each lands at a random spot around the wreck (most often about
+  1 in out, widely spread), lined up with the quarter-inch grid, and is
+  dropped again if it would leave the board or land on another counter. The
+  report says where each went and lists any the GM must drop by hand.
+- A newly produced obstacle is now 1/2 in square; debris stays 1/4 by 1/2 in.
+  Regions already in a scene keep their shapes.
 - A driver can set a grenade timer during an encounter. It uses their firing
   action for the turn; they keep driving while it completes.
 - A person on foot can pick up a live timed grenade lying in their square or
