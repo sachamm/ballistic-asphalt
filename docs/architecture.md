@@ -299,8 +299,9 @@ compared within pixel rounding and by heading:
 - **Crash movement** (`crash`) moves the counter first (`moveCounter`),
   because its turn state depends on the damage and rolls that follow. Unless
   the counter is saved where intended, none of those are applied and the crash
-  stays pending: it is resolved again, after the GM puts the counter right if
-  it was saved somewhere else. The writes after the counter (tire and vehicle
+  stays pending: it is resolved again, after the GM puts the counter back
+  where it started if it was saved somewhere else (the crash is worked out
+  afresh from where the counter stands). The writes after the counter (tire and vehicle
   damage, fire, the follow-up crash state) are still separate updates without
   confirmation; an interruption among them is a visible failure for the GM to
   review, not something the system repairs.

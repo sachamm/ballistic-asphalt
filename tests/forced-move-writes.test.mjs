@@ -86,11 +86,15 @@ for(const mode of ["cancel","throw"])test(`crash movement whose counter does not
   assert.match(await crash(),/Car: resolved roll/);assert.equal(car.system.turnState.rollSide,1);
 });
 
-test("crash movement whose counter is saved somewhere else applies nothing and asks the GM to put it right",async()=>{
+test("crash movement whose counter is saved somewhere else applies nothing and asks the GM to put it back where it started",async()=>{
   const {car,counter,crash}=await rolling(),update=counter.update,system=structuredClone(car.system);
   counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+40},...rest);};
   const error=await failure(crash());
-  assert.match(error.message,/Car: the counter was saved at .* instead of .* \(.*\)\. Nothing else was applied and the roll is still pending\. Do not resolve it again yet: the GM puts the counter right first\./);
+  assert.match(error.message,/Car: the counter was saved at .* instead of .* \(.*\)\. Nothing else was applied and the roll is still pending\. Do not resolve it again yet: it would be worked out afresh from where the counter stands, so the GM first puts the counter back at .*\.$/);
+  // The position named last is where the counter started, not where the crash was to take it: resolving again repeats the whole move from there.
+  const [wrong,planned,start]=[...error.message.matchAll(/-?[\d.]+ in, -?[\d.]+ in, heading -?[\d.]+/g)].map(match=>match[0]);
+  assert.notEqual(start,planned);assert.notEqual(start,wrong);
+  await assert.rejects(moveCounter({name:"Car",pending:"the roll",moveToken:async()=>{},readToken:()=>({x:9,y:9,rotation:0}),original:{x:1,y:2,rotation:3},intended:{x:4,y:5,rotation:6},samePosition:nearPose(0.01),where:poseText}),/puts the counter back at 1 in, 2 in, heading 3\.$/);
   assert.equal(error.adjusted,true);assert.deepEqual(car.system,system);assert.equal(saved.movementStarted,true);
 });
 

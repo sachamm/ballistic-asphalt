@@ -78,5 +78,5 @@ export async function moveCounter({name,pending,moveToken,readToken,original,int
     return;
   }
   if(samePosition(at,original))throw stop(failure,reason=>`${name}: the counter did not move (${reason}); nothing else was applied and ${pending} is still pending. Resolve it again.`);
-  throw stop(failure,reason=>`${name}: the counter was saved at ${where(at)} instead of ${where(intended)} (${reason}). Nothing else was applied and ${pending} is still pending. Do not resolve it again yet: the GM puts the counter right first.`,{adjusted:true});
+  throw stop(failure,reason=>`${name}: the counter was saved at ${where(at)} instead of ${where(intended)} (${reason}). Nothing else was applied and ${pending} is still pending. Do not resolve it again yet: it would be worked out afresh from where the counter stands, so the GM first puts the counter back at ${where(original)}.`,{adjusted:true});
 }

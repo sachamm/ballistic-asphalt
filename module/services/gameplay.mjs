@@ -2800,7 +2800,7 @@ async function continueSpecial(actor,payload,state,user) {
     clearPreview();
     if(!error.adjusted)throw error;
     // The counter moved, though not where planned: the stage is spent and movement has begun this phase. A reversal's deferred speed is still set.
-    let failure=error;
+    let failure=step.wear?amendError(error,text=>`${text} The stage's tire wear was not applied either.`):error;
     let ended=true;try{await finish();ended=!deferred||Boolean(actor.system.turnState.crash)||actor.system.speed===step.speed;}catch{ended=false;}
     if(!ended)failure=amendError(failure,text=>`${text} The speed the stage ends at was not saved either.`);
     state.movementStarted=true;
