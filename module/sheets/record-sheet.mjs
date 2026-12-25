@@ -97,11 +97,7 @@ import {jumpAngleValue} from "./jump-angle.mjs";
 import {weaponDeclaration} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,weaponsConcealed} from "./weapon-concealment.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
-// Metal facings and an attached sidecar's facings with armor installed, offered for repair (#275).
-const repairableArmorTargets=system=>[
-  ...FACINGS.filter(side=>(system.armor?.[side]?.metalMax??0)>0).map(side=>({value:`armor:${side}:metal`,label:`${side} metal armor`})),
-  ...(system.design?.sidecar&&system.sidecar?.attached!==false?FACINGS.flatMap(side=>[["plastic","max",""],["metal","metalMax",":metal"]].filter(([,key])=>(system.sidecarArmor?.[side]?.[key]??0)>0).map(([layer,,suffix])=>({value:`sidecar:${side}${suffix}`,label:`sidecar ${side} ${layer==="metal"?"metal ":""}armor`}))):[])
-];
+import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 // Whether an obstacle choice offers any obstacle (beyond its empty option).

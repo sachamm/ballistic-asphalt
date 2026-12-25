@@ -5,7 +5,8 @@
 // order and with the same leaf rules, for one mechanic/target/operation/tools
 // selection. It returns the service's own refusal as `reason`. A `remedy` is
 // given only where these rules compute it exactly (a funds shortfall or the
-// lowest Mechanic level that may attempt the job); otherwise it is empty.
+// lowest Mechanic level that may attempt the job) or a leaf rule names the step
+// that clears its refusal (error.remedy); otherwise it is empty.
 // The service stays authoritative; this never permits or blocks a command.
 // Record admission (rules profiles) is checked by the caller before this.
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
@@ -187,7 +188,7 @@ export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,
     if(error instanceof Refusal)return {reason:error.message,remedy:error.remedy};
     // The leaf rules' own refusals (Error or RangeError) are the service's
     // messages too. Anything else is a malformed record, reported on send.
-    if(error?.constructor===Error||error?.constructor===RangeError)return {reason:error.message,remedy:""};
+    if(error?.constructor===Error||error?.constructor===RangeError)return {reason:error.message,remedy:typeof error.remedy==="string"?error.remedy:""};
     throw error;
   }
 }
