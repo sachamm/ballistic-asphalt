@@ -38,10 +38,15 @@ export function presetAllowed(preset,allowed) {
   const source=sourceOf(preset);
   return !source||allowedSet(allowed).has(source.publication);
 }
+// Refuses a named thing whose source publication this world hides.
+export function requireAllowedSource(name,source,allowed) {
+  if(!source||allowedSet(allowed).has(source.publication))return;
+  const id=source.publication;
+  throw new Error(`${name} comes from ${PUBLICATIONS[id]?.label??id}, which this world does not allow. The GM can allow it in the system settings.`);
+}
 export function requireAllowedPreset(preset,allowed) {
-  if(presetAllowed(preset,allowed))return preset;
-  const id=sourceOf(preset).publication;
-  throw new Error(`${preset.name} comes from ${PUBLICATIONS[id]?.label??id}, which this world does not allow. The GM can allow it in the system settings.`);
+  requireAllowedSource(preset.name,sourceOf(preset),allowed);
+  return preset;
 }
 // A list label: the name alone for the base publication, else the name and its publication.
 export function presetListLabel(preset) {

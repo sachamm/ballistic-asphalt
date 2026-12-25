@@ -1,18 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "./validation.mjs";
+import {requireAllowedSource} from "./publications.mjs";
 
-export const SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cycle handling",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Local knowledge",computerTech:"Computer systems",fastTalk:"Persuasion",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Street contacts"};
+const CLASSIC_SKILLS={driving:"Driving",gunnery:"Gunnery",cyclist:"Cycle handling",handgunner:"Personal weapons",mechanic:"Mechanic",running:"Running",climbing:"Climbing",areaKnowledge:"Local knowledge",computerTech:"Computer systems",fastTalk:"Persuasion",luck:"Luck",martialArts:"Martial arts",paramedic:"Paramedic",security:"Security",streetwise:"Street contacts"};
+// Compendium, second edition (1990), pp. 40-42: skills whose use is the
+// referee's to judge. Each is learned, improved and rolled like any other
+// skill and has no numbers of its own. `requires` names a skill the character
+// must already have at base level (p. 40). A world offers them only when its GM
+// allows the publication; a character who already has one keeps using it.
+export const OPTIONAL_SKILLS=Object.freeze(Object.fromEntries(Object.entries({
+  animalHandling:["Animal handling",40],communications:["Communications",40],engineering:["Engineering",40,"mechanic"],
+  espionage:["Espionage",40],hobbies:["Hobbies and arts",41],journalism:["Journalism",41],law:["Law",41],leadership:["Leadership",41],
+  navigation:["Navigation",42],politics:["Politics",42],science:["Science",42],survival:["Survival",42],teaching:["Teaching",42],theft:["Theft",42]
+}).map(([key,[label,page,requires]])=>[key,Object.freeze({label,source:Object.freeze({publication:"compendium-2e-1990",page}),...(requires?{requires}:{})})])));
+export const SKILLS={...CLASSIC_SKILLS,...Object.fromEntries(Object.entries(OPTIONAL_SKILLS).map(([key,{label}])=>[key,label]))};
+// A skill's source label; null for the base publication's skills.
+export const skillSource=key=>OPTIONAL_SKILLS[key]?.source??null;
+const offered=(key,allowed)=>!skillSource(key)||(allowed instanceof Set&&allowed.has(skillSource(key).publication));
+// The skills a world offers to learn. `allowed` is its set of publications
+// (module/rules/publications.mjs); without one, only the base skills.
+export const offeredSkills=allowed=>Object.keys(SKILLS).filter(key=>offered(key,allowed));
+// A hidden skill can still be rolled, and earn points, by a character who has it.
+export const usableSkills=(system,allowed)=>Object.keys(SKILLS).filter(key=>offered(key,allowed)||characterSkill(system,key)>=0);
+function requireOffered(key,allowed) {
+  if(!offered(key,allowed))requireAllowedSource(SKILLS[key],skillSource(key),allowed instanceof Set?allowed:new Set());
+}
+export function requireUsableSkill(system,key,allowed) {
+  choice(key,Object.keys(SKILLS),"skill");
+  if(characterSkill(system,key)<0)requireOffered(key,allowed);
+  return key;
+}
+const prerequisite=(key,levelOf)=>{
+  const needs=OPTIONAL_SKILLS[key]?.requires;
+  if(needs&&!(levelOf(needs)>=0))throw new Error(`${SKILLS[key]} requires ${SKILLS[needs]} at base level or better.`);
+};
 const FREE_SKILLS=["running","climbing","areaKnowledge"];
-export function startingSkills(allocations) {
+export function startingSkills(allocations,{allowed}={}) {
   if(!allocations||typeof allocations!=="object"||Array.isArray(allocations))throw new Error("Choose starting skill levels.");
-  for(const key of Object.keys(allocations))choice(key,Object.keys(SKILLS),"skill");
-  const levels=Object.fromEntries(Object.keys(SKILLS).map(key=>[key,FREE_SKILLS.includes(key)?0:-1]));
+  for(const key of Object.keys(allocations)){choice(key,Object.keys(SKILLS),"skill");requireOffered(key,allowed);}
+  const levels=Object.fromEntries(offeredSkills(allowed).map(key=>[key,FREE_SKILLS.includes(key)?0:-1]));
   let spent=0;
   for(const [key,value]of Object.entries(allocations)) {
     const baseline=FREE_SKILLS.includes(key)?0:-1;
     levels[key]=finite(value,`${SKILLS[key]} starting level`,{min:baseline,max:3,integer:true});
     spent+=(value-baseline)*10;
   }
+  for(const key of Object.keys(allocations))if(levels[key]>=0)prerequisite(key,needs=>levels[needs]);
   if(spent!==30)throw new Error(`Allocate exactly 30 starting points; selected levels cost ${spent}.`);
   return {levels,spent};
 }
@@ -28,8 +61,11 @@ export function vehicleGunnery(system) {
   return (level<0?-3:level)-(system.health?.value===2?2:0);
 }
 
-export function advancementPlan({skill,level,general=0,specific=0,funds=0,months=0}) {
+// `allowed` is the world's set of publications. `levelOf(key)` gives the
+// character's other skill levels, for a skill that requires another.
+export function advancementPlan({skill,level,general=0,specific=0,funds=0,months=0,allowed,levelOf=()=>-1}) {
   choice(skill,Object.keys(SKILLS),"skill");finite(level,"Skill level",{min:-1,integer:true});
+  requireOffered(skill,allowed);prerequisite(skill,levelOf);
   for(const [name,value] of Object.entries({general,specific,funds,months}))finite(value,name,{min:0,integer:name!=="funds"});
   if(skill==="mechanic") {
     if(level>=3)throw new Error("Mechanic advancement ends at level +3.");
