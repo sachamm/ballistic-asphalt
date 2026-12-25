@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Missed shots can hit someone else (Classic p. 37). The GM marks a scenario as
+  having buildings, and the gunner may then let a level miss from a vehicle
+  weapon carry on. The next vehicle or pedestrian exactly in the line of fire
+  is rolled for at its own range and a further -2, and takes normal damage.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
