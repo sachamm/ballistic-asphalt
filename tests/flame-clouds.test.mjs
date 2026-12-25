@@ -208,3 +208,20 @@ test("in play a decoy shroud is lost to the flame and stops none of it (Compendi
   assert.match(report,/tire 1: flame 1d6-1[^;]*, 2 stopped by its hub, its decoy shroud destroyed; 3 damage/);
   assert.deepEqual([decoy.system.guardArmor.value,decoy.system.durability.value,hub.system.guardArmor.value,before-a.system.tires[0].value],[0,0,0,3]);
 });
+
+test("in play a decoy hub behind a real shroud burns only when flame gets past the shroud",async()=>{
+  const fit=async points=>{const {a}=await car();allow();
+    await a.createEmbeddedDocuments("Item",[
+      {name:"Shroud",type:"component",system:{kind:"wheelguard",location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardRaised:true,guardArmor:{value:points,max:points},guardMetal:{value:0,max:0},durability:{value:1,max:1}}},
+      {name:"Decoy hub",type:"component",system:{kind:"wheelHub",guardFake:true,location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardArmor:{value:1,max:1},durability:{value:1,max:1}}}]);
+    cloud();dice(4);a.system.handling=20;return a;};
+  let a=await fit(6);
+  let report=String(await command("move",a,{kind:"straight",distance:1}));
+  assert.match(report,/tire 1: flame 1d6-1[^;]*, 3 stopped by its shroud; 0 damage/);
+  assert.deepEqual([a.items.at(-2).system.guardArmor.value,a.items.at(-1).system.guardArmor.value],[3,1]);
+  resetGameplay();
+  a=await fit(2);
+  report=String(await command("move",a,{kind:"straight",distance:1}));
+  assert.match(report,/tire 1: flame 1d6-1[^;]*, 2 stopped by its shroud, its decoy hub destroyed; 1 damage/);
+  assert.deepEqual([a.items.at(-2).system.guardArmor.value,a.items.at(-1).system.guardArmor.value,a.items.at(-1).system.durability.value],[0,0,0]);
+});

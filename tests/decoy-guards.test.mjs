@@ -121,6 +121,19 @@ test("in play a hub changed between armored and decoy is a new fitting, and a de
   await as({points:0,decoy:true});fitted.system.guardArmor.value=0;
   assert.match(await as({points:0,decoy:true}),/\(destroyed\)/);
   assert.equal(fitted.system.guardArmor.value,0);
-  assert.match(await as({points:0}),/hub removed from front-left/);
+  assert.match(await as({points:0}),/decoy hub removed from front-left/);
   assert.equal(hubsOf(a).length,0);
+});
+
+test("in play a destroyed decoy is not repaired, by its armor layer or as a part",async()=>{
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);allow();
+  await fitShroud(a);
+  await execute({action:"configureWheelHub",actorUuid:a.uuid,payload:{corner:"front-right",points:0,decoy:true}},owner);
+  const guard=a.items.find(item=>item.system.kind==="wheelguard"),decoyHub=hubsOf(a)[0];
+  for(const item of [guard,decoyHub]){item.system.guardArmor.value=0;item.system.durability.value=0;}
+  a.system.service={funds:100,minutes:0,log:[],salvaged:[]};
+  const service=(operation,target)=>command("service",a,{operation,target,person:p.id,tools:"basic"});
+  await assert.rejects(service("repair",`guard:${guard.id}:plastic`),/A decoy has nothing to repair/);
+  for(const item of [guard,decoyHub])for(const operation of ["repair","juryRig"])await assert.rejects(service(operation,item.id),/A decoy has nothing to repair/);
+  assert.deepEqual([guard.system.guardArmor.value,guard.system.durability.value,decoyHub.system.durability.value,a.system.service.funds],[0,0,0,100]);
 });

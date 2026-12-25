@@ -169,7 +169,7 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
     if(!hub)throw new Error("This wheel has no armored hub.");
     await actor.deleteEmbeddedDocuments("Item",[hub.id]);
     if(actor.items.get(hub.id))throw new Error(`${hub.name} could not be removed from ${actor.name}; nothing changed.`);
-    return `${actor.name}: armored hub removed from ${corner}.`;
+    return `${actor.name}: ${hub.system.guardFake?"decoy":"armored"} hub removed from ${corner}.`;
   }
   const was=Boolean(hub?.system.guardFake);
   if(!hub||decoy!==was)requireAllowedSource(decoy?"A decoy hub":"An armored hub",decoy?DECOY_GUARD.source:HUB_SOURCE,worldPublications());

@@ -1055,10 +1055,12 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     if(tire.missing||!(tire.value>0))continue;
     const result=await roll(effect.engulf),amount=Math.max(0,result.total);
     const shroud=workingWheelguards(actor.items.contents).find(item=>item.system.guardCorner===tire.corner),hub=hubForTire(actor.items.contents,actor.system.tires,index),fitted=[shroud,hub].filter(Boolean),covers=fitted.filter(item=>!item.system.guardFake);
-    // A decoy shroud or hub (Compendium 1990 p. 86) is lost to the flame and stops none of it.
-    const lost=amount>0?fitted.filter(item=>item.system.guardFake&&layer(item).plastic>0):[];
-    lost.forEach(item=>{armorLeft.set(item.id,{plastic:0,metal:0});changed.add(item.id);});
     const through=throughWheelArmor(amount,covers.map(layer));
+    // A decoy shroud or hub (Compendium 1990 p. 86) is lost to the flame that reaches it and stops none of it:
+    // the shroud is outermost; a hub is reached only by what a real shroud let through.
+    const reaches=item=>item===shroud?amount>0:hub===item&&(shroud&&!shroud.system.guardFake?through.tire>0:amount>0);
+    const lost=fitted.filter(item=>item.system.guardFake&&layer(item).plastic>0&&reaches(item));
+    lost.forEach(item=>{armorLeft.set(item.id,{plastic:0,metal:0});changed.add(item.id);});
     const stopped=[];
     covers.forEach((item,place)=>{const before=layer(item),after=through.layers[place];if(after.plastic!==before.plastic||after.metal!==before.metal){armorLeft.set(item.id,after);changed.add(item.id);stopped.push(item.system.kind==="wheelguard"?"shroud":"hub");}});
     const before=tire.value;tire.value=Math.max(0,before-through.tire);
