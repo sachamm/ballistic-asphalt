@@ -8,6 +8,7 @@ import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
+import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
 const activePlan=plan=>plan&&plan.recorded!==false?plan:null;
@@ -201,6 +202,8 @@ export function accessoryDesignKey(item,design=null,{sidecarKeys=false}={}) {
   return sidecarKeys&&(item.system??item).onSidecar?JSON.stringify(["sidecar",key]):key;
 }
 
+// A combustion engine part's modifications, sorted: its own record, or the design's for a part that names none.
+const engineModsOf=(data,design)=>[...(Array.isArray(data.gas?.mods)?data.gas.mods:Array.isArray(design?.engineMods)?design.engineMods:[])].sort();
 function baseAccessoryKey(item,design) {
   const data=item.system??item,kind=data.kind??"accessory";
   if(kind==="wheelguard") {
@@ -215,9 +218,13 @@ function baseAccessoryKey(item,design) {
   // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
   if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
-    const plantKey=data.plant||design?.plant||"";
+    const plantKey=data.plant||data.gas?.engine||design?.plant||"";
+    // A combustion engine is told apart by its modifications too (issue #28): another set is another engine.
+    if(isGasEngine(plantKey))return JSON.stringify([kind,plantKey,...engineModsOf(data,design)]);
     return plantKey&&PLANTS[plantKey]?JSON.stringify([kind,plantKey]):JSON.stringify([kind,"",data.durability?.max??0]);
   }
+  // A fuel tank is told apart by its type and size (issue #28).
+  if(kind==="fuelTank")return JSON.stringify([kind,data.gas?.tank??"",data.gas?.gallons??0]);
   if(kind==="extinguisher")return JSON.stringify([kind,data.capacity??0,data.cost??0,data.weight??0]);
   return JSON.stringify([kind,data.capacity??0,data.cost??0,data.weight??0,data.spaces??0]);
 }
@@ -229,6 +236,16 @@ export function accessoryPlan(items,{legacy=false,design=null}={}) {
     counts.set(key,(counts.get(key)??0)+quantity);
   }
   return {recorded:true,origin:legacy?"legacy-current":"first-build",sidecarKeys:true,slots:[...counts].map(([key,count])=>({key,count}))};
+}
+
+// The original accessory plan with the original combustion engine's slot added (issue #28). A first build records
+// its accessories before the engine exists, so the plan names no engine. While the design still has the engine it
+// was built with, that engine and its modifications are the design's; they are written into the plan before the
+// first paid engine change, which is the only thing that changes them. A plan that names a plant is left alone.
+export function originalEnginePlan(plan,design,originalPlant) {
+  if(!plan||!isGasEngine(design?.plant)||(originalPlant||design.plant)!==design.plant||plan.slots?.some(slot=>slot.key.startsWith('["plant"')))return plan;
+  const key=accessoryDesignKey({type:"component",system:{kind:"plant",plant:design.plant,gas:{engine:design.plant,mods:[...(design.engineMods??[])]}}},design,{sidecarKeys:Boolean(plan.sidecarKeys)});
+  return {...plan,slots:[...(plan.slots??[]),{key,count:1}]};
 }
 
 export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
@@ -484,11 +501,25 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     base=roundCurrency(guard.cost);
     weight=roundCurrency(guard.weight);
   } else if(kind==="plant") {
-    const plantKey=choice(data.plant||design.plant,Object.keys(PLANTS),"power plant");
-    if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
-    const [plantCost,plantWeight]=PLANTS[plantKey];
-    base=roundCurrency(plantCost);
-    weight=roundCurrency(plantWeight);
+    const named=data.plant||data.gas?.engine||design.plant;
+    if(isGasEngine(named)) {
+      // A combustion engine fits any vehicle whose design passes with it (Compendium 1990 p. 52; issue #28).
+      const engine=gasEngine(named,engineModsOf(data,design));
+      if(engine.errors.length)throw new Error(engine.errors.join(" "));
+      base=roundCurrency(engine.cost);
+      weight=roundCurrency(engine.weight);
+    } else {
+      const plantKey=choice(named,Object.keys(PLANTS),"power plant");
+      if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
+      const [plantCost,plantWeight]=PLANTS[plantKey];
+      base=roundCurrency(plantCost);
+      weight=roundCurrency(plantWeight);
+    }
+  } else if(kind==="fuelTank") {
+    // Priced empty from its type and size; its item carries no price of its own (Compendium 1990 p. 52).
+    const tank=fuelTank(data.gas?.tank,data.gas?.gallons);
+    base=roundCurrency(tank.cost);
+    weight=roundCurrency(tank.weight);
   } else if(kind==="tire") {
     const tireProfile=tireUnitProfile(design,item.tireSpec??data.tireSpec??{});
     base=tireProfile.cost;
@@ -533,7 +564,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     // A first build records its accessories before it creates the power unit, so a plan with no plant slot names
     // none: the original design's plant is then the original one (p. 52 charges only parts that vary from the original
     // design). After a type change that is the recorded original type, not the design's current one.
-    if(kind==="plant"&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:originalPlant||design.plant}},design,keyed))originalCount=Math.max(originalCount,1);
+    // An original combustion engine is never guessed here: its modifications belong to it, and the design's change
+    // with a paid engine change. Its slot is recorded in the plan before the first such change (originalEnginePlan).
+    const firstPlant=originalPlant||design.plant;
+    if(kind==="plant"&&!isGasEngine(firstPlant)&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:firstPlant}},design,keyed))originalCount=Math.max(originalCount,1);
     originalMatch=installedOf(key)<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
@@ -560,7 +594,13 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
 // on 2026-12-23), named in system.plant so its price, retrofit charge (it varies
 // from the original design) and design check use that type; installing it sets
 // the design's type. Its inventory entry carries arrivesCharged until installed.
-export function purchasedPlantPart(design,plant=design?.plant) {
+export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
+  // A combustion engine (Compendium 1990 pp. 52-53; issue #28) names its engine and modifications as play reads them.
+  if(isGasEngine(plant)) {
+    const engine=gasEngine(plant,engineMods);
+    if(engine.errors.length)throw new Error(engine.errors.join(" "));
+    return {name:`Engine (${gasEngineSize(plant)} cu in)`,type:"component",arrivesCharged:true,flags:{"ballistic-asphalt":{source:{...GAS_SOURCE}}},system:{kind:"plant",plant,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:engine.dp,max:engine.dp},gas:{engine:plant,mods:[...engine.mods]}}};
+  }
   const plantKey=choice(plant,Object.keys(PLANTS),"power plant"),plantDP=PLANTS[plantKey][3];
   return {name:plantKey===design?.plant?"Power unit":`Power unit (${plantKey})`,type:"component",arrivesCharged:true,system:{kind:"plant",plant:plantKey,location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:plantDP,max:plantDP}}};
 }
@@ -569,6 +609,8 @@ export function purchasedPlantPart(design,plant=design?.plant) {
 // plant, none (the current charge stays) for any other part, a salvaged plant included.
 export function installedPlantCharge(stock,capacity) {
   if(stock?.system?.kind!=="plant"||stock.arrivesCharged!==true)return null;
+  // A combustion engine holds no charge: the vehicle's beam battery keeps its own (issue #28).
+  if(isGasEngine(stock.system.plant)||isGasEngine(stock.system.gas?.engine))return null;
   return finite(capacity,"Power unit capacity",{min:0,integer:true});
 }
 

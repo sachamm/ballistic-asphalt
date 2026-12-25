@@ -109,7 +109,7 @@ test("a combustion-engined car is designed and built only where the GM allows th
   await assert.rejects(command("fuelTank",car,{tank:"light",gallons:5}),/paid|purchase|GM/i);
 });
 
-test("a built engine keeps its modifications, and the paid services do not sell combustion engines",async()=>{
+test("a built engine keeps its modifications unless a paid engine change sets others",async()=>{
   const {plantPurchaseRequest}=await import("../module/services/purchases.mjs");
   const person=driver("Driver"),car=vehicle("Gas car",person);game.actors.push(person,car);
   car.system.initialized=false;car.system.design.plant="gas200";car.system.design.engineMods=["headers"];
@@ -120,9 +120,9 @@ test("a built engine keeps its modifications, and the paid services do not sell 
   await assert.rejects(command("build",car),/Engine modifications are fixed once the vehicle is built/);
   car.system.design.engineMods=["headers"];
   assert.match(await command("build",car),/Recalculated/);
-  // With the engine out, a replacement combustion engine is refused in plain words.
+  // With the engine out, a replacement is offered with the design's modifications (tests/engine-purchase.test.mjs).
   const engine=gasEngineOf(car.items.contents);car.items.splice(car.items.indexOf(engine),1);
-  assert.throws(()=>plantPurchaseRequest(car),/A combustion engine cannot be bought through the paid services yet/);
+  assert.deepEqual(plantPurchaseRequest(car).part.system.gas,{engine:"gas200",mods:["headers"]});
 });
 
 test("a damaged tank's repair is priced from the tank, and an engine's from the engine with its modifications",async()=>{
@@ -139,7 +139,9 @@ test("a damaged tank's repair is priced from the tank, and an engine's from the 
   }
 });
 
-test("fitting an electric power unit clears the engine's modifications from the design",async()=>{
+test("fitting a power unit sets the design's engine modifications to that unit's: none for an electric one",async()=>{
   const {readFileSync}=await import("node:fs");
-  assert.match(readFileSync(new URL("../module/services/inventory-service.mjs",import.meta.url),"utf8"),/plantType\?\{"system\.design\.engineMods":\[\],"system\.design\.plant":plantType/);
+  const source=readFileSync(new URL("../module/services/inventory-service.mjs",import.meta.url),"utf8");
+  assert.match(source,/plantType\?\{\.\.\.originalEngineRecord\(actor\),"system\.design\.engineMods":plantMods\(stock\),"system\.design\.plant":plantType/);
+  assert.match(source,/const plantMods=stock=>isGasEngine\(plantTypeOf\(stock\)\)&&/);
 });

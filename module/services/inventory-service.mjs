@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
-import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
 import {builtSidecarSide} from "../rules/construction.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
+import {LASER_BATTERY,isGasEngine} from "../rules/gasoline.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
 import {portableShopReport} from "../rules/portable-shop.mjs";
@@ -45,8 +46,26 @@ async function assertPaid(actor,stock) {
 
 // A bought power unit names its type (system.plant; Sacha, 2026-12-23, a type change). Its installation is checked
 // against the design with that type, and finishing it sets the design's type. Older entries name none: the design's.
-const plantTypeOf=stock=>stock?.system?.kind==="plant"&&typeof stock.system.plant==="string"&&stock.system.plant?stock.system.plant:null;
-const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock)}:undefined;
+// A combustion engine, bought or taken out, names its engine in system.gas, and is checked and fitted with its own
+// modifications (issue #28).
+const plantTypeOf=stock=>stock?.system?.kind!=="plant"?null:typeof stock.system.plant==="string"&&stock.system.plant?stock.system.plant:isGasEngine(stock.system.gas?.engine)?stock.system.gas.engine:null;
+const plantMods=stock=>isGasEngine(plantTypeOf(stock))&&Array.isArray(stock.system.gas?.mods)?[...stock.system.gas.mods]:[];
+const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock),design:{engineMods:plantMods(stock)}}:undefined;
+// Fitting any power unit changes the design's engine and modifications, so the original combustion engine is
+// written into the recorded original accessory plan first, in the same update (issue #28): it is read from the
+// design as it stands before the change. A plan not yet recorded is read from the vehicle when a purchase needs it.
+function originalEngineRecord(actor) {
+  const plan=actor.system.originalAccessories;
+  if(!plan?.recorded)return {};
+  const next=originalEnginePlan(foundry.utils.deepClone(plan),actor.system.design,actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant);
+  return next.slots.length===plan.slots.length?{}:{"system.originalAccessories":next};
+}
+// A beam battery fitted to a combustion-engined vehicle adds its capacity; one that was bought arrives charged.
+function batteryFitting(actor,stock) {
+  if(stock?.system?.kind!=="laserBattery"||stock.system.location==="cargo"||!isGasEngine(actor.system.design.plant))return {};
+  const added=LASER_BATTERY.powerUnits*(stock.system.quantity??1),{value=0,max=0}=actor.system.power??{};
+  return {"system.power.max":max+added,"system.power.value":value+(stock.purchaseCost===undefined?0:added)};
+}
 
 // A sidecar frame (issue #23) is not an item: fitting it sets the design's sidecar fields and the sidecar's live
 // record, and records it as the built sidecar, all in the one update that releases its entry. A bought frame has no
@@ -140,7 +159,7 @@ async function completeInstallation(actor,inventoryId,recalculate,stats) {
   salvaged.splice(index,1);
   const charge=installedPlantCharge(stock,stats?.powerCapacity),plantType=plantTypeOf(stock);
   // The new type is saved with the release, so the design, the charge and the entry change together.
-  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...(plantType?{"system.design.engineMods":[],"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{}),...(isSuspensionKit(stock)?suspensionFitting(stock):{})};
+  const release={"system.service.salvaged":salvaged,...(charge===null?{}:{"system.power.value":charge,"system.power.max":charge}),...batteryFitting(actor,stock),...(plantType?{...originalEngineRecord(actor),"system.design.engineMods":plantMods(stock),"system.design.plant":plantType,"system.installedPlant":plantType,"system.originalPlant":actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant}:{}),...(isSidecarFrame(stock)?sidecarFitting(actor,stock):{}),...(isSuspensionKit(stock)?suspensionFitting(stock):{})};
   const released=await privately(isDesignFitting(stock)?`${stock.name} was not fitted; ${again}`:`${stock.name} was installed, but its inventory entry was not released; install it again to finish`,()=>actor.update(release));
   if(!released)throw new Error(isDesignFitting(stock)?`${stock.name} was not fitted (the update was cancelled); ${again}.`:`${stock.name} was installed, but releasing its inventory entry was cancelled. Install it again to finish.`);
   const charged=charge===null?"":` The new power unit is fully charged (${charge} power units).`;

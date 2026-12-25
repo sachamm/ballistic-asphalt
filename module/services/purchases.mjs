@@ -7,8 +7,8 @@ import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
-import {isGasEngine} from "../rules/gasoline.mjs";
-import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {ENGINE_MODS,GAS_SOURCE,beamBatteryPart,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
+import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
 import {armorRecordWith as armorRecordWithCells,assertArmorWithinRecord} from "../rules/record-locks.mjs";
@@ -55,7 +55,9 @@ function purchaseContext(actor,payload,state,user) {
 export const originalPlantType=actor=>actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant;
 
 export function originalAccessoryPlan(actor) {
-  return actor.system.originalAccessories?.recorded?foundry.utils.deepClone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design});
+  const plan=actor.system.originalAccessories?.recorded?foundry.utils.deepClone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design});
+  // The original combustion engine joins the plan before a paid change can alter the design's modifications (#28).
+  return originalEnginePlan(plan,actor.system.design,originalPlantType(actor));
 }
 
 // A part bought for the sidecar (Classic p. 53) is marked onSidecar; the design check then applies the sidecar's
@@ -208,10 +210,37 @@ export async function purchaseMagazine(actor,payload,state,user,roll,designFor,r
 export function plantPurchaseRequest(actor,payload={}) {
   if(actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit before buying a replacement.");
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="plant"&&entry.arrivesCharged===true))throw new Error("A bought power unit is already waiting in the parts inventory; install it instead.");
-  // Buying a combustion engine is not built (#28); its vehicle may still be given an electric plant.
-  if(isGasEngine(payload.plant||actor.system.design.plant))throw new Error("A combustion engine cannot be bought through the paid services yet. Choose an electric power unit, or have the GM add the engine.");
-  const part=purchasedPlantPart(actor.system.design,payload.plant||actor.system.design.plant);
-  return {part,quote:accessoryPurchaseQuote(actor,part)};
+  const design=actor.system.design,plant=payload.plant||design.plant;
+  if(!isGasEngine(plant))return quoted(actor,purchasedPlantPart(design,plant));
+  // A combustion engine (Compendium 1990 pp. 52-53; issue #28), with the modifications asked for. A replacement of
+  // the design's own engine keeps the design's modifications unless others are named.
+  requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
+  // Its tank must already be in the vehicle, and a tank is fitted only beside a combustion engine.
+  if(!isGasEngine(design.plant))throw new Error("An electric vehicle cannot be changed to a combustion engine through the paid services: its fuel tank cannot be fitted first. The GM rebuilds the vehicle instead.");
+  return quoted(actor,purchasedPlantPart(design,plant,engineModList(payload.mods,plant===design.plant?design.engineMods??[]:[])));
+}
+const quoted=(actor,part)=>({part,quote:accessoryPurchaseQuote(actor,part)});
+// The modifications named for a bought engine: a list, or names separated by commas; none named gives `fallback`.
+export function engineModList(mods,fallback=[]) {
+  if(mods===undefined||mods===null)return [...fallback];
+  const list=(Array.isArray(mods)?mods:String(mods).split(",")).map(mod=>String(mod).trim()).filter(Boolean);
+  return list.map(mod=>mod==="none"?null:choice(mod,Object.keys(ENGINE_MODS),"engine modification")).filter(Boolean);
+}
+
+// A fuel tank or a beam battery for a combustion-engined vehicle (Compendium 1990 pp. 52 and 83; issue #28), bought
+// and installed like any accessory. A tank is priced empty and arrives empty; fuel is bought by the gallon.
+export function enginePartRequest(actor,payload={}) {
+  if(!isGasEngine(actor.system.design.plant))throw new Error("Fuel tanks and beam batteries are fitted only to a combustion-engined vehicle.");
+  const kind=choice(payload.part,["fuelTank","beamBattery"],"engine part");
+  const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):beamBatteryPart();
+  requireAllowedSource(kind==="fuelTank"?"A fuel tank":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
+  if(kind==="fuelTank")part.system.gas.fuel=0;
+  return quoted(actor,part);
+}
+export async function purchaseEnginePart(actor,payload,state,user,roll,designFor,recalculate) {
+  const context=purchaseContext(actor,payload,state,user);
+  const {part,quote}=enginePartRequest(actor,payload);
+  return stockAndInstall(actor,part,quote,context,{"system.originalAccessories":originalAccessoryPlan(actor)},roll,designFor,recalculate);
 }
 
 export async function purchasePlant(actor,payload,state,user,roll,designFor,recalculate) {

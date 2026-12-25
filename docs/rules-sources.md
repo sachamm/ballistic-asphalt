@@ -8150,9 +8150,9 @@ every existing vehicle, so no migration is needed.
     the engine's price with its modifications.
 
 **Limits.**
-- Engines, tanks and batteries go in before the first build only. Buying,
-  replacing or refitting them through the paid services is not built; the
-  power unit purchase refuses a combustion engine.
+- Engines, tanks and batteries went in before the first build only. Buying
+  and replacing them through the paid services came later (see "Buying
+  engines, tanks and beam batteries").
 - Fuel use on trips, refuelling and the beam battery's recharge came later;
   see "Fuel use, refuelling and the beam battery's recharge" below.
 - The boost bottle is not offered.
@@ -8407,3 +8407,68 @@ result is reported. Nothing new is stored, so no migration is needed.
 Rules: `module/rules/fuel-supply.mjs`. Service:
 `module/services/fuel-supply.mjs`, reached through `powerService`. Tests:
 `tests/fuel-supply.test.mjs`.
+
+## Buying engines, tanks and beam batteries, December 25, 2026 (Issue #28)
+
+**Source.** Compendium, second edition (1990), pp. 52-53 (engines, tanks and
+modifications) and p. 83 (the beam battery) for the prices. The retrofit
+charge, the mechanic's job and the paid stock are the ones every part already
+uses (Classic pp. 41 and 52). Hidden until the world's GM allows the
+Compendium.
+
+**What it does.**
+- *A combustion engine* is bought once the old one is out, like any power
+  unit: any of the thirteen sizes, with any modifications the engine may
+  carry. It is a Hard job. A replacement of the design's own engine keeps the
+  design's modifications unless others are chosen.
+- *A fuel tank* of any type and whole size, and *a beam battery*, are bought
+  for a combustion-engined vehicle and installed as an Easy job.
+- Each is checked against the design before any money moves: weight, spaces,
+  and the rule that a combustion engine needs an installed tank.
+- Fitting an engine sets the design's engine and modifications to its own, so
+  the vehicle's acceleration, top speed and mileage follow.
+- A taken-out engine goes back in with its own modifications and faults, and
+  sells for its own price.
+
+**How it is saved.** A bought engine is paid stock that names its engine and
+modifications (`system.plant`, `system.gas`); the release of its installation
+writes `system.design.plant` and `system.design.engineMods` in the same
+update. A fitted battery adds 100 to `system.power.max` in that update, and a
+battery taken out removes them with the salvage. The original engine and its
+modifications are written into the original accessory plan
+(`system.originalAccessories`) by the first purchase made for the vehicle, or
+by the release of the first power unit fitted to it, whichever comes first.
+Either happens before the design's modifications can change, so the original
+engine is still known afterwards. No new field is stored and no migration
+is needed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+49. *A bought tank arrives empty and is priced empty.* Fuel is bought by the
+    gallon. The design still weighs every tank full (reading 27).
+50. *A bought beam battery arrives charged; a taken-out one goes back in with
+    no charge.* The same as a bought power unit (Sacha, 2026-12-23).
+51. *An engine with other modifications than the original design's is another
+    engine* for the retrofit charge, even at the same size. So is a tank of
+    another type or size.
+52. *Installing a tank or a battery is an Easy job.* Neither has a repair
+    difficulty in the Compendium, so each installs at its salvage difficulty
+    (Sacha, 2026-12-23, for parts with no repair difficulty).
+53. *An engine that replaces a combustion engine does not recharge the beam
+    battery.* The battery is its own part.
+
+**Limits.**
+- An electric vehicle cannot be changed to a combustion engine this way. The
+  design needs a tank before the engine passes, and a tank is fitted only
+  beside a combustion engine. The other direction works once the tanks and
+  batteries are out. *Open for Sacha.*
+- A vehicle built with tanks before this change recorded them under one
+  shared key, so a replacement tank for it pays the retrofit charge.
+- The modifications of an installed engine still cannot be changed one at a
+  time; the page's job difficulties for fitting a carburetor are not used.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `purchasedPlantPart`, `partPurchaseQuote` and `accessoryDesignKey`
+in `module/rules/purchases.mjs`. Service: `plantPurchaseRequest` and
+`purchaseEnginePart` in `module/services/purchases.mjs`, the release in
+`module/services/inventory-service.mjs`. Tests:
+`tests/engine-purchase.test.mjs`.
