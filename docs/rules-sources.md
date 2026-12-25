@@ -8951,3 +8951,6 @@ area sweeps, and grenades aimed at a lit point.
 - The hand flare launcher (2038, p. 33) is still not entered; a person on foot has no ground-point shot yet.
 
 Tests: `tests/flare-rounds.test.mjs`.
+
+**Encounters.** A flare burns only in the encounter it was fired in. A marker left on the scene when an encounter
+ends lights nothing in the next one and is removed at that encounter's first phase end.

@@ -2318,7 +2318,7 @@ async function advancePhase(user,payload) {
   const phaseScene=encounterScene(state);
   if(phaseScene) {
     const expired=phaseScene.drawings.filter(drawing=>{const hazard=drawing.getFlag(ID,"hazard");return hazard&&!hazardState(hazard,state);});
-    // A flare's marker goes with its light (Compendium 1990, p. 81).
+    // A flare's marker goes with its light (Compendium 1990, p. 81); one left by an earlier encounter goes too.
     expired.push(...phaseScene.drawings.filter(drawing=>{const flare=drawing.getFlag(ID,"flare");return flare&&!flareBurning(flare,state);}));
     if(expired.length)await phaseScene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
     for(const drawing of phaseScene.drawings) {
