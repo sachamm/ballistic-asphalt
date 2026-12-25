@@ -46,6 +46,11 @@
   clouds block it, and in daylight it does nothing. A blinded driver's
   maneuvers are harder, and someone blinded by both a flash and a searchlight
   takes the -10 only once.
+- A gameplay request that was cut short by the GM's page reloading or crashing
+  partway no longer sits in Chat as "awaiting GM resolution" for good. When
+  that GM's page next loads, it closes the request, says that part of it may
+  have been saved, and asks the GM to check before it is sent again. Nothing
+  is re-run automatically.
 - Dropping a sidecar breaks any link between its weapons and the cycle's for
   good: the link must be replaced, not just set up again. A single-weapon aiming
   computer now treats the sidecar's mounts as different positions from the

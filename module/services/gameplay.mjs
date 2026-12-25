@@ -102,7 +102,8 @@ import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
 import {conscious,controlsAvailable,personalImpairment,sightPenalty} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate} from "./personal-effects.mjs";
 import {tearGasExposures} from "./tear-gas.mjs";
-import {createCommandGate} from "./command-lock.mjs";
+import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from "./command-lock.mjs";
+import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {moveOnGround} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
@@ -497,6 +498,19 @@ export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
+  // When a GM's page loads, it closes the requests that GM user left half-resolved (#35); they are never resumed. The scan takes its turn on the
+  // queue and holds the command lock, so no command of this browser runs during it.
+  Hooks.on("ready",()=>{
+    if(!game.user?.isGM)return;
+    const browser={locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id};
+    serialGM(()=>withCommandLock(browser,async()=>{
+      const report=await closeInterruptedCommands(game.messages?.contents??[],{me:game.user.id,finished:finishedCommands(browser),escape});
+      // Another tab of this browser loading at the same moment scans next, perhaps before it receives these updates: it skips the cards closed here.
+      recordFinished(browser,report.stopped);
+      const notice=interruptedNotice(report);
+      if(notice)ui.notifications.warn(notice,{permanent:true});
+    })).catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt interrupted requests",error);});
+  });
   // Open sheets re-render when the encounter or its phase-end record changes
   // (the GM's recovery controls follow the record).
   const refreshSheets=()=>{
@@ -630,7 +644,9 @@ export function registerGameplay() {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
     serialGM(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
-      await message.setFlag(ID,"status","running");
+      // The card names its resolver, so that user's next page load can close it if this page dies partway. A refused mark (no document returned, and
+      // the card not running) starts nothing: an interruption would otherwise leave no trace.
+      if(await message.update({[`flags.${ID}.status`]:"running",[`flags.${ID}.resolver`]:game.user.id})===undefined&&message.getFlag(ID,"status")!=="running")throw new Error("This request's card could not be marked as running (a hook or the server refused the update); the request was not started.");
       try {
         const requester=game.users.get(userId);
         if(!requester)throw new Error("The authenticated requesting user is unavailable.");
