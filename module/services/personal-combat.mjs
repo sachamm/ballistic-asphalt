@@ -90,7 +90,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from its body, 3 ft) to the target point.
   const clouds=sceneCloudVolumes(source.parent,tokenPose(source).scale,roadZones);
   const crossed=cloudLineDistance({...first,z:counterElevation(source)+firingHeight({pedestrian:!carrier})},{...second,z:counterElevation(target)+targetHeight({pedestrian:person,part})},clouds);
-  if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
+  if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const vision=personalVision(actor,{night:state.nightCombat});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});

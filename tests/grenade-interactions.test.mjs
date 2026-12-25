@@ -147,7 +147,8 @@ test("exposed riders and breached occupants resolve concussion, flash, and irrit
     phase: 2,
     currentEffects: {gasMild: 19}
   });
-  assert.equal(breachedGas.effects.gasSevere, 300);
+  // Sacha (2026-12-24, Q4): people inside cars are safe from tear gas, breached armor or not.
+  assert.equal(breachedGas.effects.gasSevere, 0);
   assert.equal(breachedGas.effects.gasMild, 19);
 
   const maskedGas = exposedRiderGrenadeEffect({
