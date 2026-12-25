@@ -38,6 +38,7 @@ test("one set only, on the vehicle's own tires",()=>{
   assert.ok(construction({...base,items:[set(),set()]}).errors.includes("Install only one set of tire chains."));
   const refusal="Tire chains are fitted on the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.";
   assert.ok(construction({...base,items:[set({location:"cargo"})]}).errors.includes(refusal));
+  assert.ok(construction({...base,items:[set({onSidecar:true})]}).errors.includes(refusal));
   assert.equal(construction({...base,items:[set()]}).errors.includes(refusal),false);
   assert.equal(construction({...base,items:[set({location:"cargo"})]}).cost,construction(base).cost);
   assert.deepEqual([tireChainsFitted([set()]),tireChainsFitted([set({location:"cargo"})]),tireChainsFitted([set({onSidecar:true})]),tireChainsFitted([set({durability:{value:0,max:1}})]),tireChainsFitted([{type:"component",system:{kind:"heavyShocks"}}])],[true,false,false,false,false]);
@@ -111,12 +112,11 @@ test("in play a maneuver on snow is eased too, and a destroyed set does nothing"
 });
 
 test("in play fitting the set lowers the handling class by one",async()=>{
-  const plain=await car(false,"dry"),chained=await car(true,"dry");
+  const chained=await car(true,"dry");
   await command("hazard",chained,{difficulty:1});
   const bare=await car(false,"dry");await command("hazard",bare,{difficulty:1});
   assert.equal(bare.system.handlingClass-chained.system.handlingClass,1);
   assert.equal(chained.system.equipmentHandling,-1);
-  assert.ok(plain);
 });
 
 test("in play the set is hidden until the GM allows its book",async()=>{

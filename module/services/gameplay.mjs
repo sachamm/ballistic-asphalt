@@ -1424,11 +1424,11 @@ const landingRules=(state,heading)=>({
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
-// Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
-// before they existed reads the same facts.
 // The road conditions a control check reads, with a mark when working tire chains are fitted (Catalog from Hell
 // p. 89): the mark is read by the weather difficulty and never saved with the conditions.
 const chainedConditions=actor=>tireChainsFitted(actor.items.contents)?{...(actor.system.conditions?.toObject?.()??actor.system.conditions),chains:true}:actor.system.conditions;
+// Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
+// before they existed reads the same facts.
 const shockFact=actor=>heavyShocksFitted(actor.items.contents)?{shocks:true}:{};
 // The end of a turn for a person's pack batteries (2035 Catalog p. 33). One worn and alight does its wearer 1 damage.
 // Then each battery struck this turn has its 1 chance in 6 of catching fire, once for each hit that struck it.

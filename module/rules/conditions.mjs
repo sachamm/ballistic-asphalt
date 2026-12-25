@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choice,finite} from "./validation.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
+import {TIRE_CHAINS_EASE} from "./tire-chains.mjs";
 
 export const SURFACES={paved:"Paved",gravel:"Gravel",offroad:"Open country"};
 export const WEATHER={dry:"Dry",lightRain:"Light rain",heavyRain:"Heavy rain",lightSnow:"Light snow",heavySnow:"Heavy snow",ice:"Ice / packed snow"};
@@ -15,14 +16,14 @@ export function roadConditions(data={}) {
 const WEATHER_DIFFICULTY={dry:0,lightRain:1,heavyRain:2,lightSnow:2,heavySnow:3,ice:4};
 // Tire chains (Catalog from Hell p. 89) take D3 off what snow or ice adds. `data.chains` says they are fitted; it
 // is not a road condition and is never saved with them.
-const SNOW_OR_ICE=["lightSnow","heavySnow","ice"],CHAINS_EASE=3;
-const weatherPart=(data,weather)=>Math.max(0,WEATHER_DIFFICULTY[weather]-(data?.chains===true&&SNOW_OR_ICE.includes(weather)?CHAINS_EASE:0));
+const SNOW_OR_ICE=["lightSnow","heavySnow","ice"];
+const weatherPart=(data,weather)=>Math.max(0,WEATHER_DIFFICULTY[weather]-(data?.chains===true&&SNOW_OR_ICE.includes(weather)?TIRE_CHAINS_EASE:0));
 export const weatherDifficulty=data=>weatherPart(data,roadConditions(data).weather);
 // The handling classes a design's radial tires or racing slicks gave it. A reversed trike's class stops at 3, so
 // only the part of the bonus it was given counts.
 export function tireHandlingBonus(design={}) {
   const tireBonus=(design.radial?1:0)+(design.slick?2:0);
-  const room=vehicleFamily(design.body??"midsize")==="trike"&&design.reversed?Math.max(0,3-(({light:0,improved:1,heavy:2,offroad:2})[design.suspension]+1)):tireBonus;
+  const room=vehicleFamily(design.body??"midsize")==="trike"&&design.reversed?Math.max(0,3-((({light:0,improved:1,heavy:2,offroad:2})[design.suspension]??2)+1)):tireBonus;
   return Math.min(tireBonus,room);
 }
 export function conditionDifficulty(data,{kind="hazard",angle=0,drift=0}={}) {
