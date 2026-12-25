@@ -198,7 +198,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
     }
     // Darts stopped by armor do nothing (Compendium 1990 p. 76). With no armor left they go on to the side table.
-    if (hit.softOnly && data.armor[side].value + data.armor[side].metal > 0) return `${actor.name} cycle (${side} 2d6=${locRoll.total}): ${side} armor struck; ${SOFT_NOTHING}.`;
+    if (hit.softOnly && data.armor[side].value + (data.armor[side].metal ?? 0) > 0) return `${actor.name} cycle (${side} 2d6=${locRoll.total}): ${side} armor struck; ${SOFT_NOTHING}.`;
     const armor = penetrateArmor({
       amount,
       plastic: data.armor[side].value,

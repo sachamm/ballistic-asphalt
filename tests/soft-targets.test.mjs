@@ -10,7 +10,7 @@ import {areaEffectWeapon} from "../module/rules/area-sweeps.mjs";
 import {eligibleTripodPresets,tripodWeapon} from "../module/rules/personal-tripods.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {SOFT_SOURCE,softOnly,softReach,softCycleLocation} from "../module/rules/soft-targets.mjs";
-import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,scene,driver,vehicle,token,command,phases,retractableGuards} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
 const BOOK="compendium-2e-1990";
@@ -48,11 +48,13 @@ test("it harms a person on foot or a tire, a cycle by its location roll, and not
 });
 
 // The gunner's car, 4 inches from a target car that shows it the side `side`.
-async function range(side="front",{hub=0}={}) {
+async function range(side="front",{hub=0,guards=false,body=null}={}) {
   allow();
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);
   const [weapon]=await a.createEmbeddedDocuments("Item",[structuredClone(PRESETS.dartGun)]);
   if(hub)await command("configureWheelHub",b,{corner:"front-left",points:hub});
+  if(guards)await retractableGuards(b);
+  if(body)b.system.design={...b.system.design,body};
   const source=token(a,400,1200,0),target=token(b,400,800,{left:270,right:90,front:180}[side]);canvas.scene=scene;await command("start");
   return {a,b,p,weapon,fire:extra=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side,modifier:20,...extra})};
 }
@@ -81,6 +83,42 @@ test("in play an armored hub that meets the shot stops it and is not harmed",asy
   assert.match(report,/hub intercepted \(3\); the darts harm only people and tires/);
   assert.equal(f.b.system.tires[0].value,before);
   assert.equal(hub().system.guardArmor.value,3);
+  assert.doesNotMatch(report,/hazard|control/i,"a shot that did nothing gives no hazard");
+});
+
+test("in play a wheelguard that meets the shot stops it and is not harmed",async()=>{
+  const f=await range("left",{guards:true}),before=f.b.system.tires[0].value,guard=()=>f.b.items.contents.find(item=>item.system.kind==="wheelguard"&&item.system.guardCorner==="front-left");
+  await f.fire({targetType:"tire",tire:0});const report=await turn();
+  assert.match(report,/shroud intercepted \(3\); the darts harm only people and tires/);
+  assert.equal(f.b.system.tires[0].value,before);
+  assert.doesNotMatch(report,/hazard|control/i);
+  assert.equal(guard().system.guardArmor.value,5);
+});
+
+test("in play a shot at a trike's body does nothing",async()=>{
+  const f=await range("front",{body:"trikeMedium"}),before=[armorOf(f.b),f.b.system.tires.map(tire=>tire.value)];
+  assert.match(String(await f.fire()),/no damage: the darts harm only people and tires/);
+  await turn();
+  assert.deepEqual([armorOf(f.b),f.b.system.tires.map(tire=>tire.value)],before);
+});
+
+test("in play a tripod-mounted gun follows the same rule",async()=>{
+  allow();
+  const operator=driver("Operator"),walker=driver("Walker"),q=driver("Pilot"),car=vehicle("Car",q);
+  operator.system.campaign={funds:5000,log:[]};operator.system.pedestrian={pace:"stationary"};
+  walker.system.pedestrian={pace:"stationary"};walker.system.bodyArmor={value:6,max:6};
+  game.actors.push(operator,walker,q,car);
+  token(operator,0,3000,0);const onFoot=token(walker,0,0,0),parked=token(car,300,0,180);canvas.scene=scene;
+  await command("buyTripod",operator,{preset:"dartGun"});const tripod=operator.items.at(-1);
+  assert.equal(tripod.system.softOnly,true);
+  await command("changeTripod",operator,{itemId:tripod.id,mode:"laidDown"});
+  await command("start");
+  const before=armorOf(car);
+  assert.match(String(await command("fireTripod",operator,{itemId:tripod.id,targetUuid:parked.uuid,modifier:20})),/the darts harm only people and tires/);
+  await phases(5);
+  assert.equal(armorOf(car),before);
+  await command("fireTripod",operator,{itemId:tripod.id,targetUuid:onFoot.uuid,modifier:20});await phases(5);
+  assert.equal(walker.system.bodyArmor.value,2);
 });
 
 test("in play a person on foot is hit as by any shot, body armor and all",async()=>{
@@ -133,4 +171,9 @@ test("in play a shot at a cycle's front harms its wheel on 11 or 12, and is stop
   f=await cycleRange("front");before=f.state();
   await f.fire(11);
   assert.deepEqual(f.state(),{...before,tires:[0,4]});
+  // With no front armor left the shot goes on to the side table (the next roll there is 6: the power plant).
+  resetGameplay();
+  f=await cycleRange("front");f.c.system.armor.front.value=0;f.c.system.armor.front.metal=0;before=f.state();
+  assert.match(await f.fire(7),/struck the power plant; the darts harm only people and tires/);
+  assert.deepEqual(f.state(),before);
 });
