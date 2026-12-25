@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Searchlight operation (Classic p. 59): one roll, one write to the light.
+import {barredPassenger} from "../rules/substitute-driver.mjs";
 import {attackModifiers,cloudSteps,effectiveTargetSpeed,headingsApproaching} from "../rules/combat.mjs";
 import {SEARCHLIGHT_KIND,SEARCHLIGHT_RECORD_FIELDS,validSearchlightRecord,searchlightAttempt,searchlightRecord,searchlightEffects,searchlightVisibility,searchlightDamage,workingSearchlight} from "../rules/searchlights.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
@@ -127,7 +128,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const operator=crewActor(actor,payload.person,"driver");
   // crewActor already refuses this; checked here too so the operator gate does not rely on the helper.
   if(!controlsAvailable(operator.system))throw new Error("This crew member cannot operate the searchlight.");
-  if(actor.system.crew.find(member=>member.actorId===operator.id)?.role==="passenger")throw new Error("Passengers cannot operate vehicle equipment.");
+  if(barredPassenger(actor.system,operator.id))throw new Error("Passengers cannot operate vehicle equipment.");
   const local=localState(actor,state);
   if(local.firePenalty===null)throw new Error("The crash prevents aimed use this turn.");
   // Same lock as aimed fire: a bootlegger reversal or sideways stop blocks it until the vehicle stops.

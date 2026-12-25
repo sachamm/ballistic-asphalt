@@ -15,6 +15,7 @@ import {vehicleFamily} from "./vehicles.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {representedOnFoot,resting} from "./pedestrians.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
+import {controllerId,substituteManeuverRefusal,substituteSpeedRefusal} from "./substitute-driver.mjs";
 
 // One speed change per vehicle per turn is keyed to the encounter and turn;
 // movement and maneuvers are keyed to the phase.
@@ -34,13 +35,12 @@ export function phaseTurnState(turnState,state) {
 }
 
 const wheelsDisabled=(vehicle,items)=>tireCondition(vehicle.tires??[],{family:vehicleFamily(vehicle.design?.body),activeSuspension:installedWorking(items,"activeSuspension")}).immobilized;
-const driverMember=vehicle=>(vehicle.crew??[]).find(member=>member.role==="driver");
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
 
 // Mirrors the driver lookup used by the speed command. `driver` is the assigned
 // driver's record ({uuid,type,system}) or null; `vehicleUuid` this vehicle's.
 function driverCommandBlocker({vehicle,driver,vehicleUuid,state}) {
-  const person=driverMember(vehicle)?driver:null;
+  const person=controllerId(vehicle)?driver:null;
   if(!person||person.type!=="driver")return blocker("Assign an appropriate crew member first.","Assign a driver to this vehicle between encounters.");
   if(!controlsAvailable(person.system))return blocker("This crew member cannot act.","The driver must be conscious and not stunned.");
   if(outsideCrew(person,state))return blocker("This crew member is on foot.","The driver must board this vehicle first.");
@@ -53,7 +53,7 @@ function driverCommandBlocker({vehicle,driver,vehicleUuid,state}) {
 
 // Mirrors the move planner's driver inputs: an able driver at the controls.
 function driverAtControls({vehicle,driver,vehicleUuid,state}) {
-  const person=driverMember(vehicle)?driver:null;
+  const person=controllerId(vehicle)?driver:null;
   if(!person||!controlsAvailable(person.system)||outsideCrew(person,state)||operationBlocksDriving(person.system)||resting(person.system.pedestrian??{})||(person.system.seatedVehicle&&person.system.seatedVehicle!==vehicleUuid))return {available:false,busy:false};
   return {available:person.system.health?.value>=2,busy:Boolean(person.system.boarding?.encounter)};
 }
@@ -70,6 +70,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
   if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");
   const crew=driverCommandBlocker({vehicle,driver,vehicleUuid,state});if(crew)return crew;
+  const substitute=substituteSpeedRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute);
   try{
     // Holding the current speed needs no acceleration and cannot reverse, so
     // only the once-per-turn limit can refuse it.
@@ -110,6 +111,7 @@ export function vehicleManeuverBlocker({vehicle,items=[],driver=null,vehicleUuid
   const controls=driverAtControls({vehicle,driver,vehicleUuid,state});
   if(!controls.available)return blocker("A driverless vehicle continues straight.","Without an able driver at the controls, only straight movement is legal.");
   if(controls.busy)return blocker("The driver is busy with a door or seat action.",STRAIGHT_REMEDY);
+  const substitute=substituteManeuverRefusal(vehicle,driver?.system,state);if(substitute)return blocker(substitute,STRAIGHT_REMEDY);
   const allowance=movementSchedule(vehicle.speed)[state.phase-1],phase={allowance,spent:local.spent,maneuvered:local.maneuvered};
   // Ordinary maneuvers take a one-inch move; a pivot takes the complete half-move at 5 mph.
   const attempt=(distance,kind)=>{try{consumeMovement(phase,{distance,kind,speed:vehicle.speed});return null;}catch(error){return error.message;}};

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Someone else can take over a moving vehicle whose driver is out (Classic
+  p. 30). A gunner or passenger in the front seat gets full control, with every
+  maneuver at +D2. A sidecar passenger can only steer. Neither can drive and
+  fire in the same turn.
 - A moving motorcycle without a sidecar now goes out of control when its driver
   is killed or knocked out (Classic p. 30): straight to Crash Table 1 at +4.
 - An exploding vehicle now damages those around it (Classic p. 31): one die to
