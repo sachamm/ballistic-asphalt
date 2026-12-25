@@ -19,7 +19,8 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | [Truck Stop (1983)](truck-stop.md) | Reconciled |
 | [Sunday Drivers, second edition (1982)](sunday-drivers.md) | Reconciled |
 | [Deluxe Edition (1985)](deluxe-1985.md) | Reconciled |
-| Classic rules (1990), Catalog from Hell (1992) | Not started |
+| [Classic rules, Fourth Edition (1990)](classic-1990.md) | Reconciled; nothing to add |
+| Catalog from Hell (1992) | Not started |
 | Vehicle guides, Combat Showcase, road atlases | See the [guide and road atlas audit](../guide-atlas-audit.md) (#29) |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
