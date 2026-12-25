@@ -24,13 +24,10 @@
   those on foot or on a cycle within 1 inch. Occupants behind intact armor
   are safe, a wall between helps, and cases the rules leave open are reported
   for the GM. Flash, tear gas and foam grenades are still unavailable.
-- Hand-held grenade launchers take spare clips: $50 plus five grenades in the
-  order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
-  weapon, and the removed clip keeps the grenades it still holds.
-- A hand-held grenade launcher can be fired from inside a vehicle, through the
-  side you choose (cycle drivers any way). While the vehicle moves, the driver
-  takes -3 and anyone else aboard -1. It can't be dropped inside like a thrown
-  grenade.
+- Height counts in attacks: firing at a target on a higher level is at -1 for
+  every ten feet (saved token elevations), and vehicle and tripod weapons
+  cannot reach a target 30 ft or more up unless it is farther away than it is
+  high. Universal turrets and hand weapons have no such limit.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is
@@ -50,9 +47,16 @@
   takes its personal damage with no vehicle armor between (body armor still
   counts), and a blast payload damages every interior component by the full
   roll.
+- A hand-held grenade launcher can be fired from inside a vehicle, through the
+  side you choose (cycle drivers any way). While the vehicle moves, the driver
+  takes -3 and anyone else aboard -1. It can't be dropped inside like a thrown
+  grenade.
 - A ramp marker can be saved only with an angle that can launch a jump (15–45
   degrees). The vehicle sheet's takeoff angle starts with the marker's angle
   under the counter, and the GM can change it.
+- Hand-held grenade launchers take spare clips: $50 plus five grenades in the
+  order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
+  weapon, and the removed clip keeps the grenades it still holds.
 - During an encounter, a character's vest, backpack, face-equipment and Move
   equipment controls explain why the command would be refused, and link that
   sentence to the control for screen readers.

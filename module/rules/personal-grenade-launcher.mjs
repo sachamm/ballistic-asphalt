@@ -18,6 +18,8 @@ function launcherCapacity(data) {
   return finite(data.ammunition?.max,"Launcher capacity",{min:0,max:PERSONAL_LAUNCHER_CAPACITY,integer:true});
 }
 // The saved round list is the single source of truth; the loaded count must match it.
+// p. 45: a clip costs $50 plus the grenades it holds.
+export const personalLauncherClipCost=rounds=>50+grenadeRoundsCost(rounds,PERSONAL_LAUNCHER_CAPACITY);
 export function personalLauncherRounds(data) {
   const capacity=launcherCapacity(data);
   const rounds=validateGrenadeRounds(data.grenadeRounds??[],capacity);

@@ -18,7 +18,8 @@ export const turretElevationLimit=data=>(data?.system??data)?.universal===true?9
 // weapon cannot hit a target on a third-story rooftop or the fourth floor and
 // above (30 ft or higher) unless the vehicle is farther away horizontally than
 // the target is high. Universal turrets and hand weapons are exempt. Lower
-// targets carry no elevation restriction; elevated firers are outside this rule.
+// targets carry no elevation restriction. aimHeight below measures an elevated
+// firer's targets from the firer's own elevation.
 export const ELEVATED_TARGET_FEET=30;
 export function streetLevelElevationCheck({targetHeightFeet,horizontalDistanceFeet,mount="",universalTurret=false,handWeapon=false}={}) {
   for(const [label,value]of [["Target height",targetHeightFeet],["Horizontal distance",horizontalDistanceFeet]])
@@ -28,4 +29,22 @@ export function streetLevelElevationCheck({targetHeightFeet,horizontalDistanceFe
   if(handWeapon)return {allowed:true,reason:"hand-weapon"};
   if(universalTurret)return {allowed:true,reason:"universal-turret"};
   return horizontalDistanceFeet>targetHeightFeet?{allowed:true,reason:"distance-exceeds-height"}:{allowed:false,reason:"too-steep"};
+}
+
+// Classic p. 37: firing at a target on a higher level is at -1 for every ten
+// feet of height difference; firing down has no penalty.
+export function heightModifier(differenceFeet) {
+  if(typeof differenceFeet!=="number"||!Number.isFinite(differenceFeet))throw new Error("Height difference must be a number of feet.");
+  return differenceFeet>=10?-Math.floor(differenceFeet/10):0;
+}
+
+// What height does to one shot (Classic pp. 37, 58): the to-hit modifier, and
+// why an ordinary vehicular weapon cannot reach the target, if it cannot. One
+// tabletop inch is fifteen feet.
+export const FEET_PER_INCH=15;
+export const ELEVATION_REFUSAL="The target is above this weapon's elevation limit: move farther away than the target is high, or use a universal turret or hand weapon.";
+export function aimHeight({firerFeet=0,targetFeet=0,rangeInches,mount="",universalTurret=false,handWeapon=false}={}) {
+  const difference=targetFeet-firerFeet,modifier=heightModifier(difference);
+  const {allowed}=streetLevelElevationCheck({targetHeightFeet:Math.max(0,difference),horizontalDistanceFeet:rangeInches*FEET_PER_INCH,mount,universalTurret,handWeapon});
+  return {modifier,refusal:allowed?"":ELEVATION_REFUSAL};
 }

@@ -67,8 +67,10 @@ test("an empty launcher can be reloaded, and its emptied clip bought full again"
   await command("end");
   await assert.rejects(command("refillPersonal",p,{itemId:clip.id}),/loading action/);
   assert.match(await command("loadPersonalGrenadeLauncher",p,{itemId:clip.id,rounds:["smoke","paint"],paid:true}),/\(\$40 paid\)/);
-  assert.equal(actorFunds(p),60);assert.deepEqual(clip.system.grenadeRounds,["smoke","paint"]);assert.equal(clip.system.ammunition.value,2);
+  assert.equal(actorFunds(p),60);assert.deepEqual(clip.system.grenadeRounds,["smoke","paint"]);assert.equal(clip.system.ammunition.value,2);assert.equal(clip.system.cost,90);
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:clip.id,rounds:Array(4).fill("smoke"),paid:true}),/5-round capacity/);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:clip.id,rounds:[]});assert.equal(clip.system.cost,50);assert.equal(clip.system.ammunition.value,0);
+  await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});assert.equal(item.system.cost,300);
 });
 
 test("a clip cannot be fired, loaded while stored, or swapped when either load order is damaged",async()=>{
@@ -84,6 +86,26 @@ test("a clip cannot be fired, loaded while stored, or swapped when either load o
   assert.match(personalReloadBlocker({person:p,weapon:item,spares:[clip],state:saved,actors:game.actors}).reason,/exact grenade load order/);
   await assert.rejects(command("reloadPersonal",p,{itemId:item.id,clipId:clip.id}),/exact grenade load order/);
   assert.equal(p.system.lastFired,"");
+});
+
+test("an encounter that starts while a clip is loaded restores its grenades and its value",async()=>{
+  const {p,item}=await grenadier();
+  await command("setupPersonalClip",p,{itemId:item.id,rounds:FIVE});const clip=p.items.at(-1),update=clip.update.bind(clip);let first=true;
+  clip.update=async changes=>{const result=await update(changes);if(first){first=false;const {setSaved}=await import("./support/gameplay-fixture.mjs");setSaved({...saved,active:true});}return result;};
+  await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:clip.id,rounds:["smoke"]}),/encounter started/);
+  assert.deepEqual(clip.system.grenadeRounds,FIVE);assert.equal(clip.system.cost,270);
+});
+
+test("a launcher takes only a launcher clip, and an equal-count exchange that was dropped is reported",async()=>{
+  const {p,item}=await grenadier();
+  await command("setupPersonalClip",p,{itemId:item.id,rounds:FIVE});const clip=p.items.at(-1);
+  clip.system.kind="personalShell";await command("start");
+  await assert.rejects(command("reloadPersonal",p,{itemId:item.id,clipId:clip.id}),/compatible loaded spare/);await command("end");
+  await command("setupPersonal",p,{preset:"rifle"});const rifle=p.items.at(-1);
+  await command("setupPersonalClip",p,{itemId:rifle.id,clipType:"extended"});const spare=p.items.at(-1);spare.system.ammunition.value=rifle.system.ammunition.value;
+  await command("start");await command("reloadPersonal",p,{itemId:rifle.id,clipId:spare.id});p.updateEmbeddedDocuments=async()=>[];
+  const type=rifle.system.clipType||"standard";await phases(4);
+  assert.match(await command("next"),/reload cancelled; the clip exchange was not confirmed saved/);assert.equal(rifle.system.clipType||"standard",type);
 });
 
 test("clip exchanges are one write, and a rejected or dropped write reports without moving grenades",async()=>{
@@ -110,6 +132,13 @@ test("the sheet offers clips and reloading for the launcher and loading for its 
   assert.equal(spare.launcher,false);assert.equal(spare.launcherLoad,true);assert.equal(spare.refillable,false);assert.equal(spare.launcherUsable,true);assert.equal(spare.launcherPurchasable,false);assert.ok(spare.launcherLoadLabel);
   assert.equal(spare.resource,personalLauncherSummary(clip.system));assert.match(spare.resource,/smoke.*paint:impact/);
   clip.system.grenadeRounds=["smoke"];clip.system.ammunition.value=1;assert.equal(personalLauncherHasRoom(clip.system),true);
+  assert.equal(launcher.clipsOffered,true);
+  for(const change of [{storedIn:"pack"},{quantity:2},{durability:{value:0,max:1}}]) {
+    const before={...item.system};Object.assign(item.system,change);
+    // The rounds input is not shown for this launcher, so the clip buttons that read it are not either.
+    const row=personalEquipmentRows({...p,uuid:p.uuid,system:p.system,items:Object.assign([item],{contents:[item],get:id=>id===item.id?item:undefined})},{id:"sheet",state:saved,actors:game.actors})[0];
+    assert.equal(row.launcherUsable,false);assert.equal(row.clipsOffered,false);item.system=before;
+  }
   const {readFileSync}=await import("node:fs"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   // The reload controls are no longer nested in the ordinary firearm's block, which the launcher does not show.
   assert.match(template,/Fire personal weapon<\/button>\{\{\/if\}\}\{\{#if reloadable\}\}<label>Loaded spare/);
