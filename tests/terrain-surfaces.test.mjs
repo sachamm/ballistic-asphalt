@@ -201,13 +201,14 @@ test("a failed equipment refresh after a saved surface is reported and the move 
   assert.equal(counter.y,400);assert.equal(saved.movementStarted,true);assert.equal(car.system.conditions.surface,"offroad");
 });
 
-test("a rolling crash checks the saved counter against the roll's end before setting a surface (pre-review)",async()=>{
+test("a rolling crash whose counter does not turn applies nothing and sets no surface (#35)",async()=>{
   const {car,counter}=await moving({speed:60});
   terrainRegion("Field",{kind:"offroad"},[rect(0,0,1000,1000)]);
   car.system.turnState.crash={kind:"roll",total:12,damage:"1d6",travelHeading:0,direction:1,started:true,firePenalty:null};
   counter.update=async function(){return this;};
-  assert.match(await command("crash",car,{tokenUuid:counter.uuid}),/Car: the counter is not where this move ended; road surface left as Paved, GM sets it/);
-  assert.equal(car.system.conditions.surface,"paved");
+  const crash=structuredClone(car.system.turnState.crash);
+  await assert.rejects(command("crash",car,{tokenUuid:counter.uuid}),/Car: the counter did not move \(the update was not saved as requested\); nothing else was applied and the roll is still pending\. Resolve it again\./);
+  assert.equal(car.system.conditions.surface,"paved");assert.deepEqual(car.system.turnState.crash,crash);
 });
 
 test("a partly saved write is inconsistent, and only an untouched record is reported as unchanged (pre-review)",async()=>{
@@ -228,17 +229,18 @@ test("a partly saved write is inconsistent, and only an untouched record is repo
 
 // An ordinary move's counter must be saved exactly where requested (#98), so
 // the tolerance is reached through a special-maneuver stage.
-test("a saved counter exactly 0.01 in from the planned end still settles; one further away does not (pre-review)",async()=>{
-  for(const [shift,settles] of [[1,true],[1.5,false]]) {
+// Since #35 the stage confirms its counter within the Token's whole-pixel rounding (under a pixel), which is tighter than the surface check's 0.01 in.
+test("a saved counter within pixel rounding of the planned end still settles; one a pixel or more away stops the stage (pre-review, #35)",async()=>{
+  for(const [shift,settles] of [[0.5,true],[1,false],[1.5,false]]) {
     resetGameplay();
     const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);const counter=token(car,0,400,0);car.system.speed=30;
     canvas.scene=scene;await command("start");car.system.handling=10;
     await command("move",car,{kind:"bootlegger",angle:15,distance:1,tokenUuid:counter.uuid});
     terrainRegion("Lot",{kind:"gravel"},[rect(-1000,-1000,3000,3000)]);
     await command("next");await command("next");
-    const update=counter.update;counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+shift},...rest);};
-    const report=await command("continueSpecial",car);
-    assert.equal(car.system.conditions?.surface==="gravel",settles,report);
+    const update=counter.update;counter.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);this.x=patch.x+shift;return result;};
+    if(settles){const report=await command("continueSpecial",car);assert.equal(car.system.conditions?.surface,"gravel",report);}
+    else {await assert.rejects(command("continueSpecial",car),/the counter was saved at .* instead of .*Do not repeat the move: the GM reconciles the counter's position first/);assert.notEqual(car.system.conditions?.surface,"gravel");}
   }
 });
 

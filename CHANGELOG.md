@@ -40,6 +40,10 @@
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
+- Continuing a reversal or sideways stop, and resolving a crash, are no longer
+  reported as done when the counter did not move or the vehicle's state was
+  not saved. Nothing is applied in that case and the step can be taken again;
+  if the counter ended up somewhere else, the GM is asked to put it right.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
