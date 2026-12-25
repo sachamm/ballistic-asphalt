@@ -23,7 +23,7 @@ export function actionFeedbackText(request,status=request?.stage) {
   if(status==="unconfirmed")return prefix+"Submission could not be confirmed. Check Chat and current records with the GM before sending another request.";
   if(status==="pending")return prefix+"Report says awaiting GM resolution. Check the report before sending this request again.";
   if(status==="running")return prefix+"Report says processing. Wait and inspect the report before sending this request again.";
-  if(status==="complete")return prefix+"Report marked complete. Open the report for the outcome."+(["attack","personalAttack"].includes(request.action)?" Any queued attack damage takes effect at phase end.":"");
+  if(status==="complete")return prefix+"Report marked complete. Open the report for the outcome."+(["attack","personalAttack","fireTripod"].includes(request.action)?" Any queued attack damage takes effect at phase end.":"");
   if(status==="failed"||status==="blocked")return prefix+"Report says the request stopped. Some changes may have been saved. Review the report and current records with the GM before sending another request.";
   if(status==="unsupported")return prefix+"Report status is unsupported. Review the report and current records with the GM before sending another request.";
   return prefix+"Report unavailable. Check Chat and current records with the GM before sending another request.";

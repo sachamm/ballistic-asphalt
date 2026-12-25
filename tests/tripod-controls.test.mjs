@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Issue #36: a tripod weapon could be fired, deployed and reloaded by command
+// only. These tests hold the sheet's controls and their explanations to the
+// tripod services' own behavior.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable,personalFireBlocker,personalTurnKey} from "../module/rules/personal-readiness.mjs";
+import {tripodRowContext} from "../module/sheets/tripod-controls.mjs";
+import {attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
+import {phaseStamp} from "../module/rules/hazards.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+beforeEach(resetGameplay);
+resetGameplay();
+foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
+const {personalEquipmentRows}=await import("../module/sheets/record-sheet.mjs");
+
+const fire=(person,weapon)=>tripodFireBlocker({person,weapon,items:person.items,state:saved,actors:game.actors});
+const move=(person,item,mode)=>tripodChangeBlocker({person,item,mode,items:person.items,state:saved});
+const reload=(person,weapon)=>tripodReloadBlocker({person,weapon,items:person.items,state:saved});
+// The explanation's reason must be the service's own refusal for the same state.
+async function sameRefusal(explained,run,label) {
+  assert.ok(explained,`${label}: an explanation is shown`);
+  await assert.rejects(run(),error=>{assert.equal(error.message,explained.reason,label);return true;});
+}
+// An operator on foot with a tripod machine gun and one external magazine, 4 inches from a target.
+async function fixture({preset="gun",deployed=true,start=true,magazine=true}={}) {
+  const p=driver("Operator"),q=driver("Target");p.system.pedestrian={pace:"stationary"};q.system.pedestrian={pace:"stationary"};game.actors.push(p,q);
+  token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
+  await command("setupTripod",p,{preset});const weapon=p.items.at(-1);
+  if(deployed)await command("changeTripod",p,{itemId:weapon.id,mode:"laidDown"});
+  let mag=null;
+  if(magazine){await command("setupTripodMagazine",p,{itemId:weapon.id,initialMode:"laidDown"});mag=p.items.at(-1);}
+  if(start)await command("start");
+  return {p,q,weapon,mag,target,
+    shoot:(extra={})=>command("fireTripod",p,{itemId:weapon.id,targetUuid:target.uuid,modifier:10,...extra}),
+    change:(item,mode)=>command("changeTripod",p,{itemId:item.id,mode}),
+    load:()=>command("reloadTripod",p,{itemId:weapon.id,magazineId:mag?.id})};
+}
+
+test("the gap: the hand-weapon action refuses a tripod weapon, and the sheet now offers the tripod action instead",async()=>{
+  const f=await fixture();
+  await assert.rejects(command("personalAttack",f.p,{itemId:f.weapon.id,targetUuid:f.target.uuid}),/Use the tripod firing action/);
+  assert.match(personalFireBlocker({person:f.p,weapon:f.weapon,items:f.p.items,state:saved,actors:game.actors}).reason,/Use the tripod firing action/);
+  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  // The three commands have handlers.
+  for(const action of ["fireTripod","changeTripod","reloadTripod"])assert.match(sheet,new RegExp(`\\n        ${action}: function\\(event,target\\) \\{return this\\._command\\("${action}",`),action);
+  // Fire uses the map target and the shared aim inputs, as hand weapons do.
+  assert.match(sheet,/\["meleeAttack","personalAttack","fireTripod",/);
+  assert.deepEqual(attackNumberKeys("fireTripod",{targetType:"body"}),["personalModifier"]);
+  assert.deepEqual(attackNumberKeys("fireTripod",{targetType:"tire"}),["personalModifier","personalTire"]);
+});
+
+test("a ready operator sees no explanations and all three commands succeed",async()=>{
+  const f=await fixture();f.weapon.system.ammunition.value=15;
+  assert.equal(fire(f.p,f.weapon),null);assert.equal(reload(f.p,f.weapon),null);assert.equal(move(f.p,f.weapon,"carried"),null);
+  assert.match(await f.shoot(),/hit/);
+  resetGameplay();const g=await fixture();g.weapon.system.ammunition.value=15;
+  assert.match(await g.load(),/loaded 5 rounds/);
+  resetGameplay();const h=await fixture({magazine:false});
+  assert.match(await h.change(h.weapon,"carried"),/now carried; firing action used/);
+});
+
+test("Fire tripod weapon explanations are the service's refusals, on foot",async()=>{
+  const cases=[
+    ["unconscious",f=>{f.p.system.health.value=1;},/conscious/],
+    ["pending equipment action",f=>{f.p.system.personalOperation={encounter:saved.id,owner:f.p.uuid,at:phaseStamp(saved)+5};},/completes/],
+    ["boarding",f=>{f.p.system.boarding={encounter:saved.id};},/completes/],
+    ["standing up",f=>{f.p.system.pedestrian.standingUntil=phaseStamp(saved)+5;},/completes/],
+    ["sprinting",f=>{f.p.system.pedestrian.pace="sprint";},/pace/],
+    ["not deployed",f=>{f.weapon.system.wearMode="carried";},/Deploy tripod/],
+    ["grouped record",f=>{f.weapon.system.quantity=2;},/one record each/],
+    ["bad damage",f=>{f.weapon.system.damage="lots";},/item sheet/],
+    ["empty",f=>{f.weapon.system.ammunition.value=0;},/external tripod magazine/],
+    ["destroyed",f=>{f.weapon.system.durability.value=0;},/between encounters/],
+    ["weapon already fired",f=>{f.weapon.system.lastFired=personalTurnKey(saved);},/next turn/],
+    ["character already fired",f=>{f.p.system.lastFired=personalTurnKey(saved);},/next turn/],
+  ];
+  for(const [label,arrange,remedy] of cases) {
+    resetGameplay();const f=await fixture();arrange(f);
+    const explained=fire(f.p,f.weapon);
+    await sameRefusal(explained,()=>f.shoot(),label);
+    assert.match(explained.remedy,remedy,`${label}: says what would make it legal`);
+  }
+});
+
+test("a powered tripod weapon explains a missing or flat battery on foot",async()=>{
+  const f=await fixture({preset:"lightLaser",magazine:false});
+  await sameRefusal(fire(f.p,f.weapon),()=>f.shoot(),"no battery");
+  await f.p.createEmbeddedDocuments("Item",[{name:"Tripod battery",type:"component",system:{personal:true,kind:"tripodBattery",ge:0,wearMode:"laidDown",storagePose:f.weapon.system.storagePose,power:{value:0,max:5},durability:{value:1,max:1}}}]);
+  const battery=f.p.items.at(-1);
+  await sameRefusal(fire(f.p,f.weapon),()=>f.shoot(),"flat battery");
+  battery.system.power.value=5;
+  assert.equal(fire(f.p,f.weapon),null);assert.match(await f.shoot(),/Operator/);
+  assert.equal(tripodReloadable(f.weapon),false,"a beam tripod takes no magazine");
+  assert.equal(tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved,actors:game.actors}).tripodReloads,false);
+});
+
+test("Fire tripod weapon explanations are the service's refusals, aboard a vehicle",async()=>{
+  const drv=driver("Driver"),pax=driver("Passenger"),foe=driver("Foe");foe.system.pedestrian={pace:"stationary"};
+  const van=vehicle("Van",drv);van.system.design.body="van";van.system.crew.push({actorId:pax.id,role:"passenger"});
+  pax.system.onFoot=false;pax.system.seatedVehicle=van.uuid;game.actors.push(drv,pax,foe,van);
+  token(van,0,400,0);const target=token(foe,400,400,0);canvas.scene=scene;
+  await command("setupTripod",pax,{preset:"gun"});const tripod=pax.items.at(-1);
+  const shoot=()=>command("fireTripod",pax,{itemId:tripod.id,targetUuid:target.uuid,firingSide:"right",modifier:10});
+  await command("start");
+  await sameRefusal(fire(pax,tripod),shoot,"ordinary passenger");
+  await command("end");await command("crew",van,{person:pax.id,role:"tripodGunner"});await command("start");
+  tripod.system.wearMode="laidDown";tripod.system.storagePose={scene:scene.id,x:0,y:4,scale:100};
+  await sameRefusal(fire(pax,tripod),shoot,"left on the ground");
+  tripod.system.wearMode="carried";tripod.system.storagePose={};
+  van.system.destroyed=true;await sameRefusal(fire(pax,tripod),shoot,"destroyed vehicle");van.system.destroyed=false;
+  pax.system.seatedVehicle="Actor.elsewhere";await sameRefusal(fire(pax,tripod),shoot,"no recorded seat");pax.system.seatedVehicle=van.uuid;
+  assert.equal(fire(pax,tripod),null);assert.match(await shoot(),/hit/);
+});
+
+test("Deploy and Pick up explanations are the service's refusals",async()=>{
+  const f=await fixture({deployed:false,magazine:false});
+  assert.equal(move(f.p,f.weapon,"laidDown"),null);
+  f.p.system.pedestrian.pace="sprint";await sameRefusal(move(f.p,f.weapon,"laidDown"),()=>f.change(f.weapon,"laidDown"),"sprinting");f.p.system.pedestrian.pace="stationary";
+  f.p.system.lastFired=personalTurnKey(saved);await sameRefusal(move(f.p,f.weapon,"laidDown"),()=>f.change(f.weapon,"laidDown"),"firing action used");f.p.system.lastFired="";
+  f.weapon.system.durability.value=0;await sameRefusal(move(f.p,f.weapon,"laidDown"),()=>f.change(f.weapon,"laidDown"),"destroyed");f.weapon.system.durability.value=f.weapon.system.durability.max;
+  await sameRefusal(move(f.p,f.weapon,"carried"),()=>f.change(f.weapon,"carried"),"already carried");
+  assert.match(await f.change(f.weapon,"laidDown"),/now deployed; firing action used/);
+  // Picking it up again must fit the carrying limit: a second carried tripod leaves no room.
+  await command("end");await command("setupTripod",f.p,{preset:"gun"});
+  await sameRefusal(move(f.p,f.weapon,"carried"),()=>f.change(f.weapon,"carried"),"over the carrying limit");
+});
+
+test("Reload tripod weapon explanations are the service's refusals",async()=>{
+  const f=await fixture();
+  await sameRefusal(reload(f.p,f.weapon),f.load,"already full");
+  f.weapon.system.ammunition.value=10;assert.equal(reload(f.p,f.weapon),null);
+  f.p.system.lastFired=personalTurnKey(saved);await sameRefusal(reload(f.p,f.weapon),f.load,"firing action used");f.p.system.lastFired="";
+  f.weapon.system.wearMode="carried";await sameRefusal(reload(f.p,f.weapon),f.load,"not deployed");f.weapon.system.wearMode="laidDown";
+  f.weapon.system.durability.value=0;await sameRefusal(reload(f.p,f.weapon),f.load,"destroyed");f.weapon.system.durability.value=f.weapon.system.durability.max;
+  f.mag.system.ammunition.value=0;
+  assert.equal(tripodReloadMagazines(f.weapon,f.p.items).length,0);
+  assert.match(reload(f.p,f.weapon).reason,/Choose an available external tripod magazine/);
+  await assert.rejects(f.load(),/magazine is empty/);
+  f.mag.system.ammunition.value=20;
+  assert.match(await f.load(),/loaded 10 rounds/);
+});
+
+test("the row view names one position change, lists matching magazines and gives unique description ids",async()=>{
+  const f=await fixture();f.weapon.system.ammunition.value=10;f.p.system.health.value=1;
+  const row=tripodRowContext({sheetId:"sheet-1",person:f.p,item:f.weapon,items:f.p.items,state:saved,actors:game.actors,labels:new Map([[f.weapon.id,"Tripod machine gun, weapon 1 of 1"]])});
+  assert.equal(row.tripod,true);assert.equal(row.tripodMagazine,false);assert.equal(row.tripodPosition,"deployed");
+  assert.deepEqual([row.tripodMoveMode,row.tripodMoveText,row.tripodMoveLabel],["carried","Pick up tripod","Pick up tripod: Tripod machine gun, weapon 1 of 1"]);
+  assert.equal(row.tripodFireUnavailable,"This character cannot act. The character must be conscious and not stunned.");
+  assert.deepEqual([...row.tripodMagazines],[{value:f.mag.id,label:`${f.mag.name} · 20 rounds · deployed`}]);
+  const ids=[row.tripodFireHelpId,row.tripodMoveHelpId,row.tripodReloadHelpId];
+  assert.deepEqual(ids,[`sheet-1-tripod-fire-unavailable-${f.weapon.id}`,`sheet-1-tripod-move-unavailable-${f.weapon.id}`,`sheet-1-tripod-reload-unavailable-${f.weapon.id}`]);
+  const mag=tripodRowContext({sheetId:"sheet-1",person:f.p,item:f.mag,items:f.p.items,state:saved,actors:game.actors});
+  assert.equal(mag.tripodMagazine,true);assert.equal(mag.tripod,false);assert.equal(mag.tripodMoveText,"Pick up tripod magazine");assert.equal(mag.tripodReloads,false);
+  assert.notEqual(mag.tripodMoveHelpId,row.tripodMoveHelpId);
+  f.p.system.health.value=f.p.system.health.max;
+  // Between encounters there is no Fire explanation, and gear moves freely.
+  const idle=tripodRowContext({sheetId:"sheet-1",person:f.p,item:f.weapon,items:f.p.items,state:{...saved,active:false},actors:game.actors});
+  assert.deepEqual([idle.tripodFireUnavailable,idle.tripodMoveUnavailable,idle.tripodReloadUnavailable],["","",""]);
+  // Any other item gets nothing.
+  assert.deepEqual(tripodRowContext({sheetId:"sheet-1",person:f.p,item:{id:"x",type:"weapon",name:"Pistol",system:{personal:true,kind:"personalWeapon"}},items:f.p.items,state:saved}),{});
+});
+
+test("the sheet's rows give tripod gear the tripod controls and none of the hand-weapon ones",async()=>{
+  const f=await fixture();f.weapon.system.ammunition.value=10;
+  await command("end");await command("setupTripodMagazine",f.p,{itemId:f.weapon.id,initialMode:"laidDown"});await command("setupPersonal",f.p,{preset:"heavyPistol"});await command("start");
+  const rows=personalEquipmentRows(f.p,{id:"sheet-1",state:saved,actors:game.actors});
+  const row=rows.find(entry=>entry.id===f.weapon.id),mags=rows.filter(entry=>entry.tripodMagazine),pistol=rows.find(entry=>!entry.tripod&&!entry.tripodMagazine);
+  // Fire personal weapon, Start reload, spare clips and Refill all refuse a tripod, so none is offered.
+  assert.deepEqual([row.tripod,row.weapon,row.reloadable,row.clipsOffered,row.refillable],[true,false,false,false,false]);
+  assert.equal(row.personalFireUnavailable,undefined);assert.equal(row.tripodFireUnavailable,"");assert.equal(row.tripodReloads,true);
+  assert.equal(mags.length,2);
+  for(const mag of mags)assert.deepEqual([mag.weapon,mag.reloadable,mag.clipsOffered,mag.refillable],[false,false,false,false]);
+  // Two magazines with the same name are told apart in the list and on their buttons.
+  assert.equal(new Set(row.tripodMagazines.map(option=>option.label)).size,2);
+  assert.match(row.tripodMagazines[0].label,/Magazine 1 of 2 · 20 rounds · deployed$/);
+  assert.equal(new Set(mags.map(mag=>mag.tripodMoveLabel)).size,2);
+  // A hand weapon keeps its own controls and gets no tripod ones.
+  assert.deepEqual([pistol.weapon,pistol.reloadable,pistol.tripod],[true,true,undefined]);
+  // A beam tripod takes no magazine and shows no reload control of either kind.
+  resetGameplay();const g=await fixture({preset:"lightLaser",magazine:false});
+  const beam=personalEquipmentRows(g.p,{id:"sheet-1",state:saved,actors:game.actors}).find(entry=>entry.id===g.weapon.id);
+  assert.deepEqual([beam.tripod,beam.weapon,beam.reloadable,beam.tripodReloads],[true,false,false,false]);
+});
+
+test("an empty tripod weapon that takes no magazine is not told to reload, and a beam tripod aboard needs vehicle power",async()=>{
+  const f=await fixture({magazine:false});f.weapon.system.ammunition.value=0;f.weapon.system.disposable=true;
+  const empty=fire(f.p,f.weapon);await sameRefusal(empty,()=>f.shoot(),"empty disposable");assert.doesNotMatch(empty.remedy,/magazine/);
+  resetGameplay();
+  const drv=driver("Driver"),pax=driver("Gunner"),foe=driver("Foe");foe.system.pedestrian={pace:"stationary"};
+  const van=vehicle("Van",drv);van.system.design.body="van";van.system.crew.push({actorId:pax.id,role:"tripodGunner"});
+  pax.system.onFoot=false;pax.system.seatedVehicle=van.uuid;game.actors.push(drv,pax,foe,van);
+  token(van,0,400,0);const target=token(foe,400,400,0);canvas.scene=scene;
+  await command("setupTripod",pax,{preset:"lightLaser"});const laser=pax.items.at(-1);
+  van.items.unshift({id:"broken-plant",type:"component",system:{kind:"plant",location:"equipment",durability:{value:0,max:10}}});
+  await command("start");
+  await sameRefusal(fire(pax,laser),()=>command("fireTripod",pax,{itemId:laser.id,targetUuid:target.uuid,firingSide:"right"}),"no vehicle beam power");
+});
+
+test("the explanations read records without changing them",async()=>{
+  const f=await fixture();f.weapon.system.ammunition.value=0;
+  const before=JSON.stringify([f.p.system,f.p.items.map(item=>item.system),saved]);
+  fire(f.p,f.weapon);reload(f.p,f.weapon);move(f.p,f.weapon,"carried");tripodRowContext({sheetId:"s",person:f.p,item:f.weapon,items:f.p.items,state:saved,actors:game.actors});
+  assert.equal(JSON.stringify([f.p.system,f.p.items.map(item=>item.system),saved]),before);
+});
+
+test("the template gives each tripod command a native button tied to its explanation",()=>{
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  for(const [flag,id,action] of [["tripodFireUnavailable","tripodFireHelpId","fireTripod"],["tripodReloadUnavailable","tripodReloadHelpId","reloadTripod"],["tripodMoveUnavailable","tripodMoveHelpId","changeTripod"]]) {
+    assert.match(template,new RegExp(`\\{\\{#if ${flag}\\}\\}<p id="\\{\\{${id}\\}\\}" class="ba-action-unavailable"[^>]*>[^<]*\\{\\{${flag}\\}\\}</p>\\{\\{/if\\}\\}`),flag);
+    assert.match(template,new RegExp(`<button type="button" data-action="${action}"[^>]*\\{\\{#if ${flag}\\}\\} aria-describedby="\\{\\{${id}\\}\\}"\\{\\{/if\\}\\}>`),action);
+    assert.doesNotMatch(template,new RegExp(`\\{\\{\\{${flag}\\}\\}\\}`),`${flag} is escaped`);
+  }
+  // Fire shows only during an encounter; the magazine choice is a labelled native select.
+  assert.match(template,/\{\{#if tripod\}\}.*\{\{#if \.\.\/encounterActive\}\}.*data-action="fireTripod"/);
+  assert.match(template,/<label>External magazine<select data-input="tripodMagazine_\{\{id\}\}" aria-label="External magazine for \{\{tripodLabel\}\}">/);
+  assert.match(template,/data-action="changeTripod" data-item-id="\{\{id\}\}" data-mode="\{\{tripodMoveMode\}\}" aria-label="\{\{tripodMoveLabel\}\}"/);
+});
