@@ -37,6 +37,10 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- Raising or concealing a pop-up turret, or moving a wheelguard pair, now
+  starts only if both the mechanism and the crew member's action were saved.
+  If either is refused, the request says so and leaves both as they were,
+  instead of reporting that it started.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
