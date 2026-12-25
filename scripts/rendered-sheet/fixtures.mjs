@@ -58,6 +58,8 @@ export function vehicleEncounter({gm=true}={}) {
     ditchFalls:{available:false,statusId:id("ditch-status"),previewId:id("ditch-preview"),helpId:id("ditch-help"),status:"No ditch is under the counter.",options:[],notes:["A fall into a ditch is resolved once."]},
     rubbleCollisions:{available:true,statusId:id("rubble-status"),previewId:id("rubble-preview"),helpId:id("rubble-help"),status:"1 rubble Region in contact.",options:options("Rubble pile"),notes:["Rubble is a fixed obstacle for a vehicle."]},
     collisionPreviewId:id("collision-preview"),
+    sidecarJettison:{headingId:id("sidecar-jettison-heading"),unavailable:LONG,helpId:id("sidecar-jettison-help")},
+    bladePass:{headingId:id("blade-pass-heading"),title:"Cycle blades",blades:"cycle blades",unavailable:LONG,helpId:id("blade-pass-help")},
     safetySeats:[{id:"s1",name:"Impact seat",occupant:"Synthetic driver",harness:true}],wheelguards:[{id:"g1",name:"Wheelguard",corner:"front left",remaining:4}],
     weaponDeclaration:[{text:"Front: one small-bore port."},{text:"Turret: one energy port."}],
     popupTurrets:[{id:"t1",name:"Pop-up turret",raised:false},{id:"t2",name:"Second pop-up turret",raised:true,pending:true}],crewMechanismHelp:{t1:crewHelp("t1"),a1:crewHelp("a1")},
