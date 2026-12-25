@@ -55,8 +55,8 @@ const kinds=()=>[...scene.drawings].map(drawing=>drawing.getFlag(ID,"hazard").ki
 test("in play a right-mounted streamer lays five smoke counters straight out from that side, with no roll",async()=>{
   const {item,fire}=await streamer("smokeStreamer","right");
   const rolled=[],BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){rolled.push(this.formula);return super.evaluate();}};
-  const report=await fire(20,10.5);
-  globalThis.Roll=BaseRoll;
+  let report;
+  try{report=await fire(20,10.5);}finally{globalThis.Roll=BaseRoll;}
   assert.match(report,/smoke line of 5 counters from its side placed/);
   assert.deepEqual(rolled,[]);assert.equal(saved.pending.length,0);
   assert.equal(item.system.ammunition.value,1);
@@ -74,6 +74,7 @@ test("in play the tear gas and paint loads lay their own clouds, and paint clear
   const paint=await streamer("paintStreamer","front");
   await paint.fire(10.25,2);
   assert.deepEqual(kinds(),Array(5).fill("paint"));
+  assert.deepEqual([...scene.drawings].map(drawing=>drawing.fillColor),Array(5).fill("#c9a34b"));
   const expires=[...scene.drawings].map(drawing=>drawing.getFlag(ID,"hazard").expiresPhase);
   assert.deepEqual(expires,Array(5).fill(10),"the end of the next turn, as for a dropped paint cloud");
   await phases(10);
