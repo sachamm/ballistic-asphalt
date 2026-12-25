@@ -64,7 +64,7 @@ The Compendium has no rules for these; at most it gives a weight (p. 49). Add ea
 | Entries | Step | Source |
 | --- | --- | --- |
 | Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
-| Flak jacket, hand flare launcher as a weapon | 2 | 2038, pp. 31, 33 |
+| Flak jacket; hand flare launcher as a weapon (its lit area comes with the flare rounds in step 3) | 2 | 2038, pp. 31, 33 |
 | Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
 | High-output cells for cycle and trike plants | 9 | 2036, p. 22 |

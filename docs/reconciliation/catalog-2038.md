@@ -51,7 +51,7 @@ Compendium allows that with a laser scope (p. 46).
 | Stronger laser option | Keeps area effect and guidance; not for X-ray lasers | Compendium: loses both (p. 78) | 7 |
 | Metal tires | Cycle version for trikes; truck version has 35 DP | Compendium: the same car numbers for a hard plastic core (p. 54); 40 DP for trucks (p. 61) | 12 |
 | Steelbelting | Adds a third to tire DP | Classic (p. 50) and Compendium (p. 54): adds a quarter | 12 |
-| Flame clouds | Ignite after two phases | Compendium: one phase (p. 79) | 13 |
+| Flame clouds from every source, streamer included | Ignite after two phases | Compendium: one phase (p. 79) | 13 |
 | Sabot rounds | Recoilless rifle and anti-tank gun; may be mixed with others | Compendium: anti-tank gun and tank gun; no mixing (p. 80) | 16 |
 | Flaming oil loads for the oil gun | Ignite after two phases | Compendium: one phase (p. 80) | 19 |
 | Streamlined body | Top speed rises by 10 mph | Compendium: by 10% (p. 51) | 20 |
