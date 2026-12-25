@@ -13,7 +13,7 @@ import {drownPlant} from "./drowning.mjs";
 import {wheelPoint,knownWheelPosition,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
 
 const ID="ballistic-asphalt";
-const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
+const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle",curb:"curb",crashBarrier:"crash barrier"};
 
 // Classic p. 37: whether a pedestrian token's quarter-inch square overlaps a
 // rubble Region's interior (on its level and elevation), as rubble movement
@@ -74,7 +74,7 @@ function noteText(step) {
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
   case "rubble-blocked":return `${label}: vehicles cannot enter rubble; the GM resolves the contact with the rubble collision control in the GM adjudication panel, or repositions the vehicle`;
   case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
-  case "fixed-obstacle":return `${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
+  case "fixed-obstacle":return step.unbreakable?`${label}: contact with a crash barrier, which does not break; resolve it with the collision tools`:`${label}: contact with a fixed obstacle${step.dp?` (${step.dp} DP)`:""}; resolve it with the collision tools`;
   default:throw new Error(`Unknown terrain note: ${step.code}`);
   }
 }
@@ -176,6 +176,14 @@ export async function settleCountedTerrain(actor,terrain) {
   return saveCountedTerrain(actor,terrain.phase,terrain.resolver.counted);
 }
 
+// When a move's terrain walk is cut short by an error, the end-of-move save and its warning never run. This saves
+// the record again and, if it is still not confirmed, tells the GM, so the unconfirmed save is not lost with the
+// error. It never throws: the caller is already reporting the original failure.
+export async function reportCountedTerrain(actor,terrain) {
+  try{for(const line of await settleCountedTerrain(actor,terrain))gmNotice(`${line}.`);}
+  catch(error){console.warn("ballistic-asphalt | terrain counted this phase not reported",error);}
+}
+
 // For a move that does not resolve zone events (a roll or vault): the Regions under the counter at `pose`, where
 // it began, are recorded as met this phase, as an ordinary move records them.
 export async function countTerrainUnder(actor,token,pose,state,{tokenPose}) {
@@ -188,6 +196,10 @@ export async function countTerrainUnder(actor,token,pose,state,{tokenPose}) {
 // the recorded surface and the GM is told once.
 export function surfaceReader(actor,token,{tokenPose}) {
   let read=null;
+  const failed=error=>{
+    console.warn("ballistic-asphalt | surface under a hazard not read",error);
+    gmNotice(`${actor.name}: the surface under a hazard could not be read (${failureText(error)}); the recorded surface was used.`);
+  };
   const reader=()=>{
     if(read)return read;
     try {
@@ -196,10 +208,10 @@ export function surfaceReader(actor,token,{tokenPose}) {
       const setting=sceneUnmarkedGround(token.parent);
       if(!surfaceRulesApply(regions,setting))return read=()=>null;
       const design=actor.system.design??{},shape={length:geometry.length,width:geometry.width,body:design.body,reversed:Boolean(design.reversed)};
-      return read=pose=>footprintSurface(regions,pose,shape,setting).surface;
+      // A pose that cannot be read falls back to the recorded surface too, and no later pose is tried.
+      return read=pose=>{try{return footprintSurface(regions,pose,shape,setting).surface;}catch(error){failed(error);read=()=>null;return null;}};
     } catch(error) {
-      console.warn("ballistic-asphalt | surface under a hazard not read",error);
-      gmNotice(`${actor.name}: the surface under a hazard could not be read (${failureText(error)}); the recorded surface was used.`);
+      failed(error);
       return read=()=>null;
     }
   };
