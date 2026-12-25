@@ -6,6 +6,7 @@ import {meleeAdjacent} from "../rules/melee.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {encounterSceneId} from "./encounter-scene.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 function extinguisherFor(actor,id) {
   const item=actor.items.get(id);
   if(item?.system.kind!=="personalExtinguisher"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1)throw new Error("Choose an available carried portable extinguisher.");return item;
@@ -33,7 +34,7 @@ export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor
     if(["sprint","crawl"].includes(ped.pace))throw new Error("Stop sprinting or crawling before using the extinguisher.");
     const source=await tokenFor(actor,payload.tokenUuid,user),first=tokenPose(source),second=tokenPose(target);
     if(source.parent.id!==target.parent.id||!meleeAdjacent(first.pose,second.pose,second))throw new Error("Stand in an adjacent occupied square to reach the burning vehicle.");
-    if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.pose.x*first.scale,y:first.pose.y*first.scale},{x:second.pose.x*first.scale,y:second.pose.y*first.scale},{type:"sight",mode:"any"}))throw new Error("A wall prevents reaching the fire.");
+    if(wallBlocksSight(wallsAt(source),{x:first.pose.x*first.scale,y:first.pose.y*first.scale},{x:second.pose.x*first.scale,y:second.pose.y*first.scale}))throw new Error("A wall prevents reaching the fire.");
   } else if(!state.participants.includes(vehicle.uuid)||!vehicle.system.crew.some(member=>member.actorId===actor.id)||actor.system.seatedVehicle&&actor.system.seatedVehicle!==vehicle.uuid)throw new Error("Use the extinguisher inside the occupied vehicle or stand beside the target.");
   await assertMovementComplete(state);
   const fireType=portableFireSource(payload.fireType),result=await roll("1d6"),success=portableExtinguisherSuccess(fireType,result.total);

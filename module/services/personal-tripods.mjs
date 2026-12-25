@@ -22,6 +22,7 @@ import {
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {chargeCampaign} from "./funds.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -35,7 +36,7 @@ function checkReach(item, pose, label = "tripod") {
   if (!where?.scene || where.scene !== pose.scene || Math.max(Math.abs(where.x - pose.x), Math.abs(where.y - pose.y)) > 0.25 + 1e-8) {
     throw new Error(`Stand beside the deployed ${label} in its recorded scene.`);
   }
-  if (CONFIG.Canvas.polygonBackends.sight.testCollision({x: pose.x * pose.scale, y: pose.y * pose.scale}, {x: where.x * pose.scale, y: where.y * pose.scale}, {type: "sight", mode: "any"})) {
+  if (wallBlocksSight({scene: pose.scene, level: pose.level}, {x: pose.x * pose.scale, y: pose.y * pose.scale}, {x: where.x * pose.scale, y: where.y * pose.scale})) {
     throw new Error(`A wall blocks access to the ${label}.`);
   }
 }
@@ -57,7 +58,7 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     const tok = actor.getActiveTokens(false, true).find(t => t.parent.id === canvas.scene?.id);
     if (!tok) return {};
     const shape = tokenPose(tok);
-    return {scene: tok.parent.id, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
+    return {scene: tok.parent.id, level: wallsAt(tok).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
   };
   if (["setupTripod", "buyTripod"].includes(action)) {
     const item = tripodWeapon(payload.preset, {
@@ -104,7 +105,7 @@ async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, ass
     const token = actor.getActiveTokens(false, true).find(t => t.parent.id === canvas.scene?.id);
     if (!token) return {};
     const shape = tokenPose(token);
-    return {scene: token.parent.id, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
+    return {scene: token.parent.id, level: wallsAt(token).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
   }
   if (payload.phase !== `${state.id}:${state.turn}:${state.phase}`) throw new Error("Use the current encounter phase.");
   const ped = actor.system.pedestrian ?? {};
@@ -118,7 +119,7 @@ async function onFootPose(actor, payload, state, user, {tokenFor, tokenPose, ass
   await assertMovementComplete(state);
   const token = await tokenFor(actor, payload.tokenUuid, user);
   const shape = tokenPose(token);
-  return {scene: token.parent.id, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
+  return {scene: token.parent.id, level: wallsAt(token).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
 }
 
 export async function changeTripod(actor, payload, state, user, deps) {
@@ -229,7 +230,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const source = await tokenFor(carrier ?? actor, carrier ? payload.carrierTokenUuid : payload.tokenUuid, user);
   const sourceShape = tokenPose(source);
   if (foot) {
-    const pose = {scene: source.parent.id, x: sourceShape.pose.x, y: sourceShape.pose.y, scale: sourceShape.scale};
+    const pose = {scene: source.parent.id, level: wallsAt(source).level, x: sourceShape.pose.x, y: sourceShape.pose.y, scale: sourceShape.scale};
     checkReach(weapon, pose, "tripod weapon");
     if (battery?.system.wearMode === "laidDown") checkReach(battery, pose, "tripod battery");
   }
@@ -258,7 +259,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   }
   const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
   const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
-  if (CONFIG.Canvas.polygonBackends.sight.testCollision(origin, destination, {type: "sight", mode: "any"})) {
+  if (wallBlocksSight(wallsAt(source), origin, destination)) {
     throw new Error("A wall blocks the line of fire.");
   }
   const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};

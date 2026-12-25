@@ -65,6 +65,8 @@ export class Document {
   async deleteEmbeddedDocuments(type,ids){for(let i=this.items.length-1;i>=0;i--)if(ids.includes(this.items[i].id))this.items.splice(i,1);}
   async getTokenDocument(data={}){const actor=this;return {toObject:()=>({...structuredClone(data),actorId:actor.id,fixtureActor:actor})};}
   getActiveTokens(linked=false){return [...documents.values()].filter(value=>value.documentName==="Token"&&value.actor===this&&(!linked||value.actorLink!==false));}
+  // Foundry's Actor#getDependentTokens: this actor's counters on the given scenes, viewed or not.
+  getDependentTokens({scenes,linked=false}={}){const list=scenes?[scenes].flat():null;return this.getActiveTokens(linked).filter(token=>!list||list.includes(token.parent));}
 }
 export function driver(name){return new Document("driver",name,{health:{value:3,max:3},bodyArmor:{value:0,max:0},driving:0,gunnery:0,computer:0,lastFired:""});}
 export function vehicle(name,person){return new Document("vehicle",name,{design:{body:"midsize",chassis:"standard",suspension:"heavy",plant:"car3",tire:"resistant",armorType:"plastic",wheels:4,budget:0},speed:0,handling:3,handlingClass:3,reflex:0,acceleration:5,topSpeed:100,power:{value:250,max:250},crew:[{actorId:person.id,role:"driver"}],tires:[{label:"Tire 1",corner:"front-left",value:9,max:9}],armor:Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:20,max:20,metal:0,metalMax:0}])),turnState:{},burning:false,destroyed:false});}

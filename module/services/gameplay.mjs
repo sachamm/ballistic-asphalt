@@ -100,7 +100,8 @@ import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
-import {recordedEncounterScene,encounterScene,encounterSceneId,sceneById} from "./encounter-scene.mjs";
+import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
@@ -226,7 +227,7 @@ function crewActor(actor, id, role, {driving=false}={}) {
 // facing plus 180 degrees. The saved counter's facing is current (crash
 // movement can turn it without a recorded move); `fallback` is used only
 // when the vehicle has no active counter.
-function headingOfTravel(actor,fallback,token=actor.getActiveTokens(false,true)[0]) {
+function headingOfTravel(actor,fallback,token=encounterCounters(actor,encounter())[0]) {
   const rotation=token?.toObject?.(true)?.rotation??token?.rotation??fallback;
   return rotation===undefined?0:travelHeadingOf({rotation},actor.system.speed);
 }
@@ -622,7 +623,7 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
     if(ignoreOriginVehicle&&overlaps(counterCorners({...point,rotation:0},1e-6,1e-6),polygon))continue;
     if(path.some(pose=>overlaps(counterCorners(pose,1e-6,1e-6),polygon)))return true;
   }
-  return CONFIG.Canvas.polygonBackends.sight.testCollision({x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{type:"sight",mode:"any"});
+  return wallBlocksSight(wallsAt(target),{x:point.x*shape.scale,y:point.y*shape.scale},{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale});
 }
 // The exposed pedestrians a burst reaches, uncovered, from the scene as it is. With `levels` (a road field's), only counters on those levels (#204).
 function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignoreOriginVehicle=false,levels=null}={}) {
@@ -1054,7 +1055,7 @@ function requireFlightCounter(actor,token) {
 function counterInFlight(token) {
   const actor=token?.actor;if(!actor)return false;
   const flight=flightOf(actor);if(!flight)return false;
-  return flight.counter?flight.counter===token.uuid:actor.getActiveTokens(false,true)[0]?.uuid===token.uuid;
+  return flight.counter?flight.counter===token.uuid:encounterCounters(actor,encounter())[0]?.uuid===token.uuid;
 }
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
@@ -1068,7 +1069,7 @@ function oilAt(token,state,at=null) {
 }
 // The flight's counter (bound, else the first active one); a missing bound counter stops the GM.
 function flightCounter(actor) {
-  const bound=actor.system.turnState?.airborne?.counter,tokens=actor.getActiveTokens(false,true);
+  const bound=actor.system.turnState?.airborne?.counter,tokens=encounterCounters(actor,encounter());
   if(!bound)return tokens[0];
   const token=tokens.find(entry=>entry.uuid===bound);
   if(!token)throw new Error(`${actor.name}'s flight belongs to a counter that is no longer on the scene; the GM reviews the flight.`);
@@ -1077,7 +1078,7 @@ function flightCounter(actor) {
 // The counter taking off: the one named, else the vehicle's only active
 // counter. Without an entered angle, the ramp marker under it is read.
 function takeoffRequest(actor,payload) {
-  const tokens=actor.getActiveTokens(false,true);
+  const tokens=encounterCounters(actor,encounter());
   let token=tokens[0]??null;
   if(payload.tokenUuid){token=tokens.find(entry=>entry.uuid===payload.tokenUuid);if(!token)throw new Error("Choose one of this vehicle's counters for the takeoff.");}
   else if(tokens.length>1)throw new Error("This vehicle has several counters; choose the one taking off.");
@@ -1098,7 +1099,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   await refreshHandlingEquipment(actor);
   // Worked out from these facts, read before its dice (stepBase, seen).
   // `at` reads oil where the event happened; otherwise the saved token pose.
-  const token=counter??actor.getActiveTokens(false,true)[0],oil=()=>road&&difficulty>0&&oilAt(token,state,at);
+  const token=counter??encounterCounters(actor,state)[0],oil=()=>road&&difficulty>0&&oilAt(token,state,at);
   const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),brakeControl:installedWorking(target.items.contents,"brakeControl")}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
@@ -1891,7 +1892,7 @@ async function advancePhase(user,payload) {
   if(state.phase===5&&!fireDone) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
     if(actor.type==="driver") {
-      const token=actor.getActiveTokens(false,true)[0];
+      const token=encounterCounters(actor,state)[0];
       if(token&&pedestrianRoadKinds(token,state).has("burningOil"))summaries.push(await injurePerson(actor,1,state,{environmentalFire:true,cause:"burning oil"}));
       continue;
     }
@@ -2775,7 +2776,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const arc=vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
   const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
-  if(CONFIG.Canvas.polygonBackends.sight.testCollision(origin,destination,{type:"sight",mode:"any"}))throw new Error("A wall blocks the line of fire.");
+  if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
@@ -3136,7 +3137,7 @@ async function automaticFire(state) {
   const reports=[];
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
-    const token=actor.getActiveTokens(false,true)[0];if(!token)continue;
+    const token=encounterCounters(actor,state)[0];if(!token)continue;
     const dropDue=()=>movementSchedule(actor.system.speed)[state.phase-1]||(actor.system.speed===0&&state.phase===5);
     // Scheduling eligibility, also read again in each shot's commit check.
     const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&weapon.system.mount!=="turret"&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);

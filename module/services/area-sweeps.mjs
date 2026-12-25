@@ -13,6 +13,7 @@ import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 
 const facing = (source, target) => {
   const angle = targetBearing(source, target);
@@ -104,7 +105,7 @@ export async function areaSweep(actor, payload, state, user, {
     if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
     const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
     const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
-    if (CONFIG.Canvas.polygonBackends.sight.testCollision(origin, destination, {type: "sight", mode: "any"})) {
+    if (wallBlocksSight(wallsAt(source), origin, destination)) {
       throw new Error(`A wall blocks the line of fire to ${target.name ?? target.actor.name}.`);
     }
     const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
