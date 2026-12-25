@@ -5099,7 +5099,8 @@ page gives one a bulk of 2 GE, but its list of weapons that have extended clips
 is pistols, submachine guns and rifles.
 
 `module/services/personal-grenade-launcher.mjs` fires the next round for a
-pedestrian or a vehicle's occupant (below). On foot it uses the throw's on-foot guards and carry limit, the
+pedestrian or a vehicle's occupant (below). On foot it uses the throw's on-foot
+guards. Both use the throw's carry limit, the
 shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
 four inches), Handgunner skill with the wound penalty, and the throw's vision and
 cloud penalties. The record goes into the existing grenade lifecycle with
@@ -5122,7 +5123,7 @@ refunded, if an encounter started or the launcher became unusable while it was p
 and any load is undone if an encounter started while the launcher write was pending.
 Only a ledger entry this attempt created stands in for a lost payment response. A shot
 is recorded only while both the launcher and the firing action still show it, and
-while every firing check (on foot, controls, carrying limit, an available launcher
+while every firing check (position, controls, carrying limit, an available launcher
 with a valid record) still passes. Each tracked document is also fingerprinted apart from the
 fields the command writes, so any other edit to the launcher or character (range,
 to-hit, storage, durability, magazines, wounds, skills and so on; only funds, ledger and
