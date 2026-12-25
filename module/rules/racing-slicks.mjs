@@ -18,10 +18,10 @@ export function slickSlip(slick,slippery) {
   finite(slippery,"Surface difficulty",{min:0,integer:true});
   return slick&&slippery>0?Math.max(0,SLICK_SLIPPERY_DIFFICULTY-slippery):0;
 }
-// The hazard a road field gives a vehicle on slicks: oil of either kind is at least D3.
+// The hazard a road field gives a vehicle on slicks: oil of either kind, or ice, is at least D3.
 export function slickFieldHazard(slick,kind,hazard) {
   finite(hazard,"Hazard",{min:0,integer:true});
-  return slick&&(kind==="oil"||kind==="burningOil")?Math.max(SLICK_OIL_HAZARD,hazard):hazard;
+  return slick&&(kind==="oil"||kind==="burningOil"||kind==="ice")?Math.max(SLICK_OIL_HAZARD,hazard):hazard;
 }
 // Tire damage from spikes, debris, an obstacle or open country, to a slick or another tire.
 export function slickDamage(slick,damage) {

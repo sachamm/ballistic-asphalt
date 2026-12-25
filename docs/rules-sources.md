@@ -8104,8 +8104,8 @@ fields are unchanged: the mark is new and off.
 - High-temperature fuel and glow paint are sold for the heavy igniting oil and paint dispensers too, since their
   pages offer them for any such weapon.
 
-**Not entered from this page yet.** The two ice droppers (ice is a new kind of field), the gas streamers (aimed
-side clouds five inches long), the cloud bomb and the flame cloud weapons (step 7).
+**Not entered from this page yet.** The gas streamers (aimed side clouds five inches long), the cloud bomb and the
+flame cloud weapons (step 7). The two ice dispensers were entered later; see "Ice dispensers and ice patches".
 
 Tests: `tests/heavy-droppers.test.mjs`.
 
@@ -8951,3 +8951,43 @@ area sweeps, and grenades aimed at a lit point.
 - The hand flare launcher (2038, p. 33) is still not entered; a person on foot has no ground-point shot yet.
 
 Tests: `tests/flare-rounds.test.mjs`.
+
+## Ice dispensers and ice patches, December 25, 2026 (Issue #27, step 4)
+
+Source: Compendium, second edition (1990), p. 79 (the two dispensers and what their ice does), p. 9 (the ice road
+condition) and p. 54 (racing slicks on ice). Each number was read from the page image.
+
+| Entry | DP | Price | Weight | Spaces | Shots | A shot | Counter |
+|---|---|---|---|---|---|---|---|
+| Ice patch dispenser | 3 | $750 | 50 lb | 2 | 25 | $20, 2 lb | 1 by ½ inch |
+| Heavy-duty ice patch dispenser | 4 | $1,000 | 100 lb | 3 | 10 | $100, 10 lb | 2 by 1 inch |
+
+Loaded, they come to $1,250 and 100 lb, and $2,000 and 200 lb, as the page lists. Both are sold only in a world that
+allows the Compendium and are declared with the dropped liquids, where the page lists them.
+
+**The rule.**
+- A dispenser lays an ice patch (road field kind `ice`) as an oil dispenser lays its slick. The patch does not expire.
+- A vehicle that drives onto a patch takes a D2 hazard, once for each time it comes onto the patch
+  (`zoneEffect` in `module/rules/hazards.mjs`). On racing slicks it is D3 (p. 54).
+- A maneuver made while any part of the path is on ice is D4 harder (`module/rules/move-plan.mjs`). On racing slicks
+  it is no harder again, since slicks already count ice as D4.
+- Burning oil that overlaps a patch on the same scene level melts it: the patch is removed when the phase ends
+  (`meltedIce` in `module/rules/ice.mjs`). The water left has no effect of its own.
+
+**Decisions, for Sacha to confirm.**
+- Page 79 names only maneuvers for the D4. Page 9 says ice adds D4 to any hazard or maneuver. We apply both: another
+  hazard met while the vehicle is on a patch is also D4 harder. The D2 for driving onto the patch is not raised by
+  the patch itself, as burning oil's own hazard is not raised by its oil.
+- Ice and oil under the same vehicle both add (D4 and D2), as rain and oil already do.
+- Ice does not give the -1 that oil gives to weapons fired from a vehicle on it; neither page says it does.
+- People on foot are not affected by ice; the pages give no rule for them.
+
+**Not built.**
+- The page also melts a patch hit by a flamethrower or by a napalm mine going off. A flamethrower cannot be aimed
+  at a field yet and napalm mines are not entered, so the GM removes the patch by hand in those cases.
+- An ice patch dropped in water is laid as on a road. The page gives no rule for it on land.
+- Ice rounds for the oil gun (p. 81) wait for the oil gun.
+
+Saved worlds are unchanged: `ice` is a new field kind and nothing existing uses it.
+
+Tests: `tests/ice-droppers.test.mjs`.

@@ -4,6 +4,7 @@ import {movementPreview,sweptPoses,overlaps,counterCorners} from "./geometry.mjs
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview} from "./special-movement.mjs";
 import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
 import {slickSlip} from "./racing-slicks.mjs";
+import {ICE_DIFFICULTY} from "./ice.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
@@ -78,9 +79,12 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   }
   const oily=payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone));
   if(oily)difficulty+=2;
+  // A maneuver on an ice patch is D4 harder (Compendium 1990, p. 79). A counter in flight is on no surface.
+  const icy=payload.kind!=="straight"&&!flight&&zones.some(zone=>zone.kind==="ice"&&zoneContact(path,geometry.length,geometry.width,zone));
+  if(icy)difficulty+=ICE_DIFFICULTY;
   // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
   // in flight is on no surface.
-  if(payload.kind!=="straight"&&!flight)difficulty+=slickSlip(slick,(oily?2:0)+weatherDifficulty(moveConditions));
+  if(payload.kind!=="straight"&&!flight)difficulty+=slickSlip(slick,(oily?2:0)+(icy?ICE_DIFFICULTY:0)+weatherDifficulty(moveConditions));
   // A counter in flight passes over ground counters; the GM adjudicates a
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.

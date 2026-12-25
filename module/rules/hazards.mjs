@@ -30,7 +30,7 @@ export function hazardState(data,state) {
   return {...data};
 }
 
-export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint","irritant"];
+export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint","irritant","ice"];
 export function tirePoint(pose,corner,length,width) {
   choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
   const forward=(corner.startsWith("front")?1:-1)*length/2;
@@ -75,7 +75,8 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,load=""}={}) 
   if(loaded==="highTemperature")return {road:2,hazard:1,tireDamage:"1d6",tireHalf:false,underbodyDamage:"1d6",consumed:false,burst:false,fireModifier:4,burnDuration:1,painted:false};
   return {
     road:["oil","burningOil"].includes(kind)?2:0,
-    hazard:kind==="burningOil"?1:0,
+    // Driving onto an ice patch is a D2 hazard (Compendium 1990, p. 79).
+    hazard:kind==="burningOil"?1:kind==="ice"?2:0,
     tireDamage:kind==="improvedMine"&&triggered?"1d6-3":kind==="mine"&&triggered?"1d6":kind==="spikes"&&triggered?"1d6":kind==="burningOil"?"1d6-2":"0",
     tireHalf:kind==="spikes"&&solid,
     underbodyDamage:kind==="improvedMine"&&triggered?"2d6+3":kind==="mine"&&triggered?"2d6":kind==="burningOil"?"1d6-2":"0",

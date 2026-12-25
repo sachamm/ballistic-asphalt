@@ -33,6 +33,8 @@ const KIND_CLASSES=Object.freeze({
   spikes:"droppedSolid",
   oil:"droppedLiquid",
   burningOil:"droppedLiquid",
+  // Compendium 1990 p. 79 lists the ice dispensers with the dropped liquids.
+  ice:"droppedLiquid",
   smoke:"droppedGas",
   paint:"droppedGas"
 });

@@ -148,6 +148,9 @@ Object.assign(PRESETS, {
   heavyPaint: compendiumWeapon(79,"Heavy-duty paint dispenser",7,"0",800,50,2,3,10,40,8,{kind: "paint",mount: "rear",heavyField: true}),
   heavyOil: compendiumWeapon(79,"Heavy-duty oil dispenser",7,"0",500,50,3,4,10,40,8,{kind: "oil",mount: "rear",heavyField: true}),
   heavyBurningOil: compendiumWeapon(79,"Heavy-duty igniting oil dispenser",7,"1d6-2",550,60,3,4,10,140,8,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2,heavyField: true}),
+  // Ice dispensers (p. 79): a patch of ice on the road; the heavy-duty one lays a counter twice as long and wide.
+  iceDropper: compendiumWeapon(79,"Ice patch dispenser",7,"0",750,50,2,3,25,20,2,{kind: "ice",mount: "rear"}),
+  heavyIceDropper: compendiumWeapon(79,"Heavy-duty ice patch dispenser",7,"0",1000,100,3,4,10,100,10,{kind: "ice",mount: "rear",heavyField: true}),
   scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a
