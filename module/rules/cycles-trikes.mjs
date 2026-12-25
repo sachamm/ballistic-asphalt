@@ -17,7 +17,7 @@ export const SIDECAR_SUSPENSIONS = {
   offroad: {costFactor: 3, hc: 2}
 };
 
-export const DROPPED_WEAPON_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "ice"];
+export const DROPPED_WEAPON_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "ice", "flameCloud"];
 
 export function isCycleBody(body = "") {
   return String(body).startsWith("cycle");

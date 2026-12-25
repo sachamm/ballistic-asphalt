@@ -18,7 +18,7 @@ export function smokeLineCounters(damage) {
 export const smokeLineLength=data=>Number.isInteger(data?.smokeLine)&&data.smokeLine>0?data.smokeLine:0;
 // A cloud streamer (Compendium 1990, p. 79) lays a line this many counters long from the side it is mounted on.
 export const STREAMER_COUNTERS=5;
-export const STREAMER_LOADS=Object.freeze(["smoke","irritant","paint"]);
+export const STREAMER_LOADS=Object.freeze(["smoke","irritant","paint","flameCloud"]);
 // Whether this weapon is a cloud streamer: it names the field its line is made of.
 export const cloudStreamer=data=>STREAMER_LOADS.includes(data?.lineKind)&&smokeLineLength(data)>0;
 // The field its counters are: a streamer's own load; for a rocket, tear gas when so loaded, else smoke.

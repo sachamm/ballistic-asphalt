@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Flame clouds (Compendium, second edition, 1990, pp. 31, 79 and 85), for
+  worlds that allow it: a dispenser, a heavy-duty dispenser, a streamer and
+  a one-shot discharger. The cloud lights a phase after it is laid, burns
+  for two turns and leaves smoke. A vehicle in it takes 1d6-1 on every armor
+  facing and every tire; driving in is a D2 hazard.
 - Laser guidance (Compendium, second edition, 1990, pp. 78 and 83), for
   worlds that allow it: a targeting beam that does no damage, tuning for any
   vehicle laser ($500) and guided rockets ($200 each). Fired through a weapon
