@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Component armor for a linked set (Compendium, 1990, p. 85): identical
+  weapons joined by one link on one mount can be armored together. Each
+  gets the same points, priced by its own space, and the set's armor
+  takes one space.
 - Car-top carrier (Compendium, 1990, p. 88), for worlds that allow it: a
   cargo box on a car's roof in three sizes, with its own armor on five
   sides. It takes a tenth off the top speed, is a target of its own, and
