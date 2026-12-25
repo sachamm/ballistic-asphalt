@@ -10363,3 +10363,23 @@ option, `snowTire`, beside steelbelted, radial, off-road, fireproof and racing s
 
 Saved worlds are unchanged: the option is new and off on every existing vehicle and stored tire, and tire keys and
 specifications recorded without it read as before.
+
+## Catalogue check, December 25, 2026 (Issue #38)
+
+Every catalogue entry was compared with its page image; [catalogue-check.md](catalogue-check.md) lists the pages and
+results. No number was wrong. These compatibility rules were, and are corrected.
+
+- **Passengers and cargo areas (Classic p. 51).** A passenger takes one space. Passengers fill whole free spaces of
+  the cargo area first and the body after that. Someone hit in a cargo area is still found with the rest of the crew;
+  the page gives no other rule.
+- **A cycle's passenger (p. 51).** The first takes no space and adds 150 lb. Assigning a second is refused. A saved
+  cycle that already has two keeps both, and the second still takes a space.
+- **A sidecar's rider (p. 51).** One space, or two when a weapon is mounted on the sidecar: here the rider can fire
+  those weapons, and weapon controls take the second space.
+- **A reversed trike (pp. 52, 54).** The sheet shows the space it has after the reversal. A facing may hold a third
+  of that. The lower limit applies until the vehicle is first built.
+- **The compact television (Catalog from Hell p. 67)** is lost with the power plant.
+
+**Saved worlds.** The first three only allow more than before, so no saved vehicle becomes invalid. A reversed heavy
+trike already built with four spaces of weapons on one side keeps them and can still be serviced. A compact
+television already on a vehicle keeps its saved values and is not lost with the engine; one added from now on is.

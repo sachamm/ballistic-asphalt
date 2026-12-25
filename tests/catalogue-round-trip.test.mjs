@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Issue #38: every catalogue entry keeps its checked numbers through design, installation, crew assignment, a save
+// and reopening, and campaign service; and an Item already on a vehicle keeps its own values when the catalogue
+// changes. The numbers are tests/fixtures/catalogue-values.mjs, not the catalogue's own.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {INSTALLABLE_PRESETS} from "../module/data/equipment.mjs";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {PUBLICATIONS,publicationSettingKey} from "../module/rules/publications.mjs";
+import {designFor} from "../module/services/gameplay.mjs";
+import {VEHICLE_ENTRIES,PERSONAL_ENTRIES} from "./fixtures/catalogue-values.mjs";
+import {reopened} from "./support/data-model.mjs";
+import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
+
+const rows=entries=>entries.flatMap(({publication,page,rows})=>Object.entries(rows).map(([key,values])=>({key,publication,page,values})));
+const source=preset=>preset.flags["ballistic-asphalt"].source;
+
+// A clean world with every publication allowed and every service roll a success.
+function world() {
+  resetGameplay();
+  const settings=game.settings.get;
+  game.settings.get=(scope,key)=>Object.keys(PUBLICATIONS).some(id=>key===publicationSettingKey(id))||settings(scope,key);
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){this.total=12;this.dice=[{results:[{result:6,active:true},{result:6,active:true}]}];return this;}};
+}
+beforeEach(world);
+
+const CYCLE_ONLY=["jettisonJoining","cycleBlades"];
+const plain=points=>({value:points,max:points,metal:0,metalMax:0});
+// The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
+// cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant.
+function host(key) {
+  const pilot=driver("Pilot"),gunner=driver("Gunner"),cycle=CYCLE_ONLY.includes(key),car=vehicle("Host",pilot);
+  pilot.system.mechanic=3;game.actors.push(pilot,gunner,car);
+  car.system.design=cycle
+    ?{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"}
+    :{body:"van",chassis:"extraHeavy",suspension:"heavy",plant:key==="heavyTransmission"?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
+  for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:5);
+  car.system.service={fundsBase:100000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+  return {pilot,gunner,car,cycle};
+}
+// Entries priced or weighed from the vehicle: [cost, weight] on that van. Its body costs $1,000 and its chassis as
+// much again; armor is $30 and 14 lb a point; it has six wheels.
+const ON_THE_VAN={
+  ramplate:[225,35],            // Half as much again as 5 points of front armor in price, half their weight (Classic p. 57)
+  decoyRamplate:[150,70],bumperSpikesFront:[150,70],bumperSpikesRear:[150,70], // five points
+  bodyBlades:[90,42],           // three points
+  rollCage:[900,420],           // $150 and 5 points of weight for each of six sides
+  spoiler:[750,140],airdam:[750,140], // 25 points in price, 10 in weight
+  wheelguard:[50,20],           // 5 points at $10 and 4 lb
+  decoyWheelguard:[2,1],
+  heavyShocks:[2400,30],        // $400 and 5 lb a tire
+  heavyBrakes:[600,0],overdrive:[600,0], // $100 a wheel
+  heavyTransmission:[2000,300], // body and chassis price
+  tireChains:[150,30]           // $25 and 5 lb a tire
+};
+// A launcher is sold empty: its grenades are chosen and paid for one by one.
+const loaded=(key,[cost,weight,spaces,,,,shots=0,shotCost=0,shotWeight=0])=>ON_THE_VAN[key]?[...ON_THE_VAN[key],spaces]
+  :key==="grenadeLauncher"?[cost,weight,spaces]:[cost+shots*shotCost,weight+shots*shotWeight,spaces];
+const totals=car=>{const stats=designFor(car);return {cost:stats.cost,weight:stats.weight,usedSpaces:stats.usedSpaces,errors:stats.errors};};
+const near=(actual,expected,label)=>actual.forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<=0.5+1e-9,`${label}: ${actual} is not ${expected}`));
+
+async function install(car,key) {
+  await command("preset",car,{preset:key});
+  const item=car.items.at(-1);
+  if(key==="wheelguard")await command("configureWheelguard",car,{itemId:item.id,corner:"front-left",plastic:5,metal:0});
+  if(key==="decoyWheelguard")await command("configureWheelguard",car,{itemId:item.id,corner:"front-left",plastic:1,metal:0});
+  return item;
+}
+// Stores the vehicle and everything on it and opens it again, through the real data models.
+async function reopen(car) {
+  car.system=await reopened("vehicle",car.system);
+  for(const item of car.items)item.system=await reopened(item.type,item.system);
+}
+const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
+// The parts with more than one damage point that no repair chart row covers.
+const NO_REPAIR=["portableShopCase","armoredSearchlight","soundSystem","towBar"];
+// A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
+const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
+
+test("the catalogue holds exactly the checked entries, with the checked numbers and pages",()=>{
+  for(const [entries,presets,read] of [
+    [VEHICLE_ENTRIES,INSTALLABLE_PRESETS,data=>[data.cost??0,data.weight??0,data.spaces??0,data.durability.max]],
+    [PERSONAL_ENTRIES,PERSONAL_PRESETS,data=>[data.cost??0,data.ge??0,data.durability.max]]
+  ]) {
+    const checked=rows(entries);
+    assert.deepEqual(checked.map(entry=>entry.key).sort(),Object.keys(presets).sort());
+    for(const {key,publication,page,values} of checked) {
+      const preset=presets[key],data=preset.system,weapon=[data.toHit??0,data.damage??"",data.ammunition?.max??0,data.ammoCost??0];
+      if(entries===VEHICLE_ENTRIES)weapon.push(data.ammoWeight??0);
+      assert.deepEqual(source(preset),{publication,page},key);
+      assert.deepEqual([...read(data),...(preset.type==="weapon"?weapon:[])],values,key);
+    }
+  }
+});
+
+test("every vehicle entry keeps its cost, weight and spaces through design, crew, build, saving, reopening and service",async()=>{
+  let repaired=0,refitted=0;
+  for(const {key,values} of rows(VEHICLE_ENTRIES)) {
+    // An actuator needs its pair of guards; the next test takes it through the same steps.
+    if(key==="guardActuator")continue;
+    world();
+    const {pilot,gunner,car,cycle}=host(key),bare=totals(car),item=await install(car,key),designed=totals(car);
+    near([designed.cost-bare.cost,designed.weight-bare.weight,designed.usedSpaces-bare.usedSpaces],loaded(key,values),key);
+    // The gunner adds 150 lb and two spaces, and nothing to the price; a cycle takes a rider behind its driver.
+    await command("crew",car,{person:gunner.id,role:cycle?"passenger":"gunner"});
+    const crewed=totals(car);
+    // A gunner's turret seats its gunner, so two of the spaces are the turret's own.
+    const seats=cycle||["gunnerTurret3","gunnerPopup3"].includes(key)?0:2;
+    assert.deepEqual([crewed.cost-designed.cost,crewed.weight-designed.weight,crewed.usedSpaces-designed.usedSpaces,crewed.errors],[0,150,seats,[]],key);
+    await command("build",car);
+    assert.deepEqual(totals(car),crewed,`${key} built`);
+    const installed=numbers(item.system);
+    await reopen(car);
+    assert.deepEqual(totals(car),crewed,`${key} reopened`);
+    assert.deepEqual(numbers(item.system),installed,`${key} Item reopened`);
+    const dp=values[3];
+    if(dp>1&&!NO_REPAIR.includes(key)) {
+      item.system.durability.value=dp-1;await serve(car,pilot,"repair",item.id);repaired++;
+      assert.deepEqual([item.system.durability,totals(car)],[{value:dp,max:dp},crewed],`${key} repaired`);
+    } else if(dp>1) {
+      item.system.durability.value=dp-1;await assert.rejects(serve(car,pilot,"repair",item.id),/no supported repair procedure/,key);item.system.durability.value=dp;
+    }
+    // A roll frame is part of the body: it comes out only as scrap.
+    if(key==="rollCage")continue;
+    await serve(car,pilot,"salvage",item.id);
+    await serve(car,pilot,"installPart",`stock:${car.system.service.salvaged.at(-1).inventoryId}`);refitted++;
+    await reopen(car);
+    assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
+    assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
+  }
+  assert.deepEqual([repaired,refitted],[142,257]);
+});
+
+test("a retractable guard pair keeps its numbers through the same steps",async()=>{
+  const {pilot,car}=host("guardActuator"),bare=totals(car),guards=[];
+  for(const corner of ["front-left","front-right"]) {
+    await command("preset",car,{preset:"wheelguard"});guards.push(car.items.at(-1));
+    await command("configureWheelguard",car,{itemId:guards.at(-1).id,corner,plastic:5,metal:0});
+  }
+  await command("preset",car,{preset:"guardActuator"});const actuator=car.items.at(-1);
+  await command("configureGuardPair",car,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised:true});
+  const designed=totals(car);
+  // Two guards at $50 and 20 lb and the $250, 50 lb, one-space actuator (Classic p. 58).
+  assert.deepEqual([designed.cost-bare.cost,designed.weight-bare.weight,designed.usedSpaces-bare.usedSpaces,designed.errors],[350,90,1,[]]);
+  await command("build",car);await reopen(car);
+  assert.deepEqual(totals(car),designed);
+  await serve(car,pilot,"salvage",actuator.id);
+  await serve(car,pilot,"installPart",`stock:${car.system.service.salvaged.at(-1).inventoryId}`);
+  assert.deepEqual([totals(car).cost,totals(car).weight,totals(car).usedSpaces],[designed.cost,designed.weight,designed.usedSpaces]);
+});
+
+test("an Item saved with other values than today's catalogue keeps them",async()=>{
+  // As if the catalogue's price and weight were corrected after these were installed.
+  for(const key of ["gun","laser","extinguisher","turret2","radar","longRadar","compactTelevision"]) {
+    world();
+    const {pilot,car}=host(key),item=await install(car,key),preset=INSTALLABLE_PRESETS[key].system;
+    Object.assign(item.system,{cost:preset.cost+111,weight:preset.weight+7,requiresPlant:false});
+    await command("build",car);await reopen(car);
+    const before=totals(car),kept=numbers(item.system);
+    assert.deepEqual([item.system.cost,item.system.weight,item.system.requiresPlant],[preset.cost+111,preset.weight+7,item.type==="weapon"?undefined:false],key);
+    await command("build",car);
+    if(kept.durability.max>1){item.system.durability.value--;await serve(car,pilot,"repair",item.id);}
+    await serve(car,pilot,"salvage",item.id);
+    await serve(car,pilot,"installPart",`stock:${car.system.service.salvaged.at(-1).inventoryId}`);
+    assert.deepEqual([numbers(car.items.at(-1).system),totals(car)],[kept,before],key);
+  }
+});

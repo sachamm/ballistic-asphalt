@@ -229,7 +229,7 @@ test("vehicle tripod operation requires a dedicated three-space tripodGunner rat
 
   await command("crew", van, {person: pax.id, role: "tripodGunner"});
   const designTripod = designFor(van);
-  assert.equal(designTripod.usedSpaces - designPax.usedSpaces, 2); // passenger 1 space -> tripodGunner 3 spaces
+  assert.equal(designTripod.usedSpaces - designPax.usedSpaces, 3); // a passenger in the cargo area -> tripodGunner 3 spaces
   await command("start");
   // Ground-deployed tripod cannot be fired from inside a moving vehicle
   tripod.system.wearMode = "laidDown";
