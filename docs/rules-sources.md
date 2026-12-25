@@ -5098,8 +5098,8 @@ slot. Not offered, pending Sacha's answer on #16: an extended launcher clip. The
 page gives one a bulk of 2 GE, but its list of weapons that have extended clips
 is pistols, submachine guns and rifles.
 
-`module/services/personal-grenade-launcher.mjs` fires the next round from an
-on-foot participant. It uses the throw's on-foot guards and carry limit, the
+`module/services/personal-grenade-launcher.mjs` fires the next round for a
+pedestrian or a vehicle's occupant (below). On foot it uses the throw's on-foot guards and carry limit, the
 shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
 four inches), Handgunner skill with the wound penalty, and the throw's vision and
 cloud penalties. The record goes into the existing grenade lifecycle with
@@ -5136,6 +5136,25 @@ whose writes are serialized by the primary GM's command queue. A queued command 
 is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
 by re-reading the document or ledger. A setup
 load never writes campaign data. The original error is always kept.
+
+### Firing it from a vehicle
+
+The launcher is on the p. 47 hand-weapon list, so it follows the p. 34 rule for
+any hand weapon: minus 3 for the driver of a moving vehicle, minus 1 for a gunner
+or passenger, nothing when the vehicle is stopped. Page 25 limits it to the left
+or right arc of a car, truck or sidecar and gives a cycle's driver every
+direction. These are the rules the other hand weapons already use here, with
+the same maneuver, crash and airborne penalties.
+
+*Reading, for Sacha to confirm (#16):* the p. 35 rules for a vehicle, a flat
+minus 2 and a natural 2 or 3 that leaves the grenade inside, are worded for a
+grenade that is thrown or dropped. They are not applied to a launched one, so a
+natural 2 or 3 is an ordinary bad miss. The flight record keeps the vehicle, so
+its own counter never deflects the shot, and leaves out `fromVehicle`, which is
+what marks a throw. The seat, role, speed, maneuver state and counter are checked
+again after the launcher and firing action are written; a change undoes both.
+
+### Purchase and save order
 
 A purchase pays first through the keyed funds ledger (#141): one entry under the
 command's transaction id, with the planned load in the campaign log of the same

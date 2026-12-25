@@ -27,6 +27,10 @@
 - Hand-held grenade launchers take spare clips: $50 plus five grenades in the
   order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
   weapon, and the removed clip keeps the grenades it still holds.
+- A hand-held grenade launcher can be fired from inside a vehicle, through the
+  side you choose (cycle drivers any way). While the vehicle moves, the driver
+  takes -3 and anyone else aboard -1. It can't be dropped inside like a thrown
+  grenade.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is
