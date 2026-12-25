@@ -11,7 +11,7 @@ import {phaseStamp} from "./hazards.mjs";
 import {GRENADE_BLASTS} from "./grenade-payloads.mjs";
 import {personalLoad} from "./personal-equipment.mjs";
 import {personalCarryLimit} from "./personal-armor.mjs";
-import {personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
+import {personalLauncherClip,personalLauncherItem,personalLauncherLimits,personalLauncherRounds} from "./personal-grenade-launcher.mjs";
 import {personalFiringVehicles} from "./personal-readiness.mjs";
 
 // Concussion and flash (#19 slices 1 and 2) are applied automatically; tear gas and foam stay gated.
@@ -82,9 +82,16 @@ export const LAUNCHER_ON_FOOT="Hand-held grenade launchers currently fire only f
 // A hand-held grenade launcher item that can be loaded or fired.
 export function launcherItemRefusal(item) {
   if(!personalLauncherItem(item)||item.type!=="weapon")return "Choose a hand-held grenade launcher.";
-  if(item.system.storedIn)return "Retrieve this launcher from its container first.";
-  if((item.system.quantity??1)!==1)return "Use individual launcher records.";
-  if(item.system.durability.value<=0)return "The launcher is destroyed.";
+  return launcherRecordRefusal(item,"launcher");
+}
+// A launcher or one of its spare clips, to load between encounters.
+export function launcherLoadRefusal(item) {
+  return personalLauncherClip(item)?launcherRecordRefusal(item,"clip"):launcherItemRefusal(item);
+}
+function launcherRecordRefusal(item,noun) {
+  if(item.system.storedIn)return `Retrieve this ${noun} from its container first.`;
+  if((item.system.quantity??1)!==1)return `Use individual ${noun} records.`;
+  if(item.system.durability.value<=0)return `The ${noun} is destroyed.`;
   return null;
 }
 // The launcher's own firing checks after the encounter checks. A load that

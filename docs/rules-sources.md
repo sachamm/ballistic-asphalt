@@ -5081,9 +5081,21 @@ payload list, per-type costs and `:impact` surcharge, and keeps one ordered
 five-round load whose count must match the saved rounds. Setup loading may
 replace or append; a setup replacement can also unload the launcher or repair a
 mismatched record. A purchase always appends and debits campaign funds for the
-added rounds only. Loading happens between encounters. The p. 47 row gives no
-spare magazine and Classic gives no field-reload time for this weapon, so neither
-is offered, and the clip, refill and ordinary firearm actions reject it.
+added rounds only. This loading happens between encounters, and the refill and
+ordinary firearm actions reject the launcher.
+
+Spare clips follow the rendered p. 45, which names grenade launchers directly
+(an earlier version of this section said Classic had no such clip; that was
+wrong). A clip costs $50 plus a full load, so all five grenades are listed in
+firing order when it is added, and it takes 1 GE. The same page gives every hand
+weapon a one-turn reload that replaces one magazine and allows nothing else, so
+the launcher uses the ordinary five-phase reload: on foot or seated, the clip
+and the launcher's own magazine change places, each with its grenades in order.
+Both records are saved in one write. Between encounters a spare clip can be
+loaded or topped up like the launcher itself, and it fits a vest's magazine
+slot. Not offered, pending Sacha's answer on #16: an extended launcher clip. The
+page gives one a bulk of 2 GE, but its list of weapons that have extended clips
+is pistols, submachine guns and rifles.
 
 `module/services/personal-grenade-launcher.mjs` fires the next round from an
 on-foot participant. It uses the throw's on-foot guards and carry limit, the

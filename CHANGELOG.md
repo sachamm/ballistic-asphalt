@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hand-held grenade launchers take spare clips: $50 plus five grenades in the
+  order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
+  weapon, and the removed clip keeps the grenades it still holds.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
