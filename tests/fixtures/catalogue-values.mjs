@@ -436,5 +436,10 @@ export const PERSONAL_ENTRIES=[
     machete:[75,2,1,7,"1d6-3",0,0],
     spear:[50,3,1,7,"1d6-2",0,0],
     sword:[200,2,1,7,"1d6-1",0,0]
+  }},
+  {publication:"dueltrack-1986",page:16,rows:{
+    bat:[20,2,1,9,"1d6-2",0,0],
+    heavyChain:[50,1,1,9,"1d6-2",0,0],
+    cycleChain:[30,1,1,9,"1d6-4",0,0]
   }}
 ];
