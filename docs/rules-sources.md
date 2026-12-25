@@ -2849,6 +2849,15 @@ walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
 computer leaves "data communications" programs to the referee, so
 `equipment.vehicle-communications` stays open and no radio action is added.
 
+The walkie-talkie itself is a carried item (`radio` in
+`module/data/personal-equipment.mjs`, issue #16) with the three values the
+rendered p. 47 prints: $250, 1 GE and a three-mile range. The character sheet
+shows the range; the players and GM decide at the table what is said and who
+hears it. Rechecked for this item: the Compendium index and Uncle Albert's 2038
+catalogue repeat the same entry, and no ingested edition adds a talking action,
+channels, jamming or interception, so none is invented. The one-point condition
+is an available/destroyed marker like other small gear, not a printed DP value.
+
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
 Cycles have two facings; cars and trikes have six. The first-build installation
