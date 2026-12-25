@@ -156,6 +156,15 @@ Object.assign(PRESETS, {
   smokeStreamer: compendiumWeapon(79,"Cloud streamer, smoke",7,"0",100,50,1,1,2,50,25,{smokeLine: STREAMER_COUNTERS,lineKind: "smoke"}),
   tearGasStreamer: compendiumWeapon(79,"Cloud streamer, tear gas",7,"0",100,50,1,1,2,100,25,{smokeLine: STREAMER_COUNTERS,lineKind: "irritant",gasLoad: true}),
   paintStreamer: compendiumWeapon(79,"Cloud streamer, paint",7,"0",100,50,1,1,2,50,10,{smokeLine: STREAMER_COUNTERS,lineKind: "paint"}),
+  // One-shot dischargers (p. 85): a single charge on the outside of a facing, 5 lb and no space. Each lays the
+  // counter its dispenser lays. Flame cloud, flechette and point-defense charges are not entered.
+  oilDischarger: compendiumWeapon(85,"Oil discharger",7,"0",50,5,0,1,1,0,0,{kind: "oil",mount: "rear",disposable: true,discharger: true}),
+  burningOilDischarger: compendiumWeapon(85,"Igniting oil discharger",7,"1d6-2",100,5,0,1,1,0,0,{kind: "burningOil",mount: "rear",fireModifier: 3,burnDuration: 2,disposable: true,discharger: true}),
+  iceDischarger: compendiumWeapon(85,"Ice patch discharger",7,"0",75,5,0,1,1,0,0,{kind: "ice",mount: "rear",disposable: true,discharger: true}),
+  paintDischarger: compendiumWeapon(85,"Paint discharger",7,"0",40,5,0,1,1,0,0,{kind: "paint",mount: "rear",disposable: true,discharger: true}),
+  glowPaintDischarger: compendiumWeapon(85,"Glow paint discharger",7,"0",160,5,0,1,1,0,0,{kind: "paint",mount: "rear",fieldLoad: "glow",disposable: true,discharger: true}),
+  smokeDischarger: compendiumWeapon(85,"Smoke discharger",7,"0",50,5,0,1,1,0,0,{kind: "smoke",mount: "rear",disposable: true,discharger: true}),
+  tearGasDischarger: compendiumWeapon(85,"Tear gas discharger",7,"0",75,5,0,1,1,0,0,{kind: "smoke",mount: "rear",gasLoad: true,disposable: true,discharger: true}),
   scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
   heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
   // The fire table on p. 31 has no row for either X-ray beam, so neither has a

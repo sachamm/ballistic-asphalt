@@ -31,7 +31,7 @@ test("each ice dispenser carries the page's row and totals to its loaded price a
     assert.deepEqual([...equipmentGateFor(key).readyActions],[...equipmentGateFor("oil").readyActions],key);
     assert.equal(weaponDeclarationClass(data),"droppedLiquid",key);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.kind==="ice").sort(),Object.keys(ICE).sort());
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.kind==="ice"&&!PRESETS[key].system.discharger).sort(),Object.keys(ICE).sort());
   assert.notEqual(weaponType(PRESETS.iceDropper.system),weaponType(PRESETS.heavyIceDropper.system));
   assert.equal(auditEquipmentPresets().ok,true);
   assert.ok(DROPPED_KINDS.includes("ice"));assert.ok(ZONE_KINDS.includes("ice"));

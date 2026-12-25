@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- One-shot dischargers (Compendium, second edition, 1990, p. 85), for worlds
+  that allow it: oil, igniting oil, ice, paint, glow paint, smoke and tear
+  gas. Each is 5 lb, takes no space and fires once. A facing holds one for
+  each 7.5 feet; a hit on the facing can knock one off and a collision
+  destroys every one there.
 - Cloud streamers (Compendium, second edition, 1990, p. 79), for worlds that
   allow it: a one-space weapon with two shots of smoke, tear gas or paint.
   A shot lays a straight cloud 5 inches long from its mount side, in a

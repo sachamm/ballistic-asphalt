@@ -5,6 +5,7 @@ import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
+import {dischargerErrors} from "./dischargers.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
 
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
@@ -278,6 +279,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cutters.reduce((total,data)=>total+(data.quantity??1),0)>1)errors.push("Install only one brush blade.");
   if(cutters.length&&(armor.front??0)+(metal.front??0)<=0)errors.push("A brush blade needs front armor.");
   if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
+  // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
+  errors.push(...dischargerErrors(items,body));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
