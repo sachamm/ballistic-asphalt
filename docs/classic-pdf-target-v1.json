@@ -1,0 +1,54 @@
+{
+  "id": "classic-2014.pdf-target.2",
+  "registerSha256": "cfca8fcb5f944b7e4f2c57542347618336d257a8faf65555d6a02f916b573dd0",
+  "manifestSha256": "7d271c95e76862b60aae4c6404a60ee4cabf9eb940f809ff6851b5d884520cc8",
+  "publication": "classic-2014",
+  "pdfSha256": "6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f",
+  "corrections": [
+    {
+      "id": "sjgames-classic-errata-2015-04-02",
+      "sha256": "b859ac2634f632a67fc4e2425abcc14a2a64707366e467887a46c1df41c5acf9",
+      "alreadyPresent": [
+        "classic.errata.2015-04-02.p7.phase170",
+        "classic.errata.2015-04-02.p9.recovery",
+        "classic.errata.2015-04-02.p13.controlled-skid-example",
+        "classic.errata.2015-04-02.p15.corner-loss",
+        "classic.errata.2015-04-02.p19.mass-example",
+        "classic.errata.2015-04-02.p27.visibility",
+        "classic.errata.2015-04-02.p33.clouds",
+        "classic.errata.2015-04-02.p48.armor-consistency",
+        "classic.errata.2015-04-02.p57-58.ramplate"
+      ]
+    }
+  ],
+  "options": "all-documented-tracked-separately",
+  "optionReview": [
+    {"candidate":"scenario.pursuit-debris-scatter", "group":"scenario.pursuit-debris-scatter"},
+    {"candidate":"terrain.shoulder-treatment", "group":"terrain.shoulder-treatment"},
+    {"candidate":"governance.referee-discretion", "group":"governance.referee-discretion"},
+    {"candidate":"movement.braking-declaration", "group":"movement.braking-declaration"},
+    {"candidate":"geometry.tabletop-units", "group":"geometry.tabletop-units"},
+    {"candidate":"movement.evening-out", "group":"movement.evening-out"},
+    {"candidate":"collision.head-on-resolution", "group":"collision.occupant-concussion"},
+    {"candidate":"collision.sideswipe-resolution", "group":"collision.occupant-concussion"},
+    {"candidate":"collision.occupant-concussion", "group":"collision.occupant-concussion"},
+    {"candidate":"combat.phase-fire-declaration", "group":"combat.phase-fire-declaration"},
+    {"candidate":"equipment.remote-mines", "group":"equipment.remote-mines"},
+    {"candidate":"character.skill-check", "group":"character.skill-check"},
+    {"candidate":"pedestrian.sprinting", "group":"pedestrian.sprinting"},
+    {"candidate":"pedestrian.vehicle-entry", "group":"pedestrian.vehicle-entry"},
+    {"candidate":"equipment.blended-armor", "group":"equipment.blended-armor"},
+    {"candidate":"construction.six-wheel-chassis", "group":"construction.six-wheel-chassis"},
+    {"candidate":"construction.cycle-armament", "group":"construction.cycle-armament"},
+    {"candidate":"equipment.cycle-blades", "group":"equipment.cycle-blades"},
+    {"candidate":"equipment.universal-turret", "group":"equipment.universal-turret"}
+  ],
+  "openGates": [
+    "option-enumeration",
+    "option-applicability",
+    "source-check",
+    "independent-referee",
+    "human-review",
+    "assistive-technology"
+  ]
+}
