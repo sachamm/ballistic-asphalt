@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {choosePace,pedestrianActionRefusal,stepExhausted,NO_STEP_LEFT,pedestrianAllowance,pedestrianCanMove,pedestrianSpent,pedestrianPhase,pedestrianSpeed,pedestrianStep,tickPedestrian} from "../rules/pedestrians.mjs";
 import {rubbleUnder,rubbleStepRefusal} from "../rules/pedestrian-rubble.mjs";
+import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,ditchStepRefusal,climbStartRefusal,NO_HALF_STEP_LEFT,HALF_SPEED_NOTE,DITCH_CLIMB_PHASES} from "../rules/pedestrian-water.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {settleStairs} from "../rules/pedestrian-stairs.mjs";
@@ -14,7 +15,7 @@ const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 export async function startPedestrian(actor,state) {
   const prior=foundry.utils.deepClone(actor.system.pedestrian??{});
   await resizePedestrianCounters(actor);
-  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,trace:[]})});
+  await actor.update({"system.pedestrian":replace({...prior,encounter:state.id,phase:pedestrianPhase(state),stamp:phaseStamp(state),spent:0,movementTurn:`${state.id}:${state.turn}`,turnMoved:0,turnBudget:0,melee:{},pace:prior.pace??"run",prone:prior.prone??false,standingUntil:null,ditchClimb:null,trace:[]})});
 }
 export async function advancePedestrian(actor,state) {
   const data=actor.system.pedestrian??{};
@@ -49,8 +50,20 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   if(action==="standUp") {
     await actor.update({"system.pedestrian":replace({...data,standingUntil:phaseStamp(state)+5,pace:"stationary"})});return `${actor.name}: standing up; completes in five phases.`;
   }
+  // Sacha's house rule (2026-12-24, #278): climbing out of a ditch 2 ft wide or more takes a full turn. The climb is
+  // five phases spent in the ditch without moving, as standing up takes five phases; the next step from this square
+  // may then leave the ditch.
+  if(action==="climbDitch") {
+    const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);
+    const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+    const here=pedestrianTerrainAt(regions,geometry.pose),context={encounter:state.id,now:phaseStamp(state),pose:geometry.pose};
+    const refusal=climbStartRefusal(here,data.ditchClimb,context);
+    if(refusal)throw new Error(refusal);
+    await actor.update({"system.pedestrian":replace({...data,ditchClimb:{encounter:state.id,until:phaseStamp(state)+DITCH_CLIMB_PHASES,x:geometry.pose.x,y:geometry.pose.y}})});
+    return `${actor.name}: climbing out of ${here.ditches.map(ditch=>ditch.name).join(", ")}; can step out in five phases.`;
+  }
   if(action!=="movePedestrian")throw new Error("Unknown pedestrian action.");
-  const allowance=pedestrianAllowance(actor.system,state),spent=pedestrianSpent(actor.system,state);
+  const spent=pedestrianSpent(actor.system,state);
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token);
   const point=pedestrianStep(geometry.pose,payload.dx,payload.dy),preview={...geometry.pose,...point,rotation:0};
   const path=sweptPoses(geometry.pose,preview);
@@ -66,10 +79,21 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A rubble Region whose shape cannot be read is named rather than skipped silently.
   const rubbleIds=new Set(sources.filter(source=>source.terrain?.kind==="rubble").map(source=>source.id));
   const notes=unsupported.filter(entry=>rubbleIds.has(entry.id)).map(entry=>`${entry.name}: rubble ignored; ${entry.reason}`);
+  // Sacha's house rule for water and ditches (2026-12-24, #278), by the squares the step leaves and enters.
+  const from=pedestrianTerrainAt(regions,geometry.pose),to=pedestrianTerrainAt(regions,preview);
+  const water=waterStepEffect(from,to);
+  if(water.refusal)throw new Error(water.refusal);
+  const ditchRefusal=ditchStepRefusal(ditchesLeft(from,to),data.ditchClimb,{encounter:state.id,now:phaseStamp(state),pose:geometry.pose});
+  if(ditchRefusal)throw new Error(ditchRefusal);
+  const waterOrDitchIds=new Set(sources.filter(source=>["water","ditch"].includes(source.terrain?.kind)).map(source=>source.id));
+  notes.push(...unsupported.filter(entry=>waterOrDitchIds.has(entry.id)).map(entry=>`${entry.name}: ignored for pedestrians; ${entry.reason}`));
+  // Half speed doesn't apply to rubble's one square a turn, which is its own rate.
+  const halved=water.halved&&!rubble.length;
+  const allowance=pedestrianAllowance(actor.system,state,{halved});
   if(rubble.length) {
     const refusal=rubbleStepRefusal({phase:state.phase,movedThisTurn:Math.max(sameTurn?data.turnMoved??0:0,spent),declined:data.declinedTurn===movementTurn,canMove:pedestrianCanMove(actor.system,state)});
     if(refusal)throw new Error(`${refusal} Rubble: ${rubble.join(", ")}.`);
-  } else if(stepExhausted(actor.system,state))throw new Error(NO_STEP_LEFT);
+  } else if(stepExhausted(actor.system,state,{halved}))throw new Error(halved?`${NO_HALF_STEP_LEFT} Water: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}.`:NO_STEP_LEFT);
   for(const uuid of state.participants) {
     const other=await fromUuid(uuid);if(!other||other.uuid===actor.uuid||other.system.destroyed)continue;
     const speed=other.type==="driver"?pedestrianSpeed(other.system):Math.abs(other.system.speed);
@@ -85,9 +109,10 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A rubble step is the whole turn's movement (p. 37): the turn's budget is
   // recorded as used up, so turn-wide limits such as melee's see a full move.
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
-  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
+  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
   await updatePose(token,preview,geometry.scale);
-  const reports=[...notes,...await afterMove(actor,token,path,state)];
+  const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[])];
+  const reports=[...terrainNotes,...notes,...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);
   const moved=rubble.length?`through rubble (${rubble.join(", ")}); no further movement this turn`:`${spent+0.25}/${allowance} this phase`;
   return `${actor.name}: moved one quarter-inch square${rubble.length?" ":"; "}${moved}.${reports.length?` ${reports.join("; ")}.`:""}`;

@@ -37,9 +37,10 @@ test("a vehicle on solid tires takes no damage from a wheels-down fall",()=>{
   assert.equal(fallRemainderCount({total:7,tires:[tire(9),tire(9)],solid:true}),0);
 });
 
-test("only the 16 printed fall heights are accepted",()=>{
+test("fall heights above 0 and up to 100 inches are accepted",()=>{
   assert.equal(fallRow(0.25).damage,"1d6-2");assert.equal(fallRow(4).damage,"3d6");
-  for(const height of [0,0.1,0.3,4.25,5,Number.NaN])assert.throws(()=>fallRow(height),/16 printed rows/);
+  assert.equal(fallRow(0.3).damage,"1d6-1");assert.equal(fallRow(5).damage,"4d6");
+  for(const height of [0,-0.25,100.25,Number.NaN])assert.throws(()=>fallRow(height),/more than 0 and at most 100 inches/);
 });
 
 test("a saved fall record is checked against its own timing",()=>{
@@ -47,7 +48,10 @@ test("a saved fall record is checked against its own timing",()=>{
   assert.deepEqual(readFalling(structuredClone(record)),record);
   assert.equal(readFalling(null),null);
   assert.throws(()=>readFalling({...record,impactAt:{turn:1,phase:2}}),/fall record is unsupported/);
-  assert.throws(()=>readFalling({...record,heightInches:5}),/fall record is unsupported/);
+  assert.throws(()=>readFalling({...record,heightInches:5}),/fall record is unsupported/,"5 inches has its own timing and damage");
+  const scaled=fallStartRecord({heightInches:5.1,speed:40,at:{turn:1,phase:1},id:"f2"});
+  assert.equal(scaled.heightInches,5.1,"the entered height is kept");assert.equal(scaled.damage,"5d6");
+  assert.deepEqual(readFalling(structuredClone(scaled)),scaled);
 });
 
 // Command path. A stationary car with four 9 DP tires; a quarter-inch fall lands two phases on.
@@ -109,9 +113,9 @@ test("a vehicle on solid tires takes nothing from a wheels-down fall",async()=>{
   assert.equal(saved.pending.length,0);assert.equal(car.system.turnState.falling,null);
 });
 
-test("fall heights outside the table, a second fall, a takeoff while falling and non-GM requests are refused without writes",async()=>{
+test("fall heights of 0 or over 100 inches, a second fall, a takeoff while falling and non-GM requests are refused without writes",async()=>{
   const {car}=await faller();
-  for(const height of [0.3,5,0])await assert.rejects(command("fallStart",car,{height}),/16 printed rows/);
+  for(const height of [0,-1,101])await assert.rejects(command("fallStart",car,{height}),/more than 0 and at most 100 inches|Fall height must be/);
   assert.equal(car.system.turnState.falling,undefined);
   car.testUserPermission=()=>true;
   await assert.rejects(execute({action:"fallStart",actorUuid:car.uuid,payload:{phase:phaseKey(saved),height:1}},owner),/Only the GM/);
@@ -140,4 +144,13 @@ test("an impact whose queue save fails keeps the fall recorded, and a repeat aft
   assert.equal(saved.pending.length,queued);assert.equal(car.system.turnState.falling,null);
   // With the record gone, a repeated request is refused.
   await assert.rejects(command("fallImpact",car),/No fall is recorded/);
+});
+
+// Sacha, 2026-12-24: in-between heights use the next row up; falls over 4 inches continue the table.
+test("the GM records in-between and taller falls with the entered height",async()=>{
+  let {car}=await faller();
+  assert.match(await command("fallStart",car,{height:0.3}),/falls 0.3" \(1d6-1 on impact\), landing in turn 1, phase 4/);
+  resetGameplay();({car}=await faller());
+  assert.match(await command("fallStart",car,{height:5}),/falls 5" \(4d6 on impact\), landing in turn 3, phase 2/);
+  assert.equal(car.system.turnState.falling.heightInches,5);
 });

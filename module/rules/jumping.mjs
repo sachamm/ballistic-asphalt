@@ -2,6 +2,7 @@
 import { phaseStamp } from "./hazards.mjs";
 import { movementSchedule, PHASES } from "./movement.mjs";
 import { choice, die, finite } from "./validation.mjs";
+import { ramDice } from "./collision.mjs";
 
 export const FEET_PER_INCH = 15;
 export const LANDING_SLOPES = Object.freeze(["level", "downward", "upward"]);
@@ -169,15 +170,42 @@ export function jumpLanding({ distanceFeet, slope = "level", tires = [] }) {
   return { ...hazard, tireChecks, totalTireDamage };
 }
 
+// The highest fall the system times and prices: 100 inches (1,500 feet at the
+// usual scale), a landing speed of 220 mph. The GM resolves anything higher.
+export const MAX_FALL_INCHES = 100;
+export const FALL_HEIGHT_REFUSAL = `A fall height must be more than 0 and at most ${MAX_FALL_INCHES} inches; the GM resolves any other fall.`;
+const EPSILON = 1e-9;
+
+// Falls over 4 inches (Sacha, 2026-12-24: "falls over 4 inches scale in a
+// similar way"; the formulas are the coordinator's reading). The printed damage
+// is the ram damage at the landing speed, 22 x sqrt(height in inches) mph
+// rounded down to 5 mph: this reproduces all 16 printed damage rows. The
+// printed times fit round(4.841 x sqrt(height)) phases, apart from 1.25 and
+// 1.75 inches, which print one phase longer.
+export const fallLandingSpeed = heightInches => Math.floor(22 * Math.sqrt(heightInches) / 5 + EPSILON) * 5;
+export const fallPhases = heightInches => Math.round(4.841 * Math.sqrt(heightInches));
+export function fallDamage(heightInches) {
+  const { count, modifier } = ramDice(fallLandingSpeed(heightInches));
+  return `${count}d6${modifier ? modifier : ""}`;
+}
+
+// The timing and damage of a fall of `heightInches`, which is kept as entered.
+// Up to 4 inches the printed row at or above the height applies (Sacha,
+// 2026-12-24: "an in-between height uses the next row up"); anything under a
+// quarter inch uses the quarter-inch row. Over 4 inches the height is rounded
+// up to the next quarter inch and the formulas above apply. `tableHeightInches`
+// is the height the numbers come from; `scaled` says they come from the formulas.
 export function fallProfile(heightInches) {
-  finite(heightInches, "Fall height", { min: 0.25, max: 4 });
-  if (!Number.isInteger(heightInches * 4)) {
-    throw new RangeError("Fall height must use quarter-inch steps from 0.25 to 4 inches.");
-  }
-  const entry = FALL_TABLE.find(row => row.heightInches === heightInches);
-  if (!entry) throw new RangeError(`Unsupported fall height: ${heightInches}`);
+  if (!Number.isFinite(heightInches) || heightInches <= 0 || heightInches > MAX_FALL_INCHES) throw new RangeError(FALL_HEIGHT_REFUSAL);
+  const entry = heightInches <= 4
+    ? FALL_TABLE.find(row => row.heightInches >= heightInches - EPSILON)
+    : (height => ({ heightInches: height, phases: fallPhases(height), damage: fallDamage(height) }))(Math.ceil(heightInches * 4 - EPSILON) / 4);
   return {
-    ...entry,
+    heightInches,
+    tableHeightInches: entry.heightInches,
+    scaled: entry.heightInches > 4,
+    phases: entry.phases,
+    damage: entry.damage,
     turns: Math.floor(entry.phases / PHASES),
     remainderPhases: entry.phases % PHASES
   };
@@ -327,7 +355,7 @@ export function planAirborneEvent({
   hasGroundAtJumpEnd = true,
   departure = null
 }) {
-  finite(dropHeightInches, "Fall height", { min: 0 });
+  finite(dropHeightInches, "Fall height", { min: 0, max: MAX_FALL_INCHES });
   if (typeof hasGroundAtJumpEnd !== "boolean") {
     throw new TypeError("hasGroundAtJumpEnd must be a boolean.");
   }

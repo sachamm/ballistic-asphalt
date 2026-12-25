@@ -9,17 +9,16 @@
 //   tires left the whole amount goes to the underbody;
 // - solid tires are exempt: a vehicle on solid tires takes no damage at all;
 // - the collision damage modifier does not apply.
-import {fallPlan,fallProfile} from "./jumping.mjs";
+import {fallPlan,fallProfile,FALL_HEIGHT_REFUSAL} from "./jumping.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
 
 const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
-const OUTSIDE_TABLE="Fall heights must be one of the 16 printed rows, 0.25 to 4 inches in quarter-inch steps; the GM resolves any other fall.";
-
-// The fall-table row for a height, refusing heights outside the 16 rows.
+// The fall-table row for a height (the next printed row up to 4 inches, the
+// scaled formulas above that), refusing heights of 0 or less or over the limit.
 export function fallRow(heightInches) {
   try{return fallProfile(heightInches);}
-  catch{throw new RangeError(OUTSIDE_TABLE);}
+  catch{throw new RangeError(FALL_HEIGHT_REFUSAL);}
 }
 
 // The tires that share the damage: still on the vehicle and not destroyed.

@@ -7,6 +7,7 @@ import {conscious,personalImpairment} from "./personal-effects.mjs";
 import {personalSpeedPenalty} from "./personal-armor.mjs";
 import {stairsBlockingFloor} from "./pedestrian-stairs.mjs";
 import {carryingObstacle,carriedAllowance,OBSTACLE_CARRY_SPEED} from "./obstacle-carrying.mjs";
+import {climbing,climbingRefusal} from "./pedestrian-water.mjs";
 
 export const PEDESTRIAN_PACES=["run","sprint","stationary","crawl","rest"];
 export const pedestrianPhase=state=>`${state.id}:${state.turn}:${state.phase}`;
@@ -41,10 +42,13 @@ function uncappedSpeed(system) {
   if(data.prone)return 0;
   return data.pace==="sprint"?Math.min(25-personalSpeedPenalty(system),base+5):Math.min(base,data.speed??base);
 }
-export function pedestrianAllowance(system,state) {
+// Half speed in water over 1½ ft (Sacha's house rule, 2026-12-24, #278): the pace's speed is halved and rounded down
+// to the chart's 2.5 mph steps, but never below 2.5 mph, so a slowed pedestrian always has a square in some phase.
+export const halvedPedestrianSpeed=speed=>speed>0?Math.max(2.5,Math.floor(speed/5)*2.5):0;
+export function pedestrianAllowance(system,state,{halved=false}={}) {
   // Classic p. 37: a step through rubble is the whole turn's movement.
   if(system.pedestrian?.rubbleTurn===`${state.id}:${state.turn}`)return 0;
-  const allowance=uncappedAllowance(system,state);
+  const allowance=uncappedAllowance(system,state,halved);
   if(!carryingObstacle(system))return allowance;
   const data=system.pedestrian??{},key=`${state.id}:${state.turn}`;
   return carriedAllowance(allowance,data.movementTurn===key?data.turnMoved??0:0,pedestrianSpent(system,state));
@@ -52,7 +56,7 @@ export function pedestrianAllowance(system,state) {
 // Conditions that stop all pedestrian movement this phase, whatever the pace.
 function movementStopped(system,state) {
   const data=system.pedestrian??{};
-  return !conscious(system)||system.onFoot===false||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`;
+  return !conscious(system)||system.onFoot===false||Boolean(system.personalOperation?.encounter)||Boolean(system.boarding?.encounter)||Boolean(stairsBlockingFloor(data,state))||resting(data)||data.standingUntil>phaseStamp(state)||system.lastFired===`${state.id}:${state.turn}`||climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)});
 }
 // Whether the pedestrian may take a step at its own pace this turn, ignoring
 // the phase schedule (used for the fixed one-square rubble rate, p. 37).
@@ -61,11 +65,13 @@ export function pedestrianCanMove(system,state) {
   if(system.pedestrian?.pace==="crawl"&&!system.pedestrian?.prone)return false;
   return pedestrianSpeed(system)>0;
 }
-function uncappedAllowance(system,state) {
+// Halved: a crawler's two squares (phases 2 and 4) become one, in phase 2; an irritant crawl at 7.5 mph becomes 2.5 mph.
+function uncappedAllowance(system,state,halved=false) {
   const data=system.pedestrian??{};
   if(movementStopped(system,state))return 0;
-  if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(30)[state.phase-1]/4:[2,4].includes(state.phase)?0.25:0;}
-  return movementSchedule(pedestrianSpeed(system)*4)[state.phase-1]/4;
+  const speed=mph=>halved?halvedPedestrianSpeed(mph):mph;
+  if(data.pace==="crawl"){if(!pedestrianSpeed(system)||!data.prone)return 0;return personalImpairment(system).crawlOnly?movementSchedule(speed(7.5)*4)[state.phase-1]/4:(halved?[2]:[2,4]).includes(state.phase)?0.25:0;}
+  return movementSchedule(speed(pedestrianSpeed(system))*4)[state.phase-1]/4;
 }
 export const pedestrianSpent=(system,state)=>system.pedestrian?.phase===pedestrianPhase(state)?system.pedestrian.spent??0:0;
 export function choosePace(system,{pace,speed},state) {
@@ -113,6 +119,15 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   if(system.personalOperation?.encounter)return "Finish the pending personal equipment action first.";
   const data=system.pedestrian??{};
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
+  // A ditch climb is a five-phase commitment like standing up: no step, stance or pace change until it ends, and
+  // it starts only in a phase without moving, while not resting or standing up.
+  if(["movePedestrian","standUp","dropProne","pedestrianPace"].includes(action)&&climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)}))return climbingRefusal(data.ditchClimb,phaseStamp(state));
+  if(action==="climbDitch") {
+    if(resting(data))return "Finish resting before climbing out of a ditch.";
+    if(data.standingUntil>phaseStamp(state))return "Finish standing up before climbing out of a ditch.";
+    // `movedPhase` is the phase of the last step, or of arriving on foot from a vehicle.
+    if(data.movedPhase===pedestrianPhase(state))return "This pedestrian moved this phase; start climbing out of the ditch in a phase without moving.";
+  }
   if(action==="standUp") {
     if(personalImpairment(system).crawlOnly)return "Irritant exposure permits only crawling or remaining prone.";
     if(!data.prone)return "This character is already standing.";
@@ -123,4 +138,4 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
 }
 // A quarter-inch step outside rubble needs a quarter inch left of this phase's allowance.
 export const NO_STEP_LEFT="No quarter-inch step remains this phase.";
-export const stepExhausted=(system,state)=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state)+1e-8;
+export const stepExhausted=(system,state,{halved=false}={})=>pedestrianSpent(system,state)+0.25>pedestrianAllowance(system,state,{halved})+1e-8;

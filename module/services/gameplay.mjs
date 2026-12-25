@@ -26,6 +26,7 @@ import { zoneContact, zoneEffect, phaseStamp, hazardTiming, hazardState, tirePoi
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
+import {pedestrianTerrainAt} from "../rules/pedestrian-water.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
@@ -305,6 +306,11 @@ const facing = (source,target) => {
 // Live timed grenades on the ground within a character's reach, for the sheet (grenadePickupRefusal).
 export function liveGrenadeChoices(token,state=encounter()) {
   try{const pose=tokenPose(token).pose,level=levelOf(token)??null;return (state.grenades??[]).filter(grenade=>!grenadePickupRefusal(grenade,{scene:token.parent.id,level,center:pose}));}catch{return [];}
+}
+// The water and ditches under a pedestrian's square, with its pose, for the sheet (#278); null when they can't be
+// read, so the sheet says nothing rather than guess.
+export function pedestrianTerrainHere(token) {
+  try{const shape=tokenPose(token),{regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),shape.scale);return {...pedestrianTerrainAt(regions,shape.pose),pose:shape.pose};}catch{return null;}
 }
 // Movable obstacles within reach of a character's counter, for the sheet.
 export function obstacleChoices(token,{gm=false}={}) {
@@ -1633,17 +1639,17 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   return {control,injuryReports};
 }
 
-// Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 // A queued temporary-effect hit (a concussion's clocks, #19): its die was
 // rolled when it was queued, and it is written in one marked update, so a
 // retried phase end never applies it twice.
 async function applyEffectHit(person,hit,progress) {
   if(person.type!=="driver")throw new Error(`${person.name} is not a person, so temporary effects cannot be applied; nothing was applied. ${RECONCILE}`);
   if(stepDone(person,progress,"effects")!==undefined)return `${person.name}: ${hit.cause} effects from this hit already applied`;
-  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for solid cover`:""}`,phaseOffset:hit.phaseOffset??0});
+  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for cover`:""}`,phaseOffset:hit.phaseOffset??0});
   await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
   return report;
 }
+// Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 async function resolveQueueHead(state,summaries,context=()=>({})) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
     try {
@@ -2230,7 +2236,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
   if(["injurePerson","firstAid","recoverPerson","adjudicateMedical","endResponsiveness"].includes(action))return medicalAction(actor,action,payload,encounter(),user,roll);
   if(["startingSkills","recordCampaign","improveSkill","skillCheck","skillContest","campaignTransaction"].includes(action))return characterAction(actor,action,payload,encounter(),user,roll);
   owned(actor,user);

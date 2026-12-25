@@ -17,7 +17,8 @@ const commands={
   step:p=>command("movePedestrian",p,{dx:1,dy:0}),
   finish:p=>command("finishPedestrianMove",p),
   prone:p=>command("dropProne",p),
-  stand:p=>command("standUp",p)
+  stand:p=>command("standUp",p),
+  climb:p=>command("climbDitch",p)
 };
 async function sameRefusal(p,key,label) {
   const text=help(p)[key].text;
@@ -32,8 +33,8 @@ async function walker({start=true}={}) {
 
 test("a ready pedestrian gets no explanations (a standing one is told it already stands), and each command goes through",async()=>{
   const p=await walker();
-  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","This character is already standing."]);
-  assert.deepEqual(Object.keys(help(p)),["pace","step","finish","prone","stand"]);
+  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","This character is already standing.",""]);
+  assert.deepEqual(Object.keys(help(p)),["pace","step","finish","prone","stand","climb"]);
   assert.equal(help(p).step.id,"sheet-pedestrian-step-unavailable");
   await commands.pace(p);await commands.prone(p);
   assert.equal(help(p).stand.text,"");await commands.stand(p);
@@ -101,14 +102,14 @@ test("a used-up allowance explains the steps, except on a scene with rubble",asy
 
 test("outside an encounter, or seated, nothing is explained",async()=>{
   const p=await walker({start:false});
-  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","",""]);
+  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","",""]);
   await command("start");p.system.onFoot=false;
-  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","",""]);
+  assert.deepEqual(Object.values(help(p)).map(entry=>entry.text),["","","","","",""]);
 });
 
 test("the template describes each control by its explanation and escapes it",()=>{
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const [key,action] of [["pace","pedestrianPace"],["prone","dropProne"],["stand","standUp"],["finish","finishPedestrianMove"]]) {
+  for(const [key,action] of [["pace","pedestrianPace"],["prone","dropProne"],["stand","standUp"],["finish","finishPedestrianMove"],["climb","climbDitch"]]) {
     assert.match(template,new RegExp(`data-action="${action}"\\{\\{#if pedestrianHelp\\.${key}\\.text\\}\\} aria-describedby="\\{\\{pedestrianHelp\\.${key}\\.id\\}\\}"`));
     assert.match(template,new RegExp(`<p id="\\{\\{pedestrianHelp\\.${key}\\.id\\}\\}" class="ba-action-unavailable" data-pedestrian-unavailable="${key}">\\{\\{pedestrianHelp\\.${key}\\.label\\}\\} unavailable now: \\{\\{pedestrianHelp\\.${key}\\.text\\}\\}</p>`));
   }

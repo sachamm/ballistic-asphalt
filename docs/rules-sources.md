@@ -1533,9 +1533,9 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops, and failing closed on fall heights outside the
-  16 printed quarter-inch rows (`0.25"`–`4"`) are implementation policies rather
-  than settled source contracts.
+  both front and rear end drops were implementation policies. Sacha confirmed
+  the first three on 2026-12-24 and replaced the refusal of other fall heights;
+  see Fall heights between and beyond the printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -1585,7 +1585,8 @@ modifier applies. Sacha decided both on 2026-12-23 (issue #209):
   a wheels-down fall.
 - The collision damage modifier does not apply; the table's dice are used as
   printed.
-- Fall heights outside the 16 printed rows stay refused and are left to the GM.
+- Fall heights between or beyond the 16 printed rows follow Sacha's ruling of
+  2026-12-24; see Fall heights between and beyond the printed rows.
 
 `module/rules/falls.mjs` holds the split and the fall record. It is tested in
 `tests/falls.test.mjs`. `module/services/falls.mjs` wires two GM-only
@@ -1652,8 +1653,9 @@ Issue #209. Sacha decided these on 2026-12-23 (Classic 2014, pp. 15–16):
   say which scene level it is on. It must not block movement, sight, light or
   sound. Checked against the installed Foundry 14.371 Wall schema.
 - The GM marks an edge on Foundry's Wall form, which gains a drop-height field.
-  A save is refused unless the height is one of the fall table's rows (0.25 to
-  4 inches), the direction is one-way and every restriction is none.
+  A save is refused unless the height is more than 0 and at most 100 inches
+  (see Fall heights between and beyond the printed rows), the direction is
+  one-way and every restriction is none.
 - After each move, each support corner is checked against the edges on the
   vehicle's level: four for cars, three for trikes, two for cycles.
 - One corner over an edge: HC -2, handling to -6 and a D6 hazard, rolled once
@@ -6525,7 +6527,7 @@ to the roll; a doorway, a window or breached armor between adds 3. Code:
 `concussionOutcome`, using the reviewed `concussionEffects` table) and
 `concussion` in `module/services/grenades.mjs`. The concussion charge preset
 ($40, 1 GE) and the grenade launcher now accept it; flash, tear gas and foam
-stay gated.
+stay gated. Cover follows Sacha's December 24 rulings below.
 
 Applied automatically:
 - **People on foot** within 2" of the blast, measured to their quarter-inch
@@ -6533,23 +6535,62 @@ Applied automatically:
   between (the same line check as blast shielding, from the bounce point after
   a bounce) or the GM's "safe" cover is a solid object: +5 to the roll and no
   1-point injury (p. 28's covered pedestrians). The grenade's holder has no
-  cover against it.
+  cover against it, whatever the GM marked.
 - **Exposed cycle riders** (the same rider records as #110's flechette rule),
   measured to the cycle's counter, with the same line check.
 - **Occupants of other vehicles**: safe when the vehicle's armor on the side
-  facing the blast (the side blast damage takes) has points left.
+  facing the blast (the side blast damage takes) has points left; +3 to the
+  roll and no 1-point injury when it is down to 0.
+- **An attached sidecar's passenger**: as an occupant, behind the sidecar's own
+  armor on that side.
+- **Openings and the GM's marks**: +3 when the line to the blast crosses an
+  open door or a window, or the GM has marked the person "peeking"; nothing
+  for "rubble".
 - **A concussion grenade going off inside a vehicle** (p. 35's natural 2 or 3,
   Sacha's ruling of December 23, 2026): every occupant takes its personal damage,
   1 point (body armor counts), and rolls with no cover.
 
-Reported for the GM instead (never treated as immunity), pending Sacha's
-answers to Q1 and Q2 on #19:
-- an occupant whose armor facing the blast is breached (no points left), or
-  can't be read;
-- a sidecar passenger;
-- a person whose line to the blast crosses an open door or a see-through wall
-  (a wall that stops movement but not sight), or who has the GM's "peeking"
-  or "rubble" cover.
+Reported for the GM instead (never treated as immunity):
+- an occupant whose armor on the side the blast hits can't be read;
+- a cycle occupant who is neither a rider nor the attached sidecar's
+  passenger (no current crew record produces one; the guard stays so an
+  unexpected record is never treated as safe).
+
+Sacha's rulings, December 24, 2026 (Q1 and Q2 on #19, follow-up slice):
+- **Q1, "side facing the blast, sidecar armor protects":** the armor on the
+  side the blast hits is what counts, breached when it is down to 0 (+3 to the
+  roll). A sidecar passenger is treated the same way, using the sidecar's own
+  armor.
+- **Q2, "+3 for doors, windows and peeking, nothing for rubble":** an open door
+  on the map between the person and the blast, a window (a map wall that
+  blocks movement but can be seen through), or the GM's "peeking" mark gives
+  +3; the GM's "rubble" mark gives nothing.
+- Unchanged: a solid wall or vehicle between, or the GM's "safe" mark, gives +5.
+
+The coordinator's readings (not Sacha's rulings):
+- Bonuses don't add up; the best single one applies. A solid object anywhere on
+  the line gives +5 even if an open door or window is on it too.
+- "Nothing for rubble" means the rubble mark, or standing in a rubble Region,
+  gives +0. A wall or door on the line still counts for that person.
+- Armor that can't be read stays reported to the GM.
+
+Implementation choices for the follow-up slice (open for review):
+- **Whether +3 cover stops the 1-point injury** is not settled by the ruling.
+  The book gives the 1 point to "pedestrians and exposed cyclists in a 1-inch
+  burst radius" and applies the modifiers to the effect roll. The code keeps
+  the recorded burst-shielding readings: an occupant behind breached armor is
+  not an exposed pedestrian or cyclist, so no injury; a window is a wall that
+  stops movement and shields bursts like any other wall line (p. 28), so no
+  injury; the GM's "peeking" mark is covered for bursts (p. 28's covered
+  pedestrians), so no injury; an open door shields nothing, so a person within
+  1" through a doorway takes the 1 point.
+- **Which map walls are windows** (Foundry 14.371's wall sense types): a wall
+  that blocks movement is a window when its sight is None or Limited, or
+  Proximity or Distance with a sight threshold set (sight passes inside or
+  beyond that distance). It is solid when its sight is Normal, or Proximity or
+  Distance with no threshold (Foundry then blocks sight as Normal). An open
+  door is an opening; a closed door is solid unless its sight is see-through
+  as above.
 
 Implementation choices:
 - Each exposed person rolls their own die ("Victim" on the table).
@@ -6566,3 +6607,108 @@ Implementation choices:
   as for manually applied effects.
 
 Tests: `tests/concussion-grenade.test.mjs`.
+
+## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
+
+Classic gives pedestrians no water or ditch movement rules. This section is a
+house rule, kept apart from the printed vehicle rules in the Terrain and Water
+travel sections.
+
+**Sacha's ruling (2026-12-24, house rule).** A pedestrian moves at half speed
+in water over 1½ feet deep, can't enter water over 3 feet deep, and spends a
+full turn climbing out of a ditch 2 feet wide or more. Debris, obstacles and
+off-road ground still do nothing.
+
+**The coordinator's readings.**
+- The destination quarter-inch square decides, by interior overlap, with the
+  same level and elevation checks as rubble. A clipped corner is an ordinary
+  move. The deepest water Region under the square applies.
+- Exactly 1½ ft is not slowed; exactly 3 ft can be entered.
+- Half speed halves the current pace on the ordinary movement chart, and a
+  slowed pedestrian must never be left unable to move at all.
+- "Can't enter" refuses a step from shallower ground into water over 3 ft. A
+  pedestrian already in such water moves at half speed, including out of it.
+- Entering a ditch is an ordinary step. Leaving one needs one full turn (five
+  phases) spent in the ditch without moving first. Moving along inside is
+  ordinary. Ditches under 2 ft do nothing.
+- Leaving a vehicle, boarding and stairs are not refused.
+
+**Our choices.**
+- **Rounding.** The chart works in 2.5 mph steps, so a halved speed rounds
+  down to the next 2.5 mph step, never below 2.5 mph
+  (`halvedPedestrianSpeed`). The phases with a square at half speed are then:
+  - running at 12.5 mph (every phase) becomes 5 mph: phases 1 and 3;
+  - sprinting at 17.5 mph becomes 7.5 mph: phases 1, 3 and 5;
+  - running at 25 mph becomes 12.5 mph: every phase;
+  - 2.5 mph stays 2.5 mph: phase 1;
+  - crawling (phases 2 and 4) becomes phase 2 only; the irritant crawl
+    (7.5 mph) becomes 2.5 mph, phase 1.
+  A halved phase never has more squares than the ordinary one.
+- **Which steps are slowed.** A step is at half speed when its destination
+  is in water over 1½ ft, or when it starts in water over 3 ft. A step from
+  shallow water onto dry ground is ordinary, by the destination reading.
+- **Climbing out.** A full turn without moving can't be read back reliably
+  from movement alone, because a pedestrian can reach a ditch by leaving a
+  vehicle or by a GM move. So, as with standing up, the climb is an explicit
+  action, **Climb out of the ditch**. It stops movement for five phases. After
+  that, the next step from the same square may leave the ditch. Any step ends
+  the climb, so moving along the ditch afterwards needs a new climb. The climb
+  belongs to the current encounter. It starts only in a phase without moving,
+  so the phase of a step, or of arriving on foot by leaving or jumping from a
+  vehicle, never counts toward the five. It doesn't start while resting,
+  standing up, or picking up or putting down an obstacle. While it lasts,
+  standing up, dropping prone, pace changes and obstacle handling are refused
+  too, as for the other five-phase commitments. Boarding a vehicle ends it. A
+  GM move during the climb doesn't end it. The sheet shows the Climb out of
+  the ditch button with its reason when it is unavailable, like the other
+  pedestrian actions.
+- **Rubble first.** A step into rubble uses the rubble rule (one square per
+  turn, phase 1) and is not halved again.
+- **The phase gate** still counts the ordinary allowance, because a step onto
+  dry ground isn't slowed. A pedestrian with no half-speed step left declines
+  the rest with Finish movement here.
+- **Melee.** Half speed doesn't change the melee turn budget.
+
+Pure rules: `module/rules/pedestrian-water.mjs` and `pedestrianAllowance` in
+`module/rules/pedestrians.mjs`. The step and the climb run on the active GM
+through the pedestrian command queue. The record sheet names the water or
+ditch under the pedestrian and explains a refused step or climb.
+
+Tests: `tests/pedestrian-water.test.mjs`.
+
+## Fall heights between and beyond the printed rows, December 24, 2026 (Issue #12)
+
+**Sacha's ruling (2026-12-24).** "keep 1-3, An in-between height uses the next
+row up, falls over 4 inches scale in a similar way". Items 1-3 are now
+confirmed as built:
+- takeoff distance scales evenly between the printed speeds;
+- landing difficulty never goes below 0, and the control check is still made;
+- landing on the front tips onto the top and landing on the back tips onto the
+  wheels, whichever end went over first.
+
+**The coordinator's reading of "scale in a similar way".** The printed fall
+table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
+A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
+looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
+round(4.841 × √height) phases, except 1.25 and 1.75 inches, which print one
+phase longer. So:
+- 4 inches or less: the printed row at or above the height. Anything under a
+  quarter inch uses the quarter-inch row.
+- Over 4 inches: round the height up to the next quarter inch and use both
+  formulas. For example, 5 inches is 4d and 11 phases, 6 inches is 5d and 12
+  phases, and 10 inches is 8d and 15 phases.
+
+**Our choices.**
+- The upper bound is 100 inches (1,500 ft at the usual scale), a landing speed
+  of 220 mph, 39d and 48 phases. Higher falls, and heights of 0 or less, are
+  refused and left to the GM. This applies to the GM's Record fall control,
+  edge drop heights and jumps that end in a fall.
+- The entered height is kept for display and in the fall record. The numbers
+  come from the row or rounded height (`tableHeightInches`).
+- The two printed timing exceptions stay as printed. The formulas apply only
+  over 4 inches.
+
+Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
+in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
+check that the formula reproduces the 16 printed damage rows),
+`tests/falls.test.mjs` and `tests/edges.test.mjs`.
