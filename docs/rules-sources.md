@@ -9226,8 +9226,18 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
 - No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
   that the GM settles the price by hand.
 
+**Cycles, added December 25, 2026.** The page says a cycle can use hubs but must buy two, one for each side.
+- Each of a cycle's two wheels has a hub position on its left and one on its right. Each hub is priced and
+  weighed as any hub and has its own armor.
+- A side shot that reaches a wheel is rolled against the hub on that side only. A wheel hit from the front or
+  rear meets no hub.
+- Decisions, for Sacha to confirm: "two" is read as two for each wheel fitted, so a cycle with hubs on both
+  wheels carries four; the other reading is two for the whole cycle. A wheel with a hub on one side only is a
+  build error. The two hubs of a wheel may carry different points. A cloud that surrounds the wheel meets the
+  first hub that still has armor.
+
 **Not built.**
-- Hubs on cycles (the page asks for two, one on each side), on a trike's single wheel and on sidecars.
+- Hubs on a trike's single wheel and on sidecars.
 - Metal hub armor, and repair of worn hub armor in the service bay.
 - Dummy hubs and dummy wheel shrouds (p. 86).
 

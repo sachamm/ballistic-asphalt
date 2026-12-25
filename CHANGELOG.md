@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Armored hubs on cycles (Compendium, second edition, 1990, p. 85): each
+  wheel takes two, one on each side. The hub on the side shot at meets the
+  hit first.
+
 - Dart-stream gun (Compendium, second edition, 1990, p. 76), for worlds that
   allow it: to hit 6, 1d6+1, $700. It harms people on foot and tires only.
   Armor and every other part are untouched. Fired at a cycle, it harms the

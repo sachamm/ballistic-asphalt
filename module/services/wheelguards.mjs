@@ -120,7 +120,7 @@ export async function interceptWheelguard(actor,index,hit,roll) {
 // An armored hub (Compendium 1990 p. 85) is tried after any shroud, with its own die, and only against a shot from
 // the side its wheel faces. `hit.amount` is the damage that got past the shroud.
 export async function interceptHub(actor,index,hit,roll) {
-  const hub=hubForTire(actor.items.contents,actor.system.tires,index);
+  const hub=hubForTire(actor.items.contents,actor.system.tires,index,hit.side);
   if(!hub||!hit.wheelDamage||hit.amount===0||!hubFaces(hub.system.guardCorner,hit.side))return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
   if(!hubIntercept(dice))return {amount:hit.amount,summary:`hub bypassed (${dice})`};

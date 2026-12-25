@@ -52,7 +52,7 @@ import {componentArmorShield,componentArmorSplit} from "../rules/component-armor
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
-import {hubForTire} from "../rules/armored-hubs.mjs";
+import {hubForTire,hubTireIndex} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
 import {POD_MOUNTS,POD_TOP,workingPodOn,podWeapons,podded,podIntercept,podDamage,podAimOutcome,podAimRefusal,podsTornOff} from "../rules/weapon-pods.mjs";
@@ -1652,7 +1652,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   // With its saved inputs and die: a shroud change exactly when a working shroud at the tire's corner was rolled for and intercepted, and then that shroud.
   // An armored hub is the same: tried only for a side shot at its own tire, with a second die, when damage is left.
   const guardDue=done=>{const inputs=stepResult(progress,"plan:tire")?.inputs,dice=stepResult(progress,"dice:tire"),guard=Array.isArray(inputs?.guards)?inputs.guards.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner):undefined,rolled=Boolean(guard&&hit.wheelDamage&&!hit.mine&&amount>0);
-    const hub=Array.isArray(inputs?.hubs)?inputs.hubs.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner&&entry[3]===done.tire.index):undefined,hubOpen=Boolean(hub&&hit.wheelDamage&&!hit.mine&&amount>0&&hubFaces(done.tire.corner,hit.side)),first=rolled?1:0;
+    const hub=Array.isArray(inputs?.hubs)?inputs.hubs.find(entry=>Array.isArray(entry)&&entry[3]===done.tire.index&&(entry[1]===done.tire.corner||hubFaces(entry[1],hit.side))):undefined,hubOpen=Boolean(hub&&hit.wheelDamage&&!hit.mine&&amount>0&&hubFaces(hub[1],hit.side)),first=rolled?1:0;
     // With no shroud to stop the damage first, an open hub is always rolled for.
     if(!plain(inputs)||!Array.isArray(dice)||dice.length<first||dice.length>first+(hubOpen?1:0)||(hubOpen&&!rolled&&dice.length!==1))return undefined;
     return {guard:rolled&&wheelguardIntercept(inputs.design,done.tire.corner,dice[0].total)?guard[0]:null,hub:dice.length>first&&hubIntercept(dice[first].total)?hub[0]:null};};
@@ -1664,7 +1664,7 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   } else {
     const tires=actor.system.tires.map(tire=>({...tire.toObject?.()??tire}));
     // Field audit, inputs read before the interception roll: tires, handling, HC, refresh fields, design, active suspension and working shrouds.
-    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,a.system.tires.findIndex(tire=>tire.corner===item.system.guardCorner),item.system.armorType]))})):null;
+    const found=progress?stepBase(actor,a=>({tires:a.system.tires,hc:[a.system.handling,a.system.handlingClass],refresh:handlingEquipmentFields(a,operationalItems(a)),design:a.system.design,suspension:tireOptions(a).activeSuspension,guards:workingWheelguards(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,item.system.guardMetal,item.system.armorType]),...(hubs=>hubs.length?{hubs}:{})(workingHubs(a.items.contents).map(item=>[item.id,item.system.guardCorner,item.system.guardArmor,hubTireIndex(a.system.tires,item.system.guardCorner),item.system.armorType]))})):null;
     const dice=stepDice(progress,"tire",roll);
     // A mine's tire damage is never intercepted by a wheelguard, as for contact mines (damageTires).
     intercepted=hit.mine?{amount,summary:""}:await interceptWheelguard(actor,tireIndex,{...hit,amount},dice);
