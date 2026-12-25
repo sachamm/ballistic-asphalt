@@ -1035,7 +1035,7 @@ function recordSheet(Base) {
       const list=this.element?.querySelector?.("[data-sweep-candidates]");if(!list)return;
       const rows=sweepCandidates(this._sceneTargetState(),encounter()),signature=JSON.stringify(rows);
       if(list._baSweepSignature===signature)return;
-      const dom=list.ownerDocument,focused=dom.activeElement?.dataset?.sweepCandidate;
+      const dom=list.ownerDocument,focused=list.contains(dom.activeElement)?dom.activeElement.dataset?.sweepCandidate:undefined;
       const ticked=list._baSweepSignature===undefined?this._sweepChosen??new Set():new Set(this._sweepTicked());
       list.replaceChildren(...rows.map(row=>{
         const label=dom.createElement("label"),input=dom.createElement("input");

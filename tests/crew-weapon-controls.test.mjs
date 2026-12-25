@@ -44,7 +44,10 @@ const shared=[
   ["detached sidecar",f=>{f.weapon.system.onSidecar=true;}],
   ["grouped record",f=>{f.weapon.system.quantity=2;}],
   ["no turret",f=>{f.weapon.system.mount="turret";}],
-  ["maneuver",f=>{f.car.system.speed=20;f.car.system.turnState={...f.car.system.turnState,key:`${saved.id}:${saved.turn}`,specialAimBlocked:true};}],
+  ["maneuver",f=>{f.car.system.speed=20;f.car.system.turnState={...f.car.system.turnState,specialAimBlocked:true};}],
+  ["crash",f=>{f.car.system.turnState={...f.car.system.turnState,firePenalty:null};}],
+  // The services keep a crash's hold until the turn ends or it is cleared, whatever phase it was recorded in.
+  ["crash recorded in an earlier phase",f=>{f.car.system.turnState={...f.car.system.turnState,phase:`${saved.id}:0:5`,firePenalty:null};}],
   ["destroyed weapon",f=>{f.weapon.system.durability.value=0;}],
   ["fired this turn",f=>{f.weapon.system.lastFired=`${saved.id}:${saved.turn}`;}]
 ];
@@ -120,7 +123,7 @@ test("the sweep list offers only visible participants on foot, and refuses too f
 // Just enough of a DOM for the checkbox list.
 function listDom() {
   const dom={activeElement:null,createElement:tag=>({tag,dataset:{},children:[],append(...nodes){this.children.push(...nodes);},focus(){dom.activeElement=this;}})};
-  const list={ownerDocument:dom,rows:[],listeners:{},focus(){dom.activeElement=this;},replaceChildren(...rows){this.rows=rows;},querySelectorAll(){return this.rows.map(row=>row.children[0]);},addEventListener(type,run){this.listeners[type]=run;}};
+  const list={ownerDocument:dom,rows:[],listeners:{},focus(){dom.activeElement=this;},replaceChildren(...rows){this.rows=rows;},querySelectorAll(){return this.rows.map(row=>row.children[0]);},contains(node){return node===this||this.querySelectorAll().includes(node);},addEventListener(type,run){this.listeners[type]=run;}};
   return {dom,list,empty:{hidden:false}};
 }
 test("the sheet's list keeps ticks and focus as the scene changes and across a re-render, and sends the ticked counters",async()=>{
@@ -135,7 +138,9 @@ test("the sheet's list keeps ticks and focus as the scene changes and across a r
   run();assert.deepEqual(errors,[SWEEP_TOO_FEW]);assert.equal(calls.length,0);
   b.isVisible=false;sheet._refreshSweepCandidates();
   assert.equal(parts.list.rows.length,1);assert.equal(box(a.uuid).checked,true);assert.equal(parts.dom.activeElement,box(a.uuid));
-  b.isVisible=true;sheet._refreshSweepCandidates();box(b.uuid).checked=true;parts.list.listeners.change();
+  // Another open sheet's box for the same counter keeps the focus.
+  const elsewhere={dataset:{sweepCandidate:a.uuid}};parts.dom.activeElement=elsewhere;
+  b.isVisible=true;sheet._refreshSweepCandidates();assert.equal(parts.dom.activeElement,elsewhere);box(b.uuid).checked=true;parts.list.listeners.change();
   parts=mount();sheet._bindSweepCandidates({});assert.equal(box(a.uuid).checked&&box(b.uuid).checked,true);
   run();assert.equal(calls[0][0],"areaSweep");assert.deepEqual(new Set(calls[0][1].targetUuids),new Set([a.uuid,b.uuid]));
   assert.match(await command("areaSweep",f.car,{...calls[0][1],person:undefined,modifier:10}),/hits/);
