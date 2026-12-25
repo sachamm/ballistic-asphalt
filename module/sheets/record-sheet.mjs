@@ -128,7 +128,7 @@ import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
 import {MAX_FALL_INCHES} from "../rules/jumping.mjs";
-import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft} from "../rules/component-armor.mjs";
+import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorFits,componentArmorFitted,componentArmorLeft,componentArmorSet} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
@@ -510,7 +510,7 @@ function recordSheet(Base) {
         configureCarrier: function(event,target) {const panel=target.closest("section");if(target.dataset.remove)return this._command("configureCarrier",{size:0});return this._command("configureCarrier",{size:Number(panel.querySelector("[data-carrier-size]").value),armor:Object.fromEntries([...panel.querySelectorAll("[data-carrier-armor]")].map(input=>[input.dataset.carrierArmor,Number(input.value)]))});},
         configureWheelHub: function(event,target) {return this._command("configureWheelHub",{corner:target.dataset.corner,points:Number(target.closest("li").querySelector('[data-hub-points]')?.value),decoy:target.closest("li").querySelector('[data-hub-decoy]')?.checked===true});},
         configureLaserGuidance: function(event,target) {return this._command("configureLaserGuidance",{itemId:target.dataset.itemId,guided:target.dataset.guided==="true"});},
-        configureComponentArmor: function(event,target) {return this._command("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value)});},
+        configureComponentArmor: function(event,target) {return this._command("configureComponentArmor",{itemId:target.dataset.itemId,points:Number(target.closest("li").querySelector('[data-component-armor]')?.value),...(target.dataset.linked?{linked:true}:{})});},
         configureWheelguard: function(event,target) {const row=target.closest("li");return this._command("configureWheelguard",{itemId:target.dataset.itemId,corner:row.querySelector('[data-guard-corner]')?.value,plastic:Number(row.querySelector('[data-guard-plastic]')?.value),metal:Number(row.querySelector('[data-guard-metal]')?.value)});},
         configureGuardPair: function(event,target) {const row=target.closest("li");return this._command("configureGuardPair",{itemId:target.dataset.itemId,members:[...row.querySelectorAll('[data-guard-member]:checked')].map(input=>input.value),raised:row.querySelector('[data-guard-initial]')?.checked});},
         deployGuardPair: function(event,target) {return this._command("deployGuardPair",{itemId:target.dataset.itemId,person:this._input("firer"),raised:target.dataset.raised==="true"});},
@@ -1880,7 +1880,7 @@ function recordSheet(Base) {
         // Component armor (Compendium 1990 p. 85): shown when the world allows the book, or when a part already carries some.
         // Only for a viewer who may inspect the vehicle: the rows name its weapons. A cycle shows only armor it already
         // carries, so it can be taken off.
-        componentArmor:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.fitted):rows.some(row=>row.fitted)||worldPublications().has(COMPONENT_ARMOR_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&componentArmorFits(item)).map(item=>({id:item.id,name:item.name,fitted:componentArmorFitted(item.system),left:componentArmorLeft(item.system),max:COMPONENT_ARMOR_MAX}))):[],
+        componentArmor:vehicle&&inspector?(rows=>vehicleFamily(document.system.design.body)==="cycle"?rows.filter(row=>row.fitted):rows.some(row=>row.fitted)||worldPublications().has(COMPONENT_ARMOR_SOURCE.publication)?rows:[])(document.items.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar&&componentArmorFits(item)).map(item=>({id:item.id,name:item.name,fitted:componentArmorFitted(item.system),left:componentArmorLeft(item.system),max:COMPONENT_ARMOR_MAX,set:(count=>count>1?count:0)(componentArmorSet(document.items.contents,item).length)}))):[],
         // Weapon pods (Compendium 1990 p. 83): the pair on the sides, and each weapon that can go in one.
         cargoRack:vehicle&&inspector?rackPanel(document.items.contents):null,
         // The carrier's panel: on a vehicle that has one, or on a car in a world that allows its book.

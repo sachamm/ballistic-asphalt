@@ -9149,7 +9149,7 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   that the GM, who alone can change it, settles the price by hand.
 
 **Not built.**
-- Armor shared by a linked set of identical weapons (the page allows it in place of the one weapon a mount).
+- Armor shared by a linked set of identical weapons was added later: see "Component armor for a linked set" below.
 - Component armor on cycles (half a space there) and on a sidecar's parts: refused with a clear message.
 - Repair of component armor. The GM sets the points left by hand.
 - The rule that it cannot be combined with fire insulation waits for fire insulation; corner mounts and outside
@@ -10512,3 +10512,32 @@ armor on each side, as weapon pods are fitted.
 
 Saved worlds are unchanged: the item flag and the armor record are new and empty on every existing item. Tests:
 `tests/car-top-carrier.test.mjs`.
+
+## Component armor for a linked set (#27)
+
+Source: Compendium, second edition (1990), p. 85. The page allows a linked set of identical weapons to be armored
+in place of the one weapon a facing may protect, priced by the set's total space.
+
+**The rule.** `componentArmorSet` in `module/rules/component-armor.mjs` finds the set; the fitting is in
+`configureComponentArmor` (`module/services/equipment.mjs`).
+
+- A set is two or more identical weapons installed on one mount that one saved link joins directly. Identical
+  means the same weapon in every number, with the same count of extra magazines.
+- Every weapon of the set carries the same points. The set is priced once, by its total space: three rockets of a
+  third of a space each are one space of armor.
+- The set's armor takes one space, in the turret for a turret set.
+- The Component armor panel shows a second button on a weapon that has such partners, which armors the whole set
+  in one write. A later change to one armored weapon of a set is made to the others too.
+
+**Decisions, for Sacha to confirm.**
+- The armor is read as the same points around each weapon of the set, not one pool the set shares: the page says
+  the armor adds to the DP of the part. Each weapon's
+  armor wears down with that weapon. The other reading, one pool that any weapon of the set draws on, would
+  need the hit records to change.
+- One space for the whole set, since it is one armor in place of one weapon's.
+- The link must join the weapons directly; a link of links does not make a set, and neither do two links that
+  share a weapon. One weapon of a linked pair can still be armored alone.
+- The 10-point limit holds for each weapon, as 20 lb a space does for the set.
+
+Saved worlds are unchanged: no field is new, and a design with one armored weapon on a mount is priced as before.
+Tests: `tests/component-armor.test.mjs`.
