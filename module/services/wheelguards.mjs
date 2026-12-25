@@ -78,7 +78,7 @@ export const mayAddEquipment=mayRemoveEquipment;
 // The deletion comes first and is read back (#35): refused, nothing has changed. Before, an actuator's wheelguards were
 // recorded as raised and the actuator then stayed if its deletion was refused. After the deletion nothing throws, so a
 // caller that stores the part (salvage) still does: what could not follow is named in the report and in `notes`.
-export async function removeEquipment(actor,itemId,state,{notes=[]}={}) {
+export async function removeEquipment(actor,itemId,state,{notes=[],refresh=true}={}) {
   if(state.active)throw new Error("Remove equipment between encounters.");
   const item=actor.items.get(itemId);if(!item)throw new Error("Choose installed equipment.");
   if(actor.system.service?.replacements?.some(replacement=>replacement.itemId===itemId))throw new Error("Finish the pending replacement installation first.");
@@ -96,7 +96,8 @@ export async function removeEquipment(actor,itemId,state,{notes=[]}={}) {
       notes.push(`its wheelguards could not be recorded as raised (${error?"the GM has the reason":"the update was refused"}): the GM raises them`);
     }
   }
-  const stale=await attempt(()=>refreshHandlingEquipment(actor));
+  // A caller that refreshes after its own save (salvage) asks for no refresh here.
+  const stale=refresh?await attempt(()=>refreshHandlingEquipment(actor)):null;
   if(stale){gmNotice(`${actor.name}: the handling refresh after removing ${item.name} failed (${failureText(stale)}).`);notes.push(`${actor.name}'s handling could not be refreshed (the GM has the reason): the GM checks it`);}
   return `${item.name} removed from ${actor.name}.${notes.length?` But ${notes.join("; ")}.`:""}`;
 }

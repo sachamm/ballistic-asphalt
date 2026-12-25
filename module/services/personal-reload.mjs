@@ -76,7 +76,7 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   const helper=operation.helper?await fromUuid(operation.helper):null;
   let report,kept="";
-  const clear=actor=>tryPerson(actor,{"system.personalOperation":replace({})},()=>!actor.system.personalOperation?.encounter);
+  const clear=actor=>tryPerson(actor,{"system.personalOperation":replace({})},()=>!actor.system.personalOperation?.encounter&&!actor.system.personalOperation?.owner);
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished action cleared for the new encounter");
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");

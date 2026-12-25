@@ -84,4 +84,17 @@ test("a salvage or repair that is saved reports a failed refresh instead of fail
   const salvage=await quiet(()=>command("service",car,{operation:"salvage",target:weapon.id,person:m.id,tools:"basic"}));
   assert.match(salvage,/salvage succeeded; .* The service is saved, but /);
   assert.equal(car.items.get(weapon.id),undefined);assert.equal(car.system.service.salvaged.length,1);
+  assert.equal(salvage.match(/could not be refreshed/g).length,1);
+});
+
+test("a salvaged actuator whose record is not saved still names the wheelguards that were not raised",async()=>{
+  const {m,car}=await guarded();
+  await car.createEmbeddedDocuments("Item",[structuredClone(PRESETS.wheelguard),structuredClone(PRESETS.wheelguard)]);
+  const guards=car.items.filter(item=>item.system.kind==="wheelguard");for(const guard of guards)guard.system.guardRaised=false;
+  await car.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.guardActuator),system:{...structuredClone(PRESETS.guardActuator.system),guardMembers:[...guards].map(guard=>guard.id)}}]);
+  const actuator=car.items.find(item=>item.system.kind==="guardActuator");
+  car.updateEmbeddedDocuments=async()=>[];car.update=async()=>undefined;
+  const error=await failure(command("service",car,{operation:"salvage",target:actuator.id,person:m.id,tools:"basic"}));
+  assert.match(error.message,/ was taken off Car, but the service record could not be saved \(the update was refused\)\. .* the GM adds the part by hand\. Also, its wheelguards could not be recorded as raised \(the update was refused\): the GM raises them\.$/);
+  assert.equal(error.committed,true);assert.equal(car.items.get(actuator.id),undefined);
 });

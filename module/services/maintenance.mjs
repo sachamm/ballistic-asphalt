@@ -132,8 +132,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   // A salvaged part leaves the vehicle before its record is saved; a deletion that did not happen records nothing.
   // removeEquipment confirms the deletion itself and throws if the part is still installed; what could not follow it is in `notes`.
   const notes=[];
-  if(remove)await removeEquipment(actor,item.id,state,{notes});
-  const lost=reason=>`${name} was taken off ${actor.name}, but the service record could not be saved (${reason}). The part is not in the parts inventory: do not repeat the salvage; the GM adds the part by hand.`;
+  if(remove)await removeEquipment(actor,item.id,state,{notes,refresh:false});
+  const lost=reason=>`${name} was taken off ${actor.name}, but the service record could not be saved (${reason}). The part is not in the parts inventory: do not repeat the salvage; the GM adds the part by hand.${notes.length?` Also, ${notes.join("; ")}.`:""}`;
   const unsaved=reason=>`${entry.target}: the service work could not be saved (${reason}); nothing changed.`;
   let result;
   try{result=await applyFundsTransaction(actor,{delta,kind:`service-${action}`,label:entry.target,insufficient},{"system.service":service,...actorEffects,...(patches.length?{items:patches}:{})});}
