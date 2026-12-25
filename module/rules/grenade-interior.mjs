@@ -16,7 +16,7 @@ export const interiorBlastPayload=type=>Object.hasOwn(GRENADE_BLASTS,type);
 // Sidecar items are outside the body. These are the item components the
 // existing interior-damage path can damage; crew take their own personal hits.
 export function interiorComponents(items) {
-  return items.filter(item=>!item.system.onSidecar&&Number.isSafeInteger(item.system.durability?.value)&&(item.system.location==="cargo"||(item.type==="weapon"&&item.system.mount!=="turret")||item.system.kind==="plant"));
+  return items.filter(item=>!item.system.onSidecar&&Number.isSafeInteger(item.system.durability?.value)&&(item.system.location==="cargo"||(item.type==="weapon"&&item.system.mount!=="turret")||item.system.kind==="plant"||item.system.kind==="fuelTank"));
 }
 
 // Every interior component loses the full roll from its DP; a rocket pod loses

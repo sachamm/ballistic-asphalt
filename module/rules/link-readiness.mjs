@@ -12,7 +12,7 @@
 import {spendShot,rocketPodSize} from "./combat.mjs";
 import {ammunitionSupply} from "./ammunition.mjs";
 import {requireWeaponMount} from "./turrets.mjs";
-import {brokenLink,BROKEN_LINK_MESSAGE,installedWorking,linkedWeapons} from "./equipment.mjs";
+import {brokenLink,BROKEN_LINK_MESSAGE,installedWorking,beamPowerWorking,beamPowerRefusal,linkedWeapons} from "./equipment.mjs";
 import {planLinkedDeployment} from "./linked-deployments.mjs";
 import {phaseStamp} from "./hazards.mjs";
 import {fireTurnKey,vehicleWeaponFireBlocker} from "./weapon-readiness.mjs";
@@ -38,7 +38,7 @@ const mountRemedy=message=>/^Raise/.test(message)?"":"Repair or install a turret
 // shot. The selected Firer's own once-per-turn limit is checked when sent.
 function volleyMemberBlocker({weapon,items,vehicle,state}) {
   const data=weapon.system,id=identity(weapon);
-  if(data.kind==="laser"&&!installedWorking(items,"plant"))return blocker("Beam fire requires an operational installed power unit.","Repair or install a power unit between encounters.",id);
+  if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
   try{requireWeaponMount(items,data);}
   catch(error){return blocker(error.message,mountRemedy(error.message),id);}
   try{spendShot({ammunition:shotsLeft(vehicle,data),lastFired:data.lastFired,turnKey:fireTurnKey(state),automatic:true,durability:data.durability.value});}
@@ -53,7 +53,7 @@ function unaimedMemberBlocker({weapon,items,vehicle,state}) {
   if(data.kind==="grenadeLauncher")return blocker("Use the grenade launcher firing action to launch mixed grenade rounds.","",id);
   if(data.onSidecar&&(!vehicle.design?.sidecar||!vehicle.sidecar?.attached))return blocker("Vehicular weapons on a detached sidecar cannot be fired.","Only weapons on an attached sidecar can fire.",id);
   if({front:0,right:90,rear:180,left:270}[data.mount]===undefined)return blocker("A rotating mount cannot fire an unaimed fixed-line shot.","Choose this weapon's type as the aimed weapon, or link it separately between encounters.",id);
-  if(data.kind==="laser"&&!installedWorking(items,"plant"))return blocker("Beam fire requires an operational installed power unit.","Repair or install a power unit between encounters.",id);
+  if(data.kind==="laser"&&!beamPowerWorking(items))return blocker(...beamPowerRefusal(items),id);
   if(data.location==="cargo")return blocker("Install this weapon before firing it.","Install it in a weapon mount between encounters.",id);
   if((data.quantity??1)!==1)return blocker("Split grouped weapons into individual records before firing them.","Each installed weapon needs its own record.",id);
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))return blocker("This pod has no live rockets; replace it.","",id);

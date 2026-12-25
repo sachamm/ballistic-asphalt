@@ -12,6 +12,7 @@ import {finite} from "../rules/validation.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
+import {gasHitPaths} from "./gasoline.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
 
@@ -257,7 +258,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     const plant = actor.items.find(i => i.system.kind === "plant");
     if (plant && plant.system.durability.value > 0) {
       const loss = Math.min(plant.system.durability.value, remaining);
-      itemUpdates.push({_id: plant.id, "system.durability.value": plant.system.durability.value - loss});
+      itemUpdates.push({_id: plant.id, "system.durability.value": plant.system.durability.value - loss, ...gasHitPaths(actor, [{id: plant.id, loss}], hit, state).get(plant.id)});
       excess = remaining - loss;
       parts.push(`side 2d6=${sideRoll.total} hit power plant (${loss} damage)`);
     } else {

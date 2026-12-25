@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {portableFireSource,portableExtinguisherSuccess} from "../rules/portable-extinguishers.mjs";
+import {gasEngineOf} from "../rules/gasoline.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {meleeAdjacent} from "../rules/melee.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
@@ -37,7 +38,8 @@ export async function usePortableExtinguisher(actor,payload,state,user,{tokenFor
     if(wallBlocksSight(wallsAt(source),{x:first.pose.x*first.scale,y:first.pose.y*first.scale},{x:second.pose.x*first.scale,y:second.pose.y*first.scale}))throw new Error("A wall prevents reaching the fire.");
   } else if(!state.participants.includes(vehicle.uuid)||!vehicle.system.crew.some(member=>member.actorId===actor.id)||actor.system.seatedVehicle&&actor.system.seatedVehicle!==vehicle.uuid)throw new Error("Use the extinguisher inside the occupied vehicle or stand beside the target.");
   await assertMovementComplete(state);
-  const fireType=portableFireSource(payload.fireType),result=await roll("1d6"),success=portableExtinguisherSuccess(fireType,result.total);
+  // A combustion-engined vehicle's fire is always the harder kind (Compendium 1990 p. 32; #28).
+  const fireType=gasEngineOf(vehicle.items.contents)?(portableFireSource(payload.fireType),"gas-burner"):portableFireSource(payload.fireType),result=await roll("1d6"),success=portableExtinguisherSuccess(fireType,result.total);
   await item.update({"system.charges.value":item.system.charges.value-1});
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   if(success)await vehicle.update({"system.burning":false});

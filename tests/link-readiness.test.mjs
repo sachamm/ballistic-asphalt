@@ -160,7 +160,10 @@ test("the record sheet links each unavailable link command to its visible explan
 
 test("every service-owned refusal the sheet explains is still raised by the link commands",()=>{
   const gameplay=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8");
-  for(const reason of ["This vehicle is destroyed.","This weapon link is disabled.","Insufficient power for the linked volley.","A rotating mount cannot fire an unaimed fixed-line shot.","Beam fire requires an operational installed power unit.","Use the grenade launcher firing action to launch mixed grenade rounds.","Vehicular weapons on a detached sidecar cannot be fired.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","This pod has no live rockets; replace it."])assert.ok(gameplay.includes(reason),reason);
+  for(const reason of ["This vehicle is destroyed.","This weapon link is disabled.","Insufficient power for the linked volley.","A rotating mount cannot fire an unaimed fixed-line shot.","Use the grenade launcher firing action to launch mixed grenade rounds.","Vehicular weapons on a detached sidecar cannot be fired.","Install this weapon before firing it.","Split grouped weapons into individual records before firing them.","This pod has no live rockets; replace it."])assert.ok(gameplay.includes(reason),reason);
+  // The beam power refusal is shared: the service raises the text the rules module holds (#28).
+  assert.ok(gameplay.includes("throw new Error(beamPowerRefusal(actor.items.contents)[0])"));
+  assert.ok(readFileSync(new URL("../module/rules/equipment.mjs",import.meta.url),"utf8").includes("Beam fire requires an operational installed power unit."));
   const deployments=readFileSync(new URL("../module/services/linked-deployments.mjs",import.meta.url),"utf8");
   assert.ok(deployments.includes("Equipment on a detached sidecar cannot be deployed."));
 });

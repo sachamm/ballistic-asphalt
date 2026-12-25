@@ -123,14 +123,17 @@ export function damageLayers(amount, layers, { collision = false, selections = [
   return { changes, events, remaining: amount };
 }
 
-export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false }) {
+// `ignited`: a fire started by another cause this turn (a combustion engine's or breached tank's own chance).
+// `explosionChance`: the explosion die's highest exploding face (2 for a combustion engine with volatile weapons).
+export function fireEndTurn({ burning, ignition = 0, ignitionRoll = 12, extinguisher = 0, extinguisherRoll = 6, explosive = false, explosionRoll = 6, fireproof = false, componentIgnited = false, ignited = false, explosionChance = 1 }) {
   finite(ignitionRoll, "Ignition roll", { min: 2, max: 12, integer: true });
   for (const value of [extinguisherRoll, explosionRoll]) finite(value, "Fire die", { min: 1, max: 6, integer: true });
+  finite(explosionChance, "Explosion chance", { min: 1, max: 6, integer: true });
   // Damage to a fire-prone component (Classic p. 30) got past any fireproof armor already (p. 31).
-  burning ||= componentIgnited || !fireproof && ignition > 0 && ignitionRoll <= ignition;
+  burning ||= ignited === true || componentIgnited || !fireproof && ignition > 0 && ignitionRoll <= ignition;
   const extinguished = burning && extinguisher > 0 && extinguisherRoll <= extinguisher;
   burning &&= !extinguished;
-  return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll === 1 };
+  return { burning, extinguished, damage: burning ? 1 : 0, exploded: burning && explosive && explosionRoll <= explosionChance };
 }
 
 export function interiorDamage(amount, {near = [], locations = [], far = [], sideHit = false}, {collision = false, location = 0, selections = [], exteriorBarrier = false, interiorProtection = {}} = {}) {
