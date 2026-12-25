@@ -125,6 +125,10 @@
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,
   instead of reporting that it started.
+- Switching a weapon to or from automatic fire now takes effect only if both
+  the weapon and the crew member's action were saved; otherwise nothing
+  changes. An encounter no longer starts if a vehicle's record could not be
+  reset for it.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
