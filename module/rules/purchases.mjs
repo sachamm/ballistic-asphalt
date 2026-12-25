@@ -9,6 +9,7 @@ import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
 import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
+import {SLOPE_ARMOR_COST} from "./body-options.mjs";
 import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -333,7 +334,8 @@ export function armorPurchaseQuote({design,facing,layer="plastic",points,current
   finite(currentArmor,"Current facing armor",{min:0,integer:true});
   const [,,,,,armorCost,armorWeight]=BODIES[body];
   const [costFactor,weightFactor]=layer==="metal"?metalFactors(design.metalFinish):ARMOR[resolvedArmorType];
-  const unitCost=armorCost*costFactor;
+  // Sloped armor costs a tenth more a point (Compendium 1990 p. 51).
+  const unitCost=armorCost*costFactor*(design.sloped?SLOPE_ARMOR_COST:1);
   const unitWeight=armorWeight*weightFactor;
   const plan=activePlan(originalArmor)??activePlan(profile?.armor);
   if(plan?.body&&body!==plan.body)throw new Error("The original vehicle body cannot be changed on this vehicle.");
@@ -472,7 +474,7 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const frontPlastic=armorFacingPoints(armor,metal,"front","plastic");
     const frontMetal=armorFacingPoints(armor,metal,"front","metal");
     if(frontPlastic+frontMetal<=0)throw new Error("A reinforced ram face requires front armor on the vehicle.");
-    base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*metalFactors(design.metalFinish)[0]));
+    base=roundCurrency(1.5*(frontPlastic*armorCost*costFactor+frontMetal*armorCost*metalFactors(design.metalFinish)[0])*(design.sloped?SLOPE_ARMOR_COST:1));
     weight=roundCurrency(frontPlastic*armorWeight*weightFactor/2+frontMetal*armorWeight*5/2);
   } else if(kind==="decoyRamplate"||kind==="bumperSpikes") {
     // Sacha, 2026-12-23: priced as at construction (p. 57), from the facing's installed armor when bought: five

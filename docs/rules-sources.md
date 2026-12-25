@@ -9391,3 +9391,33 @@ by body). Each number was read from the page images.
 - A roll tearing off the pods on the side that lands, and pod armor taking a collision first.
 - Pods on a cycle (the table gives a cycle a one-space pod).
 - A lone pod can only come about by the GM deleting one; nothing in play removes one yet.
+
+## Streamlining and sloped armor, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 51 (both options) and p. 50 (rounding). Each number was read from
+the page images.
+
+- Streamlining costs half the body's price and weighs nothing. It takes a tenth of the interior space, adds a
+  tenth to the top speed and makes fuel go a tenth farther. It leaves the chassis and suspension prices alone
+  (`module/rules/body-options.mjs`, `module/rules/construction.mjs`).
+- Sloped armor covers the whole vehicle. It adds no weight and a tenth to the price of all armor, a reinforced ram
+  face included, but not to parts such as wheel shrouds and airfoils. It takes a tenth of the interior space.
+- Space lost is rounded up, and the cargo area's is worked out separately. A vehicle with both loses fifteen
+  hundredths, rounded up.
+- A shot at a vehicle with sloped armor is at -1. The penalty does not apply to a facing whose armor is gone, or
+  to a shot at a tire. A turret is protected.
+
+**Decisions, for Sacha to confirm.**
+- Both are chosen on the design and fixed at the first build, as the body is. The page prices them as part of a
+  new vehicle and gives no refit price. A vehicle built before this change has neither.
+- "Half the body's price" is the body's listed price.
+- The faster top speed is kept to the 2.5 mph steps other top speeds use, rounded down. With weapon pods the
+  tenth gained is applied first, then the tenth lost.
+- Armor bought later for a sloped vehicle costs the extra tenth too, and so does a ram face bought later.
+- Any body but a racing body can be streamlined, cycles and trikes included ("any vehicle body").
+- A sidecar's armor is priced as before; the page speaks of the vehicle.
+- A shot at a searchlight is not at -1 (an exposed part).
+
+**Not built.**
+- Electric vehicles do not track range here, so streamlining changes only a combustion engine's mileage.
+- Repair prices for sloped armor are unchanged.

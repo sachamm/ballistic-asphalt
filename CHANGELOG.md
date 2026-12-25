@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Streamlining and sloped armor (Compendium, second edition, 1990, pp. 50
+  and 51), for worlds that allow it: two choices on a new vehicle's design.
+  Streamlining costs half the body's price, takes a tenth of the space and
+  adds a tenth to top speed and fuel mileage. Sloped armor adds a tenth to
+  the price of armor, takes a tenth of the space and makes the vehicle 1
+  harder to hit. Both are fixed at the first build.
 - Weapon pods (Compendium, second edition, 1990, pp. 82 to 84), for worlds
   that allow it: a matched pair of pods on the sides, or rocket pods at half
   the price, fitted from the vehicle sheet. Pod weapons take no room inside.
