@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {openPractice} from "./practice-cockpit.mjs";
 import {resolve} from "node:path";
-import {mkdir,mkdtemp,rmdir,unlink,writeFile} from "node:fs/promises";
+import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
 const {chromium}=createRequire(import.meta.url)(process.env.BA_PLAYWRIGHT_MODULE??"playwright");
 const {url,close}=await openPractice();
 let browser,extension;
@@ -292,9 +292,7 @@ try{
   for(const context of zoomContexts)await context.close();
   await browser?.close();
   await close();
-  if(extension){
-    const directory=await extension;
-    for(const file of ["manifest.json","zoom.js"])await unlink(resolve(directory,file));
-    await rmdir(directory);
-  }
+  // Never let cleanup replace the failure that ended the drills.
+  const directory=await extension?.catch(()=>null);
+  if(directory)await rm(directory,{recursive:true,force:true});
 }

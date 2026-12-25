@@ -101,17 +101,13 @@ function scoreAuxiliary(round,name) {
   const participants = Object.keys(firstAttempts);
   const outcomes = group => group.flatMap(slot => Object.values(firstAttempts[slot]));
   check(blockingIncident === null ? null : !blockingIncident,"blockingIncident");
-  const ids = new Set();
   for (const slot of participants) {
     const {participantNumber,assistiveTechnology} = round.participants[slot];
     if (participantNumber === null || assistiveTechnology === null) check(null,slot);
-    if (assistiveTechnology && participantNumber) ids.add(participantNumber);
   }
-  const at = participants.filter(slot => ids.has(round.participants[slot].participantNumber));
-  if (name !== "gmCampaign" && !at.length) check(participants.some(slot => {
-    const p = round.participants[slot];
-    return p.assistiveTechnology === null || p.participantNumber === null;
-  }) ? null : false,"assistiveTechnology");
+  const at = participants.filter(slot => round.participants[slot].assistiveTechnology);
+  if (name !== "gmCampaign" && !at.length) check(
+    participants.some(slot => round.participants[slot].assistiveTechnology === null) ? null : false,"assistiveTechnology");
   const total = threshold(check,outcomes(participants),minimum,name);
   const byTask = fields(tasks,task => threshold(check,participants.map(slot => firstAttempts[slot][task]),perTask,task));
   const byRole = fields(name === "gmCampaign" ? ["gm"] : roles,
@@ -178,13 +174,15 @@ export function score(sheet) {
   const groups = sheet.rounds.map(round => Object.values(round.participants));
   const people = groups.flat();
   const at = new Set(people.filter(p => p.assistiveTechnology && p.participantNumber).map(p => p.participantNumber));
+  // Distinct people who could still prove to be AT users once blanks are filled.
+  const possible = new Set(people.filter(p => p.assistiveTechnology !== false).map(p => p.participantNumber ?? p));
   const returnees = groups[1].filter(p => p.participantNumber && groups[0].some(q => q.participantNumber === p.participantNumber));
   const {check,result} = gates();
   for (const [i,round] of rounds.entries()) {
     if (round.missing.length) check(null,"round "+(i+1));
     if (round.failures.length) check(false,"round "+(i+1));
   }
-  check(at.size >= 2 || (people.some(p => p.assistiveTechnology === null || p.participantNumber === null) ? null : false),
+  check(at.size >= 2 || (possible.size >= 2 ? null : false),
     "two distinct assistive technology participants");
   return {coreAndGM:result(), distinctATObserved:at.size, knownReturnees:returnees.map(p => p.participantNumber), rounds,
     auxiliary:fields(suiteNames,name => sheet.rounds.map(round => scoreAuxiliary(round,name))),

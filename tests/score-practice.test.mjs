@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
+import {execFile} from "node:child_process";
+import {mkdtemp,readFile,rm,writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
 import {score, worksheet} from "../scripts/score-practice.mjs";
 
 // Synthetic boundary inputs only. Never exported as participant observations.
@@ -84,6 +89,49 @@ test("overlapping AT cohorts, duplicate seats and keyboard coverage",()=>{
   assert.equal(status(sheet),"failed");
   people.gm2.participantNumber=5;
   assert.throws(()=>score(sheet),/Repeated/);
+});
+
+test("blank participant numbers neither hide a failed AT gate nor drop AT attempts",()=>{
+  const sheet=fixture(), [first,second]=sheet.rounds.map(r=>r.participants);
+  const label="two distinct assistive technology participants";
+  second.gm1.participantNumber=first.gm1.participantNumber;
+  second.novice2.participantNumber=null;
+  // Only one person uses AT in either round, so the unnumbered non-AT seat cannot help.
+  assert(score(sheet).coreAndGM.failures.includes(label));
+  second.novice2.assistiveTechnology=null;
+  assert(score(sheet).coreAndGM.missing.includes(label));
+  second.novice2.assistiveTechnology=true;
+  assert(score(sheet).coreAndGM.missing.includes(label));
+  const designer=score(sheet).auxiliary.designer[1];
+  assert.equal(designer.assistiveTechnology.total,14);
+  assert(designer.missing.includes("novice2"));
+  second.novice2.assistiveTechnology=second.gm1.assistiveTechnology=false;
+  const none=score(sheet);
+  assert(none.auxiliary.designer[1].failures.includes("assistiveTechnology"));
+  assert(none.rounds[1].failures.includes("assistiveTechnology"));
+});
+
+test("a passing move needs a recorded submission",()=>{
+  const sheet=fixture();
+  sheet.rounds[0].participants.experienced1.times.move.submissions=0;
+  assert.throws(()=>score(sheet),/Missing submission/);
+});
+
+test("command line never overwrites a worksheet and blank suites exit nonzero",async()=>{
+  const directory=await mkdtemp(join(tmpdir(),"ba-rounds-"));
+  const script=fileURLToPath(new URL("../scripts/score-practice.mjs",import.meta.url));
+  const run=(...args)=>new Promise(done=>execFile(process.execPath,[script,...args],(error,stdout)=>done({code:error?.code??0,stdout})));
+  try{
+    const path=join(directory,"rounds.json");
+    assert.equal((await run("init",path)).code,0);
+    assert.deepEqual(JSON.parse(await readFile(path,"utf8")),worksheet());
+    await writeFile(path,JSON.stringify(fixture()));
+    assert.notEqual((await run("init",path)).code,0);
+    assert.deepEqual(JSON.parse(await readFile(path,"utf8")),fixture());
+    const scored=await run("score",path);
+    assert.equal(scored.code,1);
+    assert.equal(JSON.parse(scored.stdout).coreAndGM.status,"passed");
+  }finally{await rm(directory,{recursive:true,force:true});}
 });
 
 test("retain consultation, failed attempts, role-specific p90 and individual submission limits",()=>{
