@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Shots follow three more Classic rules (pp. 25, 27-28). A pedestrian standing
+  in the line of fire now blocks it, as a vehicle does. The GM can set rain (-2)
+  or heavy rain and fog (-3) for the encounter; with night, only the worse one
+  counts. A weapon fired from a vehicle on oil or gravel is at -1.
 - Missed shots can hit someone else (Classic p. 37). The GM marks a scenario as
   having buildings, and the gunner may then let a level miss from a vehicle
   weapon carry on. The next vehicle or pedestrian exactly in the line of fire

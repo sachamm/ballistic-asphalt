@@ -7347,3 +7347,34 @@ any hit.
 the same -2 or a growing one; and whether automatic fire carries on too.
 
 Pure rules: `module/rules/missed-shots.mjs`. Tests: `tests/missed-shots.test.mjs`.
+
+## What blocks and hinders a shot (Classic pp. 25, 27-28)
+
+**Pedestrians block the line of fire** (p. 25), as vehicles already did. This
+covers vehicle, hand and tripod weapons and area sweeps. Only on-foot
+participants of the encounter count.
+- The line is the one the system already traces for vehicles, center to center.
+- A pedestrian's counter can overlap a vehicle's. One within the firing
+  counter, or no nearer than the target's edge, blocks nothing.
+- The targets of one area sweep don't shield one another.
+- Grenades are thrown and launched at a square and are not affected.
+
+**Weather** (p. 27). The GM sets the weather for firing for the encounter:
+clear, rain (-2), or heavy rain or fog (-3). It applies wherever the night
+modifier does, including grenades, melee and automatic weapons.
+- Bad sight counts once: the worse of night and weather. The page gives heavy
+  rain, fog and night a single entry. *Our reading; open for Sacha.*
+- Night goggles and searchlights reduce only the night's part.
+- Each vehicle's road weather stays separate. It changes handling, and rain can
+  have stopped while the road is still wet.
+
+**Oil and gravel** (p. 28). A weapon fired from a vehicle that touches oil or
+burning oil, or whose road surface is gravel, takes -1, once. This covers
+vehicle weapons, launchers and hand and tripod weapons fired from aboard.
+- A vehicle in the air takes nothing.
+- "Bad road" is not defined in the edition and the system has no such surface.
+  The GM can use the other-modifier field. Open country (p. 23) is not counted.
+- Thrown grenades and pedestrians standing in oil take no modifier here.
+
+Pure rules: `module/rules/shot-conditions.mjs`. Scene side:
+`module/services/shot-conditions.mjs`. Tests: `tests/shot-conditions.test.mjs`.

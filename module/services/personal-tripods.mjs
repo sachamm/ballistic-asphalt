@@ -22,6 +22,7 @@ import {
   tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
+import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
@@ -273,13 +274,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     throw new Error("A wall blocks the line of fire.");
   }
   const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
-  for (const other of source.parent.tokens.contents) {
-    if (other.id !== source.id && other.id !== target.id && other.actor?.type === "vehicle") {
-      const shape = tokenPose(other);
-      const distance = rayIntersection(ray, counterCorners(shape.pose, shape.length, shape.width));
-      if (distance > 0 && distance < range) throw new Error(`${other.name ?? other.actor.name} blocks the firing line.`);
-    }
-  }
+  requireOpenLine({source, target, ray, range, state, poseOf: tokenPose});
   const side = person ? "front" : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
   const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
   if (!person && part !== "turret" && Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90) {
@@ -330,6 +325,8 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   // steep shots, so a tripod's vehicular weapon keeps it.
   const height = shotHeightModifier(source, target, {range});
   if (height) modifiers.height = height;
+  const surface = carrier ? firingSurface(carrier, source, {state, tokenPose, roadZones}) : 0;
+  if (surface) modifiers.surface = surface;
   // Classic p. 37: a pedestrian firing from rubble is braced.
   const braced = foot ? rubbleBraced(actor.system, {inRubble: pedestrianInRubble(source, {tokenPose})}) : 0;
   if (braced) modifiers.braced = braced;
