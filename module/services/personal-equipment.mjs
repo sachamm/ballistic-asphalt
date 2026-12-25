@@ -16,6 +16,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(!user.isGM||!String(payload.note??"").trim())throw new Error("The GM records recharging with a reason after adjudicating access, time and cost.");
     const item=actor.items.get(payload.itemId),path=item?.system.kind==="personalPowerPack"?"power":item?.system.personalBeam?"personalPower":null;
     if(!path)throw new Error("Choose a personal power pack or beam rifle.");
+    if(item.system.disposable)throw new Error("A one-shot beam tube cannot be recharged. Replace it.");
     await item.update({[`system.${path}.value`]:item.system[path].max});
     await actor.update({"system.campaign.log":[...(actor.system.campaign?.log??[]),{kind:"personalRecharge",name:item.name,note:payload.note}]});return `${actor.name}: ${item.name} recharge recorded by GM: ${payload.note}.`;
   }
