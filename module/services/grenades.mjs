@@ -500,7 +500,7 @@ function fieldDistance(point,zone) {
 function recordedFoamRoll(scene,grenade) {
   for(const drawing of scene.drawings?.contents??scene.drawings??[]) {
     const foam=drawing.getFlag?.("ballistic-asphalt","hazard")?.foam;
-    if(foam?.grenade===grenade.id)return {total:foam.roll,dice:foam.dice??[foam.roll]};
+    if(foam&&grenade.id!=null&&foam.grenade===grenade.id)return {total:foam.roll,dice:foam.dice??[foam.roll]};
   }
   return null;
 }
@@ -541,14 +541,15 @@ async function foam(grenade,scene,state,deps,{inside=null}={}) {
     if(out) {
       const names=[];
       for(const zone of fields) {
-        if(!zoneContact([square.pose],square.length-1e-8,square.width-1e-8,zone))continue;
+        // In the square, or exactly 1/2" away and touching its edge: a fire that allows the roll can always be put out.
+        if(!zoneContact([square.pose],square.length-1e-8,square.width-1e-8,zone)&&fieldDistance(point,zone)>near)continue;
         // One update per field: the fire ends now, as a burnt-out fire does, and the field records this grenade's roll.
         const saved=await zone.drawing.update({fillColor:"#737b89","flags.ballistic-asphalt.hazard":{...zone.drawing.getFlag("ballistic-asphalt","hazard"),burnsOut:stamp,foam:{grenade:grenade.id,roll:result.total,dice:result.dice}}});
         if(saved===undefined)throw new Error("A burning-oil field's foam update was cancelled before it saved; the grenade remains pending.");
         names.push("a burning-oil field");
       }
       for(const entry of burning) {
-        if(!zoneContact([entry.shape.pose],entry.shape.length-1e-8,entry.shape.width-1e-8,square))continue;
+        if(!zoneContact([entry.shape.pose],entry.shape.length-1e-8,entry.shape.width-1e-8,square)&&entry.distance>near)continue;
         targets.set(entry.actor.uuid,{actorUuid:entry.actor.uuid,foam:{extinguish:true},cause});names.push(entry.actor.name);
       }
       parts.push(`${rolled(result)}${kept?" (recorded)":""}: ${names.length?`put out ${names.join(", ")}`:"no fire in its 1-inch square"}`);

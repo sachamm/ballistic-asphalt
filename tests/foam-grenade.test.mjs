@@ -109,6 +109,47 @@ describe("through the real commands",()=>{
     assert.equal(cars.corner.system.burning,true);
   });
 
+  test("a fire exactly 1/2 inch away, touching the square's edge, allows the roll and is put out",async()=>{
+    const g=driver("Grenadier");g.system.pedestrian={pace:"stationary"};game.actors.push(g);token(g,100,300,0);canvas.scene=scene;
+    await command("setupPersonal",g,{preset:"foamGrenade",impactFuse:true});
+    // The car's near edge is x 1.75 in and the field's is y 4.25 in: both 1/2" from the blast at (1.25, 3.75).
+    const edge=car("Edge",175,325,{burning:true});
+    await command("start");
+    const field=oil(100,425,50,50);
+    const [report]=await withDice([1],()=>command("throwGrenade",g,{itemId:g.items.find(entry=>entry.system.kind==="personalGrenade").id,x:1.25,y:3.75}));
+    assert.match(report,/foam grenade: 1d6 \[1\] = 1: put out a burning-oil field, Edge; windows foamed \(-2 to hit through turn 4\): Edge\./);
+    assert.equal(hazard(field).foam.roll,1);
+    await command("next");
+    assert.equal(edge.system.burning,false);
+  });
+
+  test("a field partly in water counts by its dry cells",async()=>{
+    const {cars,fields,throwIt}=await foamScene({nearFire:false});
+    cars.shielded.system.burning=false;cars.corner.system.burning=false;
+    // The field's only dry cell is its far corner, outside the square and over 1/2" away.
+    fields.inside.flags["ballistic-asphalt"].hazard.dry=[{forward:-0.15,right:0.15,length:0.1,width:0.1}];
+    const [report,unused]=await withDice([1],throwIt);
+    assert.equal(unused,1);
+    assert.match(report,/no fire within 1\/2 inch, no roll/);
+    assert.equal(hazard(fields.inside).foam,undefined);
+  });
+
+  test("a cancelled field write leaves the grenade pending; the retry keeps the first field's roll",async()=>{
+    const {cars,fields,throwIt}=await foamScene();
+    const second=oil(80,340,40,40),update=second.update;
+    second.update=async()=>undefined;
+    const [,unused]=await withDice([1,6],async()=>{await assert.rejects(throwIt(),/A burning-oil field's foam update was cancelled before it saved/);});
+    assert.equal(unused,1);
+    assert.equal(hazard(fields.inside).foam.roll,1,"the first field was put out and holds the roll");
+    assert.equal(cars.burner.system.burning,true);
+    second.update=update;
+    // The grenade is still in flight in the saved encounter. Resolved again at the phase end: no new die, the recorded 1 stands.
+    const [report,left]=await withDice([6],()=>command("next"));
+    assert.equal(left,1,"no new die");
+    assert.match(report,/1d6 \[1\] = 1 \(recorded\): put out a burning-oil field, Burner, Corner, Shielded/);
+    assert.equal(hazard(second).foam.roll,1);
+  });
+
   test("a foam write that saved is applied once; a cancelled one stays pending",async()=>{
     const {cars,throwIt}=await foamScene();
     await withDice([1],throwIt);

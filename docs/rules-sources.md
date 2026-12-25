@@ -6947,7 +6947,8 @@ Implementation choices:
 - The fire that allows the roll is a burning vehicle's counter or a burning-oil
   field within 1/2" of the blast, with no cover check. The square reaches
   0.71" at its corners, so a fire there can be put out by a roll that a nearer
-  fire allowed, but does not allow one itself.
+  fire allowed, but does not allow one itself. A fire exactly 1/2" away only
+  touches the square's edge; it allows the roll, so it is also put out.
 - A whole field is put out, not only the covered part: a field's `dry` cell
   list is in the field's own turned frame, and many fields have no cells, so
   clearing part of one is not a small change.
