@@ -133,6 +133,7 @@ import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs"
 import {PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
+import {jammerFitted,jammerRecordOn,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
@@ -456,6 +457,7 @@ function recordSheet(Base) {
         triggerCapacitors: function() {return this._command("triggerCapacitors",{person:this._input("firer"),count:this._input("capacitorCount",true)});},
         rechargeCapacitors: function() {return this._command("service",{operation:"rechargeCapacitor"});},
         ejectPods: function(event,target) {return this._command("ejectPods",{person:this._input("firer"),group:target.dataset.group==="top"?"top":"sides"});},
+        switchJammer: function(event,target) {return this._command("switchJammer",{person:this._input("firer"),on:target.dataset.on==="true"});},
         switchOverdrive: function(event,target) {return this._command("switchOverdrive",{person:this._input("firer"),on:target.dataset.on==="true"});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
         addFuelTank: function() {return this._command("fuelTank",{tank:this._input("fuelTankType"),gallons:this._input("fuelTankGallons",true)});},
@@ -1992,7 +1994,7 @@ function recordSheet(Base) {
         ]:[],
         raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
+        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["lightFrame"].filter(name=>worldPublications().has(LIGHT_FRAME_SOURCE.publication)||document.system.design[name])),...(["platinumCatalysts","superconductors","extraCells"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].map(name=>({name,label:name==="slick"?"racing slick":name==="sloped"?"sloped armor":name==="lightFrame"?"lightweight frame":name==="platinumCatalysts"?"platinum catalysts":name==="extraCells"?"extra power cells":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
@@ -2111,6 +2113,17 @@ function computerGunnerRows(actor,state) {
       target:order?(target?.name||target?.actor?.name||"a counter that is gone"):"",canFire:Boolean(order)&&!gunnerFireRefusal({order,turn:state.turn,phase:state.phase}),
       weapons:[{value:"",label:"No weapon",selected:!joined},...weapons.map(weapon=>({value:weapon.id,label:weapon.name,selected:weapon.id===joined?.id}))]};
   });
+}
+// A vehicle's radar jammer and its guided missiles in flight, in an encounter (Compendium 1990 pp. 77, 90). Null when
+// it has neither.
+function guidedView(actor,state) {
+  if(!state?.active)return null;
+  const fitted=jammerFitted(actor.items.contents),missiles=(state.missiles??[]).filter(missile=>missile.actor===actor.uuid).map(missile=>{
+    const target=foundry.utils.fromUuidSync(missile.target);
+    return {name:missile.name,target:target?.name||target?.actor?.name||"a counter that is gone",x:Number(missile.pose.x.toFixed(2)),y:Number(missile.pose.y.toFixed(2)),left:MISSILE_PHASES-missile.flown};
+  });
+  if(!fitted&&!missiles.length)return null;
+  return {jammer:fitted?{on:jammerRecordOn(actor.system.turnState?.jammer,state.id)}:null,missiles};
 }
 // A vehicle's overdrive in an encounter: whether it is engaged, and this turn's figures either way. Null without one.
 function overdriveView(actor,state) {

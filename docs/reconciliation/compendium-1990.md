@@ -58,7 +58,7 @@ weapons.
 | Illumination launcher | New | Night penalty removed over the whole map | No | 77 |
 | Tank gun | New | Oversized vehicle, front or back only | No | 77 |
 | Plant-shorting rocket | New | Electric plant loses all power on any plant damage | No | 77 |
-| Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | No | 77 |
+| Radar-guided and wire-guided missiles | New | Missile counter that moves over several phases and needs line of sight | Part: both missiles; no armor-piercing ones, none on platforms or in magazines | 77 |
 | Anti-aircraft missile | New | Separate to-hit number for flying targets | No | 77 |
 | Variable rocket pod | New | One to six rockets in one action, split targets, growing penalty | No | 77 |
 | Torpedoes: three sizes, fast, homing and wire-guided options, proximity fuse | New | Boats (#28); moving underwater counter | No | 78, 81 |
@@ -186,7 +186,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
-| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: the two radar sets; no detector or jammer | 90 |
+| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: the two radar sets, and the detector and jammer against radar-guided missiles; no spotting at a distance | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | No | 90 |
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |

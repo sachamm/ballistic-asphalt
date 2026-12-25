@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990), pp. 77 and 90: the guided missiles, the radar jammer and the radar detector
+// (#27 step 10). Numbers were read from the page images. The fixture's dice always show 3.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {encounter} from "../module/services/gameplay.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {MISSILE_SOURCE,JAMMER_SOURCE,MISSILE_SPEED,MISSILE_PHASES,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,guidedMissile,jammerBlocks,jammerRefusal,jammerRecordOn,jammerFitted,detectorFitted} from "../module/rules/guided-missiles.mjs";
+import {vehicleSensors} from "../module/rules/vehicle-sensors.mjs";
+import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
+
+const BOOK="compendium-2e-1990";
+const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
+beforeEach(resetGameplay);
+const modifiers=report=>JSON.parse(String(report).match(/modifiers (\{[^}]*\})/)[1]);
+
+test("the missiles, the jammer and the detector as printed",()=>{
+  assert.deepEqual([MISSILE_SOURCE,JAMMER_SOURCE],[{publication:BOOK,page:77},{publication:BOOK,page:90}]);
+  const row=key=>{const {toHit,damage,cost,weight,spaces,durability,ammunition,burst,missileGuidance}=PRESETS[key].system;return [toHit,damage,cost,weight,spaces,durability.max,ammunition.max,burst,missileGuidance,PRESETS[key].flags["ballistic-asphalt"].source.page];};
+  assert.deepEqual(row("radarMissile"),[7,"3d6",3000,100,1,1,1,true,"radar",77]);
+  assert.deepEqual(row("wireMissile"),[6,"3d6",2000,100,1,2,1,true,"wire",77]);
+  const part=key=>{const {kind,cost,weight,spaces,requiresPlant}=PRESETS[key].system;return [kind,cost,weight,spaces,requiresPlant,PRESETS[key].flags["ballistic-asphalt"].source.page];};
+  assert.deepEqual(part("radarJammer"),["radarJammer",3000,0,0,true,90]);
+  assert.deepEqual(part("radarDetector"),["radarDetector",300,0,0,true,90]);
+  assert.deepEqual([MISSILE_SPEED,MISSILE_PHASES],[4,25]);
+  assert.deepEqual(equipmentGateFor("radarJammer").readyActions,["switchJammer"]);
+  assert.deepEqual(equipmentGateFor("radarDetector").readyActions,["passive"]);
+  assert.deepEqual([guidedMissile(PRESETS.radarMissile.system),guidedMissile(PRESETS.wireMissile.system),guidedMissile(PRESETS.rocket.system)],["radar","wire",null]);
+});
+
+test("a missile's roll: the firing distance counts, not the range; radar ignores sight and skill, wire keeps them",()=>{
+  assert.deepEqual([24,30,23.9,20.1,20,4,3.9,0].map(closePenalty),[0,0,0,0,-1,-5,-5,-6]);
+  const shot={range:-2,stationaryFirer:1,stationaryTarget:1,speed:-1,skill:2,computer:1,maneuver:-3,sustained:1,location:0,size:0,visibility:-3,other:0};
+  assert.deepEqual(missileModifiers(shot,{kind:"radar",penalty:-2,bonus:3}),{stationaryTarget:1,speed:-1,location:0,size:0,visibility:0,other:0,closeRange:-2});
+  assert.deepEqual(missileModifiers(shot,{kind:"wire",penalty:0,bonus:3}),{stationaryTarget:1,speed:-1,location:0,size:0,visibility:-3,other:0,closeRange:0,guidance:3});
+  assert.throws(()=>missileModifiers(shot,{kind:"laser"}),/guidance/);
+});
+
+test("a missile's flight: 4 inches a phase, arriving within one phase's flight, for 25 phases",()=>{
+  assert.deepEqual(missileStep({x:0,y:0},{x:0,y:10}),{arrived:false,distance:10,x:0,y:4});
+  assert.deepEqual(missileStep({x:0,y:6},{x:0,y:10}),{arrived:true,distance:4,x:0,y:6});
+  const diagonal=missileStep({x:0,y:0},{x:30,y:40});
+  assert.deepEqual([diagonal.x,diagonal.y].map(value=>Number(value.toFixed(6))),[2.4,3.2]);
+  assert.deepEqual([0,24,25,26].map(missileSpent),[false,false,true,true]);
+  const then={x:1,y:2,rotation:90};
+  assert.deepEqual([firerMoved(then,{x:1,y:2,rotation:90}),firerMoved(then,{x:1,y:2,rotation:450}),firerMoved(then,{x:1.5,y:2,rotation:90}),firerMoved(then,{x:1,y:2,rotation:105}),firerMoved(null,then)],[false,false,true,true,true]);
+});
+
+test("the jammer blocks on 1 to 4, and switches only when fitted and not already that way",()=>{
+  assert.deepEqual([1,4,5,6].map(jammerBlocks),[true,true,false,false]);
+  assert.match(jammerRefusal({fitted:false,on:false,wanted:true}),/no working radar jammer/);
+  assert.match(jammerRefusal({fitted:true,on:true,wanted:true}),/already on/);
+  assert.equal(jammerRefusal({fitted:true,on:false,wanted:true}),"");
+  assert.deepEqual([jammerRecordOn({encounter:"e",on:true},"e"),jammerRecordOn({encounter:"e",on:true},"f"),jammerRecordOn(null,"e")],[true,false,false]);
+  const part=(kind,extra={})=>({type:"component",system:{kind,location:"equipment",durability:{value:1,max:1},...extra}});
+  assert.deepEqual([jammerFitted([part("radarJammer")]),jammerFitted([part("radarJammer",{location:"cargo"})]),jammerFitted([part("radarJammer",{durability:{value:0,max:1}})]),detectorFitted([part("radarDetector")])],[true,false,false,true]);
+  // Its own radar does not work while the jammer is on.
+  const plant={type:"component",system:{kind:"powerPlant",location:"equipment",durability:{value:5,max:5}}},radar=part("radar");
+  assert.equal(vehicleSensors([plant,radar],{jamming:true}).radar,false);
+});
+
+// A shooter at the bottom of the scene and a target `inches` straight ahead of it, each with one crew member.
+async function field(preset,inches,{targetParts=[]}={}) {
+  allow();
+  const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);
+  const source=token(a,400,3000,0),target=token(b,400,3000-inches*100,0);canvas.scene=scene;
+  await command("preset",a,{preset});const weapon=a.items.at(-1);weapon.system.mount="front";
+  for(const part of targetParts)await command("preset",b,{preset:part});
+  await command("build",a);await command("build",b);
+  await command("start");
+  const fire=()=>command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"rear"});
+  return {p,q,a,b,weapon,source,target,fire};
+}
+
+test("in play a radar-guided missile is not rolled for at firing; it flies 4 inches a phase and is rolled for on arrival",async()=>{
+  const f=await field("radarMissile",25);
+  f.p.system.gunnery=3;
+  const away=String(await f.fire());
+  assert.match(away,/the missile is away/);assert.doesNotMatch(away,/2d6/);
+  assert.equal(f.weapon.system.ammunition.value,0);
+  assert.equal(encounter().missiles.length,1);
+  assert.deepEqual([encounter().missiles[0].kind,encounter().missiles[0].penalty,encounter().missiles[0].bonus,encounter().pending.length],["radar",0,0,0]);
+  await assert.rejects(f.fire(),/already|empty/);
+  // 25 inches: six phases of flight, then it is within one phase's flight.
+  let report="";
+  for(let i=0;i<6;i++){report=String(await phases(1));assert.match(report,/flies on/);}
+  assert.equal(encounter().missiles[0].flown,6);
+  // Counters are measured from their centers: the firer's is at 30.5 and the target's at 5.5.
+  assert.equal(Number(encounter().missiles[0].pose.y.toFixed(3)),6.5);
+  report=String(await phases(1));
+  assert.match(report,/reaches Target/);
+  // Dice 6, a stationary target +1, no range, no skill, no computer: 7 against 7.
+  assert.deepEqual(modifiers(report),{stationaryTarget:1,speed:0,location:0,size:0,visibility:0,other:0,closeRange:0});
+  assert.match(report,/total 7 vs 7: hit/);
+  assert.equal(encounter().missiles.length,0);
+  assert.equal(f.weapon.system.ammunition.value,0,"nothing more is spent on arrival");
+});
+
+test("in play a near target costs the roll one for each full 4 inches short of 24, and a miss bursts on the ground",async()=>{
+  const f=await field("radarMissile",10);
+  assert.match(String(await f.fire()),/-3 for a target this near/);
+  assert.match(String(await phases(1)),/flies on: 6 inches/);
+  assert.match(String(await phases(1)),/flies on: 2 inches/);
+  const report=String(await phases(1));
+  assert.equal(modifiers(report).closeRange,-3);
+  assert.match(report,/total 4 vs 7: miss/);assert.match(report,/hits the ground and bursts/);
+  assert.equal(encounter().missiles.length,0);
+});
+
+test("in play a wire-guided missile has its firer's skill, and is lost when the firer moves",async()=>{
+  const f=await field("wireMissile",25);
+  f.p.system.gunnery=2;
+  await f.fire();
+  assert.equal(encounter().missiles[0].bonus,2);
+  await phases(1);
+  f.source.x+=50;
+  const report=String(await phases(1));
+  assert.match(report,/its firer moved; it comes down at \(4\.25, 26\.5\) and bursts/);
+  assert.equal(encounter().missiles.length,0);
+});
+
+test("in play a jammer on the target has its die when a radar-guided missile is fired, and a detector sounds",async()=>{
+  const f=await field("radarMissile",25,{targetParts:["radarJammer","radarDetector"]});
+  assert.match(String(await f.fire()),/the missile is away\..*radar detector sounds: a missile's homing radar, 25 inches away/);
+  assert.doesNotMatch(String(await phases(5)),/jammer/);
+  // The target's crew switches the jammer on: a firing action.
+  await assert.rejects(command("switchJammer",f.b,{person:f.q.id,on:false}),/already off/);
+  assert.match(String(await command("switchJammer",f.b,{person:f.q.id,on:true})),/switches the radar jammer on \(firing action\)/);
+  await assert.rejects(command("switchJammer",f.b,{person:f.q.id,on:false}),/already used/);
+  assert.equal(f.b.system.turnState.jammer.on,true);
+});
+
+test("in play a jammed radar-guided missile stays on its launcher and the firing action is used; a jamming vehicle fires none",async()=>{
+  const f=await field("radarMissile",25,{targetParts:["radarJammer"]});
+  await command("switchJammer",f.b,{person:f.q.id,on:true});
+  // The fixture's die shows 3: blocked.
+  const report=String(await f.fire());
+  assert.match(report,/radar jammer: 1d6 3, the missile's radar finds nothing\. It is not fired; the firing action is used/);
+  assert.equal(f.weapon.system.ammunition.value,1);
+  assert.equal((encounter().missiles??[]).length,0);
+  await assert.rejects(f.fire(),/already/);
+});
+
+test("in play a wire-guided missile is not stopped by a jammer",async()=>{
+  const f=await field("wireMissile",25,{targetParts:["radarJammer"]});
+  await command("switchJammer",f.b,{person:f.q.id,on:true});
+  const report=String(await f.fire());
+  assert.match(report,/the missile is away/);assert.doesNotMatch(report,/jammer/);
+});
+
+test("in play a guided missile is fired at a vehicle's body only",async()=>{
+  const f=await field("radarMissile",25);
+  await assert.rejects(command("attack",f.a,{itemId:f.weapon.id,tokenUuid:f.source.uuid,targetUuid:f.target.uuid,person:f.p.id,side:"rear",targetType:"tire",tire:0}),/not at a part of it/);
+  assert.equal(f.weapon.system.ammunition.value,1);
+});

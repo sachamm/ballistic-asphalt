@@ -92,9 +92,9 @@ In this order, because each step unlocks more entries than the next. Page refere
    heavy-duty transmission (pp. 89–90), and extra power cells and the acceleration capacitor (pp. 51–52). Still to
    do: fitting the cells to a built vehicle.
 10. **Radar and night sight:** the infrared sight, radar and long-range radar are entered (pp. 89–90), and so are
-    infrared goggles (p. 46). The computer gunner is entered (p. 88). Still to do: the radar detector and jammer,
-    guided missiles (p. 77), automatic targeting (p. 87), the gunner software package and the friend-or-foe
-    identifier (pp. 88–89).
+    infrared goggles (p. 46). The computer gunner is entered (p. 88), and so are the radar-guided and wire-guided
+    missiles (p. 77) with the radar jammer and detector (p. 90). Still to do: automatic targeting (p. 87), the
+    gunner software package and the friend-or-foe identifier (pp. 88–89), and chaff (pp. 79–80).
 
 ### Found only in the other books
 

@@ -9771,3 +9771,55 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - Ordering a part of the target ("the turret"): the gunner fires at the target's body.
 - The gunner and autopilot software package ($2,500, +1 to hit or to handling) on the same page.
 - Automatic targeting (p. 87) and the friend-or-foe identifier (p. 89).
+
+## Guided missiles, the radar jammer and the radar detector, December 25, 2026 (Issue #27, step 10)
+
+Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read from the page image.
+
+- Radar-guided missile: to hit 7, 3 dice, 1 DP, $3,000, 100 lb, 1 space, one shot, burst. Wire-guided missile: to
+  hit 6, 3 dice, 2 DP, $2,000, 100 lb, 1 space, one shot, burst (`module/rules/guided-missiles.mjs`).
+- Neither has the point-blank bonus or the ordinary range penalty. The roll loses 1 for each full 4 inches the
+  target is nearer than 24 inches.
+- A missile is not rolled for when fired. It flies 4 inches a phase, with fuel for 5 seconds, and is rolled for when
+  it reaches its target. It needs its sight of the target when fired and all the way. A miss, or a lost sight,
+  brings it down to burst on the ground.
+- Radar-guided: no penalty for bad sight; no gunner skill and no targeting computer.
+- Wire-guided: skill, computer and sight count as usual. It is lost if its firer moves or cannot see the missile.
+- Radar jammer: $3,000, no weight or space, lost with the power unit. On a roll of 1 to 4 on one die it blocks a
+  radar-guided missile aimed at the vehicle. Switching it is a firing action. While it is on, the vehicle's own
+  radar and radar-guided weapons do not work.
+- Radar detector: $300, no weight or space, stops with the power unit. It tells its vehicle when a missile's radar
+  finds it, and how far away.
+
+**Decisions, for Sacha to confirm.**
+- The missile moves at the end of each phase, starting with the phase it was fired in. A target within 4 inches
+  at a phase end is reached then. Fuel is 25 phases of flight.
+- "Nearer than 24 inches" is measured when the missile is fired, not when it arrives.
+- The missile is not a counter on the scene. Its position is kept in the encounter and shown on its vehicle's
+  sheet and in each phase report. The GM may place a marker.
+- Its roll on arrival is worked as a shot from where the missile was at the phase's start: the facing struck, the
+  target's speed and size, walls and counters in the way are all read from there. Its firer's own speed, maneuvers
+  and surface do not count.
+- A wire-guided missile carries the skill, computer and gunner's-turret bonus its firer had when it left.
+- "If the firer moves": the firing vehicle's counter is anywhere but where it was, or turned. So only a stopped
+  vehicle can guide one all the way.
+- "The firer loses sight of the missile" is checked against walls only.
+- A missile is fired at a vehicle as a whole: not at a tire or turret, a pedestrian or the ground.
+- A missile is fired by a crew member, never on automatic or by a computer gunner.
+- When the jammer's die blocks the missile, it stays on its launcher, and the firing action and the weapon's shot
+  for the turn are used. The page says only that the missile cannot target the vehicle.
+- The jammer's die is rolled once, when the missile is fired. A jammer switched on while a missile is already in
+  flight does nothing to it.
+- A missile that comes down bursts as its weapon's burst does: exposed pedestrians in reach are rolled for. It does
+  no damage to vehicles near that point.
+- The jammer draws 1 power unit a minute. An encounter turn is one second, so nothing is drawn in an encounter, and
+  the trip tool does not count it.
+- With its own jammer on, a vehicle's radar gives no help to its aim (p. 90: it cannot use radar devices).
+
+**Not built.**
+- The jammer's die against being found on radar at a distance, and the detector's warning of ordinary tracking
+  radar: spotting at long range is the GM's (see the radar section above).
+- Joining the detector to a chaff dispenser or other weapon so that it fires by itself. Chaff (pp. 79 to 80) is not
+  entered.
+- Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
+- The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).

@@ -25,9 +25,10 @@ const fitted=(items,kind)=>items.some(item=>data(item).kind===kind&&data(item).l
 // The kinds of sensor that are fitted and have power: the power unit works, and a combustion engine has its battery.
 export const workingSensors=items=>beamPowerWorking(items)?SENSOR_KINDS.filter(kind=>fitted(items,kind)):[];
 // What the vehicle's sensors do for its weapons now.
-export function vehicleSensors(items) {
+// `jamming`: the vehicle's own radar jammer is on, and its radar does not work (p. 90).
+export function vehicleSensors(items,{jamming=false}={}) {
   const working=workingSensors(items);
-  return {infrared:working.includes(IR_SIGHT_KIND),radar:working.includes(RADAR_KIND)||working.includes(LONG_RADAR_KIND)};
+  return {infrared:working.includes(IR_SIGHT_KIND),radar:!jamming&&(working.includes(RADAR_KIND)||working.includes(LONG_RADAR_KIND))};
 }
 // The firer's own night entry: nothing with the infrared sight.
 export const sensedNight=(night,sensors)=>sensors?.infrared?0:finite(night,"Night modifier");
