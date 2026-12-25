@@ -25,11 +25,11 @@ profile should start from the Compendium.
 | The three larger electric truck plants, except for their top speed | 3 |
 | Three kingpin types, wheel ramps, assault ramp, space for people | 3 |
 | Four-space turrets, manned turrets | 4 |
-| Adhesive timed mine, outside antipersonnel charge | 4 |
+| Adhesive timed mine; outside antipersonnel charge, except its replacement price | 4 |
 | To-hit modifiers for tractors, trailers, trailer legs and the fifth wheel | 5 |
 | Ten armor locations and their arcs of fire | 3, 5 |
 | Moving a rig, backing up, very slow movement, loose trailers | 6 |
-| Climbing or dropping onto a vehicle, being noticed, staying on | 8 |
+| Climbing or dropping onto a vehicle, being noticed, staying on, except at three squares a turn | 8 |
 
 ## Different
 

@@ -33,7 +33,7 @@ Books we have only as a publisher's preview cannot be reconciled. They are liste
   - *Data*: the present rules can run it once its numbers are entered.
   - *Part*: some of its mechanics exist.
   - *No*: a mechanic must be written first.
-- **Page:** the printed page. Truck Stop has none, so its page cites the section.
+- **Page:** the printed page. Truck Stop has no page numbers, so its tables have a *Section* column instead.
 
 Tables without a *Support* column list entries that the Compendium or Classic also covers. Their support is given there.
 
