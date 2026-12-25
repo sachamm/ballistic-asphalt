@@ -7568,8 +7568,8 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
   built, so the book's notes on which variants may be mixed do not apply yet.
 - Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
 
-**Not entered: each needs a rule first.** Antipersonnel (double damage to people), explosive (a half-die burst),
-incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (a third sustained-fire step), squash-head
+**Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
+incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
 smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
 
@@ -7903,3 +7903,109 @@ unchanged, and the loss never exceeds the metal there.
 **Limit.** The book also lists a tank gun for this shell; that weapon is not in the catalogue.
 
 Tests: `tests/ammunition-variants.test.mjs`.
+
+## Antipersonnel rounds, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 80. Hidden in a world until its GM allows the publication. Name ours.
+
+| Weapons | Damage | Price of a shot | Weight of a shot | Effect |
+|---|---|---|---|---|
+| Standard gun, rotary gun | unchanged | ×5 | same | Double damage to a person on foot |
+
+**The rule.** A weapon marked `antipersonnel` doubles the damage of a hit on a person on foot
+(`onFootDamage` in `module/rules/combat.mjs`). In an area sweep it does the full rolled damage to each person hit,
+where a plain round does half (`areaSweepDamage` in `module/rules/area-sweeps.mjs`).
+
+**Decisions.**
+- "Full damage to all targets" in a sweep is read as the rolled amount, not twice it: the doubling cancels the
+  sweep's halving. This is our reading of one sentence.
+- People inside a vehicle are not on foot and take normal damage, as do vehicles, tires and objects.
+- The doubling comes before body armor, like any damage.
+- It applies to aimed fire, to a missed shot that carries on to a person, to sweeps, and to these guns on a tripod.
+- The field is new and off for every saved weapon. It is not on the item sheet.
+
+**Limit: hand weapons are not entered.** The book also sells these rounds for pistols, rifles, the submachine gun
+and the machine pistol. Hand weapons have no variant mechanism yet (their clips and spare loads are priced
+separately), so those entries wait for one.
+
+Tests: `tests/ammunition-variants.test.mjs`.
+
+## Tracer rounds, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81; sustained fire is Classic's. Hidden in a world until its GM allows
+the publication. Name ours.
+
+| Weapons | Damage | Price of a shot | Weight of a shot | Effect |
+|---|---|---|---|---|
+| Standard gun, rotary gun, automatic cannon | 1 less on every die | same | same | Sustained fire gives +3 on the third turn |
+
+**The rule.** A weapon marked `tracer` earns +1 on its second consecutive turn at the same target and +3 from the
+third, where a plain weapon earns +2 (`sustainedLimit` and `nextSustained` in `module/rules/combat.mjs`).
+
+**Decisions.**
+- The book says a third-turn bonus of +3 "is possible". We read that as: the third turn's +2 becomes +3. The other
+  reading, a fourth turn at +3 after a third at +2, is not what is built.
+- The damage loss is part of the entry's formula: one die less one, two dice less two, three dice less three. A
+  hit on a person on foot still does at least 1, as for any weapon.
+- It applies to these guns in a vehicle and on a tripod.
+- The field is new and off for every saved weapon. It is not on the item sheet.
+
+**Limit.** The book mixes tracers into whatever the gun is already loaded with, at that load's price and weight.
+A weapon holds one kind of round here, so tracers are entered only with plain rounds.
+
+Tests: `tests/ammunition-variants.test.mjs`.
+
+## Designing a vehicle with a combustion engine, December 25, 2026 (Issue #28, step 4)
+
+**Source.** Compendium, second edition (1990), pp. 52–53 (engines, tanks and
+modifications), p. 55 (top speed) and p. 83 (beam battery). Hidden until the
+world's GM allows the publication. A vehicle built while it was allowed keeps
+working if it is hidden later.
+
+**What the designer does.**
+- The power unit list offers the thirteen combustion engines beside the
+  electric plants. An engine brings its own price, weight, spaces, DP and
+  power factors; its top speed uses the 240 formula.
+- Engine modifications are chosen in the design and change the engine's price,
+  weight, spaces and power as the pure rules of step 1 work them out.
+- A fuel tank is added with a type and a size in whole gallons. A beam battery
+  is added as its own part and gives 100 power units for beam weapons.
+- The first build creates the engine item with its engine and modifications
+  recorded, which is what the rules in play read.
+
+**How it is saved.** `system.design.plant` holds the engine key and the new
+`system.design.engineMods` list holds the modifications. The list is empty on
+every existing vehicle, so no migration is needed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+27. *The design weighs and prices each tank full.* The page prices fuel by the
+    gallon; a new vehicle is delivered with full tanks.
+28. *Installed tanks share their space.* The 5 free gallons are counted once
+    for the vehicle, not once for each tank.
+29. *A plain turbocharger's acceleration is not in the design's figure.* It
+    applies only after turbo lag, which is not built in play yet. A
+    supercharger's 5 mph always applies.
+30. *A cycle or trike may take any engine that fits its spaces and load*: the
+    book says cycles can use these engines and prints no size limit.
+31. *A combustion engine must have at least one installed tank.* A tank is
+    installed in the vehicle, never carried as cargo: the page gives tanks no
+    cargo size.
+32. *Tanks and beam batteries are added only to a design with a combustion
+    engine.* An electric plant reads no engine modifications; fitting one in
+    place of an engine clears them from the design.
+33. *A tank's repair is priced from the empty tank's price*, an engine's from
+    the engine's price with its modifications.
+
+**Limits.**
+- Engines, tanks and batteries go in before the first build only. Buying,
+  replacing or refitting them through the paid services is not built; the
+  power unit purchase refuses a combustion engine.
+- Fuel is not used up by driving, and refuelling and recharging the beam
+  battery are not built. A GM edits the tank's fuel.
+- The boost bottle is not offered.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
+`beamBatteryPart` in `module/rules/gasoline.mjs`. Service: the `fuelTank` and
+`beamBattery` commands and `buildVehicle` in `module/services/gameplay.mjs`.
+Tests: `tests/gasoline-design.test.mjs`.

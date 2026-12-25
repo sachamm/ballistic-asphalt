@@ -40,16 +40,23 @@ export function effectiveTargetSpeed({ firerSpeed, targetSpeed, firerInTargetArc
   return Math.max(0, targetSpeed - (following ? firerSpeed : 0)) / 2;
 }
 
-export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effectiveSpeed = targetSpeed, skill = 0, computer = 0, maneuver = 0, sustained = 0, target = "body", size = 0, visibility = 0, other = 0 }) {
+// The most a weapon gains from sustained fire: +2 (Classic), or +3 with tracer rounds (Compendium 1990, p. 81).
+export const sustainedLimit = data => data?.tracer ? 3 : 2;
+// The bonus the next consecutive turn's shot at the same target earns: +1 on the second turn and +2 from the third
+// (Classic). With tracer rounds the third turn's bonus is +3.
+export const nextSustained = (current, data) => current + 1 >= 2 ? sustainedLimit(data) : 1;
+
+export function attackModifiers({ range, firerSpeed = 0, targetSpeed = 0, effectiveSpeed = targetSpeed, skill = 0, computer = 0, maneuver = 0, sustained = 0, sustainedMax = 2, target = "body", size = 0, visibility = 0, other = 0 }) {
   [range, firerSpeed, targetSpeed, effectiveSpeed, maneuver].forEach(value => nonnegative(value, "Attack input"));
   [skill, computer, sustained, size, visibility, other].forEach(value => finite(value, "Modifier"));
+  finite(sustainedMax, "Sustained fire limit", { min: 2, max: 3, integer: true });
   choice(target, ["body", "tire", "turret", "ground", "pedestrian", "searchlight"], "target location");
   return {
     range: range < 1 ? 4 : -Math.floor(range / 4),
     stationaryFirer: firerSpeed === 0 ? 1 : 0,
     stationaryTarget: targetSpeed === 0 ? 1 : 0,
     speed: effectiveSpeed < 30 ? 0 : -Math.min(6, Math.floor((effectiveSpeed - 20) / 10)),
-    skill, computer, maneuver: -maneuver, sustained: Math.min(2, Math.max(0, sustained)),
+    skill, computer, maneuver: -maneuver, sustained: Math.min(sustainedMax, Math.max(0, sustained)),
     location: {body: 0,tire: -3,turret: -2,ground: 4,pedestrian: -3,searchlight: -3}[target],
     size, visibility, other
   };
@@ -69,6 +76,10 @@ export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turn
   if (!automatic && crewLastFired === turnKey) throw new Error("This crew member has already fired this turn.");
   return { ammunition: ammunition - 1, lastFired: turnKey };
 }
+
+// What a hit from this weapon does to a person on foot: antipersonnel rounds double it (Compendium 1990, p. 80).
+// People inside a vehicle, and everything else, take the amount rolled.
+export const onFootDamage = (amount, data) => data?.antipersonnel ? amount * 2 : amount;
 
 // What an incendiary hit loses against this armor (Compendium 1990, p. 81): its `fireproofLess` points when the
 // armor is a fireproof kind, nothing otherwise.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {phaseStamp} from "../rules/hazards.mjs";
-import {startCrewOperation} from "./crew-operation.mjs";
+import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function concealedTurret(actor,id) {
   const turret=actor.items.get(id);
@@ -12,7 +12,8 @@ export async function configureTurret(actor,payload,state) {
   if(state.active)throw new Error("Set initial turret position between encounters.");
   const turret=concealedTurret(actor,payload.itemId);
   if(typeof payload.raised!=="boolean")throw new Error("Choose the initial turret position.");
-  await turret.update({"system.turretRaised":payload.raised,"system.turretOperation":clearOperation()});
+  const unsaved=await mechanismWrite(turret.name,()=>turret.update({"system.turretRaised":payload.raised,"system.turretOperation":clearOperation()}),()=>turret.system.turretRaised===payload.raised&&!turret.system.turretOperation?.encounter);
+  if(unsaved)throw new Error(`${turret.name}: its initial position ${unsaved}; nothing changed.`);
   return `${turret.name}: initially ${payload.raised?"raised":"concealed"}.`;
 }
 
@@ -39,8 +40,9 @@ export async function finishTurretOperations(actor,state,{reset=false}={}) {
     if(reset||operation.encounter!==state.id){await turret.update({"system.turretOperation":clearOperation()});continue;}
     if(operation.at>phaseStamp(state))continue;
     const available=turret.system.location!=="cargo"&&turret.system.durability.value>0;
-    await turret.update({...(available?{"system.turretRaised":operation.raised}:{}),"system.turretOperation":clearOperation()});
-    reports.push(`${turret.name}: ${available?(operation.raised?"raised":"concealed"):"deployment cancelled; mechanism unavailable"}.`);
+    // One update of the turret, read back (#35). Unsaved, the operation is still recorded and the next phase end completes it.
+    const unsaved=await mechanismWrite(turret.name,()=>turret.update({...(available?{"system.turretRaised":operation.raised}:{}),"system.turretOperation":clearOperation()}),()=>(!available||turret.system.turretRaised===operation.raised)&&!turret.system.turretOperation?.encounter);
+    reports.push(unsaved?`${turret.name}: its ${available?(operation.raised?"raised":"concealed"):"cancelled"} state ${unsaved}; it is still moving and completes at a phase end that saves it.`:`${turret.name}: ${available?(operation.raised?"raised":"concealed"):"deployment cancelled; mechanism unavailable"}.`);
   }
   return reports;
 }

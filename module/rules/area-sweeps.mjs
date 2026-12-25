@@ -12,10 +12,12 @@ export function areaEffectWeapon(data) {
   return Object.values(PRESETS).some(preset => preset.system.areaEffect === true && weaponType(preset.system) === weaponType(data));
 }
 
-export function areaSweepDamage(rolledDamage, {flamethrower = false} = {}) {
+// A sweep halves the damage each person takes, except from a flamethrower (Classic) or antipersonnel rounds, which
+// do full damage to everyone in the area (Compendium 1990, p. 80).
+export function areaSweepDamage(rolledDamage, {flamethrower = false, antipersonnel = false} = {}) {
   finite(rolledDamage, "Rolled sweep damage", {min: 0, integer: true});
   if (rolledDamage === 0) return 0;
-  return flamethrower ? rolledDamage : Math.ceil(rolledDamage / 2);
+  return flamethrower || antipersonnel ? rolledDamage : Math.ceil(rolledDamage / 2);
 }
 
 export function validateSweepCluster(targets) {
