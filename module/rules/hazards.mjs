@@ -71,9 +71,10 @@ export function zoneContact(path,length,width,zone,padding=0) {
   return samples.some(pose=>{const corners=counterCorners(pose,length,width);return polygons.some(polygon=>overlaps(corners,polygon));});
 }
 // `solid`, `plasticCore`: the tires of the vehicle that touched the field.
-export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load=""}={}) {
+// `fused`: mines with an armed proximity fuse (p. 81) go off at any touch, and on 1 to 4 from a quarter inch away.
+export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load="",fused=false}={}) {
   choice(kind,ZONE_KINDS,"road zone");die(roll);
-  const triggered=roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
+  const triggered=fused&&["mine","improvedMine"].includes(kind)?!adjacent||roll<=4:roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
   // Explosive spikes go off under the vehicle that sets them off and are then gone; no burst (p. 80).
   if(loaded==="explosive")return {road:0,hazard:0,tireDamage:triggered?solid?"1d6-1":"1d6+1":"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:false,fireModifier:0,burnDuration:0,painted:false};
   // Dummy mines look like mines and do nothing; beacon mines harm nothing either (p. 80; module/rules/beacon-mines.mjs).

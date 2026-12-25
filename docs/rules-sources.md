@@ -8082,8 +8082,7 @@ load, or with one its layer cannot hold, is the plain field, so every saved fiel
 **Not entered.**
 - Napalm mines were entered later; see "Napalm mines" below.
 - Beacon mines were entered later; see "Beacon mines" below.
-- Proximity fuses: they go off when anything touches the counter and arm after a delay the owner sets between
-  fights. Fields here react only to vehicles' tires and have no arming clock.
+- Proximity fuses were entered later; see "Proximity fuses for mines" below.
 - Mixed loads in one magazine (Sacha's decision to leave for now).
 - The load is not on the item sheet; a custom layer gets one by starting from a catalogue entry.
 
@@ -10239,3 +10238,38 @@ and is never used up by a crossing. Helpers are in `module/rules/beacon-mines.mj
 - Mixed loads and the mine thrower, as for the other mine loads.
 
 Tests: `tests/beacon-mines.test.mjs`.
+
+## Proximity fuses for mines, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 81. Hidden in a world until its GM allows the publication. Entered as
+the underbody mine layer and the reinforced mine layer sold with fused mines: $100 more a mine ($150 and $200), with
+no weight or space added.
+
+**The rule.** The layer carries `proximityFuse`; the field it lays carries the phase its fuse arms (`fuse.armsAt`).
+Helpers are in `module/rules/proximity-fuses.mjs`; `zoneEffect` takes `fused`.
+
+- A fused field is inert until it arms, two phases after it is laid.
+- Armed, it answers a vehicle's whole counter, where other mines answer only its tires. A counter that touches the
+  field sets it off with no die. A counter that passes within a quarter inch sets it off on 1 to 4 on one die.
+- A person on foot who steps onto an armed field sets it off. The mines go off where they lie: the tires within
+  the blast, the underbody of a vehicle over the counter, and the burst, which reaches that person.
+- What the mines do is unchanged: their load's damage, blast and burst.
+
+**Decisions.**
+- "Anything" that touches the counter is read as a vehicle's counter or a person on foot. Debris, obstacles and
+  other counters do not set it off.
+- The page's quarter inch is measured from the vehicle's counter to the mine counter.
+- The arming time is the page's usual two phases. Changing it between fights, and different times for the mines
+  of one layer, are not built.
+- The fuse is on the layer for all its mines. Fused and unfused mines are not mixed in one layer.
+- The page says the fuse cannot be detected. Foundry sends the field's data to every player, so that is kept at
+  the table, not in the data.
+- A stationary vehicle beside a field that arms is not rolled for: fields are checked when something moves.
+- Wide-trigger mines keep their half inch; a fuse does not shorten it.
+- Mines set off by remote control or by fire are not held back by an unarmed fuse.
+
+**Not built.**
+- The mine thrower's refusal of fused mines: that weapon is not entered.
+- Fuses on the remote-control layers and on layers holding another load: only the two plain layers are sold fused.
+
+Tests: `tests/proximity-fuses.test.mjs`.

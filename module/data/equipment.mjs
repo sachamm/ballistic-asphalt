@@ -429,6 +429,14 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
 }
 
+// Proximity fuses (Compendium 1990 p. 81): $100 a mine, no weight or space. Each is the mine layer sold with fused mines.
+for (const key of ["mine", "improvedMine"]) {
+  const preset = structuredClone(PRESETS[key]);
+  preset.name = `${preset.name}, proximity fuses`;
+  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: 81}};
+  Object.assign(preset.system, {proximityFuse: true, ammoCost: preset.system.ammoCost + 100});
+  PRESETS[`${key}ProximityFuse`] = preset;
+}
 // Glow paint bags for the paint bag launcher (Compendium 1990 p. 80): four times the price of a bag, the same weight.
 {
   const preset = structuredClone(PRESETS.paintGun);
