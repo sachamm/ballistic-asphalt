@@ -159,12 +159,12 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
 
 // Fits, changes or removes the pair of weapon pods on the vehicle's sides (Compendium 1990 p. 83), between
 // encounters. Size 0 takes both off; their weapons come back inside. A new pod's armor is whole; a pod refitted
-// keeps no more armor than it had left. After the vehicle's first build only the GM changes them.
+// keeps the damage its armor has taken, and points added to it are whole. After the vehicle's first build only the GM changes them.
 export const POD_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove weapon pods.";
 export async function configureWeaponPods(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Fit weapon pods between encounters.");
   if(!allowed)throw new Error(POD_AFTER_BUILD);
-  const size=finite(payload.size,"Pod size",{min:0,max:4,integer:true}),armor=finite(payload.armor??0,"Pod armor points",{min:0,max:POD_ARMOR_MAX,integer:true}),rocketOnly=payload.rocketOnly===true;
+  const size=finite(payload.size,"Pod size",{min:0,max:4,integer:true});
   const pods=installedPods(actor.items.contents);
   if(!size) {
     if(!pods.length)throw new Error("This vehicle has no weapon pods.");
@@ -175,18 +175,20 @@ export async function configureWeaponPods(actor,payload,state,{allowed=true}={})
     if(installedPods(actor.items.contents).length)throw new Error(`The weapon pods could not be removed from ${actor.name}.`);
     return `${actor.name}: weapon pods removed.`;
   }
+  const armor=finite(payload.armor??0,"Pod armor points",{min:0,max:POD_ARMOR_MAX,integer:true}),rocketOnly=payload.rocketOnly===true;
   if(!pods.length)requireAllowedSource("A weapon pod",POD_SOURCE,worldPublications());
   if(size>bodyPodCapacity(actor.system.design.body))throw new Error(bodyPodCapacity(actor.system.design.body)?"Weapon pod size exceeded for this body.":"This body cannot carry weapon pods.");
   if(rocketOnly&&armor)throw new Error("A rocket pod carries no armor.");
-  const system=side=>{const old=podOn(actor.items.contents,side);return {kind:POD_KIND,location:"equipment",mount:side,capacity:size,rocketOnly,guardArmor:{value:old?Math.min(old.system.guardArmor?.value??0,armor):armor,max:armor}};};
+  const system=side=>{const old=podOn(actor.items.contents,side);return {kind:POD_KIND,location:"equipment",mount:side,capacity:size,rocketOnly,guardArmor:{value:old?Math.min(armor,(old.system.guardArmor?.value??0)+Math.max(0,armor-(old.system.guardArmor?.max??0))):armor,max:armor}};};
+  const named=side=>`${rocketOnly?"Rocket pod":"Weapon pod"} (${side})`;
   // The pair as it would be, with the weapons already in it.
   const proposed=[...actor.items.contents.filter(item=>!pods.includes(item)).map(item=>({type:item.type,system:item.system})),...POD_SIDES.map(side=>({type:"component",system:{...system(side),quantity:1}}))];
   const errors=podErrors(proposed,actor.system.design.body);
   if(errors.length)throw new Error(errors[0]);
   for(const side of POD_SIDES) {
     const old=podOn(actor.items.contents,side),next=system(side);
-    if(old)await old.update({"system.capacity":next.capacity,"system.rocketOnly":next.rocketOnly,"system.guardArmor":next.guardArmor});
-    else await actor.createEmbeddedDocuments("Item",[{name:`${rocketOnly?"Rocket pod":"Weapon pod"} (${side})`,type:"component",flags:{"ballistic-asphalt":{source:{...POD_SOURCE}}},system:{...next,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
+    if(old)await old.update({name:named(side),"system.capacity":next.capacity,"system.rocketOnly":next.rocketOnly,"system.guardArmor":next.guardArmor});
+    else await actor.createEmbeddedDocuments("Item",[{name:named(side),type:"component",flags:{"ballistic-asphalt":{source:{...POD_SOURCE}}},system:{...next,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
   }
   const fitted=installedPods(actor.items.contents);
   if(fitted.length!==2||fitted.some(pod=>pod.system.capacity!==size||Boolean(pod.system.rocketOnly)!==rocketOnly||(pod.system.guardArmor?.max??0)!==armor))throw new Error(`The weapon pods of ${actor.name} were not saved as asked; check both pods.`);

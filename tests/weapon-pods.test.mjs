@@ -130,10 +130,15 @@ test("in play a pair of pods is fitted, changed and removed between encounters; 
   // The pair cannot shrink below what is in it, or become rocket pods around guns.
   await assert.rejects(as(owner,{size:1,armor:3}),/capacity exceeded/);
   await assert.rejects(as(owner,{size:2,armor:0,rocketOnly:true}),/only rockets that are fired once/);
-  // A worn pod refitted keeps no more armor than it had left.
+  // A worn pod refitted keeps the damage it has taken; points added are whole.
   podsOf(a)[0].system.guardArmor.value=1;
   await as(owner,{size:2,armor:6});
-  assert.deepEqual(podsOf(a).map(item=>item.system.guardArmor),[{value:1,max:6},{value:3,max:6}]);
+  assert.deepEqual(podsOf(a).map(item=>item.system.guardArmor),[{value:4,max:6},{value:6,max:6}]);
+  await as(owner,{size:2,armor:2});
+  assert.deepEqual(podsOf(a).map(item=>item.system.guardArmor),[{value:2,max:2},{value:2,max:2}]);
+  podsOf(a)[1].system.guardArmor.value=0;
+  await as(owner,{size:2,armor:2});
+  assert.deepEqual(podsOf(a).map(item=>item.system.guardArmor),[{value:2,max:2},{value:0,max:2}],"saving the same armor repairs nothing");
   assert.match(await put(owner,second,""),/back inside the vehicle/);
   assert.equal(second.system.podSide,"");
   await a.deleteEmbeddedDocuments("Item",[second.id,third.id]);
@@ -141,7 +146,15 @@ test("in play a pair of pods is fitted, changed and removed between encounters; 
   await command("build",a);
   await assert.rejects(as(owner,{size:2,armor:1}),error=>error.message===POD_AFTER_BUILD);
   await assert.rejects(put(owner,first,""),error=>error.message===POD_AFTER_BUILD);
-  assert.match(await as(gm,{size:0}),/weapon pods removed/);
+  // Rocket pods made into armored weapon pods get their new armor whole, and the new name.
+  await put(gm,first,"");
+  await as(gm,{size:1,armor:0,rocketOnly:true});
+  assert.deepEqual(podsOf(a).map(item=>[item.name,item.system.rocketOnly]),[["Rocket pod (left)",true],["Rocket pod (right)",true]]);
+  await as(gm,{size:1,armor:5});
+  assert.deepEqual(podsOf(a).map(item=>[item.name,item.system.rocketOnly,item.system.guardArmor]),[["Weapon pod (left)",false,{value:5,max:5}],["Weapon pod (right)",false,{value:5,max:5}]]);
+  await put(gm,first,"left");
+  // Removal ignores whatever the armor box holds.
+  assert.match(await as(gm,{size:0,armor:99}),/weapon pods removed/);
   assert.equal(podsOf(a).length,0);
   assert.equal(first.system.podSide,"","its weapon comes back inside");
   await assert.rejects(as(gm,{size:0}),/no weapon pods/);
