@@ -6034,14 +6034,35 @@ GM-only."
     records the GM's judgement that this has happened, with no roll, cost or
     service time, so it stays a GM grant rather than refit work.
 
+**Garage work (Sacha's ruling, 2026-12-24, question 55).** Classic p. 41 gives
+a mechanic working in a regular garage +2 to the roll. Sacha chose: "Players
+can choose it themselves, and the chat report shows it."
+- Whoever may ask for the job may choose garage tools: the vehicle's owner or
+  the GM. The sheet's tools selector offers "Garage (+2)" to everyone who sees
+  the campaign service panel, and the readiness explanations
+  (`module/rules/purchase-readiness.mjs`, `module/rules/service-readiness.mjs`)
+  no longer refuse it.
+- Every job done with garage tools ends its chat report with "Garage tools
+  were used (+2 to the mechanic's roll), chosen by <user>", for players and
+  the GM alike. The line is added in one place, the command dispatcher
+  (`execute` in `module/services/gameplay.mjs`, `garageToolsNote` in
+  `module/rules/refit-access.mjs`), so it covers chat commands and the GM
+  query purchases (armor, paid armor installation, power units, sidecar
+  frames, suspension kits, tire type changes). It covers every route that
+  puts a mechanic to work: each service operation except a stock transfer,
+  which uses no mechanic, every purchase, and the armor type and tire type
+  changes.
+- Who may do what is otherwise unchanged: a non-owner is still refused, and a
+  player's mechanic must still be their own character.
+- A request that fails before any work is done reports its refusal, without
+  the line.
+
 **Defaults and choices (the orchestrator's and ours, not Sacha's rulings).**
 - **A player's mechanic must be one of their own characters.** The GM may use
   anyone. The mechanic's tools come from that character and any portable
   shop from the vehicle, so no other document in the payload is used.
 - **Both cars in a transfer must be owned by the player.** The transfer
   already required an owned destination.
-- **Garage work.** A player can't claim work in a garage (+2, p. 41), because
-  where the vehicle is is the GM's call. The GM can run garage work.
 - **Service records can't be hand-edited by players.** A player can't edit
   service funds, the funds ledger or the parts inventory, including a stored
   part's price, by hand. This holds before the first build as well as after
@@ -6060,7 +6081,8 @@ purchase, service and sale tests, which now check a non-owner instead.
 ### Follow-up: new copies, imports, removal checks and the sheet (Issue #23)
 
 These are the orchestrator's requests and our choices, not new rulings from
-Sacha. Garage work stays GM-only while question 55 is open.
+Sacha. (Garage work was GM-only here until Sacha's ruling on question 55,
+recorded above.)
 
 - **New vehicles start with an empty service record.** When a player who may
   create actors makes a vehicle (a compendium import, a duplicate or a plain

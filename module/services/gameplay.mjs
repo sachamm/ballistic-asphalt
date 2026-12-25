@@ -25,6 +25,7 @@ import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import { zoneContact, zoneEffect, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
+import {garageToolsNote} from "../rules/refit-access.mjs";
 import {adjustServiceFunds,withFundsScope,assertCommandFresh} from "./funds.mjs";
 import {configureMagazines} from "./ammunition.mjs";
 import {ammunitionSupply,consumeAmmunition} from "../rules/ammunition.mjs";
@@ -2120,7 +2121,13 @@ async function advancePhase(user,payload) {
   return `${summaries.join("; ")}${summaries.length?". ":""}Turn ${state.turn}, phase ${state.phase}.`;
 }
 
-export async function execute({version,action,actorUuid,payload={}},user) {
+// Every resolved command's report; a garage job's says so, for players and the GM alike (Sacha, 2026-12-24).
+export async function execute(command,user) {
+  const result=await resolveCommand(command,user);
+  const garage=typeof result==="string"?garageToolsNote(command,user):null;
+  return garage?`${result} ${garage}`:result;
+}
+async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(!primaryGM()) throw new Error("Only the active GM resolves shared commands.");
   validateCommandVersion(version);
   const current=encounter();validateEncounterRules(current.rules);

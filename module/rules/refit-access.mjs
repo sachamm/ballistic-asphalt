@@ -37,10 +37,15 @@ export function assertOwnedMechanic(person,user) {
   if(refusal)throw new Error(refusal);
 }
 
-// Working in a regular garage (+2, Classic p. 41) is where the vehicle is, which the GM judges; a player's request uses
-// the tools the mechanic and the vehicle carry (our choice, not one of Sacha's rulings). The mechanic's own kit and a
-// portable shop case are checked by the existing tool rules.
-export const GARAGE_GM_ONLY="Only the GM can record work in a garage; choose the tools your mechanic or vehicle carries.";
-export function toolsRefusal(tools,user) {
-  return !user?.isGM&&tools==="garage"?GARAGE_GM_ONLY:null;
+// Garage work (+2 to the mechanic's roll, Classic p. 41): "Players can choose it themselves, and the chat report shows
+// it" (Sacha, 2026-12-24, issue #23). Anyone who may ask for the job may choose it; every job done with garage tools
+// says so in its report, whoever chose them. The mechanic's own kit and a portable shop case are still checked by the
+// existing tool rules.
+// The commands that put a mechanic to work with the chosen tools (a stock transfer uses no mechanic).
+export const GARAGE_TOOL_ACTIONS=Object.freeze(new Set(["service","purchaseWeapon","purchaseAccessory","purchaseSidecar","purchaseSuspension","purchaseMagazine","purchasePlant","purchaseArmor","installArmor","changeArmorType","changeTireType"]));
+// The line a garage job's report ends with, or null. Garage is never swapped for other tools, so the request names it.
+export function garageToolsNote({action,payload}={},user) {
+  if(payload?.tools!=="garage"||!GARAGE_TOOL_ACTIONS.has(action))return null;
+  if(action==="service"&&payload.operation==="transferStock")return null;
+  return `Garage tools were used (+2 to the mechanic's roll), chosen by ${user?.name||"the requester"}.`;
 }

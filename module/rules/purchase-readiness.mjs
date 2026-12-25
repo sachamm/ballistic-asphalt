@@ -10,7 +10,7 @@
 // never permits or blocks a command. Paid armor purchases are not covered.
 // Record admission (rules profiles) is checked by the caller before this.
 import {conscious} from "./personal-effects.mjs";
-import {mechanicRefusal,refitRefusal,toolsRefusal} from "./refit-access.mjs";
+import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
 import {choice} from "./validation.mjs";
 import {originalConstruction} from "./construction.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
@@ -32,7 +32,6 @@ function contextChecks({vehicle,user,active,system,items,mechanic,tools}) {
   if(mechanic?.type!=="driver"||!conscious(mechanic.system))refuse("Choose a conscious mechanic.");
   const unowned=mechanicRefusal(mechanic,user);if(unowned)refuse(unowned);
   const chosen=mechanicToolChoice(mechanic.items?.contents??mechanic.items??[],tools);
-  const garage=toolsRefusal(chosen,user);if(garage)refuse(garage);
   portableShop(items,chosen);
   return chosen;
 }
