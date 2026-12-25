@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {componentFireMark} from "../rules/component-fire.mjs";
-import {surgeProtected} from "../rules/surge-protector.mjs";
+import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking, sidecarLossUpdates, armorLossFlags} from "../rules/equipment.mjs";
@@ -24,7 +24,7 @@ function markComponentFire(actor, hit, state, itemUpdates, update) {
   const mark = componentFireMark(hit, damaged, {turn: `${state.id}:${state.turn}`, previous: actor.system.turnState?.componentFire});
   if (mark) update["system.turnState.componentFire"] = new foundry.data.operators.ForcedReplacement(mark);
   // A hit on the power plant can scramble computer gunner software at the end of the turn (Compendium 1990 p. 88).
-  if (damaged.some(item => item.system.kind === "plant") && !surgeProtected(actor.items.contents)) update["system.turnState.plantHit"] = `${state.id}:${state.turn}`;
+  if (damaged.some(item => item.system.kind === "plant") && !surgeProtectedAtHit(actor.items.contents, itemUpdates.filter(change => "system.durability.value" in change).map(change => ({id: change._id, durability: change["system.durability.value"]})))) update["system.turnState.plantHit"] = `${state.id}:${state.turn}`;
 }
 
 // progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.

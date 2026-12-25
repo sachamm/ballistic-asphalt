@@ -96,10 +96,10 @@ export async function assignTurretGunner(actor,payload,state) {
 }
 
 export async function settleDependents(actor,options) {
-  const items=actor.items.contents,ids=dependentDestructions(items,options);
+  const items=actor.items.contents,lost=dependentDestructions(items,options);
   // Parts lost with the power plant keep their DP on record when a surge protector is fitted (Compendium 1990 p. 92);
   // a part lost with its armor facing is lost either way.
-  const facingIds=facingDependentLosses(items,options),plantIds=plantDependentLosses(items).filter(id=>ids.includes(id)&&!facingIds.includes(id));
+  const facingIds=facingDependentLosses(items,options),ids=[...new Set([...lost,...facingIds])],plantIds=plantDependentLosses(items).filter(id=>lost.includes(id)&&!facingIds.includes(id));
   const held=new Map(surgeLosses(items,plantIds).map(update=>[update._id,update]));
   if(ids.length)await actor.updateEmbeddedDocuments("Item",ids.map(_id=>held.get(_id)??{_id,"system.durability.value":0,...((actor.items.get(_id)?.system.surgeHeld??0)>0?{"system.surgeHeld":0}:{})}));
   // Saved parts come back when a power plant works again.

@@ -9986,8 +9986,10 @@ Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each n
   power plant.
 - While it has no power, a saved part takes no damage: a hit passes it by as it would a destroyed part.
 - A part lost because its armor facing is gone (a ram face, a brush blade, bumper spikes) is destroyed even when
-  the power plant goes in the same moment.
-- For software, the protector counts if it is working when the power plant is hit.
+  the power plant goes in the same moment. A part the protector saved earlier is lost for good when its armor
+  facing goes later.
+- For software, the protector counts if it is working when the power plant is hit. When one hit damages both, the
+  protector counts unless the hit destroyed it before reaching the power plant.
 - A saved part packed as cargo is no longer wired in: it loses its mark and stays at 0 DP.
 
 ## High-output cells for cycles and trikes, December 25, 2026 (Issue #27)

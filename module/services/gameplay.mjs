@@ -76,7 +76,7 @@ import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from 
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
-import {surgeProtected} from "../rules/surge-protector.mjs";
+import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
@@ -1876,7 +1876,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     const ignitable=componentFireMark(hit,plan.items.filter(entry=>entry.to.durability<entry.from.durability).map(entry=>actor.items.get(entry.id)).filter(Boolean),{turn:turnKey(state),previous:actor.system.turnState.componentFire});
     if(ignitable)update["system.turnState.componentFire"]=replace(ignitable);
     // A hit on the power plant can scramble computer gunner software at the end of the turn (Compendium 1990 p. 88).
-    if(plan.items.some(entry=>entry.to.durability<entry.from.durability&&actor.items.get(entry.id)?.system.kind==="plant")&&!surgeProtected(actor.items.contents))update["system.turnState.plantHit"]=turnKey(state);
+    if(plan.items.some(entry=>entry.to.durability<entry.from.durability&&actor.items.get(entry.id)?.system.kind==="plant")&&!surgeProtectedAtHit(actor.items.contents,plan.items.map(entry=>({id:entry.id,durability:entry.to.durability}))))update["system.turnState.plantHit"]=turnKey(state);
     // A combustion engine or fuel tank records the hit in the same write (#28).
     const gasPaths=gasHitPaths(actor,plan.items.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,state);
     const items=plan.items.map(entry=>itemChange(entry.id,{...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)}));
