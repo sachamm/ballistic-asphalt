@@ -7539,3 +7539,25 @@ phase end removes them with the explosion.
 
 Pure rules: `module/rules/explosion-blast.mjs`. Tests:
 `tests/explosion-blast.test.mjs`.
+
+## A motorcycle that loses its driver (Classic p. 30)
+
+A moving cycle without a sidecar goes straight to Crash Table 1, at +4, when its
+driver is killed or knocked unconscious. Any other ground vehicle, a cycle with
+a sidecar included, goes straight and slows by 5 mph a turn, as before.
+- The roll is made when a phase end has settled its hits, and again after the
+  end-of-turn fire, so every cause of injury counts. The crash takes effect at
+  the cycle's next movement. Until then a passenger may jump.
+- The speed and ground modifiers apply. The driver's skill is lost (p. 30). No
+  maneuver or hazard caused the crash, so no difficulty is added. *Our reading.*
+- A worse crash already pending stays (p. 17).
+- A stunned driver doesn't count: the page names only death and unconsciousness.
+- A cycle in flight is checked after it lands.
+- After a mild result the cycle keeps going straight and slows by 5 mph a turn,
+  like other driverless vehicles. *Our reading.*
+
+**Retries.** `turnState.driverLost` names the driver the roll was made for. It is
+saved with the crash, so a repeated phase end doesn't roll again. It clears when
+the driver comes round.
+
+Tests: `tests/lost-driver.test.mjs`.
