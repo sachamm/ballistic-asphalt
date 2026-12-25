@@ -8,7 +8,7 @@ import {construction} from "../module/rules/construction.mjs";
 import {weaponType} from "../module/rules/equipment.mjs";
 import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
-import {FIELD_GUN_SOURCE,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,groundFieldOf,coatFor,underFieldKind,paintPenalty} from "../module/rules/field-guns.mjs";
+import {FIELD_GUN_SOURCE,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_FIELD,groundFieldOf,glowBag,coatFor,underFieldKind,paintPenalty} from "../module/rules/field-guns.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -16,7 +16,7 @@ const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
 
 test("the launchers and the two rounds carry their entries' numbers",()=>{
-  for(const [key,page,field,perShot,loaded] of [["oilGun",77,"oil",25,1250],["paintGun",77,"paint",25,1250],["oilGunFlaming",80,"burningOil",90,1900],["oilGunIce",81,"ice",40,1400]]) {
+  for(const [key,page,field,perShot,loaded] of [["oilGun",77,"oil",25,1250],["paintGun",77,"paint",25,1250],["paintGunGlow",80,"paint",100,2000],["oilGunFlaming",80,"burningOil",90,1900],["oilGunIce",81,"ice",40,1400]]) {
     const preset=PRESETS[key],data=preset.system;
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page},key);
     assert.deepEqual([data.kind,data.toHit,data.damage,data.durability.max,data.cost,data.weight,data.spaces,data.ammunition.max,data.ammoCost,data.ammoWeight,data.groundField],["projectile",5,"0",3,1000,250,3,10,perShot,5,field],key);
@@ -26,8 +26,10 @@ test("the launchers and the two rounds carry their entries' numbers",()=>{
     const empty=construction({body:"luxury"}),built=construction({body:"luxury",items:[preset]});
     assert.deepEqual([built.cost-empty.cost,built.weight-empty.weight],[loaded,300],key);
   }
-  assert.equal(new Set(["oilGun","paintGun","oilGunFlaming","oilGunIce"].map(key=>weaponType(PRESETS[key].system))).size,4,"each is its own weapon type");
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>groundFieldOf(PRESETS[key].system)).sort(),["oilGun","oilGunFlaming","oilGunIce","paintGun"]);
+  assert.equal(new Set(["oilGun","paintGun","paintGunGlow","oilGunFlaming","oilGunIce"].map(key=>weaponType(PRESETS[key].system))).size,5,"each is its own weapon type");
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>groundFieldOf(PRESETS[key].system)).sort(),["oilGun","oilGunFlaming","oilGunIce","paintGun","paintGunGlow"]);
+  assert.deepEqual(["paintGunGlow","paintGun","oilGun"].map(key=>glowBag(PRESETS[key].system)),[true,false,false]);
+  assert.equal(glowBag({groundField:"oil",fieldLoad:"glow"}),false,"only paint glows");
   assert.deepEqual(FIELD_GUN_SOURCE,{publication:BOOK,page:77});
 });
 
@@ -92,6 +94,23 @@ test("in play a bag that hits a car coats it and leaves the usual counter under 
   assert.deepEqual(f.fieldsOf(),[{kind:"oil",box:[400,800,50,100]}]);
   assert.equal(Object.values(f.b.system.armor).every(face=>face.value===face.max),true,"no damage");
   await assert.rejects(f.car(20,{targetType:"tire",tire:0}),/ground square or at a vehicle's body/);
+});
+
+test("in play a glow paint bag marks the car it coats as glowing, and its field carries the glow",async()=>{
+  let f=await range("paintGunGlow");
+  assert.match(String(await f.car(20)),/it is coated, heavily, through turn 11/);
+  assert.notEqual(f.b.system.turnState.glowing,true,"not before the hit resolves");
+  await phases(5);
+  assert.deepEqual([f.b.system.turnState.paintedUntil,f.b.system.turnState.paintedDouble,f.b.system.turnState.glowing],[11,11,true]);
+  assert.equal(scene.drawings.at(-1).getFlag("ballistic-asphalt","hazard").load,"glow");
+  resetGameplay();
+  f=await range("paintGunGlow");
+  await f.ground(20);
+  assert.deepEqual([scene.drawings.at(-1).getFlag("ballistic-asphalt","hazard").kind,scene.drawings.at(-1).getFlag("ballistic-asphalt","hazard").load],["paint","glow"]);
+  resetGameplay();
+  f=await range("paintGun");
+  await f.car(20);await phases(5);
+  assert.notEqual(f.b.system.turnState.glowing,true);assert.equal(scene.drawings.at(-1).getFlag("ballistic-asphalt","hazard").load,undefined);
 });
 
 test("in play a paint bag on a car's front doubles the paint penalty for ten turns; an ice bag only leaves ice",async()=>{

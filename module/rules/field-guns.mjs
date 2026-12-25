@@ -20,6 +20,8 @@ export function coatFor(field,side,turn) {
   if(field==="ice"||!groundFieldOf({groundField:field}))return null;
   return field==="paint"&&side==="front"?{until:turn+HEAVY_COAT_TURNS,double:true}:{until:turn+COAT_TURNS};
 }
+// Whether the bag holds glow paint (p. 80): the coat also marks the vehicle as glowing, and the field carries the load.
+export const glowBag=data=>groundFieldOf(data)==="paint"&&data?.fieldLoad==="glow";
 // The field left under a vehicle that was hit. Flaming oil is too thinly spread to light: it leaves plain oil.
 export const underFieldKind=field=>field==="burningOil"?"oil":groundFieldOf({groundField:field});
 // What a coat takes from the fire of those inside (turnState: paintedUntil, paintedDouble).

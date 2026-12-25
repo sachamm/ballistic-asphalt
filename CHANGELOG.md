@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Glow paint bags for the paint bag launcher (Compendium, second edition,
+  1990, p. 80), for worlds that allow them.
 - Dart-burst discharger (Compendium, second edition, 1990, p. 85), for
   worlds that allow it. Its charge bursts at its facing at the end of the
   phase it is fired in: one die to each person on foot and each exposed
