@@ -99,6 +99,7 @@ for(const mode of ["cancel","throw"])test(`an Actor update that saves nothing ($
   const error=await failure(move());
   assert.match(error.message,/Car: the move was not saved \(.*\); nothing was spent and the counter was not moved\. Try the move again\./);
   assert.doesNotMatch(error.publicMessage,/secret hook detail/);
+  assert.match(error.publicMessage,mode==="throw"?/the GM has the reason/:/not saved as requested/);
   assert.deepEqual(car.system.turnState,prior);
   assert.equal(tokenWrites,0);
   assert.equal(counter.y,700);
@@ -147,6 +148,19 @@ for(const mode of ["cancel","throw"])test(`an encounter save that does not land 
   assert.match(error.publicMessage,/the move is saved .*Do not repeat the move/);
   assert.equal(car.system.turnState.spent,1);
   assert.equal(counter.y,600);
+  assert.equal(saved.movementStarted,false);
+});
+
+test("a counter saved somewhere else with an encounter save that does not land says both",async()=>{
+  const {car,counter,move}=await fixture(),update=counter.update;
+  counter.update=async function(patch,...args){return update.call(this,{...patch,x:patch.x+7},...args);};
+  game.settings.set=async()=>{throw new Error("secret hook detail");};
+  const error=await failure(move());
+  assert.match(error.message,/the counter was saved at .*Do not repeat the move: the GM reconciles the counter's position first\. The encounter's record that movement has begun was not saved either\./);
+  assert.match(error.publicMessage,/the counter was saved at .*was not saved either\./);
+  assert.doesNotMatch(error.message+error.publicMessage,/secret hook detail/);
+  assert.equal(error.adjusted,true);
+  assert.equal(car.system.turnState.spent,1);
   assert.equal(saved.movementStarted,false);
 });
 

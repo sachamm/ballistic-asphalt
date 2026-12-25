@@ -13,7 +13,7 @@ const facts=value=>JSON.parse(JSON.stringify(value??null));
 // A caught failure's own text reaches only the executing GM's error notice;
 // the chat card says the GM has it (see gm-notice.mjs).
 const UNSAVED="the update was not saved as requested";
-const stop=(failure,build,marks={})=>Object.assign(new Error(build(failure===null?UNSAVED:failureText(failure))),{publicMessage:build(failure===null?UNSAVED:"the GM has the reason")},marks);
+const stop=(failure,build,marks={})=>Object.assign(new Error(build(failure==null?UNSAVED:failureText(failure))),{publicMessage:build(failure==null?UNSAVED:"the GM has the reason")},marks);
 
 // The turn state is written and confirmed first, then the counter moves, and
 // the counter's saved position decides the outcome:
@@ -30,7 +30,7 @@ export async function moveOnGround({name,readTurn,turnState,saveTurn,restoreTurn
   const prior=facts(readTurn()),wanted=facts(turnState);
   const restored=async()=>{
     if(sameFacts(facts(readTurn()),prior))return true;
-    try{await restoreTurn();}catch{}
+    try{await restoreTurn();}catch(error){console.warn("ballistic-asphalt | move turn state restore failed",error);}
     return sameFacts(facts(readTurn()),prior);
   };
   const turn=await confirmedWrite(saveTurn,()=>sameFacts(facts(readTurn()),wanted));
