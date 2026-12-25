@@ -32,7 +32,7 @@ test("the rule: a field reaches only its own levels; one with none reaches every
 });
 
 test("every dropped road field records the laying counter's level",async()=>{
-  for(const preset of ["mine","improvedMine","remoteMine","dualImprovedMine","spikes","oil","burningOil","smoke","paint"]) {
+  for(const preset of ["mine","improvedMine","remoteMine","dualImprovedMine","spikes","oil","burningOil","smoke","tearGasSmoke","paint"]) {
     resetGameplay();
     const {drawing}=await laid(preset);
     assert.ok(drawing,`${preset} placed a field`);

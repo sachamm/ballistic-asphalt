@@ -181,6 +181,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       automatic: flag(), explosive: flag(), burst: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
+      // A smoke dispenser loaded with tear gas (Classic p. 33).
+      gasLoad:flag(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()

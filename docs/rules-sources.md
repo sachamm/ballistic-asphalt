@@ -6753,11 +6753,29 @@ Implementation choices:
   smoke). Both are open for a ruling.
 - Vehicles drive through it with no effect.
 
-Not built: p. 33 lets a smokescreen load tear gas (CPS 50, WPS 1). The system
-has no alternative loads for a dropped weapon, so this needs a new dropped
-weapon kind. It is left for a later change.
+Tear gas in a smokescreen (p. 33) was added under Issue #9; see the next
+section.
 
 Tests: `tests/tear-gas.test.mjs`.
+
+## Tear gas in a smokescreen, December 25, 2026 (Issue #9)
+
+Classic (2014) p. 33: a smokescreen can be loaded with tear gas, at $50 and
+1 lb per shot. The gas affects targeting as smoke does and has the p. 36
+effects on unprotected pedestrians.
+
+- The `tearGasSmoke` preset is the p. 56 smoke dispenser with only the shot's
+  price and weight changed. Its `gasLoad` flag makes `droppedFieldKind`
+  (`module/rules/equipment.mjs`) lay an `irritant` field instead of smoke.
+- The cloud is a dispensed smoke cloud's size and place, and lasts the minute
+  p. 33 gives smoke and p. 36 gives tear gas. Every smokescreen rule still
+  applies: automatic fire, links, water depth and drops in flight.
+- Who rolls, when, and what counts as protection is the grenade section above,
+  Sacha's Q4 ruling included.
+- A dispenser holds one kind of shot. The book does not describe mixing smoke
+  and tear gas in one weapon, so that is not offered.
+
+Tests: `tests/tear-gas-dispenser.test.mjs`.
 
 ## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
 

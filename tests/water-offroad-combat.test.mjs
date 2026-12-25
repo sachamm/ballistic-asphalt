@@ -322,7 +322,7 @@ test("mines are hidden only when the whole field is in water",async()=>{
 });
 
 test("smoke and paint work in water the vehicle can drive in and are refused past its depth limit, nothing spent",async()=>{
-  for(const [preset,suspension,depth,refused] of [["smoke","heavy",1.5,false],["smoke","heavy",2,true],["paint","heavy",1.5,false],["paint","heavy",1.75,true],["smoke","offroad",3,false],["smoke","offroad",3.5,true],["paint","offroad",2,false],["paint","offroad",3.25,true]]) {
+  for(const [preset,suspension,depth,refused] of [["smoke","heavy",1.5,false],["smoke","heavy",2,true],["tearGasSmoke","heavy",1.5,false],["tearGasSmoke","heavy",2,true],["paint","heavy",1.5,false],["paint","heavy",1.75,true],["smoke","offroad",3,false],["smoke","offroad",3.5,true],["paint","offroad",2,false],["paint","offroad",3.25,true]]) {
     resetGameplay();
     const {a,weapon,drop}=await dropper(preset);a.system.design.suspension=suspension;
     water("River",depth,AT_DROPPER);
@@ -331,7 +331,7 @@ test("smoke and paint work in water the vehicle can drive in and are refused pas
       await assert.rejects(drop(),new RegExp(`works only in water the vehicle can drive in; this vehicle is in ${depth} ft of water \\(its limit is ${suspension==="offroad"?3:1.5} ft\\)`),label);
       assert.equal(weapon.system.ammunition.value,ammunition,label);assert.equal(scene.drawings.length,0,label);
     } else {
-      assert.match(await drop(),new RegExp(`placed ${preset} field in water \\(River\\); port roll`),label);
+      assert.match(await drop(),new RegExp(`placed ${preset==="tearGasSmoke"?"tear gas":preset} field in water \\(River\\); port roll`),label);
       assert.equal(scene.drawings.length,1,label);
     }
   }
