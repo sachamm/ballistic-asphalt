@@ -55,7 +55,7 @@ export const brushcutterClearsSmallTree=items=>installedWorking(items.filter(ite
 export const bumperSpikesAtContact=(items,side)=>BUMPER_SPIKE_FACINGS.includes(side)&&installedWorking(items.filter(item=>item.system.mount===side),"bumperSpikes");
 // A facing has lost all its armor when neither plastic nor metal points remain.
 export const armorLossFlags=armor=>({frontArmorLost:armor.front.value+armor.front.metal===0,rearArmorLost:armor.rear.value+armor.rear.metal===0});
-export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0);}
+export function equipmentHandling(items,conditions={},speed=0,design={body:"midsize"}) {return (installedWorking(items,"activeSuspension")&&conditions.surface!=="offroad"?1:0)+(Math.abs(speed)>60&&AERO_KINDS.some(kind=>installedWorking(items,kind))?1:0)-(workingWheelguards(items).some(item=>!item.system.guardFake&&item.system.guardCorner&&wheelguardProfile(design,item.system.guardCorner).handlingPenalty)?1:0);}
 export function aerodynamicDifficulty(items,speed) {return Math.abs(speed)>=60&&AERO_KINDS.every(kind=>installedWorking(items,kind))?-1:0;}
 
 export function aerodynamicDamage(items,{side,amount,armorLost,metalArmor}) {

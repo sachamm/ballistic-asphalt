@@ -196,3 +196,15 @@ test("in play a shroud that stops all the flame is the only cover named",async()
   assert.match(report,/tire 1: flame 1d6-1[^;]*, 3 stopped by its shroud; 0 damage/);
   assert.deepEqual([a.items.at(-2).system.guardArmor.value,a.items.at(-1).system.guardArmor.value,a.system.tires[0].value],[3,2,9]);
 });
+
+test("in play a decoy shroud is lost to the flame and stops none of it (Compendium 1990 p. 86)",async()=>{
+  const {a}=await car();allow();
+  await a.createEmbeddedDocuments("Item",[
+    {name:"Decoy",type:"component",system:{kind:"wheelguard",guardFake:true,location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardRaised:true,guardArmor:{value:1,max:1},guardMetal:{value:0,max:0},durability:{value:1,max:1}}},
+    {name:"Hub",type:"component",system:{kind:"wheelHub",location:"equipment",guardCorner:"front-left",armorType:"plastic",guardConfigured:true,guardArmor:{value:2,max:2},durability:{value:1,max:1}}}]);
+  const [decoy,hub]=a.items.slice(-2),before=a.system.tires[0].value;
+  cloud();dice(6);
+  const report=String(await command("move",a,{kind:"straight",distance:1}));
+  assert.match(report,/tire 1: flame 1d6-1[^;]*, 2 stopped by its hub, its decoy shroud destroyed; 3 damage/);
+  assert.deepEqual([decoy.system.guardArmor.value,decoy.system.durability.value,hub.system.guardArmor.value,before-a.system.tires[0].value],[0,0,0,3]);
+});

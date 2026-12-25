@@ -130,6 +130,7 @@ function componentChecks({action,target,items,system,mechanic,tools,publications
   if(!armor&&!item)refuse("Choose an installed component or armor facing.");
   const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))refuse("Choose installed wheelguard armor.");
+  if(guardTarget&&item.system.guardFake)refuse("A decoy shroud has no armor to repair; fit a new one.");
   if(armor&&action!=="repair")refuse("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;

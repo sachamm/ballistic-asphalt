@@ -4,6 +4,7 @@
 // Pure helpers only.
 import {finite} from "./validation.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
+import {DECOY_GUARD,isDecoyGuard} from "./wheelguards.mjs";
 
 export const HUB_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:85});
 export const HUB_KIND="wheelHub";
@@ -41,6 +42,11 @@ export const hubMaxPoints=(weightFactor=1)=>Math.floor(HUB_WEIGHT_LIMIT/(HUB_WEI
 export function hubConstruction(design,item,factors=[1,1]) {
   const record=data(item);
   if(!hubPositions(design).includes(record.guardCorner))throw new Error("Fit the armored hub to an outside wheel that faces the vehicle's side.");
+  // A decoy hub (p. 86) has a fixed price and weight and need not be of the vehicle's armor type.
+  if(isDecoyGuard(record)) {
+    if((record.guardArmor?.max??0)!==1)throw new Error("A decoy hub carries no armor.");
+    return {weight:DECOY_GUARD.weight,cost:DECOY_GUARD.cost};
+  }
   if((record.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Hub armor must match the vehicle armor material.");
   const points=finite(record.guardArmor?.max??0,"Hub armor",{min:1,integer:true}),weight=HUB_WEIGHT*points*factors[1];
   if(weight>HUB_WEIGHT_LIMIT+1e-8)throw new Error(`Hub armor exceeds its ${HUB_WEIGHT_LIMIT} lb limit.`);
@@ -73,7 +79,7 @@ export function hubIntercept(dice) {
 export function hubRows(design,items,weightFactor=1) {
   const hubs=installedHubs(items).filter(item=>!data(item).onSidecar),places=hubPositions(design),max=hubMaxPoints(weightFactor);
   const corners=[...places,...new Set(hubs.map(item=>data(item).guardCorner).filter(corner=>!places.includes(corner)))];
-  return corners.map(corner=>{const hub=hubs.find(item=>data(item).guardCorner===corner);return {corner,fitted:hub?data(hub).guardArmor?.max??0:0,left:hub?data(hub).guardArmor?.value??0:0,max:places.includes(corner)?max:0};});
+  return corners.map(corner=>{const hub=hubs.find(item=>data(item).guardCorner===corner);return {corner,decoy:Boolean(hub&&isDecoyGuard(hub)),fitted:hub?data(hub).guardArmor?.max??0:0,left:hub?data(hub).guardArmor?.value??0:0,max:places.includes(corner)?max:0};});
 }
 
 // What is wrong with a design's hubs beyond each hub's own construction; an empty list when nothing is.

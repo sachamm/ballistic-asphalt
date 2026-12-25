@@ -61,6 +61,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(item&&surgeHeld(item))throw new Error(`${item.name} is only without power; the surge protector saved it, and it works again when a power plant does.`);
   const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheelguard armor.");
+  if(guardTarget&&item.system.guardFake)throw new Error("A decoy shroud has no armor to repair; fit a new one.");
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");
   const guardResource=guardLayer==="metal"?"guardMetal":"guardArmor";
   const resource=guardTarget?item.system[guardResource]:facingArmor?facing.resource:item.system.durability;

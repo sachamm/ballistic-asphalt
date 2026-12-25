@@ -3,6 +3,11 @@ import {finite} from "./validation.mjs";
 import {metalFactors} from "./metal-finish.mjs";
 import {vehicleFamily,wheelPositions} from "./vehicles.mjs";
 
+// A decoy shroud or hub (Compendium 1990 p. 86): it looks real, stops no damage, is lost to the first shot that
+// meets it, need not be of the vehicle's armor type and does not change handling. One point of "armor" marks it whole.
+export const DECOY_GUARD=Object.freeze({source:Object.freeze({publication:"compendium-2e-1990",page:86}),cost:2,weight:1});
+export const isDecoyGuard=item=>(item?.system??item)?.guardFake===true;
+
 export function wheelguardProfile(design,corner) {
   const family=vehicleFamily(design.body),cycle=family==="cycle"||(family==="trike"&&["front","rear"].includes(corner));
   return {cycle,weightPerPoint:cycle?2:4,weightLimit:cycle?20:40,interception:cycle?5:4,
@@ -12,6 +17,10 @@ export function wheelguardProfile(design,corner) {
 export function wheelguardConstruction(design,data,factors=[1,1]) {
   const wheels=design.wheels??(vehicleFamily(design.body)==="cycle"?2:vehicleFamily(design.body)==="trike"?3:4);
   if(!wheelPositions(design,wheels).includes(data.guardCorner))throw new Error("Assign the wheelguard to an existing wheel position.");
+  if(isDecoyGuard(data)) {
+    if((data.guardArmor?.max??0)!==1||(data.guardMetal?.max??0)!==0)throw new Error("A decoy shroud carries no armor.");
+    return {...wheelguardProfile(design,data.guardCorner),handlingPenalty:0,weight:DECOY_GUARD.weight,cost:DECOY_GUARD.cost};
+  }
   if((data.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Wheelguard material must match the vehicle armor material.");
   const plastic=finite(data.guardArmor?.max??0,"Installed wheelguard armor",{min:0,integer:true}),metal=finite(data.guardMetal?.max??0,"Installed wheelguard metal",{min:0,integer:true});
   if(plastic+metal===0)throw new Error("Install at least one wheelguard armor point.");

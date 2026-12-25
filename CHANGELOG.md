@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Decoy wheel shrouds and decoy hubs (Compendium, second edition, 1990,
+  p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
+  flame that meets one destroys it and loses no damage. A decoy need not be
+  of the vehicle's armor type and does not change handling.
 - Proximity fuses for the two mine layers (Compendium, second edition,
   1990, p. 81), for worlds that allow them: $100 more a mine. Fused mines
   arm two phases after they are laid. Armed, they go off when a vehicle's

@@ -16,6 +16,8 @@ export const PRESETS = {
   spoiler: {name:"Rear aerodynamic stabilizer",type:"component",flags:reference(59),system:{kind:"spoiler",mount:"rear",armorType:"plastic",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
   airdam: {name:"Front aerodynamic stabilizer",type:"component",flags:reference(59),system:{kind:"airdam",mount:"front",armorType:"plastic",weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
   wheelguard: {name:"Wheel armor shroud",type:"component",flags:reference(59),system:{kind:"wheelguard",armorType:"plastic",guardArmor:{value:5,max:5},guardMetal:{value:0,max:0},guardRaised:true,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
+  // A shroud that only looks like one (Compendium 1990 p. 86): $2 and 1 lb, priced by construction.
+  decoyWheelguard: {name:"Decoy wheel shroud",type:"component",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:86}}},system:{kind:"wheelguard",guardFake:true,armorType:"plastic",guardArmor:{value:1,max:1},guardMetal:{value:0,max:0},guardRaised:true,weight:0,cost:0,spaces:0,durability:{value:1,max:1}}},
   guardActuator: {name:"Paired shroud actuators",type:"component",flags:reference(58),system:{kind:"guardActuator",cost:250,weight:50,spaces:1,durability:{value:1,max:1}}},
   gun: weapon(55,"Standard kinetic gun",7,"1d6",1000,150,1,3,20,25,2.5,{areaEffect: true}),
   rotary: weapon(55,"Twin-die rotary gun",6,"2d6",2000,350,2,3,20,35,5,{areaEffect: true}),

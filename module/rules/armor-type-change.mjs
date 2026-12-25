@@ -56,7 +56,7 @@ export function metalUnit(design,section,finish) {
 // they must match). An armored hub (Compendium 1990 p. 85) matches the armor type in the same way.
 // Metal wheelguard armor and metal aerodynamic parts share the body's metal finish (a sidecar has neither).
 const metalAccessory=(item,sidecar)=>item?.system?.location!=="cargo"&&Boolean(item.system.onSidecar)===sidecar&&((item.system.kind==="wheelguard"&&(item.system.guardMetal?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&Boolean(item.system.aeroMetal)));
-const plasticAccessory=(item,sidecar)=>item?.system?.location!=="cargo"&&Boolean(item.system.onSidecar)===sidecar&&((item.system.kind==="wheelguard"&&(item.system.guardArmor?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&!item.system.aeroMetal));
+const plasticAccessory=(item,sidecar)=>item?.system?.location!=="cargo"&&Boolean(item.system.onSidecar)===sidecar&&((item.system.kind==="wheelguard"&&!item.system.guardFake&&(item.system.guardArmor?.max??0)>0)||(["spoiler","airdam"].includes(item.system.kind)&&!item.system.aeroMetal));
 
 // The whole-layer change: what is replaced, what it costs, and what is stored. `armor` is the section's armor
 // record; `stock` the vehicle's paid armor stock; `original` the section's recorded original armor plan.
@@ -72,7 +72,7 @@ export function armorTypeChangePlan({design,section="body",layer="plastic",armor
   if(to===from)throw new Error(metal?`The ${whose} metal armor already has a ${to} finish.`:`The ${whose} plastic armor is already ${to}.`);
   if(stock.some(entry=>(entry?.section??"body")===section))throw new Error(`Install or resolve the paid armor already in stock for the ${sidecar?"sidecar":"vehicle body"} before changing its ${metal?"metal finish":"armor type"}.`);
   if(metal&&items.some(item=>metalAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with metal armor share the ${whose} metal finish; salvage them before changing it, and fit ones of the new finish afterwards.`);
-  if(!metal&&!sidecar&&items.some(item=>item?.system?.kind==="wheelHub"&&item.system.location!=="cargo"))throw new Error("Armored hubs share the vehicle's armor type; the GM removes them on the vehicle sheet before the change, and fits hubs of the new type afterwards.");
+  if(!metal&&!sidecar&&items.some(item=>item?.system?.kind==="wheelHub"&&!item.system.guardFake&&item.system.location!=="cargo"))throw new Error("Armored hubs share the vehicle's armor type; the GM removes them on the vehicle sheet before the change, and fits hubs of the new type afterwards.");
   if(!metal&&items.some(item=>plasticAccessory(item,sidecar)))throw new Error(`Wheelguards and spoilers or airdams with plastic armor share the ${whose} armor type; salvage them before changing it, and fit ones of the new type afterwards.`);
   const [maxKey,valueKey]=metal?["metalMax","metal"]:["max","value"];
   const facings=FACINGS.filter(facing=>(armor?.[facing]?.[maxKey]??0)>0).map(facing=>({facing,points:armor[facing][maxKey],value:Math.min(armor[facing][valueKey]??0,armor[facing][maxKey])}));

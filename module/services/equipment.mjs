@@ -7,7 +7,7 @@ import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {tireCondition} from "../rules/tires.mjs";
-import {wheelguardConstruction} from "../rules/wheelguards.mjs";
+import {wheelguardConstruction,DECOY_GUARD} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
@@ -39,14 +39,16 @@ export async function configureWheelguard(actor,payload,state) {
   if(state.active)throw new Error("Configure wheelguard construction between encounters.");
   const item=actor.items.get(payload.itemId);
   if(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo")throw new Error("Choose an installed wheel armor shroud.");
-  const plastic=finite(payload.plastic,"Wheelguard armor",{min:0,integer:true}),metal=finite(payload.metal,"Wheelguard metal",{min:0,integer:true});
-  const proposed={...item.system,guardCorner:payload.corner,armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
+  // A decoy shroud (Compendium 1990 p. 86) carries no armor and keeps its own material: only its wheel is chosen.
+  const decoy=item.system.guardFake===true;
+  const plastic=decoy?1:finite(payload.plastic,"Wheelguard armor",{min:0,integer:true}),metal=decoy?0:finite(payload.metal,"Wheelguard metal",{min:0,integer:true});
+  const proposed={...item.system,guardCorner:payload.corner,armorType:decoy?item.system.armorType:actor.system.design.armorType,guardArmor:{max:plastic},guardMetal:{max:metal}};
   wheelguardConstruction(actor.system.design,proposed,ARMOR[actor.system.design.armorType]);
   if(metal&&!Object.values(actor.system.armor).some(face=>face.metalMax>0))throw new Error("Metal wheelguards require metal armor on the vehicle.");
   if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="wheelguard"&&other.system.location!=="cargo"&&other.system.guardCorner===payload.corner))throw new Error("This wheel position already has a shroud.");
   await item.update({"system.guardCorner":payload.corner,"system.armorType":proposed.armorType,"system.guardConfigured":true,"system.guardArmor":{value:item.system.guardConfigured?Math.min(item.system.guardArmor.value,plastic):plastic,max:plastic},"system.guardMetal":{value:item.system.guardConfigured?Math.min(item.system.guardMetal.value,metal):metal,max:metal}});
   await refreshHandlingEquipment(actor);
-  return `${item.name}: assigned to ${payload.corner}; ${plastic} armor and ${metal} metal points installed.`;
+  return decoy?`${item.name}: assigned to ${payload.corner}; it stops no damage.`:`${item.name}: assigned to ${payload.corner}; ${plastic} armor and ${metal} metal points installed.`;
 }
 
 // Fits, changes or removes the component armor around one installed part (Compendium 1990 p. 85), between
@@ -159,7 +161,9 @@ export const HUB_AFTER_BUILD="After the vehicle's first build only the GM can fi
 export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Fit armored hubs between encounters.");
   if(!allowed)throw new Error(HUB_AFTER_BUILD);
-  const design=actor.system.design,corner=payload.corner,points=finite(payload.points,"Hub armor points",{min:0,integer:true});
+  // A decoy hub (Compendium 1990 p. 86) carries no armor: one marker point, whatever number was entered.
+  const decoy=payload.decoy===true;
+  const design=actor.system.design,corner=payload.corner,points=decoy?1:finite(payload.points,"Hub armor points",{min:0,integer:true});
   const hub=installedHubs(actor.items.contents).find(item=>item.system.guardCorner===corner&&!item.system.onSidecar);
   if(!points) {
     if(!hub)throw new Error("This wheel has no armored hub.");
@@ -167,11 +171,15 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
     if(actor.items.get(hub.id))throw new Error(`${hub.name} could not be removed from ${actor.name}; nothing changed.`);
     return `${actor.name}: armored hub removed from ${corner}.`;
   }
-  if(!hub)requireAllowedSource("An armored hub",HUB_SOURCE,worldPublications());
-  const system={kind:HUB_KIND,location:"equipment",guardCorner:corner,armorType:design.armorType,guardConfigured:true,guardArmor:{value:hub?Math.min(hub.system.guardArmor.value,points):points,max:points}};
+  const was=Boolean(hub?.system.guardFake);
+  if(!hub||decoy!==was)requireAllowedSource(decoy?"A decoy hub":"An armored hub",decoy?DECOY_GUARD.source:HUB_SOURCE,worldPublications());
+  // A hub changed between real and decoy is a new fitting, and whole.
+  const system={kind:HUB_KIND,location:"equipment",guardCorner:corner,armorType:decoy&&hub?hub.system.armorType:design.armorType,guardConfigured:true,guardFake:decoy,guardArmor:{value:hub&&decoy===was?Math.min(hub.system.guardArmor.value,points):points,max:points}};
   hubConstruction(design,system,ARMOR[design.armorType]);
-  if(hub)await hub.update({"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,"system.durability.value":system.guardArmor.value>0?1:0});
-  else await actor.createEmbeddedDocuments("Item",[{name:`Armored hub (${corner})`,type:"component",flags:{"ballistic-asphalt":{source:{...HUB_SOURCE}}},system:{...system,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
+  const label=`${decoy?"Decoy hub":"Armored hub"} (${corner})`;
+  if(hub)await hub.update({name:label,"flags.ballistic-asphalt.source":{...(decoy?DECOY_GUARD.source:HUB_SOURCE)},"system.guardFake":decoy,"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,"system.durability.value":system.guardArmor.value>0?1:0});
+  else await actor.createEmbeddedDocuments("Item",[{name:label,type:"component",flags:{"ballistic-asphalt":{source:{...(decoy?DECOY_GUARD.source:HUB_SOURCE)}}},system:{...system,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
+  if(decoy)return `${actor.name}: decoy hub on ${corner}; it stops no damage${system.guardArmor.value?"":" (destroyed)"}.`;
   return `${actor.name}: armored hub on ${corner}, ${points} ${points===1?"point":"points"}${system.guardArmor.value<points?` (${system.guardArmor.value} left)`:""}.`;
 }
 
