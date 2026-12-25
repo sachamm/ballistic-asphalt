@@ -7,7 +7,7 @@ export function phaseStamp({turn, phase}) {
 }
 // What a dropper can be loaded with in place of its plain round (Compendium 1990, pp. 80-81; #27 step 3).
 // The load is kept on the weapon (`fieldLoad`) and on the field it lays (`load`); anything else is the plain round.
-export const FIELD_LOADS=Object.freeze({spikes:["explosive"],mine:["dummy"],improvedMine:["wideTrigger","flatCharge"],burningOil:["highTemperature"]});
+export const FIELD_LOADS=Object.freeze({spikes:["explosive"],mine:["dummy"],improvedMine:["wideTrigger","flatCharge"],burningOil:["highTemperature"],paint:["glow"]});
 export const fieldLoad=(kind,load)=>FIELD_LOADS[kind]?.includes(load)?load:"";
 // How near a tire must come to set a field off without touching it: a quarter inch, or half an inch for wide-trigger mines (p. 81).
 export const zoneProximity=(kind,load)=>["mine","improvedMine","spikes"].includes(kind)?fieldLoad(kind,load)==="wideTrigger"?0.5:0.25:0;
@@ -82,7 +82,9 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,load=""}={}) 
     consumed:["mine","improvedMine"].includes(kind)&&triggered,
     burst:["mine","improvedMine"].includes(kind),
     fireModifier:kind==="burningOil"?3:0,burnDuration:kind==="burningOil"?2:0,
-    painted:kind==="paint"
+    painted:kind==="paint",
+    // Glow paint also marks the vehicle for the rest of the encounter (p. 80).
+    glowing:loaded==="glow"
   };
 }
 

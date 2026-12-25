@@ -28,7 +28,9 @@ const LOADS={
   mineDummyMines:["mine","dummy","0",10,5,80],
   improvedMineWideTriggerMines:["improvedMine","wideTrigger","2d6",150,10,81],
   improvedMineFlatChargeMines:["improvedMine","flatCharge","1d6-2",100,10,81],
-  burningOilHighTemperature:["burningOil","highTemperature","1d6",140,3,81]
+  burningOilHighTemperature:["burningOil","highTemperature","1d6",140,3,81],
+  // Tested in tests/glow-paint.test.mjs; listed here so the catalogue checks cover it.
+  paintGlowPaint:["paint","glow","0",40,2,80]
 };
 
 test("each load is the layer itself with the page's price and weight for a round",()=>{

@@ -7571,7 +7571,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 **Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
-igniting-oil layers" below), flare, smoke and tear gas rockets, the other mine loads and fuses, and glowing paint.
+igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare, smoke and tear gas rockets, and the other mine loads and fuses.
 
 Tests: `tests/ammunition-variants.test.mjs`.
 
@@ -8048,6 +8048,33 @@ load, or with one its layer cannot hold, is the plain field, so every saved fiel
 - The load is not on the item sheet; a custom layer gets one by starting from a catalogue entry.
 
 Tests: `tests/dropped-loads.test.mjs`.
+
+## Glow paint, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 80. Hidden in a world until its GM allows the publication. Name ours.
+Entered for the paint dispenser: four times the price of a shot ($40), the same weight.
+
+**The rule.** A vehicle that drives through a glow paint cloud is coated as by paint and is also marked as glowing.
+At night, fire at a glowing vehicle takes a night entry of −1 where it would take −3, and none at all from a
+firer whose night optics had already cut it to −1 (`glowNight` in `module/rules/searchlights.mjs`). The mark is
+read with the searchlight conditions, so it applies to vehicle weapons, hand weapons, tripods and area sweeps.
+
+**Decisions.**
+- The page does not say how long the paint glows. The mark lasts for the rest of the encounter and is cleared when
+  the next one starts. This is our choice.
+- A searchlight on the target still removes the whole night entry.
+- Only vehicles are marked, as the page speaks of a vehicle. A person on foot who walks through the cloud is not.
+- Grenades are aimed at a point, not at a vehicle, and get no benefit.
+- The page offers this paint for any paint weapon. Only the dispenser is entered; the pigment capsule is not.
+
+**Still not entered from pp. 80–81 and 90, each for want of a rule.**
+- Flare rounds: they light an area for one turn, and no area lighting exists yet.
+- Smoke and tear gas rockets: they lay a line of clouds, and the page does not say where the line lies.
+- Training paint rounds (p. 90): a hit must do nothing at all, and the firing code gives a person on foot at least
+  1 point from any hit. That needs changes in each firing path.
+- Burning-oil and ice rounds: their weapon is not in the catalogue yet (step 4).
+
+Tests: `tests/glow-paint.test.mjs`.
 
 ## Designing a vehicle with a combustion engine, December 25, 2026 (Issue #28, step 4)
 

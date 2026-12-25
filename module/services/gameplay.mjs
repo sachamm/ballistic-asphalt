@@ -1067,7 +1067,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   }
   const fieldHazard=slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard);
   if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
-  if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
+  if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3,...(effect.glowing?{"system.turnState.glowing":true}:{})});summaries.push(`${actor.name}: ${effect.glowing?"glow paint":"paint"} coating recorded`);}
   if(effect.consumed){
     // Spikes that went off are recorded like a mine field, so a counter that cannot be removed stays spent.
     if(!mine)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];

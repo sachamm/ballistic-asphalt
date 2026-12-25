@@ -65,7 +65,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    (metal armor lost on a 4), antipersonnel rounds for the two vehicle guns and five hand weapons (double damage to
    people on foot), the incendiary six-rocket pod (half a fire point a rocket), and tracer rounds (+3 sustained fire from the third turn). Loads for the
    droppers are entered with their rules: explosive spikes, dummy, wide-trigger and flat-charge mines, and
-   high-temperature fuel for the igniting oil dispenser. The others each
+   high-temperature fuel for the igniting oil dispenser, and glow paint for the paint dispenser. The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
    dischargers (p. 85).
