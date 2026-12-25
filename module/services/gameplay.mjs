@@ -918,7 +918,7 @@ const COUNTER_PLACE=["x","y","elevation","level","width","height","rotation"];
 function drowningCounterMoved(token,changes) {
   if(!primaryGM()||!COUNTER_PLACE.some(key=>Object.hasOwn(changes??{},key)))return;
   const actor=token?.actor;
-  if(actor?.type!=="vehicle"||!actor.items?.some?.(plantDrowned))return;
+  if(actor?.type!=="vehicle"||!actor.items?.some?.(item=>plantDrowned(item)))return;
   serialGM(async()=>{
     const state=encounter();
     if(state?.active&&state.participants?.includes(actor.uuid))return;

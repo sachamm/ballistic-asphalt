@@ -194,9 +194,13 @@ test("outside an encounter, a drying car moved back into deep water is drowned a
   await move(700);await settle();assert.equal(writes.length,1);
   game.time.worldTime=9000;await move(100);await settle();
   assert.equal(writes.length,2);assert.equal(plant.system.drowned.dryAt,9000+3*3600);
+  // Back in and out again with the world clock unchanged: each crossing still counts, though the steps share a stamp.
+  await move(650);await settle();assert.equal(plant.system.drowned.wet,true);
+  await move(100);await settle();
+  assert.equal(writes.length,4);assert.equal(plant.system.drowned.dryAt,9000+3*3600);
   // Shallow water is not deep water.
   terrainRegion("Ford",{kind:"water",depthFeet:1},[rect(0,300,400,400)]);
-  await move(150);await settle();assert.equal(writes.length,2);
+  await move(150);await settle();assert.equal(writes.length,4);
 });
 
 test("outside an encounter, a car that is not drowned is never drowned by being moved into deep water",async()=>{
