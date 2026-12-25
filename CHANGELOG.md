@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Racing slick tires from the Compendium, second edition (1990, p. 54), for
+  worlds that allow it: two more handling classes on the road, none off it,
+  double damage from spikes, debris and obstacles, and much harder going on
+  oil, rain, snow and ice.
 - Electric vehicles now use charge on trips between encounters, and can be
   recharged for $1 per five power units (Classic p. 50). Both are under Campaign
   service on the vehicle sheet. Before, a drained power unit couldn't be
@@ -125,6 +129,10 @@
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,
   instead of reporting that it started.
+- Switching a weapon to or from automatic fire now takes effect only if both
+  the weapon and the crew member's action were saved; otherwise nothing
+  changes. An encounter no longer starts if a vehicle's record could not be
+  reset for it.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
