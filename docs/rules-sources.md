@@ -9100,3 +9100,43 @@ settings a player cannot edit after the first build now also include `training`,
 `flare` and `discharger`, so a cheap round cannot be turned into a real one by hand.
 
 Tests: `tests/dischargers.test.mjs`.
+
+## Component armor, December 25, 2026 (Issue #27, step 5)
+
+Source: Compendium, second edition (1990), p. 85. Each number was read from the page image.
+
+**The rule.**
+- Armor can be fitted around one part of a vehicle: $5 and 2 lb for each point, for each space the part takes. A
+  part of less than one space is priced as one space. A part carries at most 20 lb of armor a space, so 10 points.
+  The armor itself takes one space.
+- A weapon is armored with its extra magazines, and the power plant with what is fixed to it (a laser battery and
+  other parts that need the plant): their spaces are added to the part's when the armor is priced.
+- The armor protects from every direction and need not match the vehicle's armor. It works as more DP for the
+  part: damage that reaches the part wears the armor down first (`module/rules/component-armor.mjs`). This holds
+  for weapon hits, collisions, a blast inside the vehicle and the point a vehicle fire does each turn.
+- A design may armor the plant and one weapon on each mount (front, rear, left, right, top, underbody, turret).
+- It is fitted between encounters with the vehicle sheet's "Component armor" panel, shown when the world allows
+  the Compendium. Construction counts its price and weight, and its space: in the turret for a turret weapon,
+  otherwise in the body. After the vehicle's first build only the GM fits, changes or removes it.
+
+**Decisions, for Sacha to confirm.**
+- "Any one vehicular component" is built for installed weapons and the power plant, the parts a hit can reach
+  here. Fuel tanks, cargo and other gear cannot be armored yet.
+- The plant's armor protects the plant. The parts fixed to it add to the price but are not hit separately in this
+  system, so they have no armor of their own.
+- A destroyed part's armor protects nothing more.
+- Refitting armor to fewer points keeps no more than it had left; removing it and fitting new armor gives whole
+  armor. No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
+  that the GM, who alone can change it, settles the price by hand.
+
+**Not built.**
+- Armor shared by a linked set of identical weapons (the page allows it in place of the one weapon a mount).
+- Component armor on cycles (half a space there) and on a sidecar's parts: refused with a clear message.
+- Repair of component armor. The GM sets the points left by hand.
+- The rule that it cannot be combined with fire insulation waits for fire insulation; corner mounts and outside
+  weapon pods are not in the system yet.
+
+Saved worlds are unchanged: `componentArmor` is a new field, zero on every existing part, and a hit on a part
+without armor is worked out and recorded exactly as before.
+
+Tests: `tests/component-armor.test.mjs`.

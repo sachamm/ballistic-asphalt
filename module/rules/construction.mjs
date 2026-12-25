@@ -6,6 +6,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
+import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
 
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
@@ -131,6 +132,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const guardErrors=[],guardCorners=[];
   const sidecarItems = items.filter(item => Boolean((item.system ?? item).onSidecar) && (item.system ?? item).location !== "cargo");
   const mainItems = items.filter(item => !((item.system ?? item).onSidecar && (item.system ?? item).location !== "cargo"));
+  // What is fixed to the power plant is armored with it (Compendium 1990 p. 85), so its space counts in the armor's price.
+  const plantAttached = mainItems.map(item => item.system ?? item).filter(data => data.location !== "cargo" && (data.kind === "laserBattery" || data.requiresPlant)).reduce((total, data) => total + (Number(data.spaces) || 0) * (data.quantity ?? 1), 0);
   for (const item of mainItems) {
     const data = item.system ?? item;
     const count = finite(data.quantity ?? 1, "Quantity", { min: 1, integer: true });
@@ -187,6 +190,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if (data.location === "cargo") cargoUsed += space;
     else if (data.mount !== "turret") usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
+    // Component armor (Compendium 1990 p. 85): priced by the space of the part it protects, a weapon with its extra
+    // magazines or the plant with what is fixed to it, and one space of its own.
+    if (componentArmorFitted(data) && data.location !== "cargo") {
+      const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : nonnegative(data.spaces ?? 0, "Equipment space") + magazines.length);
+      weight += shell.weight; cost += shell.cost;
+      // A turret weapon's armor rides in the turret with it; any other takes room in the body.
+      if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
+    }
   }
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
   // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
@@ -281,6 +292,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body));
+  errors.push(...componentArmorErrors(items,{cycle}));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");

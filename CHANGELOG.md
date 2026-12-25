@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Component armor (Compendium, second edition, 1990, p. 85), for worlds that
+  allow it: up to 10 points around the power plant or one weapon on each
+  mount, at $5 and 2 lb a point for each space of the part, plus one space.
+  Damage that reaches the part wears the armor down first. It is fitted on
+  the vehicle sheet between encounters.
 - One-shot dischargers (Compendium, second edition, 1990, p. 85), for worlds
   that allow it: oil, igniting oil, ice, paint, glow paint, smoke and tear
   gas. Each is 5 lb, takes no space and fires once. A facing holds one for

@@ -160,6 +160,8 @@ function equipmentFields() {
     quantity: number({min: 1,integer: true,initial: 1}),
     storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),personalMelee:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
     capacity: count(),
+    // Component armor fitted around this part (module/rules/component-armor.mjs): points installed and points left.
+    componentArmor: resource(),
     repairClass: new StringField({initial:"standard"}),
     juryRigged: flag(),
     notes: text()
