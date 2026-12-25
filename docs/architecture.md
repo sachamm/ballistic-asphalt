@@ -314,6 +314,7 @@ operation go in one vehicle update: a pair never reads as moved while its
 operation still runs. A completion that is not saved is reported as still
 moving; its operation is still recorded, so the next phase end completes it.
 Set-up that is not saved changes nothing and says so.
+
 ## Area sweep and melee writes (issue #35)
 
 Both roll every die before anything is written.
