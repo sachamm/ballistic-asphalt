@@ -327,3 +327,10 @@ test("the rules: every double below 1 is a usable draw",()=>{
   assert.ok(Number.isFinite(scatterDistance(1-Number.EPSILON/2,1-Number.EPSILON/2)));
   assert.throws(()=>scatterDistance(1,0),RangeError);
 });
+
+test("a board with a negative size is refused; a negative position is a board like any other",()=>{
+  for(const bounds of [{x:0,y:0,width:-10,height:10},{x:0,y:0,width:10,height:-10}])
+    assert.throws(()=>placeScatter({center:{x:5,y:5},bounds,uniform:Math.random}),RangeError);
+  assert.equal(placeScatter({center:{x:5,y:5},bounds:{x:0,y:0,width:0,height:0},uniform:Math.random}).placed.every(pose=>pose===null),true);
+  assert.doesNotThrow(()=>placeScatter({center:{x:-5,y:-5},bounds:{x:-10,y:-10,width:10,height:10},uniform:Math.random}));
+});
