@@ -221,6 +221,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   data.damage = damageWithDieBonus(data.damage, spec.perDie);
   if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);
   // A printed price and weight for the round replace the factors.
+  if ((spec.ammoCost === undefined) !== (spec.ammoWeight === undefined)) throw new Error(`${weaponKey} ${variant} needs both a price and a weight for its round.`);
   if (spec.ammoCost !== undefined) { data.ammoCost = spec.ammoCost; data.ammoWeight = spec.ammoWeight; }
   else if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }

@@ -11,6 +11,7 @@ import {equipmentGateFor,auditEquipmentPresets} from "../module/rules/equipment-
 import {burstSpecification} from "../module/rules/weapon-effects.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {penetrateArmor,fireproofLessFor} from "../module/rules/combat.mjs";
+import {tripodWeapon} from "../module/rules/personal-tripods.mjs";
 import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
@@ -175,6 +176,8 @@ test("incendiary loads carry the p. 81 numbers",()=>{
   assert.deepEqual([launcher.ammunition.max*launcher.ammoCost+50,launcher.ammunition.max*launcher.ammoWeight+15],[650,125]);
   assert.equal(PRESETS.rocketPodIncendiaryWarhead,undefined,"the pod's half-point fire modifier is not built, so it is not entered");
   assert.equal(Object.values(PRESETS).some(preset=>preset.system.fireproofLess&&!preset.flags["ballistic-asphalt"].ammunition),false);
+  const tripod=tripodWeapon("gunIncendiary").system;
+  assert.deepEqual([tripod.fireproofLess,tripod.fireModifier,tripod.burnDuration],[1,2,1],"a tripod keeps the round's numbers");
 });
 
 test("fireproof armor takes the points off an incendiary hit; other armor and what lies behind do not",()=>{
@@ -211,10 +214,14 @@ test("an incendiary gun strips one point less from a fireproof car and still set
   const plastic=await shoot(hot);
   assert.deepEqual(plastic,normal,"plastic armor takes an incendiary round's full damage");
   assert.deepEqual(b.system.turnState.fireEffects.at(-1).modifier,2);
-  const effects=b.system.turnState.fireEffects.length;
-  b.system.design.armorType="fireproof";
+  b.system.design.armorType="fireproof";b.system.turnState.fireEffects=[];
   const fireproof=await shoot(hot);
   assert.deepEqual([fireproof.queued,fireproof.lost],[normal.queued,normal.queued-1]);
-  assert.equal(b.system.turnState.fireEffects.length<=effects,true,"nothing got past the fireproof armor, so no new fire modifier");
+  assert.equal(b.system.turnState.fireEffects.length,0,"nothing got past the fireproof armor, so no fire modifier");
   assert.deepEqual(await shoot(plain),normal,"a plain round is not reduced by fireproof armor");
+  // With one point of armor left the round gets through, and the fire modifier applies.
+  b.system.armor.front.value=1;b.system.turnState.fireEffects=[];
+  const past=await shoot(hot);
+  assert.equal(past.lost,1);
+  assert.equal(b.system.turnState.fireEffects.at(-1).modifier,2);
 });
