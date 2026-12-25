@@ -1,0 +1,65 @@
+# Sourcebook reconciliation
+
+Issue [#26](https://github.com/sachamm/ballistic-asphalt/issues/26). Each page here compares one owned publication with
+Classic (2014) and with the repository. It is a guide for the data work in
+[#27](https://github.com/sachamm/ballistic-asphalt/issues/27) and the new vehicle families in
+[#28](https://github.com/sachamm/ballistic-asphalt/issues/28), not a copy of any catalogue. Entries are described in our
+own words and grouped by the mechanics they need. A page reference shows where to read the numbers.
+
+## Progress
+
+| Publication | State |
+| --- | --- |
+| [Compendium, second edition (1990)](compendium-1990.md) | Reconciled |
+| 2035 Catalog; 2036, 2038 and 2039 Catalog Updates | Not started |
+| Other owned supplements | Not started |
+
+Books we have only as a publisher's preview cannot be reconciled. They are listed on
+[#24](https://github.com/sachamm/ballistic-asphalt/issues/24).
+
+## How to read the tables
+
+- **Against Classic:** *Same* means no difference was found. *Different* means both books have it with another value or
+  rule. *New* means Classic does not have it.
+- **Needs:** the mechanics an entry depends on beyond what an ordinary item of its kind uses.
+- **Support:** what the repository can do today.
+  - *Yes*: already present and working.
+  - *Data*: the present rules can run it once its numbers are entered.
+  - *Part*: some of its mechanics exist.
+  - *No*: a mechanic must be written first.
+- **Page:** the printed page.
+
+Classic (2014) values never change because of these pages. A different value belongs to its own rules profile, and a new
+item records its source publication and page.
+
+## Work list for #27
+
+In this order, because each step unlocks more entries than the next. Page references are to the Compendium.
+
+1. **Source label on items.** Presets record a Classic page only. New items need their publication, and a way to
+   allow or hide each publication in a world.
+2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
+   flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48).
+3. **Ammunition variants** (pp. 80–81). One mechanism, a variant that changes damage, burst, fire values, price and
+   weight, covers most of that table. Mixed loads and free choice of round (p. 84) follow from it.
+4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
+   dischargers (p. 85).
+5. **Protection of single parts:** component armor, armored hubs, fire insulation (pp. 85–86).
+6. **Laser guidance:** targeting laser, guidance link, guided rockets (pp. 78, 83).
+7. **Flame clouds** (p. 79), after step 4.
+8. **External mounts:** weapon pods, rocket racks, rocket magazines, manned turrets (pp. 82–84).
+9. **Construction options:** plant boosters, streamlining, sloped armor, lightweight frame (pp. 50–51), new tires (p. 54),
+   heavy-duty brakes, overdrive and transmission (pp. 89–90).
+10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners
+    (pp. 87–88), which depend on them.
+
+## Work list for #28
+
+1. **Gasoline engines** (pp. 52–53). They fit the cars we already have, and racing needs them.
+2. **Racing cars** (p. 75): one counter and six armor sides, so the smallest new family.
+3. **Shared base for large vehicles:** ten armor locations, long counters, target-size modifiers (pp. 29, 60–64).
+4. **Ten-wheel trucks and buses** (pp. 60–62, 64).
+5. **Two linked counters:** car trailers (pp. 16–17, 58–59), then tractors with semi-trailers (pp. 62–64).
+6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).
+7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
+8. **Helicopters** (pp. 26–27, 38, 72–74): altitude. Bombs and anti-aircraft missiles follow.
