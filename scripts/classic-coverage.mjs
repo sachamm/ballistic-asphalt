@@ -181,8 +181,8 @@ export function markdown({summary, obligations, graph, facets, options, sourceCo
     ...graph.map(n => `| ${n.id} | ${list(n.impact.downstream)} | ${list(n.impact.viaInteractions)} |`),
     "",
     ...sourceConflicts.map(c => {
-      const conflict = summary.conflicts.find(r => r.id === c.id);
       if (c.status === "ruled") return `**${c.id}** is settled by ${c.ruling.owner}'s ruling of ${c.ruling.date}. ${c.ruling.choice} PDF pages ${list(c.candidates.map(r => r.pdfPage))}. Contracts remain pending.`;
+      const conflict = summary.conflicts.find(r => r.id === c.id);
       return `**${c.id}** awaits a signed ruling on PDF pages ${list(c.candidates.map(r => r.pdfPage))}. Blocked owners include ${list(conflict.blocked)}.`;
     }),
     "",

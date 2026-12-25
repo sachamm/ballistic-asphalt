@@ -8,7 +8,8 @@ export function phaseStamp({turn, phase}) {
 export function hazardTiming(kind,state) {
   const stamp=phaseStamp(state);
   if(kind==="burningOil")return {sourceKind:kind,ignites:stamp+1,burnsOut:stamp+26,expiresPhase:stamp+326};
-  if(kind==="smoke")return {expiresPhase:stamp+300};
+  // Smoke and tear gas (Classic p. 36) both last one minute.
+  if(kind==="smoke"||kind==="irritant")return {expiresPhase:stamp+300};
   if(kind==="paint")return {expiresPhase:(state.turn+1)*5};
   return {};
 }
@@ -22,7 +23,7 @@ export function hazardState(data,state) {
   return {...data};
 }
 
-export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
+export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint","irritant"];
 export function tirePoint(pose,corner,length,width) {
   choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
   const forward=(corner.startsWith("front")?1:-1)*length/2;

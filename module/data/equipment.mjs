@@ -32,11 +32,11 @@ export const PRESETS = {
   mediumLaser: weapon(56,"Two-die beam",6,"2d6",5500,350,2,2,0,0,0,{kind: "laser",energyCost: 2,fireModifier: 1,areaEffect: true}),
   heavyLaser: weapon(56,"Four-die beam",6,"4d6",12000,1000,3,2,0,0,0,{kind: "laser",energyCost: 3,fireModifier: 2,areaEffect: true}),
   flame: weapon(56,"Flame projector",6,"1d6",500,450,2,2,10,25,5,{kind: "flame",fireModifier: 4,burnDuration: 3,maxRange: 10,explosive: true,areaEffect: true}),
-  mine: weapon(56,"Underbody mine layer",7,"2d6",500,150,2,2,10,50,5,{kind: "mine",mount: "rear",explosive: true}),
-  improvedMine: weapon(56,"Reinforced underbody mine layer",7,"2d6+3",750,150,2,2,5,100,10,{kind: "improvedMine",mount: "rear",explosive: true}),
+  mine: weapon(56,"Underbody mine layer",7,"2d6",500,150,2,2,10,50,5,{kind: "mine",mount: "rear"}),
+  improvedMine: weapon(56,"Reinforced underbody mine layer",7,"2d6+3",750,150,2,2,5,100,10,{kind: "improvedMine",mount: "rear"}),
   spikes: weapon(56,"Tire spike layer",7,"1d6",100,25,1,4,10,20,5,{kind: "spikes",mount: "rear"}),
   spikeProjector: weapon(55,"Projected tire spikes",7,"1d6",750,150,2,2,10,40,10,{kind: "projectedSpikes",areaEffect: true}),
-  grenadeLauncher: weapon(55,"Vehicle grenade launcher",7,"0",1000,200,2,2,10,0,4,{kind: "grenadeLauncher",explosive: true,ammunition: {value: 0,max: 10},grenadeRounds: []}),
+  grenadeLauncher: weapon(55,"Vehicle grenade launcher",7,"0",1000,200,2,2,10,0,4,{kind: "grenadeLauncher",ammunition: {value: 0,max: 10},grenadeRounds: []}),
   oil: weapon(56,"Oil dispenser",7,"0",250,25,2,3,25,10,2,{kind: "oil",mount: "rear"}),
   burningOil: weapon(56,"Igniting oil dispenser",7,"1d6-2",300,30,2,3,25,35,2,{kind: "burningOil",mount: "rear",explosive: true,fireModifier: 3,burnDuration: 2}),
   smoke: weapon(56,"Smoke dispenser",7,"0",250,25,1,4,10,10,5,{kind: "smoke",mount: "rear"}),
@@ -94,6 +94,13 @@ for (const key of ["mine", "improvedMine"]) {
   dual.system.ammoCost *= 2;
   PRESETS[`dual${suffix}`] = dual;
 }
+
+// Tear gas can be loaded in a smokescreen (Classic p. 33): $50 and 1 lb per
+// shot instead of smoke's price. The dispenser itself is unchanged.
+PRESETS.tearGasSmoke = structuredClone(PRESETS.smoke);
+PRESETS.tearGasSmoke.name = "Smoke dispenser loaded with tear gas";
+PRESETS.tearGasSmoke.flags["ballistic-asphalt"].source.page = 33;
+Object.assign(PRESETS.tearGasSmoke.system, {gasLoad: true,ammoCost: 50,ammoWeight: 1});
 
 // A universal turret (Classic p. 58) adds $1,000 to any turret, with no
 // extra weight or space, and lifts the ordinary 45-degree elevation limit.

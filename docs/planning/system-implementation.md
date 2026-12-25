@@ -120,8 +120,9 @@ Audit each remaining multi-write operation and give it the first row that fits:
   compare-and-set, and only one responding GM client. Automatic takeover by another
   GM is not promised.
 
-The #35 replay, archive and handoff experiments are lab evidence. Keep only what
-the audit needs. The paused campaign command modules have only a read-only
+The #35 replay and reservation rehearsals are on `main` as
+[lab evidence](../recovery-v2.md), outside the install. Its filesystem archive and
+handoff experiments were not landed; that page says why. The paused campaign command modules have only a read-only
 review in the interface. Retiring or adopting them is part of closing P2.
 
 ### P3 · Accessible play, #36
@@ -131,10 +132,12 @@ application. #96 is a practice fixture and stays outside the install.
 
 - **Done:** refusal explanations, text movement previews, collision previews on the
   sheet and canvas, targeting without the canvas, draft conflicts, focus
-  restoration, and forced-colors and reflow styling.
+  restoration, forced-colors and reflow styling, and a phase summary on both
+  sheets: who moves next, what is still due, what blocks the phase, and the
+  interrupted results waiting for the GM.
 - **Left:**
-  - a clear next obligation: who acts, what is still due and what blocks the phase;
-  - an unresolved outcome that can be found even if its chat card is gone;
+  - a sheet control for area-sweep casualty selection, which blocks the phase and
+    today has only its command;
   - the same legal choices and results by keyboard as by pointer, including ground
     points;
   - rendered contrast, forced colors, 200% text zoom and 320 px reflow;

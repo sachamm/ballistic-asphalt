@@ -1,5 +1,15 @@
 # Rule sources and provenance
 
+## Weapons that make a burning vehicle explode
+
+Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
+presets in `module/data/equipment.mjs` now follow that list. The mine layers (with their remote and dual-trigger
+variants) and the vehicle grenade launcher were marked `explosive` before and no longer are; p. 31 and the weapon
+entries on pp. 55–56 do not add them. Found by the [scan audit](scan-audit.md) (#25, 2026-12-24).
+
+This changes newly installed weapons only. A weapon already on a vehicle keeps its saved flag until a GM clears
+the **explosive** box on its Item sheet. `tests/equipment.test.mjs` checks the full list.
+
 ## Terrain-region detection and water/ditch/debris/obstacle rules, December 14, 2026
 
 A bounded pure-rules slice in `module/rules/terrain.mjs` (tested in
@@ -99,7 +109,9 @@ How it is built (my implementation choices, not ruled on):
   record is written before a counted event's effects and again after the
   move's terrain events, each time read back; a save that is not confirmed is
   reported for the GM once, at the end of the move, and does not stop the move.
-  A record from another phase is ignored.
+  If the move's terrain effects fail part-way, the record is saved again and an
+  unconfirmed save is sent to the GM as a notice, so it is not lost with the
+  error (#284 review). A record from another phase is ignored.
 - `turnState` is a free-form `ObjectField` in the vehicle data model
   (`module/data-models/records.mjs`), not a `SchemaField`. Foundry v14's
   `ObjectField` cleaning keeps every key of a plain object, so
@@ -328,8 +340,9 @@ for the GM, not applied. Drowning out is now applied; see the Drowning out secti
 ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
 the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering a Region already met this phase
 has no effect (Sacha's ruling of 2026-12-24, "Repeat entries: Sacha's ruling" above).
-Pedestrian terrain effects and live Foundry v14 verification remain open under
-issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+Pedestrian terrain effects are built: rubble under #13 (see Pedestrians in
+rubble) and water and ditches under #278. Live Foundry v14 verification is not
+done; its checks are listed under #186. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
 December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
 whose admission (`terrainTagAdmission`) is the same conversion the movement
 engine applies, so the form cannot store a tag movement would ignore.
@@ -485,6 +498,8 @@ finding). The end of the move still settles the surface where the car ends. If
 the write is not confirmed, the report leaves the surface to the GM and the
 check still uses the surface at the hazard. A worse surface at the hazard is
 handled inside the check, as for a maneuver, and recorded when the move ends.
+A position whose surface cannot be read falls back the same way, and no later
+hazard of that move reads the scene again (#284 review).
 The scene's surface Regions are read only when the first hazard of
 the move needs them. If they cannot be read, the hazard falls back to the
 recorded surface and the GM is told once.
@@ -1386,6 +1401,108 @@ who can resolve it with the same control or reposition the counter. Tests:
 `tests/rubble-vehicles.test.mjs`.
 
 
+## Curbs, crash barriers and banked turns, December 24, 2026 (Issue #12)
+
+Three more terrain Region kinds the GM can mark: `curb`, `crashBarrier` and
+`banked`. The GM terrain form offers all three.
+
+### Curbs
+
+Classic's main hazard list (p. 15) and a later scenario page (p. 62) give
+different difficulties for hitting a curb. Sacha ruled on 2026-12-24: "D3 for
+every curb". The option as put to Sacha: it follows the main hazard list over
+p. 62's D1; a curb counts once per phase, like other obstacles, and does no
+tire damage. The GM marks curbs on the map.
+
+The coordinator's readings (not Sacha's), as built:
+
+- A curb is a terrain Region kind that uses the once-per-phase record (see
+  "Repeat entries: Sacha's ruling").
+- Crossing it in either direction is a D3 hazard.
+- A curb is not a fall.
+
+My choices: a curb is "crossed" when the counter enters its Region, as for an
+obstacle, so the GM draws it as a narrow strip along its line. A curb under the
+counter as a move begins counts as already met. A counter in flight passes
+over it. Like any hazard met in a move, it uses the surface under the car
+where it happens.
+
+### Crash barriers
+
+Classic p. 5 has a car that hits a crash barrier take half damage; p. 22 covers
+fixed objects. Sacha ruled on 2026-12-24: "barriers can't be broken and stop
+the car". As put to Sacha: the car takes half its normal crash damage, rounded
+down, and a head-on hit stops it dead, as with the wall of a ditch; a sideswipe
+slides along it, as with any fixed object.
+
+The coordinator's readings (not Sacha's), as built:
+
+- The damage is halved after the vehicle's damage modifier and before armor.
+- An unbreakable barrier has no DP to enter in the form.
+
+How it is built (my choices): a crash barrier is its own Region kind, not a
+fixed obstacle with a flag, so nothing that reads a fixed obstacle's DP
+(grenade blasts, the collision's DP save) can meet one without a DP.
+`crashBarrierCollision` (`module/rules/fixed-obstacle-collision.mjs`) works
+out the collision, and the fixed-obstacle collision command resolves it:
+
+- "Normal crash damage" is the full ram damage the vehicle gives (its modified
+  ram roll times its damage modifier, rounded down), as against a ditch wall or
+  rubble. The vehicle takes half of that, rounded down. The barrier takes none
+  and its Region is never written.
+- A Head-On is at the vehicle's speed and stops it. A Sideswipe is at
+  Swipe-Speed, keeps the vehicle's speed and slides along the barrier.
+- No obstacle damage modifier is asked for: it only sets the speed after a
+  breach, and a barrier is never breached.
+- Bumper spikes are not rolled, as for a ditch wall or rubble: they would add
+  only to damage the barrier never takes. This also means they do not add to
+  the damage that is halved. Not ruled on.
+- The control hazard is the usual one for the collision: one level per 10 mph
+  of speed lost in a Head-On, or per 10 mph of Swipe-Speed, at least D1.
+- A move that reaches a barrier stops there for the collision tools, as at a
+  fixed obstacle. Continued contact is not a new collision.
+- Grenade blasts leave a crash barrier alone (it has no DP).
+- The same collision command resolves a plain fixed obstacle (needs its DM,
+  loses DP), an arena wall (#290: keeps its DP, reports a breach) and a crash
+  barrier (no DP, half damage). A test runs all three through it.
+
+### Banked turns
+
+Classic p. 15: a banked turn makes bends and swerves toward the inside one
+level easier and those toward the outside one level harder; drifts go the
+other way; a very steep bank makes it two levels. The conditions rules already
+applied this from a bank the GM set by hand on the vehicle, as the inside
+lying to the vehicle's left or right. No ruling was needed.
+
+A `banked` Region carries the map direction of the inside of the turn
+(clockwise degrees, 0 up the map, as counter rotations are) and whether it is
+steep. `module/rules/banking.mjs` turns that into the existing setting for one
+vehicle, and `planVehicleMove` applies it to the maneuver's difficulty, so the
+preview shows it too. The move's report names the Region and the bank used.
+
+The coordinator's readings (not Sacha's), as built:
+
+- Banking applies to a maneuver when the car's centre is in the banked Region
+  at the start of the maneuver.
+- Overlapping banked Regions with different settings are left to the GM: the
+  bank set by hand applies and the report says so.
+- Inside and outside follow from the marked direction, whichever way the car
+  is facing.
+- A car facing within 45 degrees of the marked inside direction, or of its
+  opposite, counts as flat (it is driving down or up the slope); otherwise the
+  inside is to its left or right, whichever side the marked direction is on.
+  Exactly 45 degrees counts as flat.
+- A curved bank can be marked with several Regions, each with its own
+  direction. The form's hint says so.
+
+My choices: inside a banked Region its bank replaces the hand-set one for that
+maneuver; outside every banked Region the hand-set bank still applies. The
+Region's bank is not written to the vehicle's road conditions: a bank changes
+only maneuvers, so nothing else would read it. A counter in flight is on no
+bank. Regions marked with the same direction and steepness agree.
+
+Tests: `tests/curbs-barriers-banking.test.mjs`.
+
 ## Evening-out, December 21, 2026 (Issue #12)
 
 Classic p. 14: after a maneuver that leaves the counter parallel to the grid
@@ -1533,9 +1650,12 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops were implementation policies. Sacha confirmed
-  the first three on 2026-12-24 and replaced the refusal of other fall heights;
-  see Fall heights between and beyond the printed rows below.
+  both front and rear end drops were implementation policies. On 2026-12-24
+  Sacha confirmed three of them: the takeoff scaling, the landing difficulty
+  floored at 0, and the tipping rule for end drops. Skipping destroyed or
+  missing tires stays an implementation policy. The same ruling replaced the
+  refusal of other fall heights; see Fall heights between and beyond the
+  printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -1924,11 +2044,12 @@ integration, or world writes (respecting the #19 admission gate):
   `enclosedIntact` occupants are shielded from pedestrian blasts, concussion
   and irritant gas; they see a night flash when sight and smoke/paint are clear
   (corrected for Sacha's ruling of December 24, 2026, Q3 on #19: people inside
-  cars are blinded by a flash). The irritant-gas readings here are revisited
-  with the tear gas slice. As a bounded interpretation, `enclosedBreached`
+  cars are blinded by a flash). As a bounded interpretation, `enclosedBreached`
   occupants receive the `+3` opening/breached-armor concussion modifier, take no
-  direct 1-inch concussion injury, and are exposed to irritant gas (unless
-  masked) and night flash when sight and smoke/paint are clear; direct
+  direct 1-inch concussion injury, and see a night flash when sight and
+  smoke/paint are clear. They are safe from irritant gas, breached armor or
+  not (corrected for Sacha's ruling of December 24, 2026, Q4 on #19: people
+  inside cars are safe from tear gas). Direct
   blast-fragment penetration through breached vehicle armor remains an open
   scene-geometry contract.
 - **Buildings and destructible scene objects (`buildingGrenadeInteraction`,
@@ -2849,6 +2970,15 @@ vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
 walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
 computer leaves "data communications" programs to the referee, so
 `equipment.vehicle-communications` stays open and no radio action is added.
+
+The walkie-talkie itself is a carried item (`radio` in
+`module/data/personal-equipment.mjs`, issue #16) with the three values the
+rendered p. 47 prints: $250, 1 GE and a three-mile range. The character sheet
+shows the range; the players and GM decide at the table what is said and who
+hears it. Rechecked for this item: the Compendium index and Uncle Albert's 2038
+catalogue repeat the same entry, and no ingested edition adds a talking action,
+channels, jamming or interception, so none is invented. The one-point condition
+is an available/destroyed marker like other small gear, not a printed DP value.
 
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
@@ -3867,10 +3997,33 @@ rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
 admit it, so this boundary is an interpretation to confirm. The item sheet shows
-each turret's elevation reach. Not implemented: scenes have no building or target
-elevation, so the check is not yet applied to attack commands and the elevation
-limit is informational in play. Elevated firers, the p. 37 −1 per ten feet of
-height difference for thrown weapons, and searchlights stay open.
+each turret's elevation reach.
+
+Attacks apply both height rules (December 24, 2026, Issue #9). Heights are the
+saved elevations of the two counters, in feet, and one tabletop inch is 15 ft.
+
+- **Penalty.** Firing at a target on a higher level is at −1 for every full ten
+  feet of difference (p. 37). Firing down costs nothing. This covers vehicle
+  weapons (aimed, linked and automatic), area sweeps, tripods and hand weapons.
+  Searchlights take it too, because p. 59 gives them the normal modifiers.
+- **Limit.** A vehicular weapon is refused a target 30 ft or more above it
+  unless the target is farther away than it is high, before anything is rolled
+  or spent. A weapon in an installed universal turret is exempt; other weapons on
+  the same car are not. Hand weapons are exempt. An automatic weapon whose fixed
+  line meets such a target spends its shot, as it does when a wall is in the way.
+
+Interpretations to confirm:
+
+- Height is measured from the firer's own elevation, not from the street. Page
+  37 speaks of weapons at street level; p. 58 states the limit as an angle.
+- A tripod's weapon keeps the limit, because p. 37 names universal turrets and
+  hand weapons as the only exceptions and tripods carry vehicular weapons (p. 46).
+- A searchlight has no elevation limit, since it is not a weapon.
+
+Not implemented: the p. 37 penalty for throwing things down (a grenade is aimed
+at a square on the thrower's own level), and where a missed shot at a building
+goes. `aimHeight` in `module/rules/turrets.mjs` holds the rule, and
+`tests/aim-height.test.mjs` covers every attack path above.
 
 Weapon declaration implements the rendered Classic p. 55 rule: a vehicle's
 description to other players gives only the class and location of each weapon's
@@ -6626,8 +6779,7 @@ immune, and smoke and paint block the line. A flash does nothing in daylight.
 Code: `module/rules/flash-grenade.mjs` (`flashExposure`, using the reviewed
 `flashEffects` durations), `flash` in `module/services/grenades.mjs` and
 `sightPenalty` in `module/rules/personal-effects.mjs`. The flash charge
-preset ($150, 1 GE) and the grenade launcher now accept it; tear gas and foam
-stay gated.
+preset ($150, 1 GE) and the grenade launcher now accept it.
 
 Sacha's ruling, December 24, 2026 (Q3 on #19): "people inside cars are affected
 too, works like a searchlight". As put to Sacha: anyone in a car with a clear
@@ -6675,6 +6827,98 @@ Implementation choices:
   attack that takes both.
 
 Tests: `tests/flash-grenade.test.mjs`.
+
+## Tear gas grenades, December 24, 2026 (Issue #19, slice 3)
+
+Classic (2014) p. 36. A tear gas grenade makes a 1" by 1" cloud that lasts one
+minute and affects weapon and laser fire as smoke does. Unprotected
+pedestrians and cyclists roll 1d6 once each turn they are in a cloud; results
+do not add up, the worst so far applies: on a 1, unconscious for 5 minutes; on
+2 to 4, -6 to hit and crawling only (3 squares a turn) for 1 minute; on 5 or
+6, -2 to hit for this turn and 3 more. Code: `module/rules/tear-gas.mjs`
+(`tearGasRoll`, `tearGasExposed`, using the reviewed `irritantEffects`
+table), `module/services/tear-gas.mjs` (`tearGasExposures`) and
+`tearGasUpdate` in `module/services/personal-effects.mjs`. The cloud is the
+`irritant` field kind. The irritant gas capsule preset ($30, 1 GE) and the
+grenade launcher now accept it; foam stays gated.
+
+Sacha's ruling, December 24, 2026 (Q4 on #19): "use your suggested set for
+tear gas". The set as put to Sacha:
+- Each person rolls once per turn, at the end of the first phase they are in
+  the cloud.
+- An equal or worse roll starts its time again from that point. A milder roll
+  changes nothing while the worse one lasts.
+- People inside cars are safe, and so is anyone wearing a gas mask.
+
+The coordinator's readings (not Sacha's rulings):
+- "In the cloud": the person's quarter-inch square, or an exposed rider's
+  cycle counter, overlaps the cloud's interior at the phase end, on its level.
+  Touching its edge is not in it.
+- One roll per person per turn, however many tear gas clouds they are in or
+  move between.
+- "Worse" follows the table's order: 1, then 2 to 4, then 5 or 6. Once a worse
+  effect has run out, a later milder roll applies normally.
+- Protection is what the system already treats as a gas mask: a worn filter
+  mask or combined optics, or working improved body armor.
+- A sidecar's passenger is protected by the sidecar, extending Sacha's
+  concussion ruling. Sacha was not asked this about gas.
+- A tear gas grenade going off inside a vehicle is not ruled: nothing is
+  applied and no cloud is placed; the report sends it to the GM.
+
+Implementation choices:
+- The roll is made at the phase end, after that phase end's grenades have
+  gone off, so a cloud made at a phase end is rolled for at once. It is saved
+  in one encounter save with its queued hit and the turn's list of who has
+  rolled (`gasRolls`), so a retried phase end never rolls again, and a hit the
+  GM discards is not rolled again that turn. The active GM then writes the
+  clocks and the person's log entry, which records the roll and its turn, in
+  one update carrying the hit's marker.
+- An effect on its last phase ends with that phase end, so it no longer counts
+  as running: a milder roll made then applies.
+- The roll is weighed against the clocks as they stand when it is written.
+  The clocks do not record their cause, so unconsciousness from anything else
+  (a concussion grenade, say) also counts as the worst effect while it lasts:
+  a 2 to 6 changes nothing until the person wakes, and they roll again each
+  turn they stay in the cloud.
+- An equal or worse roll sets its own clock to its full time. Other clocks keep
+  running; the to-hit penalty is the worse one's, never the sum.
+- Times run from the next phase: 5 minutes and 1 minute in full, and for a 5
+  or 6 the rest of this turn and 3 more turns.
+- The dead take no roll. A person the GM has marked "safe" or "peeking" is
+  still in the cloud; cover does not keep gas out.
+- Severe gas uses the existing effect: the person drops prone and can only
+  crawl, as with the GM's manual exposure.
+- A tear gas cloud counts wherever smoke counts for fire: the cloud to-hit
+  penalty, blocked lasers, area sweeps, tripods and hand weapons, and the
+  penalty on a searchlight operator's roll. The book ties it to weapon and
+  laser fire only, so it does not block a flash grenade's line (p. 36 names
+  smoke and paint) and does not stop a searchlight from blinding (p. 59 names
+  smoke). Both are open for a ruling.
+- Vehicles drive through it with no effect.
+
+Tear gas in a smokescreen (p. 33) was added under Issue #9; see the next
+section.
+
+Tests: `tests/tear-gas.test.mjs`.
+
+## Tear gas in a smokescreen, December 25, 2026 (Issue #9)
+
+Classic (2014) p. 33: a smokescreen can be loaded with tear gas, at $50 and
+1 lb per shot. The gas affects targeting as smoke does and has the p. 36
+effects on unprotected pedestrians.
+
+- The `tearGasSmoke` preset is the p. 56 smoke dispenser with only the shot's
+  price and weight changed. Its `gasLoad` flag makes `droppedFieldKind`
+  (`module/rules/equipment.mjs`) lay an `irritant` field instead of smoke.
+- The cloud is a dispensed smoke cloud's size and place, and lasts the minute
+  p. 33 gives smoke and p. 36 gives tear gas. Every smokescreen rule still
+  applies: automatic fire, links, water depth and drops in flight.
+- Who rolls, when, and what counts as protection is the grenade section above,
+  Sacha's Q4 ruling included.
+- A dispenser holds one kind of shot. The book does not describe mixing smoke
+  and tear gas in one weapon, so that is not offered.
+
+Tests: `tests/tear-gas-dispenser.test.mjs`.
 
 ## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
 
@@ -6780,3 +7024,84 @@ Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
 in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
 check that the formula reproduces the 16 printed damage rows),
 `tests/falls.test.mjs` and `tests/edges.test.mjs`.
+
+## Arena walls and pedestrian bunkers, December 24, 2026 (Issue #12)
+
+**Printed (Classic 2014, in our words).**
+- p. 5: heavy arena walls have 80 DP, and cars can't see or shoot through
+  them. Vehicles shoot over a low wall but can't cross it, and a crash into
+  one is a crash into a regular wall. A pedestrian crosses a low wall without
+  stopping, and one lying down behind it can't be hit from the other side. A
+  pedestrian who enters a bunker's notch is safe but out of the event.
+- p. 22: a vehicle ramming a building or wall must make two breaches to break
+  through, and the wall returns damage up to its DP.
+- p. 36: one hit of at least a building's DP makes a breach at that spot.
+  Smaller damage has no effect and isn't tracked.
+
+**Sacha's ruling (2026-12-24, "option b") for low walls.**
+- A low wall has 80 DP, like a regular arena wall.
+- It gives cars and standing pedestrians no cover, except that tires can't be
+  targeted across a low wall (house rule).
+- Someone lying down behind it can't fire over it. To shoot, they peek out and
+  can be hit at -2.
+
+**The coordinator's readings.**
+- "Behind" a low wall means the line of fire crosses it, at any distance.
+- A low wall is solid blast cover only for someone lying down with the wall
+  between them and the blast. It is none for anyone standing.
+- The tire rule covers aimed shots at a tire. Mines, spikes and random hits
+  are unchanged.
+- Peeking is the GM's existing cover choice. Someone lying behind a low wall
+  can fire, and be hit at -2, only while the GM has it set.
+- Pedestrians can't climb a heavy wall.
+- Wall damage follows pp. 22 and 36. A crash doesn't lower a wall's DP: the
+  car takes the damage it gives, up to the wall's DP, and stops or slides as
+  with any fixed obstacle. A hit of the wall's DP or more is reported to the GM
+  as a breach at that spot, and the Region stays. A crash doing twice the DP
+  would break through, and is reported to the GM too. Fixed obstacles without
+  the wall option keep lowering their DP.
+- A heavy wall blocks every line a Foundry wall blocks, grenade bounces,
+  blasts, the concussion +5 and flash included.
+- For someone lying down with a low wall between them and a grenade, the wall
+  is solid cover in full: no blast damage, the concussion +5, and no line to a
+  flash. Peeking cancels all of it; a peeker has the usual peeking cover.
+- The GM's cover control brings a pedestrian back from a bunker.
+
+**Our choices.**
+- **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
+  (low or heavy); the form fills in 80 DP when none is entered. A bunker's
+  notch is a Region of the new kind "bunker". Nothing needs a Foundry Wall. The
+  GM may draw one over a heavy wall so the map's vision matches.
+- **Crossing.** A line crosses a wall when it cuts through the Region's
+  outline. A low wall counts only when neither end of the line is on it, so a
+  pedestrian standing on a low wall is not behind it. A heavy wall counts
+  whenever the line meets it.
+- **Heavy walls** are checked in the shared wall helper
+  (`module/services/scene-walls.mjs`), so every line that a Foundry wall
+  blocks stops at them: fire, melee reach, searchlights, bursts and grenades.
+  Vehicle and personal fire, tripod weapons and area sweeps name the wall.
+- **Low walls** refuse an aimed tire shot across them, a shot at someone
+  lying down behind one, and a shot by someone lying down behind one, unless
+  that person has peeking cover. A hand or tripod weapon fired from a vehicle
+  isn't fired lying down. A vehicle burst and a grenade blast don't reach
+  someone lying down behind a low wall.
+- **Crashes.** The fixed-obstacle collision command needs no obstacle DM for
+  an arena wall, since the command never breaks through one. The vehicle stops
+  even on a break-through, and the GM adjudicates the rest.
+- **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
+  more in one hit is reported to the GM as a breach.
+- **Bunkers.** Stepping into the notch sets safe cover and records the
+  bunker. While it is recorded, the pedestrian's movement, stance and weapon
+  commands are refused. Setting any cover with the GM's control clears it, and
+  so does the next encounter's start.
+
+**Limits.**
+- A breach isn't drawn or stored. The system has no building-breach record, so
+  the GM marks it and decides what passes through.
+- A bunker stops the pedestrian's movement, stance and weapon commands. Other
+  commands, such as boarding or medical aid, aren't refused.
+- A wall Region whose shape can't be read is ignored for lines, as movement
+  ignores it. The Region form says so.
+
+Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
+`fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.

@@ -3,9 +3,10 @@
 import {cloudLineDistance,cloudVolumes,targetHeight} from "../rules/cloud-lines.mjs";
 import {zonePolygons} from "../rules/hazards.mjs";
 
-const CLOUD_KINDS=["smoke","paint","burningOil"];
+// Tear gas affects weapon and laser fire as smoke does (Classic p. 36).
+const CLOUD_KINDS=["smoke","paint","burningOil","irritant"];
 
-// Every smoke, paint and burning-oil cloud on the scene (or only `kinds`), on any level, as volumes from its level's
+// Every smoke, paint, burning-oil and tear gas cloud on the scene (or only `kinds`), on any level, as volumes from its level's
 // floor (Level.elevation.bottom). `roadZones` is gameplay's field reader, called with `state` (the current encounter
 // when omitted) and without a counter, so no level is filtered.
 export function sceneCloudVolumes(scene,scale,roadZones,{state,kinds=CLOUD_KINDS}={}) {

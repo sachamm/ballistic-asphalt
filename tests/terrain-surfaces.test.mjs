@@ -144,12 +144,12 @@ test("the GM conditions action still records conditions with the off-road handli
   assert.equal(car.system.handling,0);
 });
 
-test("a counter that is not where the move ended keeps its surface (pre-review)",async()=>{
+test("a counter that did not move fails the move and keeps its surface (pre-review, #98)",async()=>{
   const {car,counter,move}=await moving();
   terrainRegion("Field",{kind:"offroad"},[END]);
   // Foundry can cancel or change a token update; the saved counter stays put.
   counter.update=async function(){return this;};
-  assert.match(await move(),/Car: the counter is not where this move ended; road surface left as Paved, GM sets it/);
+  await assert.rejects(move(),/Car: the counter did not move .*nothing was spent/);
   assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);
 });
 
@@ -226,15 +226,28 @@ test("a partly saved write is inconsistent, and only an untouched record is repo
   assert.equal((await writeRoadConditions(car,{surface:"offroad"})).reason,"unconfirmed");
 });
 
+// An ordinary move's counter must be saved exactly where requested (#98), so
+// the tolerance is reached through a special-maneuver stage.
 test("a saved counter exactly 0.01 in from the planned end still settles; one further away does not (pre-review)",async()=>{
   for(const [shift,settles] of [[1,true],[1.5,false]]) {
     resetGameplay();
-    const {car,counter,move}=await moving();
-    terrainRegion("Field",{kind:"offroad"},[rect(0,0,1000,1000)]);
+    const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);const counter=token(car,0,400,0);car.system.speed=30;
+    canvas.scene=scene;await command("start");car.system.handling=10;
+    await command("move",car,{kind:"bootlegger",angle:15,distance:1,tokenUuid:counter.uuid});
+    terrainRegion("Lot",{kind:"gravel"},[rect(-1000,-1000,3000,3000)]);
+    await command("next");await command("next");
     const update=counter.update;counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+shift},...rest);};
-    const report=await move();
-    assert.equal(car.system.conditions.surface==="offroad",settles,report);
+    const report=await command("continueSpecial",car);
+    assert.equal(car.system.conditions?.surface==="gravel",settles,report);
   }
+});
+
+test("an ordinary move whose counter is saved off the planned end fails and keeps its surface (#98)",async()=>{
+  const {car,counter,move}=await moving();
+  terrainRegion("Field",{kind:"offroad"},[rect(0,0,1000,1000)]);
+  const update=counter.update;counter.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+1},...rest);};
+  await assert.rejects(move(),/the counter was saved at x 151, y 400, rotation 0 instead of x 150, y 400, rotation 0/);
+  assert.equal(car.system.conditions.surface,"paved");
 });
 
 test("a completed bootlegger step settles the surface where the vehicle stopped",async()=>{

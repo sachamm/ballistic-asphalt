@@ -160,7 +160,8 @@ export function riderExposureProfile(riderKind, {
       exposedToBlast: false,
       concussionCover,
       concussionInjuryExposed: false,
-      gasExposed: !gasProtected,
+      // Sacha (2026-12-24, Q4): people inside cars are safe from tear gas, breached armor or not.
+      gasExposed: false,
       flashExposed: lineOfSight === "clear" && smokeOrPaint === "clear",
       goggles
     };

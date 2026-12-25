@@ -1428,6 +1428,50 @@ missing or foreign counter, the sheet's preview refresh and shared selection,
 and the template wiring. No live Foundry render, screen-reader announcement
 or human/AT check was done.
 
+## Phase summary panel
+
+This slice (#36) adds a read-only **This phase** panel to vehicle and character
+sheets during an encounter. It sits below the banner and outside the editable
+fieldset, so owners, observers and the GM all see it. It answers three questions
+without the chat log: who moves next, what is still due, and what stops the phase
+from ending.
+
+- **The viewed record.** One sentence says whether this vehicle or character is
+  next to move, how much movement it still has to resolve, and whom it waits for.
+  It is a polite status region, so a screen reader announces it when it changes.
+- **Everyone.** The list names who is next to move and who follows, with the
+  movement each still owes. It then lists queued hits, grenades in flight or on a
+  timer, and each unresolved result waiting for the GM to reconcile, using the
+  note's saved text. The last line says what blocks the phase advance: unresolved
+  movement or an area-sweep casualty selection. A phase end that was saved
+  part-way replaces that line.
+- **Freshness.** Another participant's record can change without rendering this
+  sheet. The panel recomputes on every participant `updateActor` and replaces its
+  text in place, without a render and without moving focus. An encounter change
+  already re-renders every sheet.
+
+`module/rules/phase-obligations.mjs` is Foundry-free and uses the services' own
+movement-left and movement-order rules. `module/sheets/phase-status.mjs` adapts it
+for the sheet. Nothing is written, and no command is enabled or disabled: the
+panel states the order of movement, not whether a particular move is legal.
+
+`tests/phase-obligations.test.mjs` (12 tests) checks the summary against the real
+`move`, `movePedestrian`, `finishPedestrianMove` and `next` commands:
+
+- a participant the summary says must wait is refused by the service for order,
+  and the one it names as next is accepted;
+- equal-speed vehicles are both next; a pedestrian moves before a vehicle at its
+  speed and after a faster one;
+- a destroyed participant and one with no allowance owe nothing, and the phase
+  then advances;
+- a pending sweep is named as the blocker and the advance is refused for it;
+- a malformed participant record shows one "could not be worked out" line.
+
+Limits. The panel does not predict crash movement, special maneuvers, contact or
+any typed value; those stay with their own explanations and the command. The
+summary reads the encounter setting, which every client receives, so it adds no
+new disclosure. No live Foundry render, screen reader or human check was done.
+
 ## Remaining acceptance boundaries
 
 The matrix does not cover every personal-equipment variant, embedded Item branch,

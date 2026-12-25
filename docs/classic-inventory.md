@@ -286,3 +286,22 @@ trip-mass values facet now also references `construction.rounding` at page 52;
 eight groups, seventeen facets and null owners remain provisional. The inventory
 hash is refreshed in the pilot, with no policy revision, new candidate, partial
 mapping, completed contract, frozen denominator or coverage credit.
+
+## Page reread
+
+On 2026-12-24 Claude compared all 356 candidate records with PDF pages 5–62 of
+the pinned source. The worksheet's `sourceReread` field stores the scope, limits
+and changed records.
+
+- **Corrected:** an off-road tire adds five pounds, not fifteen (page 50). A flash
+  grenade's effect doubles for light-intensifier goggles, not infrared ones
+  (page 36). The system code already used the printed values.
+- **Added:** movement at speeds between chart rows (page 8), braking harder than
+  45 mph (page 9), the remaining Crash Table 2 rows and the random fishtail side
+  (page 18).
+- **Recorded as open:** page 9 restores handling at the end of a turn, page 40 at
+  the beginning.
+
+The reread did not verify diagrams, large tables cell by cell, sample vehicles or
+the wording of open questions. It is one review. It signs no contract, settles no
+grouping or option list and freezes no denominator.

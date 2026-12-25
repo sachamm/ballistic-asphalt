@@ -101,6 +101,22 @@ describe("through the real commands",()=>{
     await command("next");
     assert.deepEqual([painted,oiled,sooty,raised].map(blindClock),[0,5,0,0]);
   });
+  test("a flash on an upper level is traced from that level: ground smoke below does not block, deck smoke does",async()=>{
+    const UPPER="upperLevel000000";
+    scene.levels.set(UPPER,{elevation:{bottom:30}});
+    const {g,item}=await grenadier();
+    const deck=walker("Deck",250,300),fogged=walker("Fogged",100,500);
+    for(const counter of scene.tokens)Object.assign(counter,{level:UPPER,elevation:30});
+    await command("setNightCombat",null,{enabled:true});await command("start");
+    const smoke=(x,y,width,height,level)=>roadDrawing({x,y,rotation:0,levels:[level],shape:{width,height},flags:{"ballistic-asphalt":{hazard:{kind:"smoke",created:1,checked:[]}}}});
+    smoke(160,360,10,20,"defaultLevel0000");smoke(130,535,15,10,UPPER);
+    const report=await throwIt(g,item());
+    assert.equal(saved.grenadeHistory.at(-1).level,UPPER,"the grenade carries its thrower's level");
+    assert.match(report,/Deck: blinded 1 s/,"ground smoke lies 20 ft below the line");
+    assert.doesNotMatch(report,/Fogged/);
+    await command("next");
+    assert.deepEqual([deck,fogged].map(blindClock),[5,0]);
+  });
   test("in daylight a flash grenade has no effect, and the report says so",async()=>{
     const {g,item}=await grenadier();walker("Near",100,400);
     await command("start");

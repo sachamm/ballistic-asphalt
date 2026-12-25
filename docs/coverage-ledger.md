@@ -26,6 +26,7 @@ book coverage or verified numeric data. Previews retain their separate identity.
 The external `ingestion-work/build-coverage-ledger.py` refreshes source metadata
 and the index while preserving existing review records. Source changes fail
 checksum validation instead of silently carrying reviews onto different bytes.
+The [scan audit](scan-audit.md) summarizes the page maps, completeness and mismatches found so far.
 Add subsequent section/page findings to the ledger and record implemented rules
 in [rules-sources.md](rules-sources.md). Use [the acquisition checklist](third-party-references.md)
 for books whose full references remain unavailable.

@@ -7,6 +7,15 @@
   computer now treats the sidecar's mounts as different positions from the
   cycle's, and an aiming aid on a lost sidecar no longer helps area sweeps or
   the grenade launcher.
+- Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
+  1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
+  rolls once, at the end of their first phase inside: knocked out for five
+  minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
+  milder roll does nothing while a worse effect lasts. People in cars and
+  anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
+  Its cloud hampers fire like smoke and affects people on foot or on cycles
+  exactly as a tear gas grenade's cloud does.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
@@ -23,6 +32,10 @@
   those on foot or on a cycle within 1 inch. Occupants behind intact armor
   are safe, a wall between helps, and cases the rules leave open are reported
   for the GM. Flash, tear gas and foam grenades are still unavailable.
+- Height counts in attacks: firing at a target on a higher level is at -1 for
+  every ten feet (saved token elevations), and vehicle and tripod weapons
+  cannot reach a target 30 ft or more up unless it is farther away than it is
+  high. Universal turrets and hand weapons have no such limit.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is
@@ -45,6 +58,8 @@
 - A ramp marker can be saved only with an angle that can launch a jump (15–45
   degrees). The vehicle sheet's takeoff angle starts with the marker's angle
   under the counter, and the GM can change it.
+- Characters can carry a hand-held two-way radio ($250, 1 GE, three-mile range).
+  The rules give it no dice or actions: the table decides what is said.
 - During an encounter, a character's vest, backpack, face-equipment and Move
   equipment controls explain why the command would be refused, and link that
   sentence to the control for screen readers.

@@ -23,11 +23,23 @@ export function terrainRegionData(raw) {
   // incline that cannot launch is still read, and refused at takeoff; saving
   // a new tag (terrainTagAdmission) admits only a launch angle.
   if(kind==="ramp")return {kind,angle:finite(raw.angle,"Ramp angle (degrees)",{min:0,max:90})};
-  if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
+  // An arena wall (Classic p. 5; #12) is a fixed obstacle with the wall option.
+  if(kind==="fixedObstacle") {
+    const dp=finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true});
+    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp};
+    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type")};
+  }
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
   if(kind==="obstacle") {
     if(raw.immovable!==undefined&&typeof raw.immovable!=="boolean")throw new RangeError("Obstacle immovable must be true or false.");
     return raw.immovable?{kind,immovable:true}:{kind};
+  }
+  // A banked-turn marker (#12, Classic p. 15): the map direction of the inside of the turn, clockwise degrees
+  // with 0 up the map, and whether the bank is steep.
+  if(kind==="banked") {
+    if(raw.steep!==undefined&&typeof raw.steep!=="boolean")throw new RangeError("Steep bank must be true or false.");
+    const direction=finite(raw.direction,"Bank direction (degrees)",{min:0,max:360});
+    return {kind,direction:direction===360?0:direction,steep:raw.steep===true};
   }
   return {kind};
 }
@@ -297,11 +309,11 @@ export function terrainEventCandidates(contacts,regions=null,{waterControlLoss=f
   const raw=[];
   contacts.forEach((contact,position)=>{
     const scene=Array.isArray(regions)?regions.indexOf(contact.region):-1,order=scene>=0?scene:position;
-    if(["rubble","fixedObstacle"].includes(contact.kind)) {
+    if(["rubble","fixedObstacle","crashBarrier"].includes(contact.kind)) {
       const entry=contact.persistedFromStart===false?contact.entryPoints?.[0]:null;
       if(entry)raw.push({contact,order,index:entry.index,pose:entry.pose,first:true});
       else if(contact.entered||contact.contactAfterStart)raw.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
-    } else if(["debris","obstacle","water","ditch"].includes(contact.kind)) {
+    } else if(["debris","obstacle","water","ditch","curb"].includes(contact.kind)) {
       if(waterControlLoss&&contact.kind==="water"&&contact.startedInside)raw.push({contact,order,index:0,pose:contact.firstContactPose,first:false,atStart:true});
       for(const event of entryEvents(contact))raw.push({contact,order,...event});
     }
@@ -330,7 +342,7 @@ export function terrainEventCandidates(contacts,regions=null,{waterControlLoss=f
 // The loss is a "control-loss" step in place of the water hazard; it stops
 // the move. Only the first water reached does this.
 const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required","water-control-loss"]);
-export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch"]);
+export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch","curb"]);
 export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[],waterControlLoss=false}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
   let debrisTriggered=false,controlLost=false;
@@ -378,8 +390,13 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
           if(effect.outcome==="cross")own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
           else own.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
         }
+      } else if(kind==="curb") {
+        // Sacha's ruling of 2026-12-24 (#12): every curb is a D3 hazard (the p. 15 hazard list, over p. 62's
+        // D1), once per phase like other obstacles, with no tire damage.
+        own.push({type:"hazard",id,name,kind,difficulty:3});
       } else if(kind==="rubble")own.push({type:"note",id,name,kind,code:"rubble-blocked"});
       else if(kind==="fixedObstacle")own.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
+      else if(kind==="crashBarrier")own.push({type:"note",id,name,kind,code:"fixed-obstacle",unbreakable:true});
       if(!own.length)return null;
       // Automated steps keep their contact pose: conditions (oil) and the crash
       // heading are read there, never at the saved final position.

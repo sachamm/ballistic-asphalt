@@ -14,7 +14,12 @@ export const TERRAIN_REGION_KINDS = [
   "obstacle",
   "rubble",
   "fixedObstacle",
-  "ramp"
+  "ramp",
+  "bunker",
+  // #12: a curb (a D3 hazard to cross), an unbreakable crash barrier and a banked-turn marker.
+  "curb",
+  "crashBarrier",
+  "banked"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];
@@ -714,12 +719,12 @@ export function waterDroppedWeaponEffect(kind, { touches = false, covered = fals
 // Reading (the coordinator's): water past the vehicle's depth limit (1.5 ft, or
 // 3 ft with off-road suspension) is not drivable, so the drop is refused there.
 export const DRIVABLE_WATER_DROPS = ["smoke", "paint"];
-export function deepWaterDropRefusal(kind, depthFeet, suspension = "standard") {
+export function deepWaterDropRefusal(kind, depthFeet, suspension = "standard", name = kind) {
   if (!DRIVABLE_WATER_DROPS.includes(kind)) return null;
   nonnegative(depthFeet, "Water depth");
   if (depthFeet <= 0) return null;
   const { stalled, maxDepthFeet } = waterTravelResult({ depthFeet, suspension });
-  return stalled ? `${kind === "smoke" ? "Smoke" : "Paint"} works only in water the vehicle can drive in; this vehicle is in ${depthFeet} ft of water (its limit is ${maxDepthFeet} ft).` : null;
+  return stalled ? `${name[0].toUpperCase()}${name.slice(1)} works only in water the vehicle can drive in; this vehicle is in ${depthFeet} ft of water (its limit is ${maxDepthFeet} ft).` : null;
 }
 
 export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "standard", debrisTriggeredThisPhase = false } = {}) {
@@ -733,6 +738,8 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
   const debrisTriggered = !debrisTriggeredThisPhase && enteredNewDebris;
 
   const obstaclesEntered = contacts.filter(contact => contact.kind === "obstacle" && contact.entered);
+  // #12 (Sacha's ruling of 2026-12-24): entering a curb is a D3 hazard, with no tire damage.
+  const curbsEntered = contacts.filter(contact => contact.kind === "curb" && contact.entered);
   const waterContacts = contacts
     .filter(contact => contact.kind === "water" && (contact.entered || contact.contactAfterStart || contact.endedInside))
     .map(contact => ({
@@ -755,7 +762,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     contact => contact.kind === "rubble" && (contact.entered || contact.contactAfterStart || contact.endedInside)
   );
   const fixedObstaclesContacted = contacts.filter(
-    contact => contact.kind === "fixedObstacle" && (contact.entered || contact.contactAfterStart)
+    contact => ["fixedObstacle", "crashBarrier"].includes(contact.kind) && (contact.entered || contact.contactAfterStart)
   );
   const endingSurfaces = contacts.filter(
     contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
@@ -765,6 +772,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     debrisTriggered,
     debrisHazard: debrisTriggered ? 1 : 0,
     obstaclesEntered: obstaclesEntered.map(contact => ({ id: contact.id, hazard: 3, entries: contact.entries })),
+    curbsEntered: curbsEntered.map(contact => ({ id: contact.id, hazard: 3, entries: contact.entries })),
     waterContacts,
     ditchContacts,
     rubbleBlocked,

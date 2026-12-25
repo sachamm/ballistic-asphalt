@@ -8,13 +8,15 @@ import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
-import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
+import {wallStance} from "../rules/arena-walls.mjs";
 
 const facing = (source, target) => {
   const angle = targetBearing(source, target);
@@ -106,6 +108,9 @@ export async function areaSweep(actor, payload, state, user, {
     if (!vehicleArc(first, second, data.mount, actor.system.design.body, {onSidecar: Boolean(data.onSidecar), sidecarSide: actor.system.sidecar?.side ?? actor.system.design.sidecarSide ?? "right"})) throw new Error(`${target.name ?? target.actor.name} is outside the weapon's firing arc.`);
     const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
     const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
+    // Arena walls (#12): a heavy wall blocks the line, and someone lying down behind a low wall can't be hit.
+    const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {target: wallStance(target.actor.system)});
+    if (wallRefusal) throw new Error(`${target.name ?? target.actor.name}: ${wallRefusal}`);
     if (wallBlocksSight(wallsAt(source), origin, destination)) {
       throw new Error(`A wall blocks the line of fire to ${target.name ?? target.actor.name}.`);
     }
@@ -117,9 +122,11 @@ export async function areaSweep(actor, payload, state, user, {
         if (distance > 0 && distance < range) throw new Error(`${other.name ?? other.actor.name} blocks the firing line.`);
       }
     }
+    // Classic pp. 37, 58: as for a single target.
+    const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
     const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
     if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
-      throw new Error("A smoke or paint cloud blocks this beam weapon.");
+      throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
     }
     targetRecords.push({
       id: target.uuid,
@@ -132,6 +139,7 @@ export async function areaSweep(actor, payload, state, user, {
       second,
       range,
       obscured,
+      height,
       speed: pedestrianSpeed(target.actor.system)
     });
   }
@@ -168,6 +176,7 @@ export async function areaSweep(actor, payload, state, user, {
       visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
     });
+    if (entry.height) modifiers.height = entry.height;
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
   }
 
