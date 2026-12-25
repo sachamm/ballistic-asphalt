@@ -25,8 +25,8 @@ Start from the Compendium for everything it covers.
 | Acceleration bands for gasoline engines; price, DP and mileage of the 13 car engines | 3, 4 |
 | Four fuel tank types, tank space, fuel weight and suggested price | 6, 7 |
 | Extinguishers work less well on gasoline fires | 9 |
-| Truck turbocharger | 25 |
 | Sword. The Compendium gives it with the Blade skill (p. 40) | 16 |
+| Truck turbocharger | 25 |
 
 ## Different
 
