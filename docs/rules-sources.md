@@ -1,5 +1,15 @@
 # Rule sources and provenance
 
+## Weapons that make a burning vehicle explode
+
+Classic (2014) p. 30 names them: any flamethrower, flaming oil jet, rocket or missile weapon, or anti-tank gun. The
+presets in `module/data/equipment.mjs` now follow that list. The mine layers (with their remote and dual-trigger
+variants) and the vehicle grenade launcher were marked `explosive` before and no longer are; p. 31 and the weapon
+entries on pp. 55–56 do not add them. Found by the [scan audit](scan-audit.md) (#25, 2026-12-24).
+
+This changes newly installed weapons only. A weapon already on a vehicle keeps its saved flag until a GM clears
+the **explosive** box on its Item sheet. `tests/equipment.test.mjs` checks the full list.
+
 ## Terrain-region detection and water/ditch/debris/obstacle rules, December 14, 2026
 
 A bounded pure-rules slice in `module/rules/terrain.mjs` (tested in
