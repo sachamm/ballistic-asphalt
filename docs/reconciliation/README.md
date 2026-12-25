@@ -99,6 +99,6 @@ each one with the step it belongs to.
 Found only in the other books: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and so do
 engine upkeep and salvage (Dueltrack, p. 9). Control table columns for handling classes 8 and 9 (Dueltrack, back cover)
 and race starts, laps, pit stops, crews and awards (Dueltrack, pp. 28–30) belong with step 2. Foils for large vehicles
-(2039, p. 28), a 30-foot recreational vehicle (Sunday Drivers, p. 22), luxury bus seating (Truck Stop, section 3) and
+(2039, p. 28), a 30-foot recreational vehicle with a radio that hides its signal (Sunday Drivers, p. 22), luxury bus seating (Truck Stop, section 3) and
 the placement of vehicles after a collision with one over five times heavier (section 7) belong with steps 3 and 4. A
 torpedo decoy, life jacket and diving gear (2039, pp. 9, 30, 31) belong with step 6.

@@ -20,7 +20,7 @@ revised form. Its town, factions, forces and scoring are the publisher's scenari
 | Firing from doors and windows; height modifiers; rubble | Yes | 11, 13 |
 | Fists and improvised clubs | Yes | 16 |
 
-The laser scope (p. 11) is new to Classic and matches the Compendium (p. 46).
+The laser scope (p. 11) is not in Classic. It matches the Compendium (p. 46).
 
 ## Different
 
