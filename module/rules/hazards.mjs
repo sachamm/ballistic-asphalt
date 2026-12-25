@@ -82,7 +82,7 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=f
   if(loaded==="wideTrigger"||loaded==="flatCharge")return {road:0,hazard:0,tireDamage:!triggered?"0":loaded==="flatCharge"?"1d6+3":"1d6",tireHalf:false,underbodyDamage:!triggered?"0":loaded==="flatCharge"?"1d6-2":"2d6",consumed:triggered,burst:true,fireModifier:0,burnDuration:0,painted:false};
   // Napalm mines: 1d to tires; 1d to the underbody from the plain layer, 2d from the reinforced one; fire modifier 4
   // for three turns, which only fireproof armor and fireproof tires together stop (`napalm`; p. 81).
-  if(loaded==="napalm")return {road:0,hazard:0,tireDamage:triggered?"1d6":"0",tireHalf:false,underbodyDamage:!triggered?"0":kind==="improvedMine"?"2d6":"1d6",consumed:triggered,burst:true,fireModifier:4,burnDuration:3,napalm:true,painted:false};
+  if(loaded==="napalm")return {road:0,hazard:0,tireDamage:triggered?"1d6":"0",tireHalf:false,underbodyDamage:!triggered?"0":kind==="improvedMine"?"2d6":"1d6",consumed:triggered,burst:true,fireModifier:triggered?4:0,burnDuration:triggered?3:0,napalm:triggered,painted:false};
   // High-temperature fuel: 2 more a die, fire modifier one higher, burn duration 1 (p. 81).
   if(loaded==="highTemperature")return {road:2,hazard:1,tireDamage:"1d6",tireHalf:false,underbodyDamage:"1d6",consumed:false,burst:false,fireModifier:4,burnDuration:1,painted:false};
   // A burning flame cloud (p. 79): a D2 hazard to drive into, and `engulf` damage to every armor facing and tire.

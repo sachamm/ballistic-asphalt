@@ -10149,6 +10149,6 @@ fire that sets the mines off and for melted ice are in `module/rules/napalm-mine
 **Not built.**
 - The mine layer's own explosion when it is destroyed: no weapon here has that rule.
 - Only the plain and the reinforced layer are sold with the load. The remote-control layers can hold it when a GM
-  sets it, as with the other loads.
+  sets it, as with the other loads, and are then volatile too.
 
 Tests: `tests/napalm-mines.test.mjs`, `tests/dropped-loads.test.mjs`.

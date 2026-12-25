@@ -43,7 +43,7 @@ test("napalm mines: 1d to tires, 1d or 2d to the underbody, fire modifier 4 for 
   assert.deepEqual([plain.tireDamage,plain.underbodyDamage,plain.fireModifier,plain.burnDuration,plain.consumed,plain.burst,plain.napalm],["1d6","1d6",4,3,true,true,true]);
   assert.deepEqual([heavy.tireDamage,heavy.underbodyDamage,heavy.fireModifier,heavy.burnDuration],["1d6","2d6",NAPALM_FIRE.modifier,NAPALM_FIRE.duration]);
   const quiet=zoneEffect("mine",{roll:5,load:"napalm"});
-  assert.deepEqual([quiet.tireDamage,quiet.underbodyDamage,quiet.consumed],["0","0",false]);
+  assert.deepEqual([quiet.tireDamage,quiet.underbodyDamage,quiet.consumed,quiet.fireModifier,quiet.napalm],["0","0",false,0,false]);
   assert.deepEqual([zoneEffect("mine",{roll:3,adjacent:true,load:"napalm"}).consumed,zoneEffect("mine",{roll:2,adjacent:true,load:"napalm"}).consumed],[false,true]);
   assert.equal(fieldLoad("spikes","napalm"),"");
   assert.deepEqual([isNapalmField({kind:"mine",load:"napalm"}),isNapalmField({kind:"mine"}),isNapalmField({kind:"spikes",load:"napalm"}),isNapalmField(undefined)],[true,false,false,false]);
@@ -107,6 +107,7 @@ test("napalm mines under burning oil at the end of a phase go off under the car 
   const report=await command("next");
   assert.match(String(report),/The mines field under the fire goes off: A, tire \d: 1d6 \[3\] = 3/);
   assert.match(String(report),/A: underbody 1d6 \[3\] = 3/);
+  assert.doesNotMatch(String(report),/; ;|; \./);
   assert.equal(mines().length,0);
   assert.ok(a.system.armor.underbody.value<=17,"the mine's 3 and the slick's own damage");
   assert.ok(a.system.turnState.fireEffects.some(effect=>effect.modifier===4&&effect.expires===4));
