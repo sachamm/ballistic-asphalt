@@ -48,6 +48,7 @@ import {MIXED_DIRECTION_MESSAGE,sameValue} from "../rules/linked-deployments.mjs
 import {isMixedLink} from "../rules/link-validation.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseSuspension,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
@@ -2944,6 +2945,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const range=automaticSolution?.range??Math.hypot(second.x-first.x,second.y-first.y);
   const arc=vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
+  // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
+  const height=ground?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
   const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
   if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
   const targetIsTrike=!ground&&!pedestrian&&isTrikeBody(target.actor.system.design.body);
@@ -2986,6 +2989,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const sizeMod=ground||pedestrian?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:payload.targetType??"body",sidecar:targetingSidecar});
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
+  if(height)modifiers.height=height;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));
   // A burst's point and the bystanders it reaches, as planned: the key compares them.
@@ -3110,7 +3114,7 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   Object.assign(payload,{targetUuid:candidate.target.uuid,side:facing(candidate.pose,source)});
   try {return aimShot(actor,payload,state,user,{automatic:true,automaticSolution:solution},{source:token,target:candidate.target});}
   catch(error) {
-    if(!/cloud blocks|wall blocks|blocks the firing line|fully protected by cover/.test(error.message))throw error;
+    if(!/cloud blocks|wall blocks|blocks the firing line|fully protected by cover|elevation limit/.test(error.message))throw error;
     return fixedShot(weapon,payload,error.message);
   }
 }

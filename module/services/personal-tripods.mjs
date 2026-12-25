@@ -12,6 +12,7 @@ import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/p
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners,movementPreview} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
@@ -316,6 +317,10 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
   });
   if (waterTire) modifiers.water = waterTire;
+  // Classic p. 37: only universal turrets and hand weapons escape the limit on
+  // steep shots, so a tripod's vehicular weapon keeps it.
+  const height = shotHeightModifier(source, target, {range});
+  if (height) modifiers.height = height;
   // Classic p. 37: a pedestrian firing from rubble is braced.
   const braced = foot ? rubbleBraced(actor.system, {inRubble: pedestrianInRubble(source, {tokenPose})}) : 0;
   if (braced) modifiers.braced = braced;
