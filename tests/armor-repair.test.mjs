@@ -136,7 +136,7 @@ test("the readiness explanation gives the service's own refusal and none for a l
 });
 
 test("the sheet lists metal only where it is installed, sidecar armor only on an attached sidecar, and each value is a repair the service makes",async()=>{
-  const {a,mech}=await metalCar();
+  const {a}=await metalCar();
   assert.deepEqual(repairableArmorTargets(a.system),[{value:"armor:front:metal",label:"front metal armor"}]);
   const {a:cycle,mech:rider}=await sidecarCycle();
   Object.assign(cycle.system.armor.rear,{metal:2,metalMax:2});
