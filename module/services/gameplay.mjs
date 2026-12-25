@@ -63,6 +63,8 @@ import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {componentFireDue,componentFireMark,componentIgnites} from "../rules/component-fire.mjs";
+import {EXPLOSION_DAMAGE,inExplosion,sideToward} from "../rules/explosion-blast.mjs";
 import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
@@ -784,6 +786,40 @@ async function burstHits(scene,point,radius,state,options={}) {
   }
   return {hits,reports};
 }
+// What an exploding vehicle does to those around it (Classic p. 31): one die each, as hits to queue. Nothing here is
+// written, and whatever can't be read is left to the GM: the explosion itself has already happened.
+async function explosionHits(actor,state) {
+  const hits=[],reports=[],unread=[],cause="vehicle explosion";
+  // A target whose place or walls can't be read is left to the GM, who gets the reason.
+  const leave=(target,error)=>{seen.add(target.uuid);unread.push(`${target.name}: whether ${actor.name}'s explosion reaches it could not be checked; the GM decides, for 1d6`);gmNotice(`${target.name}: whether ${actor.name}'s explosion reaches it could not be checked (${failureText(error)}).`);};
+  let wreck=null,shape=null;try{wreck=encounterCounter(actor);if(wreck)shape=tokenPose(wreck);}catch(error){gmNotice(`${actor.name}'s counter could not be read (${failureText(error)}).`);}
+  if(!shape)return {hits,reports:[`${actor.name} exploded, but its counter could not be found: the GM applies 1d6 to every vehicle and pedestrian within 2 inches`]};
+  const scene=wreck.parent,level=levelOf(wreck),seen=new Set([actor.uuid,...occupants(actor,state).map(person=>person.uuid)]),feet=new Set(exposedPedestrians(scene,state));
+  for(const token of scene.tokens.contents) {
+    const person=feet.has(token),target=token.actor;
+    if(!target||!(person||target.type==="vehicle"&&!target.system.destroyed)||seen.has(target.uuid)||levelOf(token)!==level)continue;
+    let counter;try{counter=tokenPose(token);}catch(error){leave(target,error);continue;}
+    if(!inExplosion(shape,counter)||person&&target.system.pedestrian?.cover==="safe")continue;
+    let shielded;
+    try{shielded=wallBlocksSight(wallsAt(wreck),{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{x:counter.pose.x*shape.scale,y:counter.pose.y*shape.scale});}
+    catch(error){leave(target,error);continue;}
+    if(shielded)continue;
+    seen.add(target.uuid);
+    const damage=await roll(EXPLOSION_DAMAGE),side=person?null:sideToward(counter.pose,shape.pose);
+    hits.push({actorUuid:target.uuid,amount:damage.total,dice:damage.dice,cause,explosionOf:actor.uuid,...(person?{personalBurst:true}:{side,burst:true,controlAmount:damage.total,travelHeading:travelHeadingOf(token,target.system.speed)})});
+    reports.push(`${target.name}${person?"":`, ${side}`}: ${rollReport(EXPLOSION_DAMAGE,damage)}`);
+  }
+  return {hits,reports:[...(reports.length?[`${actor.name}'s explosion reaches ${reports.join("; ")}`]:[]),...unread]};
+}
+// Records an explosion whose wreck update landed and queues what it does to others, in one save: a retry finds either
+// the pending note, and does both, or neither.
+async function recordExplosion(actor,state,summaries) {
+  const {[actor.uuid]:_done,...pending}=state.explosionPending??{},blast=await explosionHits(actor,state);
+  state.pending.push(...blast.hits);
+  Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[actor.uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[actor.uuid]:actor.name}});
+  await saveEncounter(state);
+  summaries.push(...blast.reports);
+}
 function pedestrianRoadKinds(token,state) {
   const shape=tokenPose(token);
   return new Set(roadZones(token.parent,shape.scale,state,{token}).filter(zone=>zoneContact([shape.pose],0.25-1e-8,0.25-1e-8,zone)).map(zone=>zone.data.kind));
@@ -1016,7 +1052,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(effect.tireDamage!=="0"&&!detonation)summaries.push(...await damageTires(actor,effect.tireDamage,{half:effect.tireHalf,control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),onLoss}));
   if(effect.underbodyDamage!=="0"&&!detonation) {
     const damage=await roll(effect.underbodyDamage);
-    summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
+    summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
   }
   if(effect.hazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,effect.hazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
@@ -1647,6 +1683,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     const update={};
     for(const entry of [record,record.far].filter(Boolean))Object.assign(update,{[`system.armor.${entry.side}.value`]:entry.to.plastic,[`system.armor.${entry.side}.metal`]:entry.to.metal});
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
+    const ignitable=componentFireMark(hit,plan.items.filter(entry=>entry.to.durability<entry.from.durability).map(entry=>actor.items.get(entry.id)).filter(Boolean),{turn:turnKey(state),previous:actor.system.turnState.componentFire});
+    if(ignitable)update["system.turnState.componentFire"]=replace(ignitable);
     // A combustion engine or fuel tank records the hit in the same write (#28).
     const gasPaths=gasHitPaths(actor,plan.items.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,state);
     const items=plan.items.map(entry=>itemChange(entry.id,{...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)}));
@@ -2054,16 +2092,19 @@ async function advancePhase(user,payload) {
   summaries.push(...await tearGasExposures(state,{roll,tokenPose,roadZones,scenes:()=>[encounterScene(state)].filter(Boolean)}));
   // What those resolved (grenade landings, detonations, queued hits) is saved before any hit's record or write: a stopped hit is discardable and a retry never rerolls the landing.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
-  // Queued hits need the GM-only store, made before any hit; one lost with hits queued stops the head with its note.
-  if(state.pending.length) {
-    let made;
-    try{made=await ensureHitStore();}
-    catch(error){let key=null;try{key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
-    if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
-  }
-  let settled=false;
-  while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;}
-  if(settled)await clearHitRecords().catch(()=>{});
+  const settleQueue=async()=>{
+    // Queued hits need the GM-only store, made before any hit; one lost with hits queued stops the head with its note.
+    if(state.pending.length) {
+      let made;
+      try{made=await ensureHitStore();}
+      catch(error){let key=null;try{key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
+      if(made){state=encounter();if(!state.active||payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before advancing.");}
+    }
+    let settled=false;
+    while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;}
+    if(settled)await clearHitRecords().catch(()=>{});
+  };
+  await settleQueue();
   // Engine and fuel tank hits, and tanks left at 0 DP, are settled once the phase's hits are in (#28). A retry
   // after the end-of-turn fire step was saved skips this: that attempt already settled the phase's hits, and a tank
   // the fire then burned to 0 DP is breached at the next phase end, in the turn its fire check belongs to.
@@ -2079,9 +2120,7 @@ async function advancePhase(user,payload) {
     for(const uuid of Object.keys(state.explosionPending??{})) {
       const actor=await fromUuid(uuid);
       if(actor?.system.destroyed!==true||actor.system.turnState?.explosion!==stamp)continue;
-      const {[uuid]:_done,...pending}=state.explosionPending;
-      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[uuid]:actor.name}});
-      await saveEncounter(state);
+      await recordExplosion(actor,state,summaries);
     }
   }
   // Marked before any end-of-turn effect: an attempt stopped part-way is not
@@ -2099,10 +2138,13 @@ async function advancePhase(user,payload) {
     const skill=driver?.system.health.value>=2 ? driverAbility(actor,driver).skill : 0;
     const effects=(actor.system.turnState.fireEffects??[]).filter(effect=>effect.expires>=state.turn);
     const extinguisher=actor.items.find(item=>item.system.kind==="extinguisher"&&item.system.location!=="cargo"&&item.system.durability.value>0);
+    // Classic p. 30: one roll for a power plant, flamethrower or flaming oil jet damaged this turn.
+    const fireChance=actor.system.burning?0:componentFireDue(actor.system.turnState.componentFire,turnKey(state)),fireDie=fireChance?(await roll("1d6")).total:null,componentIgnited=fireChance>0&&componentIgnites(fireChance,fireDie);
     // A combustion engine adds its own fire checks, weakens the suppressant and can explode (Compendium 1990 p. 32; #28).
     const gasUpdate={},gas=await gasEndTurn(actor,state,{roll,extinguisher:extinguisher?.system.capacity??0,volatileWeapons:actor.items.some(item=>item.type==="weapon"&&item.system.explosive&&ammunitionSupply(item.system).ammunition.value>0),update:gasUpdate});
     summaries.push(...gas.reports);
-    const fire=fireEndTurn({burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
+    const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
+    if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // A vehicle's first explosion in the encounter is recorded in steps.
     // Before its effects, a pending note is saved, so an attempt interrupted
     // part-way still tells the GM to check the vehicle. The update that
@@ -2113,11 +2155,7 @@ async function advancePhase(user,payload) {
     // completes the record, so a lost save after the update loses nothing.
     // All are keyed by vehicle, so a retry never repeats one.
     const stamp=`${state.id}:${state.turn}:${state.phase}`,mark=String(actor.system.turnState?.explosion??"");
-    const confirmExplosion=async()=>{
-      const {[actor.uuid]:_done,...pending}=state.explosionPending??{};
-      Object.assign(state,{explosionPending:pending,exploded:{...(state.exploded??{}),[actor.uuid]:true},explosionReminders:{...(state.explosionReminders??{}),[actor.uuid]:actor.name}});
-      await saveEncounter(state);
-    };
+    const confirmExplosion=()=>recordExplosion(actor,state,summaries);
     if(state.explosionPending?.[actor.uuid]&&mark===stamp&&actor.system.destroyed===true)await confirmExplosion();
     const newExplosion=fire.exploded&&!state.exploded?.[actor.uuid]&&!mark.startsWith(`${state.id}:`);
     if(newExplosion){state.explosionPending={...(state.explosionPending??{}),[actor.uuid]:actor.name};await saveEncounter(state);}
@@ -2155,6 +2193,8 @@ async function advancePhase(user,payload) {
     if(fire.damage)await updateTires(actor,actor.system.tires.map(tire=>({...tire.toObject?.()??tire,value:Math.max(0,tire.value-1)})),state);
   }
   if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));
+  // Explosions hit those around them once every vehicle's fire is settled. A retry resolves what is left above.
+  if(state.phase===5)await settleQueue();
   if(state.phase===5&&(state.detachedSidecars?.length??0)>0) {
     const remainingSidecars=[];
     for(const entry of state.detachedSidecars) {

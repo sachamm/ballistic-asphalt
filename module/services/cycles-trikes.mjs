@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
+import {componentFireMark} from "../rules/component-fire.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking, sidecarLossUpdates, armorLossFlags} from "../rules/equipment.mjs";
@@ -14,6 +15,13 @@ import {stepDone,stepResult,stepDice,stepUpdate,itemChange,plain,isCount,isText,
 import {gasHitPaths} from "./gasoline.mjs";
 
 const oppositeSide = {front: "rear", rear: "front", left: "right", right: "left", top: "underbody", underbody: "top"};
+
+// A power plant, flamethrower or flaming oil jet this hit damages marks the turn's fire check (Classic p. 30).
+function markComponentFire(actor, hit, state, itemUpdates, update) {
+  const damaged = itemUpdates.map(change => ({change, item: actor.items.get(change._id)})).filter(({change, item}) => item && change["system.durability.value"] < item.system.durability.value).map(({item}) => item);
+  const mark = componentFireMark(hit, damaged, {turn: `${state.id}:${state.turn}`, previous: actor.system.turnState?.componentFire});
+  if (mark) update["system.turnState.componentFire"] = new foundry.data.operators.ForcedReplacement(mark);
+}
 
 // progress: a queued hit's {key, hitId, record} (component-hits.mjs), or null.
 // A queued sidecar hit runs as steps: the sidecar's armor, fire and items in
@@ -146,6 +154,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
   if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
+  markComponentFire(actor, hit, state, itemUpdates, update);
   // The plan names the face and each item it changes, with their values
   // before and after, so a retry that finds any changed stops (first plan wins).
   // attached: whether the hit found the sidecar attached, so a retry after a detach cannot drop its damage hazard unseen.
@@ -275,6 +284,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || remaining > 0)) {
     update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
+  markComponentFire(actor, hit, state, itemUpdates, update);
   if (Object.keys(update).length) await actor.update(update);
   if (itemUpdates.length) await actor.updateEmbeddedDocuments("Item", itemUpdates);
   await settleDependents(actor, armorLossFlags(actor.system.armor));

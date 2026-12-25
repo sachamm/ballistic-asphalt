@@ -16,7 +16,10 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | [2038 Catalog Update (1988)](catalog-2038.md) | Reconciled |
 | [2039 Catalog Update (1989)](catalog-2039.md) | Reconciled |
 | [Dueltrack (1986)](dueltrack.md) | Reconciled |
-| Truck Stop (1983), Deluxe Edition (1985), Sunday Drivers (1982), Classic rules (1990), Catalog from Hell (1992) | Not started |
+| [Truck Stop (1983)](truck-stop.md) | Reconciled |
+| [Sunday Drivers, second edition (1982)](sunday-drivers.md) | Reconciled |
+| [Deluxe Edition (1985)](deluxe-1985.md) | Reconciled |
+| Classic rules (1990), Catalog from Hell (1992) | Not started |
 | Vehicle guides, Combat Showcase, road atlases | See the [guide and road atlas audit](../guide-atlas-audit.md) (#29) |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
@@ -32,7 +35,9 @@ Books we have only as a publisher's preview cannot be reconciled. They are liste
   - *Data*: the present rules can run it once its numbers are entered.
   - *Part*: some of its mechanics exist.
   - *No*: a mechanic must be written first.
-- **Page:** the printed page.
+- **Page:** the printed page. Truck Stop has no page numbers, so its tables have a *Section* column instead.
+
+Tables without a *Support* column list entries that the Compendium or Classic also covers. Their support is given there.
 
 Classic (2014) values never change because of these pages. A different value belongs to its own rules profile, and a new
 item records its source publication and page.
@@ -44,11 +49,12 @@ In this order, because each step unlocks more entries than the next. Page refere
 1. **Source label on items.** Done: every preset names its publication and page, and a GM setting allows or hides
    each publication other than Classic in a world ([how it works](../sourcebooks.md#publication-labels)).
 2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
-   flamethrowers (p. 78), portable rocket and micromissile launchers (p. 48): entered. The one-shot laser tubes (p. 48)
-   wait for a one-shot beam rule. The fourteen referee skills (pp. 40–42) are entered. Still to do: the accessories and
+   flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48):
+   entered. The fourteen referee skills (pp. 40–42) are entered. Still to do: the accessories and
    carried gear marked *Data* in the Compendium tables.
-3. **Ammunition variants** (pp. 80–81). One mechanism, a variant that changes damage, burst, fire values, price and
-   weight, covers most of that table. Mixed loads and free choice of round (p. 84) follow from it.
+3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
+   entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. The others each
+   need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot
    dischargers (p. 85).
 5. **Protection of single parts:** component armor, armored hubs, fire insulation (pp. 85–86).
@@ -77,6 +83,11 @@ each one with the step it belongs to.
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
 | Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+| Fixed artillery piece; recharging prices by vehicle size; fortified truck stop as a scenario | After the list | Truck Stop, section 10 |
+| Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
+| Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact | After the list | Sunday Drivers, pp. 11–12 |
+| Critical hits, as a world option; a second power plant | After the list | Deluxe, pp. 18, 30 |
+| Tire chains | 9, with the new tires | Deluxe, p. 32 |
 | Reuse and patching of metal armor; low-tech campaign setting with its two gun mounts | After the list | Dueltrack, pp. 12, 14–17 |
 
 ## Work list for #28
@@ -92,6 +103,8 @@ each one with the step it belongs to.
 
 Found only in the other books: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and so do
 engine upkeep and salvage (Dueltrack, p. 9). Control table columns for handling classes 8 and 9 (Dueltrack, back cover)
-and race starts, laps, pit stops and crews (Dueltrack, pp. 28–30) belong with step 2.
-Foils for large vehicles (2039, p. 28) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039,
-pp. 9, 30, 31) belong with step 6.
+and race starts, laps, pit stops, crews and awards (Dueltrack, pp. 28–30) belong with step 2. Foils for large vehicles
+(2039, p. 28), a 30-foot recreational vehicle with a radio that hides its signal (Sunday Drivers, p. 22), luxury bus
+seating (Truck Stop, section 3; Deluxe, p. 38) and the placement of vehicles after a collision with one over five times
+heavier (Truck Stop, section 7) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039, pp. 9,
+30, 31) belong with step 6.

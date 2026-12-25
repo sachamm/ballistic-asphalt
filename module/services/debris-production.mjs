@@ -269,7 +269,9 @@ export async function discardPhaseDebris(state) {
       if(problem)throw new Error(`The discard could not be started (${problem}); nothing was changed. Try again.`);
     }
     const drop=record=>Object.fromEntries(Object.entries(record??{}).filter(([uuid])=>!vehicles.includes(uuid)));
-    await mutateEncounter(draft=>{if(phaseStamp(draft)!==stamp)throw new Error("The encounter moved on; nothing was discarded.");Object.assign(draft,{exploded:drop(draft.exploded),explosionReminders:drop(draft.explosionReminders),explosionPending:drop(draft.explosionPending)});});
+    await mutateEncounter(draft=>{if(phaseStamp(draft)!==stamp)throw new Error("The encounter moved on; nothing was discarded.");Object.assign(draft,{exploded:drop(draft.exploded),explosionReminders:drop(draft.explosionReminders),explosionPending:drop(draft.explosionPending),
+      // Its blast hits still queued go too (none has begun: they wait for the fire step to end), as the re-run rolls them again.
+      ...(draft.hitStarted?{}:{pending:(draft.pending??[]).filter(hit=>!vehicles.includes(hit.explosionOf))})});});
     for(const uuid of vehicles){const actor=await fromUuid(uuid);if(actor?.system.turnState?.explosion===stamp)await actor.update({"system.turnState.explosion":null});}
     // A mark still there (an update refused without an error) leaves the
     // discard to be finished.

@@ -134,7 +134,7 @@ test("enhanced suppressant extinguishes on four, but not five",()=>{
 test("equipment references survive cloning without sharing installed state",()=>{
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
-    assert({"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[76,78]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert({"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[76,78,80,81]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }
@@ -145,7 +145,10 @@ test("equipment references survive cloning without sharing installed state",()=>
 test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
   const explosive=Object.entries(PRESETS).filter(([,preset])=>classic(preset)&&preset.system.explosive).map(([key])=>key).sort();
   // Compendium p. 32 names any flamethrower, so both of its own count; its other new weapons are not on the list.
-  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyFlame","lightFlame"]);
+  // A weapon loaded with another round is as volatile as the weapon itself.
+  const base=preset=>!preset.flags["ballistic-asphalt"].ammunition;
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyFlame","lightFlame"]);
+  for(const preset of Object.values(PRESETS).filter(preset=>!base(preset)))assert.equal(Boolean(preset.system.explosive),Boolean(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system.explosive),preset.name);
   assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());
   for(const key of ["mine","improvedMine","remoteMine","dualMine","grenadeLauncher"])assert(PRESETS[key]&&!PRESETS[key].system.explosive,key);
 });

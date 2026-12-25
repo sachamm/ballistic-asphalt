@@ -76,6 +76,8 @@ export function personalFireBlocker({person,weapon,items=[],state,actors=[]}) {
   if(energy&&!data.personalBeam&&!packs.length)return blocker("This magnetic weapon requires a carried power pack as well as ammunition.","Carry a charged weapon power pack and choose it under Personal weapon power.");
   if(energy&&!data.personalBeam&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
   if(energy&&data.personalBeam&&(data.personalPower?.value??0)<1&&packShots<1)return blocker("Insufficient personal weapon power.",recharge);
+  // A one-shot beam tube (Compendium p. 48) has only its internal shot.
+  if(!energy&&data.personalBeam&&(data.personalPower?.value??0)<1)return blocker("Insufficient personal weapon power.","This one-shot tube is spent. Replace it between encounters.");
   try{
     spendShot({ammunition:data.personalBeam?1:data.ammunition.value,lastFired:data.lastFired,crewLastFired:system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
   }catch(error){return blocker(error.message,shotRemedy(error.message,data));}
