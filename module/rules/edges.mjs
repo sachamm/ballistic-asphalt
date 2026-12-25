@@ -5,14 +5,14 @@
 // direction arrow points to. After each move, the vehicle's support corners
 // (four for cars, three for trikes, two for cycles) are traced along the
 // move's path against the edges on its level.
-import {fallProfile} from "./jumping.mjs";
+import {fallProfile,MAX_FALL_INCHES} from "./jumping.mjs";
 
 export const EDGE_FLAG="edge";
 // Foundry's CONST.EDGE_DIRECTIONS: 1 collides from the left, 2 from the right.
 export const EDGE_LEFT=1,EDGE_RIGHT=2;
 const NONE=0,EPSILON=1e-9;
 
-export const EDGE_HEIGHT_REFUSAL="An edge's drop height must be one of the fall table's rows: 0.25 to 4 inches in quarter-inch steps. The GM resolves any other drop.";
+export const EDGE_HEIGHT_REFUSAL=`An edge's drop height must be a number of inches more than 0 and at most ${MAX_FALL_INCHES}. The GM resolves any other drop.`;
 export const EDGE_DIRECTION_REFUSAL="An edge needs a one-way direction (left or right) whose arrow points to the drop side.";
 export const EDGE_BLOCKING_REFUSAL="An edge must not block anything: set its movement, sight, light and sound restrictions to none.";
 
@@ -20,6 +20,7 @@ export const EDGE_BLOCKING_REFUSAL="An edge must not block anything: set its mov
 // without the flag (or with it cleared to null) is not an edge at all.
 export function edgeWallRefusal({flag,dir,move,sight,light,sound}) {
   if(flag==null)return null;
+  if(typeof flag!=="number")return EDGE_HEIGHT_REFUSAL;
   try{fallProfile(flag);}catch{return EDGE_HEIGHT_REFUSAL;}
   if(dir!==EDGE_LEFT&&dir!==EDGE_RIGHT)return EDGE_DIRECTION_REFUSAL;
   if([move,sight,light,sound].some(value=>value!==NONE))return EDGE_BLOCKING_REFUSAL;

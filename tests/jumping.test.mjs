@@ -10,6 +10,10 @@ import {
   advancePhaseByDistance,
   countMovementPhases,
   edgeDropOutcome,
+  MAX_FALL_INCHES,
+  fallDamage,
+  fallLandingSpeed,
+  fallPhases,
   fallPlan,
   fallProfile,
   jumpLanding,
@@ -146,9 +150,37 @@ test("FALL_TABLE and fallProfile match all 16 Classic p. 16 height rows and reje
     assert.equal(profile.turns * 5 + profile.remainderPhases, phases);
   }
 
-  for (const bad of [0, -0.25, 0.1, 0.3, 4.25, 5]) {
+  for (const bad of [0, -0.25, 100.25, Number.NaN, Infinity]) {
     assert.throws(() => fallProfile(bad), RangeError);
   }
+});
+
+// Sacha, 2026-12-24: an in-between height uses the next row up, and falls over
+// 4 inches scale in a similar way (the formulas are the coordinator's reading).
+test("in-between heights use the next printed row up and keep the entered height", () => {
+  for (const [height, row] of [[0.1, 0.25], [0.3, 0.5], [1.3, 1.5], [3.26, 3.5], [3.9, 4], [4, 4]]) {
+    const profile = fallProfile(height);
+    const printed = FALL_TABLE.find(entry => entry.heightInches === row);
+    assert.deepEqual([profile.heightInches, profile.tableHeightInches, profile.phases, profile.damage, profile.scaled], [height, row, printed.phases, printed.damage, false]);
+  }
+});
+
+test("the landing-speed ram damage reproduces every printed damage row, and the timing formula all but two", () => {
+  for (const row of FALL_TABLE) {
+    assert.equal(fallDamage(row.heightInches), row.damage, `${row.heightInches}" damage`);
+    const off = [1.25, 1.75].includes(row.heightInches) ? 1 : 0;
+    assert.equal(fallPhases(row.heightInches) + off, row.phases, `${row.heightInches}" phases`);
+  }
+});
+
+test("falls over 4 inches round up to a quarter inch and continue the table's curve, up to 100 inches", () => {
+  for (const [height, table, damage, phases] of [[5, 5, "4d6", 11], [6, 6, "5d6", 12], [10, 10, "8d6", 15], [4.1, 4.25, "4d6", 10], [100, 100, "39d6", 48]]) {
+    const profile = fallProfile(height);
+    assert.deepEqual([profile.heightInches, profile.tableHeightInches, profile.damage, profile.phases, profile.scaled], [height, table, damage, phases, true], `${height}"`);
+    assert.equal(profile.turns * 5 + profile.remainderPhases, phases);
+  }
+  assert.equal(MAX_FALL_INCHES, 100);
+  assert.equal(fallLandingSpeed(100), 220);
 });
 
 test("fallPlan tracks elapsed phases, forward distance, impact assessment phase, and airborne limits", () => {

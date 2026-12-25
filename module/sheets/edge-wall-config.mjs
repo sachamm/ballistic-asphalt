@@ -12,8 +12,8 @@ const escape=value=>String(value).replace(/[&<>"']/g,character=>`&#${character.c
 export function edgeFieldsetHTML(height) {
   return `<fieldset ${MARK}><legend>Ballistic Asphalt edge</legend>`
     +`<div class="form-group"><label>Drop height (inches)</label><div class="form-fields">`
-    +`<input type="number" name="${NAME}" min="0.25" max="4" step="0.25" value="${height==null?"":escape(height)}" placeholder="not an edge"></div>`
-    +`<p class="hint">Leave empty for an ordinary wall. An edge drops 0.25 to 4 inches (the fall table's rows). Give it a one-way direction whose arrow points to the drop side, and set every restriction to none.</p></div></fieldset>`;
+    +`<input type="number" name="${NAME}" min="0" max="100" step="any" value="${height==null?"":escape(height)}" placeholder="not an edge"></div>`
+    +`<p class="hint">Leave empty for an ordinary wall. An edge drops more than 0 and up to 100 inches. A height between the fall table's rows uses the next row up; over 4 inches the table's curve continues. Give it a one-way direction whose arrow points to the drop side, and set every restriction to none.</p></div></fieldset>`;
 }
 
 // renderWallConfig: adds the fieldset (once) at the end of the form's body

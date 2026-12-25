@@ -44,11 +44,12 @@ test("an edge Wall's drop side is the side its direction arrow points to",()=>{
   assert.equal(edgeFromWall({id:"c",c:[0,0,1,1],dir:0,move:20,sight:20,light:20,sound:20,flag:null},100),null);
 });
 
-test("an edge needs a table height, a one-way direction and no restrictions",()=>{
+test("an edge needs a height above 0 and up to 100 inches, a one-way direction and no restrictions",()=>{
   const ok={flag:1.5,dir:1,move:0,sight:0,light:0,sound:0};
   assert.equal(edgeWallRefusal(ok),null);
   assert.equal(edgeWallRefusal({...ok,flag:null,dir:0,move:20}),null);
-  for(const flag of [0,0.3,4.25,"1"])assert.equal(edgeWallRefusal({...ok,flag}),EDGE_HEIGHT_REFUSAL);
+  for(const flag of [0.3,4.25,100])assert.equal(edgeWallRefusal({...ok,flag}),null);
+  for(const flag of [0,-1,100.25,Number.NaN,"1"])assert.equal(edgeWallRefusal({...ok,flag}),EDGE_HEIGHT_REFUSAL);
   assert.equal(edgeWallRefusal({...ok,dir:0}),EDGE_DIRECTION_REFUSAL);
   for(const key of ["move","sight","light","sound"])assert.equal(edgeWallRefusal({...ok,[key]:20}),EDGE_BLOCKING_REFUSAL);
   assert.throws(()=>edgeFromWall({id:"x",c:[0,0,100,0],...ok,dir:0},100),{message:EDGE_DIRECTION_REFUSAL});
@@ -174,7 +175,7 @@ test("the GM clears a stale edge-corner record; others cannot",async()=>{
 });
 
 test("the Wall form gains an edge height field, and saves that would leave an unusable edge are refused",()=>{
-  assert.match(edgeFieldsetHTML(1.5),/name="flags\.ballistic-asphalt\.edge" min="0\.25" max="4" step="0\.25" value="1\.5"/);
+  assert.match(edgeFieldsetHTML(1.5),/name="flags\.ballistic-asphalt\.edge" min="0" max="100" step="any" value="1\.5"/);
   assert.match(edgeFieldsetHTML(null),/value="" placeholder="not an edge"/);
   const merge=(target,changes)=>{const out=structuredClone(target);for(const [key,value] of Object.entries(changes)){if(value&&typeof value==="object"&&!Array.isArray(value))out[key]=merge(out[key]??{},value);else out[key]=value;}return out;};
   globalThis.foundry.utils.mergeObject=(target,changes)=>merge(target,changes);
@@ -182,7 +183,7 @@ test("the Wall form gains an edge height field, and saves that would leave an un
   const plain={toObject:()=>({dir:0,move:20,sight:20,light:20,sound:20,flags:{}})};
   assert.equal(checkEdgeWallUpdate(plain,{flags:{"ballistic-asphalt":{edge:1}}}),false);
   assert.equal(checkEdgeWallUpdate(plain,{dir:2,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:1}}}),true);
-  assert.equal(checkEdgeWallUpdate(plain,{dir:2,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:5}}}),false);
+  assert.equal(checkEdgeWallUpdate(plain,{dir:2,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:101}}}),false);
   assert.equal(checkEdgeWallCreate(plain,{move:10}),true);
   assert.deepEqual(warnings,[EDGE_DIRECTION_REFUSAL,EDGE_HEIGHT_REFUSAL]);
   // The render hook adds the fieldset once, for the GM.
