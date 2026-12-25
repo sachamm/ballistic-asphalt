@@ -8,7 +8,7 @@ import {WEAPON_ACTIONS} from "../module/rules/weapon-use.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {handFlareLauncher} from "../module/services/personal-flare.mjs";
 import {sceneFlares,searchlightConditions} from "../module/services/searchlights.mjs";
-import {resetGameplay,saved,scene,driver,vehicle,token,command,phases} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,saved,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
 
 const BOOK="catalog-2038-1988";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
