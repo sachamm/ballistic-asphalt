@@ -226,7 +226,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   }
 
   // Side hit or front/rear penetration -> Classic p. 26 cycle side table (only ONE component hit).
-  const cycleWeapons = actor.items.contents.filter(i => i.type === "weapon" && !i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0);
+  const cycleWeapons = actor.items.contents.filter(i => i.type === "weapon" && !i.system.onSidecar && i.system.location !== "cargo" && i.system.durability?.value > 0 && i.system.discharger !== true); // a discharger is outside the armor (Compendium 1990 p. 85)
   let loc = null;
   let sideRoll = null;
   for (let attempts = 0; attempts < 10; attempts++) {

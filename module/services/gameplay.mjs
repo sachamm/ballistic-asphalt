@@ -125,6 +125,7 @@ import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
 import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
+import {isDischarger,dischargersLost} from "../rules/dischargers.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -1466,7 +1467,8 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const data=actor.system,side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   const installed=actor.items.contents.filter(item=>item.system.location!=="cargo"&&!item.system.onSidecar),items={};
   const component=item=>{items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0};return {id:`item:${item.id}`,value:item.system.durability.value};};
-  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount).map(component);
+  // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
+  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)).map(component);
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]=personGear(person);return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean(hit.flamethrower&&wornFireSuit(person))};});
   const plants=installed.filter(item=>item.system.kind==="plant"&&item.system.location!=="rearPlant").map(component);
@@ -1640,7 +1642,10 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
         // The design is read again after the marker's wait, before any damage.
         if (!(isCycleBody(actor.system.design.body) && ["front", "rear", "left", "right"].includes(hitSide))) throw new Error(`${actor.name}: the vehicle's design changed since this hit began; nothing more was applied. Check what it applied. ${RECONCILE}`);
       }
-      return damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      const cycleReport = await damageCycleWeaponHit(actor, hit, state, {roll, randomIndex, damageTireDetailed, occupants, vehicleDriver, injurePerson, damageHazard, applyControl, settleDependents, settleAerodynamics, refreshHandlingEquipment});
+      // Dischargers on the cycle's facing struck (Compendium 1990 p. 85).
+      const cycleLost = await dischargerLoss(actor, hit, hitSide, progress);
+      return cycleLost ? `${cycleReport}; ${cycleLost}` : cycleReport;
     }
     if (trikeRoute) {
       const wheelSide = actor.system.design.reversed ? "rear" : "front";
@@ -1778,10 +1783,32 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     const changes=aero(actor);
     await stepUpdate(actor,progress,"aero",changes.length?{items:changes.map(([id,paths])=>itemChange(id,paths))}:{},`${actor.name}: the airfoil damage`,undefined,stepBase(actor,aero));
   }
+  // Dischargers on the facing struck (never a turret hit).
+  if(!hit.turret){const lost=await dischargerLoss(actor,hit,record.side,progress);if(lost)injuryReports.push(lost);}
   await refreshHandlingEquipment(actor);
   const hazard=hit.collision?0:damageHazard(hit.controlAmount??record.amount),driver=vehicleDriver(actor,state);
   const control=await hazardOnce(actor,progress,hazard&&driver?.system.health.value>=2,()=>applyControl(actor,hazard,2,state,hit.travelHeading,{at:hit.controlAt??null,onLoss:hit.onLoss??null,inherit:hit.inherit!==false,progress,driven:true}),Boolean(hazard));
   return {control,injuryReports};
+}
+
+// Compendium 1990 p. 85: a hit on a facing that carries dischargers knocks one off on a 1 on one die; a collision or
+// roll destroys every one there. Once for a queued hit: its die is kept with the step and the loss is one marked update.
+// Only a discharger still holding its charge counts: a fired one is an empty shell with nothing left to lose.
+const workingDischargers=(target,side)=>target.items.contents.filter(item=>item.type==="weapon"&&isDischarger(item.system)&&item.system.mount===side&&item.system.location!=="cargo"&&!item.system.onSidecar&&item.system.durability.value>0&&(item.system.ammunition?.value??0)>0).map(item=>item.id);
+async function dischargerLoss(actor,hit,side,progress=null) {
+  if(progress&&stepDone(actor,progress,"dischargers")!==undefined)return "";
+  const began=progress&&["dice:dischargers","plan:dischargers","base:dischargers"].some(name=>stepResult(progress,name)!==undefined);
+  const ids=workingDischargers(actor,side);
+  if(!ids.length&&!began)return "";
+  const base=progress?stepBase(actor,target=>workingDischargers(target,side)):null,dice=stepDice(progress,"dischargers",roll);
+  const die=hit.collision||!ids.length?null:await dice("1d6"),lost=dischargersLost(ids,{collision:Boolean(hit.collision),die:die?.total??null});
+  await dice.save();
+  const names=lost.map(id=>actor.items.get(id)?.name??"a discharger");
+  if(progress)await stepUpdate(actor,progress,"dischargers",lost.length?{items:lost.map(id=>itemChange(id,{"system.durability.value":0}))}:{},`${actor.name}: the discharger loss`,undefined,base);
+  else if(lost.length)await actor.updateEmbeddedDocuments("Item",lost.map(id=>({_id:id,"system.durability.value":0})));
+  if(!ids.length)return "";
+  if(hit.collision)return `${names.join(", ")} on the ${side} destroyed by the impact`;
+  return `discharger check on the ${side} ${rollReport("1d6",die)}: ${lost.length?`${names[0]} destroyed`:"none lost"}`;
 }
 
 // A queued temporary-effect hit (a concussion's clocks, #19): its die was

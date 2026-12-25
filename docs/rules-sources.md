@@ -9049,3 +9049,54 @@ gases, where the page lists it.
 Saved worlds are unchanged: `lineKind` is a new weapon field and is blank on every existing weapon.
 
 Tests: `tests/cloud-streamers.test.mjs`.
+
+## One-shot dischargers, December 25, 2026 (Issue #27, step 4)
+
+Source: Compendium, second edition (1990), p. 85. Each number was read from the page image. Names are ours.
+
+A discharger is a single charge fixed to the outside of one facing: 5 lb, no space, one shot, not reloaded.
+
+| Entry | Price | It lays |
+|---|---|---|
+| Oil discharger | $50 | An oil slick |
+| Igniting oil discharger | $100 | A burning oil slick |
+| Ice patch discharger | $75 | An ice patch |
+| Paint discharger | $40 | A paint cloud |
+| Glow paint discharger | $160 | A glow paint cloud |
+| Smoke discharger | $50 | A smoke cloud |
+| Tear gas discharger | $75 | A tear gas cloud |
+
+**The rule.**
+- Fired, a discharger lays the ordinary 1 by ½ inch counter of its dispenser, placed as a dropped weapon on that
+  mount is placed. It is then spent; a new one is bought to replace it.
+- A facing holds one discharger for each 7.5 feet of its length: one on the front and one on the rear, two on each
+  side, the top and the underbody (`dischargerCapacity` in `module/rules/dischargers.mjs`). A design with more is
+  refused by construction. A cycle has front and rear mounts only, so it holds one on each.
+- Only a discharger that still holds its charge can be lost; a fired one is left out of the check.
+- When a weapon hit strikes a facing that carries working dischargers, one die is rolled; on a 1 one of them is
+  destroyed. A collision or a roll that damages the facing destroys every discharger on it. For a queued hit the
+  die and the loss are one recorded step, applied once.
+- A discharger is outside the armor: a hit that gets through the armor never picks it as the component it reaches.
+
+**Decisions, for Sacha to confirm.**
+- The page gives a discharger no DP. It is recorded with 1 so the existing rules can mark it working or destroyed;
+  nothing else damages it.
+- On a 1, the first working discharger recorded on that facing is the one lost. The page does not say which.
+- The check is made for every weapon hit on the facing, including a mine under the vehicle for underbody ones and
+  a hit the armor stops.
+- The igniting oil discharger is not treated as one of the weapons that make a burning vehicle explode
+  (Classic p. 30 names the flaming oil jet; a discharger sits outside the vehicle).
+- A discharger laid from the front, top or underbody of a moving vehicle lands under it, so it can affect its own
+  vehicle, as the page warns.
+
+**Not built.**
+- The flame cloud discharger waits for flame clouds (step 7).
+- The flechette charge and the point-defense charge are grenades with their own burst rules and are not entered.
+- Dischargers on a sidecar are refused. Corner mounts wait for corner mounts in general.
+- Larger vehicles than the system has now would hold more on their longer facings by the same rule.
+
+Saved worlds are unchanged: `discharger` is a new weapon flag and is off on every existing weapon. The part
+settings a player cannot edit after the first build now also include `training`, `smokeLine`, `lineKind`,
+`flare` and `discharger`, so a cheap round cannot be turned into a real one by hand.
+
+Tests: `tests/dischargers.test.mjs`.

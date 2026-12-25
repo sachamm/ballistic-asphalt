@@ -160,7 +160,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Wheelguards | Same | – | Yes | 87 |
 | Retractable wheelguards, roll cage, safety seat | Same | – | Yes | 86 |
 | Fire extinguisher, improved extinguisher | Same, plus a lower chance against gasoline fires | Gasoline engines | Part | 86 |
-| One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | No | 85 |
+| One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | Part | 85 |
 | Ejection seat; hang glider; parachute option | New | Airborne people | No | 85–86 |
 | Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | No | 86 |
 | Laser-triggered web | New | Reaction fire before guided rockets arrive | No | 86 |
