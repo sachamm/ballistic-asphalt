@@ -65,10 +65,18 @@ order. A disputed rule blocks only the affected operation and its dependents.
 - **Done:** the architecture comparison, shared movement planner, browser movement
   benchmark, and GM/player draft and render checks. The retain-or-replace decision
   is settled: keep the native modules, four data models and ApplicationV2 sheets.
-- **Left:** characterization traces for a move, a declaration, phase settlement and
-  a conditional miss that fail when a write is omitted or a cost is charged twice;
-  the legality and preview timing matrix (#97); the partial-render comparison; and
-  independently derived expected results.
+  [Adapter traces](../architecture-spike.md#adapter-traces) for a move, a
+  declaration, phase settlement and a conditional miss run against current code and
+  fail when a write is omitted or a cost is charged twice (#303). Their expected
+  values were written by hand from the fixture, not by a referee.
+- **Left:**
+  - the legality and preview timing matrix on the current planner. The
+    [#97 figures](../public-movement-timing.md) are for the December 15 planner,
+    and the fixture has no terrain, water, rubble, jump or searchlight case. It
+    needs a quiet machine;
+  - the partial-render comparison, which needs a live Foundry runtime (#186);
+  - independently derived expected results, which need a rules checker other than
+    the author (question 3 below).
 - **Accept when:** each trace runs against current code, the budgets in the reviewed
   design are measured with their raw samples kept, and each architecture decision
   has recorded evidence. Expected results come from a referee, never from the output
