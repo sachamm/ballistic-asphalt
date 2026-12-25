@@ -179,3 +179,21 @@ test("a card saved as running by an update that returns no document still starts
   registerGameplay();fire("createChatMessage",request,{},gm.id);await settle();
   assert.equal(person.items.length,1);assert.equal(request.flags.status,"complete");assert.equal(request.flags.resolver,gm.id);
 });
+
+test("two tabs of one browser loading together close an interrupted card once, though the second tab's copy still reads running",async()=>{
+  const shared=browser(),before={storage:Object.getOwnPropertyDescriptor(globalThis,"localStorage"),navigator:Object.getOwnPropertyDescriptor(globalThis,"navigator")};
+  Object.defineProperty(globalThis,"localStorage",{value:shared.storage,configurable:true});
+  Object.defineProperty(globalThis,"navigator",{value:{locks:shared.locks},configurable:true});
+  try {
+    const notices=[];ui.notifications.warn=text=>notices.push(text);
+    const first=card("m1","running",{resolver:gm.id}),second=card("m1","running",{resolver:gm.id});
+    registerGameplay();
+    game.messages.contents=[first];fire("ready");await settle();
+    assert.equal(first.flags.status,"failed");
+    // The second tab scans before the first tab's update reaches it.
+    game.messages.contents=[second];fire("ready");await settle();
+    assert.deepEqual(second.updates,[]);assert.equal(notices.length,1);
+  } finally {
+    for(const [name,descriptor] of [["localStorage",before.storage],["navigator",before.navigator]]){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
+  }
+});

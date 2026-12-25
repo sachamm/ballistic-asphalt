@@ -100,7 +100,7 @@ import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
 import {conscious,controlsAvailable,personalImpairment,sightPenalty} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate} from "./personal-effects.mjs";
 import {tearGasExposures} from "./tear-gas.mjs";
-import {createCommandGate,withCommandLock,finishedCommands} from "./command-lock.mjs";
+import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from "./command-lock.mjs";
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {moveOnGround} from "./ground-move.mjs";
@@ -502,7 +502,10 @@ export function registerGameplay() {
     if(!game.user?.isGM)return;
     const browser={locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id};
     serialGM(()=>withCommandLock(browser,async()=>{
-      const notice=interruptedNotice(await closeInterruptedCommands(game.messages?.contents??[],{me:game.user.id,finished:finishedCommands(browser),escape}));
+      const report=await closeInterruptedCommands(game.messages?.contents??[],{me:game.user.id,finished:finishedCommands(browser),escape});
+      // Another tab of this browser loading at the same moment scans next, perhaps before it receives these updates: it skips the cards closed here.
+      recordFinished(browser,report.stopped);
+      const notice=interruptedNotice(report);
       if(notice)ui.notifications.warn(notice,{permanent:true});
     })).catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt interrupted requests",error);});
   });

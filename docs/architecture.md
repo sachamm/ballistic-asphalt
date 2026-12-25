@@ -134,8 +134,9 @@ or replayed.
   holds the command lock, so it waits for a command another tab is resolving.
   The command gate records each command whose task returned in browser storage
   before it releases the lock, and the scan skips those, since the loading
-  tab's copy of the card may not have caught up. If that record cannot be read,
-  the scan closes nothing.
+  tab's copy of the card may not have caught up. The scan records the cards it closes in the same
+  place, so two tabs loading together close each card once. If that record
+  cannot be read, the scan closes nothing.
 - **One update per card**, checked by its return value, with the card read
   immediately before it.
 - **Deliberately not done.** A page concludes nothing about another GM user's

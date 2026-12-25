@@ -14,6 +14,12 @@ export function finishedCommands({storage,world,user}) {
   try{const list=JSON.parse(storage.getItem(finishedKey(world,user))??"[]");return Array.isArray(list)?new Set(list.filter(id=>typeof id==="string")):null;}
   catch{return null;}
 }
+// Adds ids to that record (the last 256 are kept). Call it while holding the command lock. Returns false if it could not be saved.
+export function recordFinished({storage,world,user},ids) {
+  if(!storage||!ids.length)return true;
+  try{storage.setItem(finishedKey(world,user),JSON.stringify([...(finishedCommands({storage,world,user})??[]),...ids].slice(-256)));return true;}
+  catch{return false;}
+}
 export function createCommandGate({locks,storage,world,user}) {
   const key=lockKey(world,user);
   return async (messageId,task)=>{
@@ -32,7 +38,7 @@ export function createCommandGate({locks,storage,world,user}) {
       catch {throw new Error("Command protection could not save its claim; no command was executed.");}
       const result=await task();
       // Unsaved, a tab loading next may close this card as interrupted; the claim above still prevents a second run.
-      try{storage.setItem(finishedKey(world,user),JSON.stringify([...(finishedCommands({storage,world,user})??[])].slice(-255).concat(messageId)));}catch{}
+      recordFinished({storage,world,user},[messageId]);
       return result;
     });
   };
