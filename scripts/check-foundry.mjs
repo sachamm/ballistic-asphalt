@@ -331,6 +331,7 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
   const saved=(actor,data)=>{actor.updateSource(data);return actor;};
 
   const volley=fixture(saved),before=volley.toObject();
+  assert.equal(before.items[2].system.turretOperation.stale,true,"The fixture must start with the key the replacement drops");
   await saveVehicle(volley,shot(),units(volley));
   assert.deepEqual(read(volley),{power:48,ammo:19,turret:operation},"One update must save power, ammunition and the replaced operation without the old operation's extra key");
   const after=volley.toObject();
@@ -342,7 +343,8 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
   await startLinkedMechanisms(mechanisms,{updates});
   assert.deepEqual(read(mechanisms),{power:50,ammo:20,turret:operation});
 
-  await assert.rejects(saveVehicle(fixture(()=>undefined),shot(),units()),/was cancelled/);
+  const cancelled=fixture(()=>undefined);
+  await assert.rejects(saveVehicle(cancelled,shot(),units(cancelled)),/was cancelled/);
   const partial=fixture((actor,data)=>saved(actor,{...data,items:data.items.slice(0,1)}));
   await assert.rejects(saveVehicle(partial,shot(),units(partial)),error=>error.committed===true&&/saved in part/.test(error.message)&&/fired; damage note/.test(error.message)&&/was not started/.test(error.message),"Readback must report the gun that saved and the turret that did not");
   console.log("Mixed-link save: one Actor update merges embedded Items by id, ForcedReplacement drops old operation keys, untouched Items stay, and readback reports cancelled and partial saves. The database round trip is not exercised.");
