@@ -117,7 +117,8 @@ test("replacing system by any other form is still the service lock",async()=>{
   const replaced={system:new foundry.data.operators.ForcedReplacement({...structuredClone(a.system),service:stocked()})};
   assert.equal(vehicleUpdateRefusal(a,replaced,owner,{}),LOCKED_SERVICE);
   assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},replaced,{noHook:true},owner),false);
-  // A non-recursive save that changes only part of the service is not an import and still refused.
+  // A non-recursive save carrying only part of the service replaces system too: the service is set back to the
+  // vehicle's current one rather than taking the partial change, and the unbuilt vehicle takes the rest.
   const partial={system:{service:{fundsBase:9000}}};
   assert.equal(await VehicleData.prototype._preUpdate.call({parent:a},partial,{recursive:false,noHook:true},owner),true);
   assert.deepEqual(partial.system.service,a.system.service);
@@ -138,6 +139,14 @@ test("armor comes off a vehicle that already fails the design when the removal a
   assert.match(report,/taken off/);
   assert.equal(a.system.armor.front.max,17);
   assert.equal(rolls.length,1);
+});
+
+test("armor comes off a genuinely overloaded vehicle through the real design check",async()=>{
+  const {a,mech}=await car();
+  await a.createEmbeddedDocuments("Item",[{name:"Heavy load",type:"equipment",system:{kind:"cargo",location:"equipment",weight:5000,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
+  assert.ok(designFor(a).errors.includes("Maximum chassis load exceeded."));
+  assert.match(await command("service",a,{...mech,operation:"removeArmor",facing:"front",layer:"plastic",points:3}),/taken off/);
+  assert.equal(a.system.armor.front.max,17);
 });
 
 test("a removal that adds a design error is still refused, before the roll, naming only the new error",async()=>{
