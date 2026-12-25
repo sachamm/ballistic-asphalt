@@ -73,6 +73,10 @@ export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried
   const spec = tripodMountSpec(presetKey, {gunshieldArmor});
   const base = PRESETS[spec.keys[0]];
   const supplemental = base.flags?.["ballistic-asphalt"]?.supplementalSources;
+  // A tripod is a Classic p. 46 mount. One built around a weapon from another
+  // publication carries that weapon's label, so the record shows where it is from.
+  const baseSource = base.flags?.["ballistic-asphalt"]?.source;
+  const source = baseSource && baseSource.publication !== "classic-2014" ? structuredClone(baseSource) : {publication: "classic-2014", page: 46};
   const {kind: _baseKind, mount: _baseMount, ...weaponMechanics} = structuredClone(base.system);
   return {
     name: `Tripod ${base.name.toLowerCase()}`,
@@ -80,7 +84,7 @@ export function tripodWeapon(presetKey, {gunshieldArmor = 0, wearMode = "carried
     img: base.img,
     flags: {
       "ballistic-asphalt": {
-        source: {publication: "classic-2014", page: 46},
+        source,
         ...(supplemental ? {supplementalSources: structuredClone(supplemental)} : {})
       }
     },

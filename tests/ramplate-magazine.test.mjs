@@ -11,7 +11,7 @@ beforeEach(resetGameplay);
 const plate=(extra={})=>({type:"component",system:{...structuredClone(PRESETS.ramplate.system),...extra}});
 const ramErrors=(design,items)=>construction({...design,items}).errors.filter(error=>/ram face/.test(error));
 
-// Classic p. 57: a ramplate can only be mounted on the front of a vehicle.
+// Classic p. 57: ramplates go on a vehicle's front and nowhere else.
 test("a reinforced ram face mounts only at the front",()=>{
   const midsize={body:"midsize",armor:{front:10}};
   assert.deepEqual(ramErrors(midsize,[plate()]),[]);

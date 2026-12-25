@@ -797,7 +797,9 @@ Against the previous stylesheet, 9 of these 11 tests fail.
 These are source-level checks. The ratios compare token pairs, not rendered
 pixels against Foundry's surrounding chrome. No real forced-colors or High
 Contrast theme, browser zoom, 320px reflow, live Foundry render, screen reader or
-human/AT check was done. That clamp limited width only; the next section adds
+human/AT check was done in this slice. A later slice renders the sheet in a headless
+browser with emulated forced colors, zoom and 320px reflow: see
+[rendered record-sheet verification](rendered-sheet-verification.md). That clamp limited width only; the next section adds
 a height cap. The other checks remain open gates.
 
 ## Link command explanations

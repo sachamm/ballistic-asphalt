@@ -2,7 +2,8 @@
 
 Follow [the release policy](releasing.md). The committed workflows prepare
 checks and candidate artifacts; public release and update-channel promotion
-follow actual archive verification.
+follow actual archive verification. The [release checklist](release-checklist.md)
+shows which steps are automated and which need Sacha or a Foundry runtime.
 
 ## Checks
 
@@ -44,11 +45,26 @@ or run `node scripts/prepare-candidate.mjs` from an identified clean main commit
 The workflow requires the selected commit to belong to main, repeats checks and
 tests, and uploads a candidate artifact. Its token has read access only.
 
+To try the whole process without choosing a version, run
+
+```sh
+node scripts/rehearse-release.mjs OWNER/REPOSITORY testing 0.2.0-alpha.1 alpha <empty-directory>
+```
+
+It works from any clean commit, in a throwaway clone that holds the version change.
+Rehearsal files are for inspection only and must not be published.
+
 The bundle contains the install ZIP, matching corresponding-source ZIP, committed
 root manifest, checksums, build identity, release-notes draft and a record of the
 remaining verification. Archive validation checks CRCs, both SHA-256 values,
 source commit identity, required license/build source, prohibited reference/runtime
 paths, and byte-for-byte agreement between runtime files and corresponding source.
+`release-files.mjs` lists what may be installed; a new file type in a runtime
+directory stops packaging until it is listed. `release-content.mjs` rejects rulebook
+and scan files, Foundry worlds and settings, credentials and test output, by name
+and by content, and checks that every file the manifest, imports and templates
+name is in the ZIP. It cannot recognize copied prose: run `check-originality.mjs`
+with the external reference text for that.
 Packaging fixes Git's line-ending configuration so Windows settings do not alter
 the source archive. Existing version tags and incomplete branch commits are refused.
 
@@ -57,9 +73,19 @@ policy's live, multiplayer, upgrade/recovery and provenance checks, recording th
 archive hash, source commit and exact Foundry build. Passing source/archive checks
 alone does not establish playable behavior. Retain that evidence outside Git.
 
+In the candidate directory, set each check in `verification-required.json` to
+`passed` with a note on what was done, and fill in every section of
+`RELEASE-NOTES.md`. Only `upgrade` may be `skipped`, with a reason, and the notes must
+name it. Then run `node scripts/check-publishable.mjs <candidate-directory>`. It
+compares the assets, evidence and notes, and lists what is missing. When everything
+agrees it prints the `gh release create --draft` command without running it.
+
 After those checks, prepare a GitHub draft release and attach the exact tested
 assets and completed notes. Verify the attachment hashes, then deliberately
 publish the release. Only after the release is available should the selected
 channel's root manifest be copied into its channel path and committed. Preserve
-the other channel. Keep prior public release assets immutable. Remote hosting,
+the other channel. `node scripts/promote-channel.mjs <candidate-directory>` makes that
+edit in the worktree. It first repeats `check-publishable.mjs`, then downloads the
+public archive and matches its checksum.
+It refuses an older or equal version. Keep prior public release assets immutable. Remote hosting,
 draft creation, public publication and channel promotion remain deliberate actions.
