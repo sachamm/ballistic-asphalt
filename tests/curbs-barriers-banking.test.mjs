@@ -9,8 +9,8 @@ import {terrainRegionData,terrainEventResolver,COUNTED_KINDS} from "../module/ru
 import {bankForFacing,bankAtPoint} from "../module/rules/banking.mjs";
 import {crashBarrierCollision,selectFixedObstacleCollision,fixedObstacleChoices,STATIONARY_VEHICLE,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
 import {damageModifier} from "../module/rules/collision.mjs";
-import {terrainFormData,terrainFormValues,describeTerrain,terrainRegionFormView} from "../module/sheets/terrain-region-form.mjs";
-import {phaseKey} from "../module/services/gameplay.mjs";
+import {terrainFormData,terrainFormValues,describeTerrain,terrainRegionFormView,readTerrainForm,writeTerrainForm} from "../module/sheets/terrain-region-form.mjs";
+import {phaseKey,fixedObstaclePreview} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -120,6 +120,24 @@ test("a sideswipe on a crash barrier keeps the car's speed and slides along it",
   assert.match(report,/^Car, sideswipe with Armco \(crash barrier\): 10 mph impact on the right; impact 1d6-2 \[3\] = 1; 0 damage taken, half the \d of its crash damage, rounded down/);
   assert.match(report,/The vehicle finishes the phase sliding along the barrier\. Final speed 40 mph, D1 hazard\./);
   assert.equal(car.system.speed,40);assert.equal(JSON.stringify(barrier.source.flags),tag);
+});
+
+test("the collision preview for a crash barrier needs no DM and says the damage is halved",async()=>{
+  const {car,counter,barrier}=await atBarrier();
+  const preview=selection=>fixedObstaclePreview(car,{tokenUuid:counter.uuid,mode:"obstacle",regionId:barrier.id,...selection});
+  assert.deepEqual(preview({type:"head-on",side:"auto"}),{ready:true,text:"Ready: head-on collision with Armco (crash barrier, does not break) on the front facing at 40 mph; impact damage 3d6, rolled when resolved, halved."});
+  // The sideswipe still needs its side, with the command's own refusal.
+  assert.deepEqual(preview({type:"sideswipe"}),{ready:false,text:SIDESWIPE_SIDE_REQUIRED});
+  assert.equal(preview({type:"sideswipe",side:"left"}).ready,true);
+});
+
+test("bumper spikes are not rolled against a crash barrier, so they add nothing to the halved damage",async()=>{
+  const {car,collide}=await atBarrier();
+  await car.createEmbeddedDocuments("Item",[{type:"equipment",name:"Spikes",system:{kind:"bumperSpikes",mount:"front",durability:{value:1,max:1}}}]);
+  const report=await collide({type:"head-on",side:"auto"});
+  assert.doesNotMatch(report,/bumper spikes|combined/);
+  const full=Math.floor(9*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+  assert.match(report,new RegExp(`impact 3d6 \\[3, 3, 3\\] = 9; ${Math.floor(full/2)} damage taken, half the ${full} of its crash damage`));
 });
 
 test("a move that reaches a crash barrier stops there for the collision tools",async()=>{
@@ -235,4 +253,16 @@ test("the terrain form offers the three kinds, with a direction and steep box on
   const barrier=terrainRegionFormView({source,isGM:true,values:{kind:"crashBarrier"}});
   assert.equal(barrier.problem,"");assert.equal(barrier.show.fixedObstacle,false);assert.equal(barrier.show.crashBarrier,true);
   for(const kind of ["curb","crashBarrier","banked"])assert.ok(view.options.some(option=>option.value===kind),kind);
+});
+
+test("the form's controls read and write the banked direction and steep box",()=>{
+  const controls={kind:{value:"banked"},depthFeet:{value:""},widthFeet:{value:""},dp:{value:""},angle:{value:""},direction:{value:"135"},hasRamp:{checked:false},immovable:{checked:false},steep:{checked:true}};
+  const root={querySelector:selector=>controls[/^\[name="(.+)"\]$/.exec(selector)[1]]??null};
+  const draft=readTerrainForm(root);
+  assert.equal(draft.kind,"banked");assert.equal(draft.direction,"135");assert.equal(draft.steep,true);
+  assert.deepEqual(terrainFormData(draft),{kind:"banked",direction:135,steep:true});
+  // Writing a draft back (after a re-render) restores both controls.
+  writeTerrainForm(root,{...draft,direction:"270",steep:false});
+  assert.equal(controls.direction.value,"270");assert.equal(controls.steep.checked,false);
+  assert.deepEqual(readTerrainForm(root),{...draft,direction:"270",steep:false});
 });

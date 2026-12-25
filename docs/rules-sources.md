@@ -330,8 +330,9 @@ for the GM, not applied. Drowning out is now applied; see the Drowning out secti
 ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
 the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering a Region already met this phase
 has no effect (Sacha's ruling of 2026-12-24, "Repeat entries: Sacha's ruling" above).
-Pedestrian terrain effects and live Foundry v14 verification remain open under
-issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+Pedestrian terrain effects are built: rubble under #13 (see Pedestrians in
+rubble) and water and ditches under #278. Live Foundry v14 verification is not
+done; its checks are listed under #186. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
 December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
 whose admission (`terrainTagAdmission`) is the same conversion the movement
 engine applies, so the form cannot store a tag movement would ignore.
