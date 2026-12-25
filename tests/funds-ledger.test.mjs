@@ -89,17 +89,18 @@ test("replaying a completed purchase command mints no item and charges nothing",
   assert.equal(actorFunds(p),60);assert.equal(p.system.campaign.log.length,2);
 });
 
-test("replaying a paid repair whose item step failed is refused before more time, cost or log entries",async()=>{
+// Before #35 the part was updated after the paid record, so an interruption left paid work with the part unchanged.
+// The part's change is now in the payment's own update: there is no item step left to fail.
+test("a paid repair saves the part with its payment, and replaying it is refused before more time, cost or log entries",async()=>{
   const m=driver("Mechanic"),car=vehicle("Car",m);m.system.mechanic=3;game.actors.push(m,car);
   await command("preset",car,{preset:"gun"});const weapon=car.items.at(-1);weapon.system.durability.value=2;
   car.system.service={...record(5000),minutes:0,log:[],salvaged:[]};
   const repair=()=>withFundsScope("repair",()=>command("service",car,{operation:"repair",target:weapon.id,person:m.id,tools:"basic"}));
-  // The paid record lands, then the item step fails, as an interruption would.
-  const update=weapon.update.bind(weapon);weapon.update=async()=>{weapon.update=update;throw new Error("interrupted");};
-  await assert.rejects(repair(),/interrupted/);assert.equal(weapon.system.durability.value,2);const after=structuredClone(car.system.service);
+  weapon.update=async()=>assert.fail("the part is saved through its vehicle");
+  await repair();assert.equal(weapon.system.durability.value,3);const after=structuredClone(car.system.service);
   assert.equal(Object.keys(after.ledger).length,1);
   await assert.rejects(repair(),error=>error.code==="funds-replayed");
-  assert.deepEqual(car.system.service,after);assert.equal(weapon.system.durability.value,2);
+  assert.deepEqual(car.system.service,after);assert.equal(weapon.system.durability.value,3);
 });
 
 test("overlapping command scopes are queued, so neither takes the other's ids",async()=>{

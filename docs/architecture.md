@@ -529,6 +529,23 @@ Since #218:
   laying down a backpack or tripod, resizing counters, and the GM's obstacle
   correction use the counter on the canvas.
 
+## Maintenance writes (issue #35)
+
+A serviced part is an Item on the vehicle, so `performService`
+(`module/services/maintenance.mjs`) puts the part's change in the same
+vehicle update as the service record and the funds ledger entry, through
+`applyFundsTransaction`. That covers repair, jury rig, reload and both stages
+of a disposable replacement. The ledger entry read back confirms the whole
+update; unpaid work outside a command scope is confirmed by the update's own
+result. Unsaved, the request fails with "nothing changed": no charge, no time
+and no change to the part.
+
+Salvage deletes the part, which an update cannot do, so it stays two steps:
+the deletion first, then the record that stores the part. A deletion that did
+not happen records nothing. A record that is not saved after the deletion is
+a `committed` error naming the part for the GM to add by hand; it is not
+replayed.
+
 ## Terrain Region writes (issue #197)
 
 Every terrain Region write the system makes runs on the active GM's client,

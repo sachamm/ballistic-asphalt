@@ -121,6 +121,11 @@
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
+- Repairs, jury rigs, reloads and disposable replacements now save the part,
+  the payment and the service record together. If the save is refused, nothing
+  changes and the request says so; before, the vehicle could be charged with
+  the part left as it was. A salvage that takes the part off but can't record
+  it tells the GM to add the part by hand.
 - Continuing a reversal or sideways stop, and resolving a crash, are no longer
   reported as done when the counter did not move or the vehicle's state was
   not saved. Nothing is applied in that case and the step can be taken again;
