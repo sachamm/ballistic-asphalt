@@ -95,6 +95,17 @@ for(const [key,name,ge,damage,toHit,cost] of [
   PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:133};
 }
+// Dueltrack (1986), p. 16: three more hand-to-hand weapons from its low-tech weapon table. Each line is bulk, damage,
+// to hit and price. The table's "1-2" is read as one die less 2, as for the same table's knife; the cycle chain's
+// note gives one die less 4. They damage people and tires only (module/rules/personal-blades.mjs).
+for(const [key,name,ge,damage,toHit,cost] of [
+  ["bat","Wooden ball bat",2,"1d6-2",9,20],
+  ["heavyChain","Heavy steel chain",1,"1d6-2",9,50],
+  ["cycleChain","Cycle drive chain",1,"1d6-4",9,30]
+]) {
+  PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
+  PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"dueltrack-1986",page:16};
+}
 // 2035 Catalog (1985), p. 33: the battery a tripod-mounted beam weapon needs on foot (Classic p. 47 asks for one and
 // lists none). $1,000, 3 GE, 2 DP, twelve shots of the one-die beam, which draws one power unit a shot.
 PERSONAL_PRESETS.tripodBattery={name:"Pack battery for a tripod beam weapon",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-2035-1985",page:33}}},system:{personal:true,kind:"tripodBattery",cost:1000,ge:3,wearMode:"carried",power:{value:12,max:12},durability:{value:2,max:2}}};
