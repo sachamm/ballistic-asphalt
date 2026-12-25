@@ -12,7 +12,8 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | --- | --- |
 | [Compendium, second edition (1990)](compendium-1990.md) | Reconciled |
 | [2035 Catalog (1985)](catalog-2035.md) | Reconciled |
-| 2036, 2038 and 2039 Catalog Updates | Not started |
+| [2036 Catalog Update (1986)](catalog-2036.md) | Reconciled |
+| 2038 and 2039 Catalog Updates | Not started |
 | Other owned supplements | Not started |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
@@ -55,6 +56,20 @@ In this order, because each step unlocks more entries than the next. Page refere
 10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners
     (pp. 87–88), which depend on them.
 
+### Found only in the catalogues
+
+These are not in the Compendium. Add each one with the step it belongs to.
+
+| Entries | Step | Source |
+| --- | --- | --- |
+| Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
+| Vehicle-piercing hand-weapon ammunition; rocket launcher rounds that burst at a set distance | 3 | 2036, pp. 14, 17 |
+| Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
+| Chaff rounds | 10 | 2036, p. 15 |
+| Homing beacon | 10, with guided missiles | 2036, p. 33 |
+| High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
+| Backpack battery for a tripod laser, silencer, drag chute | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38 |
+
 ## Work list for #28
 
 1. **Gasoline engines** (pp. 52–53). They fit the cars we already have, and racing needs them.
@@ -65,3 +80,6 @@ In this order, because each step unlocks more entries than the next. Page refere
 6. **Boats** (pp. 23–26, 65–68), then torpedoes and underwater lasers (p. 78).
 7. **Hovercraft** (pp. 19–23, 69–71): facing separate from travel direction.
 8. **Helicopters** (pp. 26–27, 38, 72–74): altitude. Bombs and anti-aircraft missiles follow.
+
+Found only in the catalogues: a turbocharger and supercharger in one (2036, p. 37) belongs with step 1, and a two-deck
+flatbed trailer (2036, p. 24) with step 5.
