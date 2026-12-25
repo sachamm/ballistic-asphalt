@@ -47,9 +47,10 @@ import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,wate
 import {SURFACES,BANKS,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect,offroadTireWear,weatherDifficulty} from "../rules/conditions.mjs";
 import {SLICK_SOURCE,slickDamage,slickFieldHazard,slickSlip} from "../rules/racing-slicks.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,droppedFieldKind,droppedFieldSize,linkedWeapons,installedWorking,beamPowerWorking,beamPowerRefusal,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
-import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
+import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,configureComponentArmor,configureFireInsulation,configureWheelHub,configureLaserGuidance,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
+import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,interceptHub,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
@@ -2528,6 +2529,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
@@ -2840,12 +2842,17 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
       if(!sameValue(volleySnapshot(actor,payload),expected)||!sameValue(planKey(planVolley(actor,payload,state,user,{stamped})),planKey(plan)))throw new Error(VOLLEY_CHANGED);
     };
     // Every die is rolled before anything is written; each shot must match the plan before its dice.
-    const entries=[];
-    for(const weapon of plan.linked) {
+    // A laser tuned to guide is rolled first: a guided rocket in the volley hits only if that beam is on the target
+    // (Compendium 1990 p. 83). The entries keep the link's own order.
+    const entries=[];let beam=false;
+    for(const weapon of [...plan.linked].sort((a,b)=>Number(guidingLaser(b.system))-Number(guidingLaser(a.system)))) {
       const shot=plan.unaimedIds.has(weapon.id)?await prepareAutomaticShot(actor,weapon,state,user,payload.tokenUuid):aimShot(actor,{...payload,itemId:weapon.id},state,user,{sharedCrew:true,computerOverride:plan.computer},await resolveDocs(actor,payload));
       check();if(!sameValue(shot.key,plan.shots.get(weapon.id).key))throw new Error(VOLLEY_CHANGED);
-      entries.push({shot,rolled:await rollShot(shot,state)});
+      const rolled=await rollShot(shot,state,{beam});
+      if(guidingLaser(weapon.system)&&!plan.unaimedIds.has(weapon.id)&&!shot.ground&&rolled.attacks?.some(attack=>attack.hit))beam=true;
+      entries.push({shot,rolled});
     }
+    entries.sort((a,b)=>plan.linked.indexOf(a.shot.weapon)-plan.linked.indexOf(b.shot.weapon));
     // The crew stamp is written first; once saved, a refused or failed commit leaves it used.
     check();
     try{await recordCrewAction(plan.gunner,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was fired.`);}
@@ -2882,6 +2889,9 @@ function planVolley(actor,payload,state,user,{docs=sceneDocs(actor,payload),stam
   let deployment=null,deploymentRefusal=null;
   if(mixed)try{deployment=prepareLinkedDeployment(actor,{itemId:selected.id,raised:payload.raised},state,crewActor(actor,payload.person,"driver"),{withWeapons:true});}catch(error){deploymentRefusal=error;}
   const linked=group?.weapons??[selected],aimed=group?.aimed??linked.filter(weapon=>!DROPPED_KINDS.includes(weapon.system.kind)),unaimedIds=new Set(group?.unaimed.map(weapon=>weapon.id)??[]);
+  // Laser guidance (Compendium 1990 p. 83): when the weapon aimed is a laser tuned to guide, the link's guided rockets
+  // go to its target, not along their fixed lines. Only the laser counts as aimed.
+  if(aimed.some(weapon=>guidingLaser(weapon.system)))for(const weapon of linked)if(guidedRocket(weapon.system))unaimedIds.delete(weapon.id);
   const gunner=crewActor(actor,payload.person,"driver");
   let frontLinked=false;
   if(group?.trikeFront) {
@@ -3520,7 +3530,7 @@ function obstructionPose(token,shared) {
 }
 
 // Every die a shot needs, rolled before anything is written.
-async function rollShot(shot,state) {
+async function rollShot(shot,state,{beam=false}={}) {
   if(["fixed","line","flare"].includes(shot.type))return {};
   if(shot.type==="drop") {
     if(!shot.inWater)return {port:"",portDamage:0};
@@ -3529,16 +3539,21 @@ async function rollShot(shot,state) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const rolled=await strike(shot,shot.shotCount,state),missed=rolled.attacks.filter(attack=>!attack.hit).length;
-  return missed&&shot.carry?.type==="aimed"?{...rolled,carried:await strike(shot.carry,missed,state)}:rolled;
+  const rolled=await strike(shot,shot.shotCount,state,{beam}),missed=rolled.attacks.filter(attack=>!attack.hit).length;
+  // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
+  return missed&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed,state)}:rolled;
 }
 
 // `count` attacks on one target, with their damage.
-async function strike(shot,count,state) {
+async function strike(shot,count,state,{beam=false}={}) {
   // The weapon as planned: its key's record, not the live item.
   const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,lightTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders}=shot;
   const attacks=[];let damage=0;const hits=[],burstReports=[];
-  for(let i=0;i<count;i++)attacks.push(attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
+  // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
+  const guided=guidedRocket(data);
+  for(let i=0;i<count;i++)attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
+  // A targeting beam does no damage: its hit only lights the target.
+  if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
   // A training round's hit rolls and queues nothing.
   if(trainingRound(data)&&!ground)return {attacks,hits,damage,burstReports,training:attacks.some(attack=>attack.hit)};
   for(const attack of attacks)if(attack.hit&&!ground) {
@@ -3574,11 +3589,11 @@ function resolveShot(actor,shot,rolled,state) {
     const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{irritant:"#9aa86b",paint:"#c9a34b"}[fieldKind]??"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
     return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
   }
-  const {attacks,damage,burstReports,training=false,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
+  const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
-  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
+  return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
 }
-const attackText=attacks=>attacks.map(attack=>`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ");
+const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training},queued)=>training?"training round: the hit is marked and does nothing.":`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
 // What became of the shot's misses, when the shooter let them carry on.
 function carriedText({carry},{attacks,carried},queued) {

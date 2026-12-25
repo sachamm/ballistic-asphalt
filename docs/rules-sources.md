@@ -9215,3 +9215,42 @@ Saved worlds are unchanged: a hub is a new item kind, and a tire hit on a vehicl
 recorded exactly as before.
 
 Tests: `tests/armored-hubs.test.mjs`.
+
+## Laser guidance, December 25, 2026 (Issue #27, step 6)
+
+Source: Compendium, second edition (1990), pp. 78 and 83. Each number was read from the page images.
+
+- The targeting beam (p. 78): to hit 6, no damage, 1 DP, $1,000, 50 lb, no space, and it draws no power. Its hit
+  is reported and does nothing else.
+- Guidance (p. 83): a laser is tuned to guide for $500, with no weight or space. A rocket is built to be guided
+  for $200; a launcher pays that on every round (`module/rules/laser-guidance.mjs`).
+- The laser and the rockets are joined by an ordinary $50 weapon link. Only the laser is aimed.
+- Fired at one target: the laser rolls to hit first. If it hits, each guided rocket rolls two dice with no
+  modifiers and hits on 4 or more. If the laser misses or is not fired with them, the rockets cannot hit.
+- One laser guides any number of rockets from the same vehicle that bear on the same target.
+
+**How it is used.** The vehicle sheet's "Laser guidance" panel tunes a laser or makes a rocket weapon guided,
+between encounters, when the world allows the Compendium. Put the laser and the rockets in one weapon link and
+fire the link with the laser as the weapon aimed. The guided rockets then go to the laser's target and not
+along their fixed lines. After the vehicle's first build only the GM fits or removes guidance.
+
+**Decisions, for Sacha to confirm.**
+- The price is written on the item: on its cost for a laser, a single rocket or a pod (a pod pays for each
+  rocket it holds), and on its price for each round for a launcher, so loading, reloading and extra magazines
+  all charge it. What was added is recorded and comes off exactly when guidance is removed.
+- A guided rocket fired on its own, with an untuned laser, or in a link whose aimed weapon is not the tuned
+  laser, is spent and misses: the page gives it no chance to hit.
+- A guided rocket must still bear on the target and be in range; one that is not misses.
+- A guided rocket that misses is lost; it does not go on to hit something else.
+- Any vehicle laser in the catalogue can be tuned. The page bars pulse lasers, which are not in the catalogue.
+- The targeting beam needs a working power unit like any laser, though it uses no power.
+- Smoke between the laser and the target gives the laser its usual penalty to hit and nothing more.
+
+**Not built.**
+- The rocket types the page excludes (surface-to-air, radar-guided and wire-guided) are not in the catalogue.
+- The reactive web's reply before guided rockets land (p. 86).
+
+Saved worlds are unchanged: the new fields are off on every existing item, and a volley without a tuned laser
+and guided rockets is worked out exactly as before.
+
+Tests: `tests/laser-guidance.test.mjs`.

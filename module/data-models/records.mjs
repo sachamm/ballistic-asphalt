@@ -160,6 +160,9 @@ function equipmentFields() {
     quantity: number({min: 1,integer: true,initial: 1}),
     storedIn:text(),storagePose:state(),attachedTo:text(),onSidecar:flag(),personalMelee:flag(),armorSpikes:flag(),vestArmored:flag(),personalVision:text(),painted:flag(),grenadeType:text(),grenadeFuse:new StringField({initial:"timer",choices:["timer","impact"]}),grenadeDelay:number({min:1,max:5,integer:true,initial:1}),personal:flag(),ge:number({min:0}),fullLoad:flag(),personalProfile:text(),clipType:text(),power:resource(),charges:resource(),armorProtection:text(),thermalExposure:state(),wearMode:new StringField({initial:"carried",choices:["carried","worn","laidDown"]}),
     capacity: count(),
+    // Laser guidance (module/rules/laser-guidance.mjs): a beam that does no damage, a laser tuned to guide, a rocket
+    // built to be guided, and what the tuning or building added to the item's price.
+    targetingLaser: flag(), guidanceLink: flag(), laserGuided: flag(), guidanceCost: number({min: 0,initial: 0}),
     // Component armor fitted around this part (module/rules/component-armor.mjs): points installed and points left.
     componentArmor: resource(),
     // A fire-resistant jacket around this part (module/rules/fire-insulation.mjs).
