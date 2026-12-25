@@ -256,6 +256,23 @@ Object.assign(AMMUNITION_VARIANTS, {
   // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
   glowPaint: {label: "glow paint", page: 80, weapons: ["paint", "heavyPaint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"}
 });
+// Catalog from Hell (1992) sells the same rounds for its own weapons and prints each round's rule again, so these
+// entries carry that book's page and need only that book allowed: antipersonnel (p. 27), high-density and
+// shaped-charge (p. 29), tracer, training and armor-piercing rockets (p. 30). Its incendiary round and squash-head
+// shell differ from the Compendium's and are not entered for these weapons.
+const HELL_ROUNDS = {
+  antipersonnel: {page: 27, weapons: ["lightGun", "heavyGun"]},
+  highDensity: {page: 29, weapons: ["lightGun", "heavyGun"]},
+  shapedCharge: {page: 29, weapons: ["heavyRecoilless"]},
+  tracer: {page: 30, weapons: ["lightGun", "heavyGun"]},
+  armorPiercing: {page: 30, weapons: ["superRocket"]},
+  training: {page: 30, weapons: ["lightGun", "heavyGun", "heavyRecoilless", "superRocket"]}
+};
+for (const [variant, {page, weapons}] of Object.entries(HELL_ROUNDS)) {
+  const general = AMMUNITION_VARIANTS[variant], source = Object.freeze({publication: HELL, page});
+  general.weapons.push(...weapons);
+  general.byWeapon = {...general.byWeapon, ...Object.fromEntries(weapons.map(key => [key, {...general.byWeapon?.[key], source}]))};
+}
 Object.freeze(AMMUNITION_VARIANTS);
 const diceIn = formula => Number(/^(\d{1,3})d6/.exec(formula)?.[1] ?? 0);
 // "2d6-1" with +1 a die becomes "2d6+1"; a flat number has no dice and is unchanged.
@@ -273,7 +290,7 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   // A round with no burst drops the weapon's supplemental burst-radius source.
   const supplemental = structuredClone(base.flags["ballistic-asphalt"].supplementalSources ?? []).filter(entry => !spec.noBurst || !entry.fields?.includes("burstRadius"));
   const {supplementalSources: _dropped, ...kept} = preset.flags["ballistic-asphalt"];
-  preset.flags["ballistic-asphalt"] = {...kept, source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
+  preset.flags["ballistic-asphalt"] = {...kept, source: {...(spec.source ?? {publication: COMPENDIUM, page: spec.page})}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
   data.damage = spec.damage ?? damageWithDieBonus(data.damage, spec.perDie);
   if (spec.fieldLoad) data.fieldLoad = spec.fieldLoad;
   if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);

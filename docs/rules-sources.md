@@ -8278,7 +8278,8 @@ Choices made here:
 Not entered:
 
 - Ammunition variants for these weapons. The book lets machine guns and the launcher take several special rounds;
-  the variant lists here still name the Compendium's weapons only.
+  the variant lists here still name the Compendium's weapons only (entered later, see "The 1992 catalogue's rounds
+  for its own weapons" below).
 - Cargo racks for a pickup (p. 79): they add cargo space, can be shot at as a target of their own, and drop their
   cargo when destroyed. None of that is built.
 - The heavy rotary machine gun (p. 20), which is a handling hazard to fire and has a mounting limit.
@@ -8782,3 +8783,35 @@ the counter's removal both fail, only the encounter's record holds them spent; t
 where before it waited for the movement command's own save.
 
 Tests: `tests/training-rounds.test.mjs`.
+
+## The 1992 catalogue's rounds for its own weapons, December 25, 2026 (Issue #27, step 3)
+
+Source: Catalog from Hell (1992). Each weapon's entry names the rounds it takes (pp. 19, 22, 23), and the book
+prints each round's rule again (pp. 27, 29, 30), so these entries carry that book's page and need only that book
+allowed. The weapon table (pp. 201-202) gives the loaded rows as a second reading. Names ours.
+
+| Weapon | Round | Damage | A round | Page |
+|---|---|---|---|---|
+| Light kinetic gun | Antipersonnel | 1 die - 1, double to a person on foot | $100, 2.5 lb | 27 |
+| Light kinetic gun | High-density | 1 die | $40, 5 lb | 29 |
+| Light kinetic gun | Tracer | 1 die - 2 | $20, 2.5 lb | 30 |
+| Heavy kinetic gun | Antipersonnel | 2 dice - 2, double to a person on foot | $250, 5 lb | 27 |
+| Heavy kinetic gun | High-density | 2 dice | $100, 10 lb | 29 |
+| Heavy kinetic gun | Tracer | 2 dice - 4 | $50, 5 lb | 30 |
+| Seven-die recoilless launcher | Shaped-charge | 7 dice + 7, no burst | $225, 15 lb | 29 |
+| Single nine-die rocket | Armor-piercing | 9 dice + 9, no burst | the rocket costs $22,500 | 30 |
+| All four | Training paint | none | $1; the rocket costs $7,500 | 30 |
+
+**The rule.** None is new. Each round is the one already built for the Compendium's weapons, with the same factors;
+the two books agree on these six rounds. `HELL_ROUNDS` in `module/data/equipment.mjs` adds the weapons to each
+round's list and labels the entries with this book.
+
+**Not entered, because this book's rule differs from the one built.**
+- Incendiary rounds for the two guns: here the round also does 1 point less to metal armor, where the
+  Compendium's loses the point only against fireproof armor.
+- Squash-head shells for the launcher: here the metal points the shell removes go on as damage to what lies
+  behind the metal.
+- Incendiary warhead for the nine-die rocket: its fire numbers were not read.
+- Explosive rounds stay with Sacha, as for the Compendium's guns.
+
+Tests: `tests/catalogue-rounds.test.mjs`.

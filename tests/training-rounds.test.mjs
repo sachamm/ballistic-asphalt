@@ -24,7 +24,7 @@ const ROUNDS={gun:[1,2.5],rotary:[1,5],cannon:[1,10],recoilless:[1,5],antiArmor:
 const ROCKETS={miniRocket:[25,20],lightRocket:[37.5,25],mediumRocket:[70,50],rocket:[100,100],rocketPod:[225,150]};
 
 test("training rounds cost $1 at the plain round's weight, and a single rocket is half its price",()=>{
-  assert.deepEqual([...AMMUNITION_VARIANTS.training.weapons].sort(),[...Object.keys(ROUNDS),...Object.keys(ROCKETS)].sort());
+  assert.deepEqual(AMMUNITION_VARIANTS.training.weapons.filter(weapon=>sourceOf(PRESETS[ammunitionVariantKey(weapon,"training")]).publication===BOOK).sort(),[...Object.keys(ROUNDS),...Object.keys(ROCKETS)].sort());
   for(const [weapon,[perShot,shotWeight]] of Object.entries(ROUNDS)) {
     const preset=PRESETS[ammunitionVariantKey(weapon,"training")],data=preset.system,base=PRESETS[weapon].system;
     assert.deepEqual(sourceOf(preset),{publication:BOOK,page:90},weapon);
@@ -63,7 +63,7 @@ test("a training entry is the same weapon with no damage, no burst and no fire, 
 
 test("the entries are hidden until the Compendium is allowed",()=>{
   assert.equal(searchEquipment("training").length,0);
-  assert.equal(searchEquipment("training","",{allowed:allowedPublications({[BOOK]:true})}).length,AMMUNITION_VARIANTS.training.weapons.length);
+  assert.equal(searchEquipment("training","",{allowed:allowedPublications({[BOOK]:true})}).length,14);
 });
 
 test("a training gun's hit spends the round and does nothing to a car, a tire or a person on foot",async()=>{
