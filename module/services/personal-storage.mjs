@@ -6,7 +6,7 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {privately} from "./gm-notice.mjs";
+import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
 import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {countersOn,sceneById} from "./encounter-scene.mjs";
@@ -42,15 +42,17 @@ export async function changeBackpack(actor,payload,state,user,deps) {
   const refusal=backpackPositionRefusal(pack,mode);if(refusal)throw new Error(refusal);
   if(pack.system.wearMode==="laidDown")reach(pack,pose);
   const load=backpackLoadRefusal(actor.system,actor.items.contents,pack,mode);if(load)throw new Error(load);
-  await pack.update({"system.wearMode":mode,"system.ge":mode==="carried"?5:0,"system.storagePose":replace(mode==="laidDown"?pose:{})});
-  if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
+  const key=`${state.id}:${state.turn}`,ge=mode==="carried"?5:0;
+  await savePerson(actor,{...(state.active?{"system.lastFired":key,"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(pack,{"system.wearMode":mode,"system.ge":ge,"system.storagePose":replace(mode==="laidDown"?pose:{})})]},
+    ()=>pack.system.wearMode===mode&&pack.system.ge===ge&&(!state.active||actor.system.lastFired===key),`${pack.name}'s new position`);
   return `${actor.name}: ${pack.name} now ${mode}; contents and ammunition unchanged${state.active?"; firing action used":""}.`;
 }
 export async function changeVest(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,true,true),vest=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn"],"vest position");
   const refusal=vestPositionRefusal(actor.system,actor.items.contents,vest,mode);if(refusal)throw new Error(refusal);
-  await vest.update({"system.wearMode":mode,"system.ge":mode==="worn"?3:6});
-  if(state.active)await actor.update({"system.lastFired":`${state.id}:${state.turn}`,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})});
+  const key=`${state.id}:${state.turn}`,ge=mode==="worn"?3:6;
+  await savePerson(actor,{...(state.active?{"system.lastFired":key,...(pose.scene?{"system.pedestrian.pace":"stationary"}:{})}:{}),items:[itemPatch(vest,{"system.wearMode":mode,"system.ge":ge})]},
+    ()=>vest.system.wearMode===mode&&vest.system.ge===ge&&(!state.active||actor.system.lastFired===key),`${vest.name}'s new position`);
   return `${actor.name}: ${vest.name} now ${mode}; contents unchanged${state.active?"; firing action used":""}.`;
 }
 export async function movePersonalStorage(actor,payload,state,user,deps) {
@@ -59,19 +61,22 @@ export async function movePersonalStorage(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps,timed,!timed);
   for(const pack of packs)reach(pack,pose);
   fits(actor,parts.proposed);
-  if(!timed){await parts.item.update({"system.storedIn":parts.pack?.id??""});return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the vest"}; no firing action used.`;}
+  const target=parts.pack?.id??"",store=()=>savePerson(actor,{items:[itemPatch(parts.item,{"system.storedIn":target})]},()=>(parts.item.system.storedIn??"")===target,`${parts.item.name}'s storage position`);
+  if(!timed){await store();return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the vest"}; no firing action used.`;}
   const time=await deps.roll("1d6"),seconds=time.total;
   if(!state.active) {
-    await parts.item.update({"system.storedIn":parts.pack?.id??""});
+    await store();
     return `${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved"}; access die ${seconds}, ${seconds} seconds recorded between encounters.`;
   }
-  await actor.update({"system.personalOperation":replace({kind:"backpackStorage",owner:actor.uuid,encounter:state.id,item:parts.item.id,pack:parts.pack?.id??"",previous:parts.item.system.storedIn??"",pose,at:phaseStamp(state)+seconds*5}),"system.lastFired":`${state.id}:${state.turn}`,"system.pedestrian.pace":"stationary"});
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+seconds*5;
+  await savePerson(actor,{"system.personalOperation":replace({kind:"backpackStorage",owner:actor.uuid,encounter:state.id,item:parts.item.id,pack:target,previous:parts.item.system.storedIn??"",pose,at}),"system.lastFired":key,"system.pedestrian.pace":"stationary"},
+    ()=>actor.system.personalOperation?.kind==="backpackStorage"&&actor.system.personalOperation.item===parts.item.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,"the start of the backpack access");
   return `${actor.name}: backpack access die ${seconds}; completes in ${seconds*5} phases, retaining the old storage position until then.`;
 }
 export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}={}) {
   const operation=actor.system.personalOperation??{};if(operation.kind!=="backpackStorage")return;
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
-  let report;
+  let report,moved=null;
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished backpack access cleared for a new encounter");
     if(!conscious(actor.system))throw new Error("the character is incapacitated");
@@ -81,8 +86,11 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");
     const shape=tokenPose(token),pose={...operation.pose,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
     for(const pack of [parts.old,parts.pack].filter(item=>item&&backpackItem(item)))reach(pack,pose);
-    fits(actor,parts.proposed);await privately("the item's new storage position could not be confirmed saved",()=>parts.item.update({"system.storedIn":operation.pack}));
+    fits(actor,parts.proposed);moved=parts.item;
     report=`${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the backpack"}; condition and ammunition unchanged.`;
   }catch(error){report=`${actor.name}: backpack access cancelled; ${error.message}.`;}
-  await actor.update({"system.personalOperation":replace({})});return report;
+  // The item's new place and the finished operation in one update of the character, read back (#35). Unsaved, the access is still
+  // recorded and the next phase end tries it again.
+  const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(moved?{items:[itemPatch(moved,{"system.storedIn":operation.pack})]}:{})},()=>!actor.system.personalOperation?.kind&&(!moved||(moved.system.storedIn??"")===operation.pack));
+  return unsaved?`${actor.name}: the end of the backpack access ${unsaved}; it stays pending and is tried again at the next phase end.`:report;
 }

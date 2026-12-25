@@ -402,6 +402,38 @@ compared within pixel rounding and by heading:
 The first stage of a special maneuver is an ordinary move, confirmed as above,
 followed by Actor updates only (tire wear, then the pending maneuver).
 
+## Personal action writes (issue #35)
+
+A character's equipment is Items on that character's Actor, so a personal
+action's Item change and the character's own change (the turn's action, a log
+entry, the worn-armor record, a finished timed operation) go in one Actor
+update, which Foundry saves all or none. `savePerson`
+(`module/services/person-update.mjs`) reads it back whether or not the call
+threw; unsaved, the request fails with "nothing changed". This covers the
+backpack and vest positions, storing and retrieving, portable kits, face
+equipment and its cleaning, body armor and recharging.
+
+- A timed change (backpack access, kit change) that ends at a phase end saves
+  the Item and clears the operation together (`tryPerson`). Unsaved, it stays
+  pending and the next phase end tries again; before, a failed Item write
+  cancelled the change.
+- A helped reload involves two characters, so two updates: the reloader's
+  first, taken back if the helper's cannot be saved. If that also fails, the
+  error names both for the GM.
+- First aid rolls, then saves the casualty's record; unsaved, the attempt does
+  not count. The helper's skill points are a second character's update: if
+  they are not saved the treatment stands and the report names them.
+- Body armor recorded on the character without an Item (an older record)
+  first becomes an Item, which an Actor update cannot create. That creation is
+  confirmed first and undone if the change is not saved; if it cannot be
+  undone, the error names the extra Item.
+- A refill charges funds through the funds ledger first. If the rounds are
+  then not added, the error says the charge was made.
+
+Still separate, unchecked writes: a reusable tube's reload completion (weapon
+update, then the spare shell's deletion) and buying or removing equipment
+(charge, then Item creation or deletion).
+
 ## Encounter scene
 
 An encounter records the scene it runs on (`scene`, a Scene id) when `start`
