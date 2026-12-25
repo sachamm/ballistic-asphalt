@@ -7724,8 +7724,10 @@ against ordinary armor, and `fireproofLess` is how many points a fireproof layer
   unchanged.
 
 **Limits.**
-- The six-rocket pod is not entered: its incendiary rockets have a fire modifier of one half, and fire modifiers
-  are whole numbers here.
+- The six-rocket pod is entered. The page prices it as a single rocket is priced (twice the price, half again the
+  weight: $900 and 225 lb), and gives each of its rockets a fire modifier of one half for one turn. A weapon's fire
+  modifier can now be a half; the points a target collects in a turn are added before the fire roll, so two
+  rockets that hit make one point and a lone half makes none. Saved weapons keep their whole numbers.
 - The book bars mixing incendiary and plain rounds in the twin-die launcher's magazine, and bars an incendiary
   rocket from also being armor-piercing. Both hold already, because a weapon holds one kind of round.
 - Other guided rockets the book lists for this warhead are not in the catalogue.
@@ -7967,11 +7969,18 @@ where a plain round does half (`areaSweepDamage` in `module/rules/area-sweeps.mj
 - It applies to aimed fire, to a missed shot that carries on to a person, to sweeps, and to these guns on a tripod.
 - The field is new and off for every saved weapon. It is not on the item sheet.
 
-**Limit: hand weapons are not entered.** The book also sells these rounds for pistols, rifles, the submachine gun
-and the machine pistol. Hand weapons have no variant mechanism yet (their clips and spare loads are priced
-separately), so those entries wait for one.
+**Hand weapons.** The page also sells these rounds for light and heavy pistols, machine pistols, submachine guns
+and rifles. Each of our five matching weapons has a second entry loaded with them: the same weapon, five times
+the price of a round, double damage to a person on foot and normal damage to a tire or vehicle
+(`personalDamage` in `module/rules/personal-equipment.mjs`).
+- The loaded weapon has its own profile (`module/rules/personal-rounds.mjs`), so its spare clips and refills carry
+  the round's price, and a plain clip does not fit it. That keeps one kind of round in a weapon, as on vehicles.
+- Holster slots, clip sizes and bulk, and the bayonet go by the weapon itself, so they are unchanged.
+- "Rifles" is read as the plain rifle. The assault rifle and the anti-armor rifles are separate rows in the
+  weapon list and are not given the round. This is our reading.
+- No saved item changes: a weapon bought before this keeps its plain rounds.
 
-Tests: `tests/ammunition-variants.test.mjs`.
+Tests: `tests/ammunition-variants.test.mjs`, `tests/hand-rounds-pod-incendiary.test.mjs`.
 
 ## Tracer rounds, December 25, 2026 (Issue #27, step 3)
 

@@ -134,7 +134,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const strike=async({person,part,side,tire,lightTarget,range,modifiers,automaticHit,sidecarSplit,travelHeading,target})=>{
     const result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range,maxRange:20});
     let amount=0,damage,hit=null;
-    if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);amount=personalDamage(damage.total,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit});}
+    if(result.hit){damage=await roll(data.doubleBarrel?String(2*barrels):data.damage);amount=personalDamage(damage.total,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)});}
     if(result.hit&&amount>0){
       const hitSidecar=sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
       hit={actorUuid:target.actor.uuid,weapon:true,side:part==="turret"?"top":side,tire,wheelDamage:tire!==undefined,turret:part==="turret",...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};

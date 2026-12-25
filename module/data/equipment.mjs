@@ -222,10 +222,12 @@ export const AMMUNITION_VARIANTS = Object.freeze({
   squashHead: {label: "squash-head shells", page: 81, weapons: ["recoilless", "antiArmor", "heavyCannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, metalLossFrom: 4},
   // +1 a die that fireproof armor does not take (p. 81). A single rocket doubles in price and weighs half again, and
   // its fire numbers go by its size; each launcher's round has its own printed price, weight and fire numbers.
-  incendiaryWarhead: {label: "incendiary warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "microLauncher", "launcher"], perDie: 1, costFactor: 2, weightFactor: 1.5, fireproofLess: "bonus",
+  incendiaryWarhead: {label: "incendiary warhead", page: 81, weapons: ["miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod", "microLauncher", "launcher"], perDie: 1, costFactor: 2, weightFactor: 1.5, fireproofLess: "bonus",
     byWeapon: {
       miniRocket: {fireModifier: 1, burnDuration: 0}, lightRocket: {fireModifier: 2, burnDuration: 1},
       mediumRocket: {fireModifier: 3, burnDuration: 2}, rocket: {fireModifier: 4, burnDuration: 3},
+      // Each of the pod's rockets adds half a point for one turn; the pod's price and weight change as a single rocket's do.
+      rocketPod: {fireModifier: 0.5, burnDuration: 1},
       microLauncher: {ammoCost: 35, ammoWeight: 6, fireModifier: 2, burnDuration: 1},
       launcher: {ammoCost: 60, ammoWeight: 11, fireModifier: 3, burnDuration: 2}
     }}

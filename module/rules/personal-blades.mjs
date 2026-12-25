@@ -2,12 +2,13 @@
 import {choice,die,finite} from "./validation.mjs";
 import {characterSkill} from "./characters.mjs";
 import {martialArts} from "./melee.mjs";
+import {baseProfile} from "./personal-rounds.mjs";
 export const BAYONET_RIFLES=["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"];
 export function attachedRifle(blade,items) {
   if(!blade.system.attachedTo)return null;
   const rifle=items.find(item=>item.id===blade.system.attachedTo);
   const duplicate=items.some(item=>item!==blade&&!(item.id&&blade.id&&item.id===blade.id)&&item.system?.attachedTo===blade.system.attachedTo);
-  if(!bayonetBlade(blade)||blade.system.storedIn||(blade.system.quantity??1)!==1||!rifle?.system.personal||!BAYONET_RIFLES.includes(rifle.system.personalProfile)||rifle.system.attachedTo||(rifle.system.quantity??1)!==1||duplicate)throw new Error("Repair the invalid bayonet attachment before using this loadout.");
+  if(!bayonetBlade(blade)||blade.system.storedIn||(blade.system.quantity??1)!==1||!rifle?.system.personal||!BAYONET_RIFLES.includes(baseProfile(rifle.system.personalProfile))||rifle.system.attachedTo||(rifle.system.quantity??1)!==1||duplicate)throw new Error("Repair the invalid bayonet attachment before using this loadout.");
   return rifle;
 }
 export function bladeAvailable(blade,items) {
