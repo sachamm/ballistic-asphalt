@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {designDraft,designErrorControl,designStatus,bindEquipmentKeys} from "../module/sheets/design-totals.mjs";
+import {unreadableProblems,designDraft,designErrorControl,designStatus,bindEquipmentKeys} from "../module/sheets/design-totals.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
@@ -23,6 +23,17 @@ test("a draft reads the editable design and armor fields, and leaves out fixed o
     field("system.armor.front.max","12"),field("system.armor.front.value","3"),field("system.sidecarArmor.left.metalMax","2"),field("system.speed","40")]));
   assert.deepEqual([draft.design,draft.armor,draft.sidecarArmor],[{body:"van",radial:true,wheels:6,engineMods:["a","b"]},{front:{max:12}},{left:{metalMax:2}}]);
   assert.deepEqual(draft.unreadable,[blank]);
+  // A field in a saved-edit conflict is still read, unless its number cannot be.
+  const conflict=(value,extra={})=>field("system.design.budget",value,{validity:{valid:false,customError:true,...extra}}),read=input=>{const {design,unreadable}=designDraft(form([input]));return [design.budget,unreadable.length];};
+  assert.deepEqual([read(conflict("5")),read(conflict("")),read(conflict("-5",{rangeUnderflow:true})),read(conflict("1.5",{stepMismatch:true}))],[[5,0],[undefined,1],[undefined,1],[undefined,1]]);
+});
+
+test("each unreadable armor field has its own problem, named by its side",()=>{
+  const side=(name,legend)=>field(name,"",{label:"Maximum",closest:selector=>selector==="fieldset[disabled]"?null:({childNodes:[{nodeType:3,textContent:"Maximum"}],querySelector:()=>({childNodes:[{nodeType:3,textContent:legend}]})})});
+  const fields=[side("system.armor.front.max","Front"),side("system.armor.rear.max","Rear"),side("system.sidecarArmor.front.max","Front")];
+  const problems=unreadableProblems(designDraft(form(fields)).unreadable);
+  assert.deepEqual([...problems.values()].map(cause=>cause.label),["Front: Maximum","Rear: Maximum","Sidecar Front: Maximum"]);
+  assert.deepEqual([...problems.values()].map(cause=>cause.control),fields);
 });
 
 test("the totals of a draft are worked out without changing the vehicle",()=>{
@@ -41,6 +52,8 @@ test("a problem leads to the field that causes it, or to the next one still open
   assert.deepEqual(target("Budget exceeded."),["system.design.budget","Budget"]);
   assert.deepEqual(target("Maximum chassis load exceeded."),["system.design.chassis","Chassis"]);
   assert.deepEqual(target("Maximum chassis load exceeded.",true),["equipment","Equipment"],"the chassis is fixed after the first build");
+  const cells=form([field("system.design.plant","car1"),field("system.design.highOutputCells","on")]);
+  assert.equal(designErrorControl(cells,"High-output cells fit only the electric power plant of a cycle or a trike.").control.name,"system.design.highOutputCells");
   assert.deepEqual(target("Interior space exceeded."),["system.design.body","Body"]);
   assert.deepEqual(target("Allocate one driver and count each gunner among the crew."),["person","Crew"]);
   assert.deepEqual(target("Cycles use front and rear armor and weapon mounts only."),["system.armor.right.max","Left: Maximum"],"the side that has armor");
@@ -52,7 +65,7 @@ test("every pattern that links a problem to a field matches a message the rules 
   const read=folder=>readdirSync(new URL(folder,import.meta.url)).filter(name=>name.endsWith(".mjs")).map(name=>readFileSync(new URL(`${folder}${name}`,import.meta.url),"utf8")).join("\n");
   const messages=[...read("../module/rules/").matchAll(/"([A-Z][^"\n]{12,})"/g)].map(match=>match[1]);
   const patterns=[...readFileSync(new URL("../module/sheets/design-totals.mjs",import.meta.url),"utf8").matchAll(/^ {2}\[\/(.+)\/(i?),\[/gm)];
-  assert.equal(patterns.length,16);
+  assert.equal(patterns.length,17);
   for(const [,body,flags] of patterns)for(const part of body.split("|"))assert.ok(messages.some(message=>new RegExp(part,flags).test(message)),part);
 });
 

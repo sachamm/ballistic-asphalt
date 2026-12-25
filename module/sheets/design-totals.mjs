@@ -8,7 +8,8 @@
 const DESIGN="system.design.",EQUIPMENT="equipment",CREW="crew";
 const CAUSES=[
   [/^Budget exceeded/,["budget"]],
-  [/^Insufficient power|^The power plant does not match|^High-output cells/,["plant","highOutputCells"]],
+  [/^Insufficient power|^The power plant does not match/,["plant"]],
+  [/^High-output cells/,["highOutputCells","plant"]],
   [/^Wheel count|^This body cannot use six wheels|^This chassis requires six wheels/,["wheels","body"]],
   [/^Cycle frames require a standard chassis/,["chassis"]],
   [/^A racing body comes with its own suspension/,["suspension"]],
@@ -29,6 +30,14 @@ const CYCLE_FACES=["left","right","top","underbody"];
 const usable=input=>Boolean(input)&&!input.disabled&&!input.closest("fieldset[disabled]");
 const textOf=label=>[...label?.childNodes??[]].filter(node=>node.nodeType===3||node.nodeName==="SPAN").map(node=>node.textContent).join(" ").replace(/\s+/g," ").trim();
 
+// A field's own name, with the side it is for when it is an armor field: every side has the same labels.
+export function designFieldLabel(control) {
+  const label=textOf(control.closest("label"))||"this field",armored=/^system\.(armor|sidecarArmor)\./.exec(control.name??"");
+  if(!armored)return label;
+  const side=textOf(control.closest("fieldset")?.querySelector("legend"));
+  return `${armored[1]==="sidecarArmor"?"Sidecar ":""}${side?`${side}: `:""}${label}`;
+}
+
 // The control to send someone to for this problem, or null when none can be edited here.
 export function designErrorControl(root,message) {
   const named=name=>[...root.querySelectorAll("[name]")].find(input=>input.name===name);
@@ -44,10 +53,10 @@ export function designErrorControl(root,message) {
       const spikes=/^Bumper|^A brush/.test(message),faces=spikes?["front"]:CYCLE_FACES,layers=["max","metalMax"];
       const inputs=faces.flatMap(face=>layers.map(layer=>named(`system.armor.${face}.${layer}`))).filter(usable);
       const control=spikes?inputs[0]:inputs.find(input=>Number(input.value)>0);
-      if(control)return {control,label:[textOf(control.closest("fieldset")?.querySelector("legend")),textOf(control.closest("label"))].filter(Boolean).join(": ")||"Armor"};
+      if(control)return {control,label:designFieldLabel(control)};
     } else {
       const control=named(DESIGN+cause);
-      if(usable(control))return {control,label:textOf(control.closest("label"))||cause};
+      if(usable(control))return {control,label:designFieldLabel(control)};
     }
   }
   return null;
@@ -64,6 +73,10 @@ export function goToDesignCause(button) {
 
 export const designStatus=errors=>errors.length?`${errors.length} design problem${errors.length===1?"":"s"}.`:"No design problems.";
 
+// The browser's reasons a typed number cannot be used. A saved-edit conflict is a reason of its own and is not one.
+const NOT_A_NUMBER_HERE=["badInput","rangeUnderflow","rangeOverflow","stepMismatch","valueMissing"];
+export const unreadableProblems=controls=>new Map(controls.map(control=>{const label=designFieldLabel(control);return [`Enter a valid number for ${label}; the totals use the saved one.`,{control,label}];}));
+
 // The design and armor as the fields read now, saved or not. Fixed fields are left out: the record has them.
 export function designDraft(root) {
   const design={},armor={},sidecarArmor={},unreadable=[];
@@ -71,7 +84,7 @@ export function designDraft(root) {
     if(!usable(input))continue;
     const armored=/^system\.(armor|sidecarArmor)\.(\w+)\.(max|metalMax)$/.exec(input.name);
     if(!armored&&!input.name.startsWith(DESIGN))continue;
-    if(input.type==="number"&&(input.value===""||!input.validity.valid)&&!input.validity.customError){unreadable.push(input);continue;}
+    if(input.type==="number"&&(input.value===""||NOT_A_NUMBER_HERE.some(flag=>input.validity[flag]))){unreadable.push(input);continue;}
     const value=input.type==="checkbox"?input.checked:input.multiple?[...input.selectedOptions].map(option=>option.value):input.type==="number"?Number(input.value):input.value;
     if(armored){const section=armored[1]==="armor"?armor:sidecarArmor;(section[armored[2]]??={})[armored[3]]=value;}
     else design[input.name.slice(DESIGN.length)]=value;
@@ -132,7 +145,7 @@ export function bindDesignTotals(root,id,calculate,{signal,keepInvalid}={}) {
     const draft=designDraft(root);let stats;
     try{stats=calculate(draft);last=stats;}
     catch(error){stats={...last,errors:[error.message]};if(!last)return;}
-    const causes=new Map(draft.unreadable.map(control=>{const label=textOf(control.closest("label"))||"this field";return [`Enter a valid number for ${label}; the totals use the saved one.`,{control,label}];}));
+    const causes=unreadableProblems(draft.unreadable);
     showDesignTotals(root,id,{...stats,errors:[...causes.keys(),...stats.errors],causes},{keepInvalid});
   };
   const watched=/^system\.(design|armor|sidecarArmor)\./;

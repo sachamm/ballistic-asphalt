@@ -27,8 +27,8 @@ import {evaluateRun,summarize,walkStops} from "./rendered-sheet/verdicts.mjs";
 const argument=name=>{const index=process.argv.indexOf(`--${name}`);return index<0?null:process.argv[index+1];};
 const handlebarsDir=argument("handlebars"),reportPath=argument("report"),shots=argument("screenshots");
 if(!handlebarsDir){console.error("Pass --handlebars <dir with node_modules/handlebars>. See docs/rendered-sheet-verification.md.");process.exit(2);}
-const [part,parts]=(argument("part")??"1/1").split("/").map(Number);
-if(!Number.isInteger(part)||!Number.isInteger(parts)||part<1||part>parts){console.error("--part is <i>/<n>, such as 2/4.");process.exit(2);}
+const [,part,parts]=(/^(\d+)\/(\d+)$/.exec(process.argv.includes("--part")?argument("part")??"":"1/1")??[]).map(Number);
+if(!(part>=1&&part<=parts)){console.error("--part is <i>/<n>, such as 2/4.");process.exit(2);}
 const {pageScript,designerScript,render}=sheetPages(handlebarsDir);
 const VIEWS={
   "1280 × 720 at 100%":{width:1280,height:720,scale:1},
