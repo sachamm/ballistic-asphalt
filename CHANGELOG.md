@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Hand flare launcher (2038 Catalog Update, 1988, p. 33), for worlds that
+  allow it: $300, five flares at $10. A person fires it for light, which
+  lights 20 inches around a point within 15, or at a target as a weak
+  shot with a fire modifier.
 - Satellite station (Compendium, 1990, p. 90), for worlds that allow it:
   $700, 150 lb, 2 spaces, 1 damage point. A crew member sets it up in two
   turns. Set up, it is a target of its own at -2, outside the top armor.

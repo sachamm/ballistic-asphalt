@@ -347,6 +347,9 @@ export const PERSONAL_ENTRIES=[
   {publication:"catalog-2038-1988",page:31,rows:{
     flakJacket:[150,3,3]
   }},
+  {publication:"catalog-2038-1988",page:33,rows:{
+    flareLauncher:[300,1,1,10,"1d6-2",5,10]
+  }},
   {publication:"catalog-2039-1989",page:38,rows:{
     derringer:[30,0,1,8,"2",2,1]
   }},
