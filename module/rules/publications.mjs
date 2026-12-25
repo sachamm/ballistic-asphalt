@@ -12,7 +12,8 @@ export const PUBLICATIONS=Object.freeze({
   "catalog-2039-1989":Object.freeze({label:"2039 Catalog Update (1989)",short:"2039 Catalog"}),
   "catalog-from-hell-1992":Object.freeze({label:"Catalog from Hell (1992)",short:"Catalog from Hell"}),
   "dueltrack-1986":Object.freeze({label:"Dueltrack (1986)",short:"Dueltrack"}),
-  "catalog-2036-1986":Object.freeze({label:"2036 Catalog Update (1986)",short:"2036 Catalog"})
+  "catalog-2036-1986":Object.freeze({label:"2036 Catalog Update (1986)",short:"2036 Catalog"}),
+  "catalog-2035-1985":Object.freeze({label:"Uncle Albert's 2035 Catalog (1985)",short:"2035 Catalog"})
 });
 export const OPTIONAL_PUBLICATIONS=Object.freeze(Object.keys(PUBLICATIONS).filter(id=>id!==BASE_PUBLICATION));
 // The world-setting key that allows one optional publication.

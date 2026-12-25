@@ -237,7 +237,10 @@ export const AMMUNITION_VARIANTS = {
       rocketPod: {fireModifier: 0.5, burnDuration: 1},
       microLauncher: {ammoCost: 35, ammoWeight: 6, fireModifier: 2, burnDuration: 1},
       launcher: {ammoCost: 60, ammoWeight: 11, fireModifier: 3, burnDuration: 2}
-    }}
+    }},
+  // Marking rounds for practice: a hit does nothing at all. $1 a round at the same weight; a single rocket is half
+  // its price (p. 90).
+  training: {label: "training paint rounds", page: 90, weapons: ["gun", "rotary", "cannon", "recoilless", "antiArmor", "scatterGun", "heavyCannon", "microLauncher", "launcher", "miniRocket", "lightRocket", "mediumRocket", "rocket", "rocketPod"], perDie: 0, damage: "0", roundCost: 1, costFactor: 0.5, weightFactor: 1, noBurst: true, training: true}
 };
 // Loads for the mine and spike layers (pp. 80-81). Each has a printed price and weight for one round and its own
 // effect on the field it lays (module/rules/hazards.mjs); `damage` is what the entry shows.
@@ -277,11 +280,12 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   // A printed price and weight for the round replace the factors.
   if ((spec.ammoCost === undefined) !== (spec.ammoWeight === undefined)) throw new Error(`${weaponKey} ${variant} needs both a price and a weight for its round.`);
   if (spec.ammoCost !== undefined) { data.ammoCost = spec.ammoCost; data.ammoWeight = spec.ammoWeight; }
-  else if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
+  else if (data.ammoCost > 0) { data.ammoCost = spec.roundCost ?? data.ammoCost * spec.costFactor; data.ammoWeight *= spec.weightFactor; }
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
   if (spec.metalLossFrom) data.metalLossFrom = spec.metalLossFrom;
   if (spec.antipersonnel) data.antipersonnel = true;
   if (spec.tracer) data.tracer = true;
+  if (spec.training) data.training = true;
   if (spec.fireproofLess) data.fireproofLess = spec.fireproofLess === "bonus" ? diceIn(base.system.damage) * spec.perDie : spec.fireproofLess;
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
   if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;

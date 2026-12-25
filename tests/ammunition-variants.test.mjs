@@ -44,7 +44,8 @@ const ARMOR_PIERCING={
   launcherArmorPiercing:["2d6+2",1000,200,52.5,5]
 };
 // Loads for the dropped weapons change the field they lay and have their own tests (tests/dropped-loads.test.mjs).
-const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad);
+// Training paint rounds have their own tests too (tests/training-rounds.test.mjs).
+const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad&&!preset.system.training);
 
 // Incendiary loads, read from the p. 81 text.
 // key: [damage, weapon cost, weight, cost per shot, weight per shot, fire modifier, burn duration, less to fireproof]

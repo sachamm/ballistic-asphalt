@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Cycle and body blades now need the vehicle to have moved in the current
-  phase. Before, a path from an earlier phase of the turn, or movement the GM
-  waived, also let them strike.
+- Training paint rounds (Compendium, second edition, 1990, p. 90), for worlds
+  that allow it: nine guns and launchers at $1 a round and five rockets at
+  half price. A hit is reported and does nothing.
 - Steep roads from Dueltrack (1986, p. 35), for worlds that allow it: the GM
   can mark a Region as a steep road with its downhill direction. At the end
   of each turn a vehicle climbing it loses 5 mph and one descending it gains
@@ -15,6 +15,9 @@
 - A combustion engine's oil slick and its patch of burning fuel are now laid
   on the scene behind the vehicle (Compendium, second edition, 1990, p. 53).
   Before, the report asked the GM to place them.
+- Cycle and body blades now need the vehicle to have moved in the current
+  phase. Before, a path from an earlier phase of the turn, or movement the GM
+  waived, also let them strike.
 - Turbo lag and the boost bottle (Compendium, second edition, 1990,
   pp. 52-53): a turbocharger's extra acceleration now waits for a turn at
   full acceleration, and a boost bottle gives five turns of extra
@@ -33,6 +36,10 @@
   fuel at $40 a gallon and recharge a beam battery for $10 (Compendium, second
   edition, 1990, pp. 52 and 83). All three are under Campaign service on the
   vehicle sheet.
+- A battery for tripod beam weapons ($1,000, 3 GE, twelve power units), from
+  the 2035 Catalog (1985, p. 33), a new publication switch. Before, nothing
+  could create one, so a tripod laser could not fire on foot. Firing or moving
+  tripod gear is now saved in one update.
 - Three racing bodies from the Compendium, second edition (1990, p. 75), for
   worlds that allow it: an open-wheel racer, a two-seat sports racer and a
   short-track racer, with handling class 5 or 6 before tires.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching,trainingRound} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -215,7 +215,9 @@ export async function areaSweep(actor, payload, state, user, {
 
   // Every die is rolled before anything is written (#35).
   const hits = attacks.filter(a => a.hit).length;
-  const damage = hits ? await roll(data.damage) : null;
+  // Training rounds roll no damage: their hits do nothing.
+  const training = trainingRound(data);
+  const damage = hits && !training ? await roll(data.damage) : null;
   // As for ordinary fire: the crew stamp first, then one vehicle update. No await between this check and the stamp.
   const key = `${state.id}:${state.turn}`;
   if (gunner.system.lastFired === key || actor.items.get(weapon.id)?.system.lastFired === key) throw new Error("This weapon or crew member has already fired this turn.");
@@ -233,6 +235,9 @@ export async function areaSweep(actor, payload, state, user, {
 
   if (!hits) {
     return `${actor.name}, ${weapon.name} area sweep (${cluster.length} targets): 0 hits.`;
+  }
+  if (training) {
+    return `${actor.name}, ${weapon.name} area sweep: ${hits}/${cluster.length} hits; training rounds: the hits are marked and do nothing.`;
   }
 
   const damageFor = entry => {
