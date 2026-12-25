@@ -6,11 +6,9 @@ import {SUPPORTED_LAUNCHER_GRENADES} from "./grenade-launcher.mjs";
 import {choice} from "./validation.mjs";
 
 // Blocked until automatic status-grenade payload exposure (#19) is complete.
-// Concussion, flash and tear gas left the list with #19 slices 1 to 3, when
-// their effects became automatic.
-export const BLOCKED_STATUS_GRENADES = Object.freeze([
-  "foam"
-]);
+// Empty since #19 slice 4: concussion, flash, tear gas and foam are all
+// applied automatically. A payload added here is refused everywhere.
+export const BLOCKED_STATUS_GRENADES = Object.freeze([]);
 
 export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   standardFire: "Direct-fire weapon attack resolution",
@@ -31,10 +29,6 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
 });
 
 export const GATED_SPECIAL_ACTIONS = Object.freeze({
-  statusGrenadePayload: Object.freeze({
-    blocker: "#19",
-    reason: "Status grenade payloads (foam) remain gated until automatic payload exposure is implemented."
-  }),
   utilityComputerAutopilot: Object.freeze({
     blocker: "#9",
     reason: "Non-aiming utility computer actions remain gated until their Classic procedures are implemented."
@@ -88,7 +82,6 @@ function classifyPreset(presetId, preset) {
       readyActions = ["projectSpikes"];
     } else if (kind === "grenadeLauncher") {
       readyActions = ["loadGrenadeLauncher", "fireGrenadeLauncher"];
-      gatedActions = ["statusGrenadePayload"];
       supportedPayloads = Object.freeze(Object.keys(SUPPORTED_LAUNCHER_GRENADES));
     }
   } else if (preset?.type === "component") {
@@ -181,8 +174,8 @@ export function isGrenadePayloadExposed(payload, {context = "launcher"} = {}) {
   if (BLOCKED_STATUS_GRENADES.includes(payload)) {
     return {
       exposed: false,
-      reason: GATED_SPECIAL_ACTIONS.statusGrenadePayload.reason,
-      blocker: GATED_SPECIAL_ACTIONS.statusGrenadePayload.blocker
+      reason: "This grenade payload is not applied automatically yet.",
+      blocker: "#19"
     };
   }
   if (context === "launcher") {
@@ -245,9 +238,10 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
     }
   }
   for (const [key, preset] of Object.entries(personalPresets)) {
-    if (preset?.system?.kind === "personalGrenade" && BLOCKED_STATUS_GRENADES.includes(preset.system.grenadeType)) {
+    // A payload with no automatic effect counts as blocked, listed or not.
+    if (preset?.system?.kind === "personalGrenade" && (BLOCKED_STATUS_GRENADES.includes(preset.system.grenadeType) || !Object.hasOwn(SUPPORTED_LAUNCHER_GRENADES, preset.system.grenadeType))) {
       exposedBlockedGrenades.push(`personal:${key}`);
-      errors.push(`Blocked status grenade "${preset.system.grenadeType}" must not be exposed in PERSONAL_PRESETS (${key}).`);
+      errors.push(`Grenade payload "${preset.system.grenadeType}" has no automatic effect and must not be exposed in PERSONAL_PRESETS (${key}).`);
     }
   }
 

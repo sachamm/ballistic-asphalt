@@ -5,8 +5,12 @@
 // saved with the queued hit and the turn's list of who has rolled, in one
 // encounter save, so a retried phase end never rolls again; the queue then
 // writes the clocks and the person's log entry in one marked update.
+// Who can be affected matches blasts, concussion and flash: every person
+// counter on the encounter's scene that is on foot and not aboard a vehicle,
+// and every exposed cycle rider, whether or not they joined the encounter.
+// The queued hit names the person, so it is still written if a rider has
+// dismounted by then: the exposure was settled when the die was rolled.
 import {zoneContact} from "../rules/hazards.mjs";
-import {irritantEffects} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {tearGasExposed} from "../rules/tear-gas.mjs";
 import {cycleRiders,aboardUuids} from "./grenades.mjs";
@@ -18,15 +22,15 @@ export async function tearGasExposures(state,{roll,tokenPose,roadZones,scenes}) 
   const turn=turnOf(state),rolled=new Set(state.gasRolls?.turn===turn?state.gasRolls.people:[]),hits=[],reports=[];
   for(const scene of scenes()) {
     const tokens=scene.tokens?.contents??[];if(!tokens.length)continue;
-    const scale=scene.grid.size*15/scene.grid.distance;
-    if(!roadZones(scene,scale,state).some(zone=>zone.data.kind===TEAR_GAS_KIND))continue;
-    const aboard=aboardUuids(scene,state);
+    const aboard=aboardUuids(scene,state);let gas;
     for(const token of tokens) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type))continue;
       const onFoot=actor.type==="driver";
       if(onFoot&&(actor.system.onFoot===false||aboard.has(actor.uuid)))continue;
       const people=onFoot?[actor]:cycleRiders(actor,token,state);if(!people.length)continue;
-      const shape=tokenPose(token);
+      const shape=tokenPose(token),scale=shape.scale;
+      // No tear gas anywhere on the scene: nothing to check.
+      gas??=roadZones(scene,scale,state).some(zone=>zone.data.kind===TEAR_GAS_KIND);if(!gas)break;
       // The person's quarter-inch square, or the cycle's counter, against the cloud's interior on its level.
       const length=onFoot?0.25:shape.length,width=onFoot?0.25:shape.width;
       const inCloud=roadZones(scene,scale,state,{token}).some(zone=>zone.data.kind===TEAR_GAS_KIND&&zoneContact([shape.pose],length-1e-8,width-1e-8,zone));
@@ -36,7 +40,7 @@ export async function tearGasExposures(state,{roll,tokenPose,roadZones,scenes}) 
         if(rolled.has(person.uuid)||person.system.health?.value<=0)continue;
         if(!tearGasExposed({kind:onFoot?"onFoot":"rider",inCloud,masked:personalVision(person).gasProtected}))continue;
         const result=await roll("1d6");rolled.add(person.uuid);
-        hits.push({actorUuid:person.uuid,personalEffects:irritantEffects(result.total,{phase:state.phase}),effectRoll:result.total,gas:{turn,phase:state.phase},cause:"tear gas",...(onFoot?{}:{rider:actor.uuid})});
+        hits.push({actorUuid:person.uuid,effectRoll:result.total,gas:{turn,phase:state.phase},cause:"tear gas",...(onFoot?{}:{rider:actor.uuid})});
         reports.push(`${person.name}: 1d6 [${result.dice.join(", ")}] = ${result.total}`);
       }
     }
