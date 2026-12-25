@@ -121,3 +121,41 @@ test("a refill whose rounds are not added says the charge was made",async()=>{
   assert.match(error.message,/^Walker: \$\d+ was charged, but the \d+ rounds for .* could not be added \(the update was refused\)\. Do not buy them again: the GM adds the rounds or refunds the charge\.$/);
   assert.equal(pistol.system.ammunition.value,1);
 });
+
+test("swapping worn armor keeps the old armor's condition in the same update, or changes nothing",async()=>{
+  const p=person(),first=await add(p,"improvedArmor"),second=await add(p,"bodyArmor");await command("wearPersonalArmor",p,{itemId:first.id});
+  p.system.bodyArmor.value-=2;const kept=p.system.bodyArmor.value,update=p.update,before=snapshot(p),updates=[];
+  p.update=refuse.cancel;
+  assert.match((await failure(command("wearPersonalArmor",p,{itemId:second.id}))).message,/the change of body armor could not be saved \(the update was refused\); nothing changed\./);
+  assert.equal(snapshot(p),before);
+  p.update=async function(change,...rest){updates.push(change);return update.call(this,change,...rest);};
+  first.update=async()=>assert.fail("the armor taken off is saved through its character");
+  await command("wearPersonalArmor",p,{itemId:second.id});
+  assert.equal(updates.length,1);assert.equal(updates[0].items[0]._id,first.id);assert.equal(first.system.durability.value,kept);assert.equal(p.system.wornArmor,second.id);
+});
+
+test("armor recorded without an item: a change that is not saved leaves no extra item, however often it is repeated",async()=>{
+  const p=person();p.system.bodyArmor={value:4,max:6};p.system.bodyArmorType="legacy";const armor=await add(p,"improvedArmor");
+  const update=p.update,count=()=>p.items.length;
+  p.update=refuse.cancel;
+  for(let i=0;i<2;i++)assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the change of body armor could not be saved \(the update was refused\); nothing changed\.$/);
+  assert.equal(count(),1);assert.equal(p.system.bodyArmor.value,4);
+  // The clean-up fails too: the leftover item is named.
+  const remove=p.deleteEmbeddedDocuments;p.deleteEmbeddedDocuments=async()=>{};
+  assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the change of body armor could not be saved \(the update was refused\)\. A "Previously recorded body armor" item was added and could not be removed again: the GM deletes it/);
+  assert.equal(count(),2);p.deleteEmbeddedDocuments=remove;await p.deleteEmbeddedDocuments("Item",[p.items.at(-1).id]);
+  // The old record cannot be made into an item: nothing is overwritten.
+  const create=p.createEmbeddedDocuments;p.createEmbeddedDocuments=async()=>[];p.update=update;
+  assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the record of the armor being taken off could not be saved \(its creation was refused\); nothing changed\./);
+  assert.equal(p.system.bodyArmor.value,4);assert.equal(p.system.wornArmor??"","");
+  p.createEmbeddedDocuments=create;await command("wearPersonalArmor",p,{itemId:armor.id});
+  assert.equal(count(),2);assert.equal(p.system.wornArmor,armor.id);assert.equal(p.items.at(-1).system.durability.value,4);
+});
+
+test("paint on worn face equipment that is not saved is reported for the GM, not as recorded",async()=>{
+  const p=person(),mask=await add(p,"gasMask");await command("wearPersonalVision",p,{itemId:mask.id,mode:"worn"});
+  const update=p.update;p.update=refuse.cancel;
+  const report=await command("recordPersonalPaint",p,{});p.update=update;
+  assert.match(report,/paint on worn face equipment could not be saved \(the update was refused\); the GM records it by hand\./);assert.notEqual(mask.system.painted,true);
+  assert.match(await command("recordPersonalPaint",p,{}),/paint recorded on worn face equipment/);assert.equal(mask.system.painted,true);
+});

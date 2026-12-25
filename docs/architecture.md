@@ -414,6 +414,10 @@ equipment and its cleaning, body armor and recharging.
 - First aid rolls, then saves the casualty's record; unsaved, the attempt does
   not count. The helper's skill points are a second character's update: if
   they are not saved the treatment stands and the report names them.
+- Body armor recorded on the character without an Item (an older record)
+  first becomes an Item, which an Actor update cannot create. That creation is
+  confirmed first and undone if the change is not saved; if it cannot be
+  undone, the error names the extra Item.
 - A refill charges funds through the funds ledger first. If the rounds are
   then not added, the error says the charge was made.
 
