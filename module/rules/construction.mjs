@@ -396,7 +396,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cutters.length&&spikeSets.length)errors.push("A brush blade cannot be combined with bumper spikes.");
   // Compendium 1990 p. 85: one discharger for each 7.5 feet of the facing it is fixed to.
   errors.push(...dischargerErrors(items,body));
-  errors.push(...hubErrors(items));
+  errors.push(...hubErrors(items,{body}));
   errors.push(...podErrors(items,body));
   if(streamlined&&racing)errors.push("A racing body cannot be streamlined.");
   if(lightFrame&&racing)errors.push("A racing body cannot take a lightweight frame.");

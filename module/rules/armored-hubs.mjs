@@ -18,10 +18,21 @@ export const HUB_INTERCEPTION=4;
 const data=item=>item.system??item;
 // The side of the vehicle a wheel position faces; null for a wheel on the centre line.
 export const hubSide=corner=>typeof corner!=="string"?null:corner.endsWith("-left")?"left":corner.endsWith("-right")?"right":null;
+// A cycle's wheels sit on the centre line and show both sides: each takes a hub on its left and one on its right
+// (p. 85: a cycle buys two, one for each side).
+export const CYCLE_HUB_POSITIONS=Object.freeze(["front-left","front-right","rear-left","rear-right"]);
+const isCycle=design=>vehicleFamily(design?.body??"midsize")==="cycle";
 // The wheel positions of a design that can carry a hub: each outside wheel that faces a side.
 export function hubPositions(design) {
   const family=vehicleFamily(design.body),wheels=design.wheels??(family==="cycle"?2:family==="trike"?3:4);
-  return family==="cycle"?[]:[...new Set(wheelPositions(design,wheels))].filter(corner=>hubSide(corner));
+  return family==="cycle"?[...CYCLE_HUB_POSITIONS]:[...new Set(wheelPositions(design,wheels))].filter(corner=>hubSide(corner));
+}
+// The tire a hub at `corner` covers: the first tire at that position, or on a cycle the centre-line wheel at that end.
+// Only a vehicle whose wheels are all on the centre line is read as a cycle here: a trike's single wheel takes no hub.
+export function hubTireIndex(tires,corner) {
+  const own=tires.findIndex(tire=>tire.corner===corner);
+  if(own>=0||!hubSide(corner)||tires.some(tire=>hubSide(tire.corner)))return own;
+  return tires.findIndex(tire=>tire.corner===corner.replace(/-(left|right)$/,""));
 }
 // The most points one hub can carry in an armor type with weight factor `weightFactor`.
 export const hubMaxPoints=(weightFactor=1)=>Math.floor(HUB_WEIGHT_LIMIT/(HUB_WEIGHT*weightFactor)+1e-8);
@@ -29,7 +40,6 @@ export const hubMaxPoints=(weightFactor=1)=>Math.floor(HUB_WEIGHT_LIMIT/(HUB_WEI
 // The price and weight of one hub. `factors`: the armor type's [cost, weight] factors.
 export function hubConstruction(design,item,factors=[1,1]) {
   const record=data(item);
-  if(vehicleFamily(design.body)==="cycle")throw new Error("Armored hubs on a cycle are not supported yet.");
   if(!hubPositions(design).includes(record.guardCorner))throw new Error("Fit the armored hub to an outside wheel that faces the vehicle's side.");
   if((record.armorType??"plastic")!==(design.armorType??"plastic"))throw new Error("Hub armor must match the vehicle armor material.");
   const points=finite(record.guardArmor?.max??0,"Hub armor",{min:1,integer:true}),weight=HUB_WEIGHT*points*factors[1];
@@ -41,10 +51,15 @@ export const isHub=item=>data(item).kind===HUB_KIND;
 export const installedHubs=items=>items.filter(item=>isHub(item)&&data(item).location!=="cargo");
 export const workingHubs=items=>installedHubs(items).filter(item=>(data(item).guardArmor?.value??0)>0);
 // The hub that covers tire `index`: at a paired position only the first tire listed there is the outside one.
-export function hubForTire(items,tires,index) {
+// A cycle's centre-line wheel has a hub on each side: the one facing `side` covers it, or with no side given (a
+// cloud all around the wheel) the first that still has armor.
+export function hubForTire(items,tires,index,side) {
   const corner=tires[index]?.corner;
-  if(!hubSide(corner)||tires.findIndex(tire=>tire.corner===corner)!==index)return null;
-  return workingHubs(items).find(item=>data(item).guardCorner===corner)??null;
+  if(typeof corner!=="string"||tires.findIndex(tire=>tire.corner===corner)!==index)return null;
+  const hubs=workingHubs(items).filter(item=>!data(item).onSidecar);
+  if(hubSide(corner))return hubs.find(item=>data(item).guardCorner===corner)??null;
+  const own=hubs.filter(item=>hubSide(data(item).guardCorner)&&hubTireIndex(tires,data(item).guardCorner)===index);
+  return (side===undefined?own[0]:own.find(item=>hubSide(data(item).guardCorner)===side))??null;
 }
 // A hub stops damage only when the shot comes from the side its wheel faces.
 export const hubFaces=(corner,side)=>hubSide(corner)!==null&&hubSide(corner)===side;
@@ -62,8 +77,10 @@ export function hubRows(design,items,weightFactor=1) {
 }
 
 // What is wrong with a design's hubs beyond each hub's own construction; an empty list when nothing is.
-export function hubErrors(items) {
+export function hubErrors(items,design) {
   const hubs=installedHubs(items),errors=[];
+  // A cycle's wheel takes two hubs, one for each side (p. 85).
+  if(isCycle(design)&&["front","rear"].some(end=>new Set(hubs.filter(item=>!data(item).onSidecar&&[`${end}-left`,`${end}-right`].includes(data(item).guardCorner)).map(item=>data(item).guardCorner)).size===1))errors.push("A cycle's wheel needs an armored hub on each side: fit the other side or take this one off.");
   if(hubs.some(item=>(data(item).quantity??1)!==1))errors.push("Record each armored hub as a separate item.");
   if(hubs.some(item=>data(item).onSidecar))errors.push("Armored hubs on a sidecar are not supported yet.");
   const corners=hubs.map(item=>data(item).guardCorner);

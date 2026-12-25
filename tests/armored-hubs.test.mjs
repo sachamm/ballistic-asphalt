@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction,ARMOR} from "../module/rules/construction.mjs";
-import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubFaces,hubIntercept,hubErrors,hubRows,workingHubs} from "../module/rules/armored-hubs.mjs";
+import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubTireIndex,hubFaces,hubIntercept,hubErrors,hubRows,workingHubs} from "../module/rules/armored-hubs.mjs";
 import {armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
 import {STATUS_KINDS} from "../module/rules/equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -40,9 +40,25 @@ test("a hub goes on an outside wheel that faces a side",()=>{
   assert.deepEqual(hubPositions({...car,wheels:6}),["front-left","front-right","rear-left","rear-right"]);
   assert.deepEqual(hubPositions({body:"trikeMedium",wheels:3}),["rear-left","rear-right"]);
   assert.deepEqual(hubPositions({body:"trikeMedium",wheels:3,reversed:true}),["front-left","front-right"]);
-  assert.deepEqual(hubPositions({body:"cycleMedium",wheels:2}),[]);
+  // A cycle's two wheels each take a hub on the left and one on the right.
+  assert.deepEqual(hubPositions({body:"cycleMedium",wheels:2}),["front-left","front-right","rear-left","rear-right"]);
   assert.throws(()=>hubConstruction({body:"trikeMedium",wheels:3,armorType:"plastic"},hub("front",2)),/outside wheel that faces the vehicle's side/);
-  assert.throws(()=>hubConstruction({body:"cycleMedium",wheels:2,armorType:"plastic"},hub("front",2)),/cycle are not supported yet/);
+  assert.throws(()=>hubConstruction({body:"cycleMedium",wheels:2,armorType:"plastic"},hub("front",2)),/outside wheel that faces the vehicle's side/);
+  assert.deepEqual(hubConstruction({body:"cycleMedium",wheels:2,armorType:"plastic"},hub("front-left",2)),{weight:8,cost:20});
+  // p. 85: a cycle buys two, one for each side of the wheel.
+  const cycle={body:"cycleMedium"};
+  assert.deepEqual(hubErrors([hub("front-left",2),hub("front-right",2)],cycle),[]);
+  assert.deepEqual(hubErrors([hub("front-left",2),hub("rear-right",2)],cycle).length,1);
+  assert.match(hubErrors([hub("front-left",2)],cycle)[0],/needs an armored hub on each side/);
+  assert.deepEqual(hubErrors([hub("front-left",2)],car),[],"a car's hubs need no partner");
+  // The wheel a cycle's hub covers, and the hub that faces a shot.
+  const wheels=[{corner:"front"},{corner:"rear"}],pair=[hub("front-left",2),hub("front-right",3)];
+  assert.deepEqual([hubTireIndex(wheels,"front-left"),hubTireIndex(wheels,"rear-right"),hubTireIndex(wheels,"front"),hubTireIndex([{corner:"front-left"}],"front-left")],[0,1,0,0]);
+  // A hub left on a trike never covers its single wheel.
+  const trike=[{corner:"front"},{corner:"rear-left"},{corner:"rear-right"}],reversed=[{corner:"front-left"},{corner:"front-right"},{corner:"rear"}];
+  assert.deepEqual([hubTireIndex(trike,"front-left"),hubForTire([hub("front-left",2)],trike,0,"left"),hubForTire([hub("front-left",2)],trike,0),hubTireIndex(reversed,"rear-left"),hubForTire([hub("rear-left",2)],reversed,2,"left")],[-1,null,null,-1,null]);
+  assert.equal(hubErrors([hub("front-left",2),hub("front-left",3)],cycle).length,2,"two on one side: a duplicate and a missing partner");
+  assert.deepEqual([hubForTire(pair,wheels,0,"left")?.id,hubForTire(pair,wheels,0,"right")?.id,hubForTire(pair,wheels,0,"front"),hubForTire(pair,wheels,1,"left"),hubForTire(pair,wheels,0)?.id],["hub-front-left","hub-front-right",null,null,"hub-front-left"]);
   assert.deepEqual(hubErrors([hub("front-left",2),hub("front-right",2)]),[]);
   assert.deepEqual(hubErrors([hub("front-left",2),hub("front-left",3)]),["Install only one armored hub at each wheel position."]);
   assert.deepEqual(hubErrors([hub("front-left",2,{quantity:2})]),["Record each armored hub as a separate item."]);
@@ -85,7 +101,8 @@ test("the sheet lists every wheel that can carry a hub, and a fitted hub the des
   assert.deepEqual(hubRows(car,[hub("front-left",4,{guardArmor:{value:1,max:4}})]),[{corner:"front-left",fitted:4,left:1,max:10},{corner:"front-right",fitted:0,left:0,max:10},{corner:"rear-left",fitted:0,left:0,max:10},{corner:"rear-right",fitted:0,left:0,max:10}]);
   assert.deepEqual(hubRows(car,[],1.1).map(row=>row.max),[9,9,9,9]);
   // A body changed to a cycle, or a trike reversed: the hub stays listed so it can be taken off, and takes no new points.
-  assert.deepEqual(hubRows({body:"cycleMedium",wheels:2},[hub("rear-left",3)]),[{corner:"rear-left",fitted:3,left:3,max:0}]);
+  assert.deepEqual(hubRows({body:"cycleMedium",wheels:2},[hub("rear-left",3)]).map(row=>[row.corner,row.fitted,row.max]),[["front-left",0,10],["front-right",0,10],["rear-left",3,10],["rear-right",0,10]]);
+  assert.deepEqual(hubRows({body:"trikeMedium",wheels:3},[hub("front-left",3)]).map(row=>[row.corner,row.fitted,row.max]),[["rear-left",0,10],["rear-right",0,10],["front-left",3,0]]);
   assert.deepEqual(hubRows({body:"trikeMedium",wheels:3,reversed:true},[hub("rear-left",3)]).map(row=>[row.corner,row.fitted,row.max]),[["front-left",0,10],["front-right",0,10],["rear-left",3,0]]);
   assert.deepEqual(hubRows(car,[hub("front-left",3,{location:"cargo"}),hub("front-left",3,{onSidecar:true})]).map(row=>row.fitted),[0,0,0,0]);
 });
@@ -176,11 +193,50 @@ test("in play damage that gets through a wheel shroud meets the hub next, each w
   assert.deepEqual([shroud.system.guardArmor.value,hubsOf(b)[0].system.guardArmor.value,b.system.tires[0].value],[0,3,9]);
 });
 
-test("in play a hub left on a vehicle changed to a cycle can still be removed",async()=>{
+test("in play a hub left on a vehicle changed to a trike can still be removed",async()=>{
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);allow();
   await command("configureWheelHub",a,{corner:"front-left",points:3});
-  a.system.design.body="cycleMedium";a.system.design.wheels=2;
-  await assert.rejects(command("configureWheelHub",a,{corner:"front-left",points:2}),/cycle are not supported yet/);
+  a.system.design.body="trikeMedium";a.system.design.wheels=3;
+  await assert.rejects(command("configureWheelHub",a,{corner:"front-left",points:2}),/outside wheel that faces the vehicle's side/);
   assert.match(await command("configureWheelHub",a,{corner:"front-left",points:0}),/armored hub removed/);
   assert.equal(hubsOf(a).length,0);
+});
+
+// A cycle with a 3-point hub on each side of both wheels; the shooter is at its left side or dead ahead.
+async function cycleRange(side) {
+  allow();
+  const p=driver("Gunner"),r=driver("Rider"),a=vehicle("Shooter",p),c=vehicle("Cycle",r);game.actors.push(p,r,a,c);
+  c.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0};
+  c.system.tires=[{label:"Tire 1",corner:"front",value:4,max:4},{label:"Tire 2",corner:"rear",value:4,max:4}];
+  for(const corner of ["front-left","front-right","rear-left","rear-right"])await command("configureWheelHub",c,{corner,points:3});
+  const weapon=await gun(a);weapon.system.damage="5";
+  const source=token(a,400,1200,0),target=token(c,400,800,{left:270,front:180}[side]);canvas.scene=scene;await command("start");
+  // 2d6: the shot hits, then the location roll gives a wheel (11). Every single die shows 3; a pick takes the first.
+  let pairs=0;const Original=globalThis.Roll;
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){const two=this.formula==="2d6";this.total=two?(pairs++?11:12):/^\d+$/.test(this.formula)?Number(this.formula):this.formula==="1d6"?3:1;this.dice=/d/.test(this.formula)?[{results:[{result:this.total,active:true}]}]:[];return this;}};
+  try{await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side,modifier:5});const report=String(await command("next"));return {c,report,hubs:Object.fromEntries(hubsOf(c).map(item=>[item.system.guardCorner,item.system.guardArmor.value]))};}
+  finally{globalThis.Roll=Original;}
+}
+
+test("in play a cycle's hub on the side shot at meets the hit first; the other side's is untouched",async()=>{
+  const f=await cycleRange("left");
+  assert.match(f.report,/hub intercepted \(3\), absorbed 3/);
+  const struck=f.c.system.tires.findIndex(tire=>tire.value<4),end=["front","rear"][struck];
+  assert.equal(f.c.system.tires[struck].value,2,"5 damage, 3 stopped by the hub");
+  assert.deepEqual([f.hubs[`${end}-left`],f.hubs[`${end}-right`]],[0,3]);
+});
+
+test("in play a cycle's hubs do nothing for a wheel hit from the front",async()=>{
+  const f=await cycleRange("front");
+  assert.doesNotMatch(f.report,/hub/);
+  assert.equal(f.c.system.tires[0].value,0);
+  assert.deepEqual(Object.values(f.hubs),[3,3,3,3]);
+});
+
+test("a cycle is built with hubs in pairs, and priced for each",()=>{
+  const base={body:"cycleHeavy",plant:"cycle3",suspension:"heavy",tire:"standard"},one=hub("front-left",3),two=hub("front-right",3);
+  const plain=construction(base),paired=construction({...base,items:[one,two]}),single=construction({...base,items:[one]});
+  assert.deepEqual([paired.cost-plain.cost,paired.weight-plain.weight],[60,24]);
+  assert.ok(!paired.errors.some(error=>/hub/.test(error)),paired.errors.join("; "));
+  assert.ok(single.errors.some(error=>/needs an armored hub on each side/.test(error)));
 });
