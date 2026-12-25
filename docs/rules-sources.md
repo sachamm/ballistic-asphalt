@@ -68,14 +68,16 @@ out, as Foundry itself tests tokens against the Region (`regionOutline` in
 - A Region that makes two or more separate areas, or has a hole inside it, is
   still reported, with the number of areas and holes, and so is one whose
   outline cannot be read (no client polygon tree). A Region restricted by
-  walls (Foundry's movement restriction) is read only from its saved shapes,
-  because its clipped outline depends on the walls; any other shape on it is
-  reported as before.
+  walls (Foundry's movement restriction) is read only from a plain saved
+  rectangle or polygon, because its clipped outline depends on the walls; any
+  other shape on it is reported with that reason.
 - The GM terrain form and `configureTerrainRegion` admit exactly what
   movement reads, through the same outline.
 - An obstacle read through its outline is met and struck like any other, but
   cannot be picked up: a put-down recreates only a plain rectangle or
-  polygon, and the refusal says so. `terrainEventCandidates` turns contacts into ordered terrain event
+  polygon, and the refusal says so.
+
+`terrainEventCandidates` turns contacts into ordered terrain event
 candidates and `terrainEventResolver` settles each one as it is reached;
 `processZones` resolves them with road-field events after vehicle movement
 through `module/services/terrain-regions.mjs` (tests: `tests/terrain-regions.test.mjs`). The

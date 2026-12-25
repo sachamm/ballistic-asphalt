@@ -240,7 +240,8 @@ clear pavement. Ordinary car wear is checked at turn beginnings.
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
 with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
-long as together they make one area with no holes (and no behaviors). Then open the Region's configuration
+long as together they make one area with no holes (and no behaviors). A Region
+restricted by walls must be one plain rectangle or polygon. Then open the Region's configuration
 sheet and choose **Ballistic Asphalt terrain** from its header menu (GMs only).
 Pick the kind, fill in the values it asks for and select **Save terrain**;
 **Remove terrain tag** clears it. The form explains, as you type, why a tag

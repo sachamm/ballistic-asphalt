@@ -45,7 +45,11 @@ test("Foundry's outline is one area without holes, or a reason; none without a p
   assert.deepEqual(regionOutline({polygonTree:tree(node(square),node([2,2,4,2,4,4],true))}),{problem:"Terrain regions must be one area without holes; this one makes 1 separate area with 1 hole."});
   assert.deepEqual(regionOutline({polygonTree:tree()}),{problem:"The Region has no area."});
   assert.equal(regionOutline({}),null);
-  assert.equal(regionOutline({restriction:{enabled:true},polygonTree:tree(node(square))}),null);
+  assert.deepEqual(regionOutline({restriction:{enabled:true},polygonTree:tree(node(square))}),{problem:"Regions restricted by walls are read only from one plain rectangle or polygon, because the walls clip their outline."});
+  // A restricted plain rectangle is still read from its saved data; a restricted ellipse is reported with the reason.
+  const restricted={problem:"Regions restricted by walls are read only from one plain rectangle or polygon, because the walls clip their outline."};
+  assert.equal(sceneTerrainRegions([{id:"r",shapes:[rect(0,0,10,10)],terrain:{kind:"debris"},outline:restricted}],1).regions.length,1);
+  assert.equal(sceneTerrainRegions([{id:"e",shapes:[ellipse(5,5,5,5)],terrain:{kind:"debris"},outline:restricted}],1).unsupported[0].reason,restricted.problem);
   assert.equal(regionOutline({get polygonTree(){throw new Error("no canvas");}}),null);
 });
 
@@ -104,4 +108,9 @@ test("the GM form and the terrain tag admit exactly the Regions movement reads",
 test("an obstacle Foundry outlines but its saved data can't give is struck, not carried",()=>{
   const source={shapes:[ellipse(50,50,20,10)],flags:{"ballistic-asphalt":{terrain:{kind:"obstacle"}}}};
   assert.throws(()=>obstacleRegionData(source),{name:"RangeError",message:/^Only an obstacle drawn as one plain rectangle or polygon can be carried: Region shape type "ellipse"/});
+  // An immovable or non-obstacle Region, or bad terrain data, is refused for that reason, not its shape.
+  assert.throws(()=>obstacleRegionData({...source,flags:{"ballistic-asphalt":{terrain:{kind:"obstacle",immovable:true}}}}),{message:"Only movable obstacle Regions can be carried."});
+  assert.throws(()=>obstacleRegionData({...source,flags:{"ballistic-asphalt":{terrain:{kind:"debris"}}}}),{message:"Only movable obstacle Regions can be carried."});
+  assert.throws(()=>obstacleRegionData({...source,flags:{}}),{message:"Only movable obstacle Regions can be carried."});
+  assert.throws(()=>obstacleRegionData({shapes:[rect(0,0,10,10)],flags:{"ballistic-asphalt":{terrain:{kind:"nonsense"}}}}),error=>error instanceof RangeError&&!/plain rectangle/.test(error.message));
 });

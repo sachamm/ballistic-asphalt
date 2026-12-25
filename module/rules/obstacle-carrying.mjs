@@ -297,12 +297,13 @@ const bound=value=>value===null||value===undefined?null:finite(value,"Region ele
 export function obstacleRegionData(source) {
   if(!source||typeof source!=="object")throw new RangeError("The carried obstacle record is missing.");
   const terrain=source.flags?.["ballistic-asphalt"]?.terrain;
-  const {regions:[checked],unsupported}=sceneTerrainRegions([{id:"carried",shapes:source.shapes,terrain:terrain??null}],1);
-  // A Region read only through Foundry's outline (an ellipse, a rotated rectangle, several shapes) is struck by
-  // movement but has no plain shape a put-down could recreate, so it is not carried.
-  if(!checked)throw new RangeError(unsupported[0]?`Only an obstacle drawn as one plain rectangle or polygon can be carried: ${unsupported[0].reason}`:"Only movable obstacle Regions can be carried.");
+  if(terrain===undefined||terrain===null)throw new RangeError("Only movable obstacle Regions can be carried.");
   const {kind,immovable}=terrainRegionData(terrain);
   if(!obstacleCarryable({kind,immovable}))throw new RangeError("Only movable obstacle Regions can be carried.");
+  // A Region read only through Foundry's outline (an ellipse, a rotated rectangle, several shapes) is struck by
+  // movement but has no plain shape a put-down could recreate, so it is not carried.
+  const {regions:[checked],unsupported}=sceneTerrainRegions([{id:"carried",shapes:source.shapes,terrain}],1);
+  if(!checked)throw new RangeError(`Only an obstacle drawn as one plain rectangle or polygon can be carried: ${unsupported[0]?.reason??"its shape could not be read"}`);
   const [shape]=source.shapes;
   const clean=shape.type==="rectangle"
     ?{type:"rectangle",x:shape.x,y:shape.y,width:shape.width,height:shape.height,anchorX:0,anchorY:0,rotation:0,gridBased:false,hole:false}

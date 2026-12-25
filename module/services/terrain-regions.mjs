@@ -27,17 +27,15 @@ export function pedestrianInRubble(token,{tokenPose}) {
 // `fire: false` for melee).
 export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(token.actor.system,{inRubble:pedestrianInRubble(token,{tokenPose}),fire});
 
-// Saved Region source data only: shapes and flags as persisted, not the
-// prepared client geometry. With a token, Regions whose elevation range or
-// scene levels exclude that token's saved elevation and level are left out.
 // Foundry's own outline of a Region (the client RegionDocument's polygonTree:
 // every shape converted and combined, holes cut out, as Foundry tests tokens
 // against it), for terrain-scene's regionPoints. {points} (scene pixels) when
-// it is one area with no holes, {problem} when it is not, or null when no
-// outline is available (no client polygon tree) or the Region is restricted
-// by walls, whose clipped outline movement does not use.
+// it is one area with no holes, {problem} when it is not or when the Region
+// is restricted by walls (its clipped outline depends on the walls, so only a
+// plain saved shape is read), or null when no client polygon tree exists.
+export const RESTRICTED_OUTLINE="Regions restricted by walls are read only from one plain rectangle or polygon, because the walls clip their outline.";
 export function regionOutline(region) {
-  if(region?.restriction?.enabled)return null;
+  if(region?.restriction?.enabled)return {problem:RESTRICTED_OUTLINE};
   let tree;
   try{tree=region?.polygonTree;}catch{return null;}
   if(!tree||typeof tree[Symbol.iterator]!=="function")return null;
@@ -47,6 +45,10 @@ export function regionOutline(region) {
   const points=Array.from(nodes[0].points??[]);
   return points.length>=6?{points}:{problem:"The Region has no area."};
 }
+// Saved Region source data (shapes and flags as persisted) and Foundry's
+// outline where the client has one (regionOutline). With a token, Regions
+// whose elevation range or scene levels exclude that token's saved elevation
+// and level are left out.
 export function terrainRegionSources(scene,token) {
   const position=token?.toObject(true);
   return (scene?.regions?.contents??[]).flatMap(region=>{
