@@ -66,6 +66,7 @@ test("the design refuses what the engine rules refuse",()=>{
   assert.ok(errors({plant:"gas200",items:[{...tank(),system:{...tank().system,gas:{tank:"light"}}}]}).includes("A fuel tank needs a type and a whole number of gallons."));
   assert.ok(errors({plant:"gas200",items:[tank(),{...beamBatteryPart(),system:{...beamBatteryPart().system,location:"cargo"}}]}).includes("Install a beam battery in the vehicle, not in cargo."));
   assert.throws(()=>construction({...base,plant:"gas999"}),/plant/);
+  assert.ok(construction({body:"cycleHeavy",chassis:"standard",suspension:"heavy",tire:"standard",plant:"gas50",sidecar:"lightSidecar",armor:{front:5,rear:5},items:[tank("light",5),tank("light",5,{onSidecar:true})]}).errors.includes("Install fuel tanks and beam batteries in the main vehicle, not on a sidecar."));
   assert.throws(()=>construction({...base,plant:"gas200",engineMods:["wings"],items:[tank()]}),/engine modification/);
   // A cycle may take an engine that fits it.
   assert.deepEqual(construction({body:"cycleHeavy",chassis:"standard",suspension:"heavy",tire:"standard",plant:"gas50",armor:{front:5,rear:5},items:[tank("light",5)]}).errors,[]);

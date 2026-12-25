@@ -187,6 +187,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     else{tankGallons+=record.gallons;tanks++;}
   }
   usedSpaces+=tankSpaces(tankGallons);
+  if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and beam batteries in the main vehicle, not on a sidecar.");
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
   const activeItems = sidecarAttached ? items : mainItems;
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
