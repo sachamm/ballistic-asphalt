@@ -24,6 +24,9 @@
   those on foot or on a cycle within 1 inch. Occupants behind intact armor
   are safe, a wall between helps, and cases the rules leave open are reported
   for the GM. Flash, tear gas and foam grenades are still unavailable.
+- Hand-held grenade launchers take spare clips: $50 plus five grenades in the
+  order you choose, 1 GE each. Swapping one in takes a turn, like any other hand
+  weapon, and the removed clip keeps the grenades it still holds.
 - An exploding car now scatters its five debris counters automatically at the
   phase end: each lands at a random spot around the wreck (most often about
   1 in out, widely spread), lined up with the quarter-inch grid, and is

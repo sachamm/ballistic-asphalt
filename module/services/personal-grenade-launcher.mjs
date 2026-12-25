@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {launcherItemRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
+import {launcherLoadRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
 import {sightPenalty} from "../rules/personal-effects.mjs";
-import {planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits} from "../rules/personal-grenade-launcher.mjs";
+import {personalLauncherClip,planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -98,7 +98,7 @@ function queued(task) {
 }
 const fresh=(state,deps)=>deps?.readEncounter?deps.readEncounter():state;
 function launcher(actor,itemId) {
-  const item=actor.items.get(itemId),refusal=launcherItemRefusal(item);
+  const item=actor.items.get(itemId),refusal=launcherLoadRefusal(item);
   if(refusal)throw new Error(refusal);
   return item;
 }
@@ -118,7 +118,7 @@ async function loadLauncher(actor,payload,state,user,deps) {
   const item=launcher(actor,payload.itemId),paid=payload.paid===true;
   const plan=planPersonalLauncherLoad(item.system,{rounds:payload.rounds,paid,mode:payload.mode??"replace"});
   // Rounds are only sold for a launcher that could fire them; setup may still repair or unload.
-  if(paid)personalLauncherLimits(item.system);
+  if(paid&&!personalLauncherClip(item))personalLauncherLimits(item.system);
   const step=tracked("the launcher's rounds",item,launcherState,launcherChanges,{ammunition:plan.ammunition.value,capacity:item.system.ammunition.max,grenadeRounds:plan.nextRounds,lastFired:item.system.lastFired??""},LAUNCHER_FIELDS);
   // An encounter that started while the launcher write was pending undoes the load.
   const settled=()=>{
