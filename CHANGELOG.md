@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Beacon mines for the mine layer (Compendium, second edition, 1990,
+  p. 80), for worlds that allow them. They harm nothing. A radar-guided
+  missile or laser-guided rocket that passes within 3 inches is drawn onto
+  them on a 1 or 2 on one die. Hits adding up to 5 points disperse the field.
 - Glow paint bags for the paint bag launcher (Compendium, second edition,
   1990, p. 80), for worlds that allow them.
 - Dart-burst discharger (Compendium, second edition, 1990, p. 85), for

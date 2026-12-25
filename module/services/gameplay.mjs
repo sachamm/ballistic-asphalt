@@ -53,6 +53,7 @@ import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
+import {isBeaconField,beaconDiverts,beaconsPassed,beaconTally} from "../rules/beacon-mines.mjs";
 import {hubForTire,hubTireIndex} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
@@ -2348,7 +2349,8 @@ async function advancePhase(user,payload) {
   // Automatic targeting fires on what has come inside its critical range (Compendium 1990 p. 87).
   summaries.push(...await automaticTargeting(state));
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
-  summaries.push(...await missileFlight(state));
+  const afterSave=[];
+  summaries.push(...await missileFlight(state,afterSave));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
   summaries.push(...await cloudBombBursts(state));
@@ -2357,6 +2359,8 @@ async function advancePhase(user,payload) {
   summaries.push(...await tearGasExposures(state,{roll,tokenPose,roadZones,scenes:()=>[encounterScene(state)].filter(Boolean)}));
   // What those resolved (grenade landings, detonations, queued hits) is saved before any hit's record or write: a stopped hit is discardable and a retry never rerolls the landing.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
+  // What must wait for that save: a beacon field's counter goes only once its dispersal is recorded.
+  for(const task of afterSave)await task();
   const settleQueue=async()=>{
     // Queued hits need the GM-only store, made before any hit; one lost with hits queued stops the head with its note.
     if(state.pending.length) {
@@ -3737,7 +3741,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,first,second,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -3796,6 +3800,14 @@ async function strike(shot,count,state,{beam=false}={}) {
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
   for(let i=0;i<count;i++)attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
+  // Beacon mines a guided rocket passes may draw it off (Compendium 1990 p. 80): one die for each field it passes, in
+  // order; on a 1 or 2 it hits those mines, not its target. A field these rockets have dispersed draws no more.
+  const beaconHits=[];
+  if(guided&&beam&&!ground)for(const attack of attacks)for(const beacon of shot.beacons??[]) {
+    if(beaconTally(state.beaconDamage,beaconHits).dispersed.includes(beacon.key))continue;
+    const drawn=(await roll("1d6")).total;if(!beaconDiverts(drawn))continue;
+    const result=await roll(data.damage);attack.hit=false;attack.diverted=true;beaconHits.push({...beacon,die:drawn,amount:Math.max(0,result.total),dice:result.dice});break;
+  }
   // A targeting beam does no damage: its hit only lights the target.
   if(data.targetingLaser===true&&!ground)return {attacks,hits,damage,burstReports,lit:attacks.some(attack=>attack.hit)};
   // A training round's hit rolls and queues nothing.
@@ -3823,7 +3835,7 @@ async function strike(shot,count,state,{beam=false}={}) {
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
-  return {attacks,hits,damage,burstReports,...(harmless?{harmless}:{})};
+  return {attacks,hits,damage,burstReports,...(harmless?{harmless}:{}),...(beaconHits.length?{beacons:beaconHits}:{})};
 }
 
 // What a shot writes and reports, from its aim and its dice.
@@ -3865,9 +3877,9 @@ function resolveShot(actor,shot,rolled,state) {
   }
   const fields=ground&&!bagField&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
-  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):bagField?"the bag bursts on the way; nothing is laid":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):bagField?"the bag bursts on the way; nothing is laid":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}`};
 }
-const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
+const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
 const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
 // What became of the shot's misses, when the shooter let them carry on.
 function carriedText({carry},{attacks,carried},queued) {
@@ -3885,6 +3897,30 @@ export function keyData(value) {
   if(Array.isArray(value))return value.map(keyData);
   const proto=value&&typeof value==="object"?Object.getPrototypeOf(value):undefined;
   return proto===Object.prototype||proto===null?Object.fromEntries(Object.entries(value).map(([name,entry])=>[name,keyData(entry)])):value;
+}
+// The live beacon mine fields a guided weapon's straight flight passes within 3 inches of, the first reached first
+// (Compendium 1990 p. 80). Read from the scene as it is; a shot's plan keeps the list in its key.
+function beaconsOnPath(scene,from,to,state,level) {
+  const scale=scene.grid.size*15/scene.grid.distance;
+  return beaconsPassed(from,to,roadZones(scene,scale,state).filter(zone=>isBeaconField(zone.data)&&!mineGoneOff(scene,zone.drawing,state)&&fieldReachesLevel(zone.levels,level))).map(zone=>({id:zone.drawing.id,scene:scene.id,key:mineFieldKey(scene,zone.drawing),x:zone.pose.x,y:zone.pose.y}));
+}
+// What the rockets drawn off did. Whether a field is dispersed is said once its damage is recorded (followUps).
+function beaconText(hits) {
+  if(!hits?.length)return "";
+  return ` ${hits.length===1?"One rocket is":`${hits.length} rockets are`} drawn off by beacon mines (${hits.map(hit=>`1d6 = ${hit.die}, ${hit.amount} damage to them`).join("; ")}).`;
+}
+// Records what drawn-off weapons did to beacon fields: the damage each has taken is kept in the encounter, and a
+// field that has taken 5 points or more is recorded as gone. Returns the hits whose field this dispersed.
+function recordBeaconHits(state,hits) {
+  const {totals,dispersed}=beaconTally(state.beaconDamage,hits);
+  state.beaconDamage=totals;
+  if(dispersed.length)state.detonatedMines=[...(state.detonatedMines??[]),...dispersed];
+  return dispersed.map(key=>hits.find(hit=>hit.key===key));
+}
+// Takes a dispersed beacon field's counter off its scene; one that cannot be found is already gone.
+async function removeBeaconCounter(hit) {
+  const scene=game.scenes?.get?.(hit.scene)??(canvas.scene?.id===hit.scene?canvas.scene:null),drawing=scene?.drawings?.get?.(hit.id);
+  return drawing?removeMineCounter(scene,drawing,"beacon mine"):"";
 }
 function keyed(shot) {
   const {weapon,...rest}=shot;
@@ -4026,6 +4062,7 @@ async function detonateMines(actor,payload,state,user) {
   // The drawing's flags alone are not trusted: the field must match a deployment recorded in this encounter.
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
+  if(isBeaconField(zone.data))throw new Error("Beacon mines work from the moment they are laid; there is nothing to set off.");
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   const burst=await mineBlast(scene,zone,effect,state,hits,summaries);
@@ -4088,6 +4125,20 @@ async function followUps(actor,results,state,note) {
       missed.push("the missile's flight could not be recorded (the GM has the reason); the GM moves it and rolls for it by hand");
     }
   }
+  // What drawn-off rockets did to beacon mine fields is recorded in the encounter, read back, before a dispersed counter is removed.
+  const beaconHits=results.flatMap(result=>result.beacons??[]),extra=[];
+  if(beaconHits.length) {
+    const before={damage:state.beaconDamage,gone:state.detonatedMines};let dispersed=[];
+    const recorded=encounterHolds(state)?await confirmedWrite(()=>{dispersed=recordBeaconHits(state,beaconHits);return saveEncounter(state);},()=>{try{const now=encounter().beaconDamage??{};return beaconHits.every(hit=>(now[hit.key]??0)>=(state.beaconDamage?.[hit.key]??Infinity));}catch{return false;}}):null;
+    if(!recorded?.saved) {
+      state.beaconDamage=before.damage;state.detonatedMines=before.gone;
+      if(recorded?.error)gmNotice(`${actor.name}: the damage to beacon mines could not be recorded (${rejectionText(recorded.error)}).`);
+      missed.push(`the damage to the beacon mines could not be recorded (${recorded?"the GM has the reason":"the encounter moved on"}); the GM removes a field that has taken 5 points or more`);
+    } else {
+      for(const hit of dispersed)await removeBeaconCounter(hit);
+      if(dispersed.length)extra.push(dispersed.length===1?"The beacon field is dispersed.":`${dispersed.length} beacon fields are dispersed.`);
+    }
+  }
   // A discharger's bursting charge is recorded with the encounter's grenades, read back; one that is not recorded is the GM's to resolve.
   const charges=results.map(result=>result.grenade).filter(Boolean).filter(charge=>!(state.grenades??[]).some(entry=>entry.id===charge.id));
   if(charges.length) {
@@ -4115,7 +4166,7 @@ async function followUps(actor,results,state,note) {
     }
     if(!placed?.length){unplaced.add(field);missed.push(unsure?`${fieldAt(field)} could not be confirmed placed (${failure}); check the scene for it before placing it by hand`:`${placeNote(field)} (${failure})`);}
   }
-  const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})),...(note?[note]:[])];
+  const reports=[...results.map(result=>result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))})),...extra,...(note?[note]:[])];
   if(missed.length){const error=new Error(`${reports.join(" ")} Saved, but not completed: ${missed.join("; ")}.`);error.committed=true;throw error;}
   return reports;
 }
@@ -4238,7 +4289,7 @@ async function automaticTargeting(state) {
 // The end of a phase for the guided missiles in flight (Compendium 1990 p. 77): each flies on toward its target, and
 // one that reaches it is rolled for. One that has lost its sight of the target, its fuel or (wire-guided) its firer
 // comes down where it is and bursts. A missile is taken off the list before anything it does is written.
-async function missileFlight(state) {
+async function missileFlight(state,afterSave=[]) {
   const reports=[];
   for(const missile of [...(state.missiles??[])]) {
     const actor=await fromUuid(missile.actor),weapon=actor?.items?.get(missile.weapon),source=foundry.utils.fromUuidSync(missile.source),target=foundry.utils.fromUuidSync(missile.target);
@@ -4260,6 +4311,22 @@ async function missileFlight(state) {
     const aim=()=>supportedTarget(aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0,missile}));
     let shot;try{assertSupportedRecord(actor);shot=aim();}catch(error){await lost(`loses its target (${rejectionText(error)})`);continue;}
     const name=target.name??target.actor.name,step=missileStep(missile.pose,shot.second);
+    // Beacon mines this stretch passes may draw a radar-guided missile off (Compendium 1990 p. 80): one die for each
+    // field, once a missile; on a 1 or 2 it hits those mines and bursts there.
+    if(missile.kind===RADAR_GUIDED) {
+      let drawn=null;
+      for(const beacon of beaconsOnPath(source.parent,missile.pose,step.arrived?shot.second:{x:step.x,y:step.y},state,levelOf(source)).filter(entry=>!(missile.beacons??[]).includes(entry.key))) {
+        missile.beacons=[...(missile.beacons??[]),beacon.key];
+        const die=(await roll("1d6")).total;if(beaconDiverts(die)){drawn={...beacon,die};break;}
+      }
+      if(drawn) {
+        const result=await roll(weapon.system.damage),hit={...drawn,amount:Math.max(0,result.total)},dispersed=recordBeaconHits(state,[hit]);
+        drop();
+        if(dispersed.length)afterSave.push(()=>removeBeaconCounter(hit));
+        reports.push(`${label} is drawn off by beacon mines (1d6 = ${drawn.die}) and hits them: ${rollReport(weapon.system.damage,result)}${dispersed.length?"; the beacon field is dispersed":""}. It bursts there${await burstAt({x:drawn.x,y:drawn.y})}`);
+        continue;
+      }
+    }
     if(!step.arrived) {
       // The chaff a radar-guided missile flies through counts against its roll when it arrives.
       if(missile.kind===RADAR_GUIDED){const {scale}=tokenPose(source),z=counterElevation(source)+firingHeight({mount:weapon.system.mount});missile.chaff=(missile.chaff??0)+cloudLineDistance({x:missile.pose.x,y:missile.pose.y,z},{x:step.x,y:step.y,z},sceneCloudVolumes(source.parent,scale,roadZones,{state,kinds:[CHAFF_KIND]}));}

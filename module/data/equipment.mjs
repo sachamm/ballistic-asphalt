@@ -352,6 +352,8 @@ Object.assign(AMMUNITION_VARIANTS, {
   wideTriggerMines: {label: "wide-trigger mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 150, ammoWeight: 10, damage: "2d6", fieldLoad: "wideTrigger"},
   // 1d+3 to tires, 1d-2 to the underbody.
   flatChargeMines: {label: "flat-charge mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 100, ammoWeight: 10, damage: "1d6-2", fieldLoad: "flatCharge"},
+  // They harm nothing: guided weapons passing within 3 inches may be drawn onto them (p. 80).
+  beaconMines: {label: "beacon mines", page: 80, weapons: ["mine"], perDie: 0, ammoCost: 200, ammoWeight: 5, damage: "0", fieldLoad: "beacon"},
   // 1d to tires; 1d to the underbody from the plain layer and 2d from the reinforced one; fire modifier 4 for three
   // turns; volatile like a flame weapon (p. 81).
   napalmMines: {label: "napalm mines", page: 81, weapons: ["mine", "improvedMine"], perDie: 0, fieldLoad: "napalm", explosive: true,
