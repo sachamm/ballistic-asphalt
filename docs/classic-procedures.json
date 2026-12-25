@@ -1554,14 +1554,18 @@
           "pedestrian"
         ]
       },
-      "knownDecisions": [],
+      "knownDecisions": [
+        {
+          "owner": "Sacha (ruling, 2026-12-24)",
+          "choice": "Any curb is a D3 hazard, following page 15 over page 62. It counts once per phase and does no tire damage."
+        }
+      ],
       "knownRandomness": [],
       "knownEffects": [
-        "Hitting the described high curb is a D1 hazard."
+        "The printed page 62 value for its high curb is D1; the project uses D3 by ruling."
       ],
       "unresolved": [
-        "Source conflict: PDF62 specifies D1 for its high curb, while PDF15 lists hitting a curb as D3. Applicability/precedence remains unresolved.",
-        "First-contact, repeat exposure, speed and occupant/family interactions need review."
+        "Occupant and family interactions, including pedestrians, need review."
       ],
       "contractStatus": "pending-complete-contract",
       "implementationStatus": "not-mapped",
@@ -4011,13 +4015,17 @@
         "familyRestrictions": "Targets are review obligations, not verified eligibility; full source restrictions remain pending.",
         "options": "Source-granted maneuver/terrain choices require complete applicability and authority contracts."
       },
-      "knownDecisions": [],
+      "knownDecisions": [
+        {
+          "owner": "Sacha (ruling, 2026-12-24)",
+          "choice": "Any curb is a D3 hazard, following page 15 over page 62. It counts once per phase and does no tire damage."
+        }
+      ],
       "knownRandomness": [],
       "knownEffects": [
         "The selected list gives D3 for curb/obstacle/pedestrian contact, D1 for loose debris, D1/D2/D3 for enemy damage bands one-to-five/six-to-nine/ten-or-more, and D2 for driver injury or death."
       ],
       "unresolved": [
-        "PDF62 instead assigns D1 to its described high curb; no precedence or distinct-curb interpretation is selected.",
         "Which damage stage, component/occupant scope, zero damage, repetition and concurrent events need complete contracts."
       ],
       "contractStatus": "pending-complete-contract",
@@ -19954,7 +19962,7 @@
   "sourceConflicts": [
     {
       "id": "classic.curb-hazard",
-      "status": "unresolved",
+      "status": "ruled",
       "candidates": [
         {
           "pdfPage": 15,
@@ -19971,7 +19979,14 @@
         "terrain.high-curb-contact",
         "handling.hazard-classification"
       ],
-      "limits": "No precedence or distinct-curb interpretation selected; the procedure contract remains pending."
+      "limits": "A project ruling, not a source correction: both printed values stay recorded. The procedure contracts remain pending.",
+      "ruling": {
+        "owner": "Sacha",
+        "date": "2026-12-24",
+        "difficulty": 3,
+        "reference": "https://github.com/sachamm/ballistic-asphalt/issues/12#issuecomment-8052987405",
+        "choice": "Any curb is D3, counted once per phase, with no tire damage."
+      }
     }
   ],
   "openObligations": [

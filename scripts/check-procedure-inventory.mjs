@@ -104,7 +104,13 @@ for(const obligation of inventory.openObligations) {
 }
 assert(Array.isArray(inventory.sourceConflicts)&&unique(inventory.sourceConflicts.map(c=>c.id)));
 for(const conflict of inventory.sourceConflicts) {
-  assert(id(conflict.id)&&conflict.status==="unresolved"&&text(conflict.limits));
+  assert(id(conflict.id)&&["unresolved","ruled"].includes(conflict.status)&&text(conflict.limits));
+  // A ruling is a recorded project decision. It keeps both printed values.
+  if(conflict.status==="ruled") {
+    const {owner,date,difficulty,reference,choice}=conflict.ruling??{};
+    assert([owner,reference,choice].every(text)&&/^\d{4}-\d{2}-\d{2}$/.test(date),`Incomplete ruling: ${conflict.id}`);
+    assert(conflict.candidates.some(c=>c.difficulty===difficulty),`Ruling outside the recorded readings: ${conflict.id}`);
+  } else assert.equal(conflict.ruling,undefined,`Ruling on an open conflict: ${conflict.id}`);
   assert(Array.isArray(conflict.candidates)&&conflict.candidates.length>=2);
   for(const candidate of conflict.candidates) {
     assert(pages([candidate.pdfPage])&&allowedPages.has(candidate.pdfPage));
