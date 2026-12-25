@@ -10,6 +10,8 @@ import {MISSILE_SOURCE,JAMMER_SOURCE,MISSILE_SPEED,MISSILE_PHASES,closePenalty,m
 import {vehicleSensors} from "../module/rules/vehicle-sensors.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {dependentDestructions} from "../module/rules/equipment.mjs";
+import {burstSpecification} from "../module/rules/weapon-effects.mjs";
+import {gunnerWeapon} from "../module/rules/computer-gunner.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -26,6 +28,10 @@ test("the missiles, the jammer and the detector as printed",()=>{
   assert.deepEqual(part("radarJammer"),["radarJammer",3000,0,0,true,90]);
   assert.deepEqual(part("radarDetector"),["radarDetector",300,0,0,true,90]);
   assert.deepEqual([MISSILE_SPEED,MISSILE_PHASES],[4,25]);
+  // The 2-inch burst radius is on the weapon list, p. 34.
+  for(const key of ["radarMissile","wireMissile"]){assert.equal(burstSpecification(PRESETS[key].system).radius,2);assert.equal(PRESETS[key].flags["ballistic-asphalt"].supplementalSources[0].page,34);}
+  // A computer gunner is not joined to a guided missile.
+  assert.equal(gunnerWeapon({type:"weapon",system:{...structuredClone(PRESETS.radarMissile.system),location:"equipment"}}),false);
   assert.deepEqual(equipmentGateFor("radarJammer").readyActions,["switchJammer"]);
   assert.deepEqual(equipmentGateFor("radarDetector").readyActions,["passive"]);
   assert.deepEqual([guidedMissile(PRESETS.radarMissile.system),guidedMissile(PRESETS.wireMissile.system),guidedMissile(PRESETS.rocket.system)],["radar","wire",null]);
@@ -86,7 +92,7 @@ test("in play a radar-guided missile is not rolled for at firing; it flies 4 inc
   assert.match(away,/the missile is away/);assert.doesNotMatch(away,/2d6/);
   assert.equal(f.weapon.system.ammunition.value,0);
   assert.equal(encounter().missiles.length,1);
-  assert.deepEqual([encounter().missiles[0].kind,encounter().missiles[0].penalty,encounter().missiles[0].bonus,encounter().pending.length],["radar",0,0,0]);
+  assert.deepEqual([encounter().missiles[0].kind,encounter().missiles[0].penalty,encounter().missiles[0].bonus,encounter().missiles[0].radius,encounter().pending.length],["radar",0,0,2,0]);
   await assert.rejects(f.fire(),/already|empty/);
   // 25 inches: six phases of flight, then it is within one phase's flight.
   let report="";

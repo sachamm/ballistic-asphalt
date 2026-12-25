@@ -9805,7 +9805,12 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   vehicle can guide one all the way.
 - "The firer loses sight of the missile" is checked against walls only.
 - A missile is fired at a vehicle as a whole: not at a tire or turret, a pedestrian or the ground.
-- A missile is fired by a crew member, never on automatic or by a computer gunner.
+- A missile is fired by a crew member, never on automatic or by a computer gunner, and a computer gunner cannot
+  be joined to one.
+- For a wire-guided missile's sight modifier on arrival, the vehicle's own sensors count; what its firer wears
+  (infrared goggles) does not.
+- The weapon list on p. 34 gives both missiles a 2-inch burst radius. It prints a loaded cost of $4,000 for the
+  radar-guided missile, against $3,000 in both its own cost column and the text on p. 77. $3,000 is used.
 - When the jammer's die blocks the missile, it stays on its launcher, and the firing action and the weapon's shot
   for the turn are used. The page says only that the missile cannot target the vehicle.
 - The jammer's die is rolled once, when the missile is fired. A jammer switched on while a missile is already in

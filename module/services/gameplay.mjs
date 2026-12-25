@@ -4054,7 +4054,7 @@ async function missileFlight(state) {
     const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
     if(!actor||!weapon||!source||!target?.actor){await lost("has lost its launcher or its target");continue;}
     // A wire-guided missile's firer must see it: checked where it starts the phase and again where its flight ends.
-    const unseen=()=>{if(missile.kind!==WIRE_GUIDED)return false;const {pose:now,scale}=tokenPose(source);return wallBlocksSight(wallsAt(source),{x:now.x*scale,y:now.y*scale},{x:missile.pose.x*scale,y:missile.pose.y*scale});};
+    const unseen=(point=missile.pose)=>{if(missile.kind!==WIRE_GUIDED)return false;const {pose:now,scale}=tokenPose(source);return wallBlocksSight(wallsAt(source),{x:now.x*scale,y:now.y*scale},{x:point.x*scale,y:point.y*scale});};
     if(missile.kind===WIRE_GUIDED&&firerMoved(missile.firer,tokenPose(source).pose)){await lost("is lost, because its firer moved");continue;}
     if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}
     const aim=()=>supportedTarget(aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0,missile}));
@@ -4067,6 +4067,8 @@ async function missileFlight(state) {
       reports.push(`${label} flies on: ${Number((step.distance-MISSILE_SPEED).toFixed(2))} inches from ${name}`);
       continue;
     }
+    // Its last stretch ends at the target: the firer must see it there too.
+    if(unseen(shot.second)){await lost("is lost, because its firer can no longer see it");continue;}
     const rolled=await rollShot(shot,state);
     if(!encounterHolds(state))throw new Error(`${label}: the encounter moved on as it arrived; nothing was written.`);
     let again;try{assertSupportedRecord(actor);again=aim();}catch(error){again=error instanceof Error?error:new Error(rejectionText(error));}
