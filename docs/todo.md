@@ -126,14 +126,16 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   difficulty, off-road family/suspension/tire handling and off-road crash modifiers.
 - [x] Check ordinary car off-road wear at turn beginnings, honor equipment
   exemptions, stop wear at depleted underbody armor and retain shared tire-loss effects.
-- [ ] Add terrain-region detection and the remaining water,
+- [x] Add terrain-region detection and the remaining water,
   ditch, debris and obstacle workflows; road-condition selection does not cover these.
   (Region detection, debris, obstacles, water and ditch hazards, and surface
   Regions that set road conditions, water deceleration and the water maneuver
   cap, ditch falls, vehicles and rubble, pedestrian rubble movement and fire, the GM Region terrain form, tire
   targeting and dropped weapons in water, off-road roll damage, and debris and
-  obstacles produced by damage, and drowning out are done.
-  Live Foundry v14 verification remains under #13.)
+  obstacles produced by damage, drowning out, once-per-phase repeat entries, water
+  on a running bootlegger or T-stop, and pedestrians in water and ditches (#278)
+  are done; see docs/rules-sources.md. Live Foundry v14 verification remains
+  separate, listed under #186.)
 - [x] Finish cycle/trike handling, damage, sidecars and firing arcs; construction
   support alone does not establish complete gameplay support (deterministic rules,
   saved service workflows, sidecars, jettison, cycle blades, targeting modifiers,
@@ -160,6 +162,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   rounds, spare five-round clips with the one-turn reload (p. 45), on-foot
   firing through the shared grenade flight/landing/fuse lifecycle
   (firing from inside a vehicle and live verification remain open).
+- [x] Add the p. 47 walkie-talkie as carried gear with its price, bulk and range;
+  Classic gives it no action or procedure to automate.
 - [x] Verify deterministic grenade flight/timer clocks, natural-roll deviation,
   independent scatter distances, adjacent placement and reflected bounce helpers.
   Saved delivery, fuses, effect resolution and inventory controls remain below.

@@ -27,7 +27,7 @@ export const itemConcealedFrom=(item,user)=>item?.documentName==="Item"&&item.pa
 export const BUMPER_SPIKE_FACINGS=["front","rear"];
 // Cycle blades (p. 53) and car/trike body blades (p. 57) share the pass and roll rules.
 export const BLADE_KINDS=["cycleBlades","bodyBlades"];
-export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
+export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personalWeapon","personalFireSuit","personalMiniTools","personalExtinguisher","personalBackpack","personalVest","personalVision","personalRadio","personalGrenade","rollCage","safetySeat","brakeControl","activeSuspension","extinguisher","turret","ramplate","decoyRamplate","bumperSpikes","brushcutter","wheelguard","guardActuator","jettisonJoining","cycleBlades","bodyBlades","fakeBlades"];
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));

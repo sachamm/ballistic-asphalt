@@ -49,7 +49,8 @@ import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
 import {sceneSourceView,chooseSceneSource,requireSceneSource} from "./scene-sources.mjs";
 import {terrainRegionSources} from "../services/terrain-regions.mjs";
-import {phaseEndRecoveryControls} from "../services/debris-production.mjs";
+import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-production.mjs";
+import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
 import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rules/construction.mjs";
@@ -209,7 +210,7 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
     const spares=personalReloadSpares(document.items.contents,item);
     const spareLabels=itemActionLabels(spares,{noun:"Spare",fallback:"Unnamed spare"});
     const data=item.system,launcher=data.kind==="personalGrenadeLauncher",launcherClip=personalLauncherClip(item),vest=data.kind==="personalVest",blade=Boolean(data.personalMelee),attachment=data.attachedTo?document.items.get(data.attachedTo)?.name:null,backpack=data.kind==="personalBackpack",stored=data.storedIn?document.items.get(data.storedIn)?.name:null,armor=data.kind==="personalArmor",fireSuit=data.kind==="personalFireSuit",portableKit=data.kind==="personalPortableMedikit",worn=document.system.wornArmor===item.id||document.system.wornFireSuit===item.id||portableKit&&data.wearMode==="worn";
-    const resource=launcher||launcherClip?personalLauncherSummary(data):data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
+    const resource=launcher||launcherClip?personalLauncherSummary(data):data.kind==="personalGrenade"?data.charges.value?data.grenadeFuse==="impact"?"Impact fuse":`${data.grenadeDelay}-second timer`:"Expended grenade":data.vestArmored?`${data.durability.value} / ${data.durability.max} vest DP`:blade?"Melee only":armor?`${worn?document.system.bodyArmor.value:data.durability.value} / ${data.durability.max} armor DP`:fireSuit?`${data.thermalExposure?.turns??0} environmental fire turns`:data.personalBeam?`${data.personalPower.value} internal shots`:data.kind==="personalRadio"?"Voice contact within 3 miles":data.kind==="personalPowerPack"?`${Math.round(data.power.value/3)}% shared charge`:data.kind==="personalExtinguisher"?`${data.charges.value} / 20 uses`:item.type==="component"&&!["personalClip","personalShell"].includes(data.kind)?(STATUS_KINDS.includes(data.kind)?"Available gear":`${data.durability.value} / ${data.durability.max} gear DP`):`${data.ammunition?.value} / ${data.ammunition?.max} rounds`;
     const row={id:item.id,name:item.name,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade",launcher,launcherLoad:launcher||launcherClip,launcherLoadLabel:(launcherClip?clipLabels:weaponLabels).get(item.id)?.label,...launcherLimits(launcher||launcherClip,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(rifle.system.personalProfile)&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||pack.system.kind==="personalVest"&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher,rechargeable:data.personalBeam||data.kind==="personalPowerPack",refillable:!launcher&&!launcherClip&&!data.disposable&&!data.personalBeam&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!data.disposable&&!data.personalBeam,clipsOffered:item.type==="weapon"&&!blade&&!data.disposable&&!data.personalBeam&&(!launcher||launcherLimits(launcher,data).launcherUsable),ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(data.kind!=="personalGrenade"||data.charges.value>0),doubleBarrel:data.doubleBarrel,
       reloadError:reloadErrors?.get(item.id)??"",reloadErrorId:`${id}-reload-${item.id}-error`,
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
@@ -466,6 +467,8 @@ function recordSheet(Base) {
       this._movementAvailabilityHooks=undefined;
       for(const [event,id]of this._utilityHelpHooks??[])Hooks.off(event,id);
       this._utilityHelpHooks=undefined;
+      for(const [event,id]of this._phaseStatusHooks??[])Hooks.off(event,id);
+      this._phaseStatusHooks=undefined;
       try {
         if(this.rendered&&this.isEditable&&this._rulesSupported!==false&&this.form)await this.submit();
         const result=await super.close(options);
@@ -846,6 +849,7 @@ function recordSheet(Base) {
       let view={options:[],available:false,status:"Choose your counter on this scene to list its fixed obstacles."};
       if(token?.parent)try{view=fixedObstacleChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Fixed obstacles could not be read: ${error.message}`};}
       const notes=[`Head-on: ${OBSTACLE_DM_REQUIRED}`,`Sideswipe: ${SIDESWIPE_SIDE_REQUIRED}`];
+      if((view.options??[]).some(option=>option.unbreakable))notes.push("Crash barrier: it never breaks, so no DM is needed; the vehicle takes half its crash damage.");
       if(this.document?.system?.speed===0)notes.push(STATIONARY_VEHICLE);
       if(ramplateAtContact(this.document?.items?.contents??[],"front"))notes.push(`Front impact: ${RAMPLATE_NOT_AUTOMATED}`);
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
@@ -1250,6 +1254,38 @@ function recordSheet(Base) {
       this._movementAvailabilitySignature=JSON.stringify(view);
       return view;
     }
+    // The "This phase" panel: who moves next, what is still due and what
+    // blocks the phase. Other participants' records change without rendering
+    // this sheet, so the panel's text is replaced in place when one of them
+    // updates. View-only; no command is enabled, disabled or sent here.
+    _phaseStatusView(state=encounter()) {
+      const document=this.document;
+      if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
+      let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
+      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm:game.user.isGM,phaseEndWaiting});
+      this._phaseStatusSignature=phaseStatusSignature(view);
+      return view;
+    }
+    _refreshPhaseStatus() {
+      const panel=this.element?.querySelector("[data-phase-status]");if(!panel)return;
+      const before=this._phaseStatusSignature,view=this._phaseStatusView();
+      if(!view||this._phaseStatusSignature===before)return;
+      const set=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
+      set(panel.querySelector("[data-phase-title]"),view.title);
+      const own=panel.querySelector("[data-phase-own]");set(own,view.own);if(own)own.hidden=!view.own;
+      const list=panel.querySelector("[data-phase-lines]");
+      if(list)list.replaceChildren(...view.lines.map(text=>{const item=list.ownerDocument.createElement("li");item.textContent=text;return item;}));
+    }
+    _bindPhaseStatus() {
+      if(this._phaseStatusHooks||this.document?.documentName!=="Actor"||!["vehicle","driver"].includes(this.document.type))return;
+      const refresh=actor=>{
+        if(this._closing||!this.rendered||this._phaseStatusQueued)return;
+        const state=encounter();if(!state?.active||!actor||!state.participants?.includes(actor.uuid))return;
+        this._phaseStatusQueued=true;
+        queueMicrotask(()=>{this._phaseStatusQueued=false;if(!this._closing&&this.rendered)this._refreshPhaseStatus();});
+      };
+      this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
+    }
     _bindMovementAvailability() {
       if(this._movementAvailabilityHooks||this.document?.type!=="vehicle")return;
       const refresh=actor=>{
@@ -1348,6 +1384,7 @@ function recordSheet(Base) {
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindPhaseStatus();
       this._bindUtilityHelp();
       this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
@@ -1368,6 +1405,7 @@ function recordSheet(Base) {
       this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
       this._bindMovementAvailability();
+      this._bindPhaseStatus();
       this._bindUtilityHelp();
       this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
@@ -1700,7 +1738,7 @@ function recordSheet(Base) {
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
-        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",
