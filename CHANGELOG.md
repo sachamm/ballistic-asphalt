@@ -64,6 +64,11 @@
   paint, for the rest of the turn and three more. Inside a vehicle, the same
   roll puts out only that vehicle's fire. All four status grenades are now
   available.
+- Personal equipment actions (backpacks, vests, kits, masks and goggles, body
+  armor, recharging, cleaning) now save the item and the character together.
+  If the save is refused, nothing changes and the request says so, instead of
+  reporting it done with the turn's action spent. A timed change whose last
+  step is not saved stays pending and is tried again at the next phase end.
 - Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
   1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
   rolls once, at the end of their first phase inside: knocked out for five

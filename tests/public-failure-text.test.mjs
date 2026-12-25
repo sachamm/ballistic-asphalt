@@ -81,17 +81,20 @@ test("a completed exit whose stale record cannot be cleared reports no write dia
   assert.ok(gm.includes("The finished exit record could not be confirmed cleared: socket lost."),gm.join("\n"));
 });
 
-test("a portable kit change whose write fails is cancelled publicly without the write's reason",async()=>{
+// Since #35 the kit's new position and the finished operation are one update of the character: a failed write
+// no longer cancels the change with the kit half-recorded, it leaves the change pending for the next phase end.
+test("a portable kit change whose write fails stays pending, publicly without the write's reason",async()=>{
   const p=driver("Kit wearer");p.system.pedestrian={pace:"stationary"};game.actors.push(p);token(p,0,400,0);canvas.scene=scene;
   await command("setupPersonal",p,{preset:"portableMedikit"});const kit=p.items[0];await command("start");
   await command("changePortableKit",p,{itemId:kit.id,mode:"worn"});
-  const update=kit.update.bind(kit);kit.update=async()=>{throw new Error("database offline");};
+  const update=p.update;p.update=async function(change,...rest){if(change.items)throw new Error("database offline");return update.call(this,change,...rest);};
   const gm=gmNotices(),warn=console.warn;console.warn=()=>{};
-  let report;try{report=await phases(10);}finally{kit.update=update;console.warn=warn;}
-  assert.match(report,/equipment change cancelled; the kit's new position could not be confirmed saved \(the GM has the reason\)\./);
+  let report;try{report=await phases(10);}finally{p.update=update;console.warn=warn;}
+  assert.match(report,/the end of the equipment change could not be saved \(the GM has the reason\); it stays pending and is tried again at the next phase end\./);
   assert.doesNotMatch(report,/database offline/);
-  assert.ok(gm.includes("the kit's new position could not be confirmed saved: database offline."),gm.join("\n"));
-  assert.equal(kit.system.wearMode,"carried");
+  assert.ok(gm.includes("Kit wearer: a personal action's update failed (database offline)."),gm.join("\n"));
+  assert.equal(kit.system.wearMode,"carried");assert.equal(p.system.personalOperation.kind,"portableKit");
+  assert.match(await phases(1),/now worn/);assert.equal(kit.system.wearMode,"worn");assert.equal(p.system.personalOperation.kind,undefined);
 });
 
 test("a participant that cannot be read stops the command with a generic chat text",async()=>{

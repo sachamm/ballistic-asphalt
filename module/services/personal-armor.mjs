@@ -3,6 +3,7 @@ import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit,PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
+import {savePerson,itemPatch} from "./person-update.mjs";
 export async function wearPersonalArmor(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change worn armor.");
   if(state.active)throw new Error("Change worn body armor between encounters.");
@@ -14,9 +15,11 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   if(personalLoad(actor.items.contents,capacity)>capacity)throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
   const prior=actor.items.get(actor.system.wornArmor);
   if(prior&&prior.id===armor?.id)throw new Error("This armor is already worn.");
-  if(prior)await prior.update({"system.durability":{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}});
-  else if(actor.system.bodyArmor.max>0)await actor.createEmbeddedDocuments("Item",[{name:"Previously recorded body armor",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",system:{personal:true,kind:"personalArmor",armorProtection:actor.system.bodyArmorType||"legacy",ge:0,durability:{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}}}]);
-  await actor.update({"system.wornArmor":armor?.id??"","system.bodyArmorType":type,"system.bodyArmor":{value:armor?.system.durability.value??0,max:armor?.system.durability.max??0}});
+  // The armor taken off keeps its condition and the character's record changes in one update of the character, read back (#35).
+  const kept={value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max},worn={value:armor?.system.durability.value??0,max:armor?.system.durability.max??0};
+  if(!prior&&actor.system.bodyArmor.max>0)await actor.createEmbeddedDocuments("Item",[{name:"Previously recorded body armor",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",system:{personal:true,kind:"personalArmor",armorProtection:actor.system.bodyArmorType||"legacy",ge:0,durability:{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}}}]);
+  await savePerson(actor,{"system.wornArmor":armor?.id??"","system.bodyArmorType":type,"system.bodyArmor":worn,...(prior?{items:[itemPatch(prior,{"system.durability":kept})]}:{})},
+    ()=>(actor.system.wornArmor??"")===(armor?.id??"")&&actor.system.bodyArmorType===type&&actor.system.bodyArmor.value===worn.value&&actor.system.bodyArmor.max===worn.max&&(!prior||(prior.system.durability.value===kept.value&&prior.system.durability.max===kept.max)),"the change of body armor");
   return `${actor.name}: ${armor?`${armor.name} worn with ${armor.system.durability.value}/${armor.system.durability.max} armor DP`:"body armor removed"}; previous armor condition preserved.`;
 }
 export async function wearFireSuit(actor,payload,state,user) {
