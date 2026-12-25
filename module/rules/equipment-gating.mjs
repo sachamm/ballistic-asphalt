@@ -65,6 +65,7 @@ const PASSIVE_COMPONENT_KINDS = new Set([
   "brakeControl",
   "heavyBrakes",
   "heavyShocks",
+  "tireChains",
   "heavyTransmission",
   "irSight",
   "radarDetector",

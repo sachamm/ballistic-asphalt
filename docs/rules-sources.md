@@ -10305,3 +10305,34 @@ armor. Helpers are in `module/rules/wheelguards.mjs` (`DECOY_GUARD`, `isDecoyGua
 - Decoy weapons and decoy turrets (pp. 83, 86).
 
 Saved worlds are unchanged: the flag is new and off on every existing shroud and hub.
+
+## Tire chains, December 25, 2026 (Issue #27)
+
+Source: Catalog from Hell (1992), p. 89. Hidden in a world until its GM allows the publication. Entered as the
+catalogue part "Tire chain set": $25 and 5 lb for each tire, no space.
+
+**The rule.** Helpers are in `module/rules/tire-chains.mjs`; the weather's part of a difficulty is in
+`module/rules/conditions.mjs`.
+
+- With a working set fitted, light snow, heavy snow and ice add D3 less to a maneuver or hazard than they
+  otherwise would, and never less than nothing: D0, D0 and D1 in place of D2, D3 and D4.
+- The top speed is 10 mph lower.
+- The handling class is one lower.
+- Radial tires and racing slicks give no handling bonus while the set is fitted.
+
+**Decisions.**
+- Deluxe (1985, p. 32) has an earlier form: $20 a tire, no weight, ice at D1 and no snow penalty, with no cost in
+  speed or handling. The later book's form is the one entered; Deluxe is not a publication a world can allow.
+- "Ice and snow" is read as the weather set for the road. A patch laid by an ice dropper keeps its own D4: the
+  same book's snow tires name that patch separately, and the chains' entry does not.
+- Rain is not eased.
+- The set is fitted or taken off between encounters like any other part. While it is fitted its costs apply on
+  every road, dry ones too.
+- In open country the bonus of radials and slicks is already taken back; chains do not take it a second time.
+- A racing slick's extra D4 on a slippery road is worked out from the eased weather.
+
+**Not built.**
+- Snow tires (Catalog from Hell p. 85).
+- Chains on a sidecar's tire, and a set carried as cargo to be fitted during a session.
+
+Saved worlds are unchanged: a set is a new item kind, and a vehicle without one is worked out as before.

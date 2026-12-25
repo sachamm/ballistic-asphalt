@@ -81,7 +81,7 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | --- | --- | --- | --- |
 | Critical hits, as an option: a natural 12, or 11–12 when any roll hits, goes past armor or doubles damage | A world option and a new step in the attack | No | 18 |
 | Second power plant, also in a cargo area at extra cost | Two plants on one vehicle and a switch between them | No | 30 |
-| Tire chains | A tire accessory that lowers the ice penalty and removes the snow one | Part | 32 |
+| Tire chains | A tire accessory that lowers the ice penalty and removes the snow one. Entered in the Catalog from Hell's later form (p. 89), not this one | Part | 32 |
 | Luxury seating in a mini-bus | Passenger space (#28); [Truck Stop](truck-stop.md) has it for long buses | Data | 38 |
 | Quick collision rules | An alternative to the collision procedure we already have. Not worth building | No | 13, 47 |
 | Street scenery | Listed with [Sunday Drivers](sunday-drivers.md), which it repeats | Part | 56 |

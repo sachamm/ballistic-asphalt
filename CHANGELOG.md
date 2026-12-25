@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Tire chains (Catalog from Hell, 1992, p. 89), for worlds that allow them:
+  $25 and 5 lb a tire. Snow and ice add D3 less to a maneuver or hazard. The
+  vehicle is 10 mph slower at the top and one handling class lower, and its
+  radial tires or racing slicks give no handling bonus.
 - Decoy wheel shrouds and decoy hubs (Compendium, second edition, 1990,
   p. 86), for worlds that allow them: $2 and 1 lb each. The first shot or
   flame that meets one destroys it and loses no damage. A decoy need not be

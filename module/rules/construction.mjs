@@ -12,6 +12,7 @@ import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
+import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
@@ -241,7 +242,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // Overdrive (p. 90) is bought the same way. A heavy-duty transmission (p. 89) costs what the body does with its chassis.
     const brakeCost=data.location==="cargo"||data.onSidecar?0:data.kind===HEAVY_BRAKES_KIND?heavyBrakesCost(wheels):data.kind===OVERDRIVE_KIND?overdriveCost(wheels):data.kind===TRANSMISSION_KIND?transmissionCost(frameCost,chassisCost):0;
     // Heavy-duty shock absorbers (p. 86) are bought for every tire: $400 and 5 lb each.
-    const shocked=data.kind===HEAVY_SHOCKS_KIND&&data.location!=="cargo"&&!data.onSidecar,shockCost=shocked?heavyShocksCost(wheels):0,shockWeight=shocked?heavyShocksWeight(wheels):0;
+    const shocked=data.kind===HEAVY_SHOCKS_KIND&&data.location!=="cargo"&&!data.onSidecar,chained=data.kind===TIRE_CHAINS_KIND&&data.location!=="cargo"&&!data.onSidecar,shockCost=(shocked?heavyShocksCost(wheels):0)+(chained?tireChainsCost(wheels):0),shockWeight=(shocked?heavyShocksWeight(wheels):0)+(chained?tireChainsWeight(wheels):0);
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
@@ -366,6 +367,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const shockSets=items.map(item=>item.system??item).filter(data=>data.kind===HEAVY_SHOCKS_KIND);
   if(shockSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Heavy-duty shock absorbers are fitted at the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
   if(shockSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of heavy-duty shock absorbers.");
+  const chainSets=items.map(item=>item.system??item).filter(data=>data.kind===TIRE_CHAINS_KIND);
+  if(chainSets.some(data=>data.location==="cargo"||data.onSidecar))errors.push("Tire chains are fitted on the vehicle's own tires; they cannot be packed as cargo or put on a sidecar.");
+  if(chainSets.reduce((count,data)=>count+(data.quantity??1),0)>1)errors.push("Install only one set of tire chains.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
   if (wheels === 6 && (["subcompact","compact"].includes(body) || racing)) errors.push("This body cannot use six wheels.");
@@ -455,6 +459,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
   if (workingPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
+  // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
+  if (tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
   return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }
