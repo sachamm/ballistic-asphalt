@@ -48,13 +48,13 @@ The Compendium page lists what each of these needs.
 | Tear gas for a smokescreen (see misprints) | $20 and 5 lbs a shot | Classic: $50 and 1 lb (p. 33). The Compendium prints both (pp. 33, 35) | 17 |
 | Smoke discharger | Weighs nothing | Compendium: 5 lbs (p. 85) | 18 |
 | Oil and paint guns against a vehicle | −4 to hit | Compendium: −2 (p. 77) | 19 |
-| Laser guidance link | A guided rocket uses the laser's to-hit number, one rocket at a time, and can still fire unguided | Compendium: the laser must hit, then each rocket rolls; no useful unguided fire (p. 83) | 20 |
+| Laser guidance link (see misprints) | A guided rocket uses the laser's to-hit number, one rocket at a time, and can still fire unguided | Compendium: the laser must hit, then each rocket rolls; no useful unguided fire (p. 83) | 20 |
 | Ejection seat | Leaves after five phases and climbs slowly | Compendium: three phases, twice the climb rate (pp. 85–86) | 21 |
 | Infrared sight (see misprints); radar | No power use | Compendium: both draw power (pp. 89–90) | 21, 30 |
 | Remote control | No power use | Compendium: both sets draw power (p. 91) | 23 |
 | Roof carrier; external weapon pods | Top speed falls by 10 mph; pods have no ejection option | Compendium: falls by 10%; pods may eject (pp. 83, 88) | 22, 27 |
 | Spoiler and airdam | One price and weight. Each lowers maneuver difficulty by 1 at 60 mph or more | Classic (p. 59) and Compendium (p. 92): priced by armor. One adds to handling class; both together also lower difficulty | 26 |
-| Active suspension | Not for cycles; handling class never above 3; no wheel-loss hazard given | Classic (p. 59) and Compendium (p. 87): cycles allowed; D6 hazard on losing a wheel | 29 |
+| Active suspension (see misprints) | Not for cycles; handling class never above 3; no wheel-loss hazard given | Classic (p. 59) and Compendium (p. 87): cycles allowed; D6 hazard on losing a wheel | 29 |
 | Corner mounts | Any weapon, with a quarter-circle arc | Compendium: dropped weapons and gas streamers only (pp. 54–55) | 30 |
 | Acceleration capacitor | Cheaper and lighter; one turn of extra acceleration | Compendium: also raises top speed for three turns (p. 51) | 31 |
 | Tripod weapons | Sold as complete weapons, with a three-shot recoilless rifle | Classic (p. 46) and Compendium (p. 47): any suitable vehicle weapon plus 10% | 32–33 |
@@ -77,6 +77,10 @@ The Compendium page lists what each of these needs.
   flamethrower's magazine at half the shots. The Compendium gives it a magazine of its own (p. 78), so the struck text should
   not be used.
 - **Infrared sight (p. 21):** the entry gives two different space figures. The 2036 update settles it at one space (p. 11).
+- **Laser guidance link (p. 20):** the limit of one rocket at a time was an error. The 2036 update allows one volley from the
+  same vehicle and arc (p. 33).
+- **Active suspension (p. 29):** the handling class after losing a wheel is misworded. The 2036 update says it drops by 2
+  instead of 3 (p. 35), the same as Classic (p. 59).
 - **Tear gas for a smokescreen (p. 17):** $20 and 5 lbs a shot, the same as the Compendium's table (p. 35). Classic (p. 33)
   and the Compendium's own text (p. 33) give $50 and 1 lb. The cheaper figure is therefore the older one, not a Compendium
   misprint. Classic keeps its value.
