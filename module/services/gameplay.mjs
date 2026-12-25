@@ -2845,11 +2845,12 @@ function driverOut(actor,state) {
 }
 // The handling change when someone else takes the controls: only the unskilled driver penalty moves; status keeps its distance from the class.
 function controlsUpdate(actor,person) {
-  const penalty=driverAbility(actor,person).penalty,change=(actor.system.turnState.driverPenalty??0)-penalty;
+  const penalty=person?driverAbility(actor,person).penalty:0,change=(actor.system.turnState.driverPenalty??0)-penalty;
   return {"system.turnState.driverPenalty":penalty,...(change?{"system.handlingClass":actor.system.handlingClass+change,"system.handling":edgeHandlingCap(actor,Math.max(-6,actor.system.handling+change))}:{})};
 }
 // Classic p. 30: a sidecar passenger, or a gunner or passenger in the front seat, takes over from a driver who is out.
 async function takeControl(actor,payload,state,user) {
+  if(actor.type!=="vehicle")throw new Error("Choose a vehicle to take control of.");
   if(!driverOut(actor,state))throw new Error("The driver can still drive.");
   if(actor.system.speed===0)throw new Error("The vehicle has stopped: a new driver must take the driver's seat before it can move again.");
   const person=crewActor(actor,payload.person||"none","driver",{driving:true}),held=substituteOf(actor.system);
@@ -2862,11 +2863,12 @@ async function takeControl(actor,payload,state,user) {
 }
 // A driver who is able again takes the controls back when the phase ends.
 async function returnControl(actor,state) {
-  // The record itself, so one whose sidecar came off is cleared too.
-  if(!actor.system.turnState.substitute||driverOut(actor,state))return [];
-  const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver").actorId);
+  // A record whose sidecar came off is cleared too, with its handling penalty, even while the driver is out.
+  if(!actor.system.turnState.substitute)return [];
+  const out=driverOut(actor,state);if(out&&substituteOf(actor.system))return [];
+  const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId);
   await actor.update({...controlsUpdate(actor,driver),"system.turnState.substitute":null});
-  return [`${driver.name} has the controls of ${actor.name} again`];
+  return out?[]:[`${driver.name} has the controls of ${actor.name} again`];
 }
 // One guard for every weapon command: a substitute who used the controls this turn fires nothing, hand weapons included.
 function assertNotSteering(actor,action,payload,state) {

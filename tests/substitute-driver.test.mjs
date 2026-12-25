@@ -11,7 +11,7 @@ beforeEach(resetGameplay);
 // A vehicle at 10 mph (it moves in phase 1 only) whose driver is out from phase 2, with one other person aboard.
 async function ride({role="passenger",cycle=false,speed=10,skill=0}={}) {
   const p=driver("Driver"),q=driver("Mate"),a=vehicle("Car",p),target=vehicle("Target",driver("Other"));game.actors.push(p,q,a,target);
-  q.system.driving=skill;q.system.cyclist=skill;
+  q.system.driving=skill;const cyclist=level=>({skills:level<0?[]:[{key:"cyclist",level}]});p.system.campaign=cyclist(0);q.system.campaign=cyclist(skill);
   if(cycle){Object.assign(a.system.design,{body:"cycleHeavy",wheels:2,sidecar:"light"});a.system.sidecar={attached:true,passengerId:q.id};a.system.tires=["front","rear"].map(corner=>({label:corner,corner,value:9,max:9}));}
   else a.system.crew.push({actorId:q.id,role});
   const weapon=await gun(a);
@@ -88,6 +88,7 @@ test("a sidecar passenger who took over can fire the cycle's own weapon",async()
 for(const [name,change,reason] of [
   ["an able driver",f=>{f.p.system.health.value=3;},/driver can still drive/],
   ["a stopped vehicle",f=>{f.a.system.speed=0;},/new driver must take the driver's seat/],
+  ["a destroyed vehicle still moving",f=>{f.a.system.destroyed=true;},/destroyed/],
   ["someone unconscious",f=>{f.q.system.health.value=1;},/cannot act/],
   ["a tripod gunner",f=>{f.a.system.crew[1].role="tripodGunner";},/Only a gunner or passenger/],
   ["a cycle's second rider",f=>{Object.assign(f.a.system.design,{body:"cycleHeavy"});},/Only a sidecar passenger/],
@@ -136,4 +137,17 @@ test("a sidecar that comes off leaves nobody at the controls, on the sheet and i
   const readiness={...f.readiness(),driver:f.p,vehicle:{...f.a.system,speed:20,turnState:{...f.a.system.turnState}}};
   assert.match(vehicleManeuverBlocker({...readiness,state:{...saved,phase:1}}).reason,/driverless vehicle continues straight/);
   await phases(4);await assert.rejects(f.move("bend",{angle:15}),/Resolve the pending crash|driverless vehicle continues straight/);
+});
+
+test("an unskilled substitute's penalty goes with their sidecar, though the driver stays out",async()=>{
+  const f=await ride({cycle:true,skill:-1});const handling=f.a.system.handlingClass;
+  await f.take();assert.equal(f.a.system.handlingClass,handling-3);assert.equal(f.a.system.turnState.driverPenalty,3);
+  f.a.system.sidecar.attached=false;await phases(1);
+  assert.equal(f.a.system.turnState.substitute,null);assert.equal(f.a.system.turnState.driverPenalty,0);
+});
+
+test("nobody unable to act is offered the controls",async()=>{
+  const f=await ride();assert.equal(f.view().people.length,1);
+  f.q.system.health.value=1;assert.deepEqual(f.view().people,[]);
+  f.q.system.health.value=3;f.q.system.seatedVehicle="Actor.other";assert.deepEqual(f.view().people,[]);
 });

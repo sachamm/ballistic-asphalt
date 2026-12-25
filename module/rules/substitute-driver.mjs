@@ -65,11 +65,11 @@ export function substituteSeat({vehicle,family,id,sidecarRider=""}) {
 // What the vehicle sheet offers during an encounter: who has the controls now, and who could take them. The command
 // makes the full check. `person` looks up a character by ID.
 export function takeControlView(vehicle,person,{gm=false,uuid=""}={}) {
-  const held=substituteOf(vehicle),driver=person(driverMember(vehicle)?.actorId),able=driver&&controlsAvailable(driver.system)&&driver.system.onFoot!==true&&(!driver.system.seatedVehicle||driver.system.seatedVehicle===uuid);
+  const held=substituteOf(vehicle),present=someone=>Boolean(someone)&&controlsAvailable(someone.system)&&someone.system.onFoot!==true&&(!someone.system.seatedVehicle||someone.system.seatedVehicle===uuid),able=present(person(driverMember(vehicle)?.actorId));
   if(vehicle.destroyed||(!held&&(able||!vehicle.speed)))return null;
   const family=vehicleFamily(vehicle.design?.body),sidecarRider=sidecarRiderOf(vehicle),seats=gm?{crew:vehicle.crew}:vehicle;
   // The GM may correct who sits in front.
   const people=able||!vehicle.speed?[]:[...new Set([...(vehicle.crew??[]).map(member=>member.actorId),sidecarRider])]
-    .filter(id=>id&&id!==held?.person&&substituteSeat({vehicle:seats,family,id,sidecarRider}).seat&&person(id)).map(id=>({id,name:person(id).name}));
+    .filter(id=>id&&id!==held?.person&&substituteSeat({vehicle:seats,family,id,sidecarRider}).seat&&present(person(id))).map(id=>({id,name:person(id).name}));
   return {holder:held?person(held.person)?.name??"":"",sidecar:held?.seat==="sidecar",people};
 }
