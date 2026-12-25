@@ -10385,3 +10385,38 @@ trike already built with four spaces of weapons on one side keeps them and can s
 more there, and a weapon over the limit that is taken off cannot go back on that side. A weapon the GM adds straight to a
 built vehicle counts as already mounted. A compact
 television already on a vehicle keeps its saved values and is not lost with the engine; one added from now on is.
+
+## Flak jacket, December 25, 2026 (Issue #27)
+
+Source: 2038 Catalog Update (1988), p. 31. This is the first entry from that book, so it adds a publication switch
+(`catalog-2038-1988`), off in every world until its GM allows it. Entered as the personal item `flakJacket`:
+$150, 3 GE, 3 DP.
+
+**The rule.** Helpers are in `module/rules/personal-vests.mjs`; the injury is in `module/services/medical.mjs`
+and the wear action in `module/services/personal-armor.mjs`.
+
+- A weapon hit on the wearer rolls one die for the jacket. On 1 to 4 the jacket's DP take the damage first, up to
+  what it has left.
+- It is worn over ordinary body armor, or over none. It cannot be worn over improved body armor.
+- It can be worn with an armored vest. Each layer rolls its own die.
+- It is put on and taken off between encounters, from the character sheet's gear row.
+- For a crew member inside a vehicle the die is rolled with the hit and kept in the hit's record, like the
+  vest's. A queued hit's injury, with the jacket's loss, is one update of the person.
+
+**Decisions, for Sacha to confirm.**
+- Order of the layers: a back unit (medical kit, field radio, pack battery) first, then the jacket, then the
+  armored vest, then body armor. The page says only that the jacket is worn outside the body armor and may be
+  worn with a vest.
+- "Improved" also covers the blended improved armor. Impact armor is not barred, since the page names only the
+  improved kind. Classic's armored vest stays barred over impact armor as before.
+- The jacket weighs 3 GE worn or carried: the page gives one figure.
+- Like the armored vest, it stops weapon hits only. Collisions, falls and fire pass it by.
+- A jacket with no DP left protects nothing and rolls no die.
+- It cannot be put on or taken off during an encounter. The page gives no time for it.
+- One jacket is worn at a time.
+
+**Not built.**
+- Repairing or patching a damaged jacket.
+
+Saved worlds are unchanged. A hit record written before this change names no jacket and reads as before: the
+jacket's DP and die are recorded only for a person wearing one. Tests: `tests/flak-jacket.test.mjs`.

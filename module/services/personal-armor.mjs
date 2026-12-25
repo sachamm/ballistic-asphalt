@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {armoredVestCompatible} from "../rules/personal-vests.mjs";
+import {armoredVestCompatible,flakJacketCompatible,flakJacketItem,flakJacketRefusal,JACKET_OVER_IMPROVED} from "../rules/personal-vests.mjs";
+import {confirmedWrite} from "./evening-out.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
 import {personalCarryLimit,PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
 import {choice} from "../rules/validation.mjs";
@@ -12,6 +13,7 @@ export async function wearPersonalArmor(actor,payload,state,user) {
   if(payload.itemId&&(armor?.system.kind!=="personalArmor"||!armor.system.personal||(armor.system.quantity??1)!==1))throw new Error("Choose an individual personal armor record.");
   const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
   if(!armoredVestCompatible({bodyArmorType:type})&&actor.items.some(item=>item.system.kind==="personalVest"&&item.system.vestArmored&&item.system.wearMode==="worn"))throw new Error("Take off the armored vest before wearing heavy or impact body armor.");
+  if(!flakJacketCompatible({bodyArmorType:type})&&actor.items.some(item=>flakJacketItem(item)&&item.system.wearMode==="worn"))throw new Error("Take off the flak jacket before wearing improved body armor.");
   const capacity=personalCarryLimit({...actor.system,bodyArmorType:type});
   if(personalLoad(actor.items.contents,capacity)>capacity)throw new Error("Reduce the carried load before wearing this bulky armor (five-GE limit).");
   const prior=actor.items.get(actor.system.wornArmor);
@@ -44,3 +46,17 @@ export async function wearFireSuit(actor,payload,state,user) {
   if(payload.itemId&&(item?.system.kind!=="personalFireSuit"||!item.system.personal||item.system.durability.value<=0||(item.system.quantity??1)!==1))throw new Error("Choose an available individual fire suit.");
   await actor.update({"system.wornFireSuit":item?.id??""});return `${actor.name}: ${item?`${item.name} worn; ${item.system.thermalExposure?.turns??0} exposure turns retained`:"fire suit removed; saved exposure retained"}.`;
 }
+
+// Putting on or taking off a flak jacket (2038 Catalog Update, p. 31), between encounters. One update, read back.
+export async function wearFlakJacket(actor,payload,state,user) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the worn flak jacket.");
+  if(state.active)throw new Error("Put on or take off a flak jacket between encounters.");
+  const item=actor.items.get(payload.itemId),worn=payload.worn!==false;
+  if(!item||!flakJacketItem(item))throw new Error("Choose an individual flak jacket.");
+  const refusal=flakJacketRefusal(actor.system,actor.items.contents,item,worn);
+  if(refusal)throw new Error(refusal);
+  const mode=worn?"worn":"carried",saved=await confirmedWrite(()=>item.update({"system.wearMode":mode}),()=>item.system.wearMode===mode);
+  if(!saved.saved)throw new Error(`${actor.name}: the flak jacket's position was not saved${saved.error?` (${saved.error.message??saved.error})`:""}; nothing changed.`);
+  return `${actor.name}: ${item.name} ${worn?`worn; ${item.system.durability.value} of ${item.system.durability.max} DP, struck on a 1 to 4`:"taken off"}.`;
+}
+export {JACKET_OVER_IMPROVED};

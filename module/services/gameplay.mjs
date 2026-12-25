@@ -128,7 +128,7 @@ import {personalEquipment} from "./personal-equipment.mjs";
 import {personalAttack} from "./personal-combat.mjs";
 import {beginPersonalReload,finishPersonalReload} from "./personal-reload.mjs";
 import {meleeAttack} from "./melee.mjs";
-import {wearPersonalArmor,wearFireSuit} from "./personal-armor.mjs";
+import {wearPersonalArmor,wearFireSuit,wearFlakJacket} from "./personal-armor.mjs";
 import {impactArmorActive,personalReflexPenalty} from "../rules/personal-armor.mjs";
 import {wornFireSuit} from "../rules/fire-suits.mjs";
 import {attachBayonet,addArmorSpikes} from "./personal-blades.mjs";
@@ -167,7 +167,7 @@ import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./sce
 import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
-import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
+import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
 import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
@@ -1538,7 +1538,8 @@ const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"un
 // A hit's damage is a pure function of these plain inputs, the hit and its rolls (vehicleHitPlan), so a keyed record is checked by recomputing it.
 // A crew member's protection as a hit reads it (kit, vest, armor, fire suit and their DP, health).
 // kitOn is recorded only for a back unit struck on more than a 1 (a pack battery), so older records read the same.
-const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,...(wornPortableKit(person)&&backUnitStrikeOn(wornPortableKit(person))>1?{kitOn:backUnitStrikeOn(wornPortableKit(person))}:{}),vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
+// A worn flak jacket (2038 Catalog p. 31) is recorded only when there is one, for the same reason.
+const personGear=person=>({...(wornFlakJacket(person)?{jacket:wornFlakJacket(person).system.durability.value,jacketId:wornFlakJacket(person).id}:{}),suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,...(wornPortableKit(person)&&backUnitStrikeOn(wornPortableKit(person))>1?{kitOn:backUnitStrikeOn(wornPortableKit(person))}:{}),vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
 // A queued injury outside crew layers (a pedestrian, a sidecar passenger): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
 // The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 // With the on-foot state and encounter injurePerson reads, taken before the protection roll.
@@ -1547,6 +1548,7 @@ async function injuryProtection(person,amount,options,dice=roll) {
   const gear=protectionGear(person,options.pose),rolls=options.weaponHit&&amount>0,kept={shield:null,kit:null,vest:null};
   if(rolls&&gear.shield!==null)kept.shield=(await dice("1d6")).total;
   if(rolls&&gear.kit!==null)kept.kit=(await dice("1d6")).total;
+  if(rolls&&gear.jacket!==undefined)kept.jacket=(await dice("1d6")).total;
   if(rolls&&gear.vest!==null)kept.vest=(await dice("1d6")).total;
   return {gear,dice:kept};
 }
@@ -1561,7 +1563,7 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
     const die=value=>value===null||(Number.isSafeInteger(value)&&value>=1&&value<=6);
     // A die is kept exactly for the protection worn that rolls one.
     const rolls=options.weaponHit&&amount>0;
-    if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
+    if(!plain(kept)||!plain(kept.dice)||!plain(kept.gear)||!["shield","kit","vest"].every(name=>die(kept.dice[name])&&(kept.dice[name]!==null)===Boolean(rolls&&kept.gear[name]!==null&&kept.gear[name]!==undefined))||(kept.dice.jacket!==undefined)!==Boolean(rolls&&kept.gear.jacket!==undefined)||(kept.dice.jacket!==undefined&&!(die(kept.dice.jacket)&&kept.dice.jacket!==null)))throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
   } else {
     // The protection is saved with the injury's plan, so a plan without it is malformed.
     if(stepResult(progress,`plan:${step}`)!==undefined)throw new Error(`The progress record for ${person.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
@@ -1573,7 +1575,7 @@ async function protectedInjury(person,amount,state,{protection,recovery=RECONCIL
   const stop=!now.aboard?`${person.name} left the sidecar seat before this hit's injury (${amount} damage) applied`:!sameFacts(now.gear,kept.gear)?`${person.name}: the protection of the person this hit injures (${amount} damage) changed since it struck`:null;
   // A change during the roll keeps the snapshot first (first plan wins), so a retry stops instead of rolling again.
   if(stop){if(progress.staged){delete progress.staged;await keepResult(progress,step,kept);}throw new Error(`${stop}; nothing more was applied. ${recovery}`);}
-  return injurePerson(person,amount,state,{...options,progress,inputs:facts,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,vestInterceptionDie:kept.dice.vest??undefined});
+  return injurePerson(person,amount,state,{...options,progress,inputs:facts,tripodShieldInterceptionDie:kept.dice.shield??undefined,kitInterceptionDie:kept.dice.kit??undefined,jacketInterceptionDie:kept.dice.jacket??undefined,vestInterceptionDie:kept.dice.vest??undefined});
 }
 // injurePerson's call shape, for the sidecar path.
 const injureQueued=(person,amount,state,{progress=null,...options}={})=>protectedInjury(person,amount,state,options,progress);
@@ -1633,7 +1635,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   };
   let result=interior({});
   const personal=rolls.personal??{},shields={};
-  for(const event of result.events)if(event.id.startsWith("crew:")&&event.received>0&&personal[event.id.slice(5)]){const gear=inputs.gear[event.id.slice(5)],dice=personal[event.id.slice(5)];shields[event.id]=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:dice.kit,kitOn:gear.kitOn??1,vestDP:gear.vest??0,vestDie:dice.vest}).total;}
+  for(const event of result.events)if(event.id.startsWith("crew:")&&event.received>0&&personal[event.id.slice(5)]){const gear=inputs.gear[event.id.slice(5)],dice=personal[event.id.slice(5)];shields[event.id]=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:dice.kit,kitOn:gear.kitOn??1,jacketDP:gear.jacket??0,jacketDie:dice.jacket??6,vestDP:gear.vest??0,vestDie:dice.vest}).total;}
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
   const items=[],crew=[];
@@ -1643,7 +1645,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   for(const change of [...(podHit?.changes??[]),...result.changes]) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
     if(kind==="item"){let entry=record(id,[...(inputs.pod?.weapons??[]),...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const {insulated,...rest}=entry,left=insulated?{durability:insulatedDurability(rest.from.durability,change.value),armor:0}:componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry=rest;entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
-    if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null});
+    if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null,...(personal[id]?.jacket!==undefined?{jacket:personal[id].jacket}:{})});
   }
   const fire=fireTakes(hit,{armorType:inputs.armorType,tireFireproof:inputs.tireFireproof,breached:armor.remaining>0})?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
   const faceRecord=face=>({plastic:inputs.faces[face].plastic,metal:inputs.faces[face].metal}),farRecord=far&&{side:opposite,from:faceRecord(opposite),to:{plastic:far.plastic,metal:far.metal}};
@@ -1663,9 +1665,12 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
     plan=vehicleHitPlan(inputs,hit,rolls);
     // Personal interception is rolled only for occupants actually struck.
     if(!hit.collision)for(const event of plan.result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
-      const id=event.id.slice(5),gear=inputs.gear[id];if(gear.kit===null&&gear.vest===null)continue;
-      const kit=gear.kit!==null?(await roll("1d6")).total:6,vest=gear.vest!==null&&event.received>personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:kit,kitOn:gear.kitOn??1}).kit?(await roll("1d6")).total:6;
-      rolls.personal[id]={kit,vest};
+      const id=event.id.slice(5),gear=inputs.gear[id],worn=gear.jacket!==undefined;if(gear.kit===null&&gear.vest===null&&!worn)continue;
+      // Each layer's die is rolled only when damage is left for it: the back unit, the flak jacket, the armored vest.
+      const kit=gear.kit!==null?(await roll("1d6")).total:6,past=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:kit,kitOn:gear.kitOn??1}).kit;
+      const jacket=worn&&event.received>past?(await roll("1d6")).total:6,stopped=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:kit,kitOn:gear.kitOn??1,jacketDP:gear.jacket??0,jacketDie:jacket}).total;
+      const vest=gear.vest!==null&&event.received>stopped?(await roll("1d6")).total:6;
+      rolls.personal[id]={kit,vest,...(worn?{jacket}:{})};
     }
     if(Object.keys(rolls.personal).length)plan=vehicleHitPlan(inputs,hit,rolls);
   } catch(error) {if(error.code==="collision-exterior-excess"){error.details.actorUuid=actor.uuid;error.details.actorName=actor.name;}throw error;}
@@ -1867,10 +1872,10 @@ function rollsComplete(inputs,hit,rolls) {
   const count=value=>value===null||(Number.isSafeInteger(value)&&value>=0);
   // A turret's gunner, when the hit has one: a single crew entry.
   if(inputs.cupola!==undefined&&!(Array.isArray(inputs.cupola)&&inputs.cupola.length===1&&plain(inputs.cupola[0])&&isText(inputs.cupola[0].id)&&inputs.cupola[0].id.startsWith("crew:")&&isCount(inputs.cupola[0].value)))return false;
-  if(!plain(inputs.gear)||![...inputs.center.flat(),...(inputs.cupola??[])].filter(entry=>isText(entry?.id)&&entry.id.startsWith("crew:")).every(entry=>{const gear=inputs.gear[entry.id.slice(5)];return plain(gear)&&count(gear.kit)&&count(gear.vest);}))return false;
-  const struck=hit.collision?[]:vehicleHitPlan(inputs,hit,{...rolls,personal:{}}).result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0).map(event=>event.id.slice(5)).filter(id=>plain(inputs.gear?.[id])&&(inputs.gear[id].kit!==null||inputs.gear[id].vest!==null));
+  if(!plain(inputs.gear)||![...inputs.center.flat(),...(inputs.cupola??[])].filter(entry=>isText(entry?.id)&&entry.id.startsWith("crew:")).every(entry=>{const gear=inputs.gear[entry.id.slice(5)];return plain(gear)&&count(gear.kit)&&count(gear.vest)&&(gear.jacket===undefined||(isCount(gear.jacket)&&isText(gear.jacketId)));}))return false;
+  const struck=hit.collision?[]:vehicleHitPlan(inputs,hit,{...rolls,personal:{}}).result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0).map(event=>event.id.slice(5)).filter(id=>plain(inputs.gear?.[id])&&(inputs.gear[id].kit!==null||inputs.gear[id].vest!==null||inputs.gear[id].jacket!==undefined));
   const ids=Object.keys(rolls.personal);
-  return ids.length===struck.length&&struck.every(id=>plain(rolls.personal[id])&&die(rolls.personal[id].kit)&&die(rolls.personal[id].vest));
+  return ids.length===struck.length&&struck.every(id=>plain(rolls.personal[id])&&die(rolls.personal[id].kit)&&die(rolls.personal[id].vest)&&(inputs.gear[id].jacket===undefined?rolls.personal[id].jacket===undefined:die(rolls.personal[id].jacket)));
 }
 // Whether stored inputs carry the item facts (pod, rockets) for every item their layers name, so a pod's rocket loss is never dropped.
 function itemsComplete(inputs) {
@@ -1920,7 +1925,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(!progress&&items.length)await actor.updateEmbeddedDocuments("Item",plan.items.map(entry=>({_id:entry.id,...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)})));
   }
   const injuryReports=[];
-  for(const {id,received,kit,vest} of record.crew??[]) {
+  for(const {id,received,kit,vest,jacket} of record.crew??[]) {
     const person=game.actors.get(id);
     if(!person) {
       if(progress)throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing more was applied. ${RECONCILE}`);
@@ -1928,7 +1933,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     }
     // An injury still to apply needs the protection the hit was worked out with (its inputs).
     if(progress&&stepDone(person,progress,`injury-${person.id}`)===undefined&&!sameFacts(personGear(person),inputs.gear[id]))throw new Error(`${actor.name}: the protection of ${person.name}, whom this hit injures (${received} damage), changed since it struck; nothing more was applied. ${RECONCILE}`);
-    injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress,inputs:personGear}));
+    injuryReports.push(await injurePerson(person,received,state,{weaponHit:!hit.collision,kitInterceptionDie:kit??undefined,jacketInterceptionDie:jacket??undefined,vestInterceptionDie:vest??undefined,physicalImpact:Boolean(hit.collision),flamethrower:hit.flamethrower===true,cause:hit.cause??(hit.collision?"collision":"weapon penetration"),progress,inputs:personGear}));
   }
   await settleDependents(actor,armorLossFlags(actor.system.armor));
   // Front and rear airfoils take a body hit (never a turret hit), both faces in one update.
@@ -2665,6 +2670,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);
+  if(action==="wearFlakJacket")return wearFlakJacket(actor,payload,encounter(),user);
   if(action==="wearFireSuit")return wearFireSuit(actor,payload,encounter(),user);
   if(action==="attachBayonet")return attachBayonet(actor,payload,encounter(),user);
   if(["setupArmorSpikes","buyArmorSpikes"].includes(action))return addArmorSpikes(actor,payload,encounter(),user,{paid:action==="buyArmorSpikes"});

@@ -72,6 +72,6 @@ Compendium allows that with a laser scope (p. 46).
 | Entry | Needs | Support | Page |
 | --- | --- | --- | --- |
 | Damage sensor and deadman switch | A trigger that fires linked equipment when a part or the driver is lost | No | 14 |
-| Flak jacket worn over body armor | Extra DP that work on a die roll, as Classic's armored vest does | Part | 31 |
+| Flak jacket worn over body armor | Extra DP that work on a die roll, as Classic's armored vest does | Yes | 31 |
 | Hand flare launcher | A lit area, or a weak shot with fire values. The Compendium gives only its weight (p. 49) | Part | 33 |
 | Wire-guided missile on a tripod | Guided missiles, and a tripod weapon with its own price and reload | No | 37 |
