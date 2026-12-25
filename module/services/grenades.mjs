@@ -412,8 +412,8 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
       // The armor on the side the blast hits (the side blast damage takes); a
       // sidecar passenger's is the sidecar's own armor on that side.
       const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";
-      const cycle=vehicleFamily(actor.system.design?.body??"")==="cycle",passenger=actor.system.design?.sidecar&&actor.system.sidecar?.attached?actor.system.sidecar.passengerId:"";
-      const armorOf=record=>{const facing=record?.[side];return facing&&Number.isFinite(facing.value)?((facing.value??0)+(Number.isFinite(facing.metal)?facing.metal:0)>0?"intact":"breached"):"unknown";};
+      const cycle=vehicleFamily(actor.system.design?.body??"")==="cycle",passenger=cycle&&actor.system.design?.sidecar&&actor.system.sidecar?.attached?actor.system.sidecar.passengerId:"";
+      const armorOf=record=>{const facing=record?.[side];if(!facing||!Number.isFinite(facing.value)||(facing.metal!=null&&!Number.isFinite(facing.metal)))return "unknown";return facing.value+(facing.metal??0)>0?"intact":"breached";};
       for(const person of vehicleOccupants(actor,token,state)) {
         if(seen.has(person.uuid))continue;seen.add(person.uuid);
         const sidecar=passenger&&person.id===passenger;

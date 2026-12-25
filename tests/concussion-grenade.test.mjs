@@ -152,12 +152,13 @@ describe("through the real commands",()=>{
   });
   test("a pedestrian beyond an open door rolls at +3 and still takes the 1 point",async()=>{
     const {g,item}=await grenadier();
-    const through=walker("Through",-100,300);
-    scene.walls={contents:[{id:"d1",move:20,sight:20,door:1,ds:1,c:[0,0,0,1000],levels:[]},{id:"d2",move:20,sight:20,door:1,ds:0,c:[500,0,500,1000],levels:[]}]};
+    const through=walker("Through",160,315),closed=walker("Closed",-100,300);
+    scene.walls={contents:[{id:"d1",move:20,sight:20,door:1,ds:1,c:[175,0,175,1000],levels:[]},{id:"d2",move:20,sight:20,door:1,ds:0,c:[0,0,0,1000],levels:[]}]};
     await command("start");
     const report=await throwIt(g,item());
-    assert.match(report,/Through: effect 1d6 \[3\] = 3 \+3 for an opening, peeking cover or breached armor: stunned 10 s/,"1.88 inches away: no injury beyond 1 inch");
-    assert.ok(saved.pending.some(hit=>hit.actorUuid===through.uuid&&hit.effectBonus===3));
+    assert.match(report,/Through: 1 personal damage queued; effect 1d6 \[3\] = 3 \+3 for an opening, peeking cover or breached armor: stunned 10 s/,"0.6 inch away through an open door: +3 and the 1 point");
+    assert.deepEqual(saved.pending.filter(hit=>hit.actorUuid===through.uuid).map(hit=>[hit.amount??null,hit.effectBonus??0]),[[1,0],[null,3]]);
+    assert.match(report,/Closed: effect 1d6 \[3\] = 3 \+5 for solid cover: no effect/,"a closed door is solid");
   });
 });
 
