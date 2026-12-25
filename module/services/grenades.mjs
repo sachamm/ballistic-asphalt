@@ -626,6 +626,10 @@ async function detonate(grenade,scene,state,deps) {
   const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
   if(profile&&!profile.cloud){commit();return report;}
   const kind=profile?.cloud??grenade.type;
+  // The field records its grenade. If the encounter save after an earlier detonation failed, the grenade is still pending and
+  // goes off again: the field it already placed is kept, not placed a second time (#35).
+  const placed=[...(scene.drawings?.contents??scene.drawings??[])].some(drawing=>grenade.id!=null&&drawing.getFlag?.("ballistic-asphalt","hazard")?.grenade===grenade.id);
+  if(placed){commit();return `${report}${report?" ":""}${grenade.type} grenade: its ${size}-inch field was already placed.`;}
   const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535",irritant:"#9aa86b"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(grenade.level),flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
   // A preCreate hook can veto creation and resolve with no document; treat that
   // as a failed write so nothing is queued and the grenade stays pending.

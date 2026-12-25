@@ -133,6 +133,13 @@
   choose the casualties: tick the pedestrians hit and confirm. Before, this
   could only be done by a typed command, yet it stopped the phase from ending.
   The GM can also cancel the sweep or let the attacker choose.
+- Removing equipment is no longer reported as done when the removal was
+  refused, and a removed wheelguard actuator no longer leaves its guards
+  marked raised with the actuator still installed. A service that was saved
+  but couldn't refresh the vehicle's figures says so instead of failing.
+- A reload that can't be finished cleanly waits for the next phase instead of
+  risking the clips changing places twice. A grenade that goes off again after
+  a failed save no longer places a second cloud.
 - Using a hand-carried fire extinguisher spends a use and the turn's action
   together, or neither if the save is refused. If the roll puts the fire out
   but the vehicle can't be saved, the message tells the GM to mark it out. A

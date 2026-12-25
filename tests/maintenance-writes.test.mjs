@@ -57,7 +57,7 @@ test("a salvage whose deletion is refused records nothing",async()=>{
   const f=await shop();
   f.car.deleteEmbeddedDocuments=async()=>[];
   const error=await failure(f.service("salvage"));
-  assert.match(error.message,/: the part could not be taken off \(the deletion was refused\); nothing was recorded\.$/);
+  assert.match(error.message,/ could not be removed from Car \(the deletion was refused\); nothing changed\.$/);
   assert.ok(f.car.items.get(f.weapon.id));assert.equal(f.car.system.service.salvaged.length,0);untouched(f);
 });
 

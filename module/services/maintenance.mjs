@@ -23,7 +23,7 @@ import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {itemPatch} from "./person-update.mjs";
-import {reasonedError} from "./gm-notice.mjs";
+import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
@@ -130,10 +130,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const insufficient={reload:`Reloading requires $${cost} from the vehicle's service funds.`,replaceDisposable:`Replacement requires $${cost} from service funds.`,repair:`Repair parts require $${cost} from the vehicle's service funds.`}[action];
   const delta=attempt.success?-cost:0,name=item?.name??entry.target;
   // A salvaged part leaves the vehicle before its record is saved; a deletion that did not happen records nothing.
-  if(remove) {
-    await removeEquipment(actor,item.id,state);
-    if(actor.items.get(item.id))throw new Error(`${name}: the part could not be taken off (the deletion was refused); nothing was recorded.`);
-  }
+  // removeEquipment confirms the deletion itself and throws if the part is still installed; what could not follow it is in `notes`.
+  const notes=[];
+  if(remove)await removeEquipment(actor,item.id,state,{notes});
   const lost=reason=>`${name} was taken off ${actor.name}, but the service record could not be saved (${reason}). The part is not in the parts inventory: do not repeat the salvage; the GM adds the part by hand.`;
   const unsaved=reason=>`${entry.target}: the service work could not be saved (${reason}); nothing changed.`;
   let result;
@@ -148,7 +147,14 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(remove)throw Object.assign(new Error(lost("the update was refused")),{committed:true});
     throw new Error(unsaved("the update was refused"));
   }
-  if(attempt.success&&action==="salvage")await recalculate?.();
-  await refreshHandlingEquipment(actor);
-  return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}${portableShopReport(portableShop)}.`;
+  // The service is saved. Its figures are worked out from the saved record, so a refresh that fails is reported with the result
+  // rather than thrown as if the service had failed (#35).
+  try {
+    if(attempt.success&&action==="salvage")await recalculate?.();
+    await refreshHandlingEquipment(actor);
+  } catch(error) {
+    gmNotice(`${actor.name}: the refresh after service failed (${failureText(error)}).`);
+    notes.push(`${actor.name}'s performance and handling figures could not be refreshed (the GM has the reason): the GM checks them`);
+  }
+  return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}${portableShopReport(portableShop)}.${notes.length?` The service is saved, but ${[...new Set(notes)].join("; ")}.`:""}`;
 }
