@@ -16,7 +16,7 @@ export function tripPower({max,topSpeed,speed,miles}) {
   finite(speed,"Speed",{min:Number.EPSILON});
   if(speed>topSpeed)throw new RangeError("Travel at the vehicle's top speed or slower.");
   // The tiny allowance keeps an exact whole number from rounding up.
-  return Math.ceil(max*speed*miles/(topSpeed*100)-1e-9);
+  return Math.max(1,Math.ceil(max*speed*miles/(topSpeed*100)-1e-9));
 }
 // How many whole miles the charge left lasts at a speed.
 export const powerRange=({value,max,topSpeed,speed})=>Math.floor(value*topSpeed*100/(max*speed)+1e-9);
