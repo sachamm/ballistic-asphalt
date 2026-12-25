@@ -130,6 +130,10 @@
   choose the casualties: tick the pedestrians hit and confirm. Before, this
   could only be done by a typed command, yet it stopped the phase from ending.
   The GM can also cancel the sweep or let the attacker choose.
+- Using a hand-carried fire extinguisher spends a use and the turn's action
+  together, or neither if the save is refused. If the roll puts the fire out
+  but the vehicle can't be saved, the message tells the GM to mark it out. A
+  refill that is charged but not saved says so.
 - An area sweep or a melee attack whose save is refused no longer reports a
   result: nothing is fired or struck, and the message says what was used.
 - Raising or concealing a pop-up turret, or moving a wheelguard pair, now
