@@ -937,6 +937,32 @@ test("an interrupted phase-5 discard is finished from its saved list, not the cl
   assert.doesNotMatch(await command("next"),/exploded/);
 });
 
+test("an interrupted discard record that carries a scatter fails its check, even with a matching digest",async()=>{
+  const {b}=await duel();
+  const bGun=await gun(b);
+  await bGun.update({"system.explosive":true});
+  await b.update({"system.burning":true});
+  for(let phase=1;phase<5;phase++)await command("next");
+  const Fixed=globalThis.Roll,set=game.settings.set;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice=[{results:[{result:1,active:true}]}];}return this;}};
+  game.settings.set=async function(...args){if(args[1]==="phaseDebris"&&args[2]?.fire)throw new Error("lost end-of-turn record");return set.apply(this,args);};
+  try{await assert.rejects(command("next"),/End-of-turn fire was applied/);}
+  finally{globalThis.Roll=Fixed;game.settings.set=set;}
+  let failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"){failed=true;throw new Error("lost discard save");}return set.apply(this,args);};
+  try{await assert.rejects(command("discardPhaseDebris"),/lost discard save/);}
+  finally{game.settings.set=set;}
+  const pending=game.settings.get(ID,"phaseDebris");
+  // The record's digest, worked out as the service does (with and without a scatter).
+  const digest=record=>producedRegionId(`ledger:${JSON.stringify([record.stamp,record.step,record.fire,record.baseline,record.summaries,record.placements,record.vehicles,...(record.scatter===undefined?[]:[record.scatter])])}`);
+  assert.equal(pending.step,"discard");assert.equal(digest(pending),pending.digest);
+  const scattered={...pending,scatter:{}};scattered.digest=digest(scattered);
+  await game.settings.set(ID,"phaseDebris",scattered);
+  await assert.rejects(command("next"),/damaged or unreadable \(its check failed\)/);
+  await game.settings.set(ID,"phaseDebris",pending);
+  await assert.rejects(command("next"),/A discard of this phase end was interrupted/);
+});
+
 test("a damaged record leaves movement and casualty selection possible, so the phase can still be advanced",async()=>{
   const {b}=await duel();
   await command("next");

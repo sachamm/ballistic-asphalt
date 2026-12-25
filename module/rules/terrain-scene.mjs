@@ -64,19 +64,6 @@ export function waterUnder(regions,poses,{length,width}) {
   return regions.filter(region=>region.kind==="water"&&footprints.some(footprint=>polygonsOverlapInterior(footprint,region.points))).map(({id,name,depthFeet})=>({id,name,depthFeet}));
 }
 
-// Whether water Regions cover a whole rectangle (a dropped field's area):
-// sample points a hair inside it (corners, edge midpoints and quarter points,
-// and the centre) must each be inside some water Region, so a field spanning
-// two touching Regions counts as covered.
-const COVER_INSET=1e-6,ALONG=[-1,-0.5,0,0.5,1],ACROSS=[-1,0,1];
-export function waterCovers(regions,pose,{length,width}) {
-  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
-  const water=regions.filter(region=>region.kind==="water");
-  if(!water.length)return false;
-  const along=Math.max(0,length/2-COVER_INSET),across=Math.max(0,width/2-COVER_INSET);
-  return ALONG.every(f=>ACROSS.every(r=>{const p=counterPoint(pose,f*along,r*across);return water.some(region=>pointInPolygon(p,region.points));}));
-}
-
 // Water Regions containing a point (a tire's position): the tire rule is rated
 // tire by tire (Sacha's ruling, 2026-12-24).
 export function waterAtPoint(regions,point) {

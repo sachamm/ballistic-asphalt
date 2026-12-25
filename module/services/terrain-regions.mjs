@@ -3,14 +3,14 @@
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterCovers,dryCells,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {drownPlant} from "./drowning.mjs";
-import {wheelPoint,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
+import {wheelPoint,knownWheelPosition,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -253,12 +253,13 @@ export function vehicleWater(token,{tokenPose}) {
 // level (Sacha's ruling, 2026-12-24: the field's own area decides). `pose` is
 // the field's centre and heading in inches; `shape` its {length, width}.
 // Returns {water, touches, covered, dry}: `dry` lists the field's dry cells
-// (dryCells) when it touches water, for oil and burning oil.
+// (dryCells) when it touches water, and the field is covered (wholly in water)
+// when it touches water and none of its cells is dry, for every kind alike.
 export function droppedFieldWater(token,{tokenPose},pose,shape) {
   const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
-  const water=waterUnder(regions,[pose],shape),touches=water.length>0;
-  return {water,touches,covered:touches&&waterCovers(regions,pose,shape),dry:touches?dryCells(regions,pose,shape):null};
+  const water=waterUnder(regions,[pose],shape),touches=water.length>0,dry=touches?dryCells(regions,pose,shape):null;
+  return {water,touches,covered:touches&&!dry.length,dry};
 }
 
 // Classic p. 24: the to-hit modifier for targeting tire `tire` (its index in
@@ -267,18 +268,19 @@ export function droppedFieldWater(token,{tokenPose},pose,shape) {
 // on the saved counter (Sacha's ruling, 2026-12-24); the deepest water Region
 // there applies, and a tire on dry ground has no modifier. Returns
 // {modifier, names, depthFeet}.
-// A scene with no water gives no modifier whatever the tire's record says. A
-// tire whose position can't be worked out (an unknown corner, or a tire count
-// that matches no layout) falls back to the deepest water under the whole
-// counter, the rule before the ruling, rather than refusing the shot.
+// A tire index the vehicle doesn't have is refused. Otherwise a scene with no
+// water gives no modifier, and a tire whose position can't be worked out (an
+// unknown corner, or a tire count that matches no layout) falls back to the
+// deepest water under the whole counter, the rule before the ruling, rather
+// than refusing the shot.
 export function tireWaterTargeting(token,{tokenPose},tire) {
+  const system=token.actor.system,record=Array.isArray(system.tires)&&Number.isInteger(tire)?system.tires[tire]:undefined;
+  if(!record)throw new RangeError("The targeted tire is not on this vehicle.");
   const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   if(!regions.some(region=>region.kind==="water"))return {modifier:0,names:[],depthFeet:0};
-  const system=token.actor.system;
-  let water;
-  try{water=waterAtPoint(regions,wheelPoint(geometry.pose,geometry,system.tires?.[tire]?.corner||wheelPositions(system.design,system.tires.length)[tire]));}
-  catch{water=waterUnder(regions,[geometry.pose],geometry);}
+  const position=record.corner||wheelPositions(system.design??{},system.tires.length)[tire];
+  const water=knownWheelPosition(position)?waterAtPoint(regions,wheelPoint(geometry.pose,geometry,position)):waterUnder(regions,[geometry.pose],geometry);
   if(!water.length)return {modifier:0,names:[],depthFeet:0};
   const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
   const result=submergedTireTargeting(depthFeet);

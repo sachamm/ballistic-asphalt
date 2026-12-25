@@ -3692,7 +3692,7 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   // Oil and burning oil work only on the field's dry cells: with none, the
   // field has no effect; with some, only they are kept (zonePolygons).
   const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null;
-  const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,oily?{touches:true,covered:!dry.length}:field):null;
+  const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,field):null;
   return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect,inWater,covered:field.covered,waterNames,dry});
 }
 function resolveDrop(actor,shot,{port,portDamage},state) {
