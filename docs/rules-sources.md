@@ -7566,3 +7566,47 @@ saved with the crash, so a repeated phase end doesn't roll again. It clears when
 the driver comes round.
 
 Tests: `tests/lost-driver.test.mjs`.
+
+## Compendium gear with no game effect, December 25, 2026 (Issue #27, step 2)
+
+Source: Compendium, second edition (1990), pp. 47 and 88-92. Each number was read from the entry on its page. These
+parts have a price, a weight and a size, and the book gives them nothing that changes a roll, a move or a shot. They
+are entered so a vehicle or person can buy, carry and lose them; what they achieve in play is for the referee.
+Their names and descriptions are ours.
+
+| Key | Page | Cost | Weight | Spaces | Damage points |
+|---|---|---|---|---|---|
+| `navigationUnit` | 88 | $500 | none | none | 1 |
+| `camouflageNet` (covers one square inch of counter) | 88 | $35 | 20 lb | 1/2 | 1 |
+| `mannequin` | 89 | $50 | 25 lb | 1 | 1 |
+| `movingMannequin` | 89 | $150 | 25 lb | 1 | 1 |
+| `galley` | 89 | $750 | 150 lb | 2 | 1 |
+| `longRangeRadio` | 90 | $600 | none | none | 1 |
+| `soundSystem` | 91 | $1,000 | 100 lb | 1 | 2 |
+| `towBar` | 92 | $500 | 25 lb | 1 | 2 |
+| `vehicleCamera` | 92 | $1,500 | 25 lb | 1/2 | 1 |
+| `largeVehicleCamera` | 92 | $1,700 | 25 lb | 1 | 1 |
+
+For people on foot (p. 47): `portableCamera`, $400 and 1 grenade equivalent; `helmetCamera`, $600 and no bulk.
+
+Choices made here:
+
+- The book prints damage points for the mannequin (1), the loudspeaker system (2) and the tow bar (2). The others
+  hold 1, the least a part that can be hit may have.
+- Vehicle parts are of kind `carriedGear`. The equipment gate gives them one action, `carried`, which says plainly
+  that the part has no built effect. Nothing reads them during movement or combat.
+- The tow bar is only the part. Towing another vehicle belongs with the vehicle families of #28.
+- The vehicle cameras are entered as carried parts. Mounting one in a weapon position is not built.
+- A net is bought per square inch of counter; a vehicle carries as many as it needs.
+
+Left out, because each needs a rule and would otherwise look like working equipment:
+
+- Bunks (p. 90): bought per passenger and limited to vans and larger bodies; that limit is not built.
+- Satellite station (p. 90): takes two turns to set up, is easier to hit and unarmored while set up, and cannot
+  share a roof with a turret or similar roof mount.
+- Long-range field radio for people on foot (p. 47): a hit on the wearer strikes the radio first on a 1 in 6.
+- Training paint rounds (p. 90): ammunition that marks instead of damaging, so it belongs with the ammunition
+  variants of step 3.
+
+Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Gate: `module/rules/equipment-gating.mjs`.
+Tests: `tests/compendium-carried-gear.test.mjs`.

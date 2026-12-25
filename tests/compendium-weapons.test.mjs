@@ -40,7 +40,7 @@ test("each vehicle weapon carries its entry's numbers and totals to the list's l
     assert.equal(data.weight+data.ammunition.max*data.ammoWeight,loadedWeight,key);
   }
   // Ammunition variants are checked in tests/ammunition-variants.test.mjs.
-  assert.equal(Object.values(PRESETS).filter(preset=>sourceOf(preset).publication===BOOK&&!preset.flags["ballistic-asphalt"].ammunition).length,Object.keys(VEHICLE).length,"no other new weapon claims this publication");
+  assert.equal(Object.values(PRESETS).filter(preset=>preset.type==="weapon"&&sourceOf(preset).publication===BOOK&&!preset.flags["ballistic-asphalt"].ammunition).length,Object.keys(VEHICLE).length,"no other new weapon claims this publication");
 });
 
 test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
@@ -104,7 +104,7 @@ test("the two portable launchers carry the p. 48 row and total to its loaded cos
     assert.equal(personalLoadedPrice(preset),loaded,key);
     assert.equal(Boolean(data.disposable),false,key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES)].sort());
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>PERSONAL_PRESETS[key].type==="weapon"&&sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES)].sort());
   assert.deepEqual([...NO_SPARE_LOAD].sort(),Object.keys(PERSONAL).sort());
 });
 

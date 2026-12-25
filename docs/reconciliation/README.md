@@ -51,8 +51,11 @@ In this order, because each step unlocks more entries than the next. Page refere
    each publication other than Classic in a world ([how it works](../sourcebooks.md#publication-labels)).
 2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
    flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48):
-   entered. The fourteen referee skills (pp. 40–42) are entered. Still to do: the accessories and
-   carried gear marked *Data* in the Compendium tables.
+   entered. The fourteen referee skills (pp. 40–42) are entered. Carried gear with no game effect is entered: the
+   navigation unit, camouflage net, mannequins, galley, long-range radio, loudspeaker system, tow bar and vehicle
+   cameras (pp. 88–92) and the two cameras for people on foot (p. 47). Four rows marked *Data* turned out to need a
+   rule and are not entered: bunks, the satellite station, the field radio and training paint rounds
+   ([reasons](../rules-sources.md)).
 3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
    entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. The others each
    need a rule ([list](../rules-sources.md)). Mixed loads and free choice of round (p. 84) follow from it.

@@ -26,7 +26,8 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   configureSeat: "Restrained impact seat occupant and harness configuration",
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
-  passive: "Passive construction, handling, protection, or turn-end component effect"
+  passive: "Passive construction, handling, protection, or turn-end component effect",
+  carried: "Bought, carried and damaged like any part; the book gives it no game effect, so its use is the referee's to judge"
 });
 
 // Actions that are not offered. A blocker names the issue that would build one;
@@ -90,6 +91,8 @@ function classifyPreset(presetId, preset) {
   } else if (preset?.type === "component") {
     if (PASSIVE_COMPONENT_KINDS.has(kind)) {
       readyActions = ["passive"];
+    } else if (kind === "carriedGear") {
+      readyActions = ["carried"];
     } else if (kind === "safetySeat") {
       readyActions = ["configureSeat", "passive"];
     } else if (kind === "wheelguard") {
