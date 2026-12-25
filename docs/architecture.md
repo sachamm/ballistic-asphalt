@@ -306,6 +306,11 @@ Only when that cancel also fails is the error marked `partial`: the
 operation is started, the action is unrecorded, and the GM reviews both.
 Nothing is replayed.
 
+Switching a weapon to or from automatic fire (`automatic`) is the same pair
+of documents, the weapon and the crew member's action, and goes through
+`startCrewOperation` too: a weapon that cannot be switched spends no action,
+and it is switched back if the action cannot be recorded.
+
 Completion at phase end (`finishTurretOperations`, `finishGuardOperations`)
 and set-up between encounters (`configureTurret`, `configureGuardPair`) are
 one write each, read back (`mechanismWrite`). A wheelguard pair's shrouds and
@@ -401,6 +406,16 @@ compared within pixel rounding and by heading:
 
 The first stage of a special maneuver is an ordinary move, confirmed as above,
 followed by Actor updates only (tire wear, then the pending maneuver).
+
+## Encounter start reset (issue #35)
+
+`start` resets each vehicle's reflex, handling and turn state in one update
+and reads the new phase key back before the encounter is saved. If a vehicle's
+reset was refused, the encounter is not started and the error names the
+vehicle; starting again repeats the resets, which are safe to repeat. The
+record-keeping writes before it ("record the original weapons if not yet
+recorded" and the like) are each skipped once recorded, so a refused one is
+simply made at the next start.
 
 ## Encounter scene
 
