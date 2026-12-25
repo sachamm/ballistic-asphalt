@@ -62,3 +62,52 @@ test("writes are judged by what is saved: a write that saves and then throws sti
   await assert.rejects(startCrewOperation({...parts,start:async()=>({}),spend:async()=>{state.action=true;}}),/was not started/);
   assert.deepEqual(state,{operation:false,action:false});
 });
+
+// Completion at phase end and set-up between encounters (#35): one write each, read back.
+const advance=async count=>{let report;for(let i=0;i<count;i++)report=await command("next");return report;};
+for(const mode of ["cancel","throw"]) {
+  test(`a turret whose completion is not saved (${mode}) is reported as still moving, and completes at the next phase end`,async()=>{
+    const f=await turretFixture(),update=f.mechanism.update;await f.run();await advance(4);
+    f.mechanism.update=refuse[mode];
+    const report=await advance(1);
+    assert.match(report,/its raised state could not be saved \((the GM has the reason|its update was refused)\); it is still moving and completes at a phase end that saves it\./);
+    assert.doesNotMatch(report,/secret hook detail/);assert.doesNotMatch(report,/: raised\./);
+    assert.equal(f.mechanism.system.turretRaised,false);assert.equal(moving(f),true);
+    f.mechanism.update=update;
+    assert.match(await advance(1),/: raised\./);assert.equal(f.mechanism.system.turretRaised,true);assert.equal(moving(f),false);
+  });
+  test(`a wheelguard pair whose completion is not saved (${mode}) keeps its position and its operation together`,async()=>{
+    const f=await guardFixture(),update=f.car.update,guards=[...f.car.items].filter(item=>item.system.kind==="wheelguard");await f.run();await advance(4);
+    // Only the completion's own update (the one carrying items) goes wrong.
+    f.car.update=function(change,...rest){return change.items?refuse[mode]():update.call(this,change,...rest);};
+    const report=await advance(1);
+    assert.match(report,/its retracted state could not be saved \(.*\); it is still moving/);assert.doesNotMatch(report,/secret hook detail/);
+    assert.deepEqual(guards.map(guard=>guard.system.guardRaised),[true,true]);assert.equal(moving(f),true);
+    f.car.update=update;
+    assert.match(await advance(1),/: retracted\./);assert.deepEqual(guards.map(guard=>guard.system.guardRaised),[false,false]);assert.equal(moving(f),false);
+  });
+}
+
+test("a wheelguard pair's position and its finished operation are saved in one vehicle update",async()=>{
+  const f=await guardFixture(),update=f.car.update,updates=[];await f.run();await advance(4);
+  f.car.update=async function(change,...rest){if(change.items)updates.push(change);return update.call(this,change,...rest);};
+  f.car.updateEmbeddedDocuments=async()=>assert.fail("the shrouds are saved with their actuators");
+  await advance(1);
+  assert.equal(updates.length,1);assert.equal(updates[0].items.length,3);assert.equal(moving(f),false);
+});
+
+test("set-up that is not saved changes nothing and says so",async()=>{
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);token(car,0,400,0);
+  await command("preset",car,{preset:"popup1"});const turret=car.items.at(-1);
+  const {guards,actuator}=await retractableGuards(car);
+  const turretUpdate=turret.update,carUpdate=car.update,raised=turret.system.turretRaised;
+  turret.update=refuse.cancel;
+  await assert.rejects(command("configureTurret",car,{itemId:turret.id,raised:!raised}),/its initial position could not be saved \(its update was refused\); nothing changed\./);
+  assert.equal(turret.system.turretRaised,raised);turret.update=turretUpdate;
+  assert.match(await command("configureTurret",car,{itemId:turret.id,raised:!raised}),/initially/);assert.equal(turret.system.turretRaised,!raised);
+  car.update=refuse.cancel;
+  await assert.rejects(command("configureGuardPair",car,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised:false}),/the pair could not be saved \(its update was refused\); nothing was configured\./);
+  assert.deepEqual(guards.map(guard=>guard.system.guardRaised),[true,true]);car.update=carUpdate;
+  assert.match(await command("configureGuardPair",car,{itemId:actuator.id,members:guards.map(guard=>guard.id),raised:false}),/pair configured retracted/);
+  assert.deepEqual(guards.map(guard=>guard.system.guardRaised),[false,false]);
+});

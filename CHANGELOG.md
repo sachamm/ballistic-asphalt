@@ -10,6 +10,13 @@
   stops, and the driver can try to recover from a spinout before that. A
   vehicle that stops on its side or roof, or without tires on three corners,
   can't be driven on; a motorcycle that rolled never can.
+- Combustion engines from the Compendium, second edition (1990), for worlds
+  that allow it (pp. 52-53, 55, 83). The designer offers thirteen engines,
+  seven engine modifications, four kinds of fuel tank and a beam battery. In
+  play a damaged engine or tank can start a fire, a hit engine rolls on the
+  fault table, a breached tank leaks, and a burning vehicle can explode.
+  Fuel use, refuelling and buying these parts after the first build are not
+  built yet.
 - In a stopped vehicle whose driver is out, someone else aboard can take the
   driver's seat in five turns (Classic p. 30). The driver is put out beside the
   vehicle.
@@ -53,6 +60,12 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium tracer rounds (p. 81) for the standard gun, rotary gun and
+  automatic cannon: sustained fire gives +3 from the third turn, and every
+  die does 1 less.
+- Compendium antipersonnel rounds (p. 80) for the standard and rotary guns:
+  double damage to a person on foot, and full instead of half damage to each
+  person in an area sweep. Not yet available for hand weapons.
 - Compendium squash-head shells (p. 81) for the recoilless launcher, the
   anti-armor gun and the heavy cannon: same damage, but metal armor loses a
   point on every die of 4 or more.
@@ -78,6 +91,10 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- A turret or wheelguard pair that finishes moving at a phase end is reported
+  as raised, concealed or retracted only once that was saved. If the save is
+  refused, the report says it is still moving and the next phase end finishes
+  it. Setting their starting positions is checked the same way.
 - When an area sweep hits only some of a group, the sheet now shows who must
   choose the casualties: tick the pedestrians hit and confirm. Before, this
   could only be done by a typed command, yet it stopped the phase from ending.

@@ -80,7 +80,8 @@ test("the T-stop's own control roll can fail into a new crash",async()=>{
 });
 
 for(const [name,change,reason] of [
-  ["without an able driver",f=>{f.p.system.health.value=1;},/needs an able driver/],
+  ["without an able driver",f=>{f.p.system.health.value=1;},/cannot act/],
+  ["with a stunned driver",f=>{f.p.system.personalEffects={blind:0,stunned:5,unconscious:0,gasMild:0,gasSevere:0};},/cannot act/],
   ["after moving this phase",f=>f.spent(),/before the vehicle moves/],
   ["before the spin has begun",f=>{f.a.system.turnState.crash.started=false;},/Only a spinout under way/],
   ["for a roll",f=>{f.a.system.turnState.crash.kind="roll";},/Only a spinout under way/]
@@ -95,6 +96,8 @@ test("a spin is over when the vehicle stops, and doesn't come back",async()=>{
 test("a roll that ends on its wheels can be driven, one on its roof can't until the GM rights it",async()=>{
   let f=await crashing({kind:"roll",rollSide:4});assert.match(await stop(f),/rolling, on its wheels and drivable/);assert.equal(f.a.system.turnState.rollSide,0);await command("speed",f.a,{speed:5});
   resetGameplay();f=await crashing({kind:"roll",rollSide:2});assert.match(await stop(f),/rolling, on its roof/);
+  await assert.rejects(command("speed",f.a,{speed:5}),/lies on its roof/);
+  for(let phase=0;phase<6;phase++)await phases(1);
   await assert.rejects(command("speed",f.a,{speed:5}),/lies on its roof/);
   assert.match(vehicleSpeedBlocker({vehicle:f.a.system,items:f.a.items.contents,driver:f.p,vehicleUuid:f.a.uuid,state:saved}).reason,/lies on its roof/);assert.match(edgeLandingSummary(f.a.system.turnState),/lies on its roof/);
   await command("edgeLandingClear",f.a);await command("speed",f.a,{speed:5});assert.equal(f.a.system.speed,5);

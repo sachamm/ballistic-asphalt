@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
 import {controlsAvailable,conscious,sightPenalty} from "../rules/personal-effects.mjs";
-import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
+import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,rocketPodSize,beamThroughCloud,cloudSteps,headingsApproaching,onFootDamage,sustainedLimit,nextSustained} from "../rules/combat.mjs";
 import {cycleTrikeSizeModifier,isCycleBody,onSidecarSideStrictly,wholeCycleSidecarSplit} from "../rules/cycles-trikes.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
@@ -326,6 +326,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         skill: tripodGunnery(actor.system),
         maneuver: local.maneuver ?? 0,
         sustained,
+        sustainedMax: sustainedLimit(data),
         target: person ? "pedestrian" : part,
         size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
         visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
@@ -373,7 +374,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
       if (!attack.hit) continue;
       const damage = await roll(data.damage);
       const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
-      const amount = person ? Math.max(1, rolledAmount) : rolledAmount;
+      const amount = person ? onFootDamage(Math.max(1, rolledAmount), data) : rolledAmount;
       totalDamage += amount;
       damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
       if (amount > 0) {
@@ -421,7 +422,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   const weaponUpdate = {
     "system.lastFired": key,
     "system.lastTarget": target.uuid,
-    "system.sustained": Math.min(2, sustained + 1)
+    "system.sustained": nextSustained(sustained, data)
   };
   if (!energy) {
     if (data.rocketPod) {
