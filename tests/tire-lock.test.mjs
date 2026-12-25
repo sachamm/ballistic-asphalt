@@ -24,7 +24,7 @@ const locked=error=>error.message===TIRES_LOCKED;
 
 test("the record holds the tire type and options; a differing design is refused once recorded",()=>{
   const design={tire:"standard",steelbelt:false,radial:true,offroad:false,tireFireproof:false};
-  assert.deepEqual(tireRecord(design),{tire:"standard",steelbelt:false,radial:true,offroad:false,tireFireproof:false,slick:false});
+  assert.deepEqual(tireRecord(design),{tire:"standard",steelbelt:false,radial:true,offroad:false,tireFireproof:false,slick:false,snowTire:false});
   assert.deepEqual(builtTires(design,{}),tireRecord(design),"an unrecorded vehicle adopts its tires");
   assert.deepEqual(builtTires(design,tireRecord(design)),tireRecord(design));
   assert.throws(()=>builtTires({...design,tire:"solid"},tireRecord(design)),locked);
@@ -33,7 +33,7 @@ test("the record holds the tire type and options; a differing design is refused 
 
 test("the first build records the tires",async()=>{
   const {a}=await car();
-  assert.deepEqual({...a.system.installedTires},{tire:"standard",steelbelt:false,radial:false,offroad:false,tireFireproof:false,slick:false});
+  assert.deepEqual({...a.system.installedTires},{tire:"standard",steelbelt:false,radial:false,offroad:false,tireFireproof:false,slick:false,snowTire:false});
 });
 
 for(const [label,change] of [
@@ -78,7 +78,7 @@ test("a vehicle built before the record adopts its current tires at its next enc
 test("the paid tire type change updates the record in the same write, so the next build passes",async()=>{
   const {a,payload}=await car();
   await command("changeTireType",a,{...payload,tire:"reinforced",steelbelt:true});
-  assert.deepEqual({...a.system.installedTires},{tire:"reinforced",steelbelt:true,radial:false,offroad:false,tireFireproof:false,slick:false});
+  assert.deepEqual({...a.system.installedTires},{tire:"reinforced",steelbelt:true,radial:false,offroad:false,tireFireproof:false,slick:false,snowTire:false});
   await command("build",a);
   await command("start",a);
   assert.equal(encounter().active,true);

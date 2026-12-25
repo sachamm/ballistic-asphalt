@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Snow tires (Catalog from Hell, 1992, p. 85), for worlds that allow them:
+  a tire option at $100 more a tire, $50 on an off-road tire, not for
+  racing slicks. Snow and ice add D2 less to a maneuver or hazard, and a
+  patch from an ice dropper is a D1 hazard.
 - Tire chains (Catalog from Hell, 1992, p. 89), for worlds that allow them:
   $25 and 5 lb a tire. Snow and ice add D3 less to a maneuver or hazard. The
   vehicle is 10 mph slower at the top and one handling class lower, and its

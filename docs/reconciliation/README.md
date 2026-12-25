@@ -117,7 +117,7 @@ each one with the step it belongs to.
 | Largest minedropper; dischargers for chaff, foam, hot smoke and sand, a dummy one, and a tripod for people | 4 | Catalog from Hell, pp. 15, 54, 141 |
 | Protected ammunition storage | 5 | Catalog from Hell, pp. 52–53 |
 | Five-space weapon pod, turret on a side, retractable brush blade | 8 | Catalog from Hell, pp. 44, 46, 48 |
-| Extended pickup cab, snow tires | 9 | Catalog from Hell, pp. 71, 85 |
+| Extended pickup cab. Snow tires are entered | 9 | Catalog from Hell, pp. 71, 85 |
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
 | Wearing the backpack battery for a tripod laser (the battery itself is entered), silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |

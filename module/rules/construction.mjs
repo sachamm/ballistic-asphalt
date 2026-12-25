@@ -12,6 +12,7 @@ import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {HEAVY_SHOCKS_KIND,heavyShocksCost,heavyShocksWeight} from "./heavy-shocks.mjs";
+import {SNOW_NOT_SLICK,snowTireCost} from "./snow-tires.mjs";
 import {TIRE_CHAINS_KIND,tireChainsCost,tireChainsWeight,tireChainsFitted,chainedTopSpeed} from "./tire-chains.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
@@ -54,8 +55,8 @@ export const PLASTIC_CORE_SOURCE=Object.freeze({publication:"compendium-2e-1990"
 export const PLASTIC_CORE_PLAIN="A plastic-core tire cannot be steelbelted, radial or off-road.";
 // The first option a tire type refuses, for a tire's price and a tire type change. A design reports every refusal
 // together, so construction() below repeats these three checks one by one: change both.
-export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false})=>
-  radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
+export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false,snowTire=false})=>
+  slick&&snowTire?SNOW_NOT_SLICK:radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
 // Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
 export const BUNK_BODIES = Object.freeze(["van"]);
@@ -137,7 +138,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -187,6 +188,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Racing slicks (Compendium 1990 p. 54): four times the price, twice the weight, one more DP, two handling classes.
   if (slick) { tireCost *= SLICK.cost; tireWeight *= SLICK.weight; tireDP += SLICK.dp; handlingClass += SLICK.handling; }
   if (tireFireproof) tireCost *= 2;
+  // Snow tires (Catalog from Hell p. 85) add a flat sum to each tire, less on an off-road tire.
+  if (snowTire) tireCost += snowTireCost(offroad);
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
   let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
@@ -417,6 +420,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (!gas && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
+  if (slick && snowTire) errors.push(SNOW_NOT_SLICK);
   if (tire === PLASTIC_CORE && (steelbelt || radial || offroad)) errors.push(PLASTIC_CORE_PLAIN);
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
   if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");

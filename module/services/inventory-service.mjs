@@ -242,7 +242,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=service.salvaged.map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   let stats=designFor();const tires=foundry.utils.deepClone(actor.system.tires);
-  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof","slick"].map(key=>[key,actor.system.design[key]??false]).concat([["cycle",actor.system.design.body.startsWith("cycle")]]));
+  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof","slick","snowTire"].map(key=>[key,actor.system.design[key]??false]).concat([["cycle",actor.system.design.body.startsWith("cycle")]]));
   let stock,index,tire,cost=0,difficulty="trivial";
   if(operation==="installPart") {
     if(!payload.target?.startsWith("stock:"))throw new Error("Choose a salvaged inventory entry.");

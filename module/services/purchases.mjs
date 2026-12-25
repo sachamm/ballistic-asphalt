@@ -4,6 +4,7 @@ import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mj
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
+import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE} from "../rules/construction.mjs";
@@ -473,6 +474,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
   // Slicks are bought only where their publication is allowed; a set already fitted may always be taken off (#27, #28).
   if(plan.spec.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
+  if(plan.spec.snowTire&&!actor.system.design.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(plan.spec.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
   const proposed=designFor(undefined,{design:plan.spec});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
@@ -489,7 +491,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   service.log??=[];service.minutes=(service.minutes??0)+attempt.minutes;
-  const label=`${again.count} ${again.spec.tire} tires${["steelbelt","radial","offroad","tireFireproof","slick"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof",slick:"racing slick"}[key]}`).join("")}`;
+  const label=`${again.count} ${again.spec.tire} tires${["steelbelt","radial","offroad","tireFireproof","slick","snowTire"].filter(key=>again.spec[key]).map(key=>`, ${{steelbelt:"steelbelted",radial:"radial",offroad:"off-road",tireFireproof:"fireproof",slick:"racing slick",snowTire:"snow"}[key]}`).join("")}`;
   const txId=nextTransactionId(),effects={};
   if(attempt.success) {
     const stored=again.removed.map(({tire},position)=>removedTireEntry(tire,actor.system.design,`tires-${txId}-${position}`));

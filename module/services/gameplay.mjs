@@ -85,6 +85,7 @@ import {groundFieldOf,glowBag,FIELD_GUN_VEHICLE_PENALTY,GROUND_FIELD_SIZE,UNDER_
 import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {tireChainsFitted} from "../rules/tire-chains.mjs";
+import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -1154,7 +1155,8 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`,await damageVehicle(actor,{side:"underbody",amount:damage.total,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,flamingOil:zone.data.kind==="burningOil",controlAmount:zone.data.kind==="burningOil"?0:undefined,travelHeading:headingOf(at),inherit:inheritAt(at),controlAt:at,onLoss},state));
   }
   if(effect.engulf&&!detonation)summaries.push(...await engulfVehicle(actor,effect,state,{control:fieldControl,heading:headingOf(at),inherit:inheritAt(at),at,onLoss}));
-  const fieldHazard=slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard);
+  // On snow tires a dropped ice patch is a D1 hazard (Catalog from Hell p. 85).
+  const fieldHazard=snowPatchHazard(Boolean(actor.system.design?.snowTire),zone.data.kind,slickFieldHazard(Boolean(actor.system.design?.slick),zone.data.kind,effect.hazard));
   if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":Math.max(actor.system.turnState?.paintedUntil??0,state.turn+3),...(effect.glowing?{"system.turnState.glowing":true}:{})});summaries.push(`${actor.name}: ${effect.glowing?"glow paint":"paint"} coating recorded`);}
   if(effect.consumed){
@@ -1426,7 +1428,9 @@ const landingRules=(state,heading)=>({
 });
 // The road conditions a control check reads, with a mark when working tire chains are fitted (Catalog from Hell
 // p. 89): the mark is read by the weather difficulty and never saved with the conditions.
-const chainedConditions=actor=>tireChainsFitted(actor.items.contents)?{...(actor.system.conditions?.toObject?.()??actor.system.conditions),chains:true}:actor.system.conditions;
+// Snow tires (p. 85) are marked the same way.
+const chainedConditions=actor=>{const chains=tireChainsFitted(actor.items.contents),snowTires=Boolean(actor.system.design?.snowTire);
+  return chains||snowTires?{...(actor.system.conditions?.toObject?.()??actor.system.conditions),...(chains?{chains:true}:{}),...(snowTires?{snowTires:true}:{})}:actor.system.conditions;};
 // Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
 // before they existed reads the same facts.
 const shockFact=actor=>heavyShocksFitted(actor.items.contents)?{shocks:true}:{};
@@ -2046,6 +2050,7 @@ async function buildVehicle(actor,state) {
   }
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.system.design.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());

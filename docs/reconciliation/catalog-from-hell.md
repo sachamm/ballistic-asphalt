@@ -78,7 +78,7 @@ These need no missing book.
 | Ammunition ejector | Disarms, then throws out ammunition in a burning vehicle | No | 61 |
 | Weapon stabilizer for the vehicle's own maneuvers | Halves the fire modifier from maneuvers | No | 77 |
 | Extended cab for a pickup | Extra spaces and a changed armor price | Part | 71 |
-| Snow tires | A tire that lowers ice and snow hazards | Part | 85 |
+| Snow tires | A tire that lowers ice and snow hazards | Yes | 85 |
 | Compact television, large galley, cargo racks | Description, cost and weight; racks have their own DP | Data | 67, 72, 79 |
 | Poison-gas and radiation detector | Toxic gas rules | No | 73, 140 |
 | Laser communication set | Radio rules | No | 76 |
