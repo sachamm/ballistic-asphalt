@@ -39,7 +39,8 @@ test("each vehicle weapon carries its entry's numbers and totals to the list's l
     assert.equal(data.cost+data.ammunition.max*data.ammoCost,loadedCost,key);
     assert.equal(data.weight+data.ammunition.max*data.ammoWeight,loadedWeight,key);
   }
-  assert.equal(Object.values(PRESETS).filter(preset=>sourceOf(preset).publication===BOOK).length,Object.keys(VEHICLE).length,"no other entry claims this publication");
+  // Ammunition variants are checked in tests/ammunition-variants.test.mjs.
+  assert.equal(Object.values(PRESETS).filter(preset=>sourceOf(preset).publication===BOOK&&!preset.flags["ballistic-asphalt"].ammunition).length,Object.keys(VEHICLE).length,"no other new weapon claims this publication");
 });
 
 test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{

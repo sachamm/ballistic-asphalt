@@ -27,6 +27,11 @@
   Theft, for worlds that allow that book. They are learned, improved and
   rolled like any other skill; Engineering needs Mechanic first. A character
   keeps and can still roll such a skill if the book is later hidden.
+- Compendium ammunition, for worlds that allow that book: guns can be bought
+  loaded with high-density rounds, the recoilless launcher and anti-armor gun
+  with shaped-charge shells, the anti-armor gun with sabot shells, rockets
+  with armor-piercing warheads, and flame projectors with high-temperature
+  fuel. Each is listed as its own entry under the weapon's name.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
@@ -40,9 +45,17 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- Raising or concealing a pop-up turret, or moving a wheelguard pair, now
+  starts only if both the mechanism and the crew member's action were saved.
+  If either is refused, the request says so and leaves both as they were,
+  instead of reporting that it started.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
+- Continuing a reversal or sideways stop, and resolving a crash, are no longer
+  reported as done when the counter did not move or the vehicle's state was
+  not saved. Nothing is applied in that case and the step can be taken again;
+  if the counter ended up somewhere else, the GM is asked to put it right.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint

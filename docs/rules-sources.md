@@ -7457,6 +7457,44 @@ stealth, swimming) and the four vehicle skills need rules first and stay on the 
 
 Rules: `module/rules/characters.mjs`. Tests: `tests/referee-skills.test.mjs`.
 
+## Ammunition variants that change only numbers, December 25, 2026 (Issue #27, step 3)
+
+Publication: Compendium, second edition (1990), pp. 80–81, with the loaded rows of the pp. 34–35 weapon list as the
+second reading. Hidden in a world until its GM allows the publication.
+
+**Mechanism.** A variant is the same weapon sold loaded with another round. `AMMUNITION_VARIANTS` in
+`module/data/equipment.mjs` gives each variant its weapons and factors, and every weapon and variant pair becomes its
+own catalogue entry: the weapon's name followed by our name for the round. The entry records the variant and its
+weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entry never changes.
+
+| Variant (our name) | Weapons | Damage | Cost of a shot | Weight of a shot | Other | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| High-density rounds | Standard gun, rotary gun, automatic cannon | +1 a die | ×2 | ×2 | – | 80 |
+| Shaped-charge shells | Recoilless launcher, anti-armor gun | +1 a die | ×1.5 | same | No burst | 80 |
+| Sabot shells | Anti-armor gun | +2 a die | ×2 | ×1.5 | No burst | 80 |
+| Armor-piercing warhead | Every single rocket, the six-rocket pod, both rocket launchers | +1 a die | ×1.5 | same | No burst | 80 |
+| High-temperature fuel | The three flame projectors | +2 a die | ×4 | ×1.5 | Fire modifier +1, burn duration 1 | 81, 31 |
+
+**Decisions.**
+- **Single rockets.** A single rocket is its own ammunition, so the cost factor applies to the rocket's price.
+- **Per-die bonus on a formula with a modifier.** The bonus is added to the modifier: the compact rocket's one die
+  less one becomes one die.
+- **Volatile weapons stay volatile** whatever they are loaded with.
+- **Firing-port class, tripods, magazines and reloads** follow the weapon. Reloads and extra magazines are priced at
+  the variant's cost per shot.
+
+**Limits.**
+- A weapon holds one kind of round. Mixing rounds in a magazine and choosing the round for each shot (p. 84) are not
+  built, so the book's notes on which variants may be mixed do not apply yet.
+- Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
+
+**Not entered: each needs a rule first.** Antipersonnel (double damage to people), explosive (a half-die burst),
+incendiary rounds and rockets (less damage to fireproof armor), tracer (a third sustained-fire step), squash-head
+(metal armor lost on a 4), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
+smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
+
+Tests: `tests/ammunition-variants.test.mjs`.
+
 ## Fire from a damaged power plant or flame weapon (Classic pp. 30-31)
 
 When enemy fire takes DP from a vehicle's power plant, flamethrower or flaming

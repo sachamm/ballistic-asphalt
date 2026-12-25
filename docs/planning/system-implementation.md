@@ -109,8 +109,9 @@ material and extracts in the external library.
   terrain writes; and a gate that stops a duplicate or interrupted chat command from
   running twice in one browser.
 - **Left:** operations that still write several documents without a marker or a
-  visible stop. Ordinary ground moves (#98) and on-foot steps (#35) now confirm
-  each write; special-maneuver stages and crash movement do not yet.
+  visible stop. Ordinary ground moves (#98), on-foot steps, later special-maneuver
+  stages and the counter move of a crash (#35) now confirm their writes. #35 lists
+  what the audit of the other services found.
 
 Audit each remaining multi-write operation and give it the first row that fits:
 
