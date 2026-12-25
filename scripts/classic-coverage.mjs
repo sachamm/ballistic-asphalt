@@ -104,7 +104,7 @@ export function coverage(data) {
     proposedVariants:facets.flatMap(f => f.variants).length,
     unallocatedPilot:ids(pilot.filter(f => !f.proposedOwner)),
     untypedReferences:candidates.reduce((sum, c) => sum + c.untyped.outgoing.length, 0),
-    conflicts:checked.conflicts, openGates:checked.openGates,
+    conflicts:checked.conflicts, drift:checked.drift, openGates:checked.openGates,
     frozenTotals:null, admitted:checked.admitted
   };
   return {summary, corrections:target.corrections, candidates, obligations, pilot, graph, facets,
@@ -127,7 +127,8 @@ export function focus(report, requested) {
     facets:report.facets.filter(f => procedures.includes(f.owner)),
     options:report.options.filter(o => candidates.some(c => c.optionGroup === o.group)),
     entries:report.entries.filter(e => e.operations.some(id => procedures.includes(id))),
-    sourceConflicts:report.sourceConflicts.filter(c => reviews.some(r => r.conflictsInRecheck.includes(c.id)))
+    sourceConflicts:report.sourceConflicts.filter(c => candidates.some(row => row.conflicts.includes(c.id)) ||
+      reviews.some(r => r.conflictsInRecheck.includes(c.id)))
   };
 }
 
@@ -140,6 +141,8 @@ export function markdown({summary, obligations, graph, facets, options, sourceCo
     `**${summary.target}** · ${counts.pdfIndices} PDF indices · ${counts.matchingCorrections} corrections already present`,
     "",
     "These counts describe worksheet records. No procedure is admitted. There is no frozen total or conformance percentage.",
+    "",
+    `Files changed since this revision was reviewed: ${list(summary.drift)}.`,
     "",
     "## Allocation and evidence",
     "",
@@ -179,6 +182,7 @@ export function markdown({summary, obligations, graph, facets, options, sourceCo
     "",
     ...sourceConflicts.map(c => {
       const conflict = summary.conflicts.find(r => r.id === c.id);
+      if (c.status === "ruled") return `**${c.id}** is settled by ${c.ruling.owner}'s ruling of ${c.ruling.date}. ${c.ruling.choice} PDF pages ${list(c.candidates.map(r => r.pdfPage))}. Contracts remain pending.`;
       return `**${c.id}** awaits a signed ruling on PDF pages ${list(c.candidates.map(r => r.pdfPage))}. Blocked owners include ${list(conflict.blocked)}.`;
     }),
     "",

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {checkEvidence, checkTarget, evidenceDigest, evidenceScope, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
+import {reopenCurbConflict} from "./support/classic-register.mjs";
 
 const data = await loadRegister();
 const synthetic = name => createHash("sha256").update("synthetic:" + name).digest("hex");
@@ -33,7 +34,7 @@ test("PDF scope leaves candidate options, evidence and unresolved obligations op
   assert.equal(new Set(target.applicability.map(a => a.group).filter(Boolean)).size, 17);
   assert.equal(target.unresolvedObligations.length, 4);
   assert.deepEqual(target.openGates, ["option-enumeration", "option-applicability", "source-check",
-    "classic.curb-hazard", "independent-referee", "human-review", "assistive-technology"]);
+    "independent-referee", "human-review", "assistive-technology"]);
   assert.deepEqual(target.admitted, []);
 });
 
@@ -56,18 +57,23 @@ for (const [name, mutate, error] of [
 test("synthetic metadata never admits a procedure or changes the discovery report", () => {
   const before = reconcile(data);
   const packet = fixture();
+  const {drift} = before;
   assert.deepEqual(checkEvidence(data, packet), {
-    procedure:"allowance", subject:evidenceDigest(packet), status:"metadata-only", admitted:[]
+    procedure:"allowance", subject:evidenceDigest(packet),
+    status:drift.length ? "stale-inputs" : "metadata-only", drift, admitted:[]
   });
   assert.deepEqual(reconcile(data), before);
   const stale = structuredClone(data);
   stale.files["module/rules/profiles.mjs"] += " ";
-  assert.throws(() => checkEvidence(stale, packet), /Stale register inputs/);
+  const moved = checkEvidence(stale, packet);
+  assert.equal(moved.status, "stale-inputs");
+  assert(moved.drift.includes("module/rules/profiles.mjs"));
+  assert.deepEqual(moved.admitted, []);
 });
 
 for (const id of ["curb-contact", "classify-hazard", "contact-control", "contact-followup"]) {
   test("metadata cannot bypass direct or dependent conflict for " + id, () => {
-    assert.throws(() => checkEvidence(data, fixture(id)), /Unresolved conflict classic\.curb-hazard/);
+    assert.throws(() => checkEvidence(reopenCurbConflict(data), fixture(id)), /Unresolved conflict classic\.curb-hazard/);
   });
 }
 for (const id of ["portable-use", "portable-refill"]) {

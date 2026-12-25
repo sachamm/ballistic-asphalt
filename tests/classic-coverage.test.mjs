@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
 import {coverage, focus, markdown} from "../scripts/classic-coverage.mjs";
+import {reopenCurbConflict} from "./support/classic-register.mjs";
 
 const data = await loadRegister();
 const report = coverage(data);
@@ -43,7 +44,8 @@ test("discovery preserves all worksheet and pilot gaps without procedure credit"
 });
 
 test("movement exposes consumers and interaction paths without reversing a blocker", () => {
-  const view = focus(report, ["movement.phase-distance", "movement.phase-order"]);
+  const reopened = coverage(reopenCurbConflict(data));
+  const view = focus(reopened, ["movement.phase-distance", "movement.phase-order"]);
   const [distance, order] = view.candidates;
   assert.deepEqual(order.facetIds, ["order", "distance"]);
   assert.deepEqual(distance.impact.owners, ["allowance"]);
@@ -53,7 +55,10 @@ test("movement exposes consumers and interaction paths without reversing a block
   assert.deepEqual(distance.impact.conflictsInRecheck, ["classic.curb-hazard"]);
   assert.deepEqual(view.sourceConflicts[0].candidates.map(c => c.pdfPage), [15, 62]);
   assert.equal(view.sourceConflicts[0].status, "unresolved");
-  const crash = focus(report, ["handling.crash-classification"]);
+  const ruled = focus(report, ["movement.phase-distance", "terrain.high-curb-contact"]);
+  assert.deepEqual(ruled.candidates.map(c => c.impact.blockedOwners), [[], []]);
+  assert.equal(ruled.sourceConflicts[0].ruling.difficulty, 3);
+  const crash = focus(reopened, ["handling.crash-classification"]);
   assert.deepEqual(crash.candidates[0].impact.blockedOwners, ["contact-followup"]);
   assert.deepEqual(crash.candidates[0].impact.recheckProcedures, ["contact-followup"]);
   assert.equal(crash.pilot[0].proposedOwner, null);
@@ -115,7 +120,8 @@ test("Markdown summarizes discovery and names outstanding work without conforman
   assert.match(output, /No procedure is admitted/);
   assert.match(output, /337 candidates have no option lead/);
   assert.match(output, /1345 worksheet links remain untyped/);
-  assert.match(output, /PDF pages 15, 62/);
+  assert.match(output, /classic\.curb-hazard\*\* is settled by Sacha's ruling of 2026-12-24.*PDF pages 15, 62/);
+  assert.match(markdown(coverage(reopenCurbConflict(data))), /awaits a signed ruling on PDF pages 15, 62/);
   assert.match(output, /allowance \| contact-control, contact-followup, curb-contact \| classify-hazard, phase-order/);
   assert.doesNotMatch(output, /%|undefined/);
   for (const row of report.obligations) assert(output.includes(row.id));

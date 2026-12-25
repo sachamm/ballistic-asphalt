@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {affected, checkContext, compareFooters, compareLocators, ledgerRows, loadRegister, reconcile} from "../scripts/check-classic-register.mjs";
+import {reopenCurbConflict} from "./support/classic-register.mjs";
 
 const data = await loadRegister();
 test("the v1 discovery baseline reconciles without admitting any procedure", () => {
@@ -18,9 +19,25 @@ test("the v1 discovery baseline reconciles without admitting any procedure", () 
   assert.equal(report.ledger, null);
   assert.equal(report.footers, null);
   assert.deepEqual(report.conflicts, [{
-    id: "classic.curb-hazard", direct: ["classify-hazard", "curb-contact"],
+    id: "classic.curb-hazard", status: "ruled", direct: ["classify-hazard", "curb-contact"], blocked: []
+  }]);
+});
+
+test("an unresolved conflict blocks its owners and everything downstream", () => {
+  assert.deepEqual(reconcile(reopenCurbConflict(data)).conflicts, [{
+    id: "classic.curb-hazard", status: "unresolved", direct: ["classify-hazard", "curb-contact"],
     blocked: ["classify-hazard", "contact-control", "contact-followup", "curb-contact"]
   }]);
+});
+
+test("edits to living project files are reported as drift and do not stop discovery", () => {
+  const moved = structuredClone(data);
+  moved.files["module/data/equipment.mjs"] += " ";
+  const {drift, ...report} = reconcile(moved);
+  assert(drift.includes("module/data/equipment.mjs"));
+  const {drift: before, ...original} = reconcile(data);
+  assert.deepEqual(report, original);
+  assert(!before.includes("docs/classic-source-manifest.json"));
 });
 
 test("a changed allowance reopens its interaction partner and downstream contact chain", () => {
@@ -37,6 +54,8 @@ for (const [name, mutate, error] of [
   ["blank variant", d => d.register.facets[0].variants = [" "], /Invalid variants/],
   ["scalar variants", d => d.register.facets[0].variants = "wrong", /Invalid variants/],
   ["worksheet drift", d => d.files["docs/classic-procedures.json"] += " ", /Stale/],
+  ["changed source manifest", d => d.files["docs/classic-source-manifest.json"] += " ", /Stale source manifest/],
+  ["dropped pin", d => delete d.register.pins["docs/rule-audit.md"], /Pinned file list/],
   ["unmatched mapping count", d => d.register.counts.partiallyMapped++, /Baseline counts/],
   ["unchecked ledger revision", d => d.register.externalLedgerSha256 = "0".repeat(64), /revision changed/],
   ["coverage credit", d => d.register.coveragePercentage = 100, /Unsupported/],

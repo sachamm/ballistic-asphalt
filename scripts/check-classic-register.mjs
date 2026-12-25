@@ -100,6 +100,16 @@ function checkGraph({procedures, facets, entries}, candidates, pilot) {
   }
 }
 
+// Pins identify the inputs a revision was reviewed against. Several are living
+// project files, so ordinary work moves them. Report that as drift: the
+// structural checks still run, and no evidence packet passes until a new
+// revision has been reviewed against the changed files.
+export function pinDrift(register, files) {
+  const pins = inputPins(files);
+  assert.deepEqual(Object.keys(register.pins).sort(), Object.keys(pins).sort(), "Pinned file list changed");
+  return paths.filter(path => register.pins[path] !== pins[path]);
+}
+
 export function inputPins(files) {
   return Object.fromEntries(paths.map(path => [path, hash(files[path])]));
 }
@@ -154,10 +164,11 @@ export function compareFooters(pages, observations) {
 export function reconcile({register, files}, ledgerBytes, footerBytes) {
   fields(register, "schemaVersion revision status profile externalLedgerSha256 pins counts procedures facets entries");
   assert.equal(register.schemaVersion, 2);
-  assert.equal(register.revision, 1);
+  assert.equal(register.revision, 2);
   assert.equal(register.status, "discovery");
   const pins = inputPins(files);
-  assert.deepEqual(register.pins, pins, "Stale register inputs");
+  const drift = pinDrift(register, files);
+  assert(!drift.includes(paths[0]), "Stale source manifest");
   const manifest = JSON.parse(files[paths[0]]);
   const inventory = JSON.parse(files[paths[1]]);
   const pilot = JSON.parse(files[paths[3]]);
@@ -181,19 +192,21 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
   const pilotFacets = index(pilot.groups.flatMap(group => group.facets));
   checkGraph(register, candidates, pilotFacets);
 
-  // Revision 1 is closed. Even structurally valid edits require a new reviewed
+  // Revision 2 is closed. Even structurally valid edits require a new reviewed
   // snapshot (including variant removals, additional status fields or repins).
-  assert.equal(hash(JSON.stringify(register)), "ad08efb7585c11f20d26bff3541f36c6b27980c87cb659127d86d192a2f48346", "Discovery revision changed");
+  assert.equal(hash(JSON.stringify(register)), "cfca8fcb5f944b7e4f2c57542347618336d257a8faf65555d6a02f916b573dd0", "Discovery revision changed");
 
   const consumers = id => register.facets.filter(f => f.candidates.includes(id)).map(f => f.owner);
   const conflicts = inventory.sourceConflicts.map(conflict => {
-    assert.equal(conflict.status, "unresolved");
+    assert(["unresolved", "ruled"].includes(conflict.status), "Unknown conflict status");
     const direct = [...new Set(conflict.affectedCandidateIds.flatMap(id => {
       const users = consumers(id);
       assert(users.length, "Unallocated conflict " + id);
       return users;
     }))].sort();
-    return {id: conflict.id, direct, blocked: affected(register.procedures, direct)};
+    // A recorded ruling settles the reading. It approves no contract.
+    return {id: conflict.id, status: conflict.status, direct,
+      blocked: conflict.status === "ruled" ? [] : affected(register.procedures, direct)};
   });
   const linked = index(register.facets);
   const locators = records => records.map(({id, source}) => {
@@ -219,14 +232,14 @@ export function reconcile({register, files}, ledgerBytes, footerBytes) {
     }
   }
   return {
-    counts, conflicts, admitted: [], ledger, footers,
+    counts, conflicts, drift, admitted: [], ledger, footers,
     outsideSlice: [...candidates.keys()].filter(id => !consumers(id).length),
     unresolvedPilot: [...pilotFacets.keys()].filter(id => !linked.has(id)),
     open: inventory.openObligations.map(({id, kind}) => ({id, kind}))
   };
 }
 
-const targetDigest = "94ec2eeec1220d5a2862dcc079f7b31ea438f9eaf6b1d3a7190b0eb7f4aa6847";
+const targetDigest = "22e0b4c803097211d967c9b3e628f2dfc3f1a604c5fac16e5647d29e30b2b594";
 
 export function checkTarget(data) {
   const {target, register, files} = data;
@@ -253,7 +266,7 @@ export function checkTarget(data) {
   return {
     id:target.id, targetSha256:targetDigest, corrections:report.counts.matchingCorrections,
     applicability, unresolvedObligations:report.open, openGates:target.openGates,
-    conflicts:report.conflicts, admitted:[]
+    conflicts:report.conflicts, drift:report.drift, admitted:[]
   };
 }
 
@@ -313,7 +326,9 @@ export function checkEvidence(data, packet) {
     assert.equal(review.subject, subject, "Stale evidence review");
     checkDigest(review.signedRecord);
   }
-  return {procedure, subject, status: "metadata-only", admitted: []};
+  // Moved inputs need a newly reviewed revision before any packet can pass.
+  const {drift} = report;
+  return {procedure, subject, status: drift.length ? "stale-inputs" : "metadata-only", drift, admitted: []};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -328,7 +343,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (args[0] === "--target") console.log(JSON.stringify(checkTarget(data), null, 2));
   else if (args[0] === "--evidence") {
     const packet = JSON.parse(await readFile(args[1], "utf8"));
-    console.log(JSON.stringify(checkEvidence(data, packet), null, 2));
+    const result = checkEvidence(data, packet);
+    if (result.status !== "metadata-only") process.exitCode = 1;
+    console.log(JSON.stringify(result, null, 2));
   }
   else {
     const report = reconcile(data, args.length ? await readFile(args[1]) : undefined,

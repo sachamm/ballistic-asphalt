@@ -1,4 +1,4 @@
-# Classic discovery register v2, revision 1
+# Classic discovery register v2, revision 2
 
 [Register](classic-register-v2.json) for #34, slice B. Run
 `node scripts/check-classic-register.mjs` for the reconciliation and
@@ -58,7 +58,9 @@ authenticate or independently repeat the visual inspection.
 
 Printed numbers 3 through 63 match their PDF indices. All 18 existing mappings
 agree and 43 more have direct evidence. No number was verified for indices
-1, 2 or 64. No current candidate, open obligation or pilot facet cites those
+1, 2 or 64. A separate check on 2026-12-24 read the PDF's own text
+layer and found the same numbers on indices 3 through 63. No current candidate,
+open obligation or pilot facet cites the other three
 indices, so all 356, four and 17 respectively have matching locators in this
 comparison. The ledger, discovery revision, conflicts and admission state
 remain unchanged. The check establishes page numbering only.
@@ -70,7 +72,19 @@ authenticates inputs nor supports conversion. Keep installed definitions,
 options, rulings and profile fixed for comparisons.
 
 Use `node scripts/check-classic-register.mjs --pins` to print current repository
-input hashes. Normal invocation compares them with the stored pins. Hashes cover UTF-8 files with repository LF endings.
+input hashes. Normal invocation compares them with the stored pins and lists
+moved files under `drift`. Hashes cover UTF-8 files with repository LF endings.
+Several pinned files, such as the equipment definitions, change with ordinary
+work, so drift alone does not fail the project checks. The structural checks
+still run on the current files: source manifest, worksheet links, counts, pilot
+references and conflicts. While anything has drifted, an evidence packet gets
+`stale-inputs` and a nonzero exit. A new reviewed revision clears it.
+
+Revision 2 records Sacha's curb ruling and pins the inputs as they stood on
+2026-12-24. Since revision 1 the pinned equipment files, worksheet and pilot had
+moved. Counts, owners and links are the same. Revision 1 stays in Git history
+at `ece9572f` and was never on `main`.
+
 Revision identity hashes the parsed register serialized with JSON.stringify
 in file key order. Preserve old revisions and pin a new reviewed revision for
 changes, with an explicit diff of links, variants and scope. Recheck affected
@@ -90,10 +104,12 @@ remain incomplete. No denominator or playable percentage is available.
   eligibility and stop history separate. Alpha observations cannot set expected
   results. A changed allowance reaches phase order through interaction and
   the contact chain through prerequisites. Interaction cycles are permitted.
-* The two readings of classic.curb-hazard on PDF 15 and 62 block both
-  terrain.high-curb-contact and handling.hazard-classification. Their proposed
-  owners block contact-control and contact-followup transitively. Absence from
-  this graph supplies no proof of independence.
+* PDF 15 and 62 give different values for classic.curb-hazard. Sacha ruled on
+  2026-12-24 that any curb is D3, once per phase, with no tire damage. The
+  worksheet keeps both printed values and the ruling. It no longer blocks the
+  four contact owners, whose contracts are still pending. An unresolved conflict
+  would block its direct owners and everything downstream. Absence from this
+  graph supplies no proof of independence.
 * The [mass audit](mass-precision-audit.md) informs pilot.trip-mass-values
   and pilot.trip-mass-lifecycle. Preserve raw design, completed load, departure
   value and retained modifier independently. The [ordinary review](skill-advancement-contract-review.md)
@@ -108,14 +124,15 @@ Further admission needs P0, source and referee review, signed contracts and
 separate frozen publication, section, procedure and catalogue baselines.
 No rules, runtime or installation changes are made here.
 
-## PDF target revision 1
+## PDF target revision 2
 
 Sacha selected the existing 2014 PDF with its applicable corrections and
 all documented options tracked separately. The [target](classic-pdf-target-v1.json)
 pins the PDF, manifest, correction artifact, nine matching item IDs and unchanged
 discovery revision. Both local source files matched their SHA-256 pins at
 selection. The nine corrections are already present. No second application,
-future revision or physical printing equivalence is implied.
+future revision or physical printing equivalence is implied. Revision 2 of the target
+follows register revision 2 and drops the settled curb gate.
 
 Run `node scripts/check-classic-register.mjs --target` to check repository
 metadata and list each candidate's open applicability review. The command
@@ -129,8 +146,7 @@ does not establish a complete option list, defaults or exclusions. No option
 is enabled by this selection. The runtime profile is unchanged.
 
 The PDF target digest is part of every evidence subject. Earlier packets
-without it cannot be reused. Source review, signed precedence for PDF 15
-and 62, independent referee review and human and assistive technology
+without it cannot be reused. Source review, independent referee review and human and assistive technology
 evidence remain open. Scope selection grants no approval.
 
 ## Evidence preflight
@@ -193,9 +209,8 @@ IDs explicitly to see their worksheet rows. Co-selection adds no edge.
 
 * For movement, compare the two proposed facets on phase order. A change
   to distance reaches downstream consumers and also reaches phase order
-  through interaction. Recheck the curb conflict in that review. Movement
-  itself has no signed clearance. Only the four listed owners are known
-  blocked by the two competing readings on PDF 15 and 62.
+  through interaction. Movement itself has no signed clearance. The curb
+  ruling settles the reading on PDF 15 and 62 for the four contact owners.
 * For simultaneous resolution, inspect the declaration's open option lead,
   questions and resource link. The worksheet supplies no proposed owner
   here. Keep the baseline separate from each eventual option run. Neither
