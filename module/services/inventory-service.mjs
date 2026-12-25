@@ -53,7 +53,7 @@ const plantMods=stock=>isGasEngine(plantTypeOf(stock))&&Array.isArray(stock.syst
 const plantOptions=stock=>plantTypeOf(stock)?{plant:plantTypeOf(stock),design:{engineMods:plantMods(stock)}}:undefined;
 // A beam battery fitted to a combustion-engined vehicle adds its capacity; one that was bought arrives charged.
 function batteryFitting(actor,stock) {
-  if(stock?.system?.kind!=="laserBattery"||!isGasEngine(actor.system.design.plant))return {};
+  if(stock?.system?.kind!=="laserBattery"||stock.system.location==="cargo"||!isGasEngine(actor.system.design.plant))return {};
   const added=LASER_BATTERY.powerUnits*(stock.system.quantity??1),{value=0,max=0}=actor.system.power??{};
   return {"system.power.max":max+added,"system.power.value":value+(stock.purchaseCost===undefined?0:added)};
 }

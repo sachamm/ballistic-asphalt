@@ -1948,15 +1948,19 @@ function armorTypeChangeOffer(actor) {
 function plantPurchaseOffer(actor) {
   try{
     installedPlantType(actor.system.design,actor.system.installedPlant);
-    const {quote}=plantPurchaseRequest(actor),small=/^(cycle|trike)/.test(actor.system.design.body);
+    const small=/^(cycle|trike)/.test(actor.system.design.body);
+    // The design's own type as fitted. It may be refused while another type is still sold (a hidden publication).
+    let quote=null,refused=null;
+    try{({quote}=plantPurchaseRequest(actor));}catch(error){refused=error;}
     // A combustion-engined vehicle may also buy another combustion engine, priced here without modifications.
     const gas=isGasEngine(actor.system.design.plant),own=actor.system.design.plant;
     const types=[...Object.keys(PLANTS).filter(key=>key.startsWith("cycle")===small),...(gas?Object.keys(GAS_ENGINES):[])].flatMap(key=>{
-      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?`combustion engine, ${gasEngineSize(key)} cu in`:key;return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${price.total}${isGasEngine(key)?" before modifications":` ($${price.surcharge} retrofit surcharge)`}`}];}
+      try{const {quote:price}=plantPurchaseRequest(actor,{plant:key,...(isGasEngine(key)?{mods:[]}:{})}),name=isGasEngine(key)?`combustion engine, ${gasEngineSize(key)} cu in`:key;return [{value:key,selected:key===own,label:`${name}${key===own?" (same type)":""}: $${isGasEngine(key)?`${price.base} before modifications and any retrofit surcharge`:`${price.total} ($${price.surcharge} retrofit surcharge)`}`}];}
       catch{return [];}
     });
+    if(!types.length)throw refused??new Error("No power unit can be bought for this vehicle.");
     const mods=gas?Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(actor.system.design.engineMods??[]).includes(value)})):null;
-    return {available:true,total:quote.total,surcharge:quote.surcharge,types,mods};
+    return {available:true,quoted:Boolean(quote),total:quote?.total,surcharge:quote?.surcharge,types,mods};
   }
   catch(error){return {available:false,reason:error.message};}
 }

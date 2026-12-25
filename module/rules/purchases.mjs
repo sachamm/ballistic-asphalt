@@ -238,6 +238,16 @@ export function accessoryPlan(items,{legacy=false,design=null}={}) {
   return {recorded:true,origin:legacy?"legacy-current":"first-build",sidecarKeys:true,slots:[...counts].map(([key,count])=>({key,count}))};
 }
 
+// The original accessory plan with the original combustion engine's slot added (issue #28). A first build records
+// its accessories before the engine exists, so the plan names no engine. While the design still has the engine it
+// was built with, that engine and its modifications are the design's; they are written into the plan before the
+// first paid engine change, which is the only thing that changes them. A plan that names a plant is left alone.
+export function originalEnginePlan(plan,design,originalPlant) {
+  if(!plan||!isGasEngine(design?.plant)||(originalPlant||design.plant)!==design.plant||plan.slots?.some(slot=>slot.key.startsWith('["plant"')))return plan;
+  const key=accessoryDesignKey({type:"component",system:{kind:"plant",plant:design.plant,gas:{engine:design.plant,mods:[...(design.engineMods??[])]}}},design,{sidecarKeys:Boolean(plan.sidecarKeys)});
+  return {...plan,slots:[...(plan.slots??[]),{key,count:1}]};
+}
+
 export function armorPlan(design,armor={},{metal=null,legacy=false}={}) {
   const body=choice(design?.body,Object.keys(BODIES),"body");
   const armorType=choice(design.armorType??"plastic",Object.keys(ARMOR),"armor type");
@@ -554,10 +564,10 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     // A first build records its accessories before it creates the power unit, so a plan with no plant slot names
     // none: the original design's plant is then the original one (p. 52 charges only parts that vary from the original
     // design). After a type change that is the recorded original type, not the design's current one.
-    // An original combustion engine's modifications are the design's while the design still has that engine; after a
-    // type change they are no longer recorded, so no engine then counts as the original one.
-    const firstPlant=originalPlant||design.plant,firstKnown=!isGasEngine(firstPlant)||firstPlant===design.plant;
-    if(kind==="plant"&&firstKnown&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:firstPlant,...(isGasEngine(firstPlant)?{gas:{engine:firstPlant,mods:[...(design.engineMods??[])]}}:{})}},design,keyed))originalCount=Math.max(originalCount,1);
+    // An original combustion engine is never guessed here: its modifications belong to it, and the design's change
+    // with a paid engine change. Its slot is recorded in the plan before the first such change (originalEnginePlan).
+    const firstPlant=originalPlant||design.plant;
+    if(kind==="plant"&&!isGasEngine(firstPlant)&&!plan.slots.some(slot=>slot.key.startsWith('["plant"'))&&key===accessoryDesignKey({type:"component",system:{kind:"plant",plant:firstPlant}},design,keyed))originalCount=Math.max(originalCount,1);
     originalMatch=installedOf(key)<originalCount;
   }
   const surcharge=originalMatch?0:roundCurrency(base*0.1);
@@ -600,7 +610,7 @@ export function purchasedPlantPart(design,plant=design?.plant,engineMods=[]) {
 export function installedPlantCharge(stock,capacity) {
   if(stock?.system?.kind!=="plant"||stock.arrivesCharged!==true)return null;
   // A combustion engine holds no charge: the vehicle's beam battery keeps its own (issue #28).
-  if(isGasEngine(stock.system.plant))return null;
+  if(isGasEngine(stock.system.plant)||isGasEngine(stock.system.gas?.engine))return null;
   return finite(capacity,"Power unit capacity",{min:0,integer:true});
 }
 

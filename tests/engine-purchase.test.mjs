@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {gasEngineOf,tankState} from "../module/rules/gasoline.mjs";
-import {partPurchaseQuote,purchasedPlantPart,installedPlantCharge} from "../module/rules/purchases.mjs";
+import {partPurchaseQuote,purchasedPlantPart,installedPlantCharge,originalEnginePlan} from "../module/rules/purchases.mjs";
 import {plantPurchaseRequest,enginePartRequest,engineModList} from "../module/services/purchases.mjs";
 import {usesGmQuery} from "../module/services/gameplay.mjs";
 import {inventorySaleQuote,saleVehicle} from "../module/rules/inventory-sale.mjs";
@@ -33,11 +33,18 @@ test("an engine part is priced from its engine and modifications",()=>{
   const part=purchasedPlantPart(design,"gas200",["headers"]);
   assert.deepEqual(part.system.gas,{engine:"gas200",mods:["headers"]});assert.equal(part.system.durability.max,12);assert.equal(part.name,"Engine (200 cu in)");
   // $5,500 and a fifth more for the tuned exhaust; the original design's engine pays no retrofit charge.
-  const same=partPurchaseQuote(part,{design,installed:[],originalPlant:"gas200"});
+  const originalAccessories=originalEnginePlan({recorded:true,sidecarKeys:true,slots:[]},design,"gas200"),facts={design,installed:[],originalPlant:"gas200",originalAccessories};
+  assert.deepEqual(originalAccessories.slots,[{key:JSON.stringify(["plant","gas200","headers"]),count:1}]);
+  // A plan that already names a plant, an electric design, and a design whose engine is no longer the original are left alone.
+  assert.equal(originalEnginePlan(originalAccessories,design,"gas200"),originalAccessories);
+  assert.equal(originalEnginePlan({slots:[]},{plant:"car3"},"car3").slots.length,0);assert.equal(originalEnginePlan({slots:[]},design,"gas300").slots.length,0);
+  const same=partPurchaseQuote(part,facts);
   assert.deepEqual({base:same.base,surcharge:same.surcharge,total:same.total,difficulty:same.installDifficulty},{base:6600,surcharge:0,total:6600,difficulty:"hard"});
   // Other modifications, or another engine, vary from the original design.
-  assert.deepEqual((({base,surcharge})=>({base,surcharge}))(partPurchaseQuote(purchasedPlantPart(design,"gas200",[]),{design,installed:[],originalPlant:"gas200"})),{base:5500,surcharge:550});
-  assert.equal(partPurchaseQuote(purchasedPlantPart(design,"gas250",[]),{design,installed:[],originalPlant:"gas200"}).total,7150);
+  assert.deepEqual((({base,surcharge})=>({base,surcharge}))(partPurchaseQuote(purchasedPlantPart(design,"gas200",[]),facts)),{base:5500,surcharge:550});
+  assert.equal(partPurchaseQuote(purchasedPlantPart(design,"gas250",[]),facts).total,7150);
+  // With no engine in the plan, none is taken for the original: the design's modifications are not trusted.
+  assert.equal(partPurchaseQuote(part,{design,installed:[],originalPlant:"gas200"}).surcharge,660);
   // A combustion engine holds no charge of its own.
   assert.equal(installedPlantCharge(part,100),null);
   assert.throws(()=>purchasedPlantPart(design,"gas100",["supercharger"]),/at least 150 cubic inches/);
@@ -72,9 +79,26 @@ test("another engine with other modifications changes the design and the perform
   assert.deepEqual([...f.a.system.design.engineMods].sort(),["blueprinting","turbo"]);
   assert.ok(f.a.system.topSpeed>slow);
   assert.match(await command("build",f.a),/Recalculated/);
-  // The first engine is no longer the design's, so buying it back pays the retrofit charge.
+  // The first engine stays the original one: buying it back pays no retrofit charge, and the new one still does.
   await f.engineOut();
-  assert.equal(plantPurchaseRequest(f.a,{plant:"gas200",mods:["headers"]}).quote.surcharge,660);
+  assert.equal(plantPurchaseRequest(f.a,{plant:"gas200",mods:["headers"]}).quote.surcharge,0);
+  assert.equal(plantPurchaseRequest(f.a,{plant:"gas300",mods:["turbo","blueprinting"]}).quote.surcharge,1370);
+});
+
+test("the same size with other modifications never becomes the original engine",async()=>{
+  const f=await gasCar();await f.engineOut();
+  assert.match(await command("purchasePlant",f.a,{...f.garage,mods:["blueprinting"]}),/Purchased Engine \(200 cu in\): \$9075, including \$825 retrofit surcharge\./);
+  assert.deepEqual(f.a.system.design.engineMods,["blueprinting"]);
+  await f.engineOut();
+  assert.equal(plantPurchaseRequest(f.a,{mods:["blueprinting"]}).quote.surcharge,825);
+  assert.equal(plantPurchaseRequest(f.a,{mods:["headers"]}).quote.surcharge,0);
+});
+
+test("a smaller engine without the old one's modifications passes the design check",async()=>{
+  const f=await gasCar();await f.engineOut();
+  // The design still lists the tuned exhaust; the new engine is checked with its own modifications (none).
+  assert.match(await command("purchasePlant",f.a,{...f.garage,plant:"gas150",mods:[]}),/Purchased Engine \(150 cu in\): \$4400, including \$400 retrofit surcharge\..*succeeded/);
+  assert.deepEqual(f.a.system.design.engineMods,[]);
 });
 
 test("a failed installation leaves the paid engine in stock, and the taken-out engine can go back in",async()=>{
@@ -98,7 +122,7 @@ test("a fuel tank is bought empty and a beam battery charged",async()=>{
   assert.equal(usesGmQuery("purchaseEnginePart"),true);
   // A 10-gallon armored tank is $250, and a tenth more because the design had no such tank.
   let before=f.left(),report=await command("purchaseEnginePart",f.a,{part:"fuelTank",tank:"armored",gallons:10,...f.garage});
-  assert.match(report,/Purchased Armored fuel tank, 10 gal \(empty\): \$275, including \$25 retrofit surcharge\./);assert.match(report,/succeeded/);assert.equal(before-f.left(),275);
+  assert.match(report,/Purchased Armored fuel tank, 10 gal: \$275, including \$25 retrofit surcharge\./);assert.match(report,/succeeded/);assert.equal(before-f.left(),275);
   const tank=f.a.items.contents.at(-1);
   assert.deepEqual(tankState(tank),{type:"armored",gallons:10,dp:8,breached:false,fuel:0});
   assert.match(await command("service",f.a,{operation:"refuel"}),/bought 10 gallons of fuel for \$400; 25 of 25 gallons aboard/);

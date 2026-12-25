@@ -8334,8 +8334,12 @@ Compendium.
 modifications (`system.plant`, `system.gas`); the release of its installation
 writes `system.design.plant` and `system.design.engineMods` in the same
 update. A fitted battery adds 100 to `system.power.max` in that update, and a
-battery taken out removes them with the salvage. Nothing new is stored, so no
-migration is needed.
+battery taken out removes them with the salvage. The original engine and its
+modifications are written into the original accessory plan
+(`system.originalAccessories`) by the first purchase made for the vehicle,
+before any paid change can alter the design's modifications, so the original
+engine is still known after a change. No new field is stored and no migration
+is needed.
 
 **Our readings, for Sacha to confirm or change** (numbered on).
 49. *A bought tank arrives empty and is priced empty.* Fuel is bought by the
@@ -8358,8 +8362,6 @@ migration is needed.
   batteries are out. *Open for Sacha.*
 - A vehicle built with tanks before this change recorded them under one
   shared key, so a replacement tank for it pays the retrofit charge.
-- After an engine change to another size and back, the first engine's
-  modifications are no longer on record, so buying it back pays the charge.
 - The modifications of an installed engine still cannot be changed one at a
   time; the page's job difficulties for fitting a carburetor are not used.
 - No live Foundry check was possible; the sheet controls are listed on #186.

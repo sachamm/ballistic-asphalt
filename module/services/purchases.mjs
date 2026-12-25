@@ -8,7 +8,7 @@ import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
 import {ENGINE_MODS,GAS_SOURCE,beamBatteryPart,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
-import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
+import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
 import {armorRecordWith as armorRecordWithCells,assertArmorWithinRecord} from "../rules/record-locks.mjs";
@@ -55,7 +55,9 @@ function purchaseContext(actor,payload,state,user) {
 export const originalPlantType=actor=>actor.system.originalPlant||actor.system.installedPlant||actor.system.design.plant;
 
 export function originalAccessoryPlan(actor) {
-  return actor.system.originalAccessories?.recorded?foundry.utils.deepClone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design});
+  const plan=actor.system.originalAccessories?.recorded?foundry.utils.deepClone(actor.system.originalAccessories):accessoryPlan(actor.items.contents,{legacy:true,design:actor.system.design});
+  // The original combustion engine joins the plan before a paid change can alter the design's modifications (#28).
+  return originalEnginePlan(plan,actor.system.design,originalPlantType(actor));
 }
 
 // A part bought for the sidecar (Classic p. 53) is marked onSidecar; the design check then applies the sidecar's
@@ -232,7 +234,7 @@ export function enginePartRequest(actor,payload={}) {
   const kind=choice(payload.part,["fuelTank","beamBattery"],"engine part");
   const part=kind==="fuelTank"?fuelTankPart(payload.tank,finite(Number(payload.gallons),"Tank capacity",{min:1,integer:true})):beamBatteryPart();
   requireAllowedSource(kind==="fuelTank"?"A fuel tank":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
-  if(kind==="fuelTank"){part.system.gas.fuel=0;part.name=`${part.name} (empty)`;}
+  if(kind==="fuelTank")part.system.gas.fuel=0;
   return quoted(actor,part);
 }
 export async function purchaseEnginePart(actor,payload,state,user,roll,designFor,recalculate) {
