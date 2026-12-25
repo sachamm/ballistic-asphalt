@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Missed shots can hit someone else (Classic p. 37). The GM marks a scenario as
+  having buildings, and the gunner may then let a level miss from a vehicle
+  weapon carry on. The next vehicle or pedestrian exactly in the line of fire
+  is rolled for at its own range and a further -2, and takes normal damage.
 - Every catalogue entry now records the publication it comes from as well as
   its page, and item sheets show both. A world always has Classic (2014). The
   GM allows each other publication in the system settings; until then its

@@ -1512,6 +1512,16 @@ test("a mixed link's fire buttons send their direction, and other fire buttons s
   assert.deepEqual(sent.map(payload=>payload.raised),[true,false,undefined]);assert.equal("raised" in sent[2],false);
 });
 
+test("a fire button sends the missed-shot choice only when its box is ticked",()=>{
+  const sent=[],target={dataset:{itemId:"gun"},closest:()=>({querySelector:()=>null})},prior=game.user;game.user={...prior,targets:{first:()=>undefined}};
+  try{for(const checked of [true,false,null]) {
+    const sheet=Object.assign(Object.create(BallisticActorSheet.prototype),{_input:()=>undefined,_command:(action,payload)=>sent.push(payload)});
+    Object.defineProperty(sheet,"element",{value:{querySelector:selector=>selector==='[data-input="carryMiss"]'&&checked!==null?{checked}:null}});
+    BallisticActorSheet.DEFAULT_OPTIONS.actions.fire.call(sheet,{},target);
+  }}finally{game.user=prior;}
+  assert.deepEqual(sent.map(payload=>payload.carryMiss),[true,undefined,undefined]);assert.equal("carryMiss" in sent[1],false);
+});
+
 test("the phase summary is replaced in place when another participant updates, and its hook stops with the sheet",async()=>{
   const previous={Hooks:globalThis.Hooks,settings:game.settings,user:game.user,fromUuidSync:foundry.utils.fromUuidSync};
   const hooks=new Map();let hookId=0;
