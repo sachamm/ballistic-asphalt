@@ -1299,8 +1299,8 @@ Interpretations for confirmation:
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
 Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
-20 mph falls in and hits the far wall at full speed, taking full damage for its
-speed. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
+20 mph falls in. It strikes the opposite side without losing speed first, and the
+impact damage is not reduced. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
 2–4 ft ditch and to any ditch over 4 ft without a ramp (see "Ditch crossing:
 Sacha's ruling"). The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
 fixed-obstacle collision path) resolves it for a ditch Region the counter
@@ -2027,8 +2027,9 @@ Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
 `tests/grenade-interactions.test.mjs`) implement a bounded rules slice from the
 selected `classic-2014` PDF (SHA-256
 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`), using
-original wording and without exposing new playable grenade inventory, scene
-integration, or world writes (respecting the #19 admission gate):
+original wording. The helpers themselves do no scene integration or world
+writes; the playable grenades and their scene workflows came later under #19
+and are recorded in the December 24, 2026 grenade sections:
 
 - **Foam payloads (`foamGrenadeEffect`, `FOAM_GRENADE`; Classic 2014 pp. 33, 36;
   `effects.foam-grenade`, `effects.paint-on-windows`)**: Within 0.5 inches of a
@@ -2827,7 +2828,9 @@ through a change of driver; each gunner assignment identifies its existing seat.
 Type-limited aids additionally retain the configured crew member, weapon's bare
 mechanical type and mount. The neural interface retains the particular Item and
 crew member, honoring its specific-weapon restriction. Identical other weapons
-can share a type-limited aid; a different mount/type cannot. Applicable bonuses
+can share a type-limited aid; a different mount/type cannot. A sidecar's mounts
+(p. 53) are positions of their own, so an aid set to a cycle's front gun does not
+aid the same gun on the sidecar's front. Applicable bonuses
 use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
@@ -2884,8 +2887,8 @@ Decoy ram faces implement the fake ramplate on rendered Classic pp. 57–58. Eac
 costs and weighs five points of the vehicle's front armor, using the vehicle's
 plastic material multipliers. A front facing carrying only metal armor uses
 metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
-uses the plastic material, as an explicit interpretation because the page does
-not address layered fronts. A decoy has no collision effect and uses no space.
+uses the plastic material. The page does not address layered fronts; Sacha
+confirmed this reading on 2026-12-23 with the campaign pricing (#23). A decoy has no collision effect and uses no space.
 Like a real face it mounts only at the front (construction and campaign
 retrofits refuse any other mount for both; p. 57 sets no per-vehicle count, so
 none is enforced), and front-armor depletion destroys
@@ -3994,9 +3997,8 @@ Campaign purchase plans add a universal marker to the turret's design key only
 when the flag is set, so keys recorded for ordinary turrets are unchanged. The
 p. 37 building rule supplies what the elevation limit decides: each building level
 is ten feet high, and a target on a third-story rooftop or the fourth floor and
-above cannot be hit by regular vehicle weapons at street level unless the vehicle
-is farther away than the target is high; universal turrets and hand weapons are
-the exceptions. `streetLevelElevationCheck` implements that test, reading "third-story
+above cannot be hit by regular vehicle weapons at street level unless the distance to
+it exceeds its height; hand weapons and universal turrets have no such limit. `streetLevelElevationCheck` implements that test, reading "third-story
 rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
@@ -5213,10 +5215,11 @@ spaces, 10-grenade capacity at 4 lb per grenade (240 lb loaded) and $50/15 lb
 extra magazines (55 lb loaded plus exact grenade costs). Exact FIFO mixed load
 order is enforced in `module/rules/grenade-launcher.mjs`, `module/rules/construction.mjs`
 and `module/services/grenades.mjs` across both primary and extra magazines,
-respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only the
-eight already-implemented grenade payloads (`smoke`, `paint`, `burningOil`,
-`inert`, `fragmentation`, `needles`, `thermal`, `smokeFire`, Classic p. 36) are
-permitted; unimplemented status grenades remain excluded pending #19. Each round
+respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only
+grenade payloads with an automatic effect are permitted: at first eight
+(`smoke`, `paint`, `burningOil`, `inert`, `fragmentation`, `needles`,
+`thermal`, `smokeFire`, Classic p. 36), and since #19 also `concussion`,
+`flash`, `irritant` and `foam`. Each round
 records its fuse (`timer` default or `:impact` at +$50 per Classic p. 34–36) so
 construction and paid reloading include impact-fuse surcharges and firing uses
 the loaded fuse rather than granting free impact fuses. Loading validates
@@ -5390,7 +5393,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   from the sidecar's side splits 1–4 cycle / 5–6 sidecar on 1d6, and direct
   sidecar targeting is blocked from the opposite side. `jettisonSidecar` spends
   a firing action with an operational `jettisonJoining`, inflicts a D2 hazard,
-  detaches the sidecar, breaks cycle-to-sidecar links, disables detached
+  detaches the sidecar, destroys cycle-to-sidecar links (p. 53 says such a link
+  is broken and must be replaced, so it can't be set up again or jury-rigged;
+  links whose weapons are all on one side stay whole), disables detached
   sidecar vehicular weapons and refreshes cycle HC and speed ratings.
   `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
@@ -5860,8 +5865,8 @@ counters across that second instead of only where they stand at touchdown:
 Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
 cable. Doing so is a firing action, and the mines go off when the controller
 chooses. Mines that go off either by remote control or when run over cost
-double. The p. 32 blast itself is unchanged: each tire within 1" of any edge of
-the mine counter takes the mine's tire damage, the vehicle over the mines takes
+double. The p. 32 blast itself is unchanged: the mine's tire damage goes to
+every tire no more than 1" from the counter's edge, the vehicle over the mines takes
 the underbody damage, and the counter is removed.
 
 - **Layers.** The mine and reinforced mine layers each have a remote-only
@@ -7016,7 +7021,9 @@ Implementation choices:
   written as one marked update on the active GM's client. A field is put out
   when the grenade goes off, in one update that records the grenade and its
   roll, so a detonation resolved again after a failed save reuses that roll.
-  A cancelled write stops with the hit or the grenade still pending.
+  A cancelled write stops with the hit or the grenade still pending. The
+  report of a detonation resolved again names the fields it had already put
+  out.
 - Inside a vehicle with no fire aboard, nothing is rolled.
 
 Tests: `tests/foam-grenade.test.mjs`, and the heavy-wall case in
@@ -7231,6 +7238,72 @@ check that the formula reproduces the 16 printed damage rows),
 
 Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
 `fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.
+
+## Combustion engines, fuel tanks and engine modifications, December 25, 2026 (Issue #28, step 1)
+
+**Source.** Compendium, second edition (1990): engines, mileage, tanks and
+modifications pp. 52–53; the fault table p. 53; top speed p. 55; fire, the
+suppressant odds and explosions p. 32; the beam battery p. 83. Each number was
+checked against the page image. Classic (2014) has no combustion engines, so no
+Classic value changes.
+
+**What this step is.** The pure rules only, in `module/rules/gasoline.mjs`,
+with `tests/gasoline.test.mjs`. The designer, the sheets and play do not use
+them yet, so no vehicle can have a combustion engine. Damage and fire in play
+come next, and the designer last, so the engines appear only once their rules
+work.
+
+**As printed.**
+- Thirteen engines from 10 to 700 cubic inches: price, weight, spaces, DP,
+  power factors and base mileage.
+- Acceleration uses the same power-to-weight steps as an electric plant. Top
+  speed is 240 × power ÷ (power + weight), rounded down to 2.5 mph.
+- Four tank kinds, priced and weighed by the gallon, with 2, 4, 4 and 8 DP.
+  All of a vehicle's tanks together take no space up to 5 gallons, then one
+  space for each 10 gallons or part. Fuel weighs 6 lb and costs $40 a gallon.
+- Seven modifications. Their power changes are percentages of the unmodified
+  engine, added together and applied once.
+- A breached tank leaks one die × 20% of its capacity (× 5% for the two
+  baffled kinds), then carries on at half its original DP.
+- Fire at the end of the turn: 1 in 6 after 5 or more points to the engine in a
+  turn, 2 in 6 after more than half its DP in a turn, 3 in 6 for a breached
+  light or reinforced tank, 2 in 6 for a baffled one, and 1 more when the
+  damage came from beams, flame, incendiary rounds or burning oil. A hit on the
+  engine adds 2 to a weapon's fire modifier and a tank breach adds 3.
+- A fitted suppressant works on one less in six, a hand-held one on 1 in 6. A
+  burning gasoline vehicle explodes on a 1, or a 1–2 if it also carries
+  volatile weapons.
+- The fault table: two dice plus one for each full 5 points of the hit.
+
+**Our readings, for Sacha to confirm or change.**
+1. *Mileage steps are tenths of the base mileage*, not compounding. The page
+   caps the gain at 120% of the base, which fits two flat steps.
+2. *The engine's two fire rows do not add.* More than half its DP in a turn
+   gives 2 in 6 even when that is also 5 points or more.
+3. *A tank is breached when its DP reach 0*, the same point at which any other
+   component is lost. The page says "in excess of" for the second breach only.
+4. *A leak of 100% or more empties the tank and ends it.* A die of 5 or 6 on
+   the two plain kinds is 100% and 120% of capacity. The leak is a share of
+   capacity, so a part-full tank can empty on a lower die.
+5. *The plain turbocharger's power factors always count; only its 5 mph of
+   acceleration waits for a full turn at maximum acceleration.* The page calls
+   the lagged part "the bonus" without saying which.
+6. *The variable-pitch turbocharger adds power only.* The page gives it 25%
+   more power and names no acceleration bonus and no lag.
+7. *The "$1 per added power factor" is counted on that part's own gain* from
+   the unmodified engine, whatever else is fitted.
+8. *A "grinding" result's second roll is unmodified.* The page gives modifiers
+   for the timed rechecks and none here.
+9. *A fuel-system fault gives a 2 in 6 fire chance each turn until the engine
+   stops.* Page 53 says to roll two dice each turn and gives no target; page 32
+   gives 2 in 6 for this result. We use page 32's odds at page 53's frequency.
+10. *The single carburetor's smaller mileage loss* (1 instead of 2 when the
+    base is under 10) is built as printed, though no printed engine is under 10.
+
+**Not built here.** Pushing any plant past its top speed (pp. 53–54) is a
+separate entry in `docs/reconciliation/compendium-1990.md` and belongs to all
+plants. Truck and boat engines use other speed formulas (pp. 61, 65) and come
+with those families.
 
 ## Missed shots (Classic p. 37)
 

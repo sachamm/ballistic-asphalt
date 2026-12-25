@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Original preset names. Bare mechanics verified against Classic pp. 55-58.
+import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
   name, type: "weapon", img: "systems/ballistic-asphalt/assets/weapon.svg",
@@ -132,10 +133,12 @@ for(const [key,name,kind,cost,page]of [["weaponLink","Weapon trigger link","weap
 
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 
-export function searchEquipment(query = "", type = "") {
+// `allowed` is the world's set of publications (module/rules/publications.mjs);
+// without one, only the base publication's entries are listed.
+export function searchEquipment(query = "", type = "", {allowed} = {}) {
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return Object.entries(INSTALLABLE_PRESETS).filter(([, preset]) => {
     const searchable = `${preset.name} ${preset.system.kind} ${preset.type}`.toLocaleLowerCase();
-    return (!type || preset.type === type) && terms.every(term => searchable.includes(term));
-  }).map(([value, preset]) => ({value, label: preset.name}));
+    return presetAllowed(preset, allowed) && (!type || preset.type === type) && terms.every(term => searchable.includes(term));
+  }).map(([value, preset]) => ({value, label: presetListLabel(preset)}));
 }

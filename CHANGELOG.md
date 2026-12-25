@@ -6,6 +6,12 @@
   having buildings, and the gunner may then let a level miss from a vehicle
   weapon carry on. The next vehicle or pedestrian exactly in the line of fire
   is rolled for at its own range and a further -2, and takes normal damage.
+- Every catalogue entry now records the publication it comes from as well as
+  its page, and item sheets show both. A world always has Classic (2014). The
+  GM allows each other publication in the system settings; until then its
+  equipment is not listed, installed or sold. Items already on a vehicle or
+  character stay and keep working. No equipment from another publication is
+  included yet.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
@@ -28,6 +34,11 @@
   clouds block it, and in daylight it does nothing. A blinded driver's
   maneuvers are harder, and someone blinded by both a flash and a searchlight
   takes the -10 only once.
+- Dropping a sidecar breaks any link between its weapons and the cycle's for
+  good: the link must be replaced, not just set up again. A single-weapon aiming
+  computer now treats the sidecar's mounts as different positions from the
+  cycle's, and an aiming aid on a lost sidecar no longer helps area sweeps or
+  the grenade launcher.
 - Concussion grenades now handle every kind of cover themselves: an open door,
   a window or a "peeking" mark adds 3 to the effect roll, as does armor worn
   down to nothing on the side the blast hits; a sidecar's own armor protects

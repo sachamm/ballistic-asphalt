@@ -25,6 +25,9 @@ import {searchlightConditions} from "./searchlights.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
+import {PRESETS} from "../data/equipment.mjs";
+import {requireAllowedPreset} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 const facing = (source, target) => {
@@ -63,6 +66,8 @@ export async function tripodEquipment(actor, action, payload, state, user, {toke
     return {scene: tok.parent.id, level: wallsAt(tok).level, x: shape.pose.x, y: shape.pose.y, scale: shape.scale};
   };
   if (["setupTripod", "buyTripod"].includes(action)) {
+    // A new tripod mounts only weapons from publications the world allows (#27).
+    for (const key of [payload.preset].flat()) if (typeof key === "string" && Object.hasOwn(PRESETS, key)) requireAllowedPreset(PRESETS[key], worldPublications());
     const item = tripodWeapon(payload.preset, {
       gunshieldArmor: payload.gunshieldArmor ?? 0,
       wearMode: payload.initialMode ?? "carried"

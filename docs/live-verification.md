@@ -646,8 +646,9 @@ remain behavioral/core coverage in this batch; they are not claimed as live hits
 
 The later [December 7 native effect-clock record](personal-effect-clock-verification.md)
 tests the exposed adjudicated controls, timers, restrictions and reload boundaries.
-The statements below describe this earlier batch; automatic payload exposure is
-still outside both records.
+The statements below describe this earlier batch. Automatic payload exposure,
+built later under #19, is outside both records; its live checks are listed in
+#186 and have not been run.
 
 Saved exposure workflows cover actual concussion rolls, later control stun,
 night-optic flash duration, gas protection and severe-gas movement, seated weapon/

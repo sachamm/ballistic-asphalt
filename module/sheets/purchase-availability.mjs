@@ -3,6 +3,7 @@ import {purchaseBlocker} from "../rules/purchase-readiness.mjs";
 import {validateEncounterRules} from "../rules/profiles.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {assertSupportedRecord} from "../services/rule-admission.mjs";
+import {worldPublications} from "../services/publications.mjs";
 
 const sentence=({reason,remedy})=>[reason,remedy].filter(Boolean).join(" ");
 const PREFIX=Object.freeze({weapon:"Buy weapon unavailable for this selection: ",accessory:"Buy accessory unavailable for this selection: "});
@@ -50,7 +51,7 @@ export function purchaseAvailabilityText({vehicle,user,state,selection,actors,re
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
     const result=mechanicAdmission(mechanic)??owned??purchaseBlocker({
       kind,vehicle,user,active:state.active,preset:selection.preset,mount:selection.mount,corner:selection.corner,tools:selection.tools,
-      items:vehicle.items.contents,system:vehicle.system,mechanic,designFor,accessoryPart,accessoryQuote
+      items:vehicle.items.contents,system:vehicle.system,mechanic,designFor,accessoryPart,accessoryQuote,allowed:worldPublications()
     });
     return {...EMPTY,[kind]:result?`${PREFIX[kind]}${sentence(result)}`:""};
   }catch{

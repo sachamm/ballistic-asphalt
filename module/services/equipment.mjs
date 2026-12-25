@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {LINK_KINDS,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
+import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
@@ -72,6 +72,7 @@ export async function configureLink(actor,payload,state) {
   if(state.active)throw new Error("Configure weapon links between encounters.");
   const link=actor.items.get(payload.itemId);
   if(!link||!LINK_KINDS.includes(link.system.kind))throw new Error("Choose an installed weapon link.");
+  if(brokenLink(link))throw new Error(BROKEN_LINK_MESSAGE);
   if(!Array.isArray(payload.members)||payload.members.some(value=>typeof value!=="string"))throw new Error("Choose installed link members.");
   const members=[...new Set(payload.members)],trike=vehicleFamily(actor.system.design.body)==="trike";
   const withMembers=(system)=>actor.items.contents.map(item=>item.id===link.id?{id:item.id,type:item.type,system:{...item.system,...system}}:item);

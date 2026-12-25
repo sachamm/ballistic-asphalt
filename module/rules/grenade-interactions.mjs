@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Deterministic pure helpers for foam payloads, exposed riders, and
 // grenade interactions with buildings and destructible scene objects.
-// Does not admit new playable grenade inventory or perform world writes.
+// Performs no world writes; the scene workflows are in module/services.
 import {choice, die, finite} from "./validation.mjs";
 import {GRENADE_BLASTS, grenadeBlastDamage} from "./grenade-payloads.mjs";
 import {addPersonalEffects, concussionEffects, effectDurations, flashEffects, irritantEffects} from "./personal-effects.mjs";
@@ -493,7 +493,8 @@ export function destructibleObjectGrenadeDamage({
 // Classic 2014 p. 36 names "exposed cyclists" as victims of the flechette
 // (needles) blast; the explosive, thermal and white-phosphorus profiles name
 // pedestrians only, so they are deliberately not extended to riders here.
-// Concussion also names exposed cyclists but stays gated by issue #19.
+// Concussion also names exposed cyclists; module/services/grenades.mjs
+// applies it to riders on its own path (#19), not through this list.
 export const CYCLE_RIDER_BLAST_PAYLOADS = Object.freeze(["needles"]);
 const VEHICLE_FAMILIES = Object.freeze(["car", "cycle", "trike"]);
 
