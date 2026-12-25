@@ -117,7 +117,7 @@ export const engineRunning=(actor,engine)=>engine.system.durability.value>0&&!pl
 // One turn of the engine's faults (p. 53), for the end-of-turn update. The dice are rolled here, before anything is
 // applied; the engine's change is returned in `items` and the vehicle's fields are put in `update`.
 async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=false}) {
-  const faults=engineFaults(engine),reports=[],result={ignited:false,items:[],reports,speed:null};
+  const faults=engineFaults(engine),reports=[],result={ignited:false,items:[],reports,speed:null,spills:[],spillsSaved:()=>true};
   // A destroyed or ruined engine's faults are over: nothing counts on.
   if(!faults.length||engine.system.durability.value<=0||engineRuined(engine))return result;
   // Everything read here before the dice, read again after them.
@@ -137,8 +137,11 @@ async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=fa
   let fire=events.fire;
   if(!stopped)for(const recheck of events.rechecks){const again=await rollFault(roll,next,recheck.modifier,`${actor.name}: ${engine.name} fault recheck`);next=again.faults;fire||=again.fire;reports.push(again.report);}
   if(before===null||facts()!==before)throw new Error(`${actor.name}: its engine changed while its faults were being rolled; nothing was applied.`);
-  for(const entry of used)reports.push(entry.name==="fire"?`${actor.name}: fuel system fault; fire check 1d6 ${entry.total} against ${events.fireCheck.chance}: ${events.fire?"fire; the GM places a 1/2 by 1 inch patch of burning fuel behind the vehicle":"no fire"}`:`${actor.name}: ${entry.name==="seize:oil"?"oil system":"cooling"} fault; seize check 1d6 ${entry.total}: ${events.seized===entry.name.slice(6)?"the engine seizes and is ruined":"it keeps running"}`);
-  if(events.slick)reports.push(`${actor.name}: oil pressure is gone; the GM places an oil slick behind the vehicle`);
+  for(const entry of used)reports.push(entry.name==="fire"?`${actor.name}: fuel system fault; fire check 1d6 ${entry.total} against ${events.fireCheck.chance}: ${events.fire?"fire; it leaves a 1/2 by 1 inch patch of burning fuel behind it":"no fire"}`:`${actor.name}: ${entry.name==="seize:oil"?"oil system":"cooling"} fault; seize check 1d6 ${entry.total}: ${events.seized===entry.name.slice(6)?"the engine seizes and is ruined":"it keeps running"}`);
+  if(events.slick)reports.push(`${actor.name}: oil pressure is gone; it leaves an oil slick behind it`);
+  // What the engine leaves on the road this turn (p. 53), laid once this turn's update is confirmed saved.
+  if(events.slick)result.spills.push("oil");
+  if(events.fire&&used.some(entry=>entry.name==="fire"))result.spills.push("burningOil");
   // A seizure outranks a fuel stall met the same second: the engine ends once.
   if(stopped)events.stalled=false;
   if(events.stalled)reports.push(`${actor.name}: the fuel system fault stops ${engine.name}; it will not restart until repaired`);
@@ -158,6 +161,9 @@ async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=fa
   if(caps.length)result.speed=planned=>Math.sign(planned)*Math.min(Math.abs(planned),...caps);
   if(events.breakdownSpeed!==null&&!stopped&&next.some(fault=>fault.key==="breakdown"))reports.push(`${actor.name}: ${engine.name} is breaking down; ${next.find(fault=>fault.key==="breakdown").last===null?`slowed to ${events.breakdownSpeed} mph`:`${events.breakdownSpeed<speed?`slowed to ${events.breakdownSpeed} mph; `:""}${next.find(fault=>fault.key==="breakdown").last} seconds left`}`);
   result.ignited=fire;
+  // Whether the engine now holds this turn's faults: a spill is laid only then, so a refused update lays none.
+  const planned=JSON.stringify(stopped?null:next);
+  result.spillsSaved=()=>{const now=gasEngineOf(actor.items.contents);if(now?.id!==engine.id)return false;try{return stopped?engineRuined(now):JSON.stringify(engineFaults(now))===planned;}catch{return false;}};
   return result;
 }
 
@@ -181,6 +187,6 @@ export async function gasEndTurn(actor,state,{roll,extinguisher,volatileWeapons,
     reports.push(`${actor.name}: ${check.cause}; fire check 1d6 ${die} against ${check.chance}: ${fire?"fire":"no fire"}`);
   }
   if(record.engine.damage||record.chances.length)update["system.turnState.gasFire"]={encounter:state.id,turn:state.turn,engine:{damage:0,hot:false},chances:[]};
-  const faults=engine?await faultsEndTurn(actor,engine,{roll,update,ignited,airborne}):{ignited:false,items:[],reports:[],speed:null};
-  return {ignited:ignited||faults.ignited,reports:[...reports,...faults.reports],items:faults.items,speed:faults.speed,extinguisher:engine?gasExtinguisherChance(extinguisher):extinguisher,explosive:Boolean(engine)||volatileWeapons,explosionChance:engine?gasExplosionChance(volatileWeapons):1};
+  const faults=engine?await faultsEndTurn(actor,engine,{roll,update,ignited,airborne}):{ignited:false,items:[],reports:[],speed:null,spills:[],spillsSaved:()=>true};
+  return {ignited:ignited||faults.ignited,reports:[...reports,...faults.reports],items:faults.items,speed:faults.speed,spills:faults.spills,spillsSaved:faults.spillsSaved,extinguisher:engine?gasExtinguisherChance(extinguisher):extinguisher,explosive:Boolean(engine)||volatileWeapons,explosionChance:engine?gasExplosionChance(volatileWeapons):1};
 }

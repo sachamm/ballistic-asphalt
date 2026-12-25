@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A combustion engine's oil slick and its patch of burning fuel are now laid
+  on the scene behind the vehicle (Compendium, second edition, 1990, p. 53).
+  Before, the report asked the GM to place them.
 - Turbo lag and the boost bottle (Compendium, second edition, 1990,
   pp. 52-53): a turbocharger's extra acceleration now waits for a turn at
   full acceleration, and a boost bottle gives five turns of extra

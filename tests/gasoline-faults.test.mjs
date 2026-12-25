@@ -193,7 +193,8 @@ test("a fuel fault checks for fire each turn, then stops the engine until it is 
   engine.system.gas.faults=[{key:"fuel",ran:3,stopsAfter:4}];
   turn=await endTurn(car,{"1d6":[2]});
   assert.equal(turn.ignited,true);
-  assert.match(turn.reports.join("\n"),/fire; the GM places a 1\/2 by 1 inch patch of burning fuel behind the vehicle/);
+  assert.match(turn.reports.join("\n"),/fire; it leaves a 1\/2 by 1 inch patch of burning fuel behind it/);
+  assert.deepEqual(turn.spills,["burningOil"]);
   assert.match(turn.reports.join("\n"),/stops Engine; it will not restart until repaired/);
   assert.equal(turn.items[0].system.gas.stalled,true);
   assert.equal(turn.update["system.ignition.running"],false);
@@ -226,10 +227,11 @@ test("an oil fault reports its slick once, and a turbocharged engine seizes on a
   const {car,engine}=await gasCar({mods:["turbo"],faults:[{key:"oil",ran:4,slick:false}]});
   let turn=await endTurn(car,{"1d6":[4]});
   assert.match(turn.reports.join("\n"),/oil system fault; seize check 1d6 4: it keeps running/);
-  assert.match(turn.reports.join("\n"),/the GM places an oil slick behind the vehicle/);
+  assert.match(turn.reports.join("\n"),/it leaves an oil slick behind it/);
+  assert.deepEqual(turn.spills,["oil"]);
   engine.system.gas.faults=turn.items[0].system.gas.faults;
   turn=await endTurn(car,{"1d6":[5]});
-  assert.doesNotMatch(turn.reports.join("\n"),/oil slick/);
+  assert.doesNotMatch(turn.reports.join("\n"),/oil slick/);assert.deepEqual(turn.spills,[]);
   assert.match(turn.reports.join("\n"),/the engine seizes and is ruined/);
   assert.deepEqual(turn.items[0].system.durability,{value:0});
   assert.equal(turn.items[0].system.gas.ruined,true);
@@ -383,4 +385,61 @@ test("a vehicle another check has just set alight rolls no engine or fuel fault 
   await command("start");
   const update={},turn=await gasEndTurn(car,{id:"duel",turn:1},{roll:roller({}),extinguisher:0,volatileWeapons:false,update,alight:true});
   assert.equal(turn.ignited,true);assert.doesNotMatch(turn.reports.join("\n"),/fire check/);
+});
+
+test("the oil slick is laid on the scene behind the car, once",async()=>{
+  const {car,engine}=await gasCar({faults:[{key:"oil",ran:4,slick:false}]});
+  await command("start");
+  await phases(4);
+  // End of turn: the seize die (4: it keeps running), then ignition 12, suppressant and explosion dice.
+  dice({"1d6":[4,6,6],"2d6":[12]});
+  const report=await command("next");
+  assert.match(report,/oil pressure is gone; it leaves an oil slick behind it/);
+  assert.match(report,/Gas car: oil field placed behind it/);
+  assert.equal(scene.drawings.length,1);
+  const slick=scene.drawings[0],hazard=slick.flags["ballistic-asphalt"].hazard;
+  assert.equal(hazard.kind,"oil");
+  // The counter is 1 inch long at (400, 400) facing 0 degrees on a 100-pixel grid; the 1 by 1/2 inch field lies
+  // wholly behind it, its near edge on the counter's rear edge.
+  assert.deepEqual([slick.x,slick.y,slick.shape.width,slick.shape.height],[400,500,50,100]);
+  assert.equal(engineFaults(engine)[0].slick,true);
+  await phases(4);
+  dice({"1d6":[4,6,6],"2d6":[12]});
+  assert.doesNotMatch(await command("next"),/oil field placed/);
+  assert.equal(scene.drawings.length,1);
+});
+
+test("a fuel fault's fire leaves a patch of burning fuel that burns like burning oil",async()=>{
+  const {car}=await gasCar({faults:[{key:"fuel",ran:0,stopsAfter:9}]});
+  await command("start");
+  await phases(4);
+  // The fuel fault's fire die (2 against 2: fire), then ignition, suppressant and explosion dice.
+  dice({"1d6":[2,6,6],"2d6":[12]});
+  const report=await command("next");
+  assert.match(report,/fire; it leaves a 1\/2 by 1 inch patch of burning fuel behind it/);
+  assert.match(report,/Gas car: burning oil field placed behind it/);
+  const hazard=scene.drawings[0].flags["ballistic-asphalt"].hazard;
+  assert.equal(hazard.kind,"burningOil");
+  assert.equal(hazard.burnsOut-hazard.ignites,25);
+});
+
+test("with no counter on the scene the GM is told to place the slick by hand",async()=>{
+  const {car}=await gasCar({faults:[{key:"oil",ran:4,slick:false}]});
+  await command("start");
+  await phases(4);
+  for(let i=scene.tokens.length-1;i>=0;i--)scene.tokens.splice(i,1);
+  dice({"1d6":[4,6,6],"2d6":[12]});
+  assert.match(await command("next"),/its oil could not be placed \(it has no single counter on a scene\); the GM places a 1 by 1\/2 inch oil field behind it by hand/);
+  assert.equal(scene.drawings.length,0);
+});
+
+test("a reversing car leaves its slick beyond its front",async()=>{
+  const {car}=await gasCar({faults:[{key:"oil",ran:4,slick:false}]});
+  await command("start");
+  await phases(4);
+  car.system.speed=-10;
+  dice({"1d6":[4,6,6],"2d6":[12]});
+  assert.match(await command("next"),/oil field placed behind it/);
+  // The mirror of the forward case: the field lies on the other side of the counter.
+  assert.deepEqual([scene.drawings[0].x,scene.drawings[0].y],[400,300]);
 });
