@@ -446,18 +446,21 @@ back (`module/services/grenades.mjs`, through `savePerson` and `tryPerson`).
 - The grenade in flight is part of the encounter, a second document saved
   after the spend. If that save fails, the error is marked `committed`, says
   the grenade was thrown or launched and tells the GM to resolve it by hand;
-  it is never replayed. Throwing a live grenade back out follows the same
-  order: the action first, then the flight.
+  it is never replayed. The save after a placed or thrown grenade's first
+  resolution is reported the same way.
+- Throwing a live grenade back out saves the action first, then the flight.
+  If the flight is not saved, the encounter still has the grenade inside the
+  vehicle with its timer running, and the `committed` error says so.
 - A timer set between encounters is read back. During one, the new timer and
   the finished operation are saved together at the phase end; unsaved, the
   operation stays pending and the next phase end tries again.
 - Loading a vehicle's launcher is read back. If the grenades were paid for
   and the load is then not saved, the error says how much was paid and that
-  the GM loads them or refunds it.
+  the GM loads them or refunds it (`committed`).
 - Firing a vehicle's launcher records the crew member's action first (a second
   Actor); unsaved, nothing is launched. The round and the firing stamp are
   then one vehicle update; unsaved, nothing is launched and the action stays
-  used, which the error says. The flight follows as above.
+  used, which the `committed` error says. The flight follows as above.
 
 Picking a grenade up, foam grenades and the personal grenade launcher already
 confirmed their writes and are unchanged.

@@ -111,7 +111,7 @@ export async function throwGrenade(actor,payload,state,user,deps) {
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...levelRecord(token),type:item.system.grenadeType,fuse:item.system.grenadeFuse??"timer",origin,target,placed,modifiers,...schedule,status:"flying"};
   await spendGrenade(actor,item,`${state.id}:${state.turn}`,{"system.pedestrian.pace":"stationary"});
   state.grenades=[...(state.grenades??[]),grenade];await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was thrown`);
-  const reports=await resolveGrenades(state,deps);await deps.saveEncounter(state);
+  const reports=await resolveGrenades(state,deps);await saveFlight(()=>deps.saveEncounter(state),actor.name,`${item.name} was ${placed?"placed":"thrown"}`,"what it did next");
   return `${actor.name}: ${item.name} ${placed?"placed without a landing roll":"thrown; landing roll in five phases"}${placed?"":grenadeLightNote(lit)}; ${grenade.fuse==="impact"?"impact fuse":`${item.system.grenadeDelay??1}-second timer`}. ${reports.join("; ")}`;
 }
 // A person on foot may pick up a live timed grenade in reach and throw it with
@@ -196,19 +196,25 @@ export async function throwOutGrenade(actor,payload,state,user,deps) {
   const key=`${state.id}:${state.turn}`;
   await savePerson(actor,{"system.lastFired":key},()=>actor.system.lastFired===key,"the action of throwing the grenade out");
   // The new flight starts now; the timer it was armed with keeps running.
-  const now=phaseStamp(state);
+  const now=phaseStamp(state),before=structuredClone(grenade);
   for(const key of ["insideVehicle","position","coverOrigin","landingDice","landingTotal","landingReport","flightCounters","required","level"])delete grenade[key];
   Object.assign(grenade,{actor:actor.uuid,vehicle:carrier.uuid,fromVehicle:true,scene:scene.id,...levelRecord(token),origin,target,placed:false,modifiers,activatedAt:now,landsAt:now+GRENADE_FLIGHT_PHASES,status:"flying",thrownOut:true});
-  await saveFlight(()=>deps.saveEncounter(state),actor.name,"the grenade was thrown out");
+  // Unsaved, the encounter still has the grenade lying inside the vehicle with its timer running: say so, and keep this copy the same.
+  try{await deps.saveEncounter(state);}
+  catch(error) {
+    for(const key of Object.keys(grenade))delete grenade[key];
+    Object.assign(grenade,before);
+    throw Object.assign(reasonedError(error,reason=>`${actor.name}: the action is used, but throwing the grenade out was not saved (${reason}). The grenade is still recorded inside ${carrier.name} with its timer running: do not repeat the action; the GM moves or resolves it by hand.`),{committed:true});
+  }
   const left=grenade.detonatesAt-now;
   return `${actor.name}: grabbed the ${grenade.type} grenade inside ${carrier.name} and threw it out${plan.moving?" (moving vehicle -2)":""}${airborne?" (airborne -2)":""}${grenadeLightNote(lit)}; landing roll in five phases; its timer keeps running${left<GRENADE_FLIGHT_PHASES?` and runs out before it lands, so it comes down and goes off at the end of ${left===0?"this phase":`the phase ${left} phase${left===1?"":"s"} from now`}`:""}.`;
 }
 // A grenade leaves its thrower in one update of the character (the grenade is their Item), read back (#35): unsaved, nothing was thrown.
 const spendGrenade=(actor,item,key,extra={})=>savePerson(actor,{"system.lastFired":key,...extra,items:[itemPatch(item,{"system.charges.value":0,"system.ge":0})]},()=>item.system.charges?.value===0&&actor.system.lastFired===key,`the throw of ${item.name}`);
 // The grenade is spent or launched; a flight that cannot be saved is named for the GM, never reported as in the air.
-async function saveFlight(save,who,what) {
+async function saveFlight(save,who,what,lost="its flight") {
   try{await save();}
-  catch(error){throw Object.assign(reasonedError(error,reason=>`${who}: ${what}, but its flight was not saved (${reason}). Do not repeat it: the GM resolves this grenade by hand.`),{committed:true});}
+  catch(error){throw Object.assign(reasonedError(error,reason=>`${who}: ${what}, but ${lost} was not saved (${reason}). Do not repeat it: the GM resolves this grenade by hand.`),{committed:true});}
 }
 const timerPlan=(item,payload,state)=>grenadeTimerSetting(state,{fuse:item.system.grenadeFuse??"timer",delay:payload.delay,currentDelay:item.system.grenadeDelay??1});
 // One actor write records the operation and spends the firing action together.
@@ -252,7 +258,7 @@ export async function finishGrenadeSetting(actor,state,{reset=false}={}) {
   // The new timer and the finished operation in one update of the character, read back (#35). Unsaved, the setting is still recorded
   // and the next phase end tries it again.
   const unsaved=await tryPerson(actor,{"system.personalOperation":replace({}),...(set?{items:[itemPatch(set,{"system.grenadeDelay":operation.delay})]}:{})},()=>!actor.system.personalOperation?.kind&&(!set||set.system.grenadeDelay===operation.delay));
-  return unsaved?`${actor.name}: the end of the timer setting ${unsaved}; it stays pending and is tried again at the next phase end.`:report;
+  return unsaved?`${actor.name}: the end of the timer setting ${unsaved}; ${reset?"it is still recorded on the character":"it stays pending and is tried again at the next phase end"}.`:report;
 }
 async function land(grenade,scene,deps) {
   let position=grenade.target,report="placed in the chosen square";
@@ -692,7 +698,7 @@ export async function loadGrenadeLauncher(actor,payload,state,user,{designFor,re
   // The load is one update of the vehicle (the launcher is its Item), read back (#35). The payment above is already saved.
   const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
   const unloaded=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":plan.ammunition,"system.grenadeRounds":plan.grenadeRounds,"system.magazines":plan.magazines})]},()=>same(weapon.system.ammunition,plan.ammunition)&&same(weapon.system.grenadeRounds,plan.grenadeRounds)&&same(weapon.system.magazines,plan.magazines));
-  if(unloaded)throw new Error(paid?`${actor.name}, ${weapon.name}: $${plan.addedCost} was paid, but the grenades ${unloaded.replace("could not be saved","could not be loaded")}. Do not buy them again: the GM loads them or refunds the payment.`:`${actor.name}, ${weapon.name}: the grenades ${unloaded.replace("could not be saved","could not be loaded")}; nothing changed.`);
+  if(unloaded)throw paid?Object.assign(new Error(`${actor.name}, ${weapon.name}: $${plan.addedCost} was paid, but the grenades ${unloaded.replace("could not be saved","could not be loaded")}. Do not buy them again: the GM loads them or refunds the payment.`),{committed:true}):new Error(`${actor.name}, ${weapon.name}: the grenades ${unloaded.replace("could not be saved","could not be loaded")}; nothing changed.`);
   if(actor.system.initialized&&recalculate)await recalculate();
   return `${actor.name}, ${weapon.name}: ${plan.nextRounds.length} grenade${plan.nextRounds.length===1?"":"s"} recorded in load order [${plan.nextRounds.join(", ")}]${paid?` ($${plan.addedCost} paid)`:""}.`;
 }
@@ -761,7 +767,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
   try{await recordCrewAction(gunner,state);}catch(error){throw amendError(error,text=>`${text.replace(/\.$/,"")}; nothing was launched.`);}
   const unspent=await tryPerson(actor,{items:[itemPatch(weapon,{"system.ammunition":consumed.ammunition,"system.grenadeRounds":consumed.grenadeRounds,"system.magazines":consumed.magazines,"system.selectedMagazine":consumed.selectedMagazine,"system.lastFired":key})]},
     ()=>weapon.system.lastFired===key&&JSON.stringify(weapon.system.ammunition??null)===JSON.stringify(consumed.ammunition??null));
-  if(unspent)throw new Error(`${actor.name}, ${weapon.name}: the launch ${unspent}. Nothing was launched; this firing action is used.`);
+  if(unspent)throw Object.assign(new Error(`${actor.name}, ${weapon.name}: the launch ${unspent}. Nothing was launched; this firing action is used.`),{committed:true});
   if(actor.system.initialized&&recalculate)await recalculate();
   state.grenades=[...(state.grenades??[]),grenade];
   await saveFlight(()=>saveEncounter(state),`${actor.name}, ${weapon.name}`,`a ${consumed.round} grenade was launched`);

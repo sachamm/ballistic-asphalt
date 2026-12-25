@@ -70,7 +70,7 @@ test("a vehicle launcher's load that is not saved says so, and says when it was 
   f.car.update=f.items(update);
   assert.match((await failure(command("loadGrenadeLauncher",f.car,{itemId:f.launcher.id,rounds:["smoke:impact"]}))).message,/the grenades could not be loaded \(the update was refused\); nothing changed\.$/);
   const paid=await failure(command("loadGrenadeLauncher",f.car,{itemId:f.launcher.id,rounds:["smoke:impact"],paid:true}));
-  assert.match(paid.message,/\$\d+ was paid, but the grenades could not be loaded \(the update was refused\)\. Do not buy them again: the GM loads them or refunds the payment\.$/);
+  assert.match(paid.message,/\$\d+ was paid, but the grenades could not be loaded \(the update was refused\)\. Do not buy them again: the GM loads them or refunds the payment\.$/);assert.equal(paid.committed,true);
   assert.equal(f.launcher.system.ammunition.value,0);
   f.car.update=update;
   assert.match(await command("loadGrenadeLauncher",f.car,{itemId:f.launcher.id,rounds:["smoke:impact"]}),/1 grenade recorded/);assert.equal(f.launcher.system.ammunition.value,1);
@@ -86,7 +86,8 @@ test("a vehicle launcher's shot that is not saved launches nothing",async()=>{
   assert.equal(f.launcher.system.ammunition.value,2);assert.equal((saved.grenades??[]).length,0);f.gunner.update=crew;
   // The launcher's round is not saved: nothing flies, and the action stays used.
   f.car.update=f.items(update);
-  assert.match((await failure(fire())).message,/the launch could not be saved \(the update was refused\)\. Nothing was launched; this firing action is used\.$/);
+  const unsaved=await failure(fire());assert.equal(unsaved.committed,true);
+  assert.match(unsaved.message,/the launch could not be saved \(the update was refused\)\. Nothing was launched; this firing action is used\.$/);
   assert.equal(f.launcher.system.ammunition.value,2);assert.equal((saved.grenades??[]).length,0);assert.equal(f.gunner.system.lastFired,`${saved.id}:1`);
   f.car.update=update;
 });
@@ -100,5 +101,57 @@ test("a vehicle launcher's round and stamp are one update of the vehicle; an uns
   const error=await failure(command("fireGrenadeLauncher",f.car,{itemId:f.launcher.id,x:0.25,y:2}));game.settings.set=set;
   assert.equal(updates.length,1);assert.equal(f.launcher.system.ammunition.value,0);
   assert.match(error.message,/a smoke grenade was launched, but its flight was not saved \(.*\)\. Do not repeat it: the GM resolves this grenade by hand\.$/);
+  assert.equal(error.committed,true);assert.doesNotMatch(error.publicMessage,/secret store detail/);
+});
+
+// A seated thrower and gunner; a timed grenade the thrower drops inside the car (landing roll 2).
+async function droppedInside() {
+  const p=driver("Thrower"),a=vehicle("Grenade car",p),g=driver("Gunner");
+  for(const person of [p,g]){person.system.onFoot=false;person.system.seatedVehicle=a.uuid;}
+  a.system.crew.push({actorId:g.id,role:"gunner"});
+  game.actors.push(p,a,g);token(a,400,400,0);canvas.scene=scene;
+  await command("setupPersonal",p,{preset:"blastGrenade"});const item=p.items.at(-1);
+  await command("setGrenadeTimer",p,{itemId:item.id,delay:2});
+  await command("start");
+  return {p,g,a,item,toss:()=>command("throwGrenade",p,{itemId:item.id,x:2.25,y:4.5,firingSide:"left"})};
+}
+function landingDice(first,second) {
+  const BaseRoll=Roll;
+  globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="2d6"){this.total=first+second;this.dice=[{results:[{result:first,active:true},{result:second,active:true}]}];}return this;}};
+  return ()=>{globalThis.Roll=BaseRoll;};
+}
+
+test("a throw from a vehicle that is not saved leaves the grenade in hand",async()=>{
+  const f=await droppedInside(),update=f.p.update;
+  f.p.update=refuse.cancel;
+  assert.match((await failure(f.toss())).message,/^Thrower: the throw of .* could not be saved \(the update was refused\); nothing changed\.$/);
+  assert.equal(f.item.system.charges.value,1);assert.equal((saved.grenades??[]).length,0);
+  f.p.update=update;await f.toss();assert.equal(saved.grenades.length,1);
+});
+
+test("throwing a grenade out: an unsaved action throws nothing, and an unsaved flight says the grenade is still inside",async()=>{
+  const f=await droppedInside(),restore=landingDice(1,1);
+  try {
+    await f.toss();await phases(5);
+    const inside=saved.grenades[0];assert.equal(inside.insideVehicle,f.a.uuid);
+    const out=()=>command("throwOutGrenade",f.g,{grenadeId:inside.id,x:2.25,y:4.5,firingSide:"left"}),update=f.g.update;
+    f.g.update=refuse.cancel;
+    assert.match((await failure(out())).message,/^Gunner: the action of throwing the grenade out could not be saved \(the update was refused\); nothing changed\.$/);
+    assert.equal(saved.grenades[0].insideVehicle,f.a.uuid);assert.equal(f.g.system.lastFired,"");f.g.update=update;
+    const set=game.settings.set;game.settings.set=async()=>{throw new Error("secret store detail");};
+    const error=await failure(out());game.settings.set=set;
+    assert.match(error.message,/^Gunner: the action is used, but throwing the grenade out was not saved \(.*secret store detail.*\)\. The grenade is still recorded inside Grenade car with its timer running: do not repeat the action; the GM moves or resolves it by hand\.$/);
+    assert.equal(error.committed,true);assert.doesNotMatch(error.publicMessage,/secret store detail/);
+    assert.equal(saved.grenades[0].insideVehicle,f.a.uuid);assert.notEqual(saved.grenades[0].thrownOut,true);
+    assert.equal(f.g.system.lastFired,`${saved.id}:${saved.turn}`);
+  } finally {restore();}
+});
+
+test("the save after a throw's first resolution, when it fails, is named for the GM too",async()=>{
+  const f=await grenadier();await command("start");
+  const set=game.settings.set;let calls=0;
+  game.settings.set=async function(...args){if(++calls===2)throw new Error("secret store detail");return set.apply(this,args);};
+  const error=await failure(f.toss());game.settings.set=set;
+  assert.match(error.message,/^Grenadier: .* was thrown, but what it did next was not saved \(.*\)\. Do not repeat it: the GM resolves this grenade by hand\.$/);
   assert.equal(error.committed,true);assert.doesNotMatch(error.publicMessage,/secret store detail/);
 });
