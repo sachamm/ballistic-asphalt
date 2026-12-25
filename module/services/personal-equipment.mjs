@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {requireAllowedPreset} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {grenadeFuseConfig} from "../rules/grenades.mjs";
 import {personalLauncherItem,personalLauncherClip} from "../rules/personal-grenade-launcher.mjs";
@@ -47,7 +49,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.system.kind==="personalPortableMedikit"&&item.system.wearMode==="worn")throw new Error("Take off this portable medical kit before removing its loadout record.");
     await actor.deleteEmbeddedDocuments("Item",[item.id]);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
-  const preset=foundry.utils.deepClone(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")]);
+  const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
   if(preset.system.kind==="personalGrenade") {const config=grenadeFuseConfig({fuse:payload.impactFuse===true?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost});preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;}
   if(["personalBackpack","personalVest","personalPortableMedikit"].includes(preset.system.kind)&&payload.initialMode==="worn") {
     if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");

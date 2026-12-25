@@ -17,6 +17,7 @@ import {mechanicToolChoice} from "./personal-tools.mjs";
 import {installationProcedure,weaponPlan,weaponPurchaseQuote} from "./purchases.mjs";
 import {Refusal,refuse,requireFunds,portableShop,mechanicCanAttempt} from "./service-readiness.mjs";
 import {PRESETS} from "../data/equipment.mjs";
+import {requireAllowedPreset} from "./publications.mjs";
 
 export const PURCHASE_KINDS=Object.freeze(["weapon","accessory"]);
 const WEAPON_MOUNTS=["front","rear","left","right","turret"];
@@ -44,8 +45,8 @@ function stockChecks({part,quote,items,system,mechanic,tools,designFor}) {
   requireFunds(system.service,quote.total,`Purchase requires $${quote.total} from the vehicle's service funds ($${quote.surcharge} retrofit surcharge).`);
 }
 
-function weaponChecks({preset,mount,items,system}) {
-  const part=structuredClone(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")]);
+function weaponChecks({preset,mount,items,system,allowed}) {
+  const part=structuredClone(requireAllowedPreset(PRESETS[choice(preset,Object.keys(PRESETS),"weapon preset")],allowed));
   if(part.type!=="weapon")refuse("Choose a supported weapon preset for campaign installation.");
   part.system.mount=choice(mount,WEAPON_MOUNTS,"weapon mount");part.system.location="equipment";
   const original=system.originalWeapons?.recorded?system.originalWeapons:weaponPlan(items,{legacy:true});
@@ -66,12 +67,13 @@ function accessoryChecks({preset,corner,accessoryPart,accessoryQuote}) {
 // service's design callback. Accessory parts and quotes come from the
 // service's own `accessoryPart(payload)` and `accessoryQuote(part)`, so the
 // wheelguard position and accessory plan are prepared exactly as on purchase.
-export function purchaseBlocker({kind,vehicle,user,active,preset,mount,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote}) {
+// `allowed` is the world's set of publications; without one only the base publication is allowed.
+export function purchaseBlocker({kind,vehicle,user,active,preset,mount,corner,tools,items=[],system,mechanic,designFor,accessoryPart,accessoryQuote,allowed}) {
   // An unknown kind is a caller bug, not a refusal.
   choice(kind,PURCHASE_KINDS,"purchase kind");
   try{
     tools=contextChecks({vehicle,user,active,system,items,mechanic,tools});
-    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote});
+    const {part,quote}=kind==="weapon"?weaponChecks({preset,mount,items,system,allowed}):accessoryChecks({preset,corner,accessoryPart,accessoryQuote});
     stockChecks({part,quote,items,system,mechanic,tools,designFor});
     return null;
   }catch(error){

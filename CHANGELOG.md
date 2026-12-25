@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Every catalogue entry now records the publication it comes from as well as
+  its page, and item sheets show both. A world always has Classic (2014). The
+  GM allows each other publication in the system settings; until then its
+  equipment is not listed, installed or sold. Items already on a vehicle or
+  character stay and keep working. No equipment from another publication is
+  included yet.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2

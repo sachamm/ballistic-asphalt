@@ -36,8 +36,8 @@ item records its source publication and page.
 
 In this order, because each step unlocks more entries than the next. Page references are to the Compendium.
 
-1. **Source label on items.** Presets record a Classic page only. New items need their publication, and a way to
-   allow or hide each publication in a world.
+1. **Source label on items.** Done: every preset names its publication and page, and a GM setting allows or hides
+   each publication other than Classic in a world ([how it works](../sourcebooks.md#publication-labels)).
 2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
    flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48).
    Then the accessories, carried gear and referee skills marked *Data* in the Compendium tables.

@@ -2,6 +2,8 @@
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
+import {requireAllowedPreset} from "../rules/publications.mjs";
+import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -67,7 +69,7 @@ function mountOnSidecar(actor,part,payload) {
 // Prepares a component preset for a campaign purchase. Wheelguards take the
 // chosen wheel position and the vehicle's armor material, as design setup does.
 export function accessoryPurchasePart(actor,payload) {
-  const part=foundry.utils.deepClone(PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")]);
+  const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"equipment preset")],worldPublications()));
   if(part.type!=="component")throw new Error("Choose a supported accessory preset for campaign installation.");
   if(SEPARATE_SERVICE_KINDS.includes(part.system.kind))throw new Error("Use the tire, reload or ammunition services for this part.");
   part.system.location="equipment";
@@ -116,7 +118,7 @@ async function stockAndInstall(actor,part,quote,{person,tools},extraUpdate,roll,
 
 export async function purchaseWeapon(actor,payload,state,user,roll,designFor,recalculate) {
   const context=purchaseContext(actor,payload,state,user);
-  const part=foundry.utils.deepClone(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")]);
+  const part=foundry.utils.deepClone(requireAllowedPreset(PRESETS[choice(payload.preset,Object.keys(PRESETS),"weapon preset")],worldPublications()));
   if(part.type!=="weapon")throw new Error("Choose a supported weapon preset for campaign installation.");
   part.system.mount=choice(payload.mount,["front","rear","left","right","turret"],"weapon mount");part.system.location="equipment";
   mountOnSidecar(actor,part,payload);
