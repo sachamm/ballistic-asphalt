@@ -67,6 +67,12 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- When an area sweep hits only some of a group, the sheet now shows who must
+  choose the casualties: tick the pedestrians hit and confirm. Before, this
+  could only be done by a typed command, yet it stopped the phase from ending.
+  The GM can also cancel the sweep or let the attacker choose.
+- An area sweep or a melee attack whose save is refused no longer reports a
+  result: nothing is fired or struck, and the message says what was used.
 - Raising or concealing a pop-up turret, or moving a wheelguard pair, now
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,

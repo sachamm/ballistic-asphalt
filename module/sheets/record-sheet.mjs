@@ -45,6 +45,7 @@ import {sidecarRemovalRefusal} from "../rules/sidecar-removal.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
+import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
 import {sceneTargetView,chooseSceneTarget,requireSceneTarget} from "./scene-targets.mjs";
@@ -290,6 +291,14 @@ function recordSheet(Base) {
         adjudicateMedical: function() {return this._command("adjudicateMedical",{outcome:this._input("medicalOutcome"),note:this._input("medicalReason")});},
         endResponsiveness: function() {return this._command("endResponsiveness");},
         pedestrianPace: function() {return this._command("pedestrianPace",{pace:this._input("pedestrianPace")});},
+        // Area-sweep casualty choice (#36): the boxes ticked in that sweep's panel, sent as the service expects them.
+        selectSweepCasualties: function(event,target) {
+          const view=this._sweepCasualtyViews().find(entry=>entry.id===target.dataset.sweepId);if(!view?.choose)return ui.notifications.error("This area sweep no longer waits on a choice here.");
+          const selected=[...this.element.querySelectorAll("[data-sweep] input[data-sweep-target]")].filter(input=>input.closest("[data-sweep]").dataset.sweep===view.id&&input.checked).map(input=>input.dataset.sweepTarget);
+          return this._command("selectSweepCasualties",sweepCasualtyPayload(view,selected));
+        },
+        authorizeSweepAttacker: function(event,target) {return this._command("selectSweepCasualties",{sweepId:target.dataset.sweepId,authorizeContested:true});},
+        cancelSweep: function(event,target) {return this._command("selectSweepCasualties",{sweepId:target.dataset.sweepId,cancel:true});},
         movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
         finishPedestrianMove: function() {return this._command("finishPedestrianMove");},
         dropProne: function() {return this._command("dropProne");},
@@ -1570,6 +1579,10 @@ function recordSheet(Base) {
       if(selected.length)return selected.length===1?selected[0].uuid:undefined;
       return counters.length===1?counters[0].uuid:undefined;
     }
+    _sweepCasualtyViews(state=encounter()) {
+      if(!["vehicle","driver"].includes(this.document?.type)||this._rulesSupported===false||!this.isEditable)return [];
+      return sweepCasualtyViews({state,actorUuid:this.document.uuid,user:game.user,owns:uuid=>foundry.utils.fromUuidSync(uuid)?.testUserPermission?.(game.user,"OWNER")===true,nameOf:uuid=>foundry.utils.fromUuidSync(uuid)?.name,prefix:`${this.id}-sweep`});
+    }
     _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
@@ -1676,7 +1689,7 @@ function recordSheet(Base) {
         personalInjuryKinds:injuryKind.options,personalInjuryKindSummary:injuryKind.summary,
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
-        maxFallInches:MAX_FALL_INCHES,attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
+        sweepCasualties:this._sweepCasualtyViews(state),maxFallInches:MAX_FALL_INCHES,attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
         movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
         ...this._movementAvailabilityView(state),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,

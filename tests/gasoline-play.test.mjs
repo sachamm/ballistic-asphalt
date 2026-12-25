@@ -91,8 +91,9 @@ test("five points to the engine in a turn give a 1 in 6 fire check at the end of
     await command("start");
     car.system.armor.front.value=0;
     await command("damage",car,{side:"front",amount:5,laser});
-    // The 2d6 ignition roll is 12, so only the engine's own check can start the fire.
-    dice({"1d6":[die],"2d6":[12,12,12,12,12]});
+    // The fault table roll is a 2 (3 with the hit's +1: a slow wear fault). The 2d6 ignition roll is 12, so only
+    // the engine's own check can start the fire.
+    dice({"1d6":[die],"2d6":[2,12]});
     const report=await phases(5);
     assert.match(report,new RegExp(`Engine took 5 damage this turn; fire check 1d6 ${die} against ${laser?2:1}: ${burns?"fire":"no fire"}`));
     assert.equal(car.system.burning,burns);
@@ -104,13 +105,13 @@ test("more than half the engine's DP in a turn gives 2 in 6, and four points giv
   let {car}=await gasCar();
   await command("start");car.system.armor.front.value=0;
   await command("damage",car,{side:"front",amount:8});
-  dice({"1d6":[2],"2d6":[12]});
+  dice({"1d6":[2],"2d6":[2,12]});
   assert.match(await phases(5),/fire check 1d6 2 against 2: fire/);
   resetGameplay();
   ({car}=await gasCar());
   await command("start");car.system.armor.front.value=0;
   await command("damage",car,{side:"front",amount:4});
-  dice({"2d6":[12]});
+  dice({"2d6":[2,12]});
   assert.doesNotMatch(await phases(5),/fire check/);
   assert.equal(car.system.burning,false);
 });
@@ -119,8 +120,8 @@ test("the +2 for an engine hit is a fire modifier for that turn only",async()=>{
   const {car}=await gasCar();
   await command("start");car.system.armor.front.value=0;
   await command("damage",car,{side:"front",amount:1});
-  // Ignition 2d6 of 2 against a modifier of 2 starts the fire.
-  dice({"2d6":[2]});
+  // The fault table roll is a 2 (smoke). Ignition 2d6 of 2 against a modifier of 2 starts the fire.
+  dice({"2d6":[2,2]});
   await phases(5);
   assert.equal(car.system.burning,true);
   assert.deepEqual(car.system.turnState.fireEffects,[]);
