@@ -267,6 +267,11 @@ test("a drying unit whose time has already passed is dried out when moved, not d
 test("water that can't be read settles nothing, so a drowned unit is not taken as out of the water",async()=>{
   const {car,counter,plant}=await parkedCar();
   plant.system.drowned=drownedRecord("null:1");
-  assert.deepEqual(await settleDrowningOutside(car,{counters:()=>[counter],water:()=>null,stamp:"s",roll:async()=>({total:3})}),[]);
+  const roll=async()=>({total:3});
+  assert.deepEqual(await settleDrowningOutside(car,{counters:()=>[counter],water:()=>null,stamp:"s",roll}),[]);
   assert.equal(plant.system.drowned.wet,true);
+  // With several counters, unreadable water posts no note and does not use up the one a real exit gets.
+  const other={id:"other"},deep=[{id:"r",name:"River",depthFeet:2}];
+  assert.deepEqual(await settleDrowningOutside(car,{counters:()=>[counter,other],water:token=>token===other?deep:null,stamp:"s",roll}),[]);
+  assert.match((await settleDrowningOutside(car,{counters:()=>[counter,other],water:token=>token===other?deep:[],stamp:"s",roll})).join(),/several linked counters/);
 });

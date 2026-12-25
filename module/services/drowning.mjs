@@ -84,20 +84,23 @@ async function startDrying(actor,plant,{stamp,roll}) {
 // has passed on the world clock (the clock's hook not yet run) is dried out
 // here rather than drowned again. Water that can't be read (null) settles
 // nothing, as at an end of turn.
-const notedCounters=new Set();
+// The drowned state (its stamp) each unit was last noted for, by unit.
+const notedCounters=new Map();
 export async function settleDrowningOutside(actor,{counters,water,stamp,roll}) {
   if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
   const plant=plantOf(actor),state=plant&&drownedState(plant.system);
   if(!state)return [];
   try {
-    if(!state.wet&&dryingDue(plant.system,worldTime()))return [await dryOut(actor,plant,worldTime())];
+    const now=worldTime();
+    if(!state.wet&&now!==null&&dryingDue(plant.system,now))return [await dryOut(actor,plant,now)];
     const list=counters();
     if(list.length!==1) {
       // Several linked counters: noted once per drowned state, and only while
       // a counter is out of the deep water (so the GM has something to clear).
-      const key=`${plant.uuid??actor.uuid}:${state.stamp}`;
-      if(!state.wet||notedCounters.has(key)||(list.length&&list.every(token=>pastDepthLimit(actor,water(token)??[]))))return [];
-      notedCounters.add(key);
+      // Water that can't be read is not taken as out of the deep water.
+      const key=plant.uuid??actor.uuid,outOfDeep=token=>{const regions=water(token);return regions!=null&&!pastDepthLimit(actor,regions);};
+      if(!state.wet||notedCounters.get(key)===state.stamp||(list.length&&!list.some(outOfDeep)))return [];
+      notedCounters.set(key,state.stamp);
       return [`${actor.name}: moved out of an encounter with ${list.length?"several linked counters":"no counter on any scene"}, so its drowned power unit is not settled from the map; the GM clears it by hand`];
     }
     const regions=water(list[0]);
