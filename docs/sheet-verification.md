@@ -1534,10 +1534,22 @@ Automated: `tests/tripod-controls.test.mjs` compares every explanation with
 the service's own refusal for the same state, and the rendered check measures
 both rows.
 
-Not covered here: buying or setting up a tripod, a magazine or a battery
-(`setupTripod`, `buyTripod`, `setupTripodMagazine`, `buyTripodMagazine`)
-still has no sheet control, and a battery cannot be chosen by hand; the first
-charged one is used. Not checked in live Foundry.
+Between encounters a character sheet also offers, under Personal equipment:
+
+- **Tripod weapon** (each eligible vehicle weapon the world's publications
+  allow, with its bulk and loaded price) and **Tripod gunshield armor**, with
+  **Add tripod during setup** and **Buy loaded tripod**. A tripod is added
+  carried.
+- On a tripod weapon's row, **Add magazine during setup** and **Buy loaded
+  magazine**, for weapons that take one.
+
+These four send `setupTripod`, `buyTripod`, `setupTripodMagazine` and
+`buyTripodMagazine`, which had no control before. The listed price is the
+amount the service charges; a test compares them.
+
+Not covered here: no command creates a tripod battery, so a powered tripod
+weapon cannot be given one from the sheet, and a battery cannot be chosen by
+hand when firing; the first charged one is used. Not checked in live Foundry.
 
 ## Remaining acceptance boundaries
 

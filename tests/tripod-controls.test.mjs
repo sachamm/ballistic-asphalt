@@ -6,7 +6,10 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable,personalFireBlocker,personalTurnKey} from "../module/rules/personal-readiness.mjs";
-import {tripodRowContext} from "../module/sheets/tripod-controls.mjs";
+import {tripodRowContext,tripodPurchaseContext} from "../module/sheets/tripod-controls.mjs";
+import {eligibleTripodPresets,TRIPOD_GUNSHIELD_MAX_POINTS} from "../module/rules/personal-tripods.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
@@ -218,4 +221,45 @@ test("the template gives each tripod command a native button tied to its explana
   assert.match(template,/\{\{#if tripod\}\}.*\{\{#if \.\.\/encounterActive\}\}.*data-action="fireTripod"/);
   assert.match(template,/<label>External magazine<select data-input="tripodMagazine_\{\{id\}\}" aria-label="External magazine for \{\{tripodLabel\}\}">/);
   assert.match(template,/data-action="changeTripod" data-item-id="\{\{id\}\}" data-mode="\{\{tripodMoveMode\}\}" aria-label="\{\{tripodMoveLabel\}\}"/);
+});
+
+// Getting a tripod at all: setupTripod, buyTripod and the two magazine commands had no control either.
+test("the tripod and magazine purchase commands have handlers and native controls between encounters",()=>{
+  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  for(const action of ["setupTripod","buyTripod"]) {
+    assert.match(sheet,new RegExp(`\\n        ${action}: function\\(\\) \\{return this\\._command\\("${action}",\\{preset:this\\._input\\("tripodPreset"\\),gunshieldArmor:this\\._input\\("tripodGunshield",true\\)\\}\\);\\},`),action);
+    assert.match(template,new RegExp(`<button type="button" data-action="${action}">`),action);
+  }
+  for(const action of ["setupTripodMagazine","buyTripodMagazine"]) {
+    assert.match(sheet,new RegExp(`\\n        ${action}: function\\(event,target\\) \\{return this\\._command\\("${action}",\\{itemId:target\\.dataset\\.itemId\\}\\);\\},`),action);
+    assert.match(template,new RegExp(`<button type="button" data-action="${action}" data-item-id="\\{\\{id\\}\\}" aria-label="[^"]*\\{\\{tripodLabel\\}\\}">`),action);
+  }
+  // Both lists are labelled native selects, offered only between encounters; magazines only for weapons that take one.
+  assert.match(template,/\{\{#unless encounterActive\}\}.*\{\{#if tripodPresets\.length\}\}<label>Tripod weapon<select data-input="tripodPreset">.*<label>Tripod gunshield armor<select data-input="tripodGunshield">.*\{\{\/if\}\}\{\{else\}\}/);
+  assert.match(template,/\{\{#if tripodReloads\}\}\{\{#unless \.\.\/encounterActive\}\}<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
+});
+
+test("the purchase list offers each allowed tripod weapon at the price the service charges",async()=>{
+  const view=tripodPurchaseContext();
+  assert.deepEqual(view.tripodPresets.map(option=>option.value),eligibleTripodPresets());
+  assert.deepEqual(view.tripodShields.map(option=>option.value),Array.from({length:TRIPOD_GUNSHIELD_MAX_POINTS+1},(_,points)=>points));
+  assert.equal(view.tripodShields[0].label,"No gunshield");assert.equal(view.tripodShields[5].label,"5 points · +$50 · +20 lb · +1 GE");assert.match(view.tripodShields[1].label,/^1 point · /);
+  // The list follows the world's publications and uses the sheet's own labels.
+  const narrowed=tripodPurchaseContext({allowed:preset=>preset===PRESETS.gun,labelOf:preset=>`[${preset.name}]`});
+  assert.equal(narrowed.tripodPresets.length,1);assert.match(narrowed.tripodPresets[0].label,/^\[.*\] · 5 GE · \$\d+$/);
+  // A beam weapon says it needs a battery on foot.
+  assert.match(view.tripodPresets.find(option=>option.value==="lightLaser").label,/needs a tripod battery on foot$/);
+  // The listed price is what Buy loaded tripod takes from the character's funds, with no gunshield.
+  const buyer=driver("Buyer");buyer.system.campaign={funds:9000,log:[]};game.actors.push(buyer);
+  const listed=Number(/\$(\d+)/.exec(view.tripodPresets.find(option=>option.value==="gun").label)[1]);
+  await command("buyTripod",buyer,{preset:"gun",gunshieldArmor:Number(view.tripodShields[0].value)});
+  assert.equal(9000-fundsBalance(buyer.system.campaign),listed);
+  // Setup with a gunshield takes the select's number, and a magazine can then be added from the row's buttons.
+  const other=driver("Other");game.actors.push(other);
+  await command("setupTripod",other,{preset:"gun",gunshieldArmor:Number(view.tripodShields[5].value)});
+  const tripod=other.items.at(-1);assert.equal(tripod.system.tripodShield.value,5);
+  // Deployed, it leaves room to add a magazine from the row's buttons.
+  token(other,0,400,0);canvas.scene=scene;
+  await command("changeTripod",other,{itemId:tripod.id,mode:"laidDown"});
+  assert.match(await command("setupTripodMagazine",other,{itemId:tripod.id}),/added during loadout setup/);
 });

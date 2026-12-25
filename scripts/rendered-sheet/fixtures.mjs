@@ -130,5 +130,10 @@ export const FIXTURES={
   "vehicle in an encounter (observer, read-only)":observerVehicle,
   "vehicle between encounters (GM)":vehicleIdle,
   "character on foot in an encounter (GM)":()=>characterEncounter({gm:true}),
-  "character on foot in an encounter (player)":()=>characterEncounter({gm:false})
+  "character on foot in an encounter (player)":()=>characterEncounter({gm:false}),
+  // Between encounters the loadout controls show: equipment and tripod lists, and a tripod's magazine buttons.
+  "character between encounters (GM)":()=>({...characterEncounter({gm:true}),encounterActive:false,active:false,phaseStatus:null,
+    personalPresets:options("Heavy pistol · 1 GE · $100","Rifle with a long descriptive synthetic name · 2 GE · $120"),
+    tripodPresets:options("Machine gun · 5 GE · $1150","Light laser · 5 GE · $3300 · needs a tripod battery on foot"),
+    tripodShields:options("No gunshield","1 point · +$10 · +4 lb · +1 GE","10 points · +$100 · +40 lb · +1 GE")})
 };
