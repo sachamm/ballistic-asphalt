@@ -1414,9 +1414,9 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops, and failing closed on fall heights outside the
-  16 printed quarter-inch rows (`0.25"`–`4"`) are implementation policies rather
-  than settled source contracts.
+  both front and rear end drops were implementation policies. Sacha confirmed
+  the first three on 2026-12-24 and replaced the refusal of other fall heights;
+  see Fall heights between and beyond the printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -1466,7 +1466,8 @@ modifier applies. Sacha decided both on 2026-12-23 (issue #209):
   a wheels-down fall.
 - The collision damage modifier does not apply; the table's dice are used as
   printed.
-- Fall heights outside the 16 printed rows stay refused and are left to the GM.
+- Fall heights between or beyond the 16 printed rows follow Sacha's ruling of
+  2026-12-24; see Fall heights between and beyond the printed rows.
 
 `module/rules/falls.mjs` holds the split and the fall record. It is tested in
 `tests/falls.test.mjs`. `module/services/falls.mjs` wires two GM-only
@@ -1533,8 +1534,9 @@ Issue #209. Sacha decided these on 2026-12-23 (Classic 2014, pp. 15–16):
   say which scene level it is on. It must not block movement, sight, light or
   sound. Checked against the installed Foundry 14.371 Wall schema.
 - The GM marks an edge on Foundry's Wall form, which gains a drop-height field.
-  A save is refused unless the height is one of the fall table's rows (0.25 to
-  4 inches), the direction is one-way and every restriction is none.
+  A save is refused unless the height is more than 0 and at most 100 inches
+  (see Fall heights between and beyond the printed rows), the direction is
+  one-way and every restriction is none.
 - After each move, each support corner is checked against the edges on the
   vehicle's level: four for cars, three for trikes, two for cycles.
 - One corner over an edge: HC -2, handling to -6 and a D6 hazard, rolled once
@@ -6492,6 +6494,61 @@ Implementation choices:
 
 Tests: `tests/concussion-grenade.test.mjs`.
 
+## Flash grenades, December 24, 2026 (Issue #19, slice 2)
+
+Classic (2014) p. 36, with the searchlight blindness of p. 59. At night, a flash
+grenade blinds every person within 2" who has a line of sight to it, for 1
+second, or 2 with light-intensifier goggles. People with no line of sight are
+immune, and smoke and paint block the line. A flash does nothing in daylight.
+Code: `module/rules/flash-grenade.mjs` (`flashExposure`, using the reviewed
+`flashEffects` durations), `flash` in `module/services/grenades.mjs` and
+`sightPenalty` in `module/rules/personal-effects.mjs`. The flash charge
+preset ($150, 1 GE) and the grenade launcher now accept it; tear gas and foam
+stay gated.
+
+Sacha's ruling, December 24, 2026 (Q3 on #19): "people inside cars are affected
+too, works like a searchlight". As put to Sacha: anyone in a car with a clear
+line to the grenade is blinded through the windows, at -10 to fire, and a
+blinded driver's maneuvers are D3 harder.
+
+The coordinator's readings (not Sacha's rulings):
+- Everyone within 2" is covered: pedestrians, exposed riders, sidecar
+  passengers and enclosed occupants. People aboard a vehicle are measured and
+  traced to its counter, as for concussion, and share its line: one counter
+  cannot tell one seat from another.
+- A see-through wall or an open door does not block the line; solid walls and
+  vehicle counters do. The GM's "safe" mark has no line; "peeking" and rubble
+  have one unless a wall blocks it.
+- Unlike a searchlight, a flash also blinds people on foot, so the -10 applies to
+  their hand weapons, tripod weapons and throws too. A person blinded both by a
+  flash and by a searchlight takes the -10 once.
+- A flash going off inside a vehicle blinds everyone in it at night and nobody
+  outside.
+- "Night" is the encounter's night combat setting, the one the darkness penalty
+  uses.
+
+Implementation choices:
+- Walls are classified as for concussion: see-through when sight is None or
+  Limited, or Proximity or Distance with a sight threshold; solid otherwise.
+- The cloud check traces from the blast on the ground to a person's eyes: 5 ft
+  for someone on foot, the vehicle body height for people aboard. Any length of
+  smoke or paint on that line blocks it; burning oil does not.
+- The holder of a live flash grenade always has a line to it.
+- "Light-intensifier goggles" are the worn night-enhancement goggles, alone or
+  combined with a filter mask, as the GM's manual exposure already reads them.
+- Blindness is the personal `blind` clock, which already gives the -10 for
+  every attack by that person (automatic fire excepted). It is a queued hit with
+  no roll, written by the active GM in one update carrying the hit's marker, and
+  combines with a running clock by keeping the longer. Like concussion clocks
+  it gets one extra phase (`phaseOffset` 1), because grenade hits resolve before
+  the phase end's clock tick.
+- A driver who is personally blind, from a flash or the GM's manual exposure,
+  now maneuvers at +D3 as a searchlight-blinded driver does. The -10 from a
+  searchlight is no longer added on top of a person's own blindness, in every
+  attack that takes both.
+
+Tests: `tests/flash-grenade.test.mjs`.
+
 ## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
 
 Classic gives pedestrians no water or ditch movement rules. This section is a
@@ -6560,57 +6617,39 @@ ditch under the pedestrian and explains a refused step or climb.
 
 Tests: `tests/pedestrian-water.test.mjs`.
 
-## Flash grenades, December 24, 2026 (Issue #19, slice 2)
+## Fall heights between and beyond the printed rows, December 24, 2026 (Issue #12)
 
-Classic (2014) p. 36, with the searchlight blindness of p. 59. At night, a flash
-grenade blinds every person within 2" who has a line of sight to it, for 1
-second, or 2 with light-intensifier goggles. People with no line of sight are
-immune, and smoke and paint block the line. A flash does nothing in daylight.
-Code: `module/rules/flash-grenade.mjs` (`flashExposure`, using the reviewed
-`flashEffects` durations), `flash` in `module/services/grenades.mjs` and
-`sightPenalty` in `module/rules/personal-effects.mjs`. The flash charge
-preset ($150, 1 GE) and the grenade launcher now accept it; tear gas and foam
-stay gated.
+**Sacha's ruling (2026-12-24).** "keep 1-3, An in-between height uses the next
+row up, falls over 4 inches scale in a similar way". Items 1-3 are now
+confirmed as built:
+- takeoff distance scales evenly between the printed speeds;
+- landing difficulty never goes below 0, and the control check is still made;
+- landing on the front tips onto the top and landing on the back tips onto the
+  wheels, whichever end went over first.
 
-Sacha's ruling, December 24, 2026 (Q3 on #19): "people inside cars are affected
-too, works like a searchlight". As put to Sacha: anyone in a car with a clear
-line to the grenade is blinded through the windows, at -10 to fire, and a
-blinded driver's maneuvers are D3 harder.
+**The coordinator's reading of "scale in a similar way".** The printed fall
+table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
+A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
+looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
+round(4.841 × √height) phases, except 1.25 and 1.75 inches, which print one
+phase longer. So:
+- 4 inches or less: the printed row at or above the height. Anything under a
+  quarter inch uses the quarter-inch row.
+- Over 4 inches: round the height up to the next quarter inch and use both
+  formulas. For example, 5 inches is 4d and 11 phases, 6 inches is 5d and 12
+  phases, and 10 inches is 8d and 15 phases.
 
-The coordinator's readings (not Sacha's rulings):
-- Everyone within 2" is covered: pedestrians, exposed riders, sidecar
-  passengers and enclosed occupants. People aboard a vehicle are measured and
-  traced to its counter, as for concussion, and share its line: one counter
-  cannot tell one seat from another.
-- A see-through wall or an open door does not block the line; solid walls and
-  vehicle counters do. The GM's "safe" mark has no line; "peeking" and rubble
-  have one unless a wall blocks it.
-- Unlike a searchlight, a flash also blinds people on foot, so the -10 applies to
-  their hand weapons, tripod weapons and throws too. A person blinded both by a
-  flash and by a searchlight takes the -10 once.
-- A flash going off inside a vehicle blinds everyone in it at night and nobody
-  outside.
-- "Night" is the encounter's night combat setting, the one the darkness penalty
-  uses.
+**Our choices.**
+- The upper bound is 100 inches (1,500 ft at the usual scale), a landing speed
+  of 220 mph, 39d and 48 phases. Higher falls, and heights of 0 or less, are
+  refused and left to the GM. This applies to the GM's Record fall control,
+  edge drop heights and jumps that end in a fall.
+- The entered height is kept for display and in the fall record. The numbers
+  come from the row or rounded height (`tableHeightInches`).
+- The two printed timing exceptions stay as printed. The formulas apply only
+  over 4 inches.
 
-Implementation choices:
-- Walls are classified as for concussion: see-through when sight is None or
-  Limited, or Proximity or Distance with a sight threshold; solid otherwise.
-- The cloud check traces from the blast on the ground to a person's eyes: 5 ft
-  for someone on foot, the vehicle body height for people aboard. Any length of
-  smoke or paint on that line blocks it; burning oil does not.
-- The holder of a live flash grenade always has a line to it.
-- "Light-intensifier goggles" are the worn night-enhancement goggles, alone or
-  combined with a filter mask, as the GM's manual exposure already reads them.
-- Blindness is the personal `blind` clock, which already gives the -10 for
-  every attack by that person (automatic fire excepted). It is a queued hit with
-  no roll, written by the active GM in one update carrying the hit's marker, and
-  combines with a running clock by keeping the longer. Like concussion clocks
-  it gets one extra phase (`phaseOffset` 1), because grenade hits resolve before
-  the phase end's clock tick.
-- A driver who is personally blind, from a flash or the GM's manual exposure,
-  now maneuvers at +D3 as a searchlight-blinded driver does. The -10 from a
-  searchlight is no longer added on top of a person's own blindness, in every
-  attack that takes both.
-
-Tests: `tests/flash-grenade.test.mjs`.
+Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
+in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
+check that the formula reproduces the 16 printed damage rows),
+`tests/falls.test.mjs` and `tests/edges.test.mjs`.

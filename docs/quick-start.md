@@ -378,7 +378,8 @@ terrain still needs adjudication.
 ### Scene edges
 
 To mark a drop-off, draw a Wall along it and open its configuration. Enter the
-**Drop height** in inches (0.25 to 4, in quarter steps). Give the Wall a one-way
+**Drop height** in inches (more than 0, up to 100; a height between the fall
+table's rows uses the next row up, and taller drops continue the table). Give the Wall a one-way
 direction whose arrow points down the drop. Set its movement, sight, light and
 sound restrictions to none. Use the Wall's levels to say which level the edge is
 on. The save is refused otherwise.
@@ -424,7 +425,7 @@ point and resolve the landing directly from the current speed. Drops over a
 scene edge are covered under Scene edges.
 
 For a vehicle that falls wheels down (not from a jump in progress), the GM enters
-the fall height (0.25 to 4 inches in quarter-inch steps) and selects **Record
+the fall height (more than 0, up to 100 inches) and selects **Record
 fall** when it leaves support. The sheet shows the landing and impact phases.
 From the impact phase, **Resolve fall impact** rolls the fall table's damage. It
 splits the damage evenly among the remaining tires, gives remainders to random
