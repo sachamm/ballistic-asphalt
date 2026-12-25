@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Flash grenades work: at night, a flash charge (or launcher round) blinds
+  everyone within 2 inches who can see it for a second, or two with night
+  goggles, people inside cars included. Walls, vehicles and smoke or paint
+  clouds block it, and in daylight it does nothing. A blinded driver's
+  maneuvers are harder, and someone blinded by both a flash and a searchlight
+  takes the -10 only once.
 - Concussion grenades now handle every kind of cover themselves: an open door,
   a window or a "peeking" mark adds 3 to the effect roll, as does armor worn
   down to nothing on the side the blast hits; a sidecar's own armor protects

@@ -193,6 +193,15 @@ test("blinded occupants take -10 with hand weapons, but their fixed automatic fi
   const report=await command("next");
   assert.match(report,/Dark car, Test gun → Lamp car[^;]*;[^]*?"visibility":-3/);
 });
+test("automatic fire under a blinding searchlight keeps its number, even with a gunner also blind from a flash",async()=>{
+  const {p,q,a,target,lamp,gunB}=await duel();
+  await command("end");gunB.system.automatic=true;gunB.system.mount="right";target.rotation=90;canvas.scene=scene;await command("start");
+  await command("operateSearchlight",a,{itemId:lamp.id,mode:"blind",person:p.id,targetUuid:target.uuid});
+  q.system.personalEffects={unconscious:0,stunned:0,blind:50,gasSevere:0,gasMild:0};
+  for(let i=0;i<4;i++)await command("next");
+  // Night -3 only: automatic fire ignores both kinds of blindness, as before.
+  assert.match(await command("next"),/Dark car, Test gun → Lamp car[^;]*;[^]*?"visibility":-3/);
+});
 test("a vehicle's searchlight can be shot at -3 and takes the damage itself at phase end",async()=>{
   const p=driver("Shooter"),q=driver("Lamp driver"),a=vehicle("Gun car",p),b=vehicle("Lamp car",q);game.actors.push(p,q,a,b);
   token(a,0,400,0);const target=token(b,0,0,180);const weapon=await gun(a);

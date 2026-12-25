@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {launcherItemRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
-import {personalImpairment} from "../rules/personal-effects.mjs";
+import {sightPenalty} from "../rules/personal-effects.mjs";
 import {planPersonalLauncherLoad,planPersonalLauncherShot,personalLauncherLimits} from "../rules/personal-grenade-launcher.mjs";
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
@@ -205,7 +205,7 @@ async function fireLauncher(actor,payload,state,user,deps) {
     // Issue #229: launched from a pedestrian's 5 ft, traced in 3D to the target square.
     const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:true})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose});
-    return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:personalImpairment(actor.system).penalty+lit.night+lit.blinded+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse}),lit};
+    return {...planPersonalLauncherShot(planned,{origin,target,skill:personalGunnery(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30}),delay:payload.delay??1,fuse:payload.fuse}),lit};
   };
   const shot=aim(state),landing=plan=>stable({round:plan.round,fuse:plan.fuse,delay:plan.delay,required:plan.required,modifiers:plan.modifiers});
   const grenade={id:`${state.id}:${item.uuid}:${state.turn}:${state.phase}`,actor:actor.uuid,scene:scene.id,...(levelOf(token)==null?{}:{level:levelOf(token)}),type:shot.round,required:shot.required,fuse:shot.fuse,origin,target,placed:false,modifiers:shot.modifiers,...grenadeSchedule(state,{delay:shot.delay,fuse:shot.fuse,placed:false}),status:"flying"};

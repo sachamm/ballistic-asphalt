@@ -15,6 +15,12 @@ export function personalImpairment(system) {
   const effects=effectDurations(system.personalEffects);
   return {unconscious:effects.unconscious>0,stunned:effects.stunned>0,blind:effects.blind>0,crawlOnly:effects.gasSevere>0,penalty:(effects.blind>0?-10:0)+(effects.gasSevere>0?-6:effects.gasMild>0?-2:0)};
 }
+// The blinded -10 (Classic p. 59) for one attack: a person's own blindness
+// (a flash) and a searchlight's blinding are one condition, never added twice.
+export function sightPenalty(system,searchlight=0) {
+  const impaired=personalImpairment(system);
+  return impaired.penalty+(impaired.blind?0:searchlight);
+}
 export const conscious=system=>system.health.value>=2&&!personalImpairment(system).unconscious;
 export const controlsAvailable=system=>conscious(system)&&!personalImpairment(system).stunned;
 export function concussionEffects(result,cover="open") {
