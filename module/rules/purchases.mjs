@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
+import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
@@ -487,6 +488,9 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     const [unitCost,unitWeight]=metalOnly?metalFactors(design.metalFinish):[costFactor,weightFactor];
     base=roundCurrency(5*armorCost*unitCost);
     weight=roundCurrency(5*armorWeight*unitWeight);
+  } else if(kind===HEAVY_BRAKES_KIND) {
+    // $100 for each wheel the vehicle was built with (Compendium 1990 p. 89).
+    base=heavyBrakesCost(Number(design.wheels)||(cycle?2:trike?3:4));
   } else if(kind==="bodyBlades") {
     if(cycle)throw new Error("Cycles use cycle blades rather than body blades.");
     base=roundCurrency(3*armorCost*ARMOR.plastic[0]);

@@ -3,7 +3,7 @@ import {finite} from "../rules/validation.mjs";
 import {maintenanceAttempt} from "../rules/maintenance.mjs";
 import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationProcedure,installedPlantCharge,originalEnginePlan,sidecarFrameDesign,suspensionKitDesign,suspensionUpgradeQuote} from "../rules/purchases.mjs";
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
-import {builtSidecarSide} from "../rules/construction.mjs";
+import {builtSidecarSide,PLASTIC_CORE} from "../rules/construction.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
@@ -293,7 +293,7 @@ export async function inventoryService(actor,payload,person,roll,designFor,recal
     }
     if(tire) {
       const activeSuspension=installedWorking(actor.items.contents,"activeSuspension");
-      const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension,plasticCore:actor.system.design.tire==="plasticCore"}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
+      const handlingClass=stats.handlingClass-tireCondition(tires,{activeSuspension,plasticCore:actor.system.design.tire===PLASTIC_CORE}).penalty+terrainHandling(actor.system.design,actor.system.conditions);
       Object.assign(actorEffects,{"system.equipmentHandling":equipmentHandling(actor.items.contents,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":activeSuspension,"system.tires":tires,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,handlingClass),"system.turnState.driverPenalty":0});
     }
   }

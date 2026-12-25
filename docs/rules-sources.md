@@ -9493,3 +9493,32 @@ was read from the page image.
   change away from it.
 
 **Not built.** The spiked plate dropped on the road (p. 80), which does this tire less damage. Oversized tires wait for #28.
+
+## Heavy-duty brakes, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 89 (the brakes) and p. 5 (the ordinary braking table). Each number
+was read from the page image.
+
+- One set for the whole vehicle at $100 a wheel, with no weight or space (`module/rules/heavy-brakes.mjs`,
+  `module/rules/construction.mjs`).
+- The deceleration that is safe is 5 mph greater, and so is every harder step of the braking table
+  (`module/rules/movement.mjs`). The hardest stop in one turn is 50 mph.
+
+**Decisions, for Sacha to confirm.**
+- The page gives the rule (each step 5 mph later) and then a list of steps that does not follow it. The list
+  agrees with the rule at 20 mph (D1) and 50 mph (D11, a die plus 3 to each tire). Between them it repeats the
+  ordinary table: 25 mph D3, 30 mph D5, 35 mph D7 and 2 to each tire, 40 mph D9 and a die. It has no 45 mph row.
+  The rule was taken, because it is stated as the rule and gives every row: 15 mph safe, 20 D1, 25 D2, 30 D3,
+  35 D5, 40 D7 and 2 to each tire, 45 D9 and a die, 50 D11 and a die plus 3. Taking the list instead would make
+  the brakes help only at 15, 20 and 50 mph.
+- The 2036 catalogue's earlier version (p. 27: 20 mph free, 40 mph or more straight to the crash table) is not
+  used; the Compendium's replaces it.
+- The price counts the wheels the vehicle was built with. A sidecar's wheel is not counted, because this system
+  does not record one.
+- Bought after the first build, the set takes the ordinary 10% retrofit charge and the ordinary installation roll
+  for an accessory; the page gives neither.
+- The set has 1 DP as a record only, like the anti-lock controller: nothing targets it, and a vehicle fire does
+  not destroy it.
+- Anti-lock brakes still work with it: they ease the control roll and spare the tires as before.
+
+**Not built.** Oversized vehicles' brakes wait for #28.
