@@ -361,3 +361,19 @@ test("a breakdown cannot slow a vehicle in flight: nothing is counted or reporte
   assert.equal(turn.speed,null);assert.doesNotMatch(turn.reports.join("\n"),/breaking down/);
   assert.deepEqual(turn.items[0].system.gas.faults,[{key:"breakdown",last:null}]);
 });
+
+test("a seizure in the second a fuel fault would stop the engine reports the seizure alone",async()=>{
+  const {car}=await gasCar({faults:[{key:"fuel",ran:6,stopsAfter:7},{key:"cooling",ran:10}]});
+  await command("start");
+  const turn=await endTurn(car,{"1d6":[6,6]});
+  const text=turn.reports.join("\n");
+  assert.match(text,/the engine seizes/);assert.doesNotMatch(text,/stops Engine/);
+  assert.equal(turn.items[0].system.gas.ruined,true);assert.equal(turn.items[0].system.gas.stalled,undefined);
+});
+
+test("the turn a breakdown slows the vehicle to 20 mph says so with the seconds left",async()=>{
+  const {car}=await gasCar({faults:[{key:"breakdown",last:null}]});
+  await command("start");
+  car.system.speed=30;
+  assert.match((await endTurn(car)).reports.join("\n"),/breaking down; slowed to 20 mph; 5 seconds left/);
+});

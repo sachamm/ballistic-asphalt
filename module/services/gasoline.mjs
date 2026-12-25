@@ -138,6 +138,8 @@ async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=fa
   if(before===null||facts()!==before)throw new Error(`${actor.name}: its engine changed while its faults were being rolled; nothing was applied.`);
   for(const entry of used)reports.push(entry.name==="fire"?`${actor.name}: fuel system fault; fire check 1d6 ${entry.total} against ${events.fireCheck.chance}: ${events.fire?"fire; the GM places a 1/2 by 1 inch patch of burning fuel behind the vehicle":"no fire"}`:`${actor.name}: ${entry.name==="seize:oil"?"oil system":"cooling"} fault; seize check 1d6 ${entry.total}: ${events.seized===entry.name.slice(6)?"the engine seizes and is ruined":"it keeps running"}`);
   if(events.slick)reports.push(`${actor.name}: oil pressure is gone; the GM places an oil slick behind the vehicle`);
+  // A seizure outranks a fuel stall met the same second: the engine ends once.
+  if(stopped)events.stalled=false;
   if(events.stalled)reports.push(`${actor.name}: the fuel system fault stops ${engine.name}; it will not restart until repaired`);
   if(events.engineDead)reports.push(`${actor.name}: ${engine.name} dies for good; it must be replaced`);
   const gas={faults:next};
@@ -153,7 +155,7 @@ async function faultsEndTurn(actor,engine,{roll,update,ignited=false,airborne=fa
   // The speed the faults allow at most: a breakdown's forced slowing, and a transmission's falling top speed.
   const caps=[...(events.breakdownSpeed===null||stopped?[]:[events.breakdownSpeed]),...(events.transmission?[update["system.topSpeed"]]:[])];
   if(caps.length)result.speed=planned=>Math.sign(planned)*Math.min(Math.abs(planned),...caps);
-  if(events.breakdownSpeed!==null&&!stopped&&next.some(fault=>fault.key==="breakdown"))reports.push(`${actor.name}: ${engine.name} is breaking down; ${next.find(fault=>fault.key==="breakdown").last===null?`slowed to ${events.breakdownSpeed} mph`:`${next.find(fault=>fault.key==="breakdown").last} seconds left`}`);
+  if(events.breakdownSpeed!==null&&!stopped&&next.some(fault=>fault.key==="breakdown"))reports.push(`${actor.name}: ${engine.name} is breaking down; ${next.find(fault=>fault.key==="breakdown").last===null?`slowed to ${events.breakdownSpeed} mph`:`${events.breakdownSpeed<speed?`slowed to ${events.breakdownSpeed} mph; `:""}${next.find(fault=>fault.key==="breakdown").last} seconds left`}`);
   result.ignited=fire;
   return result;
 }
