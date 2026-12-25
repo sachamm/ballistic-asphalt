@@ -61,8 +61,10 @@ test("a burst whose cover can't be checked for one pedestrian resolves for the r
   await command("attack",a,{tokenUuid:t.uuid,itemId:layer.id,person:p.id});t.y=0;
   const q=driver("Crosser driver"),b=vehicle("Crosser",q);game.actors.push(q,b);const u=token(b,0,600,0);saved.participants.push(b.uuid);b.system.speed=10;
   const walkers={};
-  for(const [name,x] of [["Clear walker",60],["Unchecked walker",-60]]){const w=driver(name);w.system.pedestrian={pace:"stationary"};game.actors.push(w);token(w,x,520,0);saved.participants.push(w.uuid);walkers[name]=w;}
-  CONFIG.Canvas.polygonBackends.sight.testCollision=(origin,destination)=>{if(destination.x<0)throw new Error("the walls could not be read");return false;};
+  for(const [name,x] of [["Clear walker",60],["Unchecked walker",-60]]){const w=driver(name);w.system.pedestrian={pace:"stationary"};game.actors.push(w);walkers[name]=token(w,x,520,0);saved.participants.push(w.uuid);}
+  // The Unchecked walker's level isn't on the scene, so their walls can't be read; the field records no level, so it
+  // reaches every level (as a field laid before levels were recorded does).
+  walkers["Unchecked walker"].level="deletedLevel0000";scene.drawings[0].levels=new Set();
   const notices=[];ui.notifications.warn=text=>notices.push(text);
   saved.turn+=1;saved.phase=1;
   const BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){await super.evaluate();if(this.formula==="1d6"){this.total=1;this.dice[0].results[0].result=1;}return this;}};
@@ -70,11 +72,13 @@ test("a burst whose cover can't be checked for one pedestrian resolves for the r
   assert.match(report,/detonated/);
   assert.match(report,/Crosser: 6 damage to underbody/);
   assert.match(report,/Unchecked walker: the burst's cover could not be checked; the GM decides whether it hits/);
-  assert.doesNotMatch(report,/walls could not be read/,"the reason stays out of the public report");
+  assert.doesNotMatch(report,/level can't be found/,"the reason stays out of the public report");
   assert.match(report,/Clear walker: burst 1d6 \[1\] = 1/);
   assert.match(report,/mine field removed/);
-  assert.deepEqual(notices,["Unchecked walker: the burst's cover could not be checked (the walls could not be read)."]);
-  assert.equal(walkers["Unchecked walker"].system.health.value,3);
+  assert.deepEqual(notices,["Unchecked walker: the burst's cover could not be checked (The counter's level can't be found on its scene, so its walls can't be checked)."]);
+  assert.equal(walkers["Unchecked walker"].actor.system.health.value,3);
+  // Only the Clear walker's burst hit is queued.
+  assert.deepEqual(saved.pending.filter(hit=>hit.personalBurst).map(hit=>hit.actorUuid),[walkers["Clear walker"].actor.uuid]);
 });
 
 test("a counter lookup reads the encounter's recorded scene even when Foundry's canvas read finds nothing",()=>{

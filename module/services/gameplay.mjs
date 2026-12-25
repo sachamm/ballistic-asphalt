@@ -4,7 +4,7 @@ import { movementSchedule, nextPhase, changeSpeed } from "../rules/movement.mjs"
 import {planVehicleMove} from "../rules/move-plan.mjs";
 import {captureTokenPosition,verifyTokenPosition,readTokenGeometry,verifyTokenGeometry} from "./token-position.mjs";
 import {verifyNativeTokenMovement} from "./native-token-movement.mjs";
-import {gmNotice,amendError} from "./gm-notice.mjs";
+import {gmNotice,amendError,failureText} from "./gm-notice.mjs";
 // A collision interrupted by a failure that may be a rejected write: the card
 // shows its recovery context, not the failure's own text (issue #190).
 const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
@@ -636,7 +636,7 @@ function burstVictims(scene,point,radius,state,{primary,pose,vehiclePoses,ignore
     if(zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25})>radius+1e-8)continue;
     let covered;
     try{covered=burstCovered(scene,point,token,state,shape.pose,vehiclePoses,ignoreOriginVehicle,levels);}
-    catch(error){if(!unchecked)throw error;unchecked.push({name:token.actor.name,reason:error?.message??String(error)});seen.add(token.actor.uuid);continue;}
+    catch(error){if(!unchecked||!error?.wallsUnreadable)throw error;unchecked.push({name:token.actor.name,reason:failureText(error)});seen.add(token.actor.uuid);continue;}
     if(covered)continue;
     seen.add(token.actor.uuid);victims.push({token,actor:token.actor.uuid,name:token.actor.name});
   }
