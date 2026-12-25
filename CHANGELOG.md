@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Car-top carrier (Compendium, 1990, p. 88), for worlds that allow it: a
+  cargo box on a car's roof in three sizes, with its own armor on five
+  sides. It takes a tenth off the top speed, is a target of its own, and
+  its armor on the side struck shields the cargo packed in it.
 - Flak jacket (2038 Catalog Update, 1988, p. 31), for worlds that allow
   that book: $150, 3 GE, 3 damage points that stop a weapon hit on a 1 to 4
   on one die. It is worn over ordinary body armor, not improved body armor,

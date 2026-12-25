@@ -10420,7 +10420,7 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
 **Not built.**
 - An automatic counter or debris Region for the dropped cargo.
 - Repairing a damaged rack. No repair chart row covers it, so it is taken off and replaced.
-- The car-top carrier (Compendium p. 88), which is armored on five sides and comes next.
+- The car-top carrier (Compendium p. 88) has its own section below.
 
 Saved worlds are unchanged: the two item flags are new and off on every existing item, and cargo not on a rack
 is counted and hit as before. Tests: `tests/cargo-racks.test.mjs`.
@@ -10459,3 +10459,54 @@ and the wear action in `module/services/personal-armor.mjs`.
 
 Saved worlds are unchanged. A hit record written before this change names no jacket and reads as before: the
 jacket's DP and die are recorded only for a person wearing one. Tests: `tests/flak-jacket.test.mjs`.
+
+## Car-top carrier (#27)
+
+Source: Compendium, second edition (1990), p. 88. Hidden in a world until its GM allows the publication. It is
+not a catalogue row: the owner fits it from the vehicle sheet's Car-top carrier panel, choosing the size and the
+armor on each side, as weapon pods are fitted.
+
+| Size | Price | Weight | Armor, each point |
+| --- | --- | --- | --- |
+| 2 spaces | $100 | 50 lb | $5, 2 lb |
+| 4 spaces | $200 | 100 lb | $7, 3 lb |
+| 6 spaces | $400 | 150 lb | $11, 6 lb |
+
+**The rule.** Helpers are in `module/rules/car-top-carrier.mjs`; fitting and the hit are in
+`module/services/car-top-carrier.mjs`; loading shares the cargo rack's action in `module/services/cargo-racks.mjs`.
+
+- Cars only, one to a vehicle. The carrier holds no more than a third of the body's spaces.
+- It takes a tenth off the top speed. It cannot go on a streamlined body or on a vehicle with a turret.
+- It is armored on the front, rear, left, right and top, each side bought by the point.
+- It holds cargo only. Cargo counts against the carrier's spaces only when it is packed there (`inCarrier` on an
+  item packed as cargo), moved between encounters from the sheet.
+- It is a target of its own, for vehicle weapons and hand weapons. A hit takes the armor on the side struck, then
+  the cargo packed in it, in the order it is listed.
+- Refitting keeps the wear on each side: points added are whole, and a side never holds more than it was built with.
+  Removing the carrier brings its cargo inside.
+
+**Decisions, for Sacha to confirm.**
+- The page gives no to-hit modifier for the carrier, so there is none. The usual -2 for a side seen at an angle
+  applies, as for the body.
+- The side struck is the side of the vehicle in view. The top cannot be aimed at; the GM damage tool reaches it.
+- The carrier has no damage points of its own: only its armor and its cargo are hit. Damage left after the cargo
+  goes nowhere, and never into the car's roof.
+- "A third of the vehicle's spaces" is read from the body's own spaces, before any option that adds or removes
+  them. A subcompact and a compact take the 2-space size; a mid-sized car, sedan, station wagon, pickup and camper
+  the 4-space; a luxury car and a van the 6-space.
+- "Cars" is read as the nine car bodies. Cycles, trikes and racing bodies are left out.
+- A weapon pod on top also bars the carrier: both need the roof. The page names only turrets.
+- A vehicle with pods and a carrier loses speed for each.
+- The weight in the carrier still counts toward the vehicle's load. Cargo in it is outside the body, so a hit that
+  breaks through the car's armor, or a blast inside, does not reach it.
+- Like any other part but a tire, it takes damage only from weapons that affect vehicles.
+
+**Not built.**
+- The dummy carrier that hides a turret, and its explosive bolts. It waits for the decoy turrets and weapons
+  (pp. 83, 86), which need one rule for what an observer is told.
+- Repairing carrier armor through the repair chart. The owner refits the carrier to restore it; no price is
+  charged by the sheet, as for pods.
+- A carrier knocked loose in a roll or crash. The page says nothing of it.
+
+Saved worlds are unchanged: the item flag and the armor record are new and empty on every existing item. Tests:
+`tests/car-top-carrier.test.mjs`.

@@ -117,7 +117,7 @@ test("cargo is hung on the rack and brought back inside between encounters",asyn
   assert.match(await command("loadRack",b,{itemId:first.id,to:"rack"}),/already on the cargo rack/);
   assert.match(await command("loadRack",b,{itemId:first.id,to:"inside"}),/inside the vehicle/);
   assert.equal(first.system.onRack,false);
-  await assert.rejects(command("loadRack",b,{itemId:first.id,to:"roof"}),/on the rack or inside/);
+  await assert.rejects(command("loadRack",b,{itemId:first.id,to:"roof"}),/on the rack, in the carrier or inside/);
   await assert.rejects(command("loadRack",b,{itemId:workingRack(b.items.contents).id,to:"rack"}),/packed as cargo/);
   await command("start");
   await assert.rejects(command("loadRack",b,{itemId:first.id,to:"rack"}),/between encounters/);
