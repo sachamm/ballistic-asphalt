@@ -19,7 +19,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,reversed=false,driverAvailable=true,driverBusy=false,driverBlinded=false,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,reversed=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
@@ -29,6 +29,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(local.crash&&(!(local.crash.notBefore>stamp)||payload.kind!=="straight"))throw new Error("Resolve the pending crash before choosing a maneuver; any remaining movement this phase must be straight.");
   if(!driverAvailable&&payload.kind!=="straight")throw new Error("A driverless vehicle continues straight.");
   if(driverBusy&&payload.kind!=="straight")throw new Error("The driver is busy with a door or seat action.");
+  if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
   for(const other of participants)if((other.speed>Math.abs(speed)||other.onFoot&&other.speed===Math.abs(speed))&&other.remaining>0)throw new MovePlanRejection("movement-order",`${other.name} has movement to resolve first.`);
   const special=SPECIAL_MANEUVERS.includes(payload.kind)?specialManeuver({...payload,speed,turnStartSpeed:local.turnStartSpeed,body}):null;
   const maneuverBase=(special?.difficulty??maneuverDifficulty({...payload,reverse:speed<0}))+(payload.kind==="straight"?0:aerodynamicDifficulty(items,speed));
@@ -52,7 +53,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // maneuvers a bank changes read it (conditionDifficulty: bends, swerves, their controlled forms and drifts).
   const bank=flight||!BANKED_MANEUVERS.includes(payload.kind)||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
   const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
-  let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded;
+  let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded+(payload.kind==="straight"?0:substituteDifficulty);
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
   // is refused if any part of its path is in water. Reversing (+D1) and road
   // modifiers are modifications, so they are left out of that difficulty.

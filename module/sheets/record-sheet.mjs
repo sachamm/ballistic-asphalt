@@ -22,6 +22,7 @@ const partStatsLocked=(document,user)=>document.documentName==="Item"&&!user?.is
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
 import {movementPreviewText} from "./movement-preview.mjs";
 import {movementAvailabilityContext} from "./movement-availability.mjs";
+import {controllerId,takeControlView} from "../rules/substitute-driver.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
@@ -351,6 +352,7 @@ function recordSheet(Base) {
         stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
         speed: function() {return this._command("speed",{speed:this._input("speed",true)});},
+        takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
@@ -1246,7 +1248,7 @@ function recordSheet(Base) {
     // movement explanations, so re-render when an update changes them.
     // Malformed crew data yields no driver; the service reports it when a command is sent.
     _assignedDriver() {
-      try{const crew=this.document?.system?.crew,member=Array.isArray(crew)?crew.find(entry=>entry?.role==="driver"):undefined;return member?.actorId?game.actors?.get(member.actorId)??null:null;}
+      try{const id=controllerId(this.document?.system);return id?game.actors?.get(id)??null:null;}
       catch{return null;}
     }
     // Water Regions under this vehicle's counter, for the water-maneuver note.
@@ -1797,6 +1799,7 @@ function recordSheet(Base) {
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
+        takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
         // their own characters as mechanics; the GM sees every character and the GM-only corrections.
