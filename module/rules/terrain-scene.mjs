@@ -142,7 +142,7 @@ export function terrainTagAdmission(source,raw) {
     if(raw?.kind==="ramp"&&Number.isFinite(raw.angle)&&launchAngleProblem(raw.angle))return {terrain:null,problem:launchAngleProblem(raw.angle)};
     const terrain=terrainRegionData(raw);
     if(terrain.kind==="ramp"){const problem=launchAngleProblem(terrain.angle);if(problem)return {terrain:null,problem};}
-    const [bad]=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,terrain}],1).unsupported;
+    const [bad]=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,outline:source?.outline,terrain}],1).unsupported;
     return bad?{terrain:null,problem:bad.reason}:{terrain,problem:null};
   } catch(error) {
     if(error instanceof RangeError)return {terrain:null,problem:error.message};
@@ -185,9 +185,39 @@ function shapePoints(shape,scale) {
   throw new RangeError(`Region shape type "${shape.type}" is not supported for terrain; use a rectangle or polygon.`);
 }
 
-// sources: [{id, name, shapes, terrain}] where terrain is the saved flag (or
-// absent). scale: scene pixels per tabletop inch. Regions without a terrain
-// flag are ignored; flagged regions that cannot be converted are returned in
+// Foundry's own outline of a Region (regionOutline in
+// services/terrain-regions.mjs): {points: [x0, y0, x1, y1, ...]} in scene
+// pixels when the Region's shapes, combined as Foundry combines them, make one
+// area with no holes; otherwise {problem}. Used for any shape the saved-data
+// conversion above does not read exactly.
+function outlinePoints(outline,scale) {
+  if(outline?.problem)throw new RangeError(outline.problem);
+  const values=outline?.points;
+  if(!Array.isArray(values)||values.length<6||values.length%2)throw new RangeError("The Region's outline has fewer than three points.");
+  const points=[];
+  for(let index=0;index<values.length;index+=2)points.push({x:finite(values[index],"Outline x")/scale,y:finite(values[index+1],"Outline y")/scale});
+  const area=points.reduce((sum,point,index)=>{const next=points[(index+1)%points.length];return sum+point.x*next.y-next.x*point.y;},0)/2;
+  if(Math.abs(area)<1e-9)throw new RangeError("The Region's outline must enclose an area.");
+  return points;
+}
+// One simple rectangle or polygon is read from its saved data, exactly as
+// before; any other Region (rotated, anchored or grid-based rectangles,
+// circles, ellipses and the other Foundry shapes, several shapes, holes) uses
+// Foundry's outline when one is given, and is reported otherwise.
+function regionPoints(source,scale) {
+  let reason;
+  if(Array.isArray(source.shapes)&&source.shapes.length===1) {
+    try{return shapePoints(source.shapes[0],scale);}
+    catch(error){if(!(error instanceof RangeError))throw error;reason=error.message;}
+  } else reason="Terrain regions need exactly one shape.";
+  if(source.outline)return outlinePoints(source.outline,scale);
+  throw new RangeError(reason);
+}
+
+// sources: [{id, name, shapes, terrain, outline}] where terrain is the saved
+// flag (or absent) and outline is Foundry's (optional; see regionPoints).
+// scale: scene pixels per tabletop inch. Regions without a terrain flag are
+// ignored; flagged regions that cannot be converted are returned in
 // `unsupported` with the reason so the GM can correct them.
 export function sceneTerrainRegions(sources,scale) {
   if(!Array.isArray(sources))throw new RangeError("Region sources must be an array.");
@@ -198,8 +228,7 @@ export function sceneTerrainRegions(sources,scale) {
     const id=String(source.id??""),name=String(source.name||id||"Region");
     try {
       const data=terrainRegionData(source.terrain);
-      if(!Array.isArray(source.shapes)||source.shapes.length!==1)throw new RangeError("Terrain regions need exactly one shape.");
-      regions.push({id,name,...data,points:shapePoints(source.shapes[0],scale)});
+      regions.push({id,name,...data,points:regionPoints(source,scale)});
     } catch(error) {
       if(!(error instanceof RangeError))throw error;
       unsupported.push({id,name,reason:error.message});

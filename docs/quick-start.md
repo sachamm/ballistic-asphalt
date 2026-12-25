@@ -239,14 +239,16 @@ clear pavement. Ordinary car wear is checked at turn beginnings.
 ### Terrain Regions
 
 The GM can mark debris, obstacles, water, ditches, rubble and fixed obstacles
-with Foundry Regions. Draw a Region with one shape: an unrotated rectangle or a
-polygon, with no holes and no behaviors. Then open the Region's configuration
+with Foundry Regions. Draw a Region of any Foundry shape, or several shapes, as
+long as together they make one area with no holes (and no behaviors). A Region
+restricted by walls must be one plain rectangle or polygon. Then open the Region's configuration
 sheet and choose **Ballistic Asphalt terrain** from its header menu (GMs only).
 Pick the kind, fill in the values it asks for and select **Save terrain**;
 **Remove terrain tag** clears it. The form explains, as you type, why a tag
 would be refused, using the same checks movement applies, and it warns when a
-saved tag is one movement ignores (for example after the shape was changed to
-an ellipse). If the Region changes while the form is open, the save is refused
+saved tag is one movement ignores (for example after a second, separate shape
+was added). An obstacle can be picked up and carried only when it is drawn as
+one plain rectangle or polygon. If the Region changes while the form is open, the save is refused
 so that you can review it first. Foundry cannot make a save conditional on the
 Region being unchanged, so if another GM's change lands while your save is
 being written, the form says so and asks you to check the result.

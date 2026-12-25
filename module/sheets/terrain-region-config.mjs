@@ -3,7 +3,7 @@
 // replaces the console helper for ordinary use; both save through
 // configureTerrainRegion, which is GM-only and admits a tag only if the
 // movement engine reads it.
-import {configureTerrainRegion,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
+import {configureTerrainRegion,regionOutline,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
@@ -48,7 +48,8 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
 
   // The view for the Region as saved now, with the GM's unsaved draft.
   terrainView() {
-    return terrainRegionFormView({source:this.region.toObject(true),isGM:game.user?.isGM===true,values:this.terrainDraft});
+    const outline=regionOutline(this.region);
+    return terrainRegionFormView({source:{...this.region.toObject(true),...(outline?{outline}:{})},isGM:game.user?.isGM===true,values:this.terrainDraft});
   }
 
   async _prepareContext(options) {
