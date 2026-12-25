@@ -322,6 +322,9 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [ ] Audit guides, atlases, scenarios and magazines for unique mechanics. Record
   duplicate or expressive material explicitly; renaming a stock design, map,
   story or copied description does not make an original replacement.
+  Vehicle Guides 1 and 2, Combat Showcase and Road Atlases 1–4 and 6 are done: see the
+  [guide and road atlas audit](guide-atlas-audit.md). Vehicle Guide 3 has missing pages, Road Atlases 5
+  and 7 and Expansion Sets 7 and 8 are only previews, and there is no copy of Best of ADQ.
 - [x] Establish an [external publication/section/page ledger](coverage-ledger.md)
   with explicit review states, acquisition gaps, source checksums and separate
   preview identities; continue filling it as each source is audited.
