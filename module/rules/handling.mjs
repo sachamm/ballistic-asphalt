@@ -63,6 +63,11 @@ export function damageHazard(damage) {
 // direction handling; this predicate does not establish their full entitlement.
 export function isPlainSkid(crash) {return crash.kind==="skid"&&!crash.fishtail;}
 
+// Classic p. 30: a cycle that loses its driver rolls on Crash Table 1 at +4. No maneuver or hazard caused it, so the
+// difficulty is D3, which leaves the roll unchanged.
+export const LOST_DRIVER_CRASH_MODIFIER=4;
+export const LOST_DRIVER_DIFFICULTY=3;
+
 export function crashResult({ table = 1, dice, speed, difficulty, skill = 0,modifier = 0 }) {
   finite(table, "Crash table", { min: 1, max: 2, integer: true });
   finite(dice, "Crash roll", { min: 2, max: 12, integer: true });

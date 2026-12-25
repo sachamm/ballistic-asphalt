@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A moving motorcycle without a sidecar now goes out of control when its driver
+  is killed or knocked out (Classic p. 30): straight to Crash Table 1 at +4.
 - An exploding vehicle now damages those around it (Classic p. 31): one die to
   every vehicle and pedestrian within 2 inches, on the side toward it.
 - A vehicle can catch fire when its power plant or a flame weapon is damaged
