@@ -26,6 +26,8 @@ import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
+import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
+import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {requireAllowedPreset} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -246,94 +248,171 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   if (!target || target.documentName !== "Token" || !["vehicle", "driver"].includes(target.actor?.type) || target.parent.id !== source.parent.id || target.id === source.id || target.actor.uuid === actor.uuid) {
     throw new Error("Target another vehicle or pedestrian in this scene.");
   }
-  const person = target.actor.type === "driver";
-  const posture = person ? pedestrianPosture(target, {tokenPose}) : {blocked: false, modifier: 0};
-  if (person && (target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid))) {
-    throw new Error("Target an on-foot encounter participant.");
-  }
-  if (posture.blocked) throw new Error("The pedestrian is fully protected by cover.");
+  if (payload.carryMiss) requireBuildingScenario(state);
   const projectedSpikes = data.personalProfile === "spikeProjector";
-  if (projectedSpikes && !person && (payload.targetType ?? "body") !== "tire") {
-    throw new Error("Projected spikes cannot target vehicle armor or turrets; target a tire or pedestrian.");
-  }
-  const part = choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret"], "target part");
   const first = sourceShape.pose;
-  const second = tokenPose(target).pose;
-  const range = Math.hypot(second.x - first.x, second.y - first.y);
   const maxRange = data.maxRange ?? 1000;
-  if (range > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
-  if (carrier && !inArc(first, second, choice(payload.firingSide ?? "left", ["left", "right"], "firing side"))) {
-    throw new Error("Fire through the selected vehicle side arc.");
-  }
-  const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
-  const destination = {x: second.x * sourceShape.scale, y: second.y * sourceShape.scale};
-  // Arena walls (#12), as for hand weapons.
-  const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part, target: person ? wallStance(target.actor.system) : {}, firer: carrier ? {} : wallStance(actor.system)});
-  if (wallRefusal) throw new Error(wallRefusal);
-  if (wallBlocksSight(wallsAt(source), origin, destination)) {
-    throw new Error("A wall blocks the line of fire.");
-  }
-  const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
-  requireOpenLine({source, target, ray, range, state, poseOf: tokenPose});
-  const side = person ? "front" : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
-  const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
-  if (!person && part !== "turret" && Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90) {
-    throw new Error("The requested armor facing is hidden.");
-  }
-  const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
-  const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
-  if (part === "turret" && !exposedTurret(target.actor.items.contents)) throw new Error("The target has no exposed installed turret.");
-  const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
-  const targetSpeed = person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
-  const firerArc = facing(second, first);
-  const targetArc = facing(first, second);
-  const relative = effectiveTargetSpeed({
-    firerSpeed: speed,
-    targetSpeed,
-    firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
-    targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
-    approaching: headingsApproaching(first.rotation,second.rotation)
-  });
-  const local = carrier ? localState(carrier, state) : {};
-  if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
-  // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from its body, 3 ft) to the target point.
-  const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
-  const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...second, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
-  if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
-  const cloudMeasures = cloudSteps(crossedCloud);
   const key = `${state.id}:${state.turn}`;
-  const sustained = data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
-  const vision = personalVision(actor, {night: state.nightCombat});
-  // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
-  // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
-  const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? ""});
-  const modifiers = attackModifiers({
-    range,
-    firerSpeed: speed,
-    targetSpeed,
-    effectiveSpeed: relative,
-    skill: tripodGunnery(actor.system),
-    maneuver: local.maneuver ?? 0,
-    sustained,
-    target: person ? "pedestrian" : part,
-    size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
-    visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
-    other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
-  });
-  if (waterTire) modifiers.water = waterTire;
-  // Classic p. 37: only universal turrets and hand weapons escape the limit on
-  // steep shots, so a tripod's vehicular weapon keeps it.
-  const height = shotHeightModifier(source, target, {range});
-  if (height) modifiers.height = height;
-  const surface = carrier ? firingSurface(carrier, source, {state, tokenPose, roadZones}) : 0;
-  if (surface) modifiers.surface = surface;
-  // Classic p. 37: a pedestrian firing from rubble is braced.
-  const braced = foot ? rubbleBraced(actor.system, {inRubble: pedestrianInRubble(source, {tokenPose})}) : 0;
-  if (braced) modifiers.braced = braced;
-  const attacks = [];
-  for (let i = 0; i < shotCount; i++) {
-    attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range, maxRange}));
-  }
+  const local = carrier ? localState(carrier, state) : {};
+  const radius = data.burst ? burstSpecification(data).radius : 0;
+  // The shot at `target`, read only; `carried` is where a miss at another target enters this one's counter
+  // (Classic p. 37), as for hand weapons.
+  const aim = (target, carried = null) => {
+    const person = target.actor.type === "driver";
+    const posture = person ? pedestrianPosture(target, {tokenPose}) : {blocked: false, modifier: 0};
+    if (person && (target.actor.system.onFoot === false || !state.participants.includes(target.actor.uuid))) {
+      throw new Error("Target an on-foot encounter participant.");
+    }
+    if (posture.blocked) throw new Error("The pedestrian is fully protected by cover.");
+    if (projectedSpikes && !person && (payload.targetType ?? "body") !== "tire") {
+      throw new Error("Projected spikes cannot target vehicle armor or turrets; target a tire or pedestrian.");
+    }
+    const part = carried ? "body" : choice(payload.targetType ?? (person ? "pedestrian" : projectedSpikes ? "tire" : "body"), person ? ["body", "pedestrian"] : projectedSpikes ? ["tire"] : ["body", "tire", "turret"], "target part");
+    const second = tokenPose(target).pose;
+    const impact = carried?.point ?? second;
+    const range = carried?.range ?? Math.hypot(second.x - first.x, second.y - first.y);
+    if (range > maxRange) throw new Error(`Target exceeds this tripod weapon's maximum range of ${maxRange} inches.`);
+    if (carrier && !inArc(first, impact, choice(payload.firingSide ?? "left", ["left", "right"], "firing side"))) {
+      throw new Error("Fire through the selected vehicle side arc.");
+    }
+    const origin = {x: first.x * sourceShape.scale, y: first.y * sourceShape.scale};
+    const destination = {x: impact.x * sourceShape.scale, y: impact.y * sourceShape.scale};
+    // Arena walls (#12), as for hand weapons.
+    const wallRefusal = arenaWallFireRefusal(wallsAt(source), origin, destination, {part, target: person ? wallStance(target.actor.system) : {}, firer: carrier ? {} : wallStance(actor.system)});
+    if (wallRefusal) throw new Error(wallRefusal);
+    if (wallBlocksSight(wallsAt(source), origin, destination)) {
+      throw new Error("A wall blocks the line of fire.");
+    }
+    const ray = carried?.ray ?? {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
+    requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: new Set(carried ? [carried.passed] : []), only: carried ? levelWith(source) : undefined});
+    const side = person ? "front" : carried ? facing(second, first) : choice(payload.side ?? facing(second, first), ["front", "rear", "left", "right"], "target facing");
+    const sideBearing = {front: 0, right: 90, rear: 180, left: 270}[side];
+    if (!person && part !== "turret" && Math.abs(((targetBearing(second, first) - sideBearing + 540) % 360) - 180) > 90) {
+      throw new Error("The requested armor facing is hidden.");
+    }
+    const tire = part === "tire" ? finite(payload.tire ?? 0, "Tire", {min: 0, max: target.actor.system.tires.length - 1, integer: true}) : undefined;
+    const waterTire = tire === undefined ? 0 : tireWaterTargeting(target, {tokenPose},tire).modifier;
+    if (part === "turret" && !exposedTurret(target.actor.items.contents)) throw new Error("The target has no exposed installed turret.");
+    const speed = carrier ? Math.abs(carrier.system.speed) : pedestrianSpeed(actor.system);
+    const targetSpeed = person ? pedestrianSpeed(target.actor.system) : Math.abs(target.actor.system.speed);
+    const firerArc = facing(second, first);
+    const targetArc = facing(first, second);
+    const relative = effectiveTargetSpeed({
+      firerSpeed: speed,
+      targetSpeed,
+      firerInTargetArc: ["left", "right"].includes(firerArc) ? "side" : firerArc,
+      targetInFirerArc: ["left", "right"].includes(targetArc) ? "side" : targetArc,
+      approaching: headingsApproaching(first.rotation,second.rotation)
+    });
+    if ((local.specialAimBlocked && speed) || local.firePenalty === null) throw new Error("The vehicle's current movement prevents aimed fire.");
+    // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from its body, 3 ft) to the target point.
+    const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
+    const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...impact, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
+    if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
+    const cloudMeasures = cloudSteps(crossedCloud);
+    const sustained = !carried && data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;
+    const vision = personalVision(actor, {night: state.nightCombat});
+    // Classic p. 59: a tracked target takes no darkness penalty; a tripod gunner
+    // inside a blinded vehicle fires at -10. Blinding reaches vehicle occupants only.
+    const lit = searchlightConditions(state, {night: vision.night, targetActorUuid: target.actor.uuid, firerVehicleUuid: carrier?.uuid ?? ""});
+    const modifiers = attackModifiers({
+      range,
+      firerSpeed: speed,
+      targetSpeed,
+      effectiveSpeed: relative,
+      skill: tripodGunnery(actor.system),
+      maneuver: local.maneuver ?? 0,
+      sustained,
+      target: person ? "pedestrian" : part,
+      size: person ? 0 : cycleTrikeSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part}),
+      visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint - cloudMeasures,
+      other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!person && part !== "turret" && !inArc(second, first, side) ? -2 : 0) + (projectedSpikes ? -4 : 0)
+    });
+    if (waterTire) modifiers.water = waterTire;
+    // Classic p. 37: only universal turrets and hand weapons escape the limit on
+    // steep shots, so a tripod's vehicular weapon keeps it.
+    const height = shotHeightModifier(source, target, {range});
+    if (height) modifiers.height = height;
+    const surface = carrier ? firingSurface(carrier, source, {state, tokenPose, roadZones}) : 0;
+    if (surface) modifiers.surface = surface;
+    // Classic p. 37: a pedestrian firing from rubble is braced.
+    const braced = foot ? rubbleBraced(actor.system, {inRubble: pedestrianInRubble(source, {tokenPose})}) : 0;
+    if (braced) modifiers.braced = braced;
+    if (carried) modifiers.missedShot = MISSED_SHOT_MODIFIER;
+    // Where a hit bursts: the counter's edge on the line, or the pedestrian.
+    let burstPoint = impact;
+    if (radius && !person && !carried) {
+      const shape = tokenPose(target);
+      const distance = rayIntersection(ray, counterCorners(second, shape.length, shape.width));
+      if (Number.isFinite(distance)) burstPoint = movementPreview(ray, {distance});
+    }
+    const sidecarSplit = !person && isCycleBody(target.actor.system.design.body) && Boolean(target.actor.system.design.sidecar && target.actor.system.sidecar?.attached) && tire === undefined && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first));
+    return {target, person, part, side, tire, second, range, ray, crossedCloud, sustained, modifiers, burstPoint, sidecarSplit, travelHeading: travelHeadingOf(target, target.actor.system.speed)};
+  };
+  const plan = () => {
+    const shot = aim(target);
+    // Projected spikes don't carry on, as for a vehicle's.
+    const carry = payload.carryMiss && !projectedSpikes ? planNextTarget({source, target, ray: shot.ray, range: shot.range, maxRange, state, own: [actor.uuid, ...(carrier ? [carrier.uuid] : [])], poseOf: tokenPose}, ({token, ...carried}) => aim(token, {...carried, passed: target.id})) : null;
+    return {shot, carry};
+  };
+  const planned = plan();
+  const planKey = ({shot, carry}) => JSON.stringify([shot, carry].map(entry => entry && {...entry, target: entry.target?.uuid}));
+  // Every die for `count` attacks on one target, rolled before anything is written.
+  const strike = async ({target, person, part, side, tire, second, range, crossedCloud, modifiers, burstPoint, sidecarSplit, travelHeading}, count) => {
+    const attacks = [];
+    for (let i = 0; i < count; i++) {
+      attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range, maxRange}));
+    }
+    let totalDamage = 0;
+    const hits = [];
+    const burstReports = [];
+    const damageRolls = [];
+    for (const attack of attacks) {
+      if (!attack.hit) continue;
+      const damage = await roll(data.damage);
+      const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
+      const amount = person ? Math.max(1, rolledAmount) : rolledAmount;
+      totalDamage += amount;
+      damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
+      if (amount > 0) {
+        const hitSidecar = sidecarSplit && wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
+        hits.push({
+          actorUuid: target.actor.uuid,
+          weapon: true,
+          side: part === "turret" ? "top" : side,
+          sidecar: hitSidecar,
+          tire,
+          wheelDamage: tire !== undefined,
+          turret: part === "turret",
+          amount,
+          dice: damage.dice,
+          laser: energy,
+          burst: Boolean(data.burst),
+          flamethrower: data.personalProfile === "flame",
+          fireModifier: data.fireModifier ?? 0,
+          burnDuration: data.burnDuration ?? 0,
+          vehicleEffect: "full",
+          travelHeading
+        });
+      }
+      if (radius && burstHits) {
+        const burst = await burstHits(source.parent, burstPoint, radius, state, person ? {primary: target.actor.uuid, pose: second} : {});
+        hits.push(...burst.hits);
+        burstReports.push(...burst.reports);
+      }
+    }
+    if (data.rocketPod) {
+      const direct = hits.filter(hit => !hit.personalBurst);
+      direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
+    }
+    const summary = attacks.map(a => `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
+    return {hits, missed: attacks.filter(attack => !attack.hit).length, report: `${summary}; modifiers ${JSON.stringify(modifiers)}; ${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}.`};
+  };
+  const {shot, carry} = planned;
+  const {sustained} = shot;
+  const rolled = await strike(shot, shotCount);
+  const carriedOn = rolled.missed && carry && !carry.none ? await strike(carry, rolled.missed) : null;
+  if (planKey(plan()) !== planKey(planned)) throw new Error("The shot changed while the dice were rolled, so nothing was spent. Check the target and fire again.");
   const weaponUpdate = {
     "system.lastFired": key,
     "system.lastTarget": target.uuid,
@@ -353,64 +432,11 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
     else await carrier.update({"system.power.value": carrier.system.power.value - data.energyCost});
   }
   await actor.update({"system.lastFired": key, ...(foot ? {"system.pedestrian.pace": "stationary"} : {})});
-  const radius = data.burst ? burstSpecification(data).radius : 0;
-  let totalDamage = 0;
-  const hits = [];
-  const burstReports = [];
-  const damageRolls = [];
-  for (const attack of attacks) {
-    if (!attack.hit) continue;
-    const damage = await roll(data.damage);
-    const rolledAmount = energy ? beamThroughCloud({distance: crossedCloud, infrared: data.infrared, damage: damage.total, dice: damage.dice.length}).damage : damage.total;
-    const amount = person ? Math.max(1, rolledAmount) : rolledAmount;
-    totalDamage += amount;
-    damageRolls.push(`${data.damage} [${damage.dice.join(", ")}] = ${damage.total}`);
-    if (amount > 0) {
-      let hitSidecar = false;
-      if (!person && isCycleBody(target.actor.system.design.body) && target.actor.system.design.sidecar && target.actor.system.sidecar?.attached && tire === undefined && part !== "turret" && onSidecarSideStrictly(target.actor.system.sidecar.side, targetBearing(second, first))) {
-        hitSidecar = wholeCycleSidecarSplit((await roll("1d6")).total) === "sidecar";
-      }
-      hits.push({
-        actorUuid: target.actor.uuid,
-        weapon: true,
-        side: part === "turret" ? "top" : side,
-        sidecar: hitSidecar,
-        tire,
-        wheelDamage: tire !== undefined,
-        turret: part === "turret",
-        amount,
-        dice: damage.dice,
-        laser: energy,
-        burst: Boolean(data.burst),
-        flamethrower: data.personalProfile === "flame",
-        fireModifier: data.fireModifier ?? 0,
-        burnDuration: data.burnDuration ?? 0,
-        vehicleEffect: "full",
-        travelHeading: travelHeadingOf(target, target.actor.system.speed)
-      });
-    }
-    if (radius && burstHits) {
-      let point = second;
-      if (!person) {
-        const shape = tokenPose(target);
-        const heading = Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI;
-        const hitRay = {...first, rotation: heading};
-        const distance = rayIntersection(hitRay, counterCorners(second, shape.length, shape.width));
-        if (Number.isFinite(distance)) point = movementPreview(hitRay, {distance});
-      }
-      const burst = await burstHits(source.parent, point, radius, state, person ? {primary: target.actor.uuid, pose: second} : {});
-      hits.push(...burst.hits);
-      burstReports.push(...burst.reports);
-    }
-  }
+  const hits = [...rolled.hits, ...(carriedOn?.hits ?? [])];
   if (hits.length) {
-    if (data.rocketPod) {
-      const direct = hits.filter(hit => !hit.personalBurst);
-      direct.forEach((hit, index) => {hit.controlAmount = index === direct.length - 1 ? totalDamage : 0;});
-    }
     state.pending.push(...hits);
     await saveEncounter(state);
   }
-  const summary = attacks.map(a => `2d6 ${a.dice}, total ${a.total} vs ${a.required}: ${a.hit ? "hit" : "miss"}`).join("; ");
-  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${summary}; modifiers ${JSON.stringify(modifiers)}; ${damageRolls.length ? `${damageRolls.join("; ")}; ` : ""}${totalDamage} damage queued for phase end${burstReports.length ? `; ${burstReports.join("; ")}` : ""}.`;
+  const carriedReport = !rolled.missed || !carry ? "" : carry.none ? ` The miss goes no further: ${carry.none}.` : ` The miss carries on to ${carry.target.name ?? carry.target.actor.name}: ${carriedOn.report}`;
+  return `${actor.name}, ${weapon.name} → ${target.name ?? target.actor.name}: ${rolled.report}${carriedReport}`;
 }

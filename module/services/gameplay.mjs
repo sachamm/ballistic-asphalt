@@ -13,7 +13,8 @@ import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRul
 import {assertSupportedRecord} from "./rule-admission.mjs";
 import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
-import {MISSED_SHOT_MODIFIER,nextOnLine} from "../rules/missed-shots.mjs";
+import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
+import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
@@ -3058,27 +3059,14 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   return keyed({carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
-// Whether a counter shares another's elevation and scene level.
-const levelWith=source=>{const elevation=counterElevation(source),level=levelOf(source);return other=>counterElevation(other)===elevation&&levelOf(other)===level;};
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
 // or null when the rule doesn't cover the weapon. Only one further target is tried.
 function planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}) {
-  if(state.buildingScenario!==true)throw new Error("Missed shots only carry on in a building scenario, and the GM has turned that off. Refresh and fire again.");
+  requireBuildingScenario(state);
   if(ground||data.kind==="projectedSpikes")return null;
-  // The rule is for shots fired level; shots up and down follow the building rules, which the system doesn't have.
-  const alongside=levelWith(source);
-  if(!alongside(target))return {none:"it was not fired level"};
-  const others=source.parent.tokens.contents.filter(other=>other.id!==source.id&&other.id!==target.id&&other.actor&&other.actor.uuid!==target.actor.uuid&&other.actor.uuid!==actor.uuid&&(other.actor.type==="vehicle"||(other.actor.type==="driver"&&other.actor.system.onFoot!==false&&state.participants.includes(other.actor.uuid)))&&alongside(other));
-  const next=nextOnLine({ray:firingRay,beyond:range,counters:others.map(other=>({id:other.id,...obstructionPose(other,shared)}))});
-  if(!next)return {none:"nobody else is in the line of fire"};
-  const second=others.find(other=>other.id===next.id),pose=obstructionPose(second,shared).pose,name=second.name??second.actor.name;
-  if(next.range>(data.maxRange??Infinity))return {none:`${name} is beyond the weapon's range`};
   const {carryMiss,tire,searchlight,searchlightId,...rest}=payload;
-  try{return aimShot(actor,{...rest,targetUuid:second.uuid,targetType:"body",side:second.actor.type==="driver"?"front":facing(pose,first)},state,user,{sharedCrew:true,computerOverride,automaticSolution:{pose,range:next.range,point:next.point,ray:firingRay},shared,passed:target.id},{source,target:second});}
-  catch(error) {
-    if(error.wallsUnreadable||!/cloud blocks|wall blocks|blocks the firing line|blocked by the heavy wall|lying down behind|fully protected by cover/.test(error.message))throw error;
-    return {none:`it can't reach ${name}: ${error.message.replace(/\.$/,"")}`};
-  }
+  return planNextTarget({source,target,ray:firingRay,range,maxRange:data.maxRange??Infinity,state,own:[actor.uuid],poseOf:token=>obstructionPose(token,shared)},({token,pose,range,point,ray})=>
+    aimShot(actor,{...rest,targetUuid:token.uuid,targetType:"body",side:token.actor.type==="driver"?"front":facing(pose,first)},state,user,{sharedCrew:true,computerOverride,automaticSolution:{pose,range,point,ray},shared,passed:target.id},{source,target:token}));
 }
 
 // The smoke, paint and burning-oil clouds on a scene, on every level, as 3D volumes (#225); kept in `shared` for one
