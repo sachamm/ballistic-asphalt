@@ -195,6 +195,33 @@ async function destination(person,token,payload,helpers,{stored=false}={}) {
   return checkLanding(person,token,shape,side,point,helpers);
 }
 
+// Classic p. 30: five turns to push the driver out and move someone else into the seat.
+const DRIVER_CHANGE_PHASES=25;
+const assignedDriver=vehicle=>game.actors.get(vehicle.system.crew.find(member=>member.role==="driver")?.actorId);
+const stillAboard=(driver,vehicle,state)=>Boolean(driver)&&!isOutside(driver,state)&&(!driver.system.seatedVehicle||driver.system.seatedVehicle===vehicle.uuid);
+// The change itself: the old driver out beside the vehicle, then the seats and the finished record. A failure between
+// the two leaves the driver outside and the seat free, so the change can be started again.
+async function finishDriverChange(person,vehicle,token,operation,state,helpers) {
+  const driver=assignedDriver(vehicle),reports=[];
+  if((driver?.id??"")!==operation.driver)throw new Error("the driver's seat changed");
+  if(stillAboard(driver,vehicle,state)) {
+    if(controlsAvailable(driver.system))throw new Error("the driver can drive again");
+    const seated=seatedSnapshot(driver),point=operation.point??await destination(driver,token,{side:operation.side},helpers);
+    // The square may have been taken since: any free one on that side will do.
+    let placed;try{placed=await placeLandingCounter(driver,token,await destination(driver,token,{side:operation.side,exitX:point.x,exitY:point.y},helpers,{stored:true}),helpers);}
+    catch{placed=await placeLandingCounter(driver,token,await destination(driver,token,{side:operation.side},helpers),helpers);}
+    try{await commitOnFoot(driver,state);}
+    catch(error){if(driver.system.onFoot!==true)throw await rolledBack(placed.undo,error,driver,seated);reports.push(`review ${driver.name}'s partly saved on-foot state (${error.message})`);}
+    reports.push(await completeExit(driver,vehicle,placed.foot,state,helpers));
+  }
+  const seat=seatFor(vehicle,person);
+  if(seat?.system.seatHarness)await confirmedUpdate(seat,{"system.seatHarness":false},document=>document.system.seatHarness===false,"The seat harness release");
+  await written("The new driver could not be confirmed saved",()=>helpers.seatDriver(vehicle,person));
+  if(assignedDriver(vehicle)!==person)throw new Error("the new driver was not saved");
+  await written("The finished boarding record could not be confirmed cleared",()=>person.update({"system.boarding":replace({})}));
+  return [`${person.name}: now drives ${vehicle.name}`,...reports].join("; ");
+}
+
 export async function boardingAction(person,action,payload,state,user,helpers) {
   if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to use a vehicle seat.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase for boarding actions.");
@@ -234,12 +261,24 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     if(!cycle&&!vehicle.system.doors?.[side])throw new Error("Open the door before leaving.");
     const point=await destination(person,token,payload,helpers);
     await person.update({"system.boarding":replace({...base,action,point,at:phaseStamp(state)+boardingDuration("exit",{seat:Boolean(seat),harness:seat?.system.seatHarness===true})})});
+  } else if(action==="changeDriver") {
+    if(outside)throw new Error("Board the vehicle first.");
+    const driver=assignedDriver(vehicle),aboard=stillAboard(driver,vehicle,state);
+    if(driver===person)throw new Error("This person is already the driver.");
+    if(aboard&&controlsAvailable(driver.system))throw new Error("The driver can still drive.");
+    // Checked and registered now: the driver is put out beside the vehicle when the change finishes.
+    const point=aboard?await destination(driver,token,{side},helpers):null;
+    if(aboard&&!state.participants.includes(driver.uuid)) {
+      await confirmedUpdate(driver,{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid},document=>document.system.onFoot===false&&document.system.seatedVehicle===vehicle.uuid,"The driver's seated state");
+      await helpers.saveEncounter({...state,participants:[...state.participants,driver.uuid]});state.participants.push(driver.uuid);
+    }
+    await person.update({"system.boarding":replace({...base,action,driver:driver?.id??"",point,at:phaseStamp(state)+DRIVER_CHANGE_PHASES})});
   } else throw new Error("Unknown boarding action.");
   // Reserve the person's action and keep their clock in the encounter while seated.
   if(!state.participants.includes(person.uuid))state.participants.push(person.uuid);
   await person.update({...(outside?{}:{"system.onFoot":false,"system.seatedVehicle":vehicle.uuid}),"system.pedestrian.pace":"stationary","system.pedestrian.encounter":state.id,"system.pedestrian.phase":pedestrianPhase(state),"system.pedestrian.stamp":phaseStamp(state),"system.lastFired":`${state.id}:${state.turn}`});
   await helpers.saveEncounter(state);
-  return `${person.name}: ${action==="door"?(payload.open?"opening":"closing")+" door":action==="board"?"entering seat":"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
+  return `${person.name}: ${action==="door"?(payload.open?"opening":"closing")+" door":action==="board"?"entering seat":action==="changeDriver"?"taking the driver's seat":"leaving seat"}; ${person.system.boarding.at-phaseStamp(state)} phases.`;
 }
 
 // Classic p. 45: any occupant may jump from a moving vehicle at once. The jumper
@@ -298,6 +337,7 @@ export async function finishBoarding(person,state,helpers,{reset=false}={}) {
   if(operation.at>phaseStamp(state))return "";
   try {
     crewMember(vehicle,person);
+    if(operation.action==="changeDriver")return await finishDriverChange(person,vehicle,token,operation,state,helpers);
     if(operation.action==="door")await written("The door change could not be confirmed saved",()=>vehicle.update({[`system.doors.${operation.side}`]:operation.open}));
     else if(operation.action==="board") {
       checkBeside(person,token,operation.side,helpers,state);

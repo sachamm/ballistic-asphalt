@@ -7759,3 +7759,21 @@ is killed, unconscious, stunned or gone. "Take control" is on the vehicle sheet.
 
 Pure rules: `module/rules/substitute-driver.mjs`. Tests:
 `tests/substitute-driver.test.mjs`.
+
+## Changing drivers in a stopped vehicle (Classic p. 30)
+
+Once a vehicle without an able driver has stopped, anyone else aboard can take
+the driver's seat. It takes five turns (25 phases). From the same phase of the
+sixth turn the new driver may accelerate and fire. The action is on the
+character sheet with the doors and seats.
+- The old driver is put out in a free square on the chosen side. If they had
+  already left, the change still takes five turns. *Our reading.*
+- The new driver does nothing else meanwhile. The change is cancelled if the
+  vehicle moves or is destroyed, the new driver is knocked out, or the old
+  driver can drive again.
+- The two swap crew places, so the old driver keeps a reserved seat and can
+  board again later. No door needs to be open; the five turns cover it.
+- The new driver uses their own skill, without the +D2 of a substitute. The old
+  driver's reflex bonus is lost.
+
+Tests: `tests/change-driver.test.mjs`.
