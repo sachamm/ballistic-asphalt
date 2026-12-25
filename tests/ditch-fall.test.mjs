@@ -26,9 +26,16 @@ test("a fall into a 2–4 ft ditch under 20 mph takes the full ram damage for it
 test("a ditch the vehicle would not fall into is refused, with the crossing rule's reason",()=>{
   assert.throws(()=>ditchFallCollision({speed:0,weight:4000,widthFeet:3}),{message:STATIONARY_DITCH});
   assert.throws(()=>ditchFallCollision({speed:30,weight:4000,widthFeet:3}),/At 30 mph this 3 ft ditch is not a fall: it is crossed, with a hazard, not fallen into/);
-  assert.throws(()=>ditchFallCollision({speed:20,weight:4000,widthFeet:3}),/the rules give no result at this speed/);
+  assert.throws(()=>ditchFallCollision({speed:42,weight:4000,widthFeet:3}),/At 42 mph this 3 ft ditch is not a fall: it is crossed, with a hazard/);
   assert.throws(()=>ditchFallCollision({speed:10,weight:4000,widthFeet:1.5}),/1.5 ft ditch is not a fall: it is crossed/);
-  assert.throws(()=>ditchFallCollision({speed:10,weight:4000,widthFeet:6}),/too wide to cross without a ramp/);
+  assert.throws(()=>ditchFallCollision({speed:60,weight:4000,widthFeet:6,hasRamp:true}),/6 ft ditch is not a fall: it has a ramp, so the crossing is a jump/);
+});
+
+test("Sacha's ruling (2026-12-24): 20 to under 25 mph at a 2-4 ft ditch, and any speed over 4 ft without a ramp, is a fall",()=>{
+  for(const [speed,widthFeet] of [[20,3],[24.9,2],[22.5,4],[60,6],[5,4.5]]) {
+    const result=ditchFallCollision({speed,weight:4000,widthFeet});
+    assert.equal(result.collisionSpeed,speed);assert.equal(result.stopped,true);assert.equal(result.finalSpeed,0);
+  }
 });
 
 test("ditch choices list each usable ditch with its width",()=>{
@@ -80,13 +87,23 @@ test("a reversing vehicle falls in rear first",async()=>{
 });
 
 test("a speed or width that does not make a fall is refused before any dice or writes",async()=>{
-  for(const [speed,widthFeet,hasRamp,reason] of [[30,3,false,/30 mph this 3 ft ditch is not a fall/],[10,1,false,/1 ft ditch is not a fall/],[0,3,false,/stationary vehicle does not fall into a ditch/],[42,3,false,/42 mph this 3 ft ditch is not a fall: the rules give no result at this speed/],[10,6,true,/6 ft ditch is not a fall: it has a ramp, so the crossing is a jump/],[10,6,false,/6 ft ditch is not a fall: it is too wide to cross without a ramp/]]) {
+  for(const [speed,widthFeet,hasRamp,reason] of [[30,3,false,/30 mph this 3 ft ditch is not a fall/],[10,1,false,/1 ft ditch is not a fall/],[0,3,false,/stationary vehicle does not fall into a ditch/],[42,3,false,/42 mph this 3 ft ditch is not a fall: it is crossed, with a hazard/],[10,6,true,/6 ft ditch is not a fall: it has a ramp, so the crossing is a jump/]]) {
     resetGameplay();
     const {car,fall}=await setup({speed,widthFeet,hasRamp});
     let dice=0;const Previous=globalThis.Roll;globalThis.Roll=class extends Previous{constructor(formula){super(formula);dice++;}};
     const before=JSON.stringify(car.system);
     try{await assert.rejects(fall(),reason);}finally{globalThis.Roll=Previous;}
     assert.equal(dice,0);assert.equal(JSON.stringify(car.system),before);assert.equal(saved.collisionContacts,undefined);
+  }
+});
+
+test("the ditch fall command resolves the falls Sacha's ruling added: 22 mph at 3 ft, and 60 mph at 6 ft without a ramp",async()=>{
+  for(const [speed,widthFeet] of [[22,3],[60,6]]) {
+    resetGameplay();
+    const {car,fall}=await setup({speed,widthFeet});
+    const report=await fall();
+    assert.match(report,new RegExp(`falls into Trench \\(${widthFeet} ft\\) and hits the far wall head-on at ${speed} mph`));
+    assert.equal(car.system.speed,0);
   }
 });
 

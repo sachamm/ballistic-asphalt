@@ -619,55 +619,20 @@ export function fixedObstacleImpact({ collisionType, incomingDamage, objectDp, p
   };
 }
 
-// Classic p. 24: ditch crossing by width and speed. Uncovered 2-4 ft speed gaps
-// (20 <= speed < 25 and 40 < speed < 45, e.g. 20, 22.5, 42.5 mph) return adjudicate.
+// Classic p. 24: ditch crossing by width and speed, with Sacha's ruling of
+// 2026-12-24 (#13) for the cases the page leaves open. Under 2 ft: crossed,
+// D3 at 20 mph or less, otherwise D1. 2 to 4 ft: under 25 mph the vehicle
+// falls in; from 25 mph to under 45 mph it crosses with a D3 hazard; at 45 mph
+// or more, D1. Over 4 ft: with a ramp the crossing is a jump; without one the
+// vehicle falls in.
 export function ditchCrossingResult({ widthFeet, speed, hasRamp = false }) {
   finite(widthFeet, "Ditch width", { min: Number.EPSILON });
   nonnegative(speed, "Speed");
-
-  if (widthFeet > 4) {
-    return {
-      outcome: hasRamp ? "jump-required" : "requires-ramp-or-traverse",
-      hazard: 0,
-      impactSpeed: 0,
-      stopped: false,
-      requiresRamp: !hasRamp
-    };
-  }
-  if (widthFeet < 2) {
-    return {
-      outcome: "cross",
-      hazard: speed <= 20 ? 3 : 1,
-      impactSpeed: 0,
-      stopped: false,
-      requiresRamp: false
-    };
-  }
-  if (speed < 20) {
-    return {
-      outcome: "fall-in",
-      hazard: 0,
-      impactSpeed: speed,
-      stopped: true,
-      requiresRamp: false
-    };
-  }
-  if (speed < 25 || (speed > 40 && speed < 45)) {
-    return {
-      outcome: "adjudicate",
-      hazard: 0,
-      impactSpeed: null,
-      stopped: false,
-      requiresRamp: false
-    };
-  }
-  return {
-    outcome: "cross",
-    hazard: speed <= 40 ? 3 : 1,
-    impactSpeed: 0,
-    stopped: false,
-    requiresRamp: false
-  };
+  const fall = { outcome: "fall-in", hazard: 0, impactSpeed: speed, stopped: true };
+  if (widthFeet > 4) return hasRamp ? { outcome: "jump-required", hazard: 0, impactSpeed: 0, stopped: false } : fall;
+  if (widthFeet < 2) return { outcome: "cross", hazard: speed <= 20 ? 3 : 1, impactSpeed: 0, stopped: false };
+  if (speed < 25) return fall;
+  return { outcome: "cross", hazard: speed < 45 ? 3 : 1, impactSpeed: 0, stopped: false };
 }
 
 // Classic p. 24: water depth limits, deceleration, standing-water hazard, and maneuver difficulty cap.

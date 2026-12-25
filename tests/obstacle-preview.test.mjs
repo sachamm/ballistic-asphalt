@@ -101,10 +101,13 @@ test("a ready ditch previews the fall into the far wall, and speed and width tha
   const shown=f.preview();
   assert.equal(shown.ready,true);
   assert.match(shown.text,/^Ready: falls into Trench \(3 ft\) and hits the far wall head-on with the front facing at 10 mph; impact damage 1d6-2, rolled when resolved\.$/);
-  for(const [speed,widthFeet,hasRamp,pattern] of [[30,3,false,/30 mph this 3 ft ditch is not a fall/],[10,1,false,/1 ft ditch is not a fall/],[0,3,false,/stationary vehicle does not fall into a ditch/],[10,6,true,/it has a ramp, so the crossing is a jump/],[10,6,false,/too wide to cross without a ramp/]]) {
+  for(const [speed,widthFeet,hasRamp,pattern] of [[30,3,false,/30 mph this 3 ft ditch is not a fall/],[10,1,false,/1 ft ditch is not a fall/],[0,3,false,/stationary vehicle does not fall into a ditch/],[10,6,true,/it has a ramp, so the crossing is a jump/],[42,3,false,/42 mph this 3 ft ditch is not a fall: it is crossed/]]) {
     resetGameplay();f=await setup({mode:"ditch",speed,terrain:{kind:"ditch",widthFeet,hasRamp}});
     await sameRefusal(f,{},`${speed} mph, ${widthFeet} ft`,pattern);
   }
+  // Sacha's ruling (2026-12-24): a ditch over 4 ft without a ramp is a fall at any speed.
+  resetGameplay();f=await setup({mode:"ditch",speed:50,terrain:{kind:"ditch",widthFeet:6,hasRamp:false}});
+  assert.match(f.preview().text,/^Ready: falls into Trench \(6 ft\) and hits the far wall head-on with the front facing at 50 mph;/);
   resetGameplay();f=await setup({mode:"ditch"});
   await f.run({});f.car.system.speed=10;
   await sameRefusal(f,{},"ditch continued",/has stayed in contact with Trench/);
