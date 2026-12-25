@@ -71,5 +71,13 @@ test("discarding an unfinished phase end drops its queued blast with the explosi
     try{await assert.rejects(command("next"));}finally{game.settings.set=set;}
   });
   assert.equal(saved.pending.length,2);assert.equal(armor(f.a,"front"),20);
+  // Until the GM confirms or discards, advancing again stops before any queued blast is applied.
+  await assert.rejects(command("next"),/did not confirm them/);assert.equal(saved.pending.length,2);assert.equal(armor(f.a,"front"),20);assert.ok(!saved.hitStarted);
   await command("discardPhaseDebris");assert.equal(saved.pending.length,0);assert.deepEqual({...saved.exploded},{});
+});
+
+test("walls that can't be read leave that target to the GM and don't stop the phase end",async()=>{
+  const f=await scenario();CONFIG.Canvas.polygonBackends.sight.testCollision=()=>{throw new Error("no walls");};
+  const report=await ones(()=>command("next"));assert.match(report,/A: whether B's explosion reaches it could not be checked; the GM decides/);
+  assert.equal(armor(f.a,"front"),20);assert.equal(saved.turn,2);
 });

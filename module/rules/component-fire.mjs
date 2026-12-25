@@ -3,7 +3,8 @@
 import {die} from "./validation.mjs";
 
 export const FIRE_PRONE_KINDS=["plant","flame","burningOil"];
-export const COMPONENT_FIRE_CHANCE=2,HOT_COMPONENT_FIRE_CHANCE=4;
+export const COMPONENT_FIRE_CHANCE=2;
+export const HOT_COMPONENT_FIRE_CHANCE=4;
 
 // The chance in 6 one hit gives: nothing unless enemy fire (a weapon hit, or a flaming-oil field) damaged such a
 // component; more when the fire itself was a laser, flamethrower or flaming oil. `damaged` are the items that lost DP.

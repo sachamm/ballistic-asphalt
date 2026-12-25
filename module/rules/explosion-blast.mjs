@@ -3,7 +3,8 @@
 import {zoneDistance} from "./hazards.mjs";
 import {counterCorners,overlaps,targetBearing} from "./geometry.mjs";
 
-export const EXPLOSION_REACH=2,EXPLOSION_DAMAGE="1d6";
+export const EXPLOSION_REACH=2;
+export const EXPLOSION_DAMAGE="1d6";
 
 // The gap between two counters ({pose,length,width}), edge to edge; 0 when they touch or overlap.
 export function counterGap(first,second) {

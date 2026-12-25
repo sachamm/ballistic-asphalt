@@ -787,25 +787,27 @@ async function burstHits(scene,point,radius,state,options={}) {
 // What an exploding vehicle does to those around it (Classic p. 31): one die each, as hits to queue. Nothing here is
 // written, and whatever can't be read is left to the GM: the explosion itself has already happened.
 async function explosionHits(actor,state) {
-  const hits=[],reports=[],cause="vehicle explosion";
+  const hits=[],reports=[],unread=[],cause="vehicle explosion";
+  // A target whose place or walls can't be read is left to the GM, who gets the reason.
+  const leave=(target,error)=>{seen.add(target.uuid);unread.push(`${target.name}: whether ${actor.name}'s explosion reaches it could not be checked; the GM decides, for 1d6`);gmNotice(`${target.name}: whether ${actor.name}'s explosion reaches it could not be checked (${failureText(error)}).`);};
   let wreck=null,shape=null;try{wreck=encounterCounter(actor);if(wreck)shape=tokenPose(wreck);}catch(error){gmNotice(`${actor.name}'s counter could not be read (${failureText(error)}).`);}
   if(!shape)return {hits,reports:[`${actor.name} exploded, but its counter could not be found: the GM applies 1d6 to every vehicle and pedestrian within 2 inches`]};
   const scene=wreck.parent,level=levelOf(wreck),seen=new Set([actor.uuid,...occupants(actor,state).map(person=>person.uuid)]),feet=new Set(exposedPedestrians(scene,state));
   for(const token of scene.tokens.contents) {
     const person=feet.has(token),target=token.actor;
     if(!target||!(person||target.type==="vehicle"&&!target.system.destroyed)||seen.has(target.uuid)||levelOf(token)!==level)continue;
-    const counter=tokenPose(token);
+    let counter;try{counter=tokenPose(token);}catch(error){leave(target,error);continue;}
     if(!inExplosion(shape,counter)||person&&target.system.pedestrian?.cover==="safe")continue;
     let shielded;
     try{shielded=wallBlocksSight(wallsAt(wreck),{x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale},{x:counter.pose.x*shape.scale,y:counter.pose.y*shape.scale});}
-    catch(error){if(!error?.wallsUnreadable)throw error;seen.add(target.uuid);reports.push(`${target.name}: the walls between could not be checked; the GM decides whether the explosion reaches`);gmNotice(`${target.name}: the walls between it and ${actor.name}'s explosion could not be checked (${failureText(error)}).`);continue;}
+    catch(error){leave(target,error);continue;}
     if(shielded)continue;
     seen.add(target.uuid);
     const damage=await roll(EXPLOSION_DAMAGE),side=person?null:sideToward(counter.pose,shape.pose);
     hits.push({actorUuid:target.uuid,amount:damage.total,dice:damage.dice,cause,explosionOf:actor.uuid,...(person?{personalBurst:true}:{side,burst:true,controlAmount:damage.total,travelHeading:travelHeadingOf(token,target.system.speed)})});
     reports.push(`${target.name}${person?"":`, ${side}`}: ${rollReport(EXPLOSION_DAMAGE,damage)}`);
   }
-  return {hits,reports:reports.length?[`${actor.name}'s explosion reaches ${reports.join("; ")}`]:[]};
+  return {hits,reports:[...(reports.length?[`${actor.name}'s explosion reaches ${reports.join("; ")}`]:[]),...unread]};
 }
 // Records an explosion whose wreck update landed and queues what it does to others, in one save: a retry finds either
 // the pending note, and does both, or neither.
