@@ -80,7 +80,7 @@ test("construction counts each weapon loaded, and the eight-space launcher fills
 test("a world lists and installs them only when it allows the catalogue",async()=>{
   const keys=[...Object.keys(WEAPONS),...Object.keys(GEAR)].sort();
   assert.equal(searchEquipment("").some(entry=>keys.includes(entry.value)),false);
-  assert.equal(searchEquipment("",{}.x,{allowed:allowedPublications({"compendium-2e-1990":true})}).some(entry=>keys.includes(entry.value)),false,"another book's setting does not list them");
+  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true})}).some(entry=>keys.includes(entry.value)),false,"another book's setting does not list them");
   assert.deepEqual(searchEquipment("","",{allowed:allowedPublications({[BOOK]:true})}).map(entry=>entry.value).filter(key=>keys.includes(key)).sort(),keys);
   const person=driver("Owner"),car=vehicle("Car",person);game.actors.push(person,car);
   await assert.rejects(command("preset",car,{preset:"lightGun"}),/Catalog from Hell \(1992\), which this world does not allow/);

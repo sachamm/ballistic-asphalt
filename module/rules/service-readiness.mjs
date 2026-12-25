@@ -18,6 +18,7 @@ import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,plantPrice} from "./construction.mjs";
 import {fuelTankItem,fuelTankPrice} from "./gasoline.mjs";
+import {sameTireSpec} from "./tire-change.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
 import {portableShopCases} from "./portable-shop.mjs";
@@ -81,7 +82,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
   const service=system.service??{minutes:0,log:[],salvaged:[]};
   const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=system.tires;
-  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
+  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof","slick"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
   let difficulty="trivial";
   if(operation==="installPart") {
     if(!target?.startsWith("stock:"))refuse("Choose a salvaged inventory entry.");
@@ -94,7 +95,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
       const tire=tires[finite(tireIndex,"Destination tire",{min:0,max:tires.length-1,integer:true})];
       if(tire.wheelLost)refuse("The GM must adjudicate and record wheel replacement before fitting a tire.");
       if(!tire.missing)refuse("Salvage the installed tire before replacing it.");
-      if(Object.entries(tireSpec()).some(([key,value])=>stock.tireSpec?.[key]!==value))refuse("The salvaged tire must match the vehicle's tire specification.");
+      if(!sameTireSpec(stock.tireSpec,tireSpec()))refuse("The salvaged tire must match the vehicle's tire specification.");
     } else {
       difficulty=installationProcedure(stock).difficulty;
       if(stock.system.kind==="wheelguard"&&items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))refuse("This wheel position already has a shroud.");

@@ -2,7 +2,8 @@
 import {movementSchedule,maneuverDifficulty,consumeMovement} from "./movement.mjs";
 import {movementPreview,sweptPoses,overlaps,counterCorners} from "./geometry.mjs";
 import {SPECIAL_MANEUVERS,specialManeuver,specialPreview} from "./special-movement.mjs";
-import {conditionDifficulty} from "./conditions.mjs";
+import {conditionDifficulty,weatherDifficulty} from "./conditions.mjs";
+import {slickSlip} from "./racing-slicks.mjs";
 import {aerodynamicDifficulty} from "./equipment.mjs";
 import {zoneContact} from "./hazards.mjs";
 import {finite} from "./validation.mjs";
@@ -19,7 +20,7 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
-export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,reversed=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false},payload) {
+export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,reversed=false,slick=false,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false},payload) {
   finite(phase,"Phase",{min:1,max:5,integer:true});
   if(local.special)throw new Error("Continue the pending special maneuver instead of choosing another move.");
   // Classic pp. 15-16: a vehicle in flight only continues straight, and only
@@ -75,7 +76,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     const rubble=rubbleEntered(path,geometry,sceneRegions);
     if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
   }
-  if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;
+  const oily=payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone));
+  if(oily)difficulty+=2;
+  // Racing slicks make a maneuver on oil, rain, snow or ice D4 harder in all (Compendium 1990 p. 54). A counter
+  // in flight is on no surface.
+  if(payload.kind!=="straight"&&!flight)difficulty+=slickSlip(slick,(oily?2:0)+weatherDifficulty(moveConditions));
   // A counter in flight passes over ground counters; the GM adjudicates a
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.

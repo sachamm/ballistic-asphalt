@@ -87,6 +87,7 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {worldPublications} from "../services/publications.mjs";
+import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -1548,7 +1549,7 @@ function recordSheet(Base) {
     // The GM's sidecar frame selection (issue #23).
     _sidecarFrameRequest() {return {frame:this._input("sidecarFrame"),suspension:this._input("sidecarFrameSuspension"),side:this._input("sidecarFrameSide"),armorType:this._input("sidecarFrameArmor")};}
     // The GM's tire type change selection (issue #236).
-    _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
+    _tireChangeRequest() {return {tire:this._input("tireChangeType"),...Object.fromEntries(["steelbelt","radial","offroad","tireFireproof","slick"].map(key=>[key,this._checked(`tireChange-${key}`)]))};}
 
     _input(key,numeric=false) {
       const input=this.element.querySelector(`[data-input="${key}"]`);
@@ -1675,6 +1676,7 @@ function recordSheet(Base) {
       const choiceOptions=(values,selected)=>values.map(value=>({value,label:value.replace(/([a-z])([A-Z])/g,"$1 $2"),selected:value===selected}));
       // Combustion engines and tanks are offered only where the GM allows their publication (#27, #28).
       const gasAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:GAS_SOURCE}}},worldPublications());
+      const slickAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:SLICK_SOURCE}}},worldPublications());
       let trip=null,tripError="";
       if(vehicle&&this._rulesSupported)try{trip=readTripMass(document.system.tripMass,document.system.rules);}catch{tripError="Departure-mass data requires GM review. Preserve/export this record before conversion.";}
       if(vehicle&&!this._rulesSupported)tripError="Departure mass is unavailable for this unsupported record. Preserve/export it for GM review.";
@@ -1841,7 +1843,7 @@ function recordSheet(Base) {
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
-        tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
+        tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
@@ -1861,7 +1863,7 @@ function recordSheet(Base) {
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:Object.keys(ENGINE_MODS).map(value=>({value,label:ENGINE_MOD_NAMES[value],selected:(document.system.design.engineMods??[]).includes(value)}))}:null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
-        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof","reversed"].map(name=>({name,label:name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
+        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed"].map(name=>({name,label:name==="slick"?"racing slick":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]
