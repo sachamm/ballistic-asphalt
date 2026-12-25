@@ -5,10 +5,12 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {pedestrianTerrainAt,waterStepEffect,ditchesLeft,NO_HALF_STEP_LEFT} from "../module/rules/pedestrian-water.mjs";
-import {halvedPedestrianSpeed,pedestrianAllowance} from "../module/rules/pedestrians.mjs";
+import {halvedPedestrianSpeed,pedestrianAllowance,pedestrianActionRefusal} from "../module/rules/pedestrians.mjs";
+import {obstacleHandlingRefusal} from "../module/rules/obstacle-carrying.mjs";
+import {phaseStamp} from "../module/rules/hazards.mjs";
 import {pedestrianControlsContext} from "../module/sheets/pedestrian-availability.mjs";
 import {pedestrianTerrainHere} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,token,command,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,token,command,scene,saved,RegionDocument,boardingFixture,phases} from "./support/gameplay-fixture.mjs";
 
 beforeEach(resetGameplay);
 
@@ -73,6 +75,14 @@ test("the phases each pace moves in at half speed",async()=>{
   resetGameplay();({p}=await walker({pedestrian:{pace:"crawl",prone:true}}));
   assert.deepEqual(phasesWithSquares(schedule(p,false)),[2,4]);
   assert.deepEqual(phasesWithSquares(schedule(p,true)),[2]);
+  // Irritant crawling at 7.5 mph: half is 2.5 mph, phase 1.
+  resetGameplay();({p}=await walker({pedestrian:{pace:"crawl",prone:true}}));p.system.personalEffects={...p.system.personalEffects,gasSevere:300};
+  assert.deepEqual(phasesWithSquares(schedule(p,false)),[1,3,5]);
+  assert.deepEqual(phasesWithSquares(schedule(p,true)),[1]);
+  // A carrier already moves one square a turn, in phase 1 (2.5 mph); half speed leaves that square.
+  resetGameplay();({p}=await walker());p.system.carriedObstacle={id:"crate",name:"Crate"};
+  assert.deepEqual(phasesWithSquares(schedule(p,false)),[1]);
+  assert.deepEqual(phasesWithSquares(schedule(p,true)),[1]);
   // The slowest run (2.5 mph, one square in phase 1) keeps its square.
   resetGameplay();({p}=await walker({pedestrian:{pace:"run",speed:2.5}}));
   assert.deepEqual(phasesWithSquares(schedule(p,true)),[1]);
@@ -129,7 +139,7 @@ test("the climb blocks movement for five phases, then the next step from that sq
   ahead(t,{kind:"ditch",widthFeet:3},"Culvert",{width:50});
   await step(1);
   // The phase of a step doesn't count toward the five.
-  await assert.rejects(command("climbDitch",p),/stepped this phase; start climbing out of the ditch in a phase without a step/);
+  await assert.rejects(command("climbDitch",p),/moved this phase; start climbing out of the ditch in a phase without moving/);
   await finishTo(p,2);
   assert.match(await command("climbDitch",p),/climbing out of Culvert; can step out in five phases/);
   await assert.rejects(command("climbDitch",p),/climbing out of a ditch and can step out in 5 phases/);
@@ -167,6 +177,52 @@ test("the half-speed report names only the water over 1½ ft",()=>{
   assert.deepEqual(waterStepEffect({depthFeet:0,water:[],ditches:[]},to).water.map(region=>region.name),["Pond"]);
 });
 
+test("a step into rubble that is also deep water uses the rubble rate, not half speed again",async()=>{
+  const {p,t,x0,step}=await walker();
+  ahead(t,{kind:"water",depthFeet:2});ahead(t,{kind:"rubble"},"Collapsed store");
+  const report=await step(1);
+  assert.match(report,/through rubble/);assert.doesNotMatch(report,/half speed/);
+  assert.equal(t.x,x0+25);assert.equal(pedestrianAllowance(p.system,saved),0);
+  // Water over 3 ft still can't be entered, rubble or not.
+  resetGameplay();const deep=await walker();
+  ahead(deep.t,{kind:"water",depthFeet:4});ahead(deep.t,{kind:"rubble"},"Collapsed store");
+  await assert.rejects(deep.step(1),/can't enter water over 3 ft deep/);
+});
+
+test("a finished stand-up doesn't keep blocking a climb",async()=>{
+  const {p,t,x0,step}=await walker({pedestrian:{prone:true,pace:"stationary"}});
+  ahead(t,{kind:"ditch",widthFeet:3},"Culvert",{width:50});
+  await command("standUp",p);
+  for(let i=0;i<5;i++)await command("next");
+  await command("pedestrianPace",p,{pace:"run",speed:12.5});
+  await step(1);assert.equal(t.x,x0+25);
+  await finishTo(p,saved.phase%5+1);
+  // A stale standing-up stamp from the past, as a snapshot might still hold, doesn't count either.
+  p.system.pedestrian.standingUntil=phaseStamp(saved)-1;
+  assert.match(await command("climbDitch",p),/climbing out of Culvert/);
+});
+
+test("a climb and an obstacle pick-up or put-down refuse each other",async()=>{
+  const {p,t}=await walker();
+  terrainRegion("Culvert",{kind:"ditch",widthFeet:3},[rect(t.x-100,t.y-100,200,300)]);
+  await command("climbDitch",p);
+  assert.equal(obstacleHandlingRefusal({system:p.system,state:saved,participant:true,action:"pickUp"}),"Finish climbing out of the ditch before handling an obstacle.");
+  const handling={...p.system,pedestrian:{...p.system.pedestrian,ditchClimb:null},personalOperation:{kind:"obstacleCarry",action:"pickUp",encounter:saved.id}};
+  assert.equal(pedestrianActionRefusal(handling,"climbDitch",saved,{participant:true}),"Finish the pending personal equipment action first.");
+});
+
+test("arriving in a ditch from a vehicle counts as moving that phase, and boarding ends a climb",async()=>{
+  const {p,a,foot,payload}=await boardingFixture();
+  await command("door",p,{...payload,open:true});await phases(5);
+  p.system.pedestrian.ditchClimb={encounter:saved.id,until:phaseStamp(saved)+5,x:0,y:0};
+  await command("board",p,{...payload,harness:false});await phases(5);
+  assert.equal(p.system.onFoot,false);assert.equal(p.system.pedestrian.ditchClimb,null);
+  terrainRegion("Culvert",{kind:"ditch",widthFeet:3},[rect(foot.x-2000,foot.y-2000,4000,4000)]);
+  a.system.speed=10;await command("jumpFromVehicle",p,payload);
+  assert.equal(p.system.onFoot,true);
+  await assert.rejects(command("climbDitch",p),/moved this phase/);
+});
+
 test("ditches under 2 ft, and climbing from dry ground, do nothing",async()=>{
   const {p,t,x0,step}=await walker();
   ahead(t,{kind:"ditch",widthFeet:1.5},"Gutter",{width:25});
@@ -183,7 +239,7 @@ test("the sheet names the water or ditch under the pedestrian and explains the c
   assert.equal(context().pedestrianHelp.climb.text,"There is no ditch 2 ft wide or more under this pedestrian to climb out of.");
   await step(1);
   assert.match(context().pedestrianTerrain,/^In Culvert \(3 ft wide\): climbing out takes a full turn/);
-  assert.match(context().pedestrianHelp.climb.text,/stepped this phase/);
+  assert.match(context().pedestrianHelp.climb.text,/moved this phase/);
   await finishTo(p,2);
   assert.equal(context().pedestrianHelp.climb.text,"");
   await command("climbDitch",p);

@@ -120,12 +120,13 @@ export function pedestrianActionRefusal(system,action,state,{participant}) {
   const data=system.pedestrian??{};
   if(action==="dropProne"&&resting(data))return "Finish resting before another action.";
   // A ditch climb is a five-phase commitment like standing up: no step, stance or pace change until it ends, and
-  // it starts only in a phase without a step, while not resting or standing up.
+  // it starts only in a phase without moving, while not resting or standing up.
   if(["movePedestrian","standUp","dropProne","pedestrianPace"].includes(action)&&climbing(data.ditchClimb,{encounter:state.id,now:phaseStamp(state)}))return climbingRefusal(data.ditchClimb,phaseStamp(state));
   if(action==="climbDitch") {
     if(resting(data))return "Finish resting before climbing out of a ditch.";
-    if(data.standingUntil)return "Finish standing up before climbing out of a ditch.";
-    if(data.steppedPhase===pedestrianPhase(state))return "This pedestrian stepped this phase; start climbing out of the ditch in a phase without a step.";
+    if(data.standingUntil>phaseStamp(state))return "Finish standing up before climbing out of a ditch.";
+    // `movedPhase` is the phase of the last step, or of arriving on foot from a vehicle.
+    if(data.movedPhase===pedestrianPhase(state))return "This pedestrian moved this phase; start climbing out of the ditch in a phase without moving.";
   }
   if(action==="standUp") {
     if(personalImpairment(system).crawlOnly)return "Irritant exposure permits only crawling or remaining prone.";
