@@ -17,6 +17,14 @@ export function strandedKind({status,resolver,queuedHere},{me,otherGMs}) {
   // Marked by this user but not in this page: an earlier page load (other tabs of this browser are excluded by the command lock). Otherwise its resolver must be gone.
   return resolver===me||!otherGMs.includes(resolver)?"running":null;
 }
+// Foundry reloads a page whose connection was down for 5 seconds or more and gives up reconnecting after about as long (client/game.mjs in 14.371), so
+// after this wait a GM user who is still disconnected has no page left that could run a queued request.
+export const DISCONNECT_GRACE_MS=10000;
+// One update that closes a card as stranded; the saved document, or undefined when the update was refused.
+export const closeCard=(message,kind,escape)=>{
+  const command=message.getFlag(ID,"command"),action=typeof command?.action==="string"&&command.action?command.action:"request";
+  return message.update({content:`<div class="ballistic-asphalt"><p class="ba-error">${escape(STRANDED_TEXT[kind](action))}</p></div>`,[`flags.${ID}.status`]:"failed",[`flags.${ID}.stranded`]:kind});
+};
 // Stops every stranded request among messages. context() is read again before each write, with no await between that read and the update.
 // Returns {stopped:[{id,kind}],unsaved:[id]}; unsaved are updates a hook or the server refused, or that failed.
 export async function stopStrandedCommands(messages,{queued,context,escape}) {
@@ -28,9 +36,8 @@ export async function stopStrandedCommands(messages,{queued,context,escape}) {
     if(!active)break;
     const kind=strandedKind({status:message.getFlag(ID,"status"),resolver:message.getFlag(ID,"resolver"),queuedHere:queued.has(message.id)},{me,otherGMs});
     if(!kind)continue;
-    const action=typeof command.action==="string"&&command.action?command.action:"request";
     let saved;
-    try{saved=await message.update({content:`<div class="ballistic-asphalt"><p class="ba-error">${escape(STRANDED_TEXT[kind](action))}</p></div>`,[`flags.${ID}.status`]:"failed",[`flags.${ID}.stranded`]:kind});}
+    try{saved=await closeCard(message,kind,escape);}
     catch(error){console.error("Ballistic Asphalt unfinished request",error);}
     (saved===undefined?unsaved:stopped).push(saved===undefined?message.id:{id:message.id,kind});
   }

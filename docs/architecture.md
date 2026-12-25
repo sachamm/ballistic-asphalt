@@ -119,9 +119,18 @@ card would read "awaiting GM resolution" for good (issue #35).
 `module/services/stranded-commands.mjs` closes such cards. Nothing is resumed
 or replayed.
 
-- **When.** On the active GM's client, when it becomes ready and whenever a GM
-  user disconnects. The scan takes its turn on the GM queue and holds the
-  command lock, so no command of that browser is running during it.
+- **When.** On the active GM's client, when it becomes ready, and 10 seconds
+  after a GM user disconnects. The wait is there because a dropped connection
+  is not a closed page: Foundry 14.371 reloads a page that was disconnected
+  for 5 seconds or more and gives up reconnecting after about as long
+  (`client/game.mjs`), so after the wait a GM user who is still away has no
+  page that could run a queued request. The scan then reads who is connected
+  afresh, takes its turn on the GM queue and holds the command lock, so no
+  command of that browser is running during it.
+- **A page that lost its own connection** does not start a request it had
+  queued before the drop, even once it is back: it missed the updates sent
+  while it was away, so its copy of the card may be stale. It closes the card
+  as never started instead.
 - **Interrupted.** A card marked `running` names the GM user resolving it
   (`flags.ballistic-asphalt.resolver`). If that user is gone, or is the
   scanning user in an earlier page load, the card becomes `failed` and says
@@ -144,7 +153,9 @@ or replayed.
   the same browser, the lock covers the command being resolved, not requests
   still waiting behind it: a scan from another tab closes those as never
   started, and they can be sent again. Cards deleted from
-  Chat are not found. The scan reads the card only; it does not work out what
+  Chat are not found. A request already being resolved when its page drops
+  keeps running on that page; if another GM's scan closed its card meanwhile,
+  the page's result replaces that text when it finishes. The scan reads the card only; it does not work out what
   an interrupted request saved.
 
 ## Keyed funds ledger

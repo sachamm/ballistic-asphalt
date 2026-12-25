@@ -97,7 +97,7 @@ import {conscious,controlsAvailable,personalImpairment,sightPenalty} from "../ru
 import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate} from "./personal-effects.mjs";
 import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate,withCommandLock} from "./command-lock.mjs";
-import {stopStrandedCommands,strandedNotice} from "./stranded-commands.mjs";
+import {stopStrandedCommands,strandedNotice,closeCard,DISCONNECT_GRACE_MS} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
@@ -503,7 +503,13 @@ export function registerGameplay() {
     })).catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt unfinished requests",error);});
   };
   Hooks.on("ready",stopStranded);
-  Hooks.on("userConnected",(user,connected)=>{if(!connected&&user?.isGM)stopStranded();});
+  // A GM whose connection drops may still have a live page that reconnects within seconds: the scan waits until no such page can be left, and
+  // then reads who is connected afresh.
+  Hooks.on("userConnected",(user,connected)=>{if(!connected&&user?.isGM)setTimeout(stopStranded,DISCONNECT_GRACE_MS);});
+  // This page's own connection: a request queued before a drop is not started after it, since its card may have been closed by another GM's
+  // scan meanwhile, unseen here (a page that reconnects quickly is not reloaded and missed the updates sent while it was away).
+  let connection=0;
+  game.socket?.on?.("disconnect",()=>{connection++;});
   // Open sheets re-render when the encounter or its phase-end record changes
   // (the GM's recovery controls follow the record).
   const refreshSheets=()=>{
@@ -634,8 +640,14 @@ export function registerGameplay() {
   Hooks.on("createChatMessage", (message,options,userId) => {
     if (!primaryGM() || message.getFlag(ID,"status") !== "pending" || !message.getFlag(ID,"command")) return;
     queuedCommands.add(message.id);
+    const queuedAt=connection;
     serialGM(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
+      if(connection!==queuedAt||game.socket?.connected===false) {
+        // Closed from here too, so the card is not left waiting when no other GM's scan closes it.
+        let closed;try{closed=await closeCard(message,"pending",escape);}catch(error){console.error("Ballistic Asphalt unfinished request",error);}
+        throw new Error(`This client lost its connection after a ${message.getFlag(ID,"command")?.action??"gameplay"} request was queued; the request was not started${closed===undefined?", and its card could not be closed":""}. It can be sent again.`);
+      }
       // The card names its resolver, so another GM's client can tell a request this one is still resolving from one it left behind. A refused mark (no document
       // returned, and the card not running) starts nothing.
       if(await message.update({[`flags.${ID}.status`]:"running",[`flags.${ID}.resolver`]:game.user.id})===undefined&&message.getFlag(ID,"status")!=="running")throw new Error("This request's card could not be marked as running (a hook or the server refused the update); the request was not started.");

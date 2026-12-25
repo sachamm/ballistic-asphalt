@@ -2,7 +2,7 @@
 // Requests a GM client left unfinished are stopped on their chat card, never resumed (issue #35).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {strandedKind,stopStrandedCommands,strandedNotice,STRANDED_TEXT} from "../module/services/stranded-commands.mjs";
+import {strandedKind,stopStrandedCommands,strandedNotice,STRANDED_TEXT,DISCONNECT_GRACE_MS} from "../module/services/stranded-commands.mjs";
 import {withCommandLock,createCommandGate} from "../module/services/command-lock.mjs";
 import {gm,owner,driver,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {registerGameplay} from "../module/services/gameplay.mjs";
@@ -145,25 +145,76 @@ test("a request this page has queued is resolved, not stopped, when the scan run
   assert.deepEqual(request.updates[0],{[`flags.${ID}.status`]:"running",[`flags.${ID}.resolver`]:gm.id});
 });
 
-test("when another GM disconnects, the active GM stops the requests they left, but not on a connection or a player's departure",async()=>{
+test("when another GM disconnects, the active GM stops the requests they left after the grace period, but not on a connection or a player's departure",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
   ui.notifications.warn=()=>{};
   const theirs=card("m1","running",{resolver:"gm-gone"}),waiting=card("m2","pending");game.messages.contents.push(theirs,waiting);
   registerGameplay();
-  fire("userConnected",{id:"gm-gone",isGM:true},true);fire("userConnected",{id:owner.id,isGM:false},false);await settle();
+  fire("userConnected",{id:"gm-gone",isGM:true},true);fire("userConnected",{id:owner.id,isGM:false},false);t.mock.timers.tick(DISCONNECT_GRACE_MS);await settle();
   assert.deepEqual(theirs.updates,[]);assert.deepEqual(waiting.updates,[]);
-  fire("userConnected",{id:"gm-gone",isGM:true,active:false},false);await settle();
+  // Their page may still be alive and reconnect: nothing is closed until Foundry would have reloaded it.
+  fire("userConnected",{id:"gm-gone",isGM:true,active:false},false);await settle();t.mock.timers.tick(DISCONNECT_GRACE_MS-1);await settle();
+  assert.deepEqual(theirs.updates,[]);assert.deepEqual(waiting.updates,[]);
+  t.mock.timers.tick(1);await settle();
   assert.equal(theirs.flags.status,"failed");assert.equal(waiting.flags.status,"failed");
 });
 
-test("with another GM still connected, their running request and waiting requests are left alone",async()=>{
+test("with another GM still connected, their running request and waiting requests are left alone",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
   ui.notifications.warn=()=>{};
   const second={id:"gm2",isGM:true,active:true};game.users.contents.push(second);
   const theirs=card("m1","running",{resolver:"gm2"}),waiting=card("m2","pending"),mine=card("m3","running",{resolver:gm.id});game.messages.contents.push(theirs,waiting,mine);
   registerGameplay();fire("ready");await settle();
   assert.deepEqual(theirs.updates,[]);assert.deepEqual(waiting.updates,[]);assert.equal(mine.flags.status,"failed");
   // Once they disconnect, both are stranded.
-  second.active=false;fire("userConnected",second,false);await settle();
+  second.active=false;fire("userConnected",second,false);t.mock.timers.tick(DISCONNECT_GRACE_MS);await settle();
   assert.equal(theirs.flags.status,"failed");assert.equal(waiting.flags.status,"failed");
+});
+
+test("a GM whose connection only dropped for a moment keeps their requests",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  ui.notifications.warn=()=>{};
+  const second={id:"gm2",isGM:true,active:true};game.users.contents.push(second);
+  const theirs=card("m1","running",{resolver:"gm2"}),waiting=card("m2","pending");game.messages.contents.push(theirs,waiting);
+  registerGameplay();
+  second.active=false;fire("userConnected",second,false);t.mock.timers.tick(2000);
+  // Back within Foundry's no-reload window: their page still holds its queue.
+  second.active=true;fire("userConnected",second,true);t.mock.timers.tick(DISCONNECT_GRACE_MS);await settle();
+  assert.deepEqual(theirs.updates,[]);assert.deepEqual(waiting.updates,[]);
+});
+
+// This page's own connection, as Foundry's socket reports it.
+function socket() {
+  const handlers={};game.socket={connected:true,on:(event,handler)=>{handlers[event]=handler;}};
+  return {drop:()=>{game.socket.connected=false;handlers.disconnect?.();},restore:()=>{game.socket.connected=true;}};
+}
+for(const back of [true,false])test(`a request queued before this page lost its connection is not started ${back?"after it reconnects":"while it is away"}, and its card is closed`,async()=>{
+  const errors=[];ui.notifications.error=text=>errors.push(text);const old=console.error;console.error=()=>{};
+  try {
+    const link=socket(),person=driver("Dropped");game.actors.push(person);
+    const first=card("m1","pending",{action:"setupPersonal"}),second=card("m2","pending",{action:"setupPersonal"});
+    for(const request of [first,second]){request.flags.command.actorUuid=person.uuid;request.flags.command.payload={preset:"heavyPistol"};}
+    registerGameplay();
+    // Both are queued, then the connection drops before either starts. Another GM's scan may have closed them meanwhile, unseen here.
+    fire("createChatMessage",first,{},gm.id);fire("createChatMessage",second,{},gm.id);link.drop();if(back)link.restore();await settle();
+    assert.equal(person.items.length,0);
+    for(const request of [first,second]){assert.equal(request.flags.status,"failed");assert.equal(request.flags.stranded,"pending");assert.equal(request.flags.resolver,undefined);}
+    assert.equal(errors.length,2);assert.match(errors[0],/lost its connection after a setupPersonal request was queued; the request was not started\. It can be sent again\./);
+    // A request that arrives after the connection is back is resolved as usual.
+    link.restore();const later=card("m3","pending",{action:"setupPersonal"});later.flags.command.actorUuid=person.uuid;later.flags.command.payload={preset:"heavyPistol"};
+    fire("createChatMessage",later,{},gm.id);await settle();
+    assert.equal(later.flags.status,"complete");assert.equal(person.items.length,1);
+  }finally{console.error=old;}
+});
+
+test("a dropped request whose card cannot be closed says so",async()=>{
+  const errors=[];ui.notifications.error=text=>errors.push(text);const old=console.error;console.error=()=>{};
+  try {
+    const link=socket(),person=driver("Dropped");game.actors.push(person);
+    const request=card("m1","pending",{action:"setupPersonal",update:async()=>undefined});request.flags.command.actorUuid=person.uuid;
+    registerGameplay();fire("createChatMessage",request,{},gm.id);link.drop();await settle();
+    assert.equal(person.items.length,0);assert.match(errors[0],/was not started, and its card could not be closed\. It can be sent again\./);
+  }finally{console.error=old;}
 });
 
 test("a request whose running mark is refused is not started",async()=>{
