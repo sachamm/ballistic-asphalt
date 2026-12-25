@@ -105,7 +105,7 @@ export function characterEncounter({gm=true}={}) {
       {id:"x1",name:"Portable extinguisher",extinguisher:true,ready:true,ge:1,resource:"3 uses"},
       {id:"gr1",name:"Grenade",grenade:true,ready:true,grenadeOrdinal:"Grenade 1 of 2",grenadeActionLabel:"Smoke grenade, 1 of 2",ge:0,resource:"timer 3 s",timerUnavailable:LONG,timerHelpId:id("timer-help"),throwUnavailable:"Movement is not complete.",throwHelpId:id("throw-help")},
       {id:"la1",name:"Grenade launcher",launcher:true,ready:true,launcherFireable:true,launcherNextFuse:"timer",weaponActionLabel:"Grenade launcher",launcherFireUnavailable:LONG,launcherFireHelpId:id("launcher-help"),launcherRange:8,launcherToHit:9,ge:2,resource:"2 rounds"},
-      {id:"tw1",name:"Tripod gun",tripod:true,ready:true,weaponActionLabel:"Tripod gun",tripodLabel:"Tripod gun, weapon 1 of 1",tripodPosition:"deployed",tripodMoveMode:"carried",tripodMoveText:"Pick up tripod",tripodMoveLabel:"Pick up tripod: Tripod gun",tripodMoveUnavailable:LONG,tripodMoveHelpId:id("tripod-move"),tripodFireUnavailable:LONG,tripodFireHelpId:id("tripod-fire"),tripodReloads:true,tripodMagazines:options("Tripod magazine, 20 rounds, deployed"),tripodReloadUnavailable:"This tripod weapon is already full.",tripodReloadHelpId:id("tripod-reload"),ge:0,resource:"20 / 20 rounds"},
+      {id:"tw1",name:"Tripod gun",tripod:true,ready:true,weaponActionLabel:"Tripod gun",tripodLabel:"Tripod gun, weapon 1 of 1",tripodPosition:"deployed",tripodMoveMode:"carried",tripodMoveText:"Pick up tripod",tripodMoveLabel:"Pick up tripod: Tripod gun",tripodMoveUnavailable:LONG,tripodMoveHelpId:id("tripod-move"),tripodFireUnavailable:LONG,tripodFireHelpId:id("tripod-fire"),tripodReloads:true,tripodMagazineNote:"A loaded magazine holds 20 rounds, costs $550 to buy and is 2 GE while carried.",tripodMagazines:options("Tripod magazine, 20 rounds, deployed"),tripodReloadUnavailable:"This tripod weapon is already full.",tripodReloadHelpId:id("tripod-reload"),ge:0,resource:"20 / 20 rounds"},
       {id:"tm1",name:"Tripod magazine",tripodMagazine:true,ready:true,tripodLabel:"Tripod magazine",tripodPosition:"carried",tripodMoveMode:"laidDown",tripodMoveText:"Deploy tripod magazine",tripodMoveLabel:"Deploy tripod magazine: Tripod magazine",ge:2,resource:"20 / 20 rounds"},
       {id:"v1",name:"Goggles",visionGear:true,ready:false,packPosition:"worn",facePainted:true,ge:0,resource:"—",gearHelpFor:gear("v1"),gearHelp:[{id:id("v1-worn"),text:"Wear face equipment unavailable now: already worn."},{id:id("v1-carried"),text:`Remove face equipment unavailable now: ${LONG}`}]},
       {id:"ve1",name:"Vest",vest:true,ready:true,packPosition:"worn",ge:1,resource:"—",gearHelpFor:gear("ve1"),gearHelp:[]},
@@ -130,5 +130,10 @@ export const FIXTURES={
   "vehicle in an encounter (observer, read-only)":observerVehicle,
   "vehicle between encounters (GM)":vehicleIdle,
   "character on foot in an encounter (GM)":()=>characterEncounter({gm:true}),
-  "character on foot in an encounter (player)":()=>characterEncounter({gm:false})
+  "character on foot in an encounter (player)":()=>characterEncounter({gm:false}),
+  // Between encounters the loadout controls show: equipment and tripod lists, and a tripod's magazine buttons.
+  "character between encounters (GM)":()=>({...characterEncounter({gm:true}),encounterActive:false,active:false,phaseStatus:null,
+    personalPresets:options("Heavy pistol · 1 GE · $100","Rifle with a long descriptive synthetic name · 2 GE · $120"),
+    tripodPresets:options("Machine gun · 5 GE · $1150","Light laser · 5 GE · $3300 · needs a tripod battery on foot"),
+    tripodShields:options("No gunshield","1 point · +$10 · +4 lb · +1 GE","10 points · +$100 · +40 lb · +1 GE")})
 };

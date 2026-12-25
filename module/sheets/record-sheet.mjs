@@ -37,7 +37,7 @@ import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
 import {weaponAvailabilityContext} from "./weapon-availability.mjs";
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "./personal-availability.mjs";
-import {tripodRowContext} from "./tripod-controls.mjs";
+import {tripodRowContext,tripodPurchaseContext} from "./tripod-controls.mjs";
 import {pedestrianControlsContext,rubbleOnScene} from "./pedestrian-availability.mjs";
 // The pace choices offered: irritant exposure leaves only crawling or staying still.
 const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].filter(([value])=>!personalImpairment(system).crawlOnly||!["run","sprint"].includes(value)).map(([value,label])=>({value,label}));
@@ -369,6 +369,10 @@ function recordSheet(Base) {
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
         recordPersonalCharge: function(event,target) {return this._command("recordPersonalCharge",{itemId:target.dataset.itemId,note:this._input("personalChargeReason")});},
         reloadPersonal: function(event,target) {return this._command("reloadPersonal",{itemId:target.dataset.itemId,clipId:this._input(`personalSpare_${target.dataset.itemId}`),person:this._input("personalReloadHelper")});},
+        setupTripod: function() {return this._command("setupTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
+        buyTripod: function() {return this._command("buyTripod",{preset:this._input("tripodPreset"),gunshieldArmor:this._input("tripodGunshield",true)});},
+        setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",{itemId:target.dataset.itemId});},
+        buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",{itemId:target.dataset.itemId});},
         fireTripod: function(event,target) {return this._command("fireTripod",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,targetType:this._input("personalTarget"),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         changeTripod: function(event,target) {return this._command("changeTripod",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         reloadTripod: function(event,target) {return this._command("reloadTripod",{itemId:target.dataset.itemId,magazineId:this._input(`tripodMagazine_${target.dataset.itemId}`)});},
@@ -1806,6 +1810,7 @@ function recordSheet(Base) {
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
+        ...(document.type==="driver"?tripodPurchaseContext({allowed:preset=>presetAllowed(preset,worldPublications()),labelOf:presetListLabel}):{}),
         personalPresets:Object.entries(PERSONAL_PRESETS).filter(([,item])=>presetAllowed(item,worldPublications())).map(([value,item])=>({value,label:`${presetListLabel(item)} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],

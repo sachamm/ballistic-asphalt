@@ -148,12 +148,11 @@ application. #96 is a practice fixture and stays outside the install.
   forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, for
   the record sheet, item sheets, the practice, review and Region windows and the
   chat cards. Every command control is a native button with no pointer-only path.
-  The area-sweep casualty choice (#352), tripod fire, deploy and reload, sidecar
-  jettison and blade checks now have sheet controls.
+  The area-sweep casualty choice (#352), tripod purchase, fire, deploy and reload,
+  sidecar jettison and blade checks now have sheet controls.
 - **Left:**
   - sheet controls for the commands that still have none: starting an area sweep,
-    loading and firing a vehicle grenade launcher, and setting up or buying a
-    tripod, its magazine or its battery;
+    and loading and firing a vehicle grenade launcher;
   - the same measurements inside Foundry, where its own chrome supplies the colors
     of ordinary text and fields;
   - the same results by keyboard as by pointer in a live encounter;

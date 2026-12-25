@@ -31,13 +31,14 @@ arithmetic and every pass/fail rule against inputs built to fail.
 
 ## What it renders
 
-Six synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
+Seven synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
 template branches switched on as it can hold, including refusal explanations, field
 errors, disabled controls and long text:
 
 - a vehicle in an encounter, as GM, as player and as a read-only observer;
 - a vehicle between encounters, as GM (designer, campaign service, purchases);
-- a character on foot in an encounter, as GM and as player.
+- a character on foot in an encounter, as GM and as player;
+- a character between encounters, as GM (equipment and tripod purchase lists).
 
 Ten more pages in `scripts/rendered-sheet/window-fixtures.mjs` cover the system's
 other windows:
@@ -56,11 +57,11 @@ Every `<details>` is opened before measuring, so closed sections are covered.
 
 | Check | Runs | Rule |
 | --- | ---: | --- |
-| Contrast | 32 (16 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
-| Forced colors | 32 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
-| Layout | 80 (16 pages × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
-| Keyboard | 48 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
-| Forced-colors focus | 16 | The same walk in forced colors: each stop has an outline of at least 2px. |
+| Contrast | 34 (17 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
+| Forced colors | 34 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
+| Layout | 85 (17 pages × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
+| Keyboard | 51 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
+| Forced-colors focus | 17 | The same walk in forced colors: each stop has an outline of at least 2px. |
 | Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
 
 The five views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px), 1280 ×
@@ -104,7 +105,8 @@ own behavior for text fields.
 
 ## Other windows, added December 25, 2026
 
-The same run now has 209 runs over 16 pages. With the stylesheet as it was, the ten
+The same run then had 209 runs over 16 pages (222 over 17 since the between-encounters
+character page was added, still with no failure). With the stylesheet as it was, the ten
 new pages gave 8 failures and 2 host-dependent pairs. With the fixes below they give
 none. Item sheets, campaign review and the terrain form needed no change.
 

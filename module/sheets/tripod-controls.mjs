@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {tripodItem,tripodMagazineItem} from "../rules/personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
+import {personalLoadedPrice} from "../rules/personal-equipment.mjs";
+import {PRESETS} from "../data/equipment.mjs";
 import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable} from "../rules/personal-readiness.mjs";
 
 const sentence=({reason,remedy})=>[reason,remedy].filter(Boolean).join(" ");
@@ -33,11 +35,27 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
   }
   if(tripodReloadable(item)) {
     const reload=tripodReloadBlocker({person,weapon:item,items,state});
+    // What a new magazine costs and weighs on the character, shown before the purchase buttons.
+    let tripodMagazineNote="";
+    try{const magazine=tripodMagazine(item.system.personalProfile);tripodMagazineNote=`A loaded magazine holds ${magazine.system.ammunition.max} rounds, costs $${magazine.system.cost} to buy and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried.`;}catch{/* A profile with no magazine: the service refuses when sent. */}
     Object.assign(context,{
-      tripodReloads:true,
+      tripodReloads:true,tripodMagazineNote,
       tripodMagazines:tripodReloadMagazines(item,items).map(entry=>({value:idOf(entry),label:`${nameOf(entry)} · ${entry.system.ammunition.value} rounds · ${position(entry)}`})),
       tripodReloadUnavailable:reload?sentence(reload):"",tripodReloadHelpId:reload?`${sheetId}-tripod-reload-unavailable-${id}`:""
     });
   }
   return context;
+}
+
+// The choices for adding a tripod weapon between encounters: every eligible
+// vehicle weapon the world's publications allow, labelled with the bulk and
+// the loaded price the service charges, and the gunshield sizes on offer.
+// `allowed(preset)` and `labelOf(preset)` are the sheet's publication helpers.
+export function tripodPurchaseContext({allowed=()=>true,labelOf=preset=>preset.name}={}) {
+  const tripodPresets=eligibleTripodPresets().filter(key=>allowed(PRESETS[key])).map(key=>{
+    const item=tripodWeapon(key);
+    return {value:key,label:`${labelOf(PRESETS[key])} · ${item.system.ge} GE · $${personalLoadedPrice(item)}${(PRESETS[key].system.energyCost??0)>0?" · needs a tripod battery on foot":""}`};
+  });
+  const tripodShields=Array.from({length:TRIPOD_GUNSHIELD_MAX_POINTS+1},(_,points)=>({value:points,label:points?`${points} point${points===1?"":"s"} · +$${points*TRIPOD_GUNSHIELD_COST_PER_POINT} · +${points*TRIPOD_GUNSHIELD_WEIGHT_PER_POINT} lb · +${TRIPOD_GUNSHIELD_GE} GE`:"No gunshield"}));
+  return {tripodPresets,tripodShields};
 }
