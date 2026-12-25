@@ -8,6 +8,7 @@ import {pedestrianSpeed} from "../rules/pedestrians.mjs";
 import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
@@ -120,6 +121,8 @@ export async function areaSweep(actor, payload, state, user, {
         if (distance > 0 && distance < range) throw new Error(`${other.name ?? other.actor.name} blocks the firing line.`);
       }
     }
+    // Classic pp. 37, 58: as for a single target.
+    const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
     const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
     if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
       throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
@@ -135,6 +138,7 @@ export async function areaSweep(actor, payload, state, user, {
       second,
       range,
       obscured,
+      height,
       speed: pedestrianSpeed(target.actor.system)
     });
   }
@@ -171,6 +175,7 @@ export async function areaSweep(actor, payload, state, user, {
       visibility: sightPenalty(gunner.system, lit.blinded) + lit.night + vision.paint - cloudSteps(entry.obscured),
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
     });
+    if (entry.height) modifiers.height = entry.height;
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
   }
 

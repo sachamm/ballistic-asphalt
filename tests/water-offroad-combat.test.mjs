@@ -328,7 +328,7 @@ test("smoke and paint work in water the vehicle can drive in and are refused pas
     water("River",depth,AT_DROPPER);
     const ammunition=weapon.system.ammunition.value,label=`${preset}, ${suspension}, ${depth} ft`;
     if(refused) {
-      await assert.rejects(drop(),new RegExp(`works only in water the vehicle can drive in; this vehicle is in ${depth} ft of water \\(its limit is ${suspension==="offroad"?3:1.5} ft\\)`),label);
+      await assert.rejects(drop(),new RegExp(`^Error: ${{smoke:"Smoke",paint:"Paint",tearGasSmoke:"Tear gas"}[preset]} works only in water the vehicle can drive in; this vehicle is in ${depth} ft of water \\(its limit is ${suspension==="offroad"?3:1.5} ft\\)`),label);
       assert.equal(weapon.system.ammunition.value,ammunition,label);assert.equal(scene.drawings.length,0,label);
     } else {
       assert.match(await drop(),new RegExp(`placed ${preset==="tearGasSmoke"?"tear gas":preset} field in water \\(River\\); port roll`),label);
