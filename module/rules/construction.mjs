@@ -4,6 +4,7 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
+import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
 
 // Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
@@ -18,6 +19,8 @@ export const BODIES = {
   luxury: [800,1800,5500,19,0,20,10], wagon: [800,1800,5500,14,7,20,10],
   pickup: [900,2100,6500,13,11,22,11], camper: [1400,2300,6500,17,7,30,14],
   van: [1000,2000,6000,24,6,30,14],
+  // Racing bodies (Compendium 1990 p. 75). Their price includes a racing suspension that cannot be changed.
+  formulaOne: [6500,600,4000,15,0,22,10], canAm: [6500,800,4500,18,0,24,12], sprint: [5600,300,3200,10,0,15,7],
   cycleLight: [200,250,800,4,0,10,4], cycleMedium: [300,300,1100,5,0,11,5], cycleHeavy: [400,350,1300,7,0,12,6],
   trikeLight: [250,300,1600,8,0,11,5], trikeMedium: [300,500,2100,10,0,12,6], trikeHeavy: [400,700,2800,12,0,14,7], trikeXL: [550,950,3500,14,0,16,8]
 };
@@ -100,8 +103,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
-  const suspensionCost = (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
-  let handlingClass = (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
+  // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at
+  // heavy (checked below), so nothing else reads an off-road or other suspension the body does not have.
+  const racing = isRacingBody(body) ? RACING_BODIES[body] : null;
+  const suspensionCost = racing ? 0 : (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
+  let handlingClass = racing ? racing.handling : (small ? [0,1,2,2] : [1,2,3,2])[suspensionIndex] + (body === "subcompact" ? 1 : 0) + (reversed && trike ? 1 : 0);
   const [costFactor, weightFactor] = ARMOR[armorType];
   // Metal's cost factor carries its finish (p. 49: a laser-reflective finish adds 10%, no weight).
   const [metalCost] = metalFactors(metalFinish);
@@ -241,7 +247,12 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(items.filter(item=>(item.system??item).kind==="rollCage"&&(item.system??item).location!=="cargo").reduce((count,item)=>count+((item.system??item).quantity??1),0)>1)errors.push("Install only one integral roll frame.");
   if (cycle ? wheels !== 2 : trike ? wheels !== 3 : ![4,6].includes(wheels)) errors.push("Wheel count does not match the body family.");
-  if (wheels === 6 && ["subcompact","compact"].includes(body)) errors.push("This body cannot use six wheels.");
+  if (wheels === 6 && (["subcompact","compact"].includes(body) || racing)) errors.push("This body cannot use six wheels.");
+  if (racing) {
+    if (suspension !== "heavy") errors.push("A racing body comes with its own suspension. Leave the suspension choice at heavy; it adds no cost.");
+    if (crew - 1 + passengers > racing.others) errors.push(racing.others ? "This racing body seats the driver and one gunner or passenger." : "This racing body seats the driver only.");
+    if (!racing.wheelguards && items.some(item => (item.system ?? item).kind === "wheelguard" && (item.system ?? item).location !== "cargo")) errors.push("This racing body cannot mount wheelguards.");
+  }
   if (cycle && chassis !== "standard") errors.push("Cycle frames require a standard chassis.");
   const ramFaces=items.filter(item=>RAM_FACE_KINDS.includes((item.system??item).kind)&&(item.system??item).location!=="cargo").map(item=>item.system??item);
   if(cycle&&ramFaces.length)errors.push("Cycles cannot carry a real or decoy ram face.");
