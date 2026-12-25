@@ -83,6 +83,8 @@ import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRef
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {switchJammer,jammerOn} from "./radar-jammer.mjs";
+import {atadUnit,atadConnected,atadEntered,atadSeen,atadSees,iffFriend} from "../rules/automatic-targeting.mjs";
+import {connectAtad,setAtadRange,setIffCode} from "./automatic-targeting.mjs";
 import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
@@ -2131,6 +2133,8 @@ async function startEncounter(user) {
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
+  // What each automatic targeting sensor has inside as the first phase begins: only what comes in later is fired on.
+  try{state.atad=targetingSnapshot(state,actors);}catch{/* a sensor that could not look now looks at the first phase end */}
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat, the
@@ -2287,6 +2291,8 @@ async function advancePhase(user,payload) {
     delete state.legacyGrenadeHold;
   }
   const summaries=await automaticFire(state);
+  // Automatic targeting fires on what has come inside its critical range (Compendium 1990 p. 87).
+  summaries.push(...await automaticTargeting(state));
   // Guided missiles in flight move on, and those that arrive are rolled for (Compendium 1990 p. 77).
   summaries.push(...await missileFlight(state));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
@@ -2617,6 +2623,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
+  if(action==="connectAtad")return connectAtad(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="setIffCode")return setIffCode(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
@@ -2725,7 +2734,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","continueSpecial","deployGuardPair","deployTurret","takeControl","recoverSpin","openBoostBottle","switchOverdrive","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -2747,6 +2756,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText});
   if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
   // Switching the radar jammer is a firing action (Compendium 1990 p. 90; #27).
+  // Changing the distance automatic targeting watches is a firing action (Compendium 1990 p. 87; #27).
+  if(action==="setAtadRange"){await assertMovementComplete(state);return setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,forget:async weapon=>{const key=`${actor.uuid}|${weapon.id}`;if(state.atad?.[key]){delete state.atad[key];await saveEncounter(state);}}});}
   if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);return ejectPods(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
@@ -4014,6 +4025,9 @@ async function computerGunnerFire(actor,payload,state,user) {
   const order=gunnerOrder(actor.system.turnState?.gunnerOrders,gunner.id,state.id),refusal=gunnerFireRefusal({order,turn:state.turn,phase:state.phase});
   if(refusal)throw new Error(refusal);
   const shared=sharedSetRefusal(actor.items.contents,gunner);if(shared)throw new Error(shared);
+  // A friend-or-foe identifier holds its fire on a vehicle that answers with the right password (Compendium 1990 p. 89).
+  const ordered=foundry.utils.fromUuidSync(order.target);
+  if(ordered?.actor?.type==="vehicle"&&iffFriend(actor.items.contents,ordered.actor.items.contents))throw new Error(`${gunner.name}: the target answers the friend-or-foe identifier with the right password; it is not fired on.`);
   const weapons=gunnerWeapons(actor.items.contents,gunner).filter(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state));
   if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
   const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:0},state,user,{automatic:true,computerOverride:0});
@@ -4034,6 +4048,61 @@ async function fireScheduled(actor,weapon,first,plan,state) {
   if(!again)try{assertSupportedRecord(actor);again=supportedTarget(plan());}catch(error){again=fail(error);}
   if(again instanceof Error||!sameValue(again.key,shot.key))return [`${actor.name}, ${weapon.name}: automatic fire not resolved; ${again instanceof Error?again.message.replace(/\.$/,""):"its weapon or target changed while its dice were rolled"}; nothing was spent`];
   return commitShots(actor,[{shot,rolled}],state);
+}
+// The end of a phase for automatic targeting (Compendium 1990 p. 87). Each connected weapon's sensor looks at the
+// counters inside its critical range and arc. One that was not there when it last looked has come in, and the weapon
+// fires at the nearest such, as automatic fire, unless it has fired this turn. What the sensor saw is kept in the
+// encounter, by weapon and distance: a weapon just connected, or given a new distance, has not looked yet.
+// The weapons a vehicle's automatic targeting watches for now. One a working computer gunner fires is left to the
+// gunner (Compendium 1990 p. 88): a link made later can put a connected weapon in a gunner's set.
+const targetingWeapons=actor=>{const held=new Set(computerGunners(actor.items.contents).flatMap(gunner=>gunnerWeapons(actor.items.contents,gunner).map(weapon=>weapon.id)));return actor.items.contents.filter(item=>atadConnected(item)&&!held.has(item.id)&&item.system.durability.value>0&&!(item.system.onSidecar&&!actor.system.sidecar?.attached));};
+// The encounter's vehicles and pedestrians on foot inside this weapon's critical range and arc, measured center to center.
+function targetingInside(actor,source,weapon,state) {
+  const first=tokenPose(source).pose,inside=[];
+  for(const target of source.parent.tokens.contents) {
+    if(target.id===source.id||!["vehicle","driver"].includes(target.actor?.type)||!state.participants.includes(target.actor.uuid)||(target.actor.type==="driver"&&target.actor.system.onFoot===false))continue;
+    const second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
+    if(range<=weapon.system.atadRange&&vehicleArc(first,second,weapon.system.mount,actor.system.design.body,{onSidecar:Boolean(weapon.system.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))inside.push({uuid:target.uuid,range,target});
+  }
+  return inside;
+}
+// What every sensor has inside as an encounter starts.
+function targetingSnapshot(state,actors) {
+  const memory={};
+  for(const actor of actors) {
+    if(actor?.type!=="vehicle"||actor.system.destroyed||!atadUnit(actor.items.contents))continue;
+    const source=encounterCounters(actor,state)[0];if(!source)continue;
+    for(const weapon of targetingWeapons(actor))memory[`${actor.uuid}|${weapon.id}`]={range:weapon.system.atadRange,uuids:targetingInside(actor,source,weapon,state).map(entry=>entry.uuid)};
+  }
+  return memory;
+}
+async function automaticTargeting(state) {
+  const reports=[],memory={...(state.atad??{})};
+  for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
+    const unit=atadUnit(actor.items.contents),source=unit&&encounterCounters(actor,state)[0];if(!source)continue;
+    const sensor=unit.system.sensor==="radar"?"radar":"laser";
+    // Its own jammer stops its radar (p. 90). What it saw is dropped: it looks afresh when the jammer is off.
+    if(sensor==="radar"&&jammerOn(actor,state)){for(const weapon of targetingWeapons(actor))delete memory[`${actor.uuid}|${weapon.id}`];continue;}
+    for(const weapon of targetingWeapons(actor)) {
+      const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=targetingInside(actor,source,weapon,state);
+      memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
+      const entered=atadEntered(before,inside);if(!entered.length)continue;
+      if(weapon.system.lastFired===turnKey(state)){reports.push(`${actor.name}, ${weapon.name}: automatic targeting holds; the weapon has fired this turn`);continue;}
+      for(const {target} of entered) {
+        const name=target.name||target.actor.name;
+        if(target.actor.type==="vehicle"&&iffFriend(actor.items.contents,target.actor.items.contents)){reports.push(`${actor.name}, ${weapon.name}: ${name} answers the friend-or-foe identifier; not fired on`);continue;}
+        const aim=()=>{const shot=aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0});if(!atadSees(sensor,shot.obscured))throw new Error("its laser sensor does not see through the cloud");return shot;};
+        // One it cannot fire on (out of sight, behind a cloud) is passed over for the next nearest.
+        try{aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
+        if(sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
+        reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Automatic targeting: ${text}`));
+        break;
+      }
+    }
+  }
+  state.atad=memory;
+  return reports;
 }
 // The end of a phase for the guided missiles in flight (Compendium 1990 p. 77): each flies on toward its target, and
 // one that reaches it is rolled for. One that has lost its sight of the target, its fuel or (wire-guided) its firer

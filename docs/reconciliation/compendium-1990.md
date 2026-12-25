@@ -169,7 +169,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | One-hit radar-hiding coat | New | Radar rules; one extra DP over a side | No | 87 |
 | Amphibious conversion | New | Boats (#28) | No | 87 |
 | Anti-theft system | New | Dischargers | No | 87 |
-| Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | No | 87 |
+| Automatic targeting sensor | New | Reaction fire at a set range; laser, radar or sonar types | Part: laser and radar; no sonar | 87 |
 | Autopilot and its software | New | Computer-driven movement with its own handling | No | 87–88 |
 | Computer gunner and its software | New | Non-character gunner with orders and a skill of 0 | Part: the gunner; no software package, no roll for confused orders | 88 |
 | Radio blocker | New | Radio and radar rules | No | 87–88 |
@@ -182,7 +182,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |
 | Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes; towing waits for trailers | 89–90 |
-| Friend-or-foe identifier | New | Automatic targeting sensor or computer gunner | No | 89 |
+| Friend-or-foe identifier | New | Automatic targeting sensor or computer gunner | Part: the vehicle's; no personal or sonar one | 89 |
 | Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |

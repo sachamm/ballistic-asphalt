@@ -14,6 +14,7 @@ import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
 import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
+import {ATAD_KIND,atadSensorCost} from "./automatic-targeting.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
 import {fireInsulated,fireInsulationBuild,fireInsulationCovered,fireInsulationErrors} from "./fire-insulation.mjs";
 import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
@@ -272,6 +273,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       if (item.type === "weapon" && data.mount === "turret") mountSpaces.turret += jacket.space; else usedSpaces += jacket.space;
     }
   }
+  // Automatic targeting (Compendium 1990 p. 87): $1,000 for each weapon or linked set connected, once for the vehicle
+  // however many units it carries, with a sidecar's weapons counted.
+  if(items.some(item=>(item.system??item).kind===ATAD_KIND&&(item.system??item).location!=="cargo"))cost+=atadSensorCost(items);
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
   // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
   const tankErrors=[];let tankGallons=0,tanks=0;

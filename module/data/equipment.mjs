@@ -250,6 +250,11 @@ PRESETS.wireMissile = compendiumWeapon(77,"Wire-guided missile",6,"3d6",2000,100
 for(const key of ["radarMissile","wireMissile"])PRESETS[key].flags["ballistic-asphalt"].supplementalSources=[{publication:COMPENDIUM,page:34,fields:["burstRadius"]}];
 PRESETS.radarJammer = {name:"Radar jammer",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarJammer",cost:3000,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
 PRESETS.radarDetector = {name:"Radar detector",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"radarDetector",cost:300,weight:0,spaces:0,requiresPlant:true,durability:{value:1,max:1}}};
+// Compendium pp. 87 and 89: automatic targeting, with a laser or a radar sensor, and the friend-or-foe identifier
+// (rules/automatic-targeting.mjs). The unit's price grows by $1,000 for each weapon or linked set connected to it.
+PRESETS.atadLaser = {name:"Automatic targeting unit, laser sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"laser",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
+PRESETS.atadRadar = {name:"Automatic targeting unit, radar sensors",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:87}}},system:{kind:"atad",sensor:"radar",cost:4000,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
+PRESETS.iff = {name:"Friend-or-foe identifier",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"iff",cost:200,weight:0,spaces:0,repairClass:"computer",durability:{value:1,max:1}}};
 // Compendium p. 88: the computer gunner, which fires one weapon or linked set at a target it is given
 // (rules/computer-gunner.mjs). It is lost with the power unit.
 PRESETS.computerGunner = {name:"Computer gunner",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:88}}},system:{kind:"computerGunner",cost:6000,weight:10,spaces:0,repairClass:"computer",requiresPlant:true,durability:{value:1,max:1}}};

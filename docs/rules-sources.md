@@ -9828,3 +9828,51 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
   entered.
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
 - The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).
+
+## Automatic targeting and the friend-or-foe identifier, December 25, 2026 (Issue #27, step 10)
+
+Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read from the page image.
+
+- The logic unit is $4,000, and a sensor for each weapon or set of linked weapons connected to it is $1,000. No
+  weight or space (`module/rules/automatic-targeting.mjs`).
+- Each connected weapon has a critical range of 0 to 10 inches, set before combat or as a firing action.
+- When a solid object bigger than a basketball comes inside that range and into the weapon's arc, the weapon fires
+  at it at once, as automatic fire, though the weapon is aimed at the object and not straight out.
+- A crew member can still fire a connected weapon. A weapon fires once a turn, whoever or whatever fires it.
+- Laser sensors do not work through smoke or paint. Radar sensors do not find a target hidden from radar: on a
+  roll of 1 to 4 on one die, a radar jammer hides its vehicle (p. 90).
+- The friend-or-foe identifier is $200, no weight or space. Joined to automatic targeting or a computer gunner,
+  it checks a target first: one with an identifier and the right password is not fired on.
+
+**Decisions, for Sacha to confirm.**
+- The sensor looks at the end of each phase, after that phase's movement, with the phase's other automatic fire.
+  "At once" is that phase end, not the moment in the move.
+- "Comes inside" compares what is inside now with what was inside when the sensor last looked. It first looks as
+  the encounter starts, before anyone moves. What is already inside then, or when its range is changed, has not
+  come in and is not fired on. A counter that leaves and returns has come in again.
+- When more than one has come in, the weapon fires at the nearest it is allowed to fire on.
+- The objects are the encounter's vehicles and pedestrians on foot. Debris, obstacles, dropped weapons and
+  grenades do not set it off; the GM rules on those.
+- Range is measured between the centers of the two counters, as for any shot.
+- The shot is automatic fire: skill 0, no targeting computer, no sustained-fire bonus.
+- Each connected weapon fires by itself. Connected weapons in one link share a $1,000 sensor but are not fired
+  together by the unit.
+- The $1,000 for each sensor is worked out with the vehicle's price from the weapons connected and the links
+  between them as they are, so it follows a link made or broken later. After the first build only the GM connects
+  or removes a weapon; the owner may change the range between encounters.
+- A computer gunner cannot use automatic targeting (p. 88). A weapon a computer gunner fires cannot be connected,
+  a connected weapon cannot be joined to a computer gunner, and if a link made later puts a connected weapon in a
+  gunner's set, the unit leaves that weapon to the gunner.
+- A vehicle uses one working unit, laser or radar, and pays for its sensors once. A radar unit does nothing while
+  its own vehicle's jammer is on, and looks afresh when the jammer is switched off.
+- The identifier needs no separate joining price: the page gives none. A fitted, working one covers the vehicle's
+  automatic targeting and computer gunners.
+- The password is text on the identifier's record. Foundry sends every record to every player's computer, so it is
+  hidden from other players' sheets but is not secret.
+- A jammer's die against a radar unit is rolled each time the unit would fire on its vehicle.
+
+**Not built.**
+- Sonar sensors, which work only between a unit and a target both in water (boats, #28).
+- The radar-proof coating (p. 87) that also hides a vehicle from radar sensors.
+- The personal identifier for someone on foot, and the sonar identifier for torpedoes.
+- A cloud between the sensor and something already inside does not make it "come in" again when the cloud clears.
