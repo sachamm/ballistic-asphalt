@@ -60,9 +60,24 @@ test("the line starts where its direction leaves the counter and runs on end to 
   // A turned counter: the same side, measured from its own heading.
   line=smokeLine({...car,pose:{x:10,y:10,rotation:90}},{x:10,y:0},1);
   assert.ok(Math.abs(line.edge-0.25)<1e-9);assert.ok(Math.abs(line.counters[0].y-9.25)<1e-9);
-  // Along a diagonal the edge is reached at the nearer of the two sides.
+  // At an angle the first counter starts past the car's nearest corner, so it touches the car and never overlaps it.
   line=smokeLine(car,{x:11,y:9},1);
-  assert.ok(Math.abs(line.edge-0.25*Math.SQRT2)<1e-9);assert.equal(Math.round(line.bearing),45);
+  assert.equal(Math.round(line.bearing),45);
+  // The front right corner (half an inch ahead, a quarter to the right) lies 0.75/sqrt(2) along a 45-degree line.
+  assert.ok(Math.abs(line.edge-0.75/Math.SQRT2)<1e-9);
+  // To the left the bearing is 270, never negative.
+  assert.equal(smokeLine(car,{x:0,y:10},1).bearing,270);
+  // No corner of the car lies inside the first counter, at any angle.
+  for(let degrees=0;degrees<360;degrees+=7) {
+    const radians=degrees*Math.PI/180,aim={x:10+Math.sin(radians)*5,y:10-Math.cos(radians)*5},laid=smokeLine(car,aim,1),[first]=laid.counters;
+    const ux=Math.sin(radians),uy=-Math.cos(radians);
+    let nearest=Infinity;
+    for(const [forward,right] of [[0.5,0.25],[0.5,-0.25],[-0.5,-0.25],[-0.5,0.25]]) {
+      const corner={x:10+right,y:10-forward},along=(corner.x-first.x)*ux+(corner.y-first.y)*uy,across=Math.abs((corner.x-first.x)*-uy+(corner.y-first.y)*ux);
+      if(across<0.25-1e-9){assert.ok(along<=-0.5+1e-9,`corner inside the counter at ${degrees} degrees`);nearest=Math.min(nearest,-0.5-along);}
+    }
+    assert.ok(laid.edge>=0.25-1e-9&&laid.edge<=Math.hypot(0.5,0.25)+1e-9,`reach at ${degrees} degrees`);
+  }
   assert.throws(()=>smokeLine(car,{x:10,y:10},2),/away from the vehicle's center/);
   assert.throws(()=>smokeLine(car,{x:10,y:2},0),/Smoke counters/);
 });
@@ -129,4 +144,17 @@ test("fired unaimed along its fixed line, a right-mounted smoke rocket lays its 
   // The car's right edge is at x 550; each counter is turned a quarter turn about its own center.
   assert.deepEqual([...scene.drawings].map(drawing=>[Math.round(drawing.x+drawing.shape.width/2),Math.round(drawing.y+drawing.shape.height/2),Math.round(drawing.rotation)]),[[600,550,90],[700,550,90]]);
   assert.equal(weapon.system.ammunition.value,0);
+});
+
+test("an unaimed smoke rocket beside the scene's edge still lays the counters that fit",async()=>{
+  allow();
+  const p=driver("Gunner"),a=vehicle("Edge car",p);game.actors.push(p,a);
+  // The car's center is 1.25 inches from the scene's left edge.
+  const t=token(a,100,500,0);canvas.scene=scene;
+  await command("preset",a,{preset:"lightRocketSmokeRocket"});const weapon=a.items.at(-1);weapon.system.mount="left";
+  await command("build",a);await command("start");
+  await command("automatic",a,{itemId:weapon.id,person:p.id});
+  let report="";for(let phase=0;phase<5&&!scene.drawings.length;phase++)report=await phases(1);
+  assert.match(report,/smoke line of 2 counters/);assert.doesNotMatch(report,/unaimed shot spent/);
+  assert.deepEqual([...scene.drawings].map(drawing=>[Math.round(drawing.x+drawing.shape.width/2),Math.round(drawing.rotation)]),[[50,270],[-50,270]]);
 });

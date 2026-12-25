@@ -3536,7 +3536,8 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
   // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
   if(data.kind==="projectedSpikes"||smokeLineLength(data)) {
-    const point=movementPreview(ray,{distance:smokeLineLength(data)?tokenPose(token).length+1:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
+    // The smoke line's point gives only its direction, so it is taken close to the center and cannot leave the scene.
+    const point=movementPreview(ray,{distance:smokeLineLength(data)?0.01:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
     try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
     catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message);}
   }
