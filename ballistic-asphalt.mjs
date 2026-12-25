@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
 import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged, refreshRefitNotice } from "./module/sheets/record-sheet.mjs";
-import { requestTerrainWrite, registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
+import { configureTerrainFromApi, registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {CampaignReview} from "./module/sheets/campaign-review.mjs";
 import {initializeActorCounter,normalizeCounter} from "./module/services/counters.mjs";
 import {TerrainRegionConfig,addTerrainHeaderControl} from "./module/sheets/terrain-region-config.mjs";
+import {terrainTagRecord} from "./module/services/terrain-regions.mjs";
 import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./module/sheets/edge-wall-config.mjs";
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
@@ -28,7 +29,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready",()=>{
-  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:(region,data)=>requestTerrainWrite(region,data),openTerrainRegion:region=>TerrainRegionConfig.open(region)};
+  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region)};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
 });
 Hooks.on("preCreateActor",initializeActorCounter);
