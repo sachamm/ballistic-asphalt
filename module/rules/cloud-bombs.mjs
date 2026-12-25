@@ -17,7 +17,7 @@ export const isCloudBomb=data=>data?.cloudBomb===true;
 export const cloudBombMixes=dice=>dice>=CLOUD_BOMB_TO_HIT;
 // What a live cloud's field record carries: the encounter it was laid in and the phase at whose end it bursts.
 export const cloudBombRecord=state=>({cloudBomb:{encounter:state.id,bursts:phaseStamp(state)+CLOUD_BOMB_FUSE}});
-// Whether a field bursts at the end of this phase. `done`: the ids of fields that already have.
+// Whether a field bursts at the end of this phase. The caller keeps the ids of fields that already have.
 export function cloudBombDue(hazard,state) {
   const record=hazard?.cloudBomb;
   return Boolean(record&&typeof record==="object"&&record.encounter===state.id&&Number.isSafeInteger(record.bursts)&&phaseStamp(state)>=record.bursts);

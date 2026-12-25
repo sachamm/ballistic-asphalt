@@ -4856,9 +4856,11 @@ async function cloudBombBursts(state) {
   const scene=encounterScene(state);if(!scene)return [];
   const done=new Set(state.cloudBursts??[]),due=scene.drawings.filter(drawing=>!done.has(drawing.id)&&cloudBombDue(drawing.getFlag(ID,"hazard"),state));
   if(!due.length)return [];
-  const scale=scene.grid.size*15/scene.grid.distance,zones=roadZones(scene,scale,state),reports=[],vehicles=[];
+  const scale=scene.grid.size*15/scene.grid.distance,zones=roadZones(scene,scale,state),reports=[],vehicles=[];let burst=0;
   for(const drawing of due) {
+    // A cloud that is no longer a field on the scene is marked done and bursts nothing.
     const zone=zones.find(entry=>entry.drawing===drawing);if(!zone)continue;
+    burst++;
     // People on foot: two dice in or touching the cloud, whatever stands between them and its centre; one die for
     // the others within the burst radius of its centre, unless something covers them as from any burst.
     const touching=token=>zoneDistance(tokenPose(token).pose,zone)<=0.125+1e-8;
@@ -4881,5 +4883,5 @@ async function cloudBombBursts(state) {
     try{reports.push(...await engulfVehicle(actor,{engulf:CLOUD_BOMB_DAMAGE,label:"burst"},state,{heading:travelHeadingOf(pose,actor.system.speed),inherit:true,at:pose}));}
     catch(error){noteForGM(state,`cloudBomb:${actor.uuid}:${phaseStamp(state)}`,`${actor.name}: the bursting smoke cloud's damage could not be applied in full (${rejectionText(error)}); check the vehicle and apply the rest by hand.`);reports.push(`${actor.name}: the burst's damage could not be applied in full; the GM has the reason`);}
   }
-  return [`A smoke cloud bursts${reports.length?`: ${reports.join("; ")}`:"; nothing is in or near it"}.`];
+  return burst?[`${burst===1?"A smoke cloud bursts":`${burst} smoke clouds burst`}${reports.length?`: ${reports.join("; ")}`:"; nothing is in or near"}.`]:[];
 }
