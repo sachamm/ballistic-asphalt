@@ -264,6 +264,11 @@ const region = canvas.scene.regions.getName("Creek");
 await game.ballisticAsphalt.configureTerrainRegion(region, {kind: "water", depthFeet: 1});
 ```
 
+An optional third argument takes `snapshot` (from an earlier
+`game.ballisticAsphalt.terrainTagRecord(region)`) so the save is refused if the Region changed
+since. Other options are refused. If the active GM's client doesn't answer in
+time, check the Region before trying again: the save may still apply.
+
 Kinds and their extra values: `debris`, `obstacle` (optional `immovable`),
 `rubble`, `water` (`depthFeet`), `ditch` (`widthFeet`, optional `hasRamp`) and
 `fixedObstacle` (`dp`), plus `ramp` (`angle`, 0–90 degrees; see jumps below). Pass `null` instead of the data to remove the tag.

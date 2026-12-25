@@ -344,6 +344,41 @@ Since #218:
   laying down a backpack or tripod, resizing counters, and the GM's obstacle
   correction use the counter on the canvas.
 
+## Terrain Region writes (issue #197)
+
+Every terrain Region write the system makes runs on the active GM's client,
+one at a time on the queue that resolves commands and GM queries (`serialGM`
+in `module/services/gameplay.mjs`). Fixed-obstacle collisions and grenade
+blasts already resolve there as commands and call `configureTerrainRegion`
+directly. The GM terrain form and `game.ballisticAsphalt.configureTerrainRegion`
+go through `requestTerrainWrite`: on the active GM it queues locally, and from
+another GM it is a Foundry user query (`TERRAIN_QUERY`). `configureTerrainRegion`
+takes the fresh read, refuses a stale snapshot, makes one update and reads it
+back.
+
+- **What a request carries.** The tag (or `null` to remove it), an optional
+  snapshot from `terrainTagRecord` for the stale-view check, and optionally the
+  form's own save marker as the only update option. The API helper forwards
+  those and refuses the former options it can no longer honour (`also`,
+  `confirm: false`) rather than dropping them.
+- **The form's marker reaches every client.** The client sends the whole update
+  operation (`#buildRequest` in Foundry 14.371's `client/data/client-backend.mjs`),
+  the server's broadcast response copies the request's `operation`
+  (`DocumentSocketResponse` in `common/abstract/socket.mjs`) and adds only its
+  own keys, and each client passes the operation's options on to the update
+  hooks (`#handleUpdateDocuments`). So a second GM's form recognises its own save
+  when the active GM writes it. A live check with two GM clients is still to do.
+- **Unanswered queries.** Foundry stops waiting when a query times out or its
+  answer is lost; the GM's handler may still finish. Such a failure says the save
+  (or the refit work, for `requestGmQuery`) may still apply and asks for a check
+  before trying again.
+- **No re-entry.** Nothing already running inside `serialGM` may call
+  `requestTerrainWrite`; on the active GM it would wait on itself.
+- **Limit.** Edits made in Foundry's own Region sheet, or by a macro updating the
+  Region directly, can't be queued: Foundry has no conditional
+  (compare-and-set) update. The read-back and the form's overlap check report
+  some of these cases, not all.
+
 ## Queued hit progress
 
 Phase-end hits are resolved by the active GM from the encounter's queue

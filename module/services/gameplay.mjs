@@ -331,11 +331,18 @@ export async function resolveGmQuery(data,{user}={}) {
     }
   });
 }
+// A query that times out, or whose answer is lost, may still be resolved by the GM afterwards: Foundry stops waiting,
+// not the GM's handler. Such a failure says so instead of reading as "nothing happened".
+const unanswered=error=>/operation has timed out|has disconnected/i.test(String(error?.message??""));
+async function askGM(gm,name,data,uncertain) {
+  try{return await gm.query(name,data,{timeout:120000});}
+  catch(error){if(unanswered(error))throw new Error(uncertain,{cause:error});throw error;}
+}
 export async function requestGmQuery(action,actorUuid,payload={}) {
   const gm=game.users.activeGM;
   if(!gm)throw new Error("A connected GM is required for this work: the GM's client checks the rules, makes the rolls and moves the money. Nothing was changed.");
   const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
-  return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
+  return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):askGM(gm,GM_QUERY,data,"The GM's client didn't answer in time, so this work may still be done. Check the vehicle's record and the chat log before asking again.");
 }
 // A terrain tag written from the GM terrain form or the API (#197). Every terrain Region write the system makes runs
 // on the active GM's client, on the one queue: collisions and grenade blasts already resolve there as commands, and
@@ -346,6 +353,23 @@ export async function requestGmQuery(action,actorUuid,payload={}) {
 // conditional update, and the read-back and the form's overlap check report what they can.
 export const TERRAIN_QUERY=`${ID}.terrain`;
 const TERRAIN_TAG_REQUIRED="Send the terrain tag, or null to remove it.";
+const TERRAIN_UNANSWERED="The active GM's client didn't answer in time, so the terrain save may still apply. Check the Region before trying again.";
+// The only update option a terrain request may carry: the marker by which the GM terrain form recognises its own save
+// in the updateRegion hook (Foundry keeps a custom operation key when it broadcasts the update). Anything else is refused.
+function terrainOperation(operation) {
+  if(operation===null||operation===undefined)return null;
+  const marker=operation?.[ID]?.terrainWrite;
+  const plain=value=>value&&typeof value==="object"&&!Array.isArray(value);
+  if(!plain(operation)||Object.keys(operation).length!==1||!plain(operation[ID])||Object.keys(operation[ID]).length!==1||typeof marker!=="string"||!marker)
+    throw new Error("A terrain save carries only the terrain form's own save marker as an update option.");
+  return {[ID]:{terrainWrite:marker}};
+}
+// A snapshot is the text terrainTagRecord returns, or none. Anything else is refused, never read as "no check".
+function terrainSnapshot(snapshot) {
+  if(snapshot===null||snapshot===undefined)return null;
+  if(typeof snapshot!=="string")throw new Error("A terrain snapshot is the text terrainTagRecord returns.");
+  return snapshot;
+}
 export async function resolveTerrainQuery(data,{user}={}) {
   const requester=game.users.get(user?.id);
   if(!requester)throw new Error("The authenticated requesting user is unavailable.");
@@ -355,20 +379,44 @@ export async function resolveTerrainQuery(data,{user}={}) {
   if(data?.terrain===undefined)throw new Error(TERRAIN_TAG_REQUIRED);
   const region=typeof data?.regionUuid==="string"?foundry.utils.fromUuidSync(data.regionUuid):null;
   if(region?.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
-  const saved=await serialGM(()=>configureTerrainRegion(region,data.terrain,requester,{snapshot:data.snapshot??null,operation:data.operation??null}));
+  const operation=terrainOperation(data.operation);
+  const snapshot=terrainSnapshot(data.snapshot);
+  const saved=await serialGM(()=>configureTerrainRegion(region,data.terrain,requester,{snapshot,operation}));
   return saved?.uuid??region.uuid;
 }
+// Nothing already running inside serialGM may call this: on the active GM it queues behind the caller and would wait
+// on itself. The system's own terrain writers (collisions, grenade blasts) call configureTerrainRegion directly.
 export async function requestTerrainWrite(region,terrain,{snapshot=null,operation=null}={}) {
   if(!game.user?.isGM)throw new Error(TERRAIN_GM_ONLY);
   if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   if(typeof terrain==="function")throw new Error("A terrain revision runs only on the GM's own queue; send the tag itself.");
   if(terrain===undefined)throw new Error(TERRAIN_TAG_REQUIRED);
+  snapshot=terrainSnapshot(snapshot);
+  operation=terrainOperation(operation);
   const gm=game.users.activeGM;
   if(!gm)throw new Error("A connected GM is required to save terrain. Nothing was changed.");
   if(gm.id===game.user.id)return serialGM(()=>configureTerrainRegion(region,terrain,game.user,{snapshot,operation}));
   const data=JSON.parse(JSON.stringify({regionUuid:region.uuid,terrain,snapshot,operation}));
-  const uuid=await gm.query(TERRAIN_QUERY,data,{timeout:120000});
+  const uuid=await askGM(gm,TERRAIN_QUERY,data,TERRAIN_UNANSWERED);
   return (uuid&&foundry.utils.fromUuidSync(uuid))||region;
+}
+// game.ballisticAsphalt.configureTerrainRegion(region, data, options?): the macro and console helper. Before #197 it
+// also took the user and {snapshot, confirm, operation, also}. Across a query it forwards what still applies: a
+// snapshot for the stale-view check and the form's save marker. The read-back always runs (confirm: true is accepted),
+// and extra changes in the same update stay with the system's own services. A user, when still passed, must be the
+// one calling. Anything else is refused rather than dropped.
+export async function configureTerrainFromApi(region,data,...rest) {
+  if(rest.length>2)throw new Error("configureTerrainRegion takes the Region, the terrain tag and an options object.");
+  // The former (region, data, user, options) form: the user must be the one calling.
+  if(rest.length===2||rest[0]?.documentName==="User") {
+    const user=rest.shift();
+    if(user!==null&&user!==undefined&&user?.id!==game.user?.id)throw new Error("configureTerrainRegion saves as the user running it; it can't save for another user.");
+  }
+  const options=rest[0]??{};
+  if(typeof options!=="object"||Array.isArray(options))throw new Error("configureTerrainRegion's options must be an object.");
+  const unsupported=Object.keys(options).filter(key=>!["snapshot","operation","confirm"].includes(key)||key==="confirm"&&options.confirm!==true&&options.confirm!==undefined);
+  if(unsupported.length)throw new Error(`configureTerrainRegion no longer takes ${unsupported.join(", ")}: the save is written on the active GM's queue and always read back; pass only snapshot and the form's operation marker.`);
+  return requestTerrainWrite(region,data,{snapshot:options.snapshot??null,operation:options.operation??null});
 }
 // The requester's own report card, already resolved, so the GM's command hook leaves it alone.
 export async function requestGmQueryReport(action,actorUuid,payload={}) {
