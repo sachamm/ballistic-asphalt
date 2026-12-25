@@ -114,6 +114,11 @@
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,
   instead of reporting that it started.
+- Throwing a grenade, setting its timer, and loading or firing a vehicle's
+  grenade launcher are no longer reported as done when the save is refused.
+  The grenade or round stays where it was and the message says what was used.
+  If a grenade is spent but its flight can't be saved, the message tells the
+  GM to resolve it by hand rather than repeat it.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
