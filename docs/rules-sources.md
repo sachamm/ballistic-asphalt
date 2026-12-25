@@ -7329,9 +7329,11 @@ their rules work. The engine fault table (p. 53) is the next step.
 additive, and is locked with a part's other stats after the first build. The
 settlement rolls first, reads the vehicle again, and applies everything in one
 update that also clears the recorded hits. A refused update applies nothing and
-the next attempt rolls again. Recorded hits carry their encounter's id. Hits left
-from another encounter are dropped unsettled, and nothing is recorded outside
-an encounter.
+the next attempt rolls again. Recorded hits and the turn's fire record carry
+their encounter's id. Hits left from another encounter are dropped unsettled,
+and nothing is recorded outside an encounter. A retried end of turn whose fire
+step was already saved skips the settlement, so a tank the fire has just burned
+to 0 DP is breached at the next phase end, in the turn its fire check belongs to.
 
 **Our readings, for Sacha to confirm or change** (numbered on from step 1).
 11. *The +2 and +3 are fire modifiers in their own right, for that turn only.*

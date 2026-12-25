@@ -20,20 +20,23 @@ export function gasHitPaths(actor,changes,hit,state) {
   if(!state?.active||!state.id)return paths;
   for(const {id,loss} of changes) {
     const item=actor.items.get(id);
-    if(!(loss>0)||!item||!(gasEngineItem(item)||fuelTankItem(item))||item.system.location==="cargo")continue;
+    if(!(loss>0)||!item||!(gasEngineItem(item)||fuelTankItem(item))||item.system.location==="cargo"||item.system.onSidecar)continue;
     paths.set(id,{"system.gas.hits":[...recordedHits(item),{amount:loss,hot:hotHit(hit),encounter:state.id}]});
   }
   return paths;
 }
 
 // This turn's fire record on the vehicle: the engine's damage so far and the chances already earned.
-function fireRecord(actor,turn) {
-  const saved=actor.system.turnState?.gasFire;
-  if(!plain(saved)||saved.turn!==turn)return {turn,engine:{damage:0,hot:false},chances:[]};
+function fireRecord(actor,state) {
+  const saved=actor.system.turnState?.gasFire,turn=state.turn,encounter=state.id,unreadable=()=>new Error(`${actor.name}: its saved fuel fire record cannot be read; nothing was applied. The GM reviews the vehicle's turn state.`);
+  if(saved===undefined||saved===null)return {encounter,turn,engine:{damage:0,hot:false},chances:[]};
+  if(!plain(saved)||!Number.isSafeInteger(saved.turn)||typeof saved.encounter!=="string")throw unreadable();
+  // Another turn's or another encounter's record is spent.
+  if(saved.turn!==turn||saved.encounter!==encounter)return {encounter,turn,engine:{damage:0,hot:false},chances:[]};
   const engine=plain(saved.engine)&&Number.isSafeInteger(saved.engine.damage)&&saved.engine.damage>=0&&typeof saved.engine.hot==="boolean"?saved.engine:null;
   const chances=Array.isArray(saved.chances)&&saved.chances.every(entry=>plain(entry)&&Number.isSafeInteger(entry.chance)&&entry.chance>=1&&entry.chance<=6&&typeof entry.cause==="string")?saved.chances:null;
-  if(!engine||!chances)throw new Error(`${actor.name}: its saved fuel fire record cannot be read; nothing was applied. The GM reviews the vehicle's turn state.`);
-  return {turn,engine:{damage:engine.damage,hot:engine.hot},chances:chances.map(({chance,cause})=>({chance,cause}))};
+  if(!engine||!chances)throw unreadable();
+  return {encounter,turn,engine:{damage:engine.damage,hot:engine.hot},chances:chances.map(({chance,cause})=>({chance,cause}))};
 }
 
 // Settles recorded engine and tank hits and breached tanks at a phase end. Returns report lines.
@@ -49,13 +52,15 @@ export async function settleGasoline(actor,state,{roll}) {
   const first=read();
   const due=first.tanks.filter(tank=>tank.hits.length||tank.stale||settleTank(tank.state,1)!==null);
   if(!first.engineHits.length&&!first.engineStale&&!due.length)return [];
+  // Read before any die is rolled, so an unreadable record stops with nothing rolled.
+  fireRecord(actor,state);
   // Roll first: one leak die for each tank breached for the first time.
   const leaks=new Map();
   for(const tank of due)if(tank.state.dp===0&&!tank.state.breached)leaks.set(tank.item.id,(await roll("1d6")).total);
   // Then read again: nothing it settles may have changed while the dice were rolled.
   const now=read();
   if(now.facts!==first.facts)throw new Error(`${actor.name}: its engine or a fuel tank changed while its damage was being settled; nothing was applied. Advance again to retry.`);
-  const record=fireRecord(actor,state.turn),effects=[],items=[],reports=[];
+  const record=fireRecord(actor,state),effects=[],items=[],reports=[];
   if(now.engineHits.length||now.engineStale) {
     for(const hit of now.engineHits){record.engine.damage+=hit.amount;record.engine.hot||=hit.hot;effects.push({modifier:ENGINE_HIT_FIRE_MODIFIER,expires:state.turn});}
     items.push({_id:now.engine.id,system:{gas:{hits:[]}}});
@@ -82,7 +87,7 @@ export async function settleGasoline(actor,state,{roll}) {
 // the explosion chance. Rolls one die for each check unless the vehicle already burns. `update` receives the spent
 // fire record, to be saved with the end-of-turn update.
 export async function gasEndTurn(actor,state,{roll,extinguisher,volatileWeapons,update}) {
-  const engine=gasEngineOf(actor.items.contents),record=fireRecord(actor,state.turn),reports=[];
+  const engine=gasEngineOf(actor.items.contents),record=fireRecord(actor,state),reports=[];
   const checks=[...record.chances];
   if(engine) {
     const chance=engineFireChance({damageThisTurn:record.engine.damage,dp:engine.system.durability.max,hot:record.engine.hot});
@@ -93,6 +98,6 @@ export async function gasEndTurn(actor,state,{roll,extinguisher,volatileWeapons,
     const die=(await roll("1d6")).total,fire=die<=check.chance;ignited||=fire;
     reports.push(`${actor.name}: ${check.cause}; fire check 1d6 ${die} against ${check.chance}: ${fire?"fire":"no fire"}`);
   }
-  if(record.engine.damage||record.chances.length)update["system.turnState.gasFire"]={turn:state.turn,engine:{damage:0,hot:false},chances:[]};
+  if(record.engine.damage||record.chances.length)update["system.turnState.gasFire"]={encounter:state.id,turn:state.turn,engine:{damage:0,hot:false},chances:[]};
   return {ignited,reports,extinguisher:engine?gasExtinguisherChance(extinguisher):extinguisher,explosive:Boolean(engine)||volatileWeapons,explosionChance:engine?gasExplosionChance(volatileWeapons):1};
 }

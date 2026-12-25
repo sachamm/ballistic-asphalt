@@ -192,7 +192,8 @@ const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray
 const dataOf=item=>item?.system??item;
 export const gasEngineItem=item=>dataOf(item)?.kind==="plant"&&plainObject(dataOf(item).gas)&&isGasEngine(dataOf(item).gas.engine);
 export const fuelTankItem=item=>dataOf(item)?.kind==="fuelTank";
-const installed=items=>items.filter(item=>dataOf(item).location!=="cargo");
+// Installed in the body: not stowed as cargo and not on a sidecar.
+const installed=items=>items.filter(item=>dataOf(item).location!=="cargo"&&!dataOf(item).onSidecar);
 // The installed combustion engine, or null on an electric vehicle.
 export const gasEngineOf=items=>installed(items).find(gasEngineItem)??null;
 // A tank item's state, as tankDamage reads it. Throws on a record it cannot read.
@@ -201,7 +202,8 @@ export function tankState(item) {
   if(!fuelTankItem(item)||!plainObject(gas))throw new RangeError("This fuel tank's record cannot be read.");
   const [dp]=FUEL_TANKS[choice(gas.tank,Object.keys(FUEL_TANKS),"fuel tank")];
   const gallons=finite(gas.gallons,"Tank capacity",{min:1,integer:true});
-  return {type:gas.tank,gallons,dp:finite(data.durability?.value,"Tank DP",{min:0,max:dp,integer:true}),breached:gas.breached===true,fuel:finite(gas.fuel,"Fuel",{min:0,max:gallons})};
+  if(typeof gas.breached!=="boolean")throw new RangeError("This fuel tank's record cannot be read.");
+  return {type:gas.tank,gallons,dp:finite(data.durability?.value,"Tank DP",{min:0,max:dp,integer:true}),breached:gas.breached,fuel:finite(gas.fuel,"Fuel",{min:0,max:gallons})};
 }
 // Gallons the engine can draw: every installed tank that is not destroyed.
 export function fuelAvailable(items) {

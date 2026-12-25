@@ -2039,8 +2039,10 @@ async function advancePhase(user,payload) {
   let settled=false;
   while(state.pending.length){await resolveQueueHead(state,summaries);settled=true;}
   if(settled)await clearHitRecords().catch(()=>{});
-  // Engine and fuel tank hits, and tanks left at 0 DP, are settled once the phase's hits are in (#28).
-  for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")summaries.push(...await settleGasoline(actor,state,{roll}));}
+  // Engine and fuel tank hits, and tanks left at 0 DP, are settled once the phase's hits are in (#28). A retry
+  // after the end-of-turn fire step was saved skips this: that attempt already settled the phase's hits, and a tank
+  // the fire then burned to 0 DP is breached at the next phase end, in the turn its fire check belongs to.
+  if(!(state.phase===5&&endTurnFireDone(state)))for(const uuid of state.participants){const actor=await fromUuid(uuid);if(actor?.type==="vehicle")summaries.push(...await settleGasoline(actor,state,{roll}));}
   // End-of-turn fire is applied once per phase end: a retry after the fire
   // step was saved repeats its reports instead of rolling it again.
   const fireDone=state.phase===5?endTurnFireDone(state):null,fireFrom=summaries.length;

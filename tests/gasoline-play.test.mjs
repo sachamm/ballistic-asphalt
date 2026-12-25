@@ -77,7 +77,7 @@ test("a hit on the engine is recorded with its damage, then settled at the phase
   assert.match(report,/Engine hit \(3, 2 damage\); fire modifier \+2 this turn for each hit/);
   assert.deepEqual(recordedHits(engine),[]);
   assert.deepEqual(car.system.turnState.fireEffects.filter(effect=>effect.modifier===2),[{modifier:2,expires:1},{modifier:2,expires:1}]);
-  assert.deepEqual(car.system.turnState.gasFire,{turn:1,engine:{damage:5,hot:true},chances:[]});
+  assert.deepEqual(car.system.turnState.gasFire,{encounter:"duel",turn:1,engine:{damage:5,hot:true},chances:[]});
   // Settled once: another phase end adds nothing.
   await command("next");
   assert.equal(car.system.turnState.fireEffects.length,2);
@@ -96,7 +96,7 @@ test("five points to the engine in a turn give a 1 in 6 fire check at the end of
     const report=await phases(5);
     assert.match(report,new RegExp(`Engine took 5 damage this turn; fire check 1d6 ${die} against ${laser?2:1}: ${burns?"fire":"no fire"}`));
     assert.equal(car.system.burning,burns);
-    assert.deepEqual(car.system.turnState.gasFire,{turn:1,engine:{damage:0,hot:false},chances:[]});
+    assert.deepEqual(car.system.turnState.gasFire,{encounter:"duel",turn:1,engine:{damage:0,hot:false},chances:[]});
   }
 });
 
@@ -300,8 +300,8 @@ test("unreadable saved records stop instead of reading as defaults",async()=>{
   fuelTank.system.gas.gallons=0;
   assert.throws(()=>tankState(fuelTank),/Tank capacity/);
   fuelTank.system.gas.gallons=10;
-  car.system.turnState={gasFire:{turn:1,engine:{damage:-1,hot:false},chances:[]}};
-  await command("start");car.system.turnState.gasFire={turn:1,engine:{damage:-1,hot:false},chances:[]};
+  car.system.turnState={gasFire:{encounter:"duel",turn:1,engine:{damage:-1,hot:false},chances:[]}};
+  await command("start");car.system.turnState.gasFire={encounter:"duel",turn:1,engine:{damage:-1,hot:false},chances:[]};
   car.system.armor.front.value=0;
   await command("damage",car,{side:"front",amount:1});
   await assert.rejects(command("next"),/saved fuel fire record cannot be read/);
@@ -321,7 +321,7 @@ test("nothing is recorded outside an encounter, and another encounter's hits are
   const report=await command("next");
   assert.doesNotMatch(report,/Engine hit|Fuel tank/);
   assert.deepEqual(recordedHits(engine),[]);assert.deepEqual(recordedHits(fuelTank),[]);
-  assert.deepEqual(car.system.turnState.gasFire,{turn:1,engine:{damage:0,hot:false},chances:[]});
+  assert.deepEqual(car.system.turnState.gasFire,{encounter:"duel",turn:1,engine:{damage:0,hot:false},chances:[]});
   assert.deepEqual(car.system.turnState.fireEffects??[],[]);
 });
 
@@ -337,4 +337,43 @@ test("a tank emptied of DP outside an encounter is still breached at the next ph
 
 test("a part's engine and fuel state is locked with its other stats after the first build",()=>{
   assert.ok(ITEM_STAT_FIELDS.includes("gas"));
+});
+
+test("a retried end of turn does not breach a tank the fire has just burned to 0 DP",async()=>{
+  const {car,fuelTank}=await gasCar();
+  await command("start");
+  await phases(4);
+  // Burning, with the tank on its last point: the end-of-turn fire takes it to 0 DP.
+  car.system.burning=true;fuelTank.system.durability.value=1;
+  // Ignition 12, no suppressant, explosion die 6; then the turn's save fails once after the fire step is recorded.
+  dice({"2d6":[12],"1d6":[6,6]});
+  const set=game.settings.set;let failed=false;
+  game.settings.set=async(scope,key,value)=>{if(!failed&&value?.turn===2){failed=true;throw new Error("save refused");}return set(scope,key,value);};
+  await assert.rejects(command("next"),/save refused/);
+  assert.equal(failed,true);
+  assert.equal(fuelTank.system.durability.value,0);
+  assert.equal(saved.turn,1);assert.equal(saved.phase,5);
+  // The retry skips the settlement with the fire step: no breach in turn 1.
+  await command("next");
+  assert.equal(saved.turn,2);assert.equal(saved.phase,1);
+  assert.equal(fuelTank.system.gas.breached,false);
+  assert.equal(fuelTank.system.gas.fuel,10);
+  // It is breached at the end of turn 2's first phase, and its check and modifier belong to turn 2.
+  dice({"1d6":[1]});
+  assert.match(await command("next"),/Fuel tank breached; leak 1d6 1/);
+  assert.deepEqual(car.system.turnState.gasFire,{encounter:"duel",turn:2,engine:{damage:0,hot:false},chances:[{chance:2,cause:"Fuel tank breached"}]});
+  assert.deepEqual(car.system.turnState.fireEffects.filter(effect=>effect.modifier===3),[{modifier:3,expires:2}]);
+});
+
+test("a fire record from another encounter or of the wrong shape is never used",async()=>{
+  const {car}=await gasCar();
+  car.system.turnState={gasFire:{encounter:"earlier",turn:1,engine:{damage:9,hot:true},chances:[{chance:6,cause:"old"}]}};
+  await command("start");
+  car.system.turnState.gasFire={encounter:"earlier",turn:1,engine:{damage:9,hot:true},chances:[{chance:6,cause:"old"}]};
+  dice({"2d6":[12]});
+  assert.doesNotMatch(await phases(5),/fire check/);
+  assert.equal(car.system.burning,false);
+  car.system.turnState.gasFire="bad";
+  await phases(4);
+  await assert.rejects(command("next"),/saved fuel fire record cannot be read/);
 });
