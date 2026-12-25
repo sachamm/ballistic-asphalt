@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In a stopped vehicle whose driver is out, someone else aboard can take the
+  driver's seat in five turns (Classic p. 30). The driver is put out beside the
+  vehicle.
 - Someone else can take over a moving vehicle whose driver is out (Classic
   p. 30). A gunner or passenger in the front seat gets full control, with every
   maneuver at +D2. A sidecar passenger can only steer. Neither can drive and
