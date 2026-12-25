@@ -21,6 +21,8 @@ node scripts/check-rendered-sheet.mjs --handlebars <tools-dir> --report <file.js
 - It needs Node 22 or later and a local Chrome, Chromium or Edge. Set `BA_BROWSER` to
   choose the executable.
 - Handlebars is not a repository dependency, so the script takes its location.
+- `--part 1/4` to `--part 4/4` split the pages between four copies that can run at the same time. Give each its own
+  report file. All the parts together are the full check.
 - The browser runs headless with a throwaway profile, which is removed on exit. It
   loads no network resource.
 - The exit code is 1 when any measurement fails. The script is not part of
@@ -63,6 +65,7 @@ Every `<details>` is opened before measuring, so closed sections are covered.
 | Keyboard | 51 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
 | Forced-colors focus | 17 | The same walk in forced colors: each stop has an outline of at least 2px. |
 | Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
+| Designer and equipment search | 1 | With the sheet's own live-totals code and a stand-in for the construction rules: typing in a field updates the totals and problems, each problem marks and describes its field, its button moves to that field by Enter, changing the field clears the problem, and the search keys move to the presets and clear the box. |
 
 The five views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px), 1280 ×
 1024 at 400% zoom (320 × 256 CSS px), 320 × 480 at 100%, and 1280 × 720 with text alone

@@ -40,7 +40,7 @@ export function vehicleEncounter({gm=true}={}) {
     jumpMarkerAngle:30,airborne:"Airborne: 2 of 4 inches flown.",falling:"Falling: impact in phase 4.",specialManeuver:"Bootlegger reversal",edgeCorner:"One corner hangs over an edge.",edgeLanding:"Landed on its side after an edge drop.",crash:"skid",
     conditionLabel:"Dry road, level.",conditionChoices:[{label:"Surface",input:"surface",options:options("Dry","Wet","Oil")},{label:"Bank",input:"bank",options:options("Level","Banked left","Banked right")}],
     designChoices:[{label:"Body",name:"body",locked:true,options:options("Midsize")},{label:"Tires",name:"tire",options:options("Puncture resistant")}],designFlags:[{name:"streamlined",label:"Streamlined",checked:true},{name:"reversed",label:"Reversed layout",locked:true}],
-    design:{wheels:4,budget:0},stats:{weight:5480,maxLoad:5760,cost:18250,usedSpaces:13,spaces:13,acceleration:5,topSpeed:120,handlingClass:3,errors:["Over the space limit by 1 space."]},
+    design:{wheels:4,budget:0},stats:{weight:5480,maxLoad:5760,cost:18250,usedSpaces:13,spaces:13,acceleration:5,topSpeed:120,handlingClass:3,errors:["Interior space exceeded.","Budget exceeded."]},designStatus:"2 design problems.",
     crew:[{id:"p1",name:"Synthetic driver",role:"driver"},{id:"p2",name:"Synthetic gunner with a long name",role:"gunner"}],people:[{id:"p1",name:"Synthetic driver"}],
     serviceFunds:"$4,200",weapon:false,tires:[{label:"Front left",value:6,max:9,index:0},{label:"Front right",value:0,max:9,index:1,missing:true},{label:"Rear left",value:0,max:9,index:2,wheelLost:true}],
     weaponsConcealed:!gm,facings:options("Front","Rear","Left","Right","Top","Underbody"),

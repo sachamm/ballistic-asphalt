@@ -52,5 +52,7 @@ export function sheetPages(handlebarsDir) {
     const entry=Object.hasOwn(WINDOWS,name)?WINDOWS[name]:null;if(!entry)throw new Error(`Unknown fixture: ${name}`);
     return page(entry.html?entry.html():template(entry.template)(entry.context()),options,entry);
   };
-  return {pageScript,render};
+  // The designer's own live-totals code, run in the page by the designer check.
+  const designerScript=readFileSync(join(root,"module/sheets/design-totals.mjs"),"utf8").replace(/^export /gm,"");
+  return {pageScript,designerScript,render};
 }

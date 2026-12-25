@@ -4,7 +4,10 @@
 // cannot: computed contrast, forced-colors rendering, reflow at 320 CSS px and
 // at 200% zoom, and the real Tab order with its focus indicator.
 //
-//   node scripts/check-rendered-sheet.mjs --handlebars <dir> [--report <file>] [--screenshots <dir>]
+//   node scripts/check-rendered-sheet.mjs --handlebars <dir> [--report <file>] [--screenshots <dir>] [--part <i>/<n>]
+//
+// --part checks every n-th page starting at the i-th, so n copies can share the work at the same time, each with its
+// own report. The keyboard sequences on single pages run in part 1.
 //
 // <dir> holds an installed `handlebars` package (node_modules/handlebars). It
 // is not a repository dependency; install it outside the repository.
@@ -24,7 +27,9 @@ import {evaluateRun,summarize,walkStops} from "./rendered-sheet/verdicts.mjs";
 const argument=name=>{const index=process.argv.indexOf(`--${name}`);return index<0?null:process.argv[index+1];};
 const handlebarsDir=argument("handlebars"),reportPath=argument("report"),shots=argument("screenshots");
 if(!handlebarsDir){console.error("Pass --handlebars <dir with node_modules/handlebars>. See docs/rendered-sheet-verification.md.");process.exit(2);}
-const {pageScript,render}=sheetPages(handlebarsDir);
+const [part,parts]=(argument("part")??"1/1").split("/").map(Number);
+if(!Number.isInteger(part)||!Number.isInteger(parts)||part<1||part>parts){console.error("--part is <i>/<n>, such as 2/4.");process.exit(2);}
+const {pageScript,designerScript,render}=sheetPages(handlebarsDir);
 const VIEWS={
   "1280 × 720 at 100%":{width:1280,height:720,scale:1},
   "1280 × 720 at 200% zoom (640 × 360 CSS px)":{width:640,height:360,scale:2},
@@ -66,7 +71,7 @@ try{
     const backward=(await walkStops(async()=>{await browser.key("Tab",{shift:true});return focused();},limit)).map(stop=>stop.index);
     return {expected,forward,backward};
   };
-  for(const fixture of [...Object.keys(FIXTURES),...Object.keys(WINDOWS)]) {
+  for(const fixture of [...Object.keys(FIXTURES),...Object.keys(WINDOWS)].filter((_,index)=>index%parts===part-1)) {
     for(const theme of ["dark","light"]) {
       await open(fixture,{theme,view:VIEWS["1280 × 720 at 100%"]});
       runs.push({check:"contrast",fixture,theme,samples:await browser.evaluate("baContrast()"),edges:await browser.evaluate("baButtonEdges()"),checkboxes:await browser.evaluate("baCheckbox()")});
@@ -89,6 +94,7 @@ try{
     await open(fixture,{theme:"dark",view:VIEWS["1280 × 720 at 100%"],forced:true});
     runs.push({check:"forced-focus",fixture,...await tabWalk()});
   }
+  if(part===1) {
   // Native keys on a disclosure and a button, once: Enter and Space toggle a summary; Enter and Space click a button.
   await open("vehicle in an encounter (GM)",{theme:"dark",view:VIEWS["1280 × 720 at 100%"],details:false});
   const keys=await (async()=>{
@@ -100,6 +106,31 @@ try{
     return {summary:states,buttonClicks:await browser.evaluate("window.baClicks")};
   })();
   runs.push({check:"native-keys",...keys});
+  // The designer and the equipment search by keyboard alone, with the sheet's own code. The figures come from a small
+  // stand-in for the construction rules: $18,250, and too full unless streamlining is off.
+  await open("vehicle between encounters (GM)",{theme:"dark",view:VIEWS["1280 × 720 at 100%"]});
+  await browser.evaluate(`(()=>{${designerScript}
+    const root=document.querySelector("form"),named=name=>root.querySelector('[name="system.design.'+name+'"]');
+    bindDesignTotals(root,"synthetic",({design})=>({weight:5480,maxLoad:5760,cost:18250,usedSpaces:13,spaces:design.streamlined?12:14,acceleration:5,topSpeed:120,handlingClass:3,
+      errors:[...(design.streamlined?["A racing body cannot be streamlined."]:[]),...(design.budget&&design.budget<18250?["Budget exceeded."]:[])]}));
+    root.addEventListener("click",event=>{const button=event.target.closest('[data-action="goToDesignField"]');if(button)goToDesignCause(button);});
+    const search=root.querySelector('[data-input="equipmentSearch"]');
+    bindEquipmentKeys({search,select:root.querySelector('[data-input="preset"]'),clear:()=>{window.baCleared=true;}});
+    window.baDesigner=()=>({status:root.querySelector("[data-design-status]").textContent,spaces:root.querySelector('[data-total="spaces"]').textContent,
+      errors:[...root.querySelectorAll("[data-design-errors] li")].map(row=>row.querySelector("p").textContent),
+      linked:["streamlined","budget"].filter(name=>{const field=named(name),ids=(field.getAttribute("aria-describedby")??"").split(" ");return field.getAttribute("aria-invalid")==="true"&&ids.some(id=>id&&root.querySelector("#"+CSS.escape(id))?.closest("[data-design-errors]"));}),
+      focus:document.activeElement.name||document.activeElement.dataset?.input||document.activeElement.dataset?.action||""});
+    window.baFocus=selector=>{root.querySelector(selector).focus();return true;};
+    return true;})()`);
+  const designer=[],step=async()=>designer.push(await browser.evaluate("baDesigner()"));
+  await browser.evaluate(`baFocus('[name="system.design.budget"]')`);await browser.send("Input.insertText",{text:"5"});await step();
+  await browser.evaluate(`baFocus('[data-design-errors] li:first-child button')`);await browser.key("Enter");await step();
+  await browser.key(" ");await step();
+  await browser.evaluate(`baFocus('[data-input="equipmentSearch"]')`);await browser.send("Input.insertText",{text:"gun"});await browser.key("ArrowDown");await step();
+  await browser.evaluate(`baFocus('[data-input="equipmentSearch"]')`);await browser.key("Escape");await step();
+  runs.push({check:"designer",steps:designer,searchCleared:await browser.evaluate(`window.baCleared===true&&document.querySelector('[data-input="equipmentSearch"]').value===""`)});
+  await shot("designer by keyboard");
+  }
 }finally{await browser.close();}
 
 const results=runs.map(run=>({...evaluateRun(run),run}));
