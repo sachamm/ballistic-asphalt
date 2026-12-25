@@ -2360,10 +2360,11 @@ async function advancePhase(user,payload) {
     // An engine fault's forced slowing, and its own item change, go into the same update (#28).
     if(gas.speed)update["system.speed"]=gas.speed(update["system.speed"]??actor.system.speed);
     if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
+    // With overdrive switched off, a vehicle above its own top speed loses 15 mph a turn (p. 90). It goes first: where
+    // a spent boost bottle's slowing is due as well, the greater one is already planned and the bottle adds nothing.
+    if(actor.system.turnState?.airborne==null)summaries.push(...overdriveEndTurn(actor,state,update));
     // Once a boost bottle's five turns are over, a vehicle above its top speed loses 10 mph a turn (p. 53).
     if(actor.system.turnState?.airborne==null)summaries.push(...boostEndTurn(actor,state,update));
-    // With overdrive switched off, a vehicle above its own top speed loses 15 mph a turn (p. 90).
-    if(actor.system.turnState?.airborne==null)summaries.push(...overdriveEndTurn(actor,state,update));
     // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
     if(actor.system.turnState?.airborne==null)summaries.push(...slopeEndTurn(actor,update));
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];

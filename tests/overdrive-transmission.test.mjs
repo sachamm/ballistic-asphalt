@@ -289,3 +289,11 @@ test("a short reverse stop gives plain zero, and a racing body takes the transmi
   const racer=construction({...base,body:"canAm",chassis:"heavy",plant:"car3",items:[part("heavyTransmission")]});
   assert.ok(!racer.errors.some(error=>/transmission/i.test(error)),racer.errors.join(" "));
 });
+test("with a spent bottle and overdrive off together, the turn's end gives one slowing, the greater, and clears both records",async()=>{
+  const {car:record,id}=await boostedCar("overdrive");
+  record.system.turnState.boost={encounter:id,opened:1};record.system.turnState.overdrive={encounter:id,on:false};record.system.speed=115;
+  // The turn-end order: overdrive, then the bottle.
+  const update={},lines=[...overdriveEndTurn(record,{id,turn:5},update),...boostEndTurn(record,{id,turn:5},update)];
+  assert.equal(lines.length,1);assert.match(lines[0],/slows to 100 mph/);
+  assert.equal(update["system.speed"],100);assert.equal(update["system.turnState.overdrive"],null);assert.equal(update["system.turnState.boost"],null);
+});
