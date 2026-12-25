@@ -43,20 +43,23 @@ export const CHOOSE_OBSTACLE = "Choose a fixed-obstacle Region on this counter's
 export const STATIONARY_VEHICLE = "A stationary vehicle does not collide with a fixed obstacle; there is no collision speed.";
 export const RAMPLATE_NOT_AUTOMATED = "A ramplate is defined against another vehicle only (Classic p. 57), so a ramplate impact with a fixed obstacle is not automated. The GM adjudicates it with the damage tools.";
 
+// The Region kinds the fixed-obstacle collision resolves: a DP-rated fixed obstacle, and a crash barrier (#12).
+export const FIXED_OBSTACLE_KINDS = Object.freeze(["fixedObstacle", "crashBarrier"]);
+
 /**
  * Fixed-obstacle choices among saved Region sources ({id,name,terrain}) on a
  * counter's scene and level. The command and the record sheet share it, so
  * the sheet's unavailable state carries the command's own refusal.
  */
 export function fixedObstacleChoices(sources) {
-  const tagged = (Array.isArray(sources) ? sources : []).filter(source => source?.terrain?.kind === "fixedObstacle");
+  const tagged = (Array.isArray(sources) ? sources : []).filter(source => FIXED_OBSTACLE_KINDS.includes(source?.terrain?.kind));
   // An obstacle whose shape or data cannot be converted is listed with the
   // reason the command would give, not offered for selection.
   const unsupported = [], options = [];
   for (const source of tagged) {
     const [problem] = sceneTerrainRegions([source], 1).unsupported;
     if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
-    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.dp} DP)` });
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.dp} DP`})`, unbreakable: source.terrain.kind === "crashBarrier" });
   }
   if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
   // Same name and DP would be indistinguishable: add the Region id to those labels.
@@ -104,7 +107,7 @@ export function counterTouchesPolygon(counter, polygon, { tolerance = TOUCH_TOLE
  * leading face (front, or rear while reversing; "auto" picks it); a Sideswipe
  * scrapes a side the GM names.
  */
-export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: dm } = {}, { speed }) {
+export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: dm } = {}, { speed, unbreakable = false }) {
   finite(speed, "Vehicle speed");
   const selected = choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   if (speed === 0) throw new Error(STATIONARY_VEHICLE);
@@ -112,12 +115,13 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
   let facing;
   if (selected === "head-on") {
     facing = side === AUTOMATIC ? leading : choice(side, ["front", "rear"], "head-on facing");
-    if (dm === undefined || dm === null || dm === "") throw new Error(OBSTACLE_DM_REQUIRED);
+    // A crash barrier never breaks, so there is no speed after a breach and no DM to enter.
+    if (!unbreakable && (dm === undefined || dm === null || dm === "")) throw new Error(OBSTACLE_DM_REQUIRED);
   } else {
     if (side === AUTOMATIC || side === undefined) throw new Error(SIDESWIPE_SIDE_REQUIRED);
     facing = choice(side, ["left", "right"], "sideswipe side");
   }
-  const value = selected === "head-on" ? obstacleDm(dm) : null;
+  const value = selected === "head-on" && !unbreakable ? obstacleDm(dm) : null;
   return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: value, obstacleDmLabel: value === null ? null : value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value) };
 }
 
@@ -151,6 +155,27 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
     vehicleDamage: objectDamage, objectDamage, remainingDp: dp - objectDamage, destroyed,
     stopped: type === "head-on" && !destroyed, slides: type === "sideswipe" && !destroyed,
     finalSpeed, hazard
+  };
+}
+
+/**
+ * Sacha's ruling of 2026-12-24 (#12, Classic pp. 5, 22): a crash barrier can't be broken and stops the car. The
+ * car takes half its normal crash damage, rounded down. A Head-On stops it dead, as the wall of a ditch does; a
+ * Sideswipe (at Swipe-Speed) keeps its speed and slides along the barrier, as with any fixed object. The
+ * coordinator's reading: the damage is halved after the vehicle's damage modifier and before armor. The barrier
+ * takes none.
+ */
+export function crashBarrierCollision({ type, speed, weight, damageRoll = 0 }) {
+  choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
+  nonnegative(speed, "Vehicle speed");
+  if (speed === 0) throw new Error(STATIONARY_VEHICLE);
+  finite(damageRoll, "Modified ram roll", { integer: true });
+  const dm = damageModifier(weight), headOn = type === "head-on", collisionSpeed = headOn ? speed : Math.ceil(speed / 20) * 5;
+  const combinedRoll = Math.max(0, damageRoll), full = Math.floor(combinedRoll * dm);
+  return {
+    type, collisionSpeed, dice: ramDice(collisionSpeed), dm, combinedRoll, damageGiven: full,
+    vehicleDamage: Math.floor(full / 2), objectDamage: 0, remainingDp: null, destroyed: false, stopped: headOn, slides: !headOn,
+    finalSpeed: headOn ? 0 : speed, hazard: Math.max(1, Math.ceil(collisionSpeed / 10))
   };
 }
 

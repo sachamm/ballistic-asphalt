@@ -29,6 +29,13 @@ export function terrainRegionData(raw) {
     if(raw.immovable!==undefined&&typeof raw.immovable!=="boolean")throw new RangeError("Obstacle immovable must be true or false.");
     return raw.immovable?{kind,immovable:true}:{kind};
   }
+  // A banked-turn marker (#12, Classic p. 15): the map direction of the inside of the turn, clockwise degrees
+  // with 0 up the map, and whether the bank is steep.
+  if(kind==="banked") {
+    if(raw.steep!==undefined&&typeof raw.steep!=="boolean")throw new RangeError("Steep bank must be true or false.");
+    const direction=finite(raw.direction,"Bank direction (degrees)",{min:0,max:360});
+    return {kind,direction:direction===360?0:direction,steep:raw.steep===true};
+  }
   return {kind};
 }
 
@@ -330,7 +337,7 @@ export function terrainEventCandidates(contacts,regions=null,{waterControlLoss=f
 // The loss is a "control-loss" step in place of the water hazard; it stops
 // the move. Only the first water reached does this.
 const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required","water-control-loss"]);
-export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch"]);
+export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch","curb"]);
 export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[],waterControlLoss=false}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
   let debrisTriggered=false,controlLost=false;
@@ -378,8 +385,13 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
           if(effect.outcome==="cross")own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
           else own.push({type:"note",id,name,kind,code:`ditch-${effect.outcome}`,effect});
         }
+      } else if(kind==="curb") {
+        // Sacha's ruling of 2026-12-24 (#12): every curb is a D3 hazard (the p. 15 hazard list, over p. 62's
+        // D1), once per phase like other obstacles, with no tire damage.
+        own.push({type:"hazard",id,name,kind,difficulty:3});
       } else if(kind==="rubble")own.push({type:"note",id,name,kind,code:"rubble-blocked"});
       else if(kind==="fixedObstacle")own.push({type:"note",id,name,kind,code:"fixed-obstacle",dp:region.dp});
+      else if(kind==="crashBarrier")own.push({type:"note",id,name,kind,code:"fixed-obstacle",unbreakable:true});
       if(!own.length)return null;
       // Automated steps keep their contact pose: conditions (oil) and the crash
       // heading are read there, never at the saved final position.

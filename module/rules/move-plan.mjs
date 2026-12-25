@@ -12,6 +12,7 @@ import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
 import {surfaceAlong,straddleDifficulty} from "./surface-footprint.mjs";
+import {bankAtPoint} from "./banking.mjs";
 
 // Extracted alpha semantics. Source-conformance oracles remain a separate gate.
 // All geometry is in tabletop inches and clockwise degrees around counter centers.
@@ -44,7 +45,11 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // it. A counter in flight is off the ground; a scene with no surface Regions and no unmarked-ground setting
   // keeps the recorded surface.
   const ground=flight?null:surfaceAlong(terrainRegions.length?sceneTerrainRegions(terrainRegions,geometry.scale).regions:[],path,{length:geometry.length,width:geometry.width,body,reversed},unmarkedGround);
-  const moveConditions=ground?{...conditions,surface:ground.surface}:conditions;
+  // A banked-turn Region under the counter's centre as the maneuver begins sets the bank for it (#12, p. 15),
+  // from the marked direction and the counter's facing. Regions there that disagree are left to the GM: the
+  // bank set by hand applies. A counter in flight is on no bank.
+  const bank=flight||payload.kind==="straight"||!terrainRegions.length?null:bankAtPoint(sceneTerrainRegions(terrainRegions,geometry.scale).regions,geometry.pose);
+  const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
   let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded;
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
   // is refused if any part of its path is in water. Reversing (+D1) and road
@@ -72,5 +77,5 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // landing on another counter with the collision tools. Likewise a grounded
   // counter passes under a counter in flight until that one lands.
   if(!flight)for(const other of obstacles)if(!other.airborne&&path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(other.pose,other.length,other.width))))throw new MovePlanRejection("movement-contact",`Movement contacts ${other.name}; resolve the collision instead.`);
-  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(ground?{ground}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
+  return {version:projected?2:1,profile:"legacy-alpha-unverified",preview,path,spent,difficulty,special,...(ground?{ground}:{}),...(bank?{bank}:{}),...(flight?{airborne:flight}:{}),...(projected?{continuousPreview,tokenPatch:projected.patch}:{})};
 }

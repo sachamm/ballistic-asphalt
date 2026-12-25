@@ -14,7 +14,11 @@ export const TERRAIN_REGION_KINDS = [
   "obstacle",
   "rubble",
   "fixedObstacle",
-  "ramp"
+  "ramp",
+  // #12: a curb (a D3 hazard to cross), an unbreakable crash barrier and a banked-turn marker.
+  "curb",
+  "crashBarrier",
+  "banked"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];
@@ -755,7 +759,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     contact => contact.kind === "rubble" && (contact.entered || contact.contactAfterStart || contact.endedInside)
   );
   const fixedObstaclesContacted = contacts.filter(
-    contact => contact.kind === "fixedObstacle" && (contact.entered || contact.contactAfterStart)
+    contact => ["fixedObstacle", "crashBarrier"].includes(contact.kind) && (contact.entered || contact.contactAfterStart)
   );
   const endingSurfaces = contacts.filter(
     contact => ["paved", "gravel", "offroad"].includes(contact.kind) && contact.endedInside
