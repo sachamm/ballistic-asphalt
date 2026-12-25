@@ -53,6 +53,8 @@ import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {hubForTire} from "../rules/armored-hubs.mjs";
+import {POD_SIDES,podOn,podWeapons,podded,podIntercept,podDamage} from "../rules/weapon-pods.mjs";
+import {configureWeaponPods,podWeapon} from "./equipment.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
 import {interceptWheelguard,interceptHub,burnWheelguards,configureGuardPair,deployGuardPair,finishGuardOperations,removeEquipment,mayRemoveEquipment,REMOVE_AFTER_BUILD,mayAddEquipment,ADD_AFTER_BUILD} from "./wheelguards.mjs";
@@ -1505,7 +1507,11 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const flame=flameHit(hit);
   const component=item=>{const insulated=flame&&fireInsulated(item.system),armor=insulated?0:componentArmorShield(item.system);items[item.id]={pod:Boolean(item.system.rocketPod),rockets:item.system.rockets??0,...(armor?{armor}:{}),...(insulated?{insulated:true}:{})};return {id:`item:${item.id}`,value:insulated?insulatedValue(item.system.durability.value):item.system.durability.value+armor};};
   // A discharger is outside the armor (Compendium 1990 p. 85): it is never a component a penetrating hit reaches.
-  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)).map(component);
+  // A weapon in a pod is outside the armor too (p. 83): it is reached through its pod, never from inside.
+  const weapons=mount=>installed.filter(item=>item.type==="weapon"&&item.system.mount===mount&&!isDischarger(item.system)&&!podded(item)).map(component);
+  // Enemy fire on a side that carries a pod may strike the pod first: its armor, then its weapons, then the side.
+  const sidePod=!hit.collision&&!hit.turret&&POD_SIDES.includes(side)?podOn(installed,side):null;
+  const pod=sidePod?{id:sidePod.id,capacity:sidePod.system.capacity,armor:sidePod.system.guardArmor?.value??0,weapons:podWeapons(installed,side).map(component)}:null;
   const people=occupants(actor,state).filter(person=>person.id!==sidecarRiderId(actor)),gear={};
   const crew=people.map(person=>{gear[person.id]=personGear(person);return {id:`crew:${person.id}`,value:Math.max(0,person.system.health.value)+(!hit.collision||impactArmorActive(person.system)?person.system.bodyArmor.value:0),mortal:true,impactProtection:protectedCrew(installed,person.id),impactArmor:impactArmorActive(person.system),flameProtection:Boolean((hit.flamethrower||hit.flameCloud)&&wornFireSuit(person))};});
   const plants=installed.filter(item=>item.system.kind==="plant"&&item.system.location!=="rearPlant").map(component);
@@ -1518,7 +1524,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const turret=weapons("turret");
   return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:side==="top"?turret:side==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:side==="underbody"?turret:side==="top"?[]:weapons(opposite),turret,
-    cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn};
+    cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn,...(pod?{pod}:{})};
 }
 // The damage those inputs and rolls (door die, layer and location picks, personal interception dice) give.
 function vehicleHitPlan(inputs,hit,rolls) {
@@ -1526,7 +1532,9 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
   const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst,metalLossFrom:hit.metalLossFrom??0};
-  const exposure=openDoorDamage(amount,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
+  // The pod die (p. 83): on the pod's spaces or less the pod is struck first and only what it leaves goes on.
+  const struck=inputs.pod?podIntercept(rolls.pod,inputs.pod.capacity):false,podHit=struck?podDamage(amount,inputs.pod):null,onward=podHit?podHit.remaining:amount;
+  const exposure=openDoorDamage(onward,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   armor.remaining+=exposure.direct;
   const interior=shields=>{
@@ -1541,20 +1549,24 @@ function vehicleHitPlan(inputs,hit,rolls) {
   const items=[],crew=[];
   // `value` is the part's DP with its component armor; the armor is lost first.
   const record=(id,value)=>{const info=inputs.items[id],rockets=info?.pod?{rockets:info.rockets}:{},insulated=info?.insulated===true,armor=!insulated&&Number.isSafeInteger(info?.armor)&&info.armor>0?Math.min(info.armor,value):0,from={durability:insulated?value/2:value-armor,...rockets,...(armor?{armor}:{})};return {id,from,to:{...from},insulated};};
-  for(const change of result.changes) {
+  if(podHit?.armorLost){const pod=inputs.pod;items.push({id:pod.id,from:{podArmor:pod.armor},to:{podArmor:pod.armor-podHit.armorLost}});}
+  for(const change of [...(podHit?.changes??[]),...result.changes]) {
     const [kind,id]=change.id.split(":"),event=result.events.find(event=>event.id===change.id);
-    if(kind==="item"){let entry=record(id,[...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const {insulated,...rest}=entry,left=insulated?{durability:insulatedDurability(rest.from.durability,change.value),armor:0}:componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry=rest;entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
+    if(kind==="item"){let entry=record(id,[...(inputs.pod?.weapons??[]),...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const {insulated,...rest}=entry,left=insulated?{durability:insulatedDurability(rest.from.durability,change.value),armor:0}:componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry=rest;entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
     if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null});
   }
   const fire=hit.fireModifier&&(!inputs.armorType.toLowerCase().includes("fireproof")||armor.remaining>0)?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
   const faceRecord=face=>({plastic:inputs.faces[face].plastic,metal:inputs.faces[face].metal}),farRecord=far&&{side:opposite,from:faceRecord(opposite),to:{plastic:far.plastic,metal:far.metal}};
   return {exposure,armor,result,opposite,fire,items,crew,far:farRecord,
-    record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew}};
+    record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(inputs.pod?{pod:{die:rolls.pod,struck,armor:podHit?.armorLost??0,onward}}:{})}};
 }
+// What the pod die did, for the report.
+const podText=record=>record.pod?`pod die ${record.pod.die}: ${record.pod.struck?`the ${record.side} pod is struck, its armor takes ${record.pod.armor}, ${record.pod.onward} goes on to the side`:"the pod is missed"}; `:"";
 async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={}) {
   finite(hit.amount,"Damage",{min:0,integer:true});
   // Read before any roll, so the rolls and the inputs they apply to match.
   const inputs=hitInputs(actor,hit,state,exteriorBarrier),doorRoll=inputs.open&&!hit.burst?await roll("1d6"):null,rolls={door:doorRoll?.total??null,selections:[],location:0,personal:{}};
+  if(inputs.pod)rolls.pod=(await roll("1d6")).total;
   if(!hit.collision){for(const layer of [inputs.near,...inputs.center,inputs.far])rolls.selections.push(await randomIndex(layer.length));rolls.location=await randomIndex(inputs.center.length);}
   let plan;
   try {
@@ -1740,18 +1752,20 @@ async function damageVehicle(actor, hit, state, prepared, progress=null) {
     // A retry works the damage out again from the stored inputs and rolls, never the vehicle as it is now.
     const {inputs}=keyed.record,plan=storedPlan(actor,hit,keyed.record),record=plan.record,recorded=stepDone(actor,keyed,"damage")!==undefined;
     const {control,injuryReports}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-    return `${actor.name}: ${record.amount} damage to ${record.side}${recorded?" was already recorded":" (from this hit's record)"}; armor absorbed ${record.absorbed}; ${record.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+    return `${actor.name}: ${record.amount} damage to ${record.side}${recorded?" was already recorded":" (from this hit's record)"}; ${podText(record)}armor absorbed ${record.absorbed}; ${record.remaining} penetrated${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
   }
   const prep=prepared??await prepareVehicleDamage(actor,hit,state),{side,amount,open,doorRoll,exposure,armor,inputs,rolls,plan}=prep;
   // Saved before the first effect, so every retry applies the same damage.
   if(keyed){const record={...keyed.record,inputs,rolls};await saveHitRecord(keyed.key,record);keyed.record=record;}
   const {control,injuryReports}=await runHitSteps(state,actor,hit,keyed,plan,inputs);
-  return `${actor.name}: ${amount} damage to ${side}; armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
+  return `${actor.name}: ${amount} damage to ${side}; ${podText(plan.record)}armor absorbed ${armor.absorbed}; ${armor.remaining} penetrated${open?`; open door: ${doorRoll?rollReport("1d6",doorRoll):"area-effect split"}, ${exposure.direct} direct interior damage`:""}${control?`; ${control}`:""}${injuryReports.length?`; ${injuryReports.join("; ")}`:""}`;
 }
 // Whether stored rolls hold every die the inputs call for: door die, one pick per layer, location, and interception dice for exactly the struck crew wearing a kit or vest.
 function rollsComplete(inputs,hit,rolls) {
   const die=value=>Number.isSafeInteger(value)&&value>=1&&value<=6,pick=(value,length)=>Number.isSafeInteger(value)&&value>=0&&value<Math.max(1,length);
   if(inputs.open&&!hit.burst?!die(rolls.door):rolls.door!==null)return false;
+  // A pod on the side struck has its die, and its facts; no pod, no die.
+  if(inputs.pod===undefined?rolls.pod!==undefined:!(plain(inputs.pod)&&isText(inputs.pod.id)&&Number.isSafeInteger(inputs.pod.capacity)&&inputs.pod.capacity>=1&&inputs.pod.capacity<=4&&isCount(inputs.pod.armor)&&Array.isArray(inputs.pod.weapons)&&inputs.pod.weapons.every(entry=>plain(entry)&&isText(entry.id)&&entry.id.startsWith("item:")&&isCount(entry.value))&&die(rolls.pod)))return false;
   if(!Array.isArray(rolls.selections)||!plain(rolls.personal)||!Array.isArray(inputs.center))return false;
   const layers=hit.collision?[]:[inputs.near,...inputs.center,inputs.far];
   if(rolls.selections.length!==layers.length||!layers.every((layer,index)=>Array.isArray(layer)&&pick(rolls.selections[index],layer.length)))return false;
@@ -1778,7 +1792,7 @@ function storedPlan(actor,hit,record) {
 // The fields an item write sets.
 // What a hit's plan read: its inputs but the turn.
 const hitFacts=({turn,...facts})=>facts;
-const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",armor:"system.componentArmor.value"};
+const ITEM_PATHS={durability:"system.durability.value",rockets:"system.rockets",armor:"system.componentArmor.value",podArmor:"system.guardArmor.value"};
 // A vehicle hit's steps, each once when queued: damage (armor, fire, items in one update), each crew injury, airfoils and hazard; dependents and handling equipment are worked out again from what is saved.
 async function runHitSteps(state,actor,hit,progress,plan,inputs) {
   const record=plan.record;
@@ -1791,7 +1805,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. ${RECONCILE}`);};
     if(progress)crewCheck();
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
-    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0,armor:componentArmorShield(item?.system)};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
+    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0,armor:componentArmorShield(item?.system),podArmor:item?.system.guardArmor?.value??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
     if(progress&&!sameFacts(hitFacts(inputs),hitFacts(hitInputs(actor,hit,state))))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
     const update={};
@@ -2561,6 +2575,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureLaserGuidance")return configureLaserGuidance(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="configureWeaponPods")return configureWeaponPods(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="podWeapon")return podWeapon(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);

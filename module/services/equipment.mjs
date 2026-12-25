@@ -11,6 +11,7 @@ import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {HUB_KIND,HUB_SOURCE,hubConstruction,installedHubs} from "../rules/armored-hubs.mjs";
+import {POD_KIND,POD_SOURCE,POD_SIDES,POD_ARMOR_MAX,bodyPodCapacity,installedPods,podOn,podWeapons,podded,podErrors} from "../rules/weapon-pods.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -154,6 +155,58 @@ export async function configureWheelHub(actor,payload,state,{allowed=true}={}) {
   if(hub)await hub.update({"system.armorType":system.armorType,"system.guardArmor":system.guardArmor,"system.durability.value":system.guardArmor.value>0?1:0});
   else await actor.createEmbeddedDocuments("Item",[{name:`Armored hub (${corner})`,type:"component",flags:{"ballistic-asphalt":{source:{...HUB_SOURCE}}},system:{...system,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
   return `${actor.name}: armored hub on ${corner}, ${points} ${points===1?"point":"points"}${system.guardArmor.value<points?` (${system.guardArmor.value} left)`:""}.`;
+}
+
+// Fits, changes or removes the pair of weapon pods on the vehicle's sides (Compendium 1990 p. 83), between
+// encounters. Size 0 takes both off; their weapons come back inside. A new pod's armor is whole; a pod refitted
+// keeps no more armor than it had left. After the vehicle's first build only the GM changes them.
+export const POD_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove weapon pods.";
+export async function configureWeaponPods(actor,payload,state,{allowed=true}={}) {
+  if(state.active)throw new Error("Fit weapon pods between encounters.");
+  if(!allowed)throw new Error(POD_AFTER_BUILD);
+  const size=finite(payload.size,"Pod size",{min:0,max:4,integer:true}),armor=finite(payload.armor??0,"Pod armor points",{min:0,max:POD_ARMOR_MAX,integer:true}),rocketOnly=payload.rocketOnly===true;
+  const pods=installedPods(actor.items.contents);
+  if(!size) {
+    if(!pods.length)throw new Error("This vehicle has no weapon pods.");
+    const inside=actor.items.contents.filter(podded);
+    if(inside.length)await actor.updateEmbeddedDocuments("Item",inside.map(item=>({_id:item.id,"system.podSide":""})));
+    if(actor.items.contents.some(podded))throw new Error(`The pod weapons of ${actor.name} could not be brought inside; nothing was removed.`);
+    await actor.deleteEmbeddedDocuments("Item",pods.map(pod=>pod.id));
+    if(installedPods(actor.items.contents).length)throw new Error(`The weapon pods could not be removed from ${actor.name}.`);
+    return `${actor.name}: weapon pods removed.`;
+  }
+  if(!pods.length)requireAllowedSource("A weapon pod",POD_SOURCE,worldPublications());
+  if(size>bodyPodCapacity(actor.system.design.body))throw new Error(bodyPodCapacity(actor.system.design.body)?"Weapon pod size exceeded for this body.":"This body cannot carry weapon pods.");
+  if(rocketOnly&&armor)throw new Error("A rocket pod carries no armor.");
+  const system=side=>{const old=podOn(actor.items.contents,side);return {kind:POD_KIND,location:"equipment",mount:side,capacity:size,rocketOnly,guardArmor:{value:old?Math.min(old.system.guardArmor?.value??0,armor):armor,max:armor}};};
+  // The pair as it would be, with the weapons already in it.
+  const proposed=[...actor.items.contents.filter(item=>!pods.includes(item)).map(item=>({type:item.type,system:item.system})),...POD_SIDES.map(side=>({type:"component",system:{...system(side),quantity:1}}))];
+  const errors=podErrors(proposed,actor.system.design.body);
+  if(errors.length)throw new Error(errors[0]);
+  for(const side of POD_SIDES) {
+    const old=podOn(actor.items.contents,side),next=system(side);
+    if(old)await old.update({"system.capacity":next.capacity,"system.rocketOnly":next.rocketOnly,"system.guardArmor":next.guardArmor});
+    else await actor.createEmbeddedDocuments("Item",[{name:`${rocketOnly?"Rocket pod":"Weapon pod"} (${side})`,type:"component",flags:{"ballistic-asphalt":{source:{...POD_SOURCE}}},system:{...next,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
+  }
+  const fitted=installedPods(actor.items.contents);
+  if(fitted.length!==2||fitted.some(pod=>pod.system.capacity!==size||Boolean(pod.system.rocketOnly)!==rocketOnly||(pod.system.guardArmor?.max??0)!==armor))throw new Error(`The weapon pods of ${actor.name} were not saved as asked; check both pods.`);
+  return `${actor.name}: a pair of ${size}-space ${rocketOnly?"rocket pods":"weapon pods"}${armor?`, ${armor} ${armor===1?"point":"points"} of armor each`:""}.`;
+}
+// Puts one installed weapon in the pod on a side, or brings it back inside (side ""), between encounters.
+export async function podWeapon(actor,payload,state,{allowed=true}={}) {
+  if(state.active)throw new Error("Move weapons into or out of a pod between encounters.");
+  if(!allowed)throw new Error(POD_AFTER_BUILD);
+  const item=actor.items.get(payload.itemId),side=payload.side??"";
+  if(item?.type!=="weapon"||item.system.location==="cargo"||item.system.onSidecar||item.system.personal)throw new Error("Choose an installed vehicle weapon.");
+  if(side!==""&&!POD_SIDES.includes(side))throw new Error("Choose the left pod, the right pod or the inside of the vehicle.");
+  if(side&&!podOn(actor.items.contents,side))throw new Error(`This vehicle has no pod on the ${side}.`);
+  if(side&&item.system.mount==="turret")throw new Error("A turret weapon cannot go in a pod.");
+  const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,podSide:side}:other.system}));
+  const errors=podErrors(proposed,actor.system.design.body);
+  if(side&&errors.length)throw new Error(errors[0]);
+  await item.update({"system.podSide":side});
+  if((item.system.podSide??"")!==side)throw new Error(`${item.name} could not be moved; nothing changed.`);
+  return side?`${item.name}: in the ${side} pod (${podWeapons(actor.items.contents,side).length} there).`:`${item.name}: back inside the vehicle.`;
 }
 
 // Tunes a laser to guide rockets, or builds a rocket weapon's rockets to be guided, or undoes either (Compendium
