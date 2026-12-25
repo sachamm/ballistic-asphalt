@@ -7,7 +7,7 @@
 // milder roll changes nothing while the worse effect lasts; people inside
 // cars and anyone wearing a gas mask are safe.
 import {choice,die,finite} from "./validation.mjs";
-import {effectDurations,irritantEffects} from "./personal-effects.mjs";
+import {effectDurations,irritantEffects,tickPersonalEffects} from "./personal-effects.mjs";
 
 // The table's order, worst first: 3 for a 1, 2 for 2-4, 1 for 5-6.
 export const TEAR_GAS_CLOCKS=Object.freeze({3:"unconscious",2:"gasSevere",1:"gasMild"});
@@ -32,10 +32,11 @@ export function tearGasExposed({kind,inCloud,masked=false}={}) {
 // One roll, resolved at the end of `phase` before that phase end's clock
 // tick. `added` is what to add, in phases counted from the next phase (apply
 // it with a phase offset of 1); a milder roll than the effect still running
-// adds nothing.
+// adds nothing. An effect on its last phase ends with this phase end's tick,
+// so it no longer counts as running.
 export function tearGasRoll(current,roll,{phase}={}) {
   finite(phase,"Exposure phase",{min:1,max:5,integer:true});
-  const rank=tearGasRank(roll),running=runningGasRank(current);
+  const rank=tearGasRank(roll),running=runningGasRank(tickPersonalEffects(current));
   if(rank<running)return {applies:false,rank,running,added:effectDurations()};
   const table=irritantEffects(roll,{phase}),key=TEAR_GAS_CLOCKS[rank];
   // The table's mild entry counts this phase too; the others run their full time from the next phase.

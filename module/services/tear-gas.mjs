@@ -23,13 +23,15 @@ export async function tearGasExposures(state,{roll,tokenPose,roadZones,scenes}) 
     const aboard=aboardUuids(scene,state);
     for(const token of tokens) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type))continue;
-      const shape=tokenPose(token),onFoot=actor.type==="driver";
+      const onFoot=actor.type==="driver";
       if(onFoot&&(actor.system.onFoot===false||aboard.has(actor.uuid)))continue;
+      const people=onFoot?[actor]:cycleRiders(actor,token,state);if(!people.length)continue;
+      const shape=tokenPose(token);
       // The person's quarter-inch square, or the cycle's counter, against the cloud's interior on its level.
       const length=onFoot?0.25:shape.length,width=onFoot?0.25:shape.width;
       const inCloud=roadZones(scene,scale,state,{token}).some(zone=>zone.data.kind===TEAR_GAS_KIND&&zoneContact([shape.pose],length-1e-8,width-1e-8,zone));
       if(!inCloud)continue;
-      for(const person of onFoot?[actor]:cycleRiders(actor,token,state)) {
+      for(const person of people) {
         // The dead take no roll; one roll a turn however many clouds.
         if(rolled.has(person.uuid)||person.system.health?.value<=0)continue;
         if(!tearGasExposed({kind:onFoot?"onFoot":"rider",inCloud,masked:personalVision(person).gasProtected}))continue;

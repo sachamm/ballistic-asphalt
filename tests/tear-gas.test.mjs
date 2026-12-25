@@ -38,10 +38,13 @@ test("the rule: an equal or worse roll starts its time again; a milder one chang
   assert.deepEqual([worse.applies,worse.restarted,added(worse)],[true,false,{gasSevere:300}]);
   const worst=tearGasRoll({...none,gasSevere:200},1,{phase:1});
   assert.deepEqual([worst.applies,added(worst)],[true,{unconscious:1500}]);
-  for(const [current,roll] of [[{...none,gasSevere:1},5],[{...none,unconscious:5},3],[{...none,unconscious:5},6]]) {
+  for(const [current,roll] of [[{...none,gasSevere:2},5],[{...none,unconscious:5},3],[{...none,unconscious:5},6]]) {
     const milder=tearGasRoll(current,roll,{phase:1});
     assert.deepEqual([milder.applies,added(milder)],[false,{}],`roll ${roll}`);
   }
+  // A worse effect on its last phase ends with this phase end, so it no longer blocks a milder roll.
+  assert.deepEqual(added(tearGasRoll({...none,gasSevere:1},5,{phase:1})),{gasMild:19});
+  assert.deepEqual(added(tearGasRoll({...none,unconscious:1},3,{phase:1})),{gasSevere:300});
   // Once the worse effect has run out, a milder roll applies normally.
   assert.deepEqual(added(tearGasRoll({...none,gasSevere:0},6,{phase:1})),{gasMild:19});
 });
@@ -141,6 +144,13 @@ describe("through the real commands",()=>{
     assert.deepEqual(gasClocks(near),{unconscious:1491,gasSevere:286,gasMild:0});
   });
 
+  test("a milder roll on the last phase of a worse effect applies, since that effect ends with the phase",async()=>{
+    const {near}=await gassed();
+    near.system.personalEffects={unconscious:0,stunned:0,blind:0,gasSevere:1,gasMild:0};
+    const [report]=await withDice([6],()=>command("next"));
+    assert.match(report,/Near: tear gas 1d6 6; Mild gas 3\.8 seconds/);
+    assert.deepEqual(gasClocks(near),{unconscious:0,gasSevere:0,gasMild:19});
+  });
   test("a phase end retried after its roll was saved does not roll again and applies once",async()=>{
     const {near}=await gassed();
     const original=near.update.bind(near);

@@ -6717,6 +6717,8 @@ Implementation choices:
   GM discards is not rolled again that turn. The active GM then writes the
   clocks and the person's log entry, which records the roll and its turn, in
   one update carrying the hit's marker.
+- An effect on its last phase ends with that phase end, so it no longer counts
+  as running: a milder roll made then applies.
 - The roll is weighed against the clocks as they stand when it is written.
   The clocks do not record their cause, so unconsciousness from anything else
   (a concussion grenade, say) also counts as the worst effect while it lasts:
