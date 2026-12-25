@@ -3,6 +3,7 @@
 // requester. The charge, the service record and the payment are one actor update.
 import {finite} from "../rules/validation.mjs";
 import {rechargeMinutes,rechargeCost,tripPower,powerRange,powerSupplyRefusal} from "../rules/power-supply.mjs";
+import {SENSORS,sensorDrain,sensorTripPower} from "../rules/vehicle-sensors.mjs";
 import {rechargeCapacitors} from "./capacitor.mjs";
 import {builtCells,ownCapacity} from "../rules/plant-boosters.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
@@ -35,9 +36,12 @@ export async function powerService(actor,payload) {
     return `${actor.name}: recharged ${units} power units for $${cost} in ${RECHARGE_MINUTES} minutes.`;
   }
   const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system;
-  const used=tripPower({max:own,topSpeed,speed,miles});
-  if(used>value)throw new Error(`This trip needs ${used} power units and ${value} are left: about ${powerRange({value,max:own,topSpeed,speed})} miles at ${speed} mph.`);
-  const minutes=Math.round(miles/speed*60),left=value-used,trip=`${miles} miles at ${speed} mph, ${used} power units`;
+  // An infrared sight or a radar set left on draws power by the hour (Compendium 1990 pp. 89-90).
+  // The trip's own figures are checked first, so a bad speed is reported as one.
+  const driveUnits=tripPower({max:own,topSpeed,speed,miles}),sensors=payload.sensors??[],sensorUnits=sensorTripPower(actor.items.contents,sensors,miles/speed);
+  const used=driveUnits+sensorUnits,drain=sensorUnits?sensorDrain(sensors):0;
+  if(used>value)throw new Error(`This trip needs ${used} power units and ${value} are left: about ${drain?Math.floor(value/(own*speed/(topSpeed*100)+drain/speed)+1e-9):powerRange({value,max:own,topSpeed,speed})} miles at ${speed} mph${drain?" with those sensors on":""}.`);
+  const minutes=Math.round(miles/speed*60),left=value-used,trip=`${miles} miles at ${speed} mph, ${used} power units${sensorUnits?` (${sensorUnits} for ${sensors.map(kind=>SENSORS[kind].label).join(", ")})`:""}`;
   // Travel isn't service time, so only the log line has its minutes.
   service.log.push({operation:"trip",target:trip,cost:0,minutes,success:true});
   await applyFundsTransaction(actor,{delta:0,kind:"service-trip",label:trip},{"system.service":service,"system.power.value":left});

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The infrared sight, radar and long-range radar (Compendium, second
+  edition, 1990, pp. 89 and 90), for worlds that allow it. With the sight a
+  vehicle's weapons take no night modifier; radar takes one off a penalty
+  for night, rain or fog. A sensor left on for a trip draws power by the
+  hour. Infrared goggles (p. 46) do for a person what the sight does for a
+  vehicle.
+
 - Weapon pods in collisions, rolls and as a target (Compendium, second
   edition, 1990, p. 83). A collision on a pod's side strikes the pod first.
   A roll tears off the pod on the side that lands, with its weapons. A side

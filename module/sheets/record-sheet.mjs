@@ -132,6 +132,7 @@ import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
+import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
@@ -471,7 +472,7 @@ function recordSheet(Base) {
         repairEngineFault: function() {return this._command("service",{operation:"repairFault",target:this._input("engineFaultEngine"),fault:this._input("engineFault"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
         payEngineUpkeep: function() {return this._command("service",{operation:"upkeep",months:this._input("upkeepMonths",true)});},
         refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
-        recordTrip: function() {return this._command("service",{operation:"trip",miles:this._input("tripMiles",true),speed:this._input("tripSpeed",true)});},
+        recordTrip: function(event,target) {const sensors=[...(target.closest("[data-power-supply]")?.querySelectorAll("[data-trip-sensor]:checked")??[])].map(input=>input.value);return this._command("service",{operation:"trip",miles:this._input("tripMiles",true),speed:this._input("tripSpeed",true),...(sensors.length?{sensors}:{})});},
         removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
         purchaseSidecar: function() {return this._command("purchaseSidecar",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._sidecarFrameRequest()});},
         purchaseSuspension: function() {return this._command("purchaseSuspension",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._suspensionRequest()});},
@@ -1957,7 +1958,7 @@ function recordSheet(Base) {
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment("","",{allowed:worldPublications()}),
         service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
-        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells)),speed:document.system.topSpeed}:null,
+        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain}))}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         engineCare:vehicle&&document.system.initialized?engineCare(document):null,
         serviceHelpId:`${this.id}-service-unavailable`,

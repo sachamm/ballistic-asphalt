@@ -183,10 +183,10 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Heavy-duty brakes | New | A second braking table | Yes | 89 |
 | Heavy-duty transmission; overdrive | New | Changed power factors, acceleration and top speed | Yes; towing waits for trailers | 89–90 |
 | Friend-or-foe identifier | New | Automatic targeting sensor or computer gunner | No | 89 |
-| Infrared sight | New | Removes night penalties; draws power | No | 89 |
+| Infrared sight | New | Removes night penalties; draws power | Yes; power is drawn on trips | 89 |
 | Rocket boosters; jump jets | New | One-use acceleration by weight; climb rate in the air | No | 89, 91 |
 | Ramming bomb | New | Explosion sized by spaces, damage by distance | No | 89–90 |
-| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | No | 90 |
+| Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | Part: the two radar sets; no detector or jammer | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | No | 90 |
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
 | Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
@@ -202,7 +202,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Expanding ammunition for five hand weapons | New | Ammunition variants: extra damage to people and tires | No | 46 |
 | Folding stock | New | Changes size and accuracy, one firing action to switch | No | 46 |
 | Laser scope for hand weapons | New | Attachment with a to-hit bonus; sustained fire without shooting | No | 46 |
-| Infrared goggles | New | Infrared sight rules | No | 46 |
+| Infrared goggles | New | Infrared sight rules | Yes | 46 |
 | Adhesive timed mine | New | Long delay, attaches to one facing, direct damage to it | No | 46–47 |
 | Plastic explosive, whole or divided; shaped form; detonators; wired trigger | New | Blast-point explosions (shared with ramming bombs, p. 89) | No | 47 |
 | Portable searchlight | New | Searchlight rules exist; needs a hand-held mount with its own charge | Part | 47 |

@@ -9692,3 +9692,44 @@ from the page images. "Surge capacitor" is our name for the page's one-space acc
   after it, so a vehicle either starts with them or does not have them.
 - A vehicle's power units are not used up turn by turn in an encounter, so the cells matter for trips and beam
   weapons only.
+
+## The infrared sight, radar and infrared goggles, December 25, 2026 (Issue #27, step 10)
+
+Source: Compendium, second edition (1990), p. 89 (the infrared sight), p. 90 (radar and long-range radar), p. 46
+(infrared goggles) and p. 83 (the battery a combustion engine needs to run them). Each number was read from the
+page images.
+
+- The infrared sight is $4,000, 100 lb and 1 space. With it the vehicle's weapons take no night modifier. It
+  draws 20 power units in an hour of use (`module/rules/vehicle-sensors.mjs`).
+- A radar set is $2,500 with no weight or space and reaches 3 miles; the long-range set is $10,000, 100 lb and
+  1 space and reaches 15. Either takes one off a penalty to hit for bad sight. They draw 10 and 15 power units an
+  hour.
+- Each works while the power unit works. In a vehicle with a combustion engine it needs a working beam battery
+  as well.
+- Infrared goggles are $750 and 1 grenade-equivalent. The wearer takes no night modifier.
+
+**Decisions, for Sacha to confirm.**
+- "The vehicle's weapons" means every way a vehicle weapon is fired from it: an aimed shot, an automatic weapon, an
+  area sweep and the grenade launcher. Hand weapons and thrown grenades used from the vehicle do not use its sight
+  or radar.
+- The infrared sight removes the firer's night entry only. Heavy rain or fog still counts, and so does a
+  searchlight that blinds the crew.
+- Radar takes one off the single entry for bad sight, which here is the worse of night and the weather (rain
+  included, as the page names it). It does nothing for smoke or paint clouds, paint on a visor or a blinded crew,
+  and it never turns the entry into a bonus.
+- With both, the sight removes night and radar takes one off what the weather leaves.
+- Radar and the sight are taken to be on whenever the vehicle fights. An encounter is too short to cost a power
+  unit, so nothing is drawn in play. On a trip between encounters the owner ticks the ones left on, and their use
+  for the trip's hours is rounded up to a unit and added to the trip's.
+- In a vehicle with a combustion engine the sensors work off the beam battery, but its charge is not drawn down.
+- Spotting other vehicles within 3 or 15 miles, and the blips that are not identified, are left to the GM: they
+  happen off the map.
+- A sensor is not a part that a hit picks, so it stops only with the power unit, as the page says of the sight.
+- Infrared goggles go over the eyes like night-enhancement goggles: one pair at a time. Paint over them stops
+  them working. Their 200 hours of battery are not counted. A flash grenade treats the wearer as someone without
+  night-enhancement goggles.
+
+**Not built.**
+- The radar detector and the radar jammer (p. 90): both act on radar-guided weapons and automatic targeting,
+  which come next.
+- The sight's "not revealing its position": nothing here tracks whether a vehicle's lights are on.
