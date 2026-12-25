@@ -345,19 +345,24 @@ export async function requestGmQuery(action,actorUuid,payload={}) {
 // outside these services (Foundry's own Region sheet, a macro updating the Region) are not queued: Foundry has no
 // conditional update, and the read-back and the form's overlap check report what they can.
 export const TERRAIN_QUERY=`${ID}.terrain`;
+const TERRAIN_TAG_REQUIRED="Send the terrain tag, or null to remove it.";
 export async function resolveTerrainQuery(data,{user}={}) {
   const requester=game.users.get(user?.id);
   if(!requester)throw new Error("The authenticated requesting user is unavailable.");
   if(!requester.isGM)throw new Error(TERRAIN_GM_ONLY);
+  // Like a chat command, it is resolved only by the active GM, on that GM's queue.
+  if(!primaryGM())throw new Error("Only the active GM saves terrain for other GMs; try again.");
+  if(data?.terrain===undefined)throw new Error(TERRAIN_TAG_REQUIRED);
   const region=typeof data?.regionUuid==="string"?foundry.utils.fromUuidSync(data.regionUuid):null;
   if(region?.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
-  const saved=await serialGM(()=>configureTerrainRegion(region,data.terrain??null,requester,{snapshot:data.snapshot??null,operation:data.operation??null}));
+  const saved=await serialGM(()=>configureTerrainRegion(region,data.terrain,requester,{snapshot:data.snapshot??null,operation:data.operation??null}));
   return saved?.uuid??region.uuid;
 }
 export async function requestTerrainWrite(region,terrain,{snapshot=null,operation=null}={}) {
   if(!game.user?.isGM)throw new Error(TERRAIN_GM_ONLY);
   if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
   if(typeof terrain==="function")throw new Error("A terrain revision runs only on the GM's own queue; send the tag itself.");
+  if(terrain===undefined)throw new Error(TERRAIN_TAG_REQUIRED);
   const gm=game.users.activeGM;
   if(!gm)throw new Error("A connected GM is required to save terrain. Nothing was changed.");
   if(gm.id===game.user.id)return serialGM(()=>configureTerrainRegion(region,terrain,game.user,{snapshot,operation}));

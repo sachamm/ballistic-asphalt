@@ -4,7 +4,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {resetGameplay,scene,gm,owner,documents,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
-import {requestTerrainWrite,resolveTerrainQuery,serialGM,TERRAIN_QUERY} from "../module/services/gameplay.mjs";
+import {requestTerrainWrite,resolveTerrainQuery,serialGM,registerGameplay,TERRAIN_QUERY,GM_QUERY,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,terrainTagRecord} from "../module/services/terrain-regions.mjs";
 
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
@@ -26,7 +26,7 @@ let queries;
 beforeEach(()=>{
   resetGameplay();writes=[];queries=[];
   const users=game.users.get;game.users.get=id=>id==="gm2"?second:users(id);
-  gm.query=async(name,data,options)=>{queries.push({name,options});return resolveTerrainQuery(data,{user:second});};
+  gm.query=async(name,data,options)=>{queries.push({name,options});const sender=game.user;game.user=gm;try{return await resolveTerrainQuery(data,{user:second});}finally{game.user=sender;}};
 });
 
 test("a second GM's terrain save goes to the active GM by query and is written on the one queue",async()=>{
@@ -70,7 +70,8 @@ test("only GMs write terrain, a connected GM is needed, and a revision can't be 
   const creek=region("Creek");
   game.user=owner;
   await assert.rejects(requestTerrainWrite(creek,{kind:"debris"}),error=>error.message===TERRAIN_GM_ONLY);
-  // A query from a player is refused by the active GM whatever its client sent.
+  // A query from a player is refused by the active GM whatever its client sent (the handler runs on that GM).
+  game.user=gm;
   await assert.rejects(resolveTerrainQuery({regionUuid:creek.uuid,terrain:{kind:"debris"}},{user:owner}),error=>error.message===TERRAIN_GM_ONLY);
   await assert.rejects(resolveTerrainQuery({regionUuid:"Scene.scene.Region.missing",terrain:{kind:"debris"}},{user:second}),error=>error.message===TERRAIN_NOT_REGION);
   game.user=second;
@@ -79,6 +80,19 @@ test("only GMs write terrain, a connected GM is needed, and a revision can't be 
   game.users.activeGM=null;
   await assert.rejects(requestTerrainWrite(creek,{kind:"debris"}),/connected GM is required/);
   assert.deepEqual([tag(creek),writes.length],[undefined,0]);
+});
+
+test("the query is registered, needs a requester and a tag, and is resolved only by the active GM",async()=>{
+  const creek=region("Creek");
+  CONFIG.queries={};try{registerGameplay();}catch{/* the rest of registration needs more of Foundry than this fixture has */}
+  assert.equal(CONFIG.queries[TERRAIN_QUERY],resolveTerrainQuery);
+  await assert.rejects(resolveTerrainQuery({regionUuid:creek.uuid,terrain:{kind:"debris"}},{user:null}),/authenticated requesting user is unavailable/);
+  await assert.rejects(resolveTerrainQuery({regionUuid:creek.uuid},{user:second}),/Send the terrain tag, or null to remove it/);
+  game.user=second;
+  await assert.rejects(requestTerrainWrite(creek),/Send the terrain tag, or null to remove it/);
+  // A client that is no longer the active GM refuses rather than writing on its own queue.
+  await assert.rejects(resolveTerrainQuery({regionUuid:creek.uuid,terrain:{kind:"debris"}},{user:second}),/Only the active GM saves terrain/);
+  assert.equal(tag(creek),undefined);
 });
 
 test("the terrain form and the API save through the queued request",async()=>{
