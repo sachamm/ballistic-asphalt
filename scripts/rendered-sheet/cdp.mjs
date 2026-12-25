@@ -57,7 +57,14 @@ export async function launch(executable=findBrowser()) {
     // A snapshot, because a one-shot listener removes itself while this loop runs.
     else for(const listener of [...(listeners.get(message.method)??[])])listener(message.params);
   });
-  const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++sequence;waiting.set(id,{resolve,reject,method});socket.send(JSON.stringify({id,method,params}));});
+  // A browser that crashes or closes its socket fails every command still waiting, and every later one.
+  let closed=false;
+  const drop=()=>{closed=true;for(const entry of waiting.values())entry.reject(new Error(`${entry.method}: the browser closed its debugging socket.`));waiting.clear();};
+  socket.addEventListener("close",drop);socket.addEventListener("error",drop);
+  const send=(method,params={})=>new Promise((resolve,reject)=>{
+    if(closed){reject(new Error(`${method}: the browser closed its debugging socket.`));return;}
+    const id=++sequence;waiting.set(id,{resolve,reject,method});socket.send(JSON.stringify({id,method,params}));
+  });
   // A one-shot event wait that removes its listener when it fires or when `cancel` is called.
   const once=method=>{
     const list=listeners.get(method)??[];listeners.set(method,list);
@@ -78,6 +85,6 @@ export async function launch(executable=findBrowser()) {
     send,evaluate,executable,product:version.product,
     async load(html){const loaded=once("Page.loadEventFired");try{const {frameTree}=await send("Page.getFrameTree");await send("Page.setDocumentContent",{frameId:frameTree.frame.id,html});await Promise.race([loaded.fired,sleep(500)]);}finally{loaded.cancel();}await evaluate("document.fonts.ready.then(()=>true)");},
     async key(key,{shift=false}={}){const base={key,code:key,windowsVirtualKeyCode:{Tab:9,Enter:13," ":32}[key]??0,modifiers:shift?8:0};await send("Input.dispatchKeyEvent",{type:key===" "||key==="Enter"?"keyDown":"rawKeyDown",...base,...(key===" "?{text:" "}:key==="Enter"?{text:"\r"}:{})});await send("Input.dispatchKeyEvent",{type:"keyUp",...base});},
-    async close(){try{await send("Browser.close");}catch{}socket.close();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);if(child.exitCode===null)child.kill();await removeProfile();}
+    async close(){try{await Promise.race([send("Browser.close"),sleep(2000)]);}catch{}socket.close();for(let waited=0;child.exitCode===null&&waited<5000;waited+=50)await sleep(50);if(child.exitCode===null)child.kill();await removeProfile();}
   };
 }

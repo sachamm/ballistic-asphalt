@@ -99,6 +99,14 @@ function nativeKeysRun({summary,buttonClicks}) {
   return {failures,measurements:4};
 }
 
+// Presses a key until focus leaves the page (`next` returns null) or comes back
+// to the first stop, whichever the browser does, and returns the stops in order.
+export async function walkStops(next,limit) {
+  const stops=[];
+  for(let presses=0;presses<limit;presses++){const stop=await next();if(!stop||(stops.length&&stop.index===stops[0].index))break;stops.push(stop);}
+  return stops;
+}
+
 export function evaluateRun(run) {
   if(run.check==="contrast")return contrastRun(run);
   if(run.check==="forced-colors")return forcedRun(run);
