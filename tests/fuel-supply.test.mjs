@@ -35,6 +35,8 @@ test("fuel is drawn from the tanks in order and bought at $40 a gallon",()=>{
   assert.throws(()=>refuel(tanks,9),/room for 8.5 gallons/);
   assert.throws(()=>refuel([{id:"a",gallons:10,fuel:10}]),/full/);
   assert.throws(()=>refuel(tanks,0),/Gallons/);
+  // Room is what each tank can take to the hundredth: a sliver under a hundredth is not room.
+  assert.throws(()=>refuel([{id:"a",gallons:10,fuel:9.996},{id:"b",gallons:10,fuel:9.996}]),/full/);
 });
 
 test("a beam battery recharge is $10 and two minutes a battery",()=>{

@@ -55,7 +55,8 @@ export function drawFuel(tanks,gallons) {
 // A refuel (p. 52: $40 a gallon). Fills the tanks in order, all the way or by `gallons` in all. Returns each changed
 // tank's new fuel, the gallons bought and their price to the cent.
 export function refuel(tanks,gallons=null) {
-  const room=hundredths(tanks.reduce((sum,tank)=>sum+Math.max(0,tank.gallons-tank.fuel),0));
+  // Room is counted tank by tank, to the hundredth, so it is exactly what the tanks below can take.
+  const room=hundredths(tanks.reduce((sum,tank)=>sum+Math.max(0,hundredths(tank.gallons-tank.fuel)),0));
   if(room<=0)throw new RangeError("The fuel tanks are full.");
   const wanted=gallons===null||gallons===undefined?room:hundredths(finite(gallons,"Gallons",{min:0.01}));
   if(wanted<=0)throw new RangeError("Buy at least a hundredth of a gallon.");
@@ -85,7 +86,7 @@ export function fuelSupplyView(vehicle,items) {
   const engine=gasEngineOf(items);
   if(!engine)return null;
   try {
-    const tanks=usableTanks(items),capacity=tanks.reduce((sum,tank)=>sum+tank.gallons,0),fuel=hundredths(tanks.reduce((sum,tank)=>sum+tank.fuel,0)),room=hundredths(capacity-fuel);
+    const tanks=usableTanks(items),capacity=tanks.reduce((sum,tank)=>sum+tank.gallons,0),fuel=hundredths(tanks.reduce((sum,tank)=>sum+tank.fuel,0)),room=hundredths(tanks.reduce((sum,tank)=>sum+Math.max(0,hundredths(tank.gallons-tank.fuel)),0));
     const batteries=workingBatteries(items),power=vehicle.power??{},charged=!(power.value<power.max);
     const running=dataOf(engine).durability?.value>0&&!engineStalled(engine)&&!engineRuined(engine);
     return {speed:vehicle.topSpeed,cruising:Math.round(vehicle.topSpeed*0.6*10)/10,mpg:engineMileage(engine),fuel,capacity,room,full:room<=0,tanks:tanks.length,
