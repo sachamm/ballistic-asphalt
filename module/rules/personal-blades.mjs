@@ -20,7 +20,7 @@ export const MELEE_TRAITS=Object.freeze({axe:Object.freeze({vehicle:true}),hatch
 const traits=item=>MELEE_TRAITS[item?.system?.personalProfile]??{};
 export const bladeStrikesVehicles=item=>traits(item).vehicle===true;
 export const bladeBreaksOn=item=>traits(item).breaksOn??null;
-// Only the knife sold as a bayonet fits a rifle or a vest's knife slot; the larger hand-to-hand weapons do not.
+// Only the knife sold as a bayonet fits a rifle. A vest's knife slot is decided in personal-storage.mjs.
 export const HAND_TO_HAND_ONLY=Object.freeze(["axe","hatchet","chainsaw","knife","machete","spear","sword"]);
 export const bayonetBlade=item=>Boolean(item?.system?.personalMelee)&&!HAND_TO_HAND_ONLY.includes(item.system.personalProfile);
 // Every blade damages people and tires (Classic p. 47; Catalog from Hell p. 133). Vehicle armor takes damage only

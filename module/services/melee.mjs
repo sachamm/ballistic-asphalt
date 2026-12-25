@@ -43,6 +43,7 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   // A blade strikes a person or a chosen tire; the axe and hatchet also strike vehicle armor (Catalog from Hell p. 133).
   const tireChosen=payload.tire!==undefined&&payload.tire!==null&&payload.tire!=="";
   if(tireChosen&&(person||mode!=="blade"))throw new Error("Only a blade can strike a tire, and only on a vehicle.");
+  if(tireChosen&&!person&&!(target.actor.system.tires?.length>0))throw new Error("That target has no tires to strike.");
   const tire=tireChosen?finite(payload.tire,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
   if(tire!==undefined&&(target.actor.system.tires[tire].missing||target.actor.system.tires[tire].value<=0))throw new Error("That tire is already gone.");
   if(mode==="blade"&&!bladeTargetAllowed(person?"pedestrian":tire!==undefined?"tire":"vehicle",held))throw new Error("This blade damages people and tires only: choose a tire to strike, or use a heavy object for an improvised strike against vehicle armor.");

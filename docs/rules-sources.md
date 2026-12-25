@@ -8122,7 +8122,8 @@ printed.
   always misses. The book calls the repair an easy job for a mechanic; no repair action for hand weapons exists, so
   a GM restores its damage point.
 - *Derringer bulk.* `personalLoad` counts no bulk for the first derringer carried and 1/4 GE for each one after.
-  It fits a vest's pistol slot.
+  It fits a vest's pistol slot. Packed in a backpack it counts 1/4 GE there, since only one carried on the person
+  is free.
 
 Choices made here:
 

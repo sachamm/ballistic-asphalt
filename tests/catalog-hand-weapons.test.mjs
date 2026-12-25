@@ -227,3 +227,31 @@ test("a world sells the derringer only when it allows the 2039 catalogue",async(
   allow();
   await assert.rejects(command("setupPersonal",person,{preset:"derringer"}),/which this world does not allow/,"another book's setting does not allow it");
 });
+
+test("a packed derringer counts a quarter GE in its backpack, and a tireless target cannot have a tire struck",async()=>{
+  const {itemBulk}=await import("../module/rules/personal-storage.mjs");
+  assert.equal(itemBulk({system:{...structuredClone(PERSONAL_PRESETS.derringer.system),storedIn:"pack"}}),0.25);
+  assert.equal(itemBulk({system:{...structuredClone(PERSONAL_PRESETS.derringer.system),quantity:4}}),1);
+  assert.equal(itemBulk(PERSONAL_PRESETS.lightPistol),1);
+  const {fighter,car,counter,weapon}=await besideCar("machete");
+  car.system.tires=[];
+  await assert.rejects(command("meleeAttack",fighter,{itemId:weapon.id,targetUuid:counter.uuid,mode:"blade",tire:0}),/no tires to strike/);
+});
+
+test("the derringer fires its two shots at 8 for 2 points each and is refilled for $1 a round",async()=>{
+  const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(UPDATE)?true:get(scope,key);
+  const shooter=driver("Gambler"),victim=driver("Victim");shooter.system.pedestrian={pace:"stationary"};victim.system.pedestrian={pace:"stationary"};victim.system.bodyArmor={value:20,max:20};
+  shooter.system.campaign={funds:10,log:[]};
+  game.actors.push(shooter,victim);token(shooter,0,400,0);const target=token(victim,50,400,0);canvas.scene=scene;
+  await command("setupPersonal",shooter,{preset:"derringer"});const gun=shooter.items[0];
+  await command("start");fixDice(12,1);
+  const report=await command("personalAttack",shooter,{itemId:gun.id,targetUuid:target.uuid});
+  assert.match(report,/vs 8/);assert.equal(gun.system.ammunition.value,1);
+  await command("next");assert.equal(victim.system.bodyArmor.value,18);
+  await phases(4);await command("personalAttack",shooter,{itemId:gun.id,targetUuid:target.uuid});
+  assert.equal(gun.system.ammunition.value,0);
+  await phases(5);await assert.rejects(command("personalAttack",shooter,{itemId:gun.id,targetUuid:target.uuid}));
+  await command("end");
+  assert.match(await command("refillPersonal",shooter,{itemId:gun.id}),/2 rounds purchased for \$2/);
+  assert.equal(gun.system.ammunition.value,2);
+});

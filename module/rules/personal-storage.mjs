@@ -15,7 +15,8 @@ export function vestSlot(item) {
   return null;
 }
 export const VEST_SLOTS={pistol:1,grenade:2,magazine:2,knife:1};
-export const itemBulk=item=>finite(item.system.ge??0,"Equipment bulk",{min:0})*finite(item.system.quantity??1,"Quantity",{min:1,integer:true});
+// Bulk inside a container. A packed derringer is 1/4 GE: only one carried on the person is free (2039 Catalog p. 38).
+export const itemBulk=item=>(item.system.personalProfile==="derringer"?0.25:finite(item.system.ge??0,"Equipment bulk",{min:0}))*finite(item.system.quantity??1,"Quantity",{min:1,integer:true});
 export function validatePersonalStorage(items) {
   for(const item of items.filter(item=>item.system.storedIn)) {
     const pack=items.find(pack=>pack.id===item.system.storedIn);
