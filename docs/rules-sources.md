@@ -10377,9 +10377,11 @@ results. No number was wrong. These compatibility rules were, and are corrected.
 - **A sidecar's rider (p. 51).** One space, or two when a weapon is mounted on the sidecar: here the rider can fire
   those weapons, and weapon controls take the second space.
 - **A reversed trike (pp. 52, 54).** The sheet shows the space it has after the reversal. A facing may hold a third
-  of that. The lower limit applies until the vehicle is first built.
+  of that.
 - **The compact television (Catalog from Hell p. 67)** is lost with the power plant.
 
 **Saved worlds.** The first three only allow more than before, so no saved vehicle becomes invalid. A reversed heavy
-trike already built with four spaces of weapons on one side keeps them and can still be serviced. A compact
+trike already built with four spaces of weapons on one side keeps them and can still be serviced, but it cannot mount
+more there, and a weapon over the limit that is taken off cannot go back on that side. A weapon the GM adds straight to a
+built vehicle counts as already mounted. A compact
 television already on a vehicle keeps its saved values and is not lost with the engine; one added from now on is.

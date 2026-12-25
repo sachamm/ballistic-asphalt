@@ -138,10 +138,22 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
+// The weapon space on each facing of the main vehicle, as construction counts it.
+export function weaponSpacesByFacing(items) {
+  const result = {};
+  for (const item of items) {
+    const data = item.system ?? item;
+    if (item.type !== "weapon" || data.location === "cargo" || data.onSidecar || podded(item)) continue;
+    const face = data.mount ?? "front";
+    result[face] = (result[face] ?? 0) + (Number(data.spaces) || 0) * (data.quantity ?? 1);
+  }
+  return result;
+}
+
 // Classic p. 51: a single passenger can ride behind a cycle's driver, adding weight but taking no space.
 export const CYCLE_PILLION = 1;
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, firstBuild = false, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, mountedSpaces = {}, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, snowTire = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, highOutputCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -310,7 +322,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Classic p. 51: a passenger takes one space, in a cargo area while it has room and in the body otherwise. One
   // passenger rides behind a cycle's driver and takes none.
   const seatedPassengers = Math.max(0, passengers - (cycle ? CYCLE_PILLION : 0));
-  const cargoPassengers = Math.min(seatedPassengers, Math.max(0, Math.floor(cargoSpaces - cargoUsed)));
+  const cargoPassengers = Math.min(seatedPassengers, Math.max(0, Math.floor(cargoSpaces - cargoUsed + 1e-9)));
   cargoUsed += cargoPassengers;
   usedSpaces += seatedPassengers - cargoPassengers;
   // A reversed trike has one space fewer (p. 54).
@@ -437,9 +449,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
   if (usedSpaces + Math.max(0,cargoUsed - cargoSpaces) > usableSpaces) errors.push("Interior space exceeded.");
   if (budget && cost > budget) errors.push("Budget exceeded.");
-  // The third is of the space the body really has. A vehicle built before a reversed trike's lost space was counted
-  // here keeps its weapons; only a first build is held to it.
-  if (!cycle && FACINGS.some(face => mountSpaces[face] > Math.floor((firstBuild ? usableSpaces : spaces)/3))) errors.push("Weapon space on a facing exceeds one third of body space.");
+  // The third is of the space the body really has. `mountedSpaces` is what a built vehicle already carries on each
+  // facing: one built before a reversed trike's lost space was counted keeps those weapons, and gets no more.
+  const facingLimit = face => Math.max(Math.floor(usableSpaces/3), Math.min(Math.floor(spaces/3), mountedSpaces[face] ?? 0));
+  if (!cycle && FACINGS.some(face => mountSpaces[face] > facingLimit(face))) errors.push("Weapon space on a facing exceeds one third of body space.");
   if (cycle && FACINGS.slice(2).some(face => (armor[face] ?? 0) || (metal[face] ?? 0) || mountSpaces[face])) errors.push("Cycles use front and rear armor and weapon mounts only.");
   if ((body === "pickup" || body === "van") && chassis === "extraHeavy" && wheels !== 6) errors.push("This chassis requires six wheels.");
   const turretCapacity = body === "van" ? 3 : ["subcompact","trikeLight"].includes(body) || cycle ? 0 : ["compact","trikeMedium"].includes(body) ? 1 : 2;

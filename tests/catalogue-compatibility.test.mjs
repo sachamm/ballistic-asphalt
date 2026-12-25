@@ -21,6 +21,8 @@ test("passengers sit in a cargo area while it has room, then in the body (Classi
   assert.deepEqual([two.usedSpaces-empty.usedSpaces,two.cargoUsed,two.weight-empty.weight],[0,2,300]);
   const packed=wagon({passengers:2,items:[box(room-1)]});
   assert.deepEqual([packed.usedSpaces-empty.usedSpaces,packed.cargoUsed],[1,room]);
+  // Three thirds and two whole spaces leave whole spaces free.
+  assert.equal(wagon({passengers:room-3,items:[box(2),box(1/3),box(1/3),box(1/3)]}).usedSpaces,empty.usedSpaces);
   // Half a space of cargo room seats nobody.
   assert.equal(wagon({passengers:1,items:[box(room-0.5)]}).usedSpaces-empty.usedSpaces,1);
   // A car without a cargo area seats them in the body, as before.
@@ -51,19 +53,21 @@ test("a sidecar's rider takes one space, or two with a weapon there to fire (Cla
   assert.equal(spaces(true,[{...gunOf(1),system:{...gunOf(1).system,location:"cargo"}}]),2);
 });
 
-test("a reversed trike's weapon limit is worked out from the space it has, at its first build only (Classic pp. 52, 54)",async()=>{
-  const trike=options=>construction({body:"trikeHeavy",plant:"cycle5",tire:"standard",wheels:3,suspension:"heavy",...options});
+test("a reversed trike's weapon limit is worked out from the space it has (Classic pp. 52, 54)",async()=>{
+  const trike=options=>construction({body:"trikeHeavy",plant:"cycle5",tire:"standard",wheels:3,suspension:"heavy",...options}),over=options=>trike(options).errors.includes(THIRD);
   assert.deepEqual([trike({}).spaces,trike({reversed:true}).spaces],[12,11]);
-  const four=[gunOf(4)];
-  assert.equal(trike({items:four,firstBuild:true}).errors.includes(THIRD),false);
-  assert.equal(trike({items:four,reversed:true,firstBuild:true}).errors.includes(THIRD),true);
-  assert.equal(trike({items:four,reversed:true}).errors.includes(THIRD),false,"a vehicle already built keeps its weapons");
+  assert.deepEqual([over({items:[gunOf(4)]}),over({items:[gunOf(3)],reversed:true}),over({items:[gunOf(4)],reversed:true})],[false,false,true]);
   const pilot=driver("Pilot"),car=vehicle("Trike",pilot);game.actors.push(pilot,car);
   car.system.design={...car.system.design,body:"trikeHeavy",plant:"cycle5",tire:"standard",wheels:3,reversed:true};
   await car.createEmbeddedDocuments("Item",[{name:"Wide weapon",...gunOf(4)}]);
-  assert.equal(designFor(car).errors.includes(THIRD),true);
+  const wide=()=>car.items.contents.map(item=>item.toObject()),refused=items=>designFor(car,items).errors.includes(THIRD);
+  assert.equal(refused(),true,"not yet built");
+  // One already built with it keeps it, and gets nothing more on that side or four spaces on another.
   car.system.initialized=true;
-  assert.equal(designFor(car).errors.includes(THIRD),false);
+  assert.deepEqual([refused(),refused([...wide(),gunOf(0.5)]),refused([...wide(),gunOf(4,"rear")]),refused([...wide(),gunOf(3,"rear")])],[false,true,true,false]);
+  // A built one without it cannot fit it.
+  car.items[0].system.spaces=3;
+  assert.deepEqual([refused(),refused([gunOf(4)])],[false,true]);
 });
 
 test("a compact television is lost with the engine it runs off (Catalog from Hell p. 67)",()=>{

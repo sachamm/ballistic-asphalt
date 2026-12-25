@@ -18,7 +18,7 @@ import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.m
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
-import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION } from "../rules/construction.mjs";
+import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE,CYCLE_PILLION,weaponSpacesByFacing } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
@@ -225,7 +225,7 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
     sidecarArmor: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.max ?? 0])) : {},
     sidecarMetal: hasSidecar ? Object.fromEntries(FACINGS.map(face => [face, scArmor[face]?.metalMax ?? 0])) : {},
     sidecarPassenger: hasSidecar && Boolean(sc.passengerId),
-    firstBuild: !actor.system.initialized && !actor.items.some(item=>item.system.kind==="plant"),
+    mountedSpaces: actor.system.initialized || actor.items.some(item=>item.system.kind==="plant") ? weaponSpacesByFacing(actor.items.contents) : {},
     sidecarAttached: sidecarAttached ?? (hasSidecar && sc.attached !== false),
     items: (items??actor.items.contents.map(item=>item.toObject())).filter(item=>item.system.kind!=="plant")
   });

@@ -57,7 +57,8 @@ const ON_THE_VAN={
 const loaded=(key,[cost,weight,spaces,,,,shots=0,shotCost=0,shotWeight=0])=>ON_THE_VAN[key]?[...ON_THE_VAN[key],spaces]
   :key==="grenadeLauncher"?[cost,weight,spaces]:[cost+shots*shotCost,weight+shots*shotWeight,spaces];
 const totals=car=>{const stats=designFor(car);return {cost:stats.cost,weight:stats.weight,usedSpaces:stats.usedSpaces,errors:stats.errors};};
-const near=(actual,expected,label)=>actual.forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<=0.5+1e-9,`${label}: ${actual} is not ${expected}`));
+// Construction rounds price and weight to whole numbers, but not spaces.
+const near=(actual,expected,label)=>actual.forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<=(i<2?0.5:0)+1e-9,`${label}: ${actual} is not ${expected}`));
 
 async function install(car,key) {
   await command("preset",car,{preset:key});
