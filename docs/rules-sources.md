@@ -8612,6 +8612,8 @@ optional fields; existing worlds need no migration.
     gives.* The catalogue predates power factors and gives the part no power.
 73. *A bought or refilled bottle is full; a bottle taken out keeps its
     state.*
+74. *The combined unit counts as a turbocharger for an oil fault*, which
+    seizes the engine on a 5 or 6.
 
 **Limits.**
 - The dragster version of the combined unit is not offered (#293).
