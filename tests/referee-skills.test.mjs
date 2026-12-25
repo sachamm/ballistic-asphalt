@@ -87,3 +87,18 @@ test("through the commands: start, roll, earn points and improve, then hide the 
   await assert.rejects(command("recordCampaign",person,{kind:"specific",skill:"law",amount:5,note:"No such skill here"}),HIDDEN);
   assert.equal(characterSkill(person.system,"navigation"),1);
 });
+
+test("through the commands: Engineering waits for Mechanic, and a contest takes a hidden skill only from its owner",async()=>{
+  const sheet=()=>({fundsBase:5000,ledger:{},ledgerVersion:1,general:30,prestige:0,months:12,skillPoints:[],skills:[],log:[]});
+  const builder=driver("Builder"),rival=driver("Rival");game.actors.push(builder,rival);
+  builder.system.campaign=sheet();rival.system.campaign=sheet();
+  allow(true);
+  await assert.rejects(command("improveSkill",builder,{skill:"engineering"}),/Engineering requires Mechanic at base level or better/);
+  assert.equal(characterSkill(builder.system,"engineering"),-1);
+  builder.system.mechanic=0;
+  assert.match(await command("improveSkill",builder,{skill:"engineering"}),/Engineering improved to 0/);
+  allow(false);
+  const contest=(skill,opponentSkill)=>command("skillContest",builder,{kind:"quick",opponent:rival.id,skill,opponentSkill,modifier:0,opponentModifier:0});
+  assert.match(await contest("engineering","mechanic"),/Builder, Engineering: /);
+  await assert.rejects(contest("mechanic","engineering"),HIDDEN);
+});

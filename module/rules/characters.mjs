@@ -32,7 +32,7 @@ export function requireUsableSkill(system,key,allowed) {
 }
 const prerequisite=(key,levelOf)=>{
   const needs=OPTIONAL_SKILLS[key]?.requires;
-  if(needs&&levelOf(needs)<0)throw new Error(`${SKILLS[key]} requires ${SKILLS[needs]} at base level or better.`);
+  if(needs&&!(levelOf(needs)>=0))throw new Error(`${SKILLS[key]} requires ${SKILLS[needs]} at base level or better.`);
 };
 const FREE_SKILLS=["running","climbing","areaKnowledge"];
 export function startingSkills(allocations,{allowed}={}) {
