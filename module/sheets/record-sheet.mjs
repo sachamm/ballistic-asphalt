@@ -2,6 +2,7 @@
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
+import {surgeHeld} from "../rules/surge-protector.mjs";
 import {powerSupplyRefusal,rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
 import {fuelSupplyView} from "../rules/fuel-supply.mjs";
 import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
@@ -1880,7 +1881,7 @@ function recordSheet(Base) {
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
         areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
         vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
-        targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
+        targeting:vehicle&&inspector?targetingView(document):null,softwareRows:vehicle&&inspector?softwareRows(document,state):[],surgeRows:vehicle&&inspector?document.items.contents.filter(surgeHeld).map(item=>({name:item.name,points:item.system.surgeHeld})):[],computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         // Classic p. 55: a viewer who may not inspect the vehicle sees its weapons only as declared ports.

@@ -76,6 +76,7 @@ import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from 
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
+import {surgeProtected} from "../rules/surge-protector.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
@@ -2391,7 +2392,8 @@ async function advancePhase(user,payload) {
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
     // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
-    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true)) {
+    // With a surge protector there is no roll (p. 88).
+    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state))&&!surgeProtected(actor.items.contents))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true)) {
       const die=(await roll("1d6")).total,gone=softwareScrambles(die);
       const saved=gone?await confirmedWrite(()=>pack.update({"system.scrambled":true}),()=>pack.system.scrambled===true):{saved:true};
       summaries.push(`${actor.name}: the power plant was hit this turn; ${pack.name}, 1d6 = ${die}: ${gone?saved.saved?"scrambled, and its +1 to hit is now -2":"scrambled, but that could not be saved; the GM marks it":"it holds"}.`);

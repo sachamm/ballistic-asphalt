@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {surgeHeld} from "../rules/surge-protector.mjs";
 import {metalRepairMultiplier,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {conscious} from "../rules/personal-effects.mjs";
 import {assertOwnedMechanic,assertRefitRequester} from "../rules/refit-access.mjs";
@@ -56,6 +57,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   if(facingArmor)try{facing=facingArmorRepair(actor.system,payload.target);}catch(error){if(typeof error?.remedy==="string"&&error.remedy)throw new Error(`${error.message} ${error.remedy}`);throw error;}
   const item=facingArmor?null:actor.items.get(guardTarget?guardTarget[1]:payload.target);
   if(!armor&&!item)throw new Error("Choose an installed component or armor facing.");
+  // A part saved by a surge protector is only without power (Compendium 1990 p. 92): there is nothing to repair or replace.
+  if(item&&surgeHeld(item))throw new Error(`${item.name} is only without power; the surge protector saved it, and it works again when a power plant does.`);
   const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
   if(guardTarget&&(!item||item.system.kind!=="wheelguard"||item.system.location==="cargo"))throw new Error("Choose installed wheelguard armor.");
   if(armor&&action!=="repair")throw new Error("Armor supports repair only.");

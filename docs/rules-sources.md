@@ -9916,7 +9916,8 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - The +1 or -2 is shown in the roll's "other" modifier.
 
 **Not built.**
-- The surge protector that prevents the roll: no such part is priced in this book's accessory list.
+- (The surge protector that prevents the roll is on p. 92 and has its own section below. An earlier note here said
+  the book did not price one; that was wrong.)
 - The autopilot (p. 87) and so the package's handling bonus.
 - The personalities a package may be bought with: they have no effect in play.
 
@@ -9964,3 +9965,22 @@ Source: Compendium, second edition (1990), p. 86. Each number was read from the 
 - A check where control is already lost, or where a lost tire forces a crash result, is not skipped.
 - A sidecar's wheel is not counted: the price follows the vehicle's own wheels, as the brake set's does.
 - The set is one part with 1 DP, as the brake set is. Destroyed, it does nothing.
+
+## Surge protector, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 92, and p. 88 for software. Each number was read from the page image.
+
+- $250, with no weight or space.
+- When the power plant is destroyed, the fire extinguisher, computers and other fragile hardware are cut off and
+  saved. They do not work without power, and need no replacing.
+- With a protector, a hit on the power plant makes no roll to scramble computer gunner software (p. 88).
+
+**Decisions, for Sacha to confirm.**
+- The hardware saved is exactly what is otherwise lost with the power plant: the extinguisher, a beam battery,
+  and every part marked as needing the plant.
+- A saved part shows 0 DP while it has no power, so nothing treats it as working. The DP it had are kept on its
+  record. It gets them back when a fitted power plant works again. The sheet lists saved parts.
+- A saved part cannot be repaired or replaced through the repair list; there is nothing wrong with it.
+- The protector is a part with 1 DP. Destroyed or packed as cargo, it saves nothing. It is not itself lost with the
+  power plant.
+- While it has no power, a saved part takes no damage: a hit passes it by as it would a destroyed part.
