@@ -8711,7 +8711,7 @@ update of the character's campaign record with its ledger entry.
 **Our readings, for Sacha to confirm or change** (numbered on).
 79. *The best mechanic works the jack*, and so has a hand in every tire of
     the batch: each tire's die gets the crew's best bonus. With the whole
-    stop worked at once, the refueller is the best of those left over.
+    stop worked at once, the next best mechanic takes the fuel.
 80. *A crew too small to work every task at once works them in turn*: the
     fuel first, then the tires in batches of one fewer than the crew. A tire
     change needs at least two.

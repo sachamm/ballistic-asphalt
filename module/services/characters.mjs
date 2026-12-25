@@ -98,7 +98,8 @@ export async function characterAction(actor,action,payload,state,user,roll) {
     const award=raceAward(finish,{totalValue:finite(Number(payload.totalValue??0),"Total value of the entrants",{min:0}),gasEvent:payload.gasEvent===true,escapedFire:payload.escapedFire===true});
     campaign.prestige+=award.prestige;campaign.general+=award.general;
     if(award.driver){const entry=campaign.skillPoints.find(entry=>entry.key==="driving")??{key:"driving",points:0};if(!campaign.skillPoints.includes(entry))campaign.skillPoints.push(entry);entry.points+=award.driver;}
-    campaign.log.push({action,finish,...award});
+    // kind, amount and note are what the campaign history shows.
+    campaign.log.push({action,finish,...award,kind:RACE_FINISH_NAMES[finish],amount:award.prize,skill:award.driver?"driving":null,note:`prestige +${award.prestige}; ${award.driver} toward Driving; ${award.general} general points`});
     const before=actor.system.campaign?.log?.length??0;
     const result=await applyFundsTransaction(actor,{delta:award.prize,kind:"campaign-raceAward",label:`race: ${RACE_FINISH_NAMES[finish]}`},{"system.campaign":campaign});
     if(result?.cancelled||(actor.system.campaign?.log?.length??0)!==before+1)throw new Error(`${actor.name}: the race award was not confirmed saved; check the character's campaign record before trying again.`);

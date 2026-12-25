@@ -36,10 +36,11 @@ export function pitStopPlan({gallons=0,tires=0,crew=[]}) {
   if(tires&&hands.length<2)throw new RangeError("A tire change needs at least two crew: one on the tire and one on the jack.");
   const tasks=[],needed=(gallons>0?1:0)+(tires?tireChangeCrew(tires):0),together=hands.length>=needed;
   let stage=0;
-  // The best mechanic works the jack, and so has a hand in every tire of the batch.
+  // The best mechanic works the jack, and so has a hand in every tire of the batch; the next best takes the fuel,
+  // and the least skilled take the tires the jack already covers.
   if(together) {
     for(let i=0;i<tires;i++)tasks.push({kind:"tire",stage,seconds:tireChangeSeconds(tires),bonus:hands[0]});
-    if(gallons>0)tasks.push({kind:"refuel",stage,seconds:refuelSeconds(gallons),bonus:tires?hands[tires+1]:hands[0]});
+    if(gallons>0)tasks.push({kind:"refuel",stage,seconds:refuelSeconds(gallons),bonus:tires?hands[1]:hands[0]});
     return {tasks,together,crewNeeded:needed};
   }
   if(gallons>0)tasks.push({kind:"refuel",stage:stage++,seconds:refuelSeconds(gallons),bonus:hands[0]});

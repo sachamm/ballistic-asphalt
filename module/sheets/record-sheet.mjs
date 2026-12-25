@@ -2006,10 +2006,11 @@ function plantPurchaseOffer(actor) {
 // Pit crew and pit stop controls (Dueltrack pp. 29-30): null unless its publication is allowed or a crew is aboard.
 function pitView(actor,state) {
   let crew;try{crew=pitCrewOf(actor.system.service);}catch(error){return {error:error.message};}
-  if(!crew.length&&!worldPublications().has(PIT_SOURCE.publication))return null;
+  const allowed=worldPublications().has(PIT_SOURCE.publication);
+  if(!crew.length&&!allowed)return null;
   const skilled=[1,2,3].map(bonus=>crew.filter(member=>member===bonus).length),left=state?.active?pitSecondsLeft(actor.system.turnState?.pit,{encounter:state.id,turn:state.turn}):0;
-  return {crew:crew.length,crewText:crew.length?`${crew.length} aboard${skilled.some(Boolean)?` (${skilled.map((count,index)=>count?`${count} at Mechanic +${index+1}`:"").filter(Boolean).join(", ")})`:""}`:"none hired",cost:PIT_CREW_COST,inPlay:Boolean(state?.active),left,
-    canStop:Boolean(state?.active)&&crew.length>0&&actor.system.speed===0&&!left,gas:Boolean(gasEngineOf(actor.items.contents)),tires:(actor.system.tires??[]).map((tire,index)=>({index,label:`${tire.label} (${tire.missing?"missing":`${tire.value}/${tire.max}`})`,disabled:Boolean(tire.wheelLost)}))};
+  return {crew:crew.length,crewText:crew.length?`${crew.length} aboard${skilled.some(Boolean)?` (${skilled.map((count,index)=>count?`${count} at Mechanic +${index+1}`:"").filter(Boolean).join(", ")})`:""}`:"none hired",cost:PIT_CREW_COST,allowed,inPlay:Boolean(state?.active),left,
+    canStop:allowed&&Boolean(state?.active)&&crew.length>0&&actor.system.speed===0&&!left&&actor.system.turnState?.airborne==null,gas:Boolean(gasEngineOf(actor.items.contents)),tires:(actor.system.tires??[]).map((tire,index)=>({index,label:`${tire.label} (${tire.missing?"missing":`${tire.value}/${tire.max}`})`,disabled:Boolean(tire.wheelLost)}))};
 }
 // The engine modifications on offer: one from another book only while that book is allowed, or already chosen.
 function engineModOptions(chosen) {

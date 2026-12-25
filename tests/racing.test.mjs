@@ -26,8 +26,8 @@ test("a full crew works every task at once; a short one works them in turn",()=>
   // Fuel and two tires need 1 + 3 hands.
   const full=pitStopPlan({gallons:27,tires:2,crew:[0,1,2,0]});
   assert.equal(full.together,true);assert.equal(full.crewNeeded,4);
-  // The best mechanic is on the jack, so both tires roll with +2; the refueller is the one left over.
-  assert.deepEqual(full.tasks,[{kind:"tire",stage:0,seconds:8,bonus:2},{kind:"tire",stage:0,seconds:8,bonus:2},{kind:"refuel",stage:0,seconds:9,bonus:0}]);
+  // The best mechanic is on the jack, so both tires roll with +2; the next best takes the fuel.
+  assert.deepEqual(full.tasks,[{kind:"tire",stage:0,seconds:8,bonus:2},{kind:"tire",stage:0,seconds:8,bonus:2},{kind:"refuel",stage:0,seconds:9,bonus:1}]);
   // The page's example: refuel 9 less 1, a tire 8 less 2, a tire 8 less 0: the stop takes 8 seconds.
   assert.equal(pitStopSeconds([{kind:"refuel",stage:0,seconds:9,bonus:0},{kind:"tire",stage:0,seconds:8,bonus:1},{kind:"tire",stage:0,seconds:8,bonus:2}],[5,5,1]).seconds,8);
   // Three hands: the fuel first, then both tires.
@@ -85,6 +85,9 @@ test("a pit crew is hired for the event and dismissed after it",async()=>{
   assert.equal(fundsBalance(car.system.service),13500);
   assert.deepEqual(pitCrewOf(car.system.service),[0,0,0,2]);
   await assert.rejects(command("pitCrew",car,{operation:"hire",count:2,mechanic:3}),/requires \$25000/);
+  // A crew aboard can be let go even once the publication is hidden again.
+  allow();
+  await assert.rejects(command("pitCrew",car,{operation:"hire",count:1}),/Dueltrack/);
   assert.match(await command("pitCrew",car,{operation:"dismiss"}),/the pit crew \(4\) is dismissed/);
   assert.deepEqual(pitCrewOf(car.system.service),[]);
   await assert.rejects(command("pitCrew",car,{operation:"dismiss"}),/no pit crew/);
@@ -97,8 +100,9 @@ test("a pit stop fills the tank, fits new tires, charges for them and holds the 
   car.system.tires[0].value=1;car.system.tires[1].value=0;
   const full=car.system.tires[2].max;
   await command("start");
-  car.system.speed=20;
-  await assert.rejects(command("pitStop",car,{fuel:"fill",tires:[0,1]}),/Stop in the pit|movement to resolve/);
+  // Still rolling at 10 mph, in a phase that speed does not move in.
+  await phases(1);car.system.speed=10;
+  await assert.rejects(command("pitStop",car,{fuel:"fill",tires:[0,1]}),/Stop in the pit before the crew can work/);
   car.system.speed=0;
   // Two tires at +1 (dice 4 and 5: 1 and 2 seconds saved), then the fuel (18 gallons, 6 seconds; die 6: 2 saved).
   dice({"1d6":[4,5,6]});
@@ -123,15 +127,17 @@ test("a pit stop fills the tank, fits new tires, charges for them and holds the 
 test("a pit stop is refused without a crew, without money, or for fuel on an electric car",async()=>{
   allow(DUELTRACK);
   const {car}=await raceCar({funds:10});
+  const other=driver("Other"),electric=vehicle("Electric car",other);game.actors.push(other,electric);
+  other.system.onFoot=false;other.system.seatedVehicle=electric.uuid;token(electric,800,400,0);
+  electric.system.service={funds:5000,minutes:0,log:[],salvaged:[],replacements:[],pitCrew:[{mechanic:0},{mechanic:0}]};
   await command("start");
   await assert.rejects(command("pitStop",car,{fuel:"fill"}),/needs a pit crew/);
   car.system.service.pitCrew=[{mechanic:0}];
   await assert.rejects(command("pitStop",car,{tires:[0]}),/at least two crew/);
   await assert.rejects(command("pitStop",car,{fuel:"fill"}),/require \$720/);
   await assert.rejects(command("pitStop",car,{}),/Choose fuel/);
-  const person=driver("Other"),electric=vehicle("Electric car",person);game.actors.push(person,electric);
-  electric.system.service={funds:5000,minutes:0,log:[],salvaged:[],replacements:[],pitCrew:[{mechanic:0},{mechanic:0}]};
-  await assert.rejects(command("pitStop",electric,{fuel:"fill"}),/encounter|combustion-engined/);
+  await assert.rejects(command("pitStop",electric,{fuel:"fill"}),/Only a combustion-engined vehicle takes on fuel in the pit/);
+  await assert.rejects(command("pitStop",car,{tires:"0,"}),/Choose tire positions by number/);
 });
 
 test("the GM records a race result: prize, prestige and skill points in one entry",async()=>{
@@ -144,6 +150,8 @@ test("the GM records a race result: prize, prestige and skill points in one entr
   assert.equal(fundsBalance(person.system.campaign),before+20000);
   assert.equal(person.system.campaign.prestige,5);assert.equal(person.system.campaign.general,3);
   assert.deepEqual(person.system.campaign.skillPoints,[{key:"driving",points:3}]);
+  const entry=person.system.campaign.log.at(-1);
+  assert.deepEqual([entry.action,entry.kind,entry.amount,entry.skill,entry.note],["raceAward","first place",20000,"driving","prestige +4; 3 toward Driving; 3 general points"]);
   assert.match(await command("raceAward",person,{finish:"out",escapedFire:true}),/out of the race\. Prize \$0; prestige \+1; 0 toward the Driving skill; 0 general skill points/);
   assert.equal(person.system.campaign.prestige,6);
   await assert.rejects(command("raceAward",person,{finish:"fourth"}),/finish/);
