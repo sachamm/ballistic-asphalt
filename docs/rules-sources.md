@@ -109,7 +109,9 @@ How it is built (my implementation choices, not ruled on):
   record is written before a counted event's effects and again after the
   move's terrain events, each time read back; a save that is not confirmed is
   reported for the GM once, at the end of the move, and does not stop the move.
-  A record from another phase is ignored.
+  If the move's terrain effects fail part-way, the record is saved again and an
+  unconfirmed save is sent to the GM as a notice, so it is not lost with the
+  error (#284 review). A record from another phase is ignored.
 - `turnState` is a free-form `ObjectField` in the vehicle data model
   (`module/data-models/records.mjs`), not a `SchemaField`. Foundry v14's
   `ObjectField` cleaning keeps every key of a plain object, so
@@ -338,8 +340,9 @@ for the GM, not applied. Drowning out is now applied; see the Drowning out secti
 ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
 the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering a Region already met this phase
 has no effect (Sacha's ruling of 2026-12-24, "Repeat entries: Sacha's ruling" above).
-Pedestrian terrain effects and live Foundry v14 verification remain open under
-issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
+Pedestrian terrain effects are built: rubble under #13 (see Pedestrians in
+rubble) and water and ditches under #278. Live Foundry v14 verification is not
+done; its checks are listed under #186. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
 December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
 whose admission (`terrainTagAdmission`) is the same conversion the movement
 engine applies, so the form cannot store a tag movement would ignore.
@@ -495,6 +498,8 @@ finding). The end of the move still settles the surface where the car ends. If
 the write is not confirmed, the report leaves the surface to the GM and the
 check still uses the surface at the hazard. A worse surface at the hazard is
 handled inside the check, as for a maneuver, and recorded when the move ends.
+A position whose surface cannot be read falls back the same way, and no later
+hazard of that move reads the scene again (#284 review).
 The scene's surface Regions are read only when the first hazard of
 the move needs them. If they cannot be read, the hazard falls back to the
 recorded surface and the GM is told once.
@@ -1395,6 +1400,108 @@ the end of a jump, or that the GM placed there, is still reported for the GM,
 who can resolve it with the same control or reposition the counter. Tests:
 `tests/rubble-vehicles.test.mjs`.
 
+
+## Curbs, crash barriers and banked turns, December 24, 2026 (Issue #12)
+
+Three more terrain Region kinds the GM can mark: `curb`, `crashBarrier` and
+`banked`. The GM terrain form offers all three.
+
+### Curbs
+
+Classic's main hazard list (p. 15) and a later scenario page (p. 62) give
+different difficulties for hitting a curb. Sacha ruled on 2026-12-24: "D3 for
+every curb". The option as put to Sacha: it follows the main hazard list over
+p. 62's D1; a curb counts once per phase, like other obstacles, and does no
+tire damage. The GM marks curbs on the map.
+
+The coordinator's readings (not Sacha's), as built:
+
+- A curb is a terrain Region kind that uses the once-per-phase record (see
+  "Repeat entries: Sacha's ruling").
+- Crossing it in either direction is a D3 hazard.
+- A curb is not a fall.
+
+My choices: a curb is "crossed" when the counter enters its Region, as for an
+obstacle, so the GM draws it as a narrow strip along its line. A curb under the
+counter as a move begins counts as already met. A counter in flight passes
+over it. Like any hazard met in a move, it uses the surface under the car
+where it happens.
+
+### Crash barriers
+
+Classic p. 5 has a car that hits a crash barrier take half damage; p. 22 covers
+fixed objects. Sacha ruled on 2026-12-24: "barriers can't be broken and stop
+the car". As put to Sacha: the car takes half its normal crash damage, rounded
+down, and a head-on hit stops it dead, as with the wall of a ditch; a sideswipe
+slides along it, as with any fixed object.
+
+The coordinator's readings (not Sacha's), as built:
+
+- The damage is halved after the vehicle's damage modifier and before armor.
+- An unbreakable barrier has no DP to enter in the form.
+
+How it is built (my choices): a crash barrier is its own Region kind, not a
+fixed obstacle with a flag, so nothing that reads a fixed obstacle's DP
+(grenade blasts, the collision's DP save) can meet one without a DP.
+`crashBarrierCollision` (`module/rules/fixed-obstacle-collision.mjs`) works
+out the collision, and the fixed-obstacle collision command resolves it:
+
+- "Normal crash damage" is the full ram damage the vehicle gives (its modified
+  ram roll times its damage modifier, rounded down), as against a ditch wall or
+  rubble. The vehicle takes half of that, rounded down. The barrier takes none
+  and its Region is never written.
+- A Head-On is at the vehicle's speed and stops it. A Sideswipe is at
+  Swipe-Speed, keeps the vehicle's speed and slides along the barrier.
+- No obstacle damage modifier is asked for: it only sets the speed after a
+  breach, and a barrier is never breached.
+- Bumper spikes are not rolled, as for a ditch wall or rubble: they would add
+  only to damage the barrier never takes. This also means they do not add to
+  the damage that is halved. Not ruled on.
+- The control hazard is the usual one for the collision: one level per 10 mph
+  of speed lost in a Head-On, or per 10 mph of Swipe-Speed, at least D1.
+- A move that reaches a barrier stops there for the collision tools, as at a
+  fixed obstacle. Continued contact is not a new collision.
+- Grenade blasts leave a crash barrier alone (it has no DP).
+- The same collision command resolves a plain fixed obstacle (needs its DM,
+  loses DP), an arena wall (#290: keeps its DP, reports a breach) and a crash
+  barrier (no DP, half damage). A test runs all three through it.
+
+### Banked turns
+
+Classic p. 15: a banked turn makes bends and swerves toward the inside one
+level easier and those toward the outside one level harder; drifts go the
+other way; a very steep bank makes it two levels. The conditions rules already
+applied this from a bank the GM set by hand on the vehicle, as the inside
+lying to the vehicle's left or right. No ruling was needed.
+
+A `banked` Region carries the map direction of the inside of the turn
+(clockwise degrees, 0 up the map, as counter rotations are) and whether it is
+steep. `module/rules/banking.mjs` turns that into the existing setting for one
+vehicle, and `planVehicleMove` applies it to the maneuver's difficulty, so the
+preview shows it too. The move's report names the Region and the bank used.
+
+The coordinator's readings (not Sacha's), as built:
+
+- Banking applies to a maneuver when the car's centre is in the banked Region
+  at the start of the maneuver.
+- Overlapping banked Regions with different settings are left to the GM: the
+  bank set by hand applies and the report says so.
+- Inside and outside follow from the marked direction, whichever way the car
+  is facing.
+- A car facing within 45 degrees of the marked inside direction, or of its
+  opposite, counts as flat (it is driving down or up the slope); otherwise the
+  inside is to its left or right, whichever side the marked direction is on.
+  Exactly 45 degrees counts as flat.
+- A curved bank can be marked with several Regions, each with its own
+  direction. The form's hint says so.
+
+My choices: inside a banked Region its bank replaces the hand-set one for that
+maneuver; outside every banked Region the hand-set bank still applies. The
+Region's bank is not written to the vehicle's road conditions: a bank changes
+only maneuvers, so nothing else would read it. A counter in flight is on no
+bank. Regions marked with the same direction and steepness agree.
+
+Tests: `tests/curbs-barriers-banking.test.mjs`.
 
 ## Evening-out, December 21, 2026 (Issue #12)
 
@@ -2861,6 +2968,15 @@ vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47
 walkie-talkie only compares itself to a vehicular CB, and the p. 58 utility
 computer leaves "data communications" programs to the referee, so
 `equipment.vehicle-communications` stays open and no radio action is added.
+
+The walkie-talkie itself is a carried item (`radio` in
+`module/data/personal-equipment.mjs`, issue #16) with the three values the
+rendered p. 47 prints: $250, 1 GE and a three-mile range. The character sheet
+shows the range; the players and GM decide at the table what is said and who
+hears it. Rechecked for this item: the Compendium index and Uncle Albert's 2038
+catalogue repeat the same entry, and no ingested edition adds a talking action,
+channels, jamming or interception, so none is invented. The one-point condition
+is an available/destroyed marker like other small gear, not a printed DP value.
 
 Integral roll frames implement the roll cage on rendered Classic p. 58: one
 space, $150 per armor facing and one metal armor point's weight per facing.
