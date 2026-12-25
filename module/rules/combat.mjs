@@ -70,6 +70,10 @@ export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turn
   return { ammunition: ammunition - 1, lastFired: turnKey };
 }
 
+// What a hit from this weapon does to a person on foot: antipersonnel rounds double it (Compendium 1990, p. 80).
+// People inside a vehicle, and everything else, take the amount rolled.
+export const onFootDamage = (amount, data) => data?.antipersonnel ? amount * 2 : amount;
+
 // What an incendiary hit loses against this armor (Compendium 1990, p. 81): its `fireproofLess` points when the
 // armor is a fireproof kind, nothing otherwise.
 export const fireproofLessFor = (hit, armorType) => String(armorType ?? "").toLowerCase().includes("fireproof") ? hit?.fireproofLess ?? 0 : 0;
