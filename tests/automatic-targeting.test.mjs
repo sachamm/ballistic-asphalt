@@ -215,7 +215,12 @@ test("in play a range set back to an old value does not fire on what is already 
 test("in play a computer gunner does not fire on a vehicle that answers the identifier",async()=>{
   const f=await field(5,{own:["iff","computerGunner"],theirs:["iff"]});
   const gunner=f.find(f.a,"computerGunner");
+  // A computer gunner cannot use automatic targeting: one weapon is not on both.
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5});
+  await assert.rejects(command("linkComputerGunner",f.a,{itemId:gunner.id,weaponId:f.weapon.id}),/cannot use automatic targeting/);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:false});
   await command("linkComputerGunner",f.a,{itemId:gunner.id,weaponId:f.weapon.id});
+  await assert.rejects(command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5}),/Free the weapon from its computer gunner/);
   await command("setIffCode",f.a,{itemId:f.find(f.a,"iff").id,code:"amber"});
   await command("setIffCode",f.b,{itemId:f.find(f.b,"iff").id,code:"amber"});
   await command("build",f.a);await command("build",f.b);

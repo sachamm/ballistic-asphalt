@@ -3,6 +3,7 @@
 // password are set between encounters. Changing the distance a weapon watches in an encounter is a firing action.
 // Each is one write, read back. The shots themselves are fired at the end of a phase by the dispatcher.
 import {ATAD,ATAD_OFF,ATAD_SOURCE,IFF_KIND,atadConnected,atadCost,atadRange,atadUnit,atadWeapon,iffPassword} from "../rules/automatic-targeting.mjs";
+import {computerGunners,gunnerWeapons,isComputerGunner} from "../rules/computer-gunner.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
@@ -21,6 +22,8 @@ export async function connectAtad(actor,payload,state,{allowed=true}={}) {
   const was=atadConnected(weapon),range=payload.connected?atadRange(payload.range):ATAD_OFF;
   // Only the first connection and the removal change what was paid; a new distance does not.
   if(!allowed&&was!==payload.connected)throw new Error(ATAD_AFTER_BUILD);
+  // A computer gunner cannot use automatic targeting (p. 88): a weapon it fires is not connected.
+  if(payload.connected&&items.some(item=>isComputerGunner(item)&&item.system.location!=="cargo"&&gunnerWeapons(items,item).some(fired=>fired.id===weapon.id)))throw new Error("A computer gunner fires this weapon, and a computer gunner cannot use automatic targeting. Free the weapon from its computer gunner first.");
   if(payload.connected&&!was)requireAllowedSource("Automatic targeting",ATAD_SOURCE,worldPublications());
   if(was===payload.connected&&(!was||weapon.system.atadRange===range))return `${weapon.name}: ${was?`already watching ${range} inches`:"not connected"}.`;
   const saved=await confirmedWrite(()=>weapon.update({"system.atadRange":range}),()=>weapon.system.atadRange===range);

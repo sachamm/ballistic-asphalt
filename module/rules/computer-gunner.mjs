@@ -38,6 +38,8 @@ export function sharedSetRefusal(items,gunner) {
 export function joinRefusal(items,gunner,weapon) {
   if(!gunner||!isComputerGunner(gunner)||data(gunner).location==="cargo")return "Choose an installed computer gunner.";
   if(!weapon||!gunnerWeapon(weapon))return "Choose an installed vehicle weapon for the computer gunner.";
+  // A computer gunner cannot use automatic targeting (p. 88): none of the weapons it would fire may be connected to it.
+  if(gunnerWeapons(items,{id:id(gunner),system:{...data(gunner),assignedWeapon:id(weapon)}}).some(fired=>(data(fired).atadRange??-1)>=0))return "A computer gunner cannot use automatic targeting: take the weapon off automatic targeting first.";
   if(rival(items,gunner,gunnerWeapons(items,{id:id(gunner),system:{...data(gunner),assignedWeapon:id(weapon)}})))return "Another computer gunner already fires this weapon.";
   return "";
 }

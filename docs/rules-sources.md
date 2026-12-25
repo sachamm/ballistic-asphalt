@@ -9860,6 +9860,9 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - The $1,000 for each sensor is worked out with the vehicle's price from the weapons connected and the links
   between them as they are, so it follows a link made or broken later. After the first build only the GM connects
   or removes a weapon; the owner may change the range between encounters.
+- A computer gunner cannot use automatic targeting (p. 88). A weapon a computer gunner fires cannot be connected,
+  a connected weapon cannot be joined to a computer gunner, and if a link made later puts a connected weapon in a
+  gunner's set, the unit leaves that weapon to the gunner.
 - A vehicle uses one working unit, laser or radar, and pays for its sensors once. A radar unit does nothing while
   its own vehicle's jammer is on, and looks afresh when the jammer is switched off.
 - The identifier needs no separate joining price: the page gives none. A fitted, working one covers the vehicle's

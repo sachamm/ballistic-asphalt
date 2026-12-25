@@ -4053,8 +4053,9 @@ async function fireScheduled(actor,weapon,first,plan,state) {
 // counters inside its critical range and arc. One that was not there when it last looked has come in, and the weapon
 // fires at the nearest such, as automatic fire, unless it has fired this turn. What the sensor saw is kept in the
 // encounter, by weapon and distance: a weapon just connected, or given a new distance, has not looked yet.
-// The weapons a vehicle's automatic targeting watches for now.
-const targetingWeapons=actor=>actor.items.contents.filter(item=>atadConnected(item)&&item.system.durability.value>0&&!(item.system.onSidecar&&!actor.system.sidecar?.attached));
+// The weapons a vehicle's automatic targeting watches for now. One a working computer gunner fires is left to the
+// gunner (Compendium 1990 p. 88): a link made later can put a connected weapon in a gunner's set.
+const targetingWeapons=actor=>{const held=new Set(computerGunners(actor.items.contents).flatMap(gunner=>gunnerWeapons(actor.items.contents,gunner).map(weapon=>weapon.id)));return actor.items.contents.filter(item=>atadConnected(item)&&!held.has(item.id)&&item.system.durability.value>0&&!(item.system.onSidecar&&!actor.system.sidecar?.attached));};
 // The encounter's vehicles and pedestrians on foot inside this weapon's critical range and arc, measured center to center.
 function targetingInside(actor,source,weapon,state) {
   const first=tokenPose(source).pose,inside=[];
