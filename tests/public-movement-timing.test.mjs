@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import test from "node:test";
 import {movementFixture} from "../experiments/architecture/movement-fixture.mjs";
 import {planVehicleMove} from "../module/rules/move-plan.mjs";
@@ -43,6 +44,19 @@ test("isolated browser lab restricts module requests to the in-memory origin",()
     assert.equal(allowedModule(origin+path),false);
   }
   assert.equal(allowedModule("https://elsewhere.invalid/module/rules/move-plan.mjs"),false);
+});
+
+test("isolated browser lab serves every module the movement planner imports",async()=>{
+  const pending=[origin+"experiments/architecture/public-movement.mjs"],seen=new Set();
+  while(pending.length){
+    const url=pending.pop();
+    if(seen.has(url))continue;
+    seen.add(url);
+    assert(allowedModule(url),"Not served to the browser: "+url);
+    const source=await readFile(new URL("../"+url.slice(origin.length),import.meta.url),"utf8");
+    for(const match of source.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g))pending.push(new URL(match[1],url).href);
+  }
+  assert(seen.has(origin+"module/rules/move-plan.mjs"));
 });
 
 test("shared browser and Node sampler verifies output and retains 200 measured calls",()=>{

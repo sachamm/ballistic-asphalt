@@ -1,4 +1,15 @@
-# Public Node projection measurement · #97
+# Public movement projection measurement · #97
+
+> **These timings are for old code.** They were taken on 2026-12-15 at commits
+> `f82811b8`, `9b57ca3e` and `d77e8688`. The movement planner has since gained
+> terrain, water, rubble, jump and searchlight checks. No timing has been taken
+> on the newer planner, so none of the figures below shows that current code
+> meets the 50 ms limit. Rerun the script on a quiet machine for that.
+>
+> On 2026-12-24 the planner on `main` at `ef30131a` still gave the same fixtures
+> and the same projected results as every retained file. The fixture has no
+> terrain Regions, water, rubble, jump or blinded driver, so neither the timings
+> nor that comparison covers those checks.
 
 Run `node scripts/benchmark-public-movement.mjs` on a clean commit. The script
 prints the path to its ignored JSON file in `dist/benchmarks/`. Each file contains
@@ -74,10 +85,16 @@ from all 6,400 retained observations reproduced every recorded median and p95.
 | Node 48/400 | Preview | 4.58 / 4.84 | 4.87 / 8.39 | 8.02 / 8.78 | 4.53 / 8.14 |
 
 All 12/100 cells met the proposed 50 ms p95 component budget. Interpret
-Chromium p50 / p95 in ms with its observed 0.1 ms quantization. The raw files
-remain in the worktree's ignored `dist/benchmarks/` directory.
+Chromium p50 / p95 in ms with its observed 0.1 ms quantization.
+
+A later Chromium run at `d77e8688`, after a fix to how the script finds
+Playwright, had a worst p95 of 2.5 ms at 12/100 and 6.5 ms at 48/400.
+
+All four raw files, including the first Node run, are kept outside Git in the
+workspace's `bench-results/ballistic-asphalt-97-public-movement/` directory.
 
 | File | SHA-256 |
 | --- | --- |
 | `public-movement-chromium-9b57ca3ebf700984767ff6b947885a2a05f4518c-1797394794896.json` | `a103ac345ed011be53d070a1ab0d673fe121f8029eac7ecad7b545be2812f765` |
 | `public-movement-node-9b57ca3ebf700984767ff6b947885a2a05f4518c-1797394818983.json` | `2bbf638ded69369afa4c89065ad289c71ca2e0c712a443b40acd44a116030dd0` |
+| `public-movement-chromium-d77e86881413830bbb76bf1d4c8e4b540d79ea63-1797395135492.json` | `550e185d0bb0feb065f8326873e44bdcc3d5221fe2ef39e592c476bda8af076e` |
