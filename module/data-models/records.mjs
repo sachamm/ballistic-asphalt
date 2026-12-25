@@ -207,6 +207,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       flare:flag(),
       // What a mine, spike or burning-oil layer holds in place of its plain round (module/rules/hazards.mjs).
       fieldLoad:text(),
+      // A mine layer whose mines carry proximity fuses (module/rules/proximity-fuses.mjs).
+      proximityFuse:flag(),
       // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).
       heavyField:flag(), cloudBomb:flag(), groundField:text(),
       // A one-shot discharger fixed to the outside of its facing (module/rules/dischargers.mjs).

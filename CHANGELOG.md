@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Proximity fuses for the two mine layers (Compendium, second edition,
+  1990, p. 81), for worlds that allow them: $100 more a mine. Fused mines
+  arm two phases after they are laid. Armed, they go off when a vehicle's
+  counter or a person on foot touches theirs, and on 1 to 4 on one die when
+  a vehicle passes within a quarter inch.
 - Beacon mines for the mine layer (Compendium, second edition, 1990,
   p. 80), for worlds that allow them. They harm nothing. A radar-guided
   missile or laser-guided rocket that passes within 3 inches is drawn onto

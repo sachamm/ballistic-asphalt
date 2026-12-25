@@ -52,8 +52,8 @@ test("each vehicle weapon carries its entry's numbers and totals to the list's l
   // Ammunition variants are checked in tests/ammunition-variants.test.mjs, heavy-duty dispensers in tests/heavy-droppers.test.mjs,
   // ice dispensers in tests/ice-droppers.test.mjs, cloud streamers in tests/cloud-streamers.test.mjs,
   // dischargers in tests/dischargers.test.mjs, the targeting beam in tests/laser-guidance.test.mjs,
-  // flame clouds in tests/flame-clouds.test.mjs.
-  assert.equal(Object.values(PRESETS).filter(preset=>preset.type==="weapon"&&sourceOf(preset).publication===BOOK&&!preset.flags["ballistic-asphalt"].ammunition&&!preset.system.heavyField&&preset.system.kind!=="ice"&&!preset.system.lineKind&&!preset.system.discharger&&!preset.system.targetingLaser&&!preset.system.rocketMagazine&&!["flameCloud","chaff"].includes(preset.system.kind)).length,Object.keys(VEHICLE).length,"no other new weapon claims this publication");
+  // flame clouds in tests/flame-clouds.test.mjs, proximity-fused mine layers in tests/proximity-fuses.test.mjs.
+  assert.equal(Object.values(PRESETS).filter(preset=>preset.type==="weapon"&&sourceOf(preset).publication===BOOK&&!preset.flags["ballistic-asphalt"].ammunition&&!preset.system.heavyField&&preset.system.kind!=="ice"&&!preset.system.lineKind&&!preset.system.discharger&&!preset.system.targetingLaser&&!preset.system.rocketMagazine&&!preset.system.proximityFuse&&!["flameCloud","chaff"].includes(preset.system.kind)).length,Object.keys(VEHICLE).length,"no other new weapon claims this publication");
 });
 
 test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
