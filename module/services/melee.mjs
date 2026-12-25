@@ -13,6 +13,7 @@ import {targetBearing} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {reasonedError} from "./gm-notice.mjs";
 export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this pedestrian to make a melee attack.");
   if(!state.active||!state.participants.includes(actor.uuid)||actor.system.onFoot===false||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use an on-foot participant in the current encounter phase.");
@@ -52,8 +53,22 @@ export async function meleeAttack(actor,payload,state,user,{tokenFor,tokenPose,a
   const attack=person?attackResult({dice:(await roll("2d6")).total,toHit:mode==="blade"?held.system.toHit:2,modifiers}):{hit:true};
   let amount=0,result;
   if(attack.hit){result=await roll("1d6");const spikes=Boolean(person&&actor.system.bodyArmor.value>0&&actor.items.get(actor.system.wornArmor)?.system.armorSpikes);amount=mode==="blade"?bladeDamage(result.total,{martialDamage:arts.damage,armorSpikes:spikes}):meleeDamage(result.total,{object:mode!=="fist",vehicle:!person,bonus:arts.damage+(spikes?1:0)});}
-  if(!person&&held)await held.update({"system.durability.value":0});
-  await actor.update({"system.lastFired":key,"system.pedestrian.pace":"stationary","system.pedestrian.melee":new foundry.data.operators.ForcedReplacement({turn:key,count:previous.count+1,vehicles:previous.vehicles+(person?0:1)})});
-  if(amount>0){state.pending.push({actorUuid:target.actor.uuid,side,amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});await saveEncounter(state);}
+  // Every die is rolled above. The attacker's action, the attack count and a weapon broken on vehicle armor are one update of the attacker
+  // (the held item is theirs), judged by reading it back (#35): a strike that is not saved used nothing and queues nothing.
+  const broken=!person&&held?held:null;
+  let failure=null;
+  try{await actor.update({"system.lastFired":key,"system.pedestrian.pace":"stationary","system.pedestrian.melee":new foundry.data.operators.ForcedReplacement({turn:key,count:previous.count+1,vehicles:previous.vehicles+(person?0:1)}),...(broken?{items:[{_id:broken.id,system:{durability:{value:0}}}]}:{})});}
+  catch(error){failure=error??new Error("unknown error");}
+  const saved=actor.system.pedestrian?.melee;
+  if(actor.system.lastFired!==key||saved?.turn!==key||saved.count!==previous.count+1||(broken&&actor.items.get(broken.id)?.system.durability.value!==0)) {
+    const text=reason=>`${actor.name}: the melee attack was not saved (${reason}); no attack was used and nothing was applied. Its rolls are discarded: attack again.`;
+    throw failure?reasonedError(failure,text):new Error(text("the update was not saved as requested"));
+  }
+  if(failure)console.warn("ballistic-asphalt | melee attack saved with an error",failure);
+  if(amount>0) {
+    state.pending.push({actorUuid:target.actor.uuid,side,amount,dice:result.dice,travelHeading:travelHeadingOf(target,target.actor.system.speed)});
+    try{await saveEncounter(state);}
+    catch(error){const text=reason=>`${actor.name}: the melee attack is used, but its damage was not queued (${reason}). Do not attack again for it; the GM applies ${amount} damage to ${target.name??target.actor.name}${person?"":` (${side})`} by hand.`;throw Object.assign(reasonedError(error,text),{committed:true});}
+  }
   return `${actor.name} → ${target.name??target.actor.name}: ${person?`melee 2d6 ${attack.dice}, total ${attack.total} vs ${mode==="blade"?held.system.toHit:2}; ${attack.hit?"hit":"miss"}; modifiers ${JSON.stringify(modifiers)}`:"automatic improvised strike"}; ${result?`damage die ${result.total}; `:""}${amount} damage queued for phase end; ${previous.count+1}/${arts.attacks} melee attacks used.${!person&&held?` ${held.name} is now usable only as a club.`:""}`;
 }
