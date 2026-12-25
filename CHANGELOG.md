@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cycle and body blades now need the vehicle to have moved in the current
+  phase. Before, a path from an earlier phase of the turn, or movement the GM
+  waived, also let them strike.
 - Racing from Dueltrack (1986, pp. 29-30), for worlds that allow it: hire a
   pit crew, take timed pit stops for fuel and tires during an encounter, and
   record a race result's prize, prestige and skill points on a character.

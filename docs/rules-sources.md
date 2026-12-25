@@ -2969,8 +2969,9 @@ roll because neither page destroys them. Campaign retrofits quote the
 plastic-armor price and install at Easy (Issue #23 accessory installation).
 Not implemented: the +2 damage to a
 pedestrian struck by the bladed vehicle, because vehicle-pedestrian impacts are
-not modelled; a sheet control for the pass,
-which, like the cycle-blade pass, is reached only as a command.
+not modelled. Both blade checks need movement in the current phase: a path
+recorded earlier in the turn, or movement the GM waived, does not count
+(`movedThisPhase`, Issue #36).
 
 Vehicle communications was rechecked for this slice. Classic 2014 has no
 vehicle-radio entry, price or operating rule on pp. 45–59. The p. 47

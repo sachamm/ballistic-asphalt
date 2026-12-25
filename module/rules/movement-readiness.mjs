@@ -36,6 +36,19 @@ export function phaseTurnState(turnState,state) {
   return local.phase===movementPhaseKey(state)?local:{...local,phase:movementPhaseKey(state),spent:0,maneuvered:false,maneuver:0};
 }
 
+// Whether the vehicle itself moved this phase. A path recorded earlier in the
+// turn does not count, and neither does movement the GM waived, which uses up
+// the phase's allowance with the counter left where it was.
+export function movedThisPhase(turnState,state) {
+  const local=phaseTurnState(turnState,state),waived=local.waivedMovement;
+  return (local.spent??0)-(waived?.phase===movementPhaseKey(state)?waived.distance:0)>1e-8;
+}
+// The turn-state patch for a GM's waiver of what is left of this phase's movement.
+export function waiveMovement(turnState,state,allowance) {
+  const phase=movementPhaseKey(state),local=phaseTurnState(turnState,state),spent=local.spent??0,earlier=local.waivedMovement;
+  return {spent:allowance,waivedMovement:{phase,distance:allowance-spent+(earlier?.phase===phase?earlier.distance:0)}};
+}
+
 const wheelsDisabled=(vehicle,items)=>tireCondition(vehicle.tires??[],{family:vehicleFamily(vehicle.design?.body),activeSuspension:installedWorking(items,"activeSuspension")}).immobilized;
 const outsideCrew=(person,state)=>representedOnFoot(person.system,state.participants?.includes(person.uuid));
 
