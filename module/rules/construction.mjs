@@ -8,6 +8,7 @@ import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,c
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
+import {stationErrors} from "./earth-station.mjs";
 import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
@@ -449,6 +450,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // One pod of a pair unbalances the vehicle (p. 83).
   handlingClass-=podHandlingLoss(items);
   errors.push(...componentArmorErrors(items,{cycle}));
+  errors.push(...stationErrors(items));
   errors.push(...fireInsulationErrors(items,{cycle}));
   // Classic p. 59: a portable shop is four separately recorded 2-DP cases.
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
