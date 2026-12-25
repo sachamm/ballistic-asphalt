@@ -147,7 +147,7 @@ test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
   // Compendium p. 32 names any flamethrower, so both of its own count; its other new weapons are not on the list.
   // A weapon loaded with another round is as volatile as the weapon itself.
   const base=preset=>!preset.flags["ballistic-asphalt"].ammunition;
-  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket"]);// The heavy-duty igniting oil dispenser is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&base(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyBurningOil","heavyFlame","lightFlame","superRocket",...["rocket","mediumRocket","lightRocket","miniRocket"].flatMap(key=>[1,2,3].map(size=>`${key}Magazine${size}`))].sort());// A rocket magazine holds rockets.// The heavy-duty igniting oil dispenser is a flaming oil jet. The 1992 catalogue's rocket is a rocket (its p. 23 calls it volatile).
   for(const preset of Object.values(PRESETS).filter(preset=>!base(preset)))assert.equal(Boolean(preset.system.explosive),Boolean(PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system.explosive),preset.name);
   assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());
   for(const key of ["mine","improvedMine","remoteMine","dualMine","grenadeLauncher"])assert(PRESETS[key]&&!PRESETS[key].system.explosive,key);

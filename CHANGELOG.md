@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Rocket magazines (Compendium, second edition, 1990, p. 84), for worlds
+  that allow it: one, two or three spaces of heavy, medium, light or compact
+  single rockets behind one mount, at $50 and 15 lb a space. A magazine fires
+  one rocket a turn, earns sustained fire, and cannot go on a rocket platform.
 - Rocket platforms (Compendium, second edition, 1990, pp. 82 and 84), for
   worlds that allow it: a top mount in three sizes that takes no space,
   turns like a turret and holds only rockets that are fired once. Each body

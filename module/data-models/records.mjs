@@ -187,6 +187,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       ammoCost: number({min: 0}), ammoWeight: number({min: 0}),
       maxRange: number({min: 0,initial: 1000}),
       energyCost: count(), fireModifier: number({min: 0, step: 0.5}), burnDuration: count(), fireproofLess: count(), metalLossFrom: number({min: 0, max: 6, integer: true}), rockets: count(),
+      rocketMagazine: flag(),
       automatic: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),

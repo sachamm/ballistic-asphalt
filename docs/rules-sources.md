@@ -9325,3 +9325,30 @@ sizes by body). Each number was read from the page images.
 
 **Not built.** Rocket magazines, weapon pods, rocket pods and manned turrets (pp. 82-84). The
 table gives a sidecar no platform; a cycle takes none here, so its sidecar has none either.
+
+## Rocket magazines, December 25, 2026 (Issue #27, step 8)
+
+Source: Compendium, second edition (1990), p. 84. Each number was read from the page image.
+
+- A magazine comes in one, two or three spaces and holds that many spaces of one kind of single rocket, chosen
+  when it is fitted. It costs $50 and weighs 15 lb for each space, plus its rockets.
+- It lets rockets earn the sustained fire bonus, can feed a turret and cannot feed a rocket platform.
+- It has no damage points of its own and is lost when one rocket in it is destroyed.
+- Entered as twelve weapons: three sizes for each of the heavy, medium, light and compact single rockets. The
+  rockets are its ammunition, at the single rocket's price and weight; its to-hit number, damage and burst
+  radius are the rocket's (`module/data/equipment.mjs`).
+
+**Decisions, for Sacha to confirm.**
+- A magazine is one weapon: it fires one rocket a turn. That is how it earns sustained fire, which separate
+  single rockets never do.
+- The magazine takes its capacity in spaces; the rockets inside add none. The page gives no other figure.
+- Its damage points are those of one of its rockets, which is the same as losing it when one rocket is.
+- It takes no extra magazine and no magazine selector or free-choice hardware.
+- It is reloaded between encounters at the single rocket's price for each missing rocket.
+- A rocket's guidance, bought for a magazine, is charged on each rocket as it is for the reloading launchers.
+
+**Not built.**
+- An empty magazine is lost as soon as the armor in front of it is breached. Here an empty magazine keeps the
+  damage points of one rocket.
+- Magazines of the 1992 catalogue's rocket, and of rockets with other loads (armor-piercing, incendiary,
+  smoke, tear gas, training).

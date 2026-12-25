@@ -153,7 +153,7 @@ export function fitMagazineHardware(weapon,hardware,id) {
   if(weapon?.type!=="weapon"||weapon.system.location==="cargo"||weapon.system.personal)throw new Error("Choose an installed weapon.");
   const data=weapon.system;
   choice(hardware,Object.keys(MAGAZINE_HARDWARE),"magazine hardware");
-  if(data.kind==="laser"||data.disposable)throw new Error("This weapon does not support magazine hardware.");
+  if(data.kind==="laser"||data.disposable||data.rocketMagazine)throw new Error("This weapon does not support magazine hardware.");
   if((data.durability?.value??0)<=0)throw new Error("The weapon is destroyed.");
   if(data.juryRigged)throw new Error("Replace the jury-rigged weapon before adding hardware.");
   if((data.quantity??1)!==1)throw new Error("Split grouped weapons into individual records first.");

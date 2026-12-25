@@ -137,7 +137,7 @@ function componentChecks({action,target,items,system,mechanic,tools,publications
   if(pending&&action!=="replaceDisposable")refuse("Finish the pending launcher installation first.");
   if(action==="reload") {
     if(item.system.kind==="grenadeLauncher")refuse("Use the grenade launcher loading action to specify mixed grenade types and load order.");
-    if(item.type!=="weapon"||item.system.kind==="laser"||item.system.disposable||item.system.ammunition.max<=1)refuse("This weapon requires power or launcher replacement, not reloading.");
+    if(item.type!=="weapon"||item.system.kind==="laser"||item.system.disposable||(item.system.ammunition.max<=1&&!item.system.rocketMagazine))refuse("This weapon requires power or launcher replacement, not reloading.");
     if(item.system.durability.value<=0)refuse("The weapon is destroyed.");
     const feed=magazineFeeds(item.system).find(feed=>feed.id===(item.system.selectedMagazine??""));
     if(!feed)refuse("The selected magazine is missing.");

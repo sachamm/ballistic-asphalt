@@ -28,7 +28,7 @@ export function otherFeedBlocker({weapon,vehicle}) {
   if(weapon?.type!=="weapon")return every("Choose an installed weapon.");
   const data=weapon.system;
   if(data.durability.value<=0)return every("The weapon is destroyed.","A feed choice needs a working weapon; repair happens between encounters.");
-  if(data.kind==="laser"||data.disposable)return every("This weapon does not support magazine hardware.");
+  if(data.kind==="laser"||data.disposable||data.rocketMagazine)return every("This weapon does not support magazine hardware.");
   const feeds=magazineFeeds(data),current=data.selectedMagazine??"";
   // Every feed other than the current one meets the same checks, so the
   // first such feed stands for all of them.

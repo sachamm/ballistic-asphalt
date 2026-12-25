@@ -202,6 +202,17 @@ for(const [key,name,cost,weight,capacity] of [["rocketPlatform1","One-space rock
   universal.name=`Universal ${name[0].toLowerCase()}${name.slice(1)}`;universal.system.cost+=1000;universal.system.universal=true;
   PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`]=universal;
 }
+// Rocket magazines (Compendium 1990, p. 84): one, two or three spaces of one kind of single rocket behind one
+// mount, at $50 and 15 lb a space. The rockets are its ammunition; it is lost when one rocket's worth of damage
+// reaches it.
+for(const [rocket,label] of [["rocket","heavy"],["mediumRocket","medium"],["lightRocket","light"],["miniRocket","compact"]])
+  for(const [size,word] of [[1,"One"],[2,"Two"],[3,"Three"]]) {
+    const base=PRESETS[rocket].system,shots=Math.round(size/base.spaces);
+    PRESETS[`${rocket}Magazine${size}`]=compendiumWeapon(84,`${word}-space ${label} rocket magazine`,base.toHit,base.damage,50*size,15*size,size,base.durability.max,shots,base.cost,base.weight,
+      {burst:true,explosive:true,repairClass:"rocket",rocketMagazine:true,burstRadius:base.burstRadius});
+    // The rocket's burst radius comes from the same page as the single rocket's.
+    PRESETS[`${rocket}Magazine${size}`].flags["ballistic-asphalt"].supplementalSources=structuredClone(PRESETS[rocket].flags["ballistic-asphalt"].supplementalSources);
+  }
 Object.assign(PRESETS, {
   navigationUnit: carriedGear(88, "Map navigation unit", 500, 0, 0, 1, {repairClass: "computer"}),
   camouflageNet: carriedGear(88, "Camouflage net, one-inch square", 35, 20, 0.5),
