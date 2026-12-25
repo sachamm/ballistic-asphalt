@@ -7729,6 +7729,37 @@ against ordinary armor, and `fireproofLess` is how many points a fireproof layer
 
 Tests: `tests/ammunition-variants.test.mjs`.
 
+## Taking over from a driver who is out (Classic p. 30)
+
+While the vehicle moves, someone aboard can take the controls from a driver who
+is killed, unconscious, stunned or gone. "Take control" is on the vehicle sheet.
+- **Cycle:** only the passenger of an attached sidecar. They can steer but not
+  brake or accelerate, so the cycle still slows by 5 mph a turn. They can fire
+  any weapon, the cycle's included, but not in a turn in which they steer.
+- **Any larger vehicle:** a gunner or passenger in the front seat. Every
+  maneuver, hard braking included, is at +D2. Each turn they can use the vehicle
+  controls or weapons, not both.
+- Front seats aren't recorded, so the player says who sits there. A vehicle has
+  at most two, so only one person can take over; the GM can correct the choice.
+
+*Our readings:*
+- Taking control needs no roll; the page gives none.
+- The +D2 is in the paragraph on larger vehicles, so a sidecar passenger doesn't
+  have it.
+- Changing speed and every maneuver use the controls. Going straight doesn't. In
+  a turn in which the front-seat substitute fires, nobody holds the accelerator
+  and the vehicle slows by 5 mph.
+- "Weapons" includes hand weapons.
+- The substitute drives with their own skill and unskilled penalty. The driver's
+  reflex bonus is lost (p. 30).
+- Once the vehicle stops, a new driver needs the driver's seat, which takes
+  five turns. Until then the vehicle can't move off.
+- A driver who is able again has the controls back when that phase ends.
+  Whoever steered that turn still fires nothing until the next one.
+
+Pure rules: `module/rules/substitute-driver.mjs`. Tests:
+`tests/substitute-driver.test.mjs`.
+
 ## The engine fault table in play, December 25, 2026 (Issue #28, step 3)
 
 **Source.** Compendium, second edition (1990), p. 53. Still dormant: the

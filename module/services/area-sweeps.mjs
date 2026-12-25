@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {barredPassenger,barredSidecarRider} from "../rules/substitute-driver.mjs";
 import {controlsAvailable,sightPenalty} from "../rules/personal-effects.mjs";
 import {attackModifiers,attackResult,spendShot,effectiveTargetSpeed,beamThroughCloud,cloudSteps,headingsApproaching} from "../rules/combat.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
@@ -61,10 +62,10 @@ export async function areaSweep(actor, payload, state, user, {
   requireWeaponMount(actor.items.contents, data);
   const gunner = crewActor(actor, payload.person, "driver");
   if (!gunner) throw new Error("Choose an eligible crew member.");
-  if (actor.system.crew.find(member => member.actorId === gunner.id)?.role === "passenger") {
+  if (barredPassenger(actor.system,gunner.id)) {
     throw new Error("Passengers cannot fire vehicle weapons.");
   }
-  if (gunner.id === actor.system.sidecar?.passengerId && !data.onSidecar) {
+  if (barredSidecarRider(actor.system,gunner.id) && !data.onSidecar) {
     throw new Error("A sidecar passenger can only fire sidecar-mounted weapons.");
   }
   if (!controlsAvailable(gunner.system)) throw new Error("This crew member cannot operate weapon controls.");
