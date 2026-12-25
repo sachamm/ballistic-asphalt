@@ -7590,6 +7590,7 @@ is killed, unconscious, stunned or gone. "Take control" is on the vehicle sheet.
 - Once the vehicle stops, a new driver needs the driver's seat, which takes
   five turns. Until then the vehicle can't move off.
 - A driver who is able again has the controls back when that phase ends.
+  Whoever steered that turn still fires nothing until the next one.
 
 Pure rules: `module/rules/substitute-driver.mjs`. Tests:
 `tests/substitute-driver.test.mjs`.

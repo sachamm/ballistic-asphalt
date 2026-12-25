@@ -98,7 +98,7 @@ import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProg
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
-import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,substituteSeat} from "../rules/substitute-driver.mjs";
+import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
 import {grenadePickupRefusal} from "../rules/grenade-pickup.mjs";
@@ -221,8 +221,7 @@ function driverBlind(actor,state,driver=vehicleDriver(actor,state)) {
 }
 // The person at the controls, if able: the assigned driver, or the substitute who took over (Classic p. 30).
 function vehicleDriver(actor,state) {
-  const substitute=substituteOf(actor.system),person=game.actors.get(controllerId(actor.system));
-  if(substitute&&!(substitute.seat==="sidecar"?sidecarRiderId(actor)===substitute.person:actor.system.crew.some(member=>member.actorId===substitute.person)))return undefined;
+  const person=game.actors.get(controllerId(actor.system));
   return person&&controlsAvailable(person.system)&&!outsideCrew(person,state)&&!operationBlocksDriving(person.system)&&!resting(person.system.pedestrian??{})&&(!person.system.seatedVehicle||person.system.seatedVehicle===actor.uuid)?person:undefined;
 }
 // Drivers with a pending personal operation, once each by UUID.
@@ -2521,7 +2520,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
     if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{braking:true})}`;
-    await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...(substituteOf(actor.system)?{"system.turnState.substitute.controls":turnKey(state)}:{})});
+    await actor.update({"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*5+state.phase-1:null,"system.turnState.stoppedTurn":false,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})});
     await refreshHandlingEquipment(actor);
     if(speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl"))await damageTires(actor,speed.tireDamage);
     return `${actor.name}: speed ${speed.speed} mph. ${summary}`;
@@ -2575,7 +2574,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     verifyNativeTokenMovement(token,tokenPatch);
     // A flight is flown by the counter it took off with.
     requireFlightCounter(actor,token);
-    const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(moveLocal.substitute&&payload.kind!=="straight"?{substitute:{...moveLocal.substitute,controls:turnKey(state)}}:{})};
+    const nextTurnState={...moveLocal,...spent,heading:geometry.pose.rotation,maneuver:Math.max(moveLocal.maneuver??0,difficulty),trace:[...(moveLocal.trace??[]),...path],...(airborne?{airborne}:{}),...(substituteOf(actor.system)&&payload.kind!=="straight"?{controlsUsed:controlsUsedMark(actor.system,state)}:{})};
     if(airborne) {
       // Flight progress and the counter must agree: each write is confirmed,
       // and a counter that does not move restores the previous progress.
@@ -2853,17 +2852,18 @@ function controlsUpdate(actor,person) {
 async function takeControl(actor,payload,state,user) {
   if(!driverOut(actor,state))throw new Error("The driver can still drive.");
   if(actor.system.speed===0)throw new Error("The vehicle has stopped: a new driver must take the driver's seat before it can move again.");
-  const person=crewActor(actor,payload.person||"none","driver"),held=substituteOf(actor.system);
+  const person=crewActor(actor,payload.person||"none","driver",{driving:true}),held=substituteOf(actor.system);
   if(held?.person===person.id)throw new Error(`${person.name} already has the controls.`);
   // The GM may correct who sits in front.
   const {seat,refusal}=substituteSeat({vehicle:held&&user.isGM?{crew:actor.system.crew}:actor.system,family:vehicleFamily(actor.system.design.body),id:person.id,sidecarRider:sidecarRiderId(actor)});
   if(refusal)throw new Error(refusal);
-  await actor.update({...controlsUpdate(actor,person),"system.turnState.substitute":replace({person:person.id,seat,controls:""})});
+  await actor.update({...controlsUpdate(actor,person),"system.turnState.substitute":replace({person:person.id,seat})});
   return `${person.name} takes control of ${actor.name}: ${seat==="sidecar"?"steering only, with no brakes or accelerator; weapons only in a turn without steering":"every maneuver at +D2; vehicle controls or weapons, not both in one turn"}.`;
 }
 // A driver who is able again takes the controls back when the phase ends.
 async function returnControl(actor,state) {
-  if(!substituteOf(actor.system)||driverOut(actor,state))return [];
+  // The record itself, so one whose sidecar came off is cleared too.
+  if(!actor.system.turnState.substitute||driverOut(actor,state))return [];
   const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver").actorId);
   await actor.update({...controlsUpdate(actor,driver),"system.turnState.substitute":null});
   return [`${driver.name} has the controls of ${actor.name} again`];

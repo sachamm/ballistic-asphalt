@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Classic p. 30: who can take over a moving vehicle whose driver is out, and what they can do. Pure helpers.
-// The substitute is kept in the vehicle's turnState as {person, seat: "front" | "sidecar", controls: turn key}.
+// The vehicle's turnState keeps the substitute as {person, seat: "front" | "sidecar"}, and separately who used its
+// controls this turn (controlsUsed: {turn, people}), which outlasts a change of driver.
 import {fireTurnKey} from "./weapon-readiness.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
@@ -8,7 +9,13 @@ import {vehicleFamily} from "./vehicles.mjs";
 // Added to every maneuver a front-seat substitute makes.
 export const SUBSTITUTE_DIFFICULTY=2;
 
-export const substituteOf=vehicle=>vehicle?.turnState?.substitute?.person?vehicle.turnState.substitute:null;
+const sidecarRiderOf=vehicle=>vehicle?.design?.sidecar&&vehicle.sidecar?.attached?vehicle.sidecar.passengerId??"":"";
+// The recorded substitute, while their place is still part of this vehicle: a sidecar that came off takes its rider along.
+export function substituteOf(vehicle) {
+  const record=vehicle?.turnState?.substitute;
+  if(!record?.person)return null;
+  return (record.seat==="sidecar"?sidecarRiderOf(vehicle)===record.person:(vehicle.crew??[]).some(member=>member?.actorId===record.person))?record:null;
+}
 const driverMember=vehicle=>(vehicle?.crew??[]).find(member=>member?.role==="driver");
 // The person at the controls: the substitute while one is recorded, else the assigned driver.
 export const controllerId=vehicle=>substituteOf(vehicle)?.person??driverMember(vehicle)?.actorId??"";
@@ -32,8 +39,13 @@ export function substituteSpeedRefusal(vehicle,system,state) {
 }
 // Why this person can't use a weapon this turn, or null.
 export function substituteWeaponRefusal(vehicle,id,state) {
-  const substitute=substituteOf(vehicle);
-  return substitute?.person===id&&substitute.controls===fireTurnKey(state)?"The substitute driver used the vehicle's controls this turn, so they can't use weapons until the next turn.":null;
+  const used=vehicle?.turnState?.controlsUsed;
+  return used?.turn===fireTurnKey(state)&&used.people?.includes(id)?"The substitute driver used the vehicle's controls this turn, so they can't use weapons until the next turn.":null;
+}
+// The turn's record once the substitute uses the controls, or null when the driver has them.
+export function controlsUsedMark(vehicle,state) {
+  const substitute=substituteOf(vehicle),turn=fireTurnKey(state),used=vehicle.turnState?.controlsUsed;
+  return substitute?{turn,people:[...new Set([...(used?.turn===turn?used.people??[]:[]),substitute.person])]}:null;
 }
 // The extra difficulty of a maneuver.
 export const substituteDifficulty=(vehicle,maneuver)=>maneuver&&substituteOf(vehicle)?.seat==="front"?SUBSTITUTE_DIFFICULTY:0;
@@ -52,11 +64,12 @@ export function substituteSeat({vehicle,family,id,sidecarRider=""}) {
 
 // What the vehicle sheet offers during an encounter: who has the controls now, and who could take them. The command
 // makes the full check. `person` looks up a character by ID.
-export function takeControlView(vehicle,person) {
-  const held=substituteOf(vehicle),driver=person(driverMember(vehicle)?.actorId),able=driver&&controlsAvailable(driver.system)&&driver.system.onFoot!==true;
+export function takeControlView(vehicle,person,{gm=false,uuid=""}={}) {
+  const held=substituteOf(vehicle),driver=person(driverMember(vehicle)?.actorId),able=driver&&controlsAvailable(driver.system)&&driver.system.onFoot!==true&&(!driver.system.seatedVehicle||driver.system.seatedVehicle===uuid);
   if(vehicle.destroyed||(!held&&(able||!vehicle.speed)))return null;
-  const family=vehicleFamily(vehicle.design?.body),sidecarRider=vehicle.design?.sidecar&&vehicle.sidecar?.attached?vehicle.sidecar.passengerId??"":"";
-  const people=able?[]:[...new Set([...(vehicle.crew??[]).map(member=>member.actorId),sidecarRider])]
-    .filter(id=>id&&id!==held?.person&&substituteSeat({vehicle,family,id,sidecarRider}).seat&&person(id)).map(id=>({id,name:person(id).name}));
+  const family=vehicleFamily(vehicle.design?.body),sidecarRider=sidecarRiderOf(vehicle),seats=gm?{crew:vehicle.crew}:vehicle;
+  // The GM may correct who sits in front.
+  const people=able||!vehicle.speed?[]:[...new Set([...(vehicle.crew??[]).map(member=>member.actorId),sidecarRider])]
+    .filter(id=>id&&id!==held?.person&&substituteSeat({vehicle:seats,family,id,sidecarRider}).seat&&person(id)).map(id=>({id,name:person(id).name}));
   return {holder:held?person(held.person)?.name??"":"",sidecar:held?.seat==="sidecar",people};
 }

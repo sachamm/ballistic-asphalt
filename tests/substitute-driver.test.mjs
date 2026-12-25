@@ -23,10 +23,10 @@ async function ride({role="passenger",cycle=false,speed=10,skill=0}={}) {
     take:(person=q)=>command("takeControl",a,{person:person.id}),
     move:(kind="straight",extra={})=>command("move",a,{tokenUuid:counter.uuid,kind,distance:1,...extra}),
     fire:()=>command("attack",a,{itemId:weapon.id,tokenUuid:counter.uuid,targetUuid:aim.uuid,person:q.id,side:"front",modifier:5}),
-    view:()=>takeControlView(a.system,id=>game.actors.get(id)),
+    view:(options={})=>takeControlView(a.system,id=>game.actors.get(id),{uuid:a.uuid,...options}),
     readiness:()=>({vehicle:a.system,items:a.items.contents,driver:q,vehicleUuid:a.uuid,state:saved})};
 }
-const steered=a=>a.system.turnState.substitute.controls;
+const steered=a=>a.system.turnState.controlsUsed?.turn;
 
 test("a front-seat passenger steers at +D2, and only once they have control",async()=>{
   const f=await ride();await phases(4);f.a.system.speed=10;
@@ -63,7 +63,7 @@ test("a passenger can fire vehicle weapons only as the substitute",async()=>{
 });
 
 test("a front-seat substitute changes speed, braking at +D2, but can't start a stopped vehicle",async()=>{
-  const f=await ride({speed:40});await phases(0);await f.take();
+  const f=await ride({speed:40});await f.take();
   f.a.system.turnState.spent=9;
   const report=await command("speed",f.a,{speed:20});
   assert.match(report,/speed 20 mph/);assert.match(report,/substitute driver, \+D2/);assert.equal(steered(f.a),`${saved.id}:1`);
@@ -114,4 +114,26 @@ test("the driver's reflex bonus is lost while a substitute drives",async()=>{
   };
   assert.equal(await recovered(3,true),await recovered(0,true));
   assert.ok(await recovered(3,false)>await recovered(0,false),"the bonus counts for the driver");
+});
+
+test("a substitute who steered still can't fire that turn after the driver recovers",async()=>{
+  const f=await ride({role:"gunner"});await phases(4);f.a.system.speed=10;await f.take();await f.move("bend",{angle:15});
+  f.p.system.health.value=3;await phases(1);assert.equal(f.a.system.turnState.substitute,null);
+  await assert.rejects(f.fire(),/used the vehicle's controls this turn/);await assert.rejects(command("personalAttack",f.q,{}),/used the vehicle's controls this turn/);
+  await phases(4);f.a.system.speed=0;f.counter.rotation=0;f.a.system.turnState.crash=null;f.a.system.turnState.firePenalty=0;await f.fire();assert.equal(f.q.system.lastFired,`${saved.id}:3`);
+});
+
+test("the GM can correct who took over from the front seat, a player can't",async()=>{
+  const f=await ride(),r=driver("Third");game.actors.push(r);f.a.system.crew.push({actorId:r.id,role:"gunner"});await f.take();
+  assert.deepEqual(f.view().people,[]);assert.deepEqual(f.view({gm:true}).people.map(person=>person.name),["Third"]);
+  await f.take(r);assert.equal(f.a.system.turnState.substitute.person,r.id);assert.equal(f.view().holder,"Third");
+});
+
+test("a sidecar that comes off leaves nobody at the controls, on the sheet and in play",async()=>{
+  const f=await ride({cycle:true});await f.take();assert.equal(f.view().holder,"Mate");
+  f.a.system.sidecar.attached=false;
+  assert.deepEqual(f.view(),{holder:"",sidecar:false,people:[]});
+  const readiness={...f.readiness(),driver:f.p,vehicle:{...f.a.system,speed:20,turnState:{...f.a.system.turnState}}};
+  assert.match(vehicleManeuverBlocker({...readiness,state:{...saved,phase:1}}).reason,/driverless vehicle continues straight/);
+  await phases(4);await assert.rejects(f.move("bend",{angle:15}),/Resolve the pending crash|driverless vehicle continues straight/);
 });
