@@ -29,6 +29,10 @@
   down to nothing on the side the blast hits; a sidecar's own armor protects
   its passenger, and "rubble" gives nothing. Only armor that can't be read is
   still left to the GM.
+- A step on foot is no longer reported as made when its counter did not move
+  or its movement was not saved (for example because a module refused the
+  update). Nothing is spent in that case and the step can be made again; if
+  the counter ended up somewhere else, the GM is asked to check it.
 - Concussion grenades work: a concussion charge (or launcher round) knocks out
   or stuns people within 2 inches on the Classic table and does 1 point to
   those on foot or on a cycle within 1 inch. Occupants behind intact armor

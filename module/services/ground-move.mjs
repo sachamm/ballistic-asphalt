@@ -33,7 +33,9 @@ const stop=(failure,build,marks={})=>Object.assign(new Error(build(failure==null
 // A turn state saved other than requested is put back before anything moves.
 // Nothing is replayed: a failure either leaves the vehicle as it was or says
 // what is saved. An error marked `partial` or `adjusted` left something saved.
-export async function moveOnGround({name,readTurn,turnState,saveTurn,restoreTurn,moveToken,readToken,original,intended}) {
+// An on-foot step (issue #35) is judged the same way. Its counter patch is not cleaned beforehand, so it passes samePosition, which allows for the
+// Token's whole-pixel rounding, and where, which words its positions; subject names the mover in the texts.
+export async function moveOnGround({name,readTurn,turnState,saveTurn,restoreTurn,moveToken,readToken,original,intended,subject="vehicle",samePosition=sameSnapshot,where=at=>`x ${at.x}, y ${at.y}, rotation ${at.rotation}`}) {
   const prior=facts(readTurn()),wanted=facts(turnState);
   const restored=async()=>{
     if(sameFacts(facts(readTurn()),prior))return true;
@@ -42,18 +44,18 @@ export async function moveOnGround({name,readTurn,turnState,saveTurn,restoreTurn
   };
   const turn=await confirmedWrite(saveTurn,()=>sameFacts(facts(readTurn()),wanted));
   if(!turn.saved) {
-    if(!await restored())throw stop(turn.error,reason=>`${name}: the move's turn state was saved other than requested (${reason}) and could not be put back; the counter was not moved. Do not repeat the move: the GM reviews this vehicle's movement this phase first.`,{partial:true});
+    if(!await restored())throw stop(turn.error,reason=>`${name}: the move's turn state was saved other than requested (${reason}) and could not be put back; the counter was not moved. Do not repeat the move: the GM reviews this ${subject}'s movement this phase first.`,{partial:true});
     throw stop(turn.error,reason=>`${name}: the move was not saved (${reason}); nothing was spent and the counter was not moved. Try the move again.`);
   }
   if(turn.error)console.warn("ballistic-asphalt | move turn state saved with an error",turn.error);
   let failure=null;
   try{await moveToken();}catch(error){failure=error??new Error("unknown error");}
   const at=readToken();
-  if(sameSnapshot(at,intended)) {
+  if(samePosition(at,intended)) {
     if(failure)console.warn("ballistic-asphalt | counter moved with an error",failure);
     return;
   }
-  if(!sameSnapshot(at,original))throw stop(failure,reason=>`${name}: the counter was saved at x ${at.x}, y ${at.y}, rotation ${at.rotation} instead of x ${intended.x}, y ${intended.y}, rotation ${intended.rotation} (${reason}). The whole move is spent and no road effect along it was resolved. Do not repeat the move: the GM reconciles the counter's position first.`,{adjusted:true});
-  if(!await restored())throw stop(failure,reason=>`${name}: the counter did not move (${reason}), and the movement spent could not be put back. Do not repeat the move: the GM reviews this vehicle's movement this phase first.`,{partial:true});
+  if(!samePosition(at,original))throw stop(failure,reason=>`${name}: the counter was saved at ${where(at)} instead of ${where(intended)} (${reason}). The whole move is spent and no road effect along it was resolved. Do not repeat the move: the GM reconciles the counter's position first.`,{adjusted:true});
+  if(!await restored())throw stop(failure,reason=>`${name}: the counter did not move (${reason}), and the movement spent could not be put back. Do not repeat the move: the GM reviews this ${subject}'s movement this phase first.`,{partial:true});
   throw stop(failure,reason=>`${name}: the counter did not move (${reason}); nothing was spent. Try the move again.`);
 }
