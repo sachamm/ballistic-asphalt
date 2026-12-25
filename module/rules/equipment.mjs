@@ -139,6 +139,13 @@ export function plantDependentLosses(items) {
   if(!plants.length||!plants.every(item=>item.system.durability.value<=0))return [];
   return installed.filter(item=>item.system.durability.value>0&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery")).map(item=>itemId(item));
 }
+// The working parts lost because their armor facing is gone: ram faces and a brush blade with the front armor, bumper
+// spikes with the armor at their end. No surge protector saves these, and one it saved earlier (0 DP, DP kept in
+// `surgeHeld`) is lost with its facing too.
+export function facingDependentLosses(items,{frontArmorLost=false,rearArmorLost=false}={}) {
+  const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
+  return items.filter(item=>item.system.location!=="cargo"&&(item.system.durability.value>0||(item.system.surgeHeld??0)>0)&&((frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
+}
 export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=false}={}) {
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
