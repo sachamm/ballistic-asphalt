@@ -27,6 +27,10 @@ records the `f821d40` harness's retained-input run and failure probes. The earli
 records the `7facba6` archive's rerun. Historical tables below retain their exact
 identified commits and evidence limits.
 
+The [public projection measurement](public-movement-timing.md) times the planner
+behind a test-only audience filter in Node and an isolated Chromium page, without
+Foundry. Its timings are for the older commits named there.
+
 `scripts/benchmark-foundry-movement.mjs` uses the original versioned fixture from
 `experiments/architecture/movement-fixture.mjs`. It creates its own synthetic
 scene, driver, vehicles and known hazard Drawings in an explicitly named
