@@ -18,6 +18,7 @@ import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,plantPrice} from "./construction.mjs";
 import {fuelTankItem,fuelTankPrice} from "./gasoline.mjs";
+import {DUELTRACK,tankRepairCost} from "./engine-repair.mjs";
 import {sameTireSpec} from "./tire-change.mjs";
 import {magazineFeeds} from "./ammunition.mjs";
 import {mechanicToolChoice} from "./personal-tools.mjs";
@@ -117,7 +118,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
   mechanicCanAttempt(mechanic,difficulty,tools);
 }
 
-function componentChecks({action,target,items,system,mechanic,tools}) {
+function componentChecks({action,target,items,system,mechanic,tools,publications}) {
   const guardTarget=target?.startsWith("guard:")?target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)refuse("Choose a wheelguard armor layer.");
   const facingArmor=isFacingArmorTarget(target),armor=Boolean(facingArmor||guardTarget);
@@ -153,7 +154,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
   if(!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))refuse(BROKEN_LINK_MESSAGE);
-  const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
+  const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass,tankRepair:Boolean(publications?.has?.(DUELTRACK))});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
@@ -161,7 +162,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
     const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
-    const cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
+    const cost=!armor&&fuelTankItem(item)?tankRepairCost(originalCost):repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     requireFunds(fundsRecord,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   // resolvePortableShop repeats the portable-shop check made earlier.
@@ -173,7 +174,7 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
 // system data. `mechanic` is the selected person (actor-like: type, system,
 // items), `destination` the selected transfer vehicle and `designFor(items?)`
 // the service's design callback. `tire` is the zero-based destination tire.
-export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,items=[],system,mechanic,destination,vehicleUuid,designFor}) {
+export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,items=[],system,mechanic,destination,vehicleUuid,designFor,publications}) {
   try{
     // The vehicle's owner or the GM asks (Sacha, 2026-12-24): the service's own check, so the two can't drift.
     const notOwner=refitRefusal(vehicle,user);if(notOwner)refuse(notOwner);
@@ -186,7 +187,7 @@ export function serviceBlocker({vehicle,user,active,operation,target,tire,tools,
     tools=mechanicToolChoice(mechanicItems,tools);
     portableShop(items,tools);
     if(["installPart","salvageTire","replaceTire"].includes(action))inventoryChecks({operation:action,target,tire,items,system,mechanic,tools,designFor});
-    else componentChecks({action,target,items,system,mechanic,tools});
+    else componentChecks({action,target,items,system,mechanic,tools,publications});
     return null;
   }catch(error){
     if(error instanceof Refusal)return {reason:error.message,remedy:error.remedy};

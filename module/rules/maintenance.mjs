@@ -32,8 +32,13 @@ export function maintenanceAttempt({dice,...options}) {
   return {success:total>=threshold,threshold,total,minutes};
 }
 
-export function serviceDifficulty({action,type="component",kind="accessory",repairClass="standard"}) {
+// `tankRepair`: whether the world allows Dueltrack (1986), the only book that gives a fuel tank's repair (p. 9).
+export function serviceDifficulty({action,type="component",kind="accessory",repairClass="standard",tankRepair=false}) {
   choice(action,["repair","juryRig","salvage","reload"],"service action");
+  if(kind==="fuelTank"&&action==="repair") {
+    if(!tankRepair)throw new Error("The Compendium gives no repair for a fuel tank. Dueltrack (1986) does; the GM can allow it in the system settings.");
+    return "easy";
+  }
   const category=["laser","plant","radio","computer","tire"].includes(kind)?kind:repairClass;
   if(action==="reload")return "trivial";
   if(action==="salvage")return ["magazine","ammunition","tire"].includes(kind)?"trivial":["radio","plant","computer"].includes(category)?"medium":"easy";

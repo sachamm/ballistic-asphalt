@@ -8,6 +8,10 @@ import {engineMileage,tripFuel,fuelRange,usableTanks,drawFuel,refuel,batteryRech
 import {applyFundsTransaction} from "./funds.mjs";
 import {itemPatch} from "./person-update.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
+import {DUELTRACK_REPAIR_SOURCE,engineUpkeep} from "../rules/engine-repair.mjs";
+import {requireAllowedSource} from "../rules/publications.mjs";
+import {isRacingBody} from "../rules/vehicles.mjs";
+import {worldPublications} from "./publications.mjs";
 
 const gallonsText=value=>`${value} gallon${value===1?"":"s"}`;
 // Whether every changed tank reads back at its planned fuel.
@@ -30,6 +34,16 @@ export async function fuelService(actor,payload) {
     await applyFundsTransaction(actor,{delta:-cost,kind:"service-recharge",label:`beam battery, ${units} power units`,insufficient:`A beam battery recharge requires $${cost} from the vehicle's service funds.`},{"system.service":service,"system.power.value":max});
     if(actor.system.power.value!==max)throw new Error(`${actor.name}: the recharge was not confirmed saved; check its charge and funds before trying again.`);
     return `${actor.name}: recharged the beam battery (${units} power units) for $${cost} in ${minutes} minutes.`;
+  }
+  if(payload.operation==="upkeep") {
+    // Dueltrack (1986) p. 9: a month's oil changes, tuning and small parts. Its publication must be allowed.
+    requireAllowedSource("Engine upkeep",DUELTRACK_REPAIR_SOURCE,worldPublications());
+    const months=payload.months===undefined||payload.months===null||payload.months===""?1:finite(Number(payload.months),"Months",{min:1,max:120,integer:true});
+    const racing=isRacingBody(actor.system.design.body),cost=engineUpkeep({racing,months}),label=`engine upkeep, ${months} month${months===1?"":"s"}`;
+    service.log.push({operation:"upkeep",target:label,months,cost,minutes:0,success:true});
+    const result=await applyFundsTransaction(actor,{delta:-cost,kind:"service-upkeep",label,insufficient:`${months===1?"A month":`${months} months`} of engine upkeep requires $${cost} from the vehicle's service funds.`},{"system.service":service});
+    if(result?.cancelled||actor.system.service?.log?.length!==service.log.length||actor.system.service.log.at(-1)?.operation!=="upkeep")throw new Error(`${actor.name}: the upkeep was not confirmed saved; check its funds before trying again.`);
+    return `${actor.name}: paid $${cost} for ${label} (${racing?"racing":"duelling"} vehicle, $${cost/months} a month).`;
   }
   const tanks=usableTanks(items);
   if(!tanks.length)throw new Error("This vehicle has no usable fuel tank.");

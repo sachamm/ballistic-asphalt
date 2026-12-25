@@ -29,7 +29,7 @@ afterEach(()=>{for(const key of KEYS){delete PRESETS[key];delete INSTALLABLE_PRE
 
 test("the base publication is always allowed and each other one only when chosen",()=>{
   assert.equal(BASE_PUBLICATION,"classic-2014");
-  assert.deepEqual([...OPTIONAL_PUBLICATIONS],[OTHER,"catalog-2039-1989","catalog-from-hell-1992"]);
+  assert.deepEqual([...OPTIONAL_PUBLICATIONS],[OTHER,"catalog-2039-1989","catalog-from-hell-1992","dueltrack-1986"]);
   assert.deepEqual([...allowedPublications()],[BASE_PUBLICATION]);
   assert.deepEqual([...allowedPublications({[BASE_PUBLICATION]:false,[OTHER]:"true",unknown:true})],[BASE_PUBLICATION]);
   assert.deepEqual([...allowedPublications({[OTHER]:true})],[BASE_PUBLICATION,OTHER]);
