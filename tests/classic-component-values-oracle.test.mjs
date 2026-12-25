@@ -23,7 +23,8 @@ test("selected source fixture covers all existing component IDs without declarin
   const selected=[...oracle.listed.map(row=>row.id),"rollCage","spoiler","airdam","ramplate","decoyRamplate","bumperSpikesFront","bumperSpikesRear","brushcutter","portableShopCase","searchlight","armoredSearchlight","bodyBlades","fakeBlades","wheelguard",
     // Universal variants derive from the listed turrets (tests/universal-turrets.test.mjs).
     "universalTurret1","universalTurret2","universalTurret3","universalPopup1","universalPopup2","universalPopup3"].sort();
-  assert.deepEqual(Object.entries(PRESETS).filter(([,item])=>item.type==="component").map(([id])=>id).sort(),selected);
+  // This oracle is Classic's; other publications' components have their own tests.
+  assert.deepEqual(Object.entries(PRESETS).filter(([,item])=>item.type==="component"&&item.flags["ballistic-asphalt"].source.publication==="classic-2014").map(([id])=>id).sort(),selected);
   for(const row of oracle.listed)assert(!("durability" in row.fields));
 });
 

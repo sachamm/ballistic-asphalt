@@ -154,6 +154,27 @@ Object.assign(PRESETS, {
 });
 PRESETS.heavyCannon.flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
 
+// Compendium pp. 88-92: gear the book gives a price, weight and size but no
+// game effect (#27 step 2). Each is a part to buy, carry and lose; what it does
+// in play is the referee's to judge. Where the book prints no damage points the
+// entry has 1, the least a part can have.
+const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => ({
+  name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
+  system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
+});
+Object.assign(PRESETS, {
+  navigationUnit: carriedGear(88, "Map navigation unit", 500, 0, 0, 1, {repairClass: "computer"}),
+  camouflageNet: carriedGear(88, "Camouflage net, one-inch square", 35, 20, 0.5),
+  mannequin: carriedGear(89, "Posable crew mannequin", 50, 25, 1),
+  movingMannequin: carriedGear(89, "Motorized crew mannequin", 150, 25, 1),
+  galley: carriedGear(89, "Compact galley", 750, 150, 2),
+  longRangeRadio: carriedGear(90, "Long-range vehicle radio", 600, 0, 0, 1, {repairClass: "radio"}),
+  soundSystem: carriedGear(91, "Loudspeaker system", 1000, 100, 1, 2),
+  towBar: carriedGear(92, "Tow bar", 500, 25, 1, 2),
+  vehicleCamera: carriedGear(92, "Vehicle video camera", 1500, 25, 0.5),
+  largeVehicleCamera: carriedGear(92, "Ten-cube vehicle video camera", 1700, 25, 1)
+});
+
 // Ammunition variants (Compendium pp. 80-81, #27 step 3). A variant is the same
 // weapon sold loaded with another round: it changes the damage by a fixed
 // amount for each die, the price and weight of a shot, and sometimes the burst

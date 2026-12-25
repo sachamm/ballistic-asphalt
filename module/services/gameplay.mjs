@@ -11,7 +11,7 @@ const COLLISION_STOPPED="The collision stopped (the GM has the reason).";
 import {copyMovementData,copyMovementItemData,sameMovementData,MovementDataRejection} from "./movement-snapshot.mjs";
 import {COMMAND_VERSION,validateRulesContext,encounterRules,validateEncounterRules,validateCommandVersion} from "../rules/profiles.mjs";
 import {assertSupportedRecord} from "./rule-admission.mjs";
-import { controlRequirement,controlCheck, crashResult, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
+import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LOST_DRIVER_CRASH_MODIFIER, isPlainSkid, damageHazard, recoverHandling, reflexResult } from "../rules/handling.mjs";
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
@@ -2106,6 +2106,7 @@ async function advancePhase(user,payload) {
     if(settled)await clearHitRecords().catch(()=>{});
   };
   await settleQueue();
+  await lostCycleDrivers(state,summaries);
   // Engine and fuel tank hits, and tanks left at 0 DP, are settled once the phase's hits are in (#28). A retry
   // after the end-of-turn fire step was saved skips this: that attempt already settled the phase's hits, and a tank
   // the fire then burned to 0 DP is breached at the next phase end, in the turn its fire check belongs to.
@@ -2198,7 +2199,7 @@ async function advancePhase(user,payload) {
   }
   if(state.phase===5&&!fireDone)await recordEndTurnFire(state,summaries.slice(fireFrom));
   // Explosions hit those around them once every vehicle's fire is settled. A retry resolves what is left above.
-  if(state.phase===5)await settleQueue();
+  if(state.phase===5){await settleQueue();await lostCycleDrivers(state,summaries);}
   if(state.phase===5&&(state.detachedSidecars?.length??0)>0) {
     const remainingSidecars=[];
     for(const entry of state.detachedSidecars) {
@@ -2819,10 +2820,32 @@ async function updateTires(actor,tires,state,heading,options) {
 
 // A wheel loss's crash (Crash Table 1 at D6) from facts and dice, without writing.
 async function wheelLossCrash(seen,state,dice,inherit=true) {
-  const crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:seen.speed,difficulty:6,skill:seen.skill,modifier:terrainCrashModifier(seen.conditions)});
+  return directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit});
+}
+// Straight to Crash Table 1 without a control die, from facts and dice, without writing.
+async function directCrash(seen,state,dice,{difficulty,skill,modifier=0,inherit=true}) {
+  const crashRoll=await dice("2d6"),crash=crashResult({table:1,dice:crashRoll.total,speed:seen.speed,difficulty,skill,modifier:modifier+terrainCrashModifier(seen.conditions)});
   if(seen.crash&&crash.total<seen.crash.total)return {update:{},crashRoll,crash,saved:null};
   const saved={...crash,notBefore:phaseStamp(state)+1,...replacementHeading(seen.crash,state,()=>seen.heading,inherit),...(!isPlainSkid(crash)?{direction:(await dice("1d6")).total<=3?-1:1}:{}),remaining:crash.kind==="vault"?(await dice("1d6")).total:0};
   return {update:{"system.turnState.special":null,"system.turnState.firePenalty":crash.firePenalty,"system.turnState.crash":replace(saved)},crashRoll,crash,saved};
+}
+
+// Classic p. 30: a moving cycle without a sidecar whose driver is killed or knocked unconscious goes to Crash Table 1 at +4.
+// Checked once a phase end's hits are settled, so every cause of injury counts. turnState.driverLost names the driver
+// it was rolled for, in the same write as the crash, so neither a retry nor a later phase rolls it again.
+export async function lostCycleDrivers(state,summaries) {
+  for(const uuid of state.participants) {
+    const actor=await fromUuid(uuid);
+    if(actor?.type!=="vehicle"||actor.system.destroyed||vehicleFamily(actor.system.design.body)!=="cycle")continue;
+    const driver=game.actors.get(actor.system.crew.find(member=>member.role==="driver")?.actorId),mark=actor.system.turnState.driverLost??null;
+    if(driver?.type!=="driver")continue;
+    if(conscious(driver.system)){if(mark)await actor.update({"system.turnState.driverLost":null});continue;}
+    // In flight, the check waits for the landing. A rider pushing the cycle (p. 14) isn't riding it: losing them only stops it.
+    if(mark===driver.id||sidecarAttached(actor)||!actor.system.speed||actor.system.speed===-CYCLE_PUSH_SPEED||actor.system.turnState.airborne!=null||!occupants(actor,state).includes(driver))continue;
+    const {update,crashRoll,crash,saved}=await directCrash(controlFacts(state)(actor),state,roll,{difficulty:LOST_DRIVER_DIFFICULTY,skill:0,modifier:LOST_DRIVER_CRASH_MODIFIER});
+    await actor.update({...update,"system.turnState.driverLost":driver.id});
+    summaries.push(`${actor.name}: its driver is out, so it goes to Crash Table 1 at +${LOST_DRIVER_CRASH_MODIFIER}, ${rollReport("2d6",crashRoll)}, modified ${crash.total}; next movement ${saved?crash.kind:`${actor.system.turnState.crash.kind} retained over ${crash.kind}`}. Any passenger may jump first.`);
+  }
 }
 
 async function beginSpecial(actor,operation,state,heading) {
