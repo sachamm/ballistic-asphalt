@@ -60,6 +60,8 @@ import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {configureTurret,deployTurret,finishTurretOperations} from "./turrets.mjs";
+import {FIRING_WEATHER,firingWeather} from "../rules/shot-conditions.mjs";
+import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
 import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
@@ -1870,11 +1872,11 @@ async function startEncounter(user) {
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
-  // after the vehicles were already reset. Night combat and
-  // the building scenario keep their latest values.
+  // after the vehicles were already reset. Night combat, the
+  // weather for firing and the building scenario keep their latest values.
   const started=await mutateEncounter(latest=>{
     if(latest.active||(latest.id??"")!==(previous.id??""))throw new Error("Another encounter started while this one was set up; end it before starting another.");
-    return {...state,nightCombat:latest.nightCombat??false,buildingScenario:latest.buildingScenario===true};
+    return {...state,nightCombat:latest.nightCombat??false,buildingScenario:latest.buildingScenario===true,firingWeather:latest.firingWeather??"clear"};
   });
   Object.assign(state,started);
   // Off-road wear follows the save; each vehicle waits until this GM still
@@ -2224,6 +2226,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Classic p. 37: missed shots only carry on in a scenario with buildings, which the GM declares.
   if(action==="setBuildingScenario") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether this scenario has buildings.");await saveEncounter({...state,buildingScenario:payload.enabled});return payload.enabled?"Building scenario on: a vehicle gunner may let a miss carry on to the next vehicle or pedestrian in the line of fire.":"Building scenario off: missed shots are gone.";}
+  // Classic p. 27: rain, heavy rain and fog make every shot harder.
+  if(action==="setFiringWeather") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");const weather=firingWeather(payload.weather);await saveEncounter({...state,firingWeather:weather});return `Weather for firing: ${FIRING_WEATHER[weather]}. Each vehicle's road conditions are set separately.`;}
   if(action==="setNightCombat") {requireGM(user);const state=encounter();if(state.active&&payload.phase!==phaseKey(state))throw new Error("Use the current encounter phase.");if(typeof payload.enabled!=="boolean")throw new Error("Choose whether night combat applies.");await saveEncounter({...state,nightCombat:payload.enabled});return `Night combat ${payload.enabled?"enabled":"disabled"}; personal optics apply to their wearer, automatic weapons use normal visibility.`;}
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user);
@@ -3023,10 +3027,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
-  for(const obstruction of source.parent.tokens.contents)if(obstruction.id!==source.id&&obstruction.id!==target.id&&obstruction.id!==passed&&obstruction.actor?.type==="vehicle"&&(passed===null||levelWith(source)(obstruction))) {
-    const shape=obstructionPose(obstruction,shared),distance=rayIntersection(firingRay,counterCorners(shape.pose,shape.length,shape.width));
-    if(distance>0&&distance<range)throw new Error(`${obstruction.name??obstruction.actor.name} blocks the firing line.`);
-  }
+  requireOpenLine({source,target:ground?null:target,ray:firingRay,range,state,poseOf:token=>obstructionPose(token,shared),except:new Set(passed===null?[]:[passed]),only:passed===null?undefined:levelWith(source)});
   const previousTurn=`${state.id}:${state.turn-1}`;
   // A miss that carries on wasn't aimed at this target, so it earns no sustained fire.
   const sustained=passed===null&&data.lastTarget===target.uuid&&data.lastFired===previousTurn?data.sustained:0;
@@ -3041,6 +3042,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const modifiers=attackModifiers({range,firerSpeed:Math.abs(actor.system.speed),targetSpeed,effectiveSpeed:relative,skill:automatic?0:vehicleGunnery(gunner.system),computer,maneuver:local.maneuver??0,sustained:automatic?0:sustained,target:pedestrian?"pedestrian":targetingSidecar?"body":payload.targetType??"body",size:sizeMod,visibility:(automatic?lit.blinded:sightPenalty(gunner.system,lit.blinded))+lit.night+vision.paint-cloudSteps(obscured),other:finite(payload.modifier??0,"Other modifier",{min:-30,max:30})+posture.modifier+(automatic?0:local.firePenalty??0)+airborneFireModifier(local)+offFacing+(local.paintedUntil>=state.turn?-2:0)+(data.kind==="projectedSpikes"&&!ground?-4:0)});
   if(waterTire)modifiers.water=waterTire;
   if(height)modifiers.height=height;
+  const surface=firingSurface(actor,source,{state,tokenPose,roadZones});
+  if(surface)modifiers.surface=surface;
   if(passed!==null)modifiers.missedShot=MISSED_SHOT_MODIFIER;
   // Everything the dice and damage routing read is taken here, so the key holds it.
   const sidecarSplit=!targetingSidecar&&targetIsCycle&&Boolean(target.actor.system.design.sidecar&&target.actor.system.sidecar?.attached)&&tire===undefined&&!partTarget&&onSidecarSideStrictly(target.actor.system.sidecar.side,targetBearing(second,first));

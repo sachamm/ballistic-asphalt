@@ -5,6 +5,7 @@ import {personalLauncherClip,personalLauncherClipCost,planPersonalLauncherLoad,p
 import {grenadeSchedule} from "../rules/grenades.mjs";
 import {personalGunnery} from "../rules/personal-equipment.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
+import {firingSurface} from "./shot-conditions.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {firingHeight} from "../rules/cloud-lines.mjs";
 import {cloudSteps} from "../rules/combat.mjs";
@@ -239,6 +240,8 @@ async function fireLauncher(actor,payload,state,user,deps) {
     const now=seat?firingSeat(actor,current,deps,checkAction):null;
     if(seat&&(now.carrier!==carrier||now.role!==seat.role))throw new Error(LEFT_POSITION);
     const fromVehicle=now?vehicleLauncherModifiers({speed:carrier.system.speed??0,role:now.role,maneuver:now.local.maneuver??0,firePenalty:now.local.firePenalty??0,airborne:airborneFireModifier(now.local)}):{};
+    const surface=now?firingSurface(carrier,token,{state:current,tokenPose:deps.tokenPose,roadZones:deps.roadZones}):0;
+    if(surface)fromVehicle.surface=surface;
     // Issue #229: launched from a pedestrian's 5 ft, or a vehicle's 3 ft body, traced in 3D to the target square.
     const crossed=groundTargetCloudDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state:current,token,origin,target,height:firingHeight({pedestrian:!seat})});
     const vision=personalVision(actor,{night:current.nightCombat}),lit=grenadeSearchlight(current,{scene,point:target,night:vision.night,...(carrier?{firerVehicleUuid:carrier.uuid}:{}),tokenPose:deps.tokenPose});
