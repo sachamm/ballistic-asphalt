@@ -123,7 +123,8 @@ import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mj
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
-import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
+import {fieldReachesLevel,fieldLevelData,levelsMeet} from "../rules/field-levels.mjs";
+import {ICE_DIFFICULTY,meltedIce} from "../rules/ice.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
@@ -759,7 +760,7 @@ function roadZones(scene,scale,state=encounter(),{token}={}) {
     return data?[{drawing,data,levels,pose:{x:(drawing.x+drawing.shape.width/2)/scale,y:(drawing.y+drawing.shape.height/2)/scale,rotation:drawing.rotation},length:drawing.shape.height/scale,width:drawing.shape.width/scale}]:[];
   });
 }
-const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas"};
+const roadNames={mine:"mines",improvedMine:"reinforced mines",spikes:"tire spikes",oil:"oil",burningOil:"burning oil",smoke:"smoke",paint:"paint",irritant:"tear gas",ice:"ice"};
 const rollReport=(formula,result)=>`${formula}${result.dice.length?` [${result.dice.join(", ")}]`:""} = ${result.total}`;
 const exposedPedestrians=(scene,state)=>scene.tokens.contents.filter(token=>token.actor?.type==="driver"&&token.actor.system.onFoot!==false&&state.participants.includes(token.actor.uuid));
 // With `levels` (a road field burst, #204), only a vehicle on the pedestrian's own level covers them, whatever levels the field reaches.
@@ -1312,6 +1313,14 @@ function oilAt(token,state,at=null) {
   const geometry=tokenPose(token);
   return roadZones(token.parent,geometry.scale,state,{token}).some(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));
 }
+// Whether an ice patch lies under the counter, at `at` or its saved pose (Compendium 1990, p. 79).
+function iceAt(token,state,at=null) {
+  if(!token)return false;
+  const geometry=tokenPose(token);
+  return roadZones(token.parent,geometry.scale,state,{token}).some(zone=>zone.data.kind==="ice"&&zoneContact([at??geometry.pose],geometry.length,geometry.width,zone));
+}
+// The ice fact of a control check: recorded only when there is ice, so a check with none reads as it always did.
+const iceFact=(token,state,at=null)=>iceAt(token,state,at)?{ice:true}:{};
 // The flight's counter (bound, else the first active one); a missing bound counter stops the GM.
 function flightCounter(actor) {
   const bound=actor.system.turnState?.airborne?.counter,tokens=encounterCounters(actor,encounter());
@@ -1332,7 +1341,7 @@ function takeoffRequest(actor,payload) {
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
+  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
@@ -1345,7 +1354,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   // Worked out from these facts, read before its dice (stepBase, seen).
   // `at` reads oil where the event happened; otherwise the saved token pose.
   const token=counter??encounterCounters(actor,state)[0],oil=()=>road&&difficulty>0&&oilAt(token,state,at);
-  const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),brakeControl:installedWorking(target.items.contents,"brakeControl")}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
+  const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl")}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
   const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
@@ -1377,8 +1386,10 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
   // The surface this check is made on (a hazard's own point, #245) sets the road-condition difficulty too.
   let environment=road&&difficulty>0?conditionDifficulty(conditions):0;
   if(road&&difficulty>0&&seen.oil)environment+=2;
+  // Ice under the vehicle adds D4 to a hazard met there (Compendium 1990, pp. 9 and 79).
+  if(road&&difficulty>0&&seen.ice)environment+=ICE_DIFFICULTY;
   // Racing slicks on oil, rain, snow or ice (Compendium 1990 p. 54).
-  if(road&&difficulty>0)environment+=slickSlip(Boolean(seen.slick),(seen.oil?2:0)+weatherDifficulty(conditions));
+  if(road&&difficulty>0)environment+=slickSlip(Boolean(seen.slick),(seen.oil?2:0)+(seen.ice?ICE_DIFFICULTY:0)+weatherDifficulty(conditions));
   if(braking&&seen.brakeControl)environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
   const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
@@ -2322,6 +2333,12 @@ async function advancePhase(user,payload) {
     // A flare's marker goes with its light (Compendium 1990, p. 81); one left by an earlier encounter goes too.
     expired.push(...phaseScene.drawings.filter(drawing=>{const flare=drawing.getFlag(ID,"flare");return flare&&!flareBurning(flare,state);}));
     if(expired.length)await phaseScene.deleteEmbeddedDocuments("Drawing",expired.map(drawing=>drawing.id));
+    // Burning oil melts the ice it lies on, on the same scene level (Compendium 1990, p. 79); the water left has no
+    // effect of its own.
+    // A fire that burned through the phase just ended counts, though it goes out now (its saved kind is still burning).
+    const zones=roadZones(phaseScene,phaseScene.grid.size*15/phaseScene.grid.distance,state).map(zone=>({...zone,kind:zone.drawing.getFlag(ID,"hazard")?.kind==="burningOil"?"burningOil":zone.data.kind,dry:zone.data.dry}));
+    const melted=zones.filter(ice=>ice.kind==="ice"&&meltedIce([ice,...zones.filter(zone=>zone.kind!=="ice"&&levelsMeet(ice.levels,zone.levels))]).length);
+    if(melted.length){await phaseScene.deleteEmbeddedDocuments("Drawing",melted.map(zone=>zone.drawing.id));summaries.push(`${melted.length===1?"An ice patch":`${melted.length} ice patches`} melted under burning oil.`);}
     for(const drawing of phaseScene.drawings) {
       const hazard=drawing.getFlag(ID,"hazard");if(!hazard)continue;
       const data=hazardState(hazard,state);
@@ -3776,7 +3793,7 @@ async function automaticFire(state) {
     const eligible=weapon=>!actor.system.destroyed&&actor.items.get(weapon.id)===weapon&&weapon.system.automatic&&weapon.system.durability.value>0&&weapon.system.mount!=="turret"&&weapon.system.kind!=="grenadeLauncher"&&!(weapon.system.onSidecar&&!actor.system.sidecar?.attached);
     // Its ammunition, power or rockets, read again at the commit as well.
     const ready=weapon=>weapon.system.kind==="laser"?beamPowerWorking(actor.items.contents)&&actor.system.power.value>=weapon.system.energyCost:ammunitionSupply(weapon.system).ammunition.value>0&&(!weapon.system.rocketPod||rocketPodSize(weapon.system.durability.value,weapon.system.rockets)>0);
-    const dropped=weapon=>["mine","improvedMine","spikes","oil","burningOil","smoke","paint"].includes(weapon.system.kind);
+    const dropped=weapon=>DROPPED_KINDS.includes(weapon.system.kind);
     // The phase (drop) or turn stamp, also read again at the commit.
     const current=weapon=>{if(!eligible(weapon)||!ready(weapon))throw new Error("it or its vehicle can no longer fire automatically");if(weapon.system.lastFired===(dropped(weapon)?phaseKey(state):turnKey(state)))throw new Error("it has already fired");if(foundry.utils.fromUuidSync(token.uuid)!==token||!token.parent?.tokens?.contents?.includes(token))throw new Error("its firing Token is no longer on the scene");return token;};
     for(const weapon of actor.items.filter(item=>item.type==="weapon")) {
@@ -4046,10 +4063,10 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode) {
         region:canonical([region===document,area?.flags?.[ID]?.terrain??null,area?.shapes??null,area?.elevation??null]),
         // Contact and eligibility also depend on the grid scale and level membership.
         scene:canonical([scene.grid?.size??null,scene.grid?.distance??null,pose?.level==null||typeof region?.includedInLevel!=="function"?null:region.includedInLevel(pose.level)]),
-        // Road hazards add to the control roll's difficulty only through oil or
-        // burning oil under the counter (applyControl): those zones, by id and
+        // Road hazards add to the control roll's difficulty only through oil,
+        // burning oil or ice under the counter (applyControl): those zones, by id and
         // kind, read as applyControl reads them. Hazards elsewhere do not count.
-        road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state,{token}).filter(zone=>["oil","burningOil"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
+        road:canonical(token?(()=>{const geometry=tokenPose(token);return roadZones(scene,geometry.scale,state,{token}).filter(zone=>["oil","burningOil","ice"].includes(zone.data.kind)&&zoneContact([geometry.pose],geometry.length,geometry.width,zone)).map(zone=>[zone.drawing.id??null,zone.data.kind]);})():null),
         speed:canonical(current),
         handling:canonical(handling),
         vehicle:canonical([system,actor.items.contents.map(item=>[item.id,item.toObject?.().system??item.system])]),
@@ -4374,5 +4391,5 @@ function resolveDrop(actor,shot,{port,portDamage},state) {
   const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
 }

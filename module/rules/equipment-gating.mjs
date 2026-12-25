@@ -51,7 +51,7 @@ export const GATED_SPECIAL_ACTIONS = Object.freeze({
   })
 });
 
-const DROPPED_WEAPON_KINDS = new Set(["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint"]);
+const DROPPED_WEAPON_KINDS = new Set(["mine", "improvedMine", "spikes", "oil", "burningOil", "smoke", "paint", "ice"]);
 const DIRECT_WEAPON_KINDS = new Set(["projectile", "laser", "flame"]);
 const PASSIVE_COMPONENT_KINDS = new Set([
   "rollCage",

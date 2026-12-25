@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Two ice patch dispensers (Compendium, second edition, 1990, p. 79), for
+  worlds that allow it. Driving onto a patch is a D2 hazard, a maneuver or
+  another hazard on it is D4 harder, and burning oil melts it.
 - Flare rounds for the twin-die rocket launcher (Compendium, second edition,
   1990, p. 81), for worlds that allow it. Fired at a ground point within 15
   inches, a flare lights 20 inches around it for five turns; at night,
