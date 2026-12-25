@@ -25,6 +25,8 @@ export function flareLit(records,point,state) {
 }
 // The night entry for a target in a flare's light: no worse than -1.
 export const flareNight=night=>Math.max(finite(night,"Night modifier"),-1);
+// A coordinate typed into a sheet field: an empty or unreadable field is not a number, so it is refused, never 0.
+export const flareCoordinate=raw=>{const text=typeof raw==="string"?raw.trim():raw;return text===""||text===null||text===undefined?NaN:Number(text);};
 // Refuses a center the firer cannot reach.
 export function flareCenter(firer,point) {
   const distance=Math.hypot(point.x-firer.x,point.y-firer.y);

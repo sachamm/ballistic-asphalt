@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
-import {FLARE_RADIUS,FLARE_REACH} from "../module/rules/flares.mjs";
+import {FLARE_RADIUS,FLARE_REACH,flareCoordinate} from "../module/rules/flares.mjs";
 import {WEAPON_ACTIONS} from "../module/rules/weapon-use.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {handFlareLauncher} from "../module/services/personal-flare.mjs";
@@ -49,8 +49,8 @@ test("fired for light it rolls nothing, spends a flare and the firing action, an
   const {walker,foot,near,far,launcher}=await night();
   const rolled=[],BaseRoll=Roll;globalThis.Roll=class extends BaseRoll{async evaluate(){rolled.push(this.formula);return super.evaluate();}};
   const x=foot.x/100+0.25,y=foot.y/100-8;
-  const report=await command("personalFlare",walker,{itemId:launcher.id,x,y});
-  globalThis.Roll=BaseRoll;
+  let report;
+  try{report=await command("personalFlare",walker,{itemId:launcher.id,x,y});}finally{globalThis.Roll=BaseRoll;}
   assert.match(report,/flare fired for light at .*; it lights 20 inches around that point for five turns\./);
   assert.deepEqual(rolled,[]);assert.equal(saved.pending.length,0);
   assert.equal(launcher.system.ammunition.value,4);
@@ -69,6 +69,10 @@ test("the point must be within 15 inches, the weapon a loaded flare launcher in 
   const x=foot.x/100,y=foot.y/100;
   await assert.rejects(command("personalFlare",walker,{itemId:launcher.id,x,y:y-15.5}),/within 15 inches of the firer/);
   await assert.rejects(command("personalFlare",walker,{itemId:launcher.id,x:"near",y}),/Flare X/);
+  // An empty or unreadable sheet field is refused, never read as 0.
+  assert.deepEqual([flareCoordinate(""),flareCoordinate("  "),flareCoordinate(undefined),flareCoordinate(null),flareCoordinate("10,5")].map(Number.isNaN),[true,true,true,true,true]);
+  assert.deepEqual([flareCoordinate("0"),flareCoordinate(" 12.5 "),flareCoordinate(-3)],[0,12.5,-3]);
+  await assert.rejects(command("personalFlare",walker,{itemId:launcher.id,x:flareCoordinate(""),y}),/Flare X/);
   assert.equal(other.system.personalProfile,"lightPistol");
   await assert.rejects(command("personalFlare",walker,{itemId:other.id,x,y}),/hand flare launcher/);
   await assert.rejects(command("personalFlare",walker,{itemId:"missing",x,y}),/hand flare launcher/);
