@@ -252,3 +252,78 @@ test("a wreck that rolls another explosion in a later turn is not scattered agai
   assert.deepEqual(scattered().map(box),places);
   assert.equal(saved.turn,3);
 });
+
+// Draws for one drop: distance d inches, direction (turns clockwise from
+// north), long side north-south.
+const dropAt=(d,turn)=>[1-Math.exp(-d),0,turn,0];
+
+test("two cars exploding at the same phase end do not scatter onto each other's counters",async()=>{
+  const p=driver("A"),q=driver("B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  token(a,0,400,0);token(b,0,0,180);canvas.scene=scene;
+  await command("start");
+  for(const car of [a,b]){const weapon=await gun(car);await weapon.update({"system.explosive":true});await car.update({"system.burning":true});}
+  for(let phase=1;phase<5;phase++)await command("next");
+  // A's middle is (0.25, 4.5) in, B's (0.25, 0.5). A scatters first: its
+  // first counter lands 2" north, at y 2.5; B's first drop goes 2" south, to
+  // the same spot, and is made again (here 1.5" east).
+  const draw=useDraws([...dropAt(2,0),...dropAt(2,0.25),...dropAt(2,0.75),...dropAt(3,0.25),...dropAt(3,0.75),
+    ...dropAt(2,0.5),...dropAt(1.5,0.25),...dropAt(2.5,0.25),...dropAt(2.5,0.75),...dropAt(3.5,0.25),...dropAt(3.5,0.75)]);
+  const report=await withExplosion(()=>command("next"));
+  assert.deepEqual(Object.keys(saved.exploded),[a.uuid,b.uuid]);
+  assert.equal(draw.left(),0);
+  const boxes=scattered().map(box);
+  assert.equal(boxes.length,10);
+  for(const [i,first] of boxes.entries())for(const second of boxes.slice(i+1))assert.ok(!overlap(first,second),`${first} lands on ${second}`);
+  assert.match(report,/A exploded: its five debris counters were scattered around the wreck \(from its middle: counter 1 2" north/);
+  assert.match(report,/B exploded: its five debris counters were scattered around the wreck \(from its middle: counter 1 1.38" east/);
+});
+
+test("only debris and obstacle Regions count as counters; another terrain Region is not avoided or reported",async()=>{
+  await exploding();
+  const flags=terrain=>({[ID]:{terrain}});
+  // A water Region fills the board around B; an unreadable water shape is
+  // not mentioned, an unreadable debris shape is.
+  await scene.createEmbeddedDocuments("Region",[
+    {name:"Pond",shapes:[{type:"polygon",points:[-1000,-1000,1000,-1000,1000,1000,-1000,1000]}],elevation:{bottom:0,top:0,topInclusive:true},flags:flags({kind:"water",depthFeet:2})},
+    {name:"Odd pond",shapes:[{type:"ellipse",x:0,y:0,radiusX:10,radiusY:10}],elevation:{bottom:0,top:0,topInclusive:true},flags:flags({kind:"water",depthFeet:2})}
+  ]);
+  seeded();
+  let report=await withExplosion(()=>command("next"));
+  assert.equal(scattered().length,5,"water does not block a drop");
+  assert.doesNotMatch(report,/could not be read/);
+});
+
+test("an unreadable debris Region on the wreck's floor is reported as not avoided",async()=>{
+  await exploding();
+  await scene.createEmbeddedDocuments("Region",[{name:"Odd debris",shapes:[{type:"ellipse",x:0,y:0,radiusX:10,radiusY:10}],elevation:{bottom:0,top:0,topInclusive:true},flags:{[ID]:{terrain:{kind:"debris"}}}}]);
+  seeded();
+  assert.match(await withExplosion(()=>command("next")),/1 debris or obstacle Region on that floor could not be read and was not avoided/);
+});
+
+test("a kept counter removed before a retry is reported as gone, not as failing its drops",async()=>{
+  const {b}=await exploding();
+  seeded();
+  let set=game.settings.set,failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="encounter"&&args[2]?.turn===2){failed=true;throw new Error("lost phase save");}return set.apply(this,args);};
+  try{await assert.rejects(withExplosion(()=>command("next")),/lost phase save/);}
+  finally{game.settings.set=set;}
+  await game.settings.set(ID,"phaseDebris",{stamp:`${saved.id}:1:5`,digest:"forged"});
+  await command("discardPhaseDebris");
+  await b.update({"system.destroyed":false,"system.burning":true});
+  // The re-run keeps all five, then its debris record is lost; counter 2 is
+  // picked up before the retry.
+  set=game.settings.set;failed=false;
+  game.settings.set=async function(...args){if(!failed&&args[1]==="phaseDebris"&&args[2]?.baseline){failed=true;throw new Error("lost debris record");}return set.apply(this,args);};
+  try{await assert.rejects(withExplosion(()=>command("next")),/could not be saved/);}
+  finally{game.settings.set=set;}
+  await scene.deleteEmbeddedDocuments("Region",[scattered()[1].id]);
+  const report=await command("next");
+  assert.match(report,/a Region placed for counter 2 by an earlier attempt is no longer there: drop it by hand if still wanted/);
+  assert.doesNotMatch(report,/25 drops/);
+  assert.equal(scattered().length,4);
+});
+
+test("the rules: every double below 1 is a usable draw",()=>{
+  assert.ok(Number.isFinite(scatterDistance(1-Number.EPSILON/2,1-Number.EPSILON/2)));
+  assert.throws(()=>scatterDistance(1,0),RangeError);
+});

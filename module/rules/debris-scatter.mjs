@@ -18,7 +18,8 @@ export const SCATTER_MAX_DROPS=25;
 const GRID=0.25;
 const EPSILON=1e-9;
 
-const unit=(value,name)=>finite(value,name,{min:0,max:1-Number.EPSILON});
+// Every double below 1 (the largest is 1 - 2^-53).
+const unit=(value,name)=>finite(value,name,{min:0,max:1-Number.EPSILON/2});
 
 /**
  * The scatter distance in inches for two uniform draws in [0, 1): the sum of

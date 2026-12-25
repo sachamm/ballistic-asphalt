@@ -481,8 +481,8 @@ const scatterSources=(state,uuid)=>Array.from({length:SCATTER_COUNT},(_,index)=>
 // Foundry's own uniform source when present; a value outside [0, 1) is not trusted.
 function uniformDraw() {
   let value=NaN;
-  try{value=Number(CONFIG?.Dice?.randomUniform?.());}catch{value=NaN;}
-  return value>=0&&value<1?value:Math.random();
+  try{value=CONFIG?.Dice?.randomUniform?.();}catch{value=NaN;}
+  return typeof value==="number"&&value>=0&&value<1?value:Math.random();
 }
 const tokenLevel=token=>token.toObject?.(true)?.level??token.level??null;
 // The playable board in inches (Foundry token coordinates include padding).
@@ -506,26 +506,32 @@ const bearing=(blast,at)=>{
  * counters on the table are every vehicle and pedestrian counter on that
  * level (the wreck included) and every debris and obstacle Region on that
  * level and elevation; counters already placed for this scatter are kept
- * (`kept`), and only the rest are dropped.
+ * (`kept`), and only the rest are dropped. `planned` lists the counters
+ * other wrecks' saved drops will place, by scene, level and elevation.
  */
-function scatterPlan(token,{tokenPose,uniform,kept}) {
+function scatterPlan(token,{tokenPose,uniform,kept,planned}) {
   const scene=token.parent,shape=tokenPose(token),position=token.toObject(true),level=position.level??null;
   const blockers=[];
   for(const other of scene.tokens) {
     if(!other.actor||!["vehicle","driver"].includes(other.actor.type)||(other.actor.type==="driver"&&other.actor.system.onFoot===false)||tokenLevel(other)!==level)continue;
     const body=tokenPose(other);blockers.push(counterCorners(body.pose,body.length,body.width));
   }
-  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(scene,token),shape.scale);
-  for(const region of regions)if(["debris","obstacle"].includes(region.kind))blockers.push(region.points);
-  const unread=unsupported.length;
+  // Only debris and obstacle Regions are counters; one whose shape cannot be read is reported.
+  const {regions,unsupported}=sceneTerrainRegions(terrainRegionSources(scene,token).filter(source=>["debris","obstacle"].includes(source.terrain?.kind)),shape.scale);
+  for(const region of regions)blockers.push(region.points);
+  const unread=unsupported.length,elevation=Number.isFinite(position.elevation)?position.elevation:0;
+  for(const other of planned)if(other.sceneId===scene.id&&other.level===level&&other.elevation===elevation)blockers.push(...other.corners);
   const blast={x:shape.pose.x,y:shape.pose.y},missing=kept.filter(keep=>!keep).length;
   const {placed}=placeScatter({center:blast,bounds:boardInches(scene,shape.scale),blockers,uniform,count:missing});
   const counters=kept.map(keep=>keep?"kept":placed.shift());
-  return {sceneId:scene.id,scale:shape.scale,blast,level,elevation:Number.isFinite(position.elevation)?position.elevation:0,counters,unread};
+  return {sceneId:scene.id,scale:shape.scale,blast,level,elevation,counters,unread};
 }
 // The Region for one scattered counter, as its saved drop describes it.
+const dropCorners=at=>counterCorners({x:at.x,y:at.y,rotation:at.rotation},PRODUCED_COUNTER.debris.long,PRODUCED_COUNTER.debris.short);
+// The counters a saved plan places, in inches, for the next wreck to avoid.
+const plannedCounters=plan=>({sceneId:plan.sceneId,level:plan.level,elevation:plan.elevation,corners:(plan.counters??[]).filter(at=>at&&at!=="kept").map(dropCorners)});
 function scatterRequest(plan,at,{name,state,source}) {
-  const {long,short}=PRODUCED_COUNTER.debris,corners=counterCorners({x:at.x,y:at.y,rotation:at.rotation},long,short);
+  const corners=dropCorners(at);
   return {
     _id:producedRegionId(source),
     name:`Debris from ${name}'s explosion (turn ${state.turn})`,
@@ -563,7 +569,8 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
     if(earlier.problem){wreck.failure=`the scenes' Regions could not all be checked for counters already scattered (${earlier.problem}); check them first`;continue;}
     const token=wreck.found?.token;
     if(!token){wreck.failure=`its counter could not be found${wreck.found?.error?` (${wreck.found.error})`:" on any scene"}`;continue;}
-    try{plans[wreck.uuid]=scatterPlan(token,{tokenPose,uniform,kept:scatterSources(state,wreck.uuid).map(source=>earlier.found.has(source))});drawn=true;}
+    // Two wrecks scattering at once avoid each other's counters too.
+    try{plans[wreck.uuid]=scatterPlan(token,{tokenPose,uniform,kept:scatterSources(state,wreck.uuid).map(source=>earlier.found.has(source)),planned:Object.values(plans).map(plannedCounters)});drawn=true;}
     catch(error){wreck.failure=`it could not be worked out (${readFailure(error,`${wreck.name}'s debris could not be scattered`)})`;}
   }
   if(drawn)await save(plans);
@@ -571,7 +578,7 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
     const plan=plans[wreck.uuid];
     if(!plan){summaries.push(`${explosionDebrisNote(wreck.name)} (it could not be scattered automatically: ${wreck.failure})`);continue;}
     const sources=scatterSources(state,wreck.uuid),scene=all.find(candidate=>candidate?.id===plan.sceneId)??wreck.found?.token?.parent;
-    const went=[],dropped=[],kept=[],unconfirmed=[],checks=[];
+    const went=[],dropped=[],kept=[],gone=[],unchecked=[],unconfirmed=[],checks=[];
     for(let index=0;index<sources.length;index++) {
       const source=sources[index],at=plan.counters?.[index],placed=earlier.found.get(source),label=`counter ${index+1}`;
       let request=null;
@@ -584,7 +591,12 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
         if(placed.others)kept.push(`${placed.others} more Region${placed.others===1?"":"s"} recording ${label} (keep one)`);
         continue;
       }
-      if(!request){dropped.push(label);continue;}
+      // A saved plan is used even when the scenes could not all be checked, but
+      // nothing is created that might duplicate a Region on them.
+      if(earlier.problem){unchecked.push(label);continue;}
+      if(at===null){dropped.push(label);continue;}
+      if(at==="kept"){gone.push(label);continue;}
+      if(!request){unconfirmed.push(label);continue;}
       let created=null;
       try{if(!scene?.regions)throw new Error("its scene is unavailable");[created]=await scene.createEmbeddedDocuments("Region",[request],{keepId:true});}
       catch(error){readFailure(error,`${wreck.name}: debris ${label} could not be placed`);unconfirmed.push(label);continue;}
@@ -593,9 +605,11 @@ async function scatterExplosions(state,{counter,tokenPose,scenes,uniform=uniform
       if(!confirmed){unconfirmed.push(label);continue;}
       went.push(`${label} ${bearing(plan.blast,at)}`);checks.push({sceneId:plan.sceneId,regionId:request._id,request});
     }
-    const parts=[`${wreck.name} exploded: its five debris counters were scattered around the wreck${went.length?` (from its middle: ${went.join(", ")})`:kept.length?"":", but none could be placed automatically"}`];
+    const parts=[`${wreck.name} exploded: its five debris counters were scattered around the wreck${went.length?` (from its middle: ${went.join(", ")})`:kept.length||gone.length?"":", but none could be placed automatically"}`];
     if(dropped.length)parts.push(`${dropped.join(", ")} could not be placed after ${SCATTER_MAX_DROPS} drops each (off the board or on another counter): drop ${dropped.length===1?"it":"them"} by hand from a foot above the wreck and mark where ${dropped.length===1?"it lands":"they land"} as debris`);
     if(kept.length)parts.push(`a Region was already placed for ${kept.join(", ")} by an earlier attempt and was kept: check ${kept.length===1?"it":"them"}`);
+    if(gone.length)parts.push(`a Region placed for ${gone.join(", ")} by an earlier attempt is no longer there: drop ${gone.length===1?"it":"them"} by hand if still wanted`);
+    if(unchecked.length)parts.push(`${unchecked.join(", ")} ${unchecked.length===1?"was":"were"} not placed because the scenes' Regions could not all be checked (${earlier.problem}): check them and drop any missing by hand`);
     if(unconfirmed.length)parts.push(`${unconfirmed.join(", ")} could not be confirmed placed (the GM has the reason): check the scene and drop ${unconfirmed.length===1?"it":"them"} by hand if missing`);
     if(plan.unread)parts.push(`${plan.unread} debris or obstacle Region${plan.unread===1?"":"s"} on that floor could not be read and ${plan.unread===1?"was":"were"} not avoided`);
     const note=`${wreck.name} exploded and its debris counters were scattered, but they could not all be found as placed when this report was repeated; check the debris around the wreck`;

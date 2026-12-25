@@ -772,7 +772,9 @@ Implementation choices:
   counter on the wreck's scene level (the wreck itself included; occupants
   inside a vehicle have no counter of their own), and every debris and
   obstacle Region on that level and elevation, including this phase's own
-  counters and earlier counters of the same scatter. Rubble, fixed obstacles,
+  counters and earlier counters of the same scatter, and the counters of
+  another wreck scattered at the same phase end. A retry that cannot check
+  every scene's Regions creates nothing that might duplicate one. Rubble, fixed obstacles,
   ditches, water and road fields are not counters, so a counter may land on
   them. A debris or obstacle Region whose shape cannot be read is not
   avoided, and the report says so. Touching a counter's edge is not landing
