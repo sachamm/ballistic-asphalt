@@ -3,6 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PRESETS,INSTALLABLE_PRESETS,searchEquipment} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
+import {allowedPublications} from "../module/rules/publications.mjs";
 import {fireEndTurn} from "../module/rules/combat.mjs";
 import {protectedInterior,equipmentHandling,aerodynamicDifficulty,aerodynamicDamage} from "../module/rules/equipment.mjs";
 
@@ -41,13 +42,16 @@ test("roll frame construction follows family facings and bare metal armor weight
   assert.equal(protectedInterior(9,{cage:true}),9);
 });
 
+const classic=preset=>preset.flags["ballistic-asphalt"].source.publication==="classic-2014";
 test("equipment search combines words and kind while separating components",()=>{
   assert.deepEqual(searchEquipment("  FOUR-die   BEAM ","weapon").map(choice=>choice.value),["heavyLaser","infraredHeavyLaser"]);
   assert.equal(searchEquipment("laser").length,8);
   assert.equal(searchEquipment("beam","component").length,0);
   assert.deepEqual(searchEquipment("enhanced","component").map(choice=>choice.value),["improvedExtinguisher"]);
   assert.equal(searchEquipment("does not exist").length,0);
-  assert.equal(searchEquipment().length,Object.keys(INSTALLABLE_PRESETS).length);
+  // Without a world's choices only Classic is listed; with every publication allowed, the whole table.
+  assert.equal(searchEquipment().length,Object.values(INSTALLABLE_PRESETS).filter(classic).length);
+  assert.equal(searchEquipment("","",{allowed:allowedPublications({"compendium-2e-1990":true})}).length,Object.keys(INSTALLABLE_PRESETS).length);
 });
 
 test("assigned aiming-aid presets charge their distinct prices and physical sizes",()=>{
@@ -130,8 +134,7 @@ test("enhanced suppressant extinguishes on four, but not five",()=>{
 test("equipment references survive cloning without sharing installed state",()=>{
   for(const preset of Object.values(PRESETS)) {
     const installed=structuredClone(preset);
-    assert.equal(installed.flags["ballistic-asphalt"].source.publication,"classic-2014");
-    assert([32,33,55,56,57,58,59].includes(installed.flags["ballistic-asphalt"].source.page));
+    assert({"classic-2014":[32,33,55,56,57,58,59],"compendium-2e-1990":[76,78]}[installed.flags["ballistic-asphalt"].source.publication].includes(installed.flags["ballistic-asphalt"].source.page));
     installed.system.durability.value=0;
     assert(preset.system.durability.value>0);
   }
@@ -140,7 +143,9 @@ test("equipment references survive cloning without sharing installed state",()=>
 // Classic p. 30 names flamethrowers, flaming oil jets, rockets or missiles and the anti-tank gun as what can make a
 // burning vehicle explode. Mines and the vehicle grenade launcher are not on it (issue #25 page audit).
 test("only the weapons Classic p. 30 names make a burning vehicle explode",()=>{
-  const explosive=Object.entries(PRESETS).filter(([,preset])=>preset.system.explosive).map(([key])=>key).sort();
+  const explosive=Object.entries(PRESETS).filter(([,preset])=>classic(preset)&&preset.system.explosive).map(([key])=>key).sort();
+  // Compendium p. 32 names any flamethrower, so both of its own count; its other new weapons are not on the list.
+  assert.deepEqual(Object.entries(PRESETS).filter(([,preset])=>!classic(preset)&&preset.system.explosive).map(([key])=>key).sort(),["heavyFlame","lightFlame"]);
   assert.deepEqual(explosive,["antiArmor","burningOil","flame","launcher","lightRocket","mediumRocket","microLauncher","miniRocket","rocket","rocketPod"].sort());
   for(const key of ["mine","improvedMine","remoteMine","dualMine","grenadeLauncher"])assert(PRESETS[key]&&!PRESETS[key].system.explosive,key);
 });

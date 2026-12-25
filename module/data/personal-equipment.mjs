@@ -49,4 +49,13 @@ PERSONAL_PRESETS.radio={name:"Hand-held two-way radio",type:"component",img:"sys
 // Hand-held launcher: p. 47 row (2 GE, to hit 7, $300, five rounds); grenades are bought by type, so it is sold empty.
 PERSONAL_PRESETS.grenadeLauncher=weapon("Hand-held grenade launcher",2,"0",7,300,5,0,"none",{kind:"personalGrenadeLauncher",grenadeRounds:[]});
 PERSONAL_PRESETS.grenadeLauncher.system.ammunition.value=0;
+// Compendium, second edition (1990), p. 48 list: two reusable launchers Classic does not have (#27 step 2).
+// Both do full damage to vehicles. The book prices their rockets singly and lists no spare load.
+for(const [key,values] of Object.entries({
+  portableRocketLauncher:["Four-shot shoulder rocket launcher",6,"2d6",9,800,4,50,"full"],
+  portableMicroLauncher:["Eight-shot shoulder micro-rocket launcher",5,"1d6",8,900,8,30,"full"]
+})) {
+  PERSONAL_PRESETS[key]=weapon(...values);
+  PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:48};
+}
 for(const [key,preset] of Object.entries(PERSONAL_PRESETS))preset.system.personalProfile=key;

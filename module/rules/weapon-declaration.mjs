@@ -38,7 +38,8 @@ const KIND_CLASSES=Object.freeze({
 });
 // Plain projectile presets share one kind, so their heading comes from an exact
 // catalogue match. Rockets are recognized by their rocket repair class instead.
-const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore"});
+// The scatter gun and heavy cannon take their Compendium p. 76 headings.
+const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",cannon:"smallBore",recoilless:"smallBore",antiArmor:"largeBore",scatterGun:"smallBore",heavyCannon:"largeBore"});
 const PROJECTILE_SIGNATURES=new Map(Object.entries(PROJECTILE_CLASSES).map(([key,category])=>[weaponType(PRESETS[key].system),category]));
 
 const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
