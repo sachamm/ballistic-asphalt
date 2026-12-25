@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import {DRY,drownedState,drownedRecord,dryingRecord,dryingDue,drownedText,plantDrowned} from "../module/rules/drowning.mjs";
 import {installedWorking} from "../module/rules/equipment.mjs";
 import {phaseKey,registerGameplay,resolveGmQuery,usesGmQuery} from "../module/services/gameplay.mjs";
-import {dryOutPlants} from "../module/services/drowning.mjs";
+import {dryOutPlants,settleDrowningOutside} from "../module/services/drowning.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,gm,hooks,RegionDocument} from "./support/gameplay-fixture.mjs";
 beforeEach(()=>{resetGameplay();game.time={worldTime:1000};});
 
@@ -233,4 +233,45 @@ test("a car with several linked counters keeps today's handling: the GM clears i
   await move(600);await settle();
   assert.equal(writes.length,0);assert.equal(plant.system.drowned.wet,true);
   assert.match(chat(),/Car: moved out of an encounter with several linked counters, so its drowned power unit is not settled from the map; the GM clears it by hand/);
+});
+
+test("the several-counters note is posted once per drowned state, and not while every counter is in deep water",async()=>{
+  const {car,plant,writes,move}=await parkedCar();
+  token(car,1500,500,0);
+  plant.system.drowned=drownedRecord("notes:1");
+  const river=terrainRegion("River",{kind:"water",depthFeet:2},[rect(0,0,2000,1000)]);
+  await move(600);await settle();
+  assert.doesNotMatch(chat(),/several linked counters/,"both counters still in deep water: nothing for the GM to clear");
+  scene.regions.splice(scene.regions.indexOf(river),1);
+  await move(650);await settle();await move(700);await settle();
+  assert.equal((chat().match(/several linked counters/g)??[]).length,1);
+  // Drowned afresh (a new step), the note applies again; a drying unit gets none.
+  plant.system.drowned=drownedRecord("notes:2");await move(750);await settle();
+  assert.equal((chat().match(/several linked counters/g)??[]).length,2);
+  plant.system.drowned=dryingRecord({worldTime:999999,hours:2,stamp:"notes:3"});await move(800);await settle();
+  assert.equal((chat().match(/several linked counters/g)??[]).length,2);
+  assert.equal(writes.length,0);
+});
+
+test("a drying unit whose time has already passed is dried out when moved, not drowned again",async()=>{
+  const {plant,move}=await parkedCar();
+  plant.system.drowned=dryingRecord({worldTime:0,hours:1,stamp:"late:1"});
+  game.time.worldTime=3600;
+  terrainRegion("River",{kind:"water",depthFeet:2},[rect(600,300,400,400)]);
+  await move(650);await settle();
+  assert.equal(drownedState(plant.system),null);
+  assert.match(chat(),/Car: the power unit has dried out and works again\./);
+  assert.doesNotMatch(chat(),/drowned again/);
+});
+
+test("water that can't be read settles nothing, so a drowned unit is not taken as out of the water",async()=>{
+  const {car,counter,plant}=await parkedCar();
+  plant.system.drowned=drownedRecord("null:1");
+  const roll=async()=>({total:3});
+  assert.deepEqual(await settleDrowningOutside(car,{counters:()=>[counter],water:()=>null,stamp:"s",roll}),[]);
+  assert.equal(plant.system.drowned.wet,true);
+  // With several counters, unreadable water posts no note and does not use up the one a real exit gets.
+  const other={id:"other"},deep=[{id:"r",name:"River",depthFeet:2}];
+  assert.deepEqual(await settleDrowningOutside(car,{counters:()=>[counter,other],water:token=>token===other?deep:null,stamp:"s",roll}),[]);
+  assert.match((await settleDrowningOutside(car,{counters:()=>[counter,other],water:token=>token===other?deep:[],stamp:"s",roll})).join(),/several linked counters/);
 });

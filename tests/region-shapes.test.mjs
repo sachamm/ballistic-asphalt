@@ -114,3 +114,22 @@ test("an obstacle Foundry outlines but its saved data can't give is struck, not 
   assert.throws(()=>obstacleRegionData({...source,flags:{}}),{message:"Only movable obstacle Regions can be carried."});
   assert.throws(()=>obstacleRegionData({shapes:[rect(0,0,10,10)],flags:{"ballistic-asphalt":{terrain:{kind:"nonsense"}}}}),error=>error instanceof RangeError&&!/plain rectangle/.test(error.message));
 });
+
+test("a single shape marked as a hole, or an outline node with too few points, is reported",()=>{
+  assert.deepEqual(regionOutline({polygonTree:tree()}),{problem:"The Region has no area."},"Foundry outlines a lone hole as nothing");
+  assert.deepEqual(regionOutline({polygonTree:tree(node([0,0,10,0]))}),{problem:"The Region has no area."});
+  const hole=[rect(0,0,10,10,{hole:true})];
+  assert.equal(sceneTerrainRegions([{id:"h",shapes:hole,terrain:{kind:"debris"}}],1).unsupported[0].reason,"Terrain regions cannot use hole shapes.");
+  assert.equal(sceneTerrainRegions([{id:"h",shapes:hole,terrain:{kind:"debris"},outline:{problem:"The Region has no area."}}],1).unsupported[0].reason,"The Region has no area.");
+});
+
+test("only Regions with a terrain tag have their outline worked out",()=>{
+  let reads=0;
+  const counted=nodes=>({*[Symbol.iterator](){reads++;yield* nodes;}});
+  terrainRegion("Plain",undefined,[ellipse(50,50,20,10)],counted([node(octagon(50,50,20,10))]));
+  terrainRegion("Tagged",{kind:"debris"},[ellipse(50,50,20,10)],counted([node(octagon(50,50,20,10))]));
+  const sources=terrainRegionSources(scene);
+  assert.equal(reads,1);
+  assert.equal(sources.find(source=>source.name==="Plain").outline,undefined);
+  assert.equal(sources.find(source=>source.name==="Tagged").outline.points.length,16);
+});
