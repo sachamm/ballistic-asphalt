@@ -14,6 +14,8 @@ NOT_WEAPON_USE.add("purchaseEnginePart");
 NOT_WEAPON_USE.add("repairFault");
 // A boost bottle is added to a design, and opened with a dashboard button: a firing action, not a weapon (#28).
 NOT_WEAPON_USE.add("boostBottle");NOT_WEAPON_USE.add("openBoostBottle");
+// Pit crews and pit stops (#28).
+NOT_WEAPON_USE.add("pitCrew");NOT_WEAPON_USE.add("pitStop");NOT_WEAPON_USE.add("raceAward");
 NOT_WEAPON_USE.add("changeTireType");
 // Someone takes over from a driver who is out (Classic p. 30).
 NOT_WEAPON_USE.add("takeControl");NOT_WEAPON_USE.add("changeDriver");

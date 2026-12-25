@@ -96,6 +96,7 @@ import {worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
 import {GAS_ENGINES,ENGINE_MODS,ENGINE_MOD_NAMES,FUEL_TANKS,FUEL_TANK_NAMES,GAS_SOURCE,engineModSource,gasEngineSize,isGasEngine} from "../rules/gasoline.mjs";
+import {RACING_SOURCE as PIT_SOURCE,PIT_CREW_COST,pitCrewOf,pitSecondsLeft} from "../rules/racing.mjs";
 import {BOOST_REFILL,boostBottleItem,bottleSpent,boostPhase,boostTurnsLeft,fullBottles} from "../rules/engine-boost.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
@@ -297,6 +298,7 @@ function recordSheet(Base) {
         build: function() {return this._command("build");},
         recordTripMass: function() {const mass=this._tripMassInput();if(mass!==undefined)return this._command("recordTripMass",{mass});},
         service: function() {return this._command("service",{operation:this._input("serviceOperation"),target:this._input("serviceTarget"),person:this._input("mechanic"),tools:this._input("serviceTools"),tire:this._input("serviceTire",true)-1,destinationUuid:this._input("serviceDestination")});},
+        raceAward: function() {return this._command("raceAward",{finish:this._input("raceFinish"),totalValue:this._input("raceValue",true),gasEvent:this._checked("raceGas"),escapedFire:this._checked("raceFire")});},
         recordCampaign: function() {return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("characterSkill"),note:this._input("campaignNote")});},
         adjustServiceFunds: function() {return this._command("adjustServiceFunds",{amount:this._input("serviceFundsAmount",true),note:this._input("serviceFundsNote")});},
         improveSkill: function() {return this._command("improveSkill",{skill:this._input("characterSkill")});},
@@ -418,6 +420,9 @@ function recordSheet(Base) {
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         addBeamBattery: function() {return this._command("beamBattery");},
         addBoostBottle: function() {return this._command("boostBottle");},
+        hirePitCrew: function() {return this._command("pitCrew",{operation:"hire",count:this._input("pitCrewCount",true),mechanic:this._input("pitCrewSkill",true)});},
+        dismissPitCrew: function() {return this._command("pitCrew",{operation:"dismiss"});},
+        takePitStop: function() {const fuel=this._input("pitFuel");return this._command("pitStop",{fuel:this._checked("pitFill")?"fill":fuel,tires:[...this.element.querySelectorAll('[data-input="pitTire"]:checked')].map(box=>Number(box.value))});},
         purchaseBoostBottle: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"boostBottle"});},
         openBoostBottle: function() {return this._command("openBoostBottle",{person:this._input("firer")});},
         refillBoostBottles: function() {return this._command("service",{operation:"refillBoost"});},
@@ -1892,8 +1897,9 @@ function recordSheet(Base) {
           {name:"metalFinish",label:"Metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.metalFinish||"plain")},
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])
         ]:[],
+        raceAwards:worldPublications().has(PIT_SOURCE.publication),
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
-        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,
+        gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document,state):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
         designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed"].map(name=>({name,label:name==="slick"?"racing slick":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
@@ -1997,6 +2003,14 @@ function plantPurchaseOffer(actor) {
   catch(error){return {available:false,reason:error.message};}
 }
 
+// Pit crew and pit stop controls (Dueltrack pp. 29-30): null unless its publication is allowed or a crew is aboard.
+function pitView(actor,state) {
+  let crew;try{crew=pitCrewOf(actor.system.service);}catch(error){return {error:error.message};}
+  if(!crew.length&&!worldPublications().has(PIT_SOURCE.publication))return null;
+  const skilled=[1,2,3].map(bonus=>crew.filter(member=>member===bonus).length),left=state?.active?pitSecondsLeft(actor.system.turnState?.pit,{encounter:state.id,turn:state.turn}):0;
+  return {crew:crew.length,crewText:crew.length?`${crew.length} aboard${skilled.some(Boolean)?` (${skilled.map((count,index)=>count?`${count} at Mechanic +${index+1}`:"").filter(Boolean).join(", ")})`:""}`:"none hired",cost:PIT_CREW_COST,inPlay:Boolean(state?.active),left,
+    canStop:Boolean(state?.active)&&crew.length>0&&actor.system.speed===0&&!left,gas:Boolean(gasEngineOf(actor.items.contents)),tires:(actor.system.tires??[]).map((tire,index)=>({index,label:`${tire.label} (${tire.missing?"missing":`${tire.value}/${tire.max}`})`,disabled:Boolean(tire.wheelLost)}))};
+}
 // The engine modifications on offer: one from another book only while that book is allowed, or already chosen.
 function engineModOptions(chosen) {
   const allowed=worldPublications();
