@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction,originalConstruction,performance,PLANTS} from "../module/rules/construction.mjs";
-import {PLANT_BOOSTER_SOURCE,PLATINUM_CATALYSTS,SUPERCONDUCTORS,BOTH_BOOSTERS,BOOSTERS_ELECTRIC_ONLY,BOOSTERS_LOCKED,plantBoost,boostedPlantCost,boostedPower} from "../module/rules/plant-boosters.mjs";
+import {PLANT_BOOSTER_SOURCE,PLATINUM_CATALYSTS,SUPERCONDUCTORS,BOTH_BOOSTERS,BOOSTERS_LOCKED,plantBoost,boostedPlantCost,boostedPower} from "../module/rules/plant-boosters.mjs";
 import {partPurchaseQuote,originalVehicleProfile} from "../module/rules/purchases.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
@@ -20,7 +20,10 @@ test("the page's figures: 20% for 5%, 50% for 10%, and 70% for 15% as a set",()=
   assert.equal(plantBoost({superconductors:true}),SUPERCONDUCTORS);
   assert.equal(plantBoost({platinumCatalysts:true,superconductors:true}),BOTH_BOOSTERS);
   assert.deepEqual([boostedPlantCost(2000,{platinumCatalysts:true}),boostedPlantCost(2000,{superconductors:true}),boostedPlantCost(2000,{platinumCatalysts:true,superconductors:true}),boostedPlantCost(2000,{})],[2400,3000,3400,2000]);
-  assert.ok(Math.abs(boostedPower(2000,{platinumCatalysts:true,superconductors:true})-2300)<1e-9);
+  // Exact, with no drift: a figure that lands on a threshold stays on it.
+  assert.deepEqual([boostedPower(2000,{platinumCatalysts:true,superconductors:true}),boostedPower(1600,{platinumCatalysts:true,superconductors:true}),boostedPower(1600,{superconductors:true}),boostedPower(800,{platinumCatalysts:true,superconductors:true}),boostedPower(700,{platinumCatalysts:true})],[2300,1840,1760,920,735]);
+  assert.deepEqual(performance(boostedPower(1600,{platinumCatalysts:true,superconductors:true}),3680),{acceleration:10,topSpeed:120});
+  assert.deepEqual(performance(boostedPower(1600,{platinumCatalysts:true,superconductors:true}),2000),{acceleration:10,topSpeed:172.5});
 });
 
 test("a design pays the share of its plant's price and gets the power; nothing else changes",()=>{
@@ -29,20 +32,19 @@ test("a design pays the share of its plant's price and gets the power; nothing e
     for(const [options,cost,power] of [[{platinumCatalysts:true},0.2,0.05],[{superconductors:true},0.5,0.1],[{platinumCatalysts:true,superconductors:true},0.7,0.15]]) {
       const fitted=construction({body,plant,...options,items:[]});
       assert.equal(fitted.cost-bare.cost,Math.round(PLANTS[plant][0]*cost),`${plant} ${JSON.stringify(options)}`);
-      assert.ok(Math.abs(fitted.power-PLANTS[plant][4]*(1+power))<1e-6,plant);
+      assert.equal(fitted.power,Math.round(PLANTS[plant][4]*(100+power*100))/100,plant);
       assert.deepEqual([fitted.weight,fitted.usedSpaces,fitted.plantDP,fitted.powerCapacity],[bare.weight,bare.usedSpaces,bare.plantDP,bare.powerCapacity],plant);
-      const expected=performance(PLANTS[plant][4]*(1+power),bare.weight);
+      const expected=performance(fitted.power,bare.weight);
       assert.deepEqual([fitted.acceleration,fitted.topSpeed],[expected.acceleration,expected.topSpeed],plant);
       assert.ok(fitted.topSpeed>=bare.topSpeed);
     }
   }
 });
 
-test("they fit an electric plant only",()=>{
-  assert.ok(construction({body:"midsize",plant:"gas200",superconductors:true,items:[]}).errors.includes(BOOSTERS_ELECTRIC_ONLY));
+test("they do nothing for a combustion engine",()=>{
   const gas=construction({body:"midsize",plant:"gas200",items:[]}),ticked=construction({body:"midsize",plant:"gas200",platinumCatalysts:true,items:[]});
   assert.deepEqual([ticked.cost,ticked.power],[gas.cost,gas.power],"a combustion engine is never priced or powered by them");
-  assert.ok(!construction({body:"midsize",plant:"car3",superconductors:true,items:[]}).errors.includes(BOOSTERS_ELECTRIC_ONLY));
+  assert.deepEqual(construction({body:"midsize",plant:"gas200",platinumCatalysts:true,superconductors:true,items:[]}).errors,gas.errors);
 });
 
 test("a replacement plant for a boosted vehicle is priced with the same additions",()=>{

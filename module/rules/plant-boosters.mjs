@@ -14,7 +14,8 @@ export function plantBoost(design) {
   const {platinumCatalysts,superconductors}=builtBoosters(design);
   return platinumCatalysts&&superconductors?BOTH_BOOSTERS:platinumCatalysts?PLATINUM_CATALYSTS:superconductors?SUPERCONDUCTORS:{cost:0,power:0};
 }
-export const boostedPlantCost=(cost,design)=>cost*(1+plantBoost(design).cost);
-export const boostedPower=(power,design)=>power*(1+plantBoost(design).power);
-export const BOOSTERS_ELECTRIC_ONLY="Platinum catalysts and superconductors fit an electric power plant only.";
+// Worked in whole hundredths, so 1,600 power factors with both give exactly 1,840.
+const scaled=(value,share)=>value*Math.round((1+share)*100)/100;
+export const boostedPlantCost=(cost,design)=>scaled(cost,plantBoost(design).cost);
+export const boostedPower=(power,design)=>scaled(power,plantBoost(design).power);
 export const BOOSTERS_LOCKED="After the first build, platinum catalysts and superconductors cannot be added to or taken off this vehicle; they are part of the original design.";

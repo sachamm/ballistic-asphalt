@@ -9431,12 +9431,14 @@ Source: Compendium, second edition (1990), p. 51. Each number was read from the 
 - They add no weight or space, and leave the plant's damage points and power units as they were.
 
 **Decisions, for Sacha to confirm.**
-- They fit electric plants only: the page lists them for the electric plants, and combustion engines have their
-  own list.
+- They work on electric plants only: the page lists them for the electric plants, and combustion engines have
+  their own list. A design with a combustion engine is neither charged for them nor helped by them, and the
+  sheet does not offer them for one.
 - Both are chosen on the design and fixed at the first build. The page gives no price or task for fitting them
   later. A vehicle built before this change has neither.
 - A replacement plant bought for a vehicle built with them is priced with the same additions, at the new
   plant's price.
-- Power factors are not rounded before acceleration and top speed are worked out.
+- The raised power factors are worked to the hundredth and not rounded further before acceleration and top
+  speed are worked out.
 
 **Not built.** Extra power cells and the supercharger capacitor (pp. 51-52).

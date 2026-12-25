@@ -116,7 +116,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Lightweight frame | New | Body cost and weight factors; double collision and roll damage | No | 50 |
 | Streamlined body | New | Space, top-speed and power-use factors | Part: no electric range | 51 |
 | Sloped armor | New | Cost and space factors; a to-hit modifier that ends when that side is breached | Yes | 51 |
-| Two plant power boosters, alone or together | New | Power and cost factors on the plant | No | 51 |
+| Two plant power boosters, alone or together | New | Power and cost factors on the plant | Yes | 51 |
 | Extra power cells | New | Plant cost, weight, DP, space and stored power factors | No | 51 |
 | One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | No | 51 |
 | Pushing a plant past its top speed | New: Classic p. 50 has only the power drain | Overspeed damage rolls, plant explosion | No | 53–54 |
