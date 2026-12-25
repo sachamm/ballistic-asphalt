@@ -430,7 +430,7 @@ test("crew action assigns sidecarPassenger, accounts for sidecar load/space, and
   assert.equal(cycle.system.sidecar.passengerId, scRider.id);
   assert.equal(cycle.system.crew.some(m => m.actorId === scRider.id), false, "sidecar passenger is not in cycle crew");
   await command("build", cycle);
-  assert.equal(designFor(cycle).sidecar.usedSpaces, 2, "sidecar passenger uses 2 sidecar spaces");
+  assert.equal(designFor(cycle).sidecar.usedSpaces, 1, "a passenger in an unarmed sidecar takes one space (Classic p. 51)");
 
   token(shooter, 400, 500, 270);
   const tCycle = token(cycle, 200, 500, 0);

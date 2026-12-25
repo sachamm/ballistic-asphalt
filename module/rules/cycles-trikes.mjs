@@ -73,7 +73,10 @@ export function sidecarConstruction({
 
   let weight = spec.weight + nonnegative(tireWeight, "Sidecar tire weight") + armorPoints * spec.armorWeight * weightFactor + metalPoints * spec.armorWeight * 5 + (passenger ? 150 : 0);
   let cost = spec.cost * (1 + susp.costFactor) + nonnegative(tireCost, "Sidecar tire cost") + armorPoints * spec.armorCost * costFactor + metalPoints * spec.armorCost * metalFactors(metalFinish)[0];
-  let usedSpaces = passenger ? 2 : 0;
+  // Classic p. 51: a passenger takes one space, and someone with weapon controls two. A sidecar's rider can fire the
+  // weapons mounted on it, so the controls are counted when it has any.
+  const armed = items.some(item => item.type === "weapon" && (item.system ?? item).location !== "cargo");
+  let usedSpaces = passenger ? (armed ? 2 : 1) : 0;
 
   for (const item of items) {
     const data = item.system ?? item;

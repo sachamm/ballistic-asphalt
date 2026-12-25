@@ -301,7 +301,8 @@ Object.assign(PRESETS, {
   heavyRecoilless: hellSource(weapon(22,"Seven-die recoilless launcher",7,"7d6",9000,1000,8,9,10,150,15,{burst: true,burstRadius: 2})),
   superRocket: hellSource(weapon(23,"Single nine-die rocket",9,"9d6",15000,150,1,2,1,0,0,{burst: true,burstRadius: 2,explosive: true,repairClass: "rocket",disposable: true})),
   // No game effect: a part to buy, carry and lose, like the Compendium's carried gear.
-  compactTelevision: hellSource(carriedGear(67, "Compact television set", 700, 0, 0)),
+  // It runs off the engine and is lost with it.
+  compactTelevision: hellSource(carriedGear(67, "Compact television set", 700, 0, 0, 1, {requiresPlant: true})),
   deluxeGalley: hellSource(carriedGear(72, "Full-size galley", 2000, 500, 8))
 });
 // The burst radii are the table's (pp. 201-202); the rocket's own entry prints none.
