@@ -59,7 +59,9 @@ passengers. Add preset equipment or drag your own weapon/component Items onto
 the vehicle. Open each installed Item to set its mount and resource values.
 
 The designer counts fully loaded ammunition, crew, armor, equipment, mounting
-limits, cargo, power, space, weight and budget. **Initialize / update design**
+limits, cargo, power, space, weight and budget. Its totals and problems follow the
+fields as you edit them, and each problem has a button that goes to the field that can
+fix it. **Initialize / update design**
 initializes a new vehicle or recalculates an existing design while preserving
 damage, ammunition, power and fire state. Updates are available between
 encounters. Keep one power unit component; its construction cost and weight are

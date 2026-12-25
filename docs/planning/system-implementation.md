@@ -189,9 +189,11 @@ application. #96 is a practice fixture and stays outside the install.
 - **Done:** construction for cars, cycles and trikes, equipment search, and paid
   modifications (#23). Every entry's values and compatibility are
   [compared with the page images](../catalogue-check.md), and each entry is tested
-  from design through service.
-- **Left:** live totals with linked errors, and keyboard and screen-reader checks of
-  search. The independent rules check is #34; live Foundry checks are #186.
+  from design through service. Totals and problems follow unsaved edits, and each
+  problem leads to its field. The designer and equipment search are checked by keyboard
+  in a rendered page.
+- **Left:** a check of search and the designer by a person with a screen reader. The
+  independent rules check is #34; live Foundry checks are #186.
 - **Accept when** each checked entry survives design, install, assign, save, reopen
   and service with the expected cost, mass and spaces, and installed Items keep their
   saved values. P4 and P5 together make Classic complete.

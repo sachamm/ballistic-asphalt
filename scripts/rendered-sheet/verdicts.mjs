@@ -100,6 +100,19 @@ function nativeKeysRun({summary,buttonClicks}) {
   return {failures,measurements:4};
 }
 
+// Typing a budget, following the first problem to its field, clearing it there, then the search keys.
+function designerRun({steps,searchCleared}) {
+  const failures=[],[typed,followed,cleared,down,escaped]=steps,same=(actual,expected,text)=>{if(JSON.stringify(actual)!==JSON.stringify(expected))failures.push(`${text}: ${JSON.stringify(actual)}, not ${JSON.stringify(expected)}`);};
+  same([typed.status,typed.errors],["2 design problems.",["A racing body cannot be streamlined.","Budget exceeded."]],"typing in a field gave these problems");
+  same(typed.linked,["streamlined","budget"],"fields marked and described by their problem");
+  same(typed.focus,"system.design.budget","focus while typing");
+  same(followed.focus,"system.design.streamlined","Enter on a problem's button went to");
+  same([cleared.errors,cleared.linked,cleared.spaces],[["Budget exceeded."],["budget"],"13 / 14 spaces"],"after Space cleared the first problem");
+  same(down.focus,"preset","Down Arrow in the search went to");
+  same([escaped.focus,searchCleared],["equipmentSearch",true],"Escape in the search left focus and a cleared box");
+  return {failures,measurements:11};
+}
+
 // Presses a key until focus leaves the page (`next` returns null) or comes back
 // to the first stop, whichever the browser does, and returns the stops in order.
 export async function walkStops(next,limit) {
@@ -115,6 +128,7 @@ export function evaluateRun(run) {
   if(run.check==="keyboard")return keyboardRun(run);
   if(run.check==="forced-focus")return keyboardRun(run,{dual:false});
   if(run.check==="native-keys")return nativeKeysRun(run);
+  if(run.check==="designer")return designerRun(run);
   throw new Error(`Unknown check: ${run.check}`);
 }
 

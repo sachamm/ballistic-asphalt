@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Flak jacket (2038 Catalog Update, 1988, p. 31), for worlds that allow
+  that book: $150, 3 GE, 3 damage points that stop a weapon hit on a 1 to 4
+  on one die. It is worn over ordinary body armor, not improved body armor,
+  and can be worn with an armored vest; each layer rolls its own die.
 - Cargo rack for a pickup (Catalog from Hell, 1992, p. 79), for worlds that
   allow it: $150, 25 lb, 3 damage points, 8 more cargo spaces outside the
   body. It is a target of its own at -4. The hit that destroys it drops the
