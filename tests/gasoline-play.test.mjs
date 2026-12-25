@@ -378,3 +378,11 @@ test("a fire record from another encounter or of the wrong shape is never used",
   await phases(4);
   await assert.rejects(command("next"),/saved fuel fire record cannot be read/);
 });
+
+test("a damaged combustion engine rolls its own fire chance, not the electric plant's check as well",async()=>{
+  const {componentFireChance}=await import("../module/rules/component-fire.mjs");
+  const plant={system:{kind:"plant",location:"internal",gas:null}},engine={system:{kind:"plant",location:"internal",gas:{engine:"gas250"}}},flame={system:{kind:"flame",location:"front"}};
+  assert.equal(componentFireChance({weapon:true},[plant]),2);
+  assert.equal(componentFireChance({weapon:true},[engine]),0);
+  assert.equal(componentFireChance({weapon:true,laser:true},[engine,flame]),4);
+});

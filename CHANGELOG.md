@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- An exploding vehicle now damages those around it (Classic p. 31): one die to
+  every vehicle and pedestrian within 2 inches, on the side toward it.
+- A vehicle can catch fire when its power plant or a flame weapon is damaged
+  (Classic p. 30): 2 in 6 at the end of the turn, or 4 in 6 if a laser, a
+  flamethrower or flaming oil did it.
 - Shots follow three more Classic rules (pp. 25, 27-28). A pedestrian standing
   in the line of fire now blocks it, as a vehicle does. The GM can set rain (-2)
   or heavy rain and fog (-3) for the encounter; with night, only the worse one
@@ -24,6 +29,13 @@
   Theft, for worlds that allow that book. They are learned, improved and
   rolled like any other skill; Engineering needs Mechanic first. A character
   keeps and can still roll such a skill if the book is later hidden.
+- Compendium ammunition, for worlds that allow that book: guns can be bought
+  loaded with high-density rounds, the recoilless launcher and anti-armor gun
+  with shaped-charge shells, the anti-armor gun with sabot shells, rockets
+  with armor-piercing warheads, and flame projectors with high-temperature
+  fuel. Each is listed as its own entry under the weapon's name.
+- Two Compendium one-shot beam tubes for people on foot, three-die and
+  two-die. Each fires once, needs no power pack and cannot be recharged.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2

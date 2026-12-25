@@ -7420,8 +7420,11 @@ ammunition, price plus shots times cost per shot equals the list's loaded cost, 
 - **Tripods.** A tripod takes up to two spaces of weapons (Classic p. 46), so the scatter gun and light flame
   projector qualify. Such a tripod carries the weapon's own publication label and needs that publication allowed.
 
-**Left out of this step.** The two one-shot beam tubes on p. 48 are not entered. A hand beam here draws on an internal
-charge or a power pack, and a tube with one shot and no recharge needs its own small rule first.
+**One-shot beam tubes (p. 48), added later the same day.** `beamTube` (Disposable three-die beam tube) and
+`lightBeamTube` (Disposable two-die beam tube) take their row from the p. 48 list. The list gives one shot and no
+cost per shot, so each holds a single internal shot, draws on no power pack, and cannot be recharged or refilled; it
+is replaced once fired, like Classic's disposable tubes. As a beam it is stopped by smoke, paint and gas clouds and
+counts as laser fire against the target.
 
 Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Tests: `tests/compendium-weapons.test.mjs`.
 
@@ -7523,9 +7526,99 @@ to 0 DP is breached at the next phase end, in the turn its fire check belongs to
 - Several hits on the engine in one phase are each recorded, but they are
   settled together at that phase end.
 
+**With the damaged power plant fire check (Classic p. 30, #37).** A combustion
+engine rolls its own printed chance (Compendium p. 32) in place of the power
+plant's 2 or 4 in 6: the two are not both rolled for one engine. A damaged
+flamethrower or flaming oil jet on the same vehicle still rolls its check.
+Hits that a phase 5 explosion deals after the fire step are recorded on the
+engine or tank and settled at the next phase end.
+
 Rules: `module/rules/gasoline.mjs` (in-play readers), `beamPowerWorking` in
 `module/rules/equipment.mjs`, `fireEndTurn` in `module/rules/combat.mjs`.
 Service: `module/services/gasoline.mjs`. Tests: `tests/gasoline-play.test.mjs`.
+
+## Ammunition variants that change only numbers, December 25, 2026 (Issue #27, step 3)
+
+Publication: Compendium, second edition (1990), pp. 80–81, with the loaded rows of the pp. 34–35 weapon list as the
+second reading. Hidden in a world until its GM allows the publication.
+
+**Mechanism.** A variant is the same weapon sold loaded with another round. `AMMUNITION_VARIANTS` in
+`module/data/equipment.mjs` gives each variant its weapons and factors, and every weapon and variant pair becomes its
+own catalogue entry: the weapon's name followed by our name for the round. The entry records the variant and its
+weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entry never changes.
+
+| Variant (our name) | Weapons | Damage | Cost of a shot | Weight of a shot | Other | Page |
+| --- | --- | --- | --- | --- | --- | --- |
+| High-density rounds | Standard gun, rotary gun, automatic cannon | +1 a die | ×2 | ×2 | – | 80 |
+| Shaped-charge shells | Recoilless launcher, anti-armor gun | +1 a die | ×1.5 | same | No burst | 80 |
+| Sabot shells | Anti-armor gun | +2 a die | ×2 | ×1.5 | No burst | 80 |
+| Armor-piercing warhead | Every single rocket, the six-rocket pod, both rocket launchers | +1 a die | ×1.5 | same | No burst | 80 |
+| High-temperature fuel | The three flame projectors | +2 a die | ×4 | ×1.5 | Fire modifier +1, burn duration 1 | 81, 31 |
+
+**Decisions.**
+- **Single rockets.** A single rocket is its own ammunition, so the cost factor applies to the rocket's price.
+- **Per-die bonus on a formula with a modifier.** The bonus is added to the modifier: the compact rocket's one die
+  less one becomes one die.
+- **Volatile weapons stay volatile** whatever they are loaded with.
+- **Firing-port class, tripods, magazines and reloads** follow the weapon. Reloads and extra magazines are priced at
+  the variant's cost per shot.
+
+**Limits.**
+- A weapon holds one kind of round. Mixing rounds in a magazine and choosing the round for each shot (p. 84) are not
+  built, so the book's notes on which variants may be mixed do not apply yet.
+- Changing a weapon's kind of round means selling it and buying the other entry. There is no reload into another kind.
+
+**Not entered: each needs a rule first.** Antipersonnel (double damage to people), explosive (a half-die burst),
+incendiary rounds and rockets (less damage to fireproof armor), tracer (a third sustained-fire step), squash-head
+(metal armor lost on a 4), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
+smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
+
+Tests: `tests/ammunition-variants.test.mjs`.
+
+## Fire from a damaged power plant or flame weapon (Classic pp. 30-31)
+
+When enemy fire takes DP from a vehicle's power plant, flamethrower or flaming
+oil jet, one die is rolled for that vehicle at the end of the turn. It catches
+fire on 1-2, or on 1-4 if a laser, a flamethrower or flaming oil did the
+damage. This is besides a weapon's own fire modifier.
+- One roll a turn, at the highest chance any hit gave. *Our reading:* the page
+  gives a chance for the turn, not one for each hit.
+- The component must lose DP. Fireproof armor doesn't help, because damage that
+  got this far has already breached it (p. 31).
+- "Enemy fire" is a weapon hit, whoever fired it, or burning oil on the road.
+  Collisions, mines and grenades don't count. *Our reading.*
+- Fire extinguishers, fire damage and explosions then follow as for any fire.
+- A sidecar's own flame weapon counts for the cycle it is attached to.
+
+The mark is saved with the damage in the same update
+(`turnState.componentFire`), so a retried hit can't lose or double it.
+
+Pure rules: `module/rules/component-fire.mjs`. Tests:
+`tests/component-fire.test.mjs`.
+
+## What an explosion does to others (Classic p. 31)
+
+A vehicle that explodes does one die of damage to each vehicle and pedestrian
+within 2 inches, on the side toward it. The hits join the queue at the end of
+that turn and resolve before the phase changes.
+- The 2 inches run from counter to counter, edge to edge.
+- Each target gets its own die. *Our reading;* the page doesn't say whether one
+  die serves for all.
+- The page lets the owner pick when two sides are exposed. The system takes the
+  side that faces the wreck, as it does for grenades.
+- A wall that blocks sight between the two counters, or complete cover for a
+  pedestrian, stops the damage. Other vehicles don't. *Our reading.*
+- Only counters on the wreck's scene level are reached. Vehicles already
+  destroyed are skipped.
+- A vehicle damaged this way can lose control as from any hit. It isn't "enemy
+  fire", so it makes no component fire check.
+
+**Retries.** The hits are queued in the same save that records the explosion, so
+a repeated phase end neither loses nor doubles them. Discarding an unfinished
+phase end removes them with the explosion.
+
+Pure rules: `module/rules/explosion-blast.mjs`. Tests:
+`tests/explosion-blast.test.mjs`.
 
 ## The engine fault table in play, December 25, 2026 (Issue #28, step 3)
 

@@ -20,7 +20,10 @@ test("every catalogue vehicle weapon falls under its heading (Classic pp. 55-56,
     droppedLiquid:["oil","burningOil"],
     droppedGas:["paint","smoke","tearGasSmoke"]
   };
-  const weaponKeys=Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon").sort();
+  // A weapon loaded with an ammunition variant is checked against its own weapon below.
+  const variantOf=key=>PRESETS[key].flags["ballistic-asphalt"].ammunition?.weapon;
+  const weaponKeys=Object.keys(PRESETS).filter(key=>PRESETS[key].type==="weapon"&&!variantOf(key)).sort();
+  for(const key of Object.keys(PRESETS).filter(variantOf))assert.equal(weaponDeclarationClass(PRESETS[key].system),weaponDeclarationClass(PRESETS[variantOf(key)].system),key);
   assert.deepEqual(Object.values(expected).flat().sort(),weaponKeys);
   for(const [category,keys]of Object.entries(expected))for(const key of keys)assert.equal(weaponDeclarationClass(PRESETS[key].system),category,key);
 });

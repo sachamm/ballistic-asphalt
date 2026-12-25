@@ -39,7 +39,8 @@ test("each vehicle weapon carries its entry's numbers and totals to the list's l
     assert.equal(data.cost+data.ammunition.max*data.ammoCost,loadedCost,key);
     assert.equal(data.weight+data.ammunition.max*data.ammoWeight,loadedWeight,key);
   }
-  assert.equal(Object.values(PRESETS).filter(preset=>sourceOf(preset).publication===BOOK).length,Object.keys(VEHICLE).length,"no other entry claims this publication");
+  // Ammunition variants are checked in tests/ammunition-variants.test.mjs.
+  assert.equal(Object.values(PRESETS).filter(preset=>sourceOf(preset).publication===BOOK&&!preset.flags["ballistic-asphalt"].ammunition).length,Object.keys(VEHICLE).length,"no other new weapon claims this publication");
 });
 
 test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
@@ -91,6 +92,8 @@ test("a one-space weapon can go on a tripod and keeps its own label; larger ones
 
 // key: [GE, damage, to hit, cost, shots, cost per shot, loaded cost]
 const PERSONAL={portableRocketLauncher:[6,"2d6",9,800,4,50,1000],portableMicroLauncher:[5,"1d6",8,900,8,30,1140]};
+// key: [GE, damage, to hit, cost] from the p. 48 list; each has one shot and no cost per shot.
+const TUBES={beamTube:[3,"3d6",6,2000],lightBeamTube:[2,"2d6",6,1500]};
 
 test("the two portable launchers carry the p. 48 row and total to its loaded cost",()=>{
   for(const [key,[ge,damage,toHit,cost,shots,perShot,loaded]] of Object.entries(PERSONAL)) {
@@ -101,7 +104,7 @@ test("the two portable launchers carry the p. 48 row and total to its loaded cos
     assert.equal(personalLoadedPrice(preset),loaded,key);
     assert.equal(Boolean(data.disposable),false,key);
   }
-  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),Object.keys(PERSONAL).sort());
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),[...Object.keys(PERSONAL),...Object.keys(TUBES)].sort());
   assert.deepEqual([...NO_SPARE_LOAD].sort(),Object.keys(PERSONAL).sort());
 });
 
@@ -167,4 +170,36 @@ test("the scatter gun does a flat 2 points and an X-ray beam draws 4 power units
   const power=a.system.power.value;
   assert.match(await shot(beam),/: hit;/);
   assert.equal(a.system.power.value,power-4);
+});
+
+test("the two one-shot beam tubes carry the p. 48 row",()=>{
+  for(const [key,[ge,damage,toHit,cost]] of Object.entries(TUBES)) {
+    const preset=PERSONAL_PRESETS[key],data=preset.system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page:48},key);
+    assert.deepEqual([data.ge,data.damage,data.toHit,data.cost,data.vehicleEffect,data.personalBeam,data.disposable,data.personalPower,data.powerPerShot,data.ammunition.max,data.ammoCost],
+      [ge,damage,toHit,cost,"full",true,true,{value:1,max:1},undefined,0,0],key);
+    assert.equal(personalLoadedPrice(preset),cost,key);
+    assert.throws(()=>personalClip(key),/does not use ammunition clips/);
+  }
+});
+
+test("a beam tube fires once, ignores a power pack and cannot be recharged or refilled",async()=>{
+  const p=driver("Tube firer"),q=driver("Armored target");p.system.pedestrian=q.system.pedestrian={pace:"stationary"};q.system.bodyArmor.value=20;
+  game.actors.push(p,q);token(p,0,400,0);const target=token(q,0,0,0);canvas.scene=scene;
+  await assert.rejects(command("setupPersonal",p,{preset:"lightBeamTube"}),/which this world does not allow/);
+  allow();
+  await command("setupPersonal",p,{preset:"lightBeamTube"});const tube=p.items.at(-1);
+  await command("setupPersonal",p,{preset:"powerPack"});const pack=p.items.at(-1);
+  await command("start");
+  const shot={itemId:tube.id,powerPackId:pack.id,targetUuid:target.uuid,modifier:20};
+  assert.match(await command("personalAttack",p,shot),/: hit;/);
+  assert.equal(tube.system.personalPower.value,0);
+  assert.equal(pack.system.power.value,300,"the pack is not drawn on");
+  await phases(5);
+  await assert.rejects(command("personalAttack",p,shot),/Insufficient personal weapon power/);
+  assert.equal(tube.system.personalPower.value,0);
+  await command("end");
+  await assert.rejects(command("recordPersonalCharge",p,{itemId:tube.id,note:"Recharged at the truck stop"}),/cannot be recharged/);
+  await assert.rejects(command("refillPersonal",p,{itemId:tube.id}),/reusable personal weapon/);
+  assert.equal(tube.system.personalPower.value,0);
 });

@@ -154,6 +154,46 @@ Object.assign(PRESETS, {
 });
 PRESETS.heavyCannon.flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
 
+// Ammunition variants (Compendium pp. 80-81, #27 step 3). A variant is the same
+// weapon sold loaded with another round: it changes the damage by a fixed
+// amount for each die, the price and weight of a shot, and sometimes the burst
+// and fire values. Each weapon and variant pair is its own catalogue entry,
+// labelled with the Compendium page, so a Classic weapon's own entry never
+// changes. A single-shot rocket has no separate ammunition, so its factors
+// apply to the rocket itself.
+export const AMMUNITION_VARIANTS = Object.freeze({
+  highDensity: {label: "high-density rounds", page: 80, weapons: ["gun", "rotary", "cannon"], perDie: 1, costFactor: 2, weightFactor: 2},
+  shapedCharge: {label: "shaped-charge shells", page: 80, weapons: ["recoilless", "antiArmor"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
+  sabot: {label: "sabot shells", page: 80, weapons: ["antiArmor"], perDie: 2, costFactor: 2, weightFactor: 1.5, noBurst: true},
+  armorPiercing: {label: "armor-piercing warhead", page: 80, weapons: ["rocket", "lightRocket", "mediumRocket", "miniRocket", "rocketPod", "microLauncher", "launcher"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
+  // Fire modifier one higher and a burn duration of 1 (pp. 31 and 81).
+  highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1}
+});
+// "2d6-1" with +1 a die becomes "2d6+1"; a flat number has no dice and is unchanged.
+export function damageWithDieBonus(formula, perDie = 0) {
+  const match = /^(\d{1,3})d6([+-]\d{1,3})?$/.exec(formula);
+  if (!match) return formula;
+  const bonus = Number(match[2] ?? 0) + Number(match[1]) * perDie;
+  return `${match[1]}d6${bonus > 0 ? `+${bonus}` : bonus < 0 ? bonus : ""}`;
+}
+export const ammunitionVariantKey = (weapon, variant) => `${weapon}${variant[0].toUpperCase()}${variant.slice(1)}`;
+for (const [variant, spec] of Object.entries(AMMUNITION_VARIANTS)) for (const weaponKey of spec.weapons) {
+  const base = PRESETS[weaponKey], preset = structuredClone(base), data = preset.system;
+  preset.name = `${base.name}, ${spec.label}`;
+  // A round with no burst drops the weapon's supplemental burst-radius source.
+  const supplemental = structuredClone(base.flags["ballistic-asphalt"].supplementalSources ?? []).filter(entry => !spec.noBurst || !entry.fields?.includes("burstRadius"));
+  const {supplementalSources: _dropped, ...kept} = preset.flags["ballistic-asphalt"];
+  preset.flags["ballistic-asphalt"] = {...kept, source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
+  data.damage = damageWithDieBonus(data.damage, spec.perDie);
+  if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);
+  if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
+  else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
+  if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
+  if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;
+  if (spec.burnDuration !== undefined) data.burnDuration = spec.burnDuration;
+  PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
+}
+
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 
 // `allowed` is the world's set of publications (module/rules/publications.mjs);
