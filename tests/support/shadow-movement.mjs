@@ -35,6 +35,6 @@ export async function shadowInput(actor,payload,user) {
 export async function shadowPreview(actor,payload,user,prior) {
   const input=await shadowInput(actor,payload,user);
   const plan=prior ? verifyShadowMovement(prior,input) : planShadowMovement(input);
-  verifyNativeTokenMovement(documents.get(payload.tokenUuid),plan.result.patch);
+  verifyNativeTokenMovement(documents.get(input.payload.tokenUuid),plan.result.patch);
   return plan;
 }

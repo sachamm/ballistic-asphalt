@@ -41,7 +41,7 @@ describes:
 | --- | --- | --- |
 | Turn state | Nothing saved. The plan is still current and a retry meets it. | Complete |
 | Counter | Turn state put back, so nothing saved. The plan is still current and a retry meets it. | Complete |
-| Encounter | Turn state and counter saved. The plan and the command are both refused afterwards. | Complete |
+| Encounter | Turn state and counter saved. The plan is stale. The command can only spend movement the phase has left, as a further move. | Complete |
 
 So for a write that fails while the GM's client keeps running, the runtime needs no
 saved plan: it puts the move back or stops with a message for the GM. A client that

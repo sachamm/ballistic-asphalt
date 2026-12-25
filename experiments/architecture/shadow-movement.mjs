@@ -31,6 +31,7 @@ export function planShadowMovement(input) {
   validateData(input);
   const readSet=canonical(input),parsed=JSON.parse(readSet);
   requireInput(parsed?.version===1 && Object.keys(parsed).sort().join(",")===FIELDS,"Unsupported shadow snapshot.");
+  for(const key of ["payload","snapshot","initial","context"])requireInput(parsed[key] && typeof parsed[key]==="object","Unsupported shadow snapshot.");
   const {version,actorUuid,payload,snapshot,initial,context}=parsed,{tokenUuid}=payload;
   requireInput(payload.kind==="straight" && Object.keys(payload).sort().join(",")==="distance,kind,phase,tokenUuid",
     "Only an explicit straight step is supported.");

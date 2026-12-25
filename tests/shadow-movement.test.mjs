@@ -3,7 +3,7 @@
 // adapter saves, including each write failing. Expected values are written by hand.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,observer,documents,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,scene,saved,owner,observer,roadDrawing,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {capture,worldSnapshot} from "./support/architecture-capture.mjs";
 import {shadowPreview} from "./support/shadow-movement.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
@@ -117,6 +117,16 @@ for(const {write,fault,kept,error} of failures)test(`an interrupted move leaves 
   }
 });
 
+test("after a lost encounter record, movement left in the phase is a further move, never the same one again",async()=>{
+  const {car,source,payload,move}=await setup({speed:60,distance:.5}),plan=await shadowPreview(car,payload,owner);
+  inject(game.settings,"set","cancel");
+  await assert.rejects(move(),/Do not repeat the move/);
+  assert.deepEqual(savedWorld(plan),shadowPrefix(plan,2));
+  await assert.rejects(shadowPreview(car,payload,owner,plan),/Shadow movement changed/);
+  await move();
+  assert.deepEqual([car.system.turnState.spent,source.y,saved.movementStarted],[1,300,true]);
+});
+
 test("the plan replays through the #35 recovery store after every interruption to the adapter's saved state",async()=>{
   const {car,payload,move}=await setup(),shadow=await shadowPreview(car,payload,owner),{readSet,initial,effects,random,result}=shadow;
   await move();
@@ -154,8 +164,8 @@ const changes={
   contact:{change:f=>f.obstacle.y=250,first:/contacts/},
   "handling refresh":{change:f=>f.car.system.equipmentHandling=-1,first:/Handling refresh/},
   "driver out":{change:f=>f.pilot.system.health.value=0,first:/follow-on/},
-  "Region behavior":{change:()=>{const region=new RegionDocument();region.behaviors.push({});scene.regions.push(region);},first:/native movement context/},
-  "native constraint":{change:f=>f.source.object.constraint=[[],true],first:/native movement constraint/,stale:/native movement constraint/},
+  "Region behavior":{change:()=>{const region=new RegionDocument();region.behaviors.push({});scene.regions.push(region);},first:/native movement context/,stale:/Shadow movement changed/},
+  "native constraint":{change:f=>f.source.object.constraint=[[],true],first:/native movement constraint/},
   "scene wall":{change:()=>scene.walls={size:1},first:/Unsupported scene/},
   "unmarked ground":{change:()=>scene.flags={"ballistic-asphalt":{unmarkedGround:"offroad"}},first:/follow-on/},
   "road field":{change:()=>roadDrawing({x:600,y:650,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"paint"}}}}),first:/follow-on/},
@@ -174,8 +184,7 @@ for(const [name,{change,first,stale=first}] of Object.entries(changes))test(`a p
   const before=worldSnapshot();
   if(first)await assert.rejects(shadowPreview(f.car,f.payload,owner),first);
   else await shadowPreview(f.car,f.payload,owner);
-  // A new Region already differs from the read set before native admission.
-  await assert.rejects(shadowPreview(f.car,f.payload,owner,prior),name==="Region behavior"?/Shadow movement changed/:stale??/Shadow movement changed/);
+  await assert.rejects(shadowPreview(f.car,f.payload,owner,prior),stale??/Shadow movement changed/);
   assert.deepEqual(worldSnapshot(),before);
 });
 
@@ -185,9 +194,12 @@ test("a change during gathering, or to the request, is not planned over",async()
   obstacle.x++;
   await assert.rejects(pending,/changed during capture/);
   const again=shadowPreview(car,payload,owner);
-  payload.distance=.5;
+  const requested={...payload};
+  Object.assign(payload,{distance:.5,tokenUuid:obstacle.uuid});
   const plan=await again;
+  assert.deepEqual(JSON.parse(plan.readSet).payload,requested);
   assert.equal(plan.result.spent.spent,1);
+  payload.tokenUuid=requested.tokenUuid;
   await assert.rejects(shadowPreview(car,payload,owner,plan),/Shadow movement changed/);
 });
 
