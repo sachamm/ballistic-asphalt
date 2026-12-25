@@ -61,13 +61,67 @@ test("a vehicle weapon aimed at a tire in over 6 in of water takes -2, and over 
   assert.doesNotMatch(await fire({targetType:"body"}),/"water"/);
 });
 
-test("the deepest water under the target's counter decides, and water elsewhere does not count",async()=>{
-  const {fire}=await duel();
-  water("Shallows",0.5,AT_TARGET);water("Channel",2,rect(0,50,100,30));
-  await assert.rejects(fire({targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Shallows","Channel"],2));
-  const {fire:other}=await (async()=>{resetGameplay();return duel();})();
-  water("Far pond",3,rect(1000,1000,100,100));
-  assert.doesNotMatch(await other({targetType:"tire",tire:0}),/"water"/);
+// Sacha's ruling (2026-12-24): each tire is rated by the water at its own
+// position. The target faces south (rotation 180), so its front is at y = 1 in
+// and its left side at x = 0.5 in: front-left (0.5, 1), front-right (0, 1),
+// rear-left (0.5, 0), rear-right (0, 0); single wheels sit at x = 0.25 in.
+const FRONT_HALF=rect(0,50,100,60),LEFT_HALF=rect(25,0,75,200),REAR_HALF=rect(0,0,100,50);
+const CORNERS=["front-left","front-right","rear-left","rear-right"];
+const tiresAt=(b,corners)=>{b.system.tires=corners.map((corner,i)=>({label:`Tire ${i+1}`,corner,value:9,max:9}));};
+// Fires once a turn, so each shot in a test is a fresh firing action.
+const firing=fire=>async(tire)=>{const report=await fire({targetType:"tire",tire});saved.turn++;return report;};
+
+test("each tire is rated by the deepest water at its own position on a rotated counter",async()=>{
+  const {b,fire}=await duel();tiresAt(b,CORNERS);const shoot=firing(fire);
+  water("Shallows",0.75,AT_TARGET);water("Channel",2,FRONT_HALF);
+  for(const tire of [0,1])await assert.rejects(fire({targetType:"tire",tire}),error=>error.message===submergedTireRefusal(["Shallows","Channel"],2));
+  for(const tire of [2,3])assert.match(await shoot(tire),/"water":-2/);
+});
+
+test("water under only part of the counter leaves the dry tires unaffected, and water elsewhere does not count",async()=>{
+  const {b,fire}=await duel();tiresAt(b,CORNERS);const shoot=firing(fire);
+  water("Ditch",0.75,LEFT_HALF);water("Far pond",3,rect(1000,1000,100,100));
+  assert.match(await shoot(0),/"water":-2/);assert.match(await shoot(2),/"water":-2/);
+  assert.doesNotMatch(await shoot(1),/"water"/);assert.doesNotMatch(await shoot(3),/"water"/);
+});
+
+test("a six-wheeler's second rear pair stands at the rear corners",async()=>{
+  const {b,fire}=await duel();tiresAt(b,[...CORNERS,"rear-left","rear-right"]);b.system.design.wheels=6;b.system.design.body="pickup";
+  water("Ford",1.5,REAR_HALF);
+  for(const tire of [2,3,4,5])await assert.rejects(fire({targetType:"tire",tire}),error=>error.message===submergedTireRefusal(["Ford"],1.5));
+  assert.doesNotMatch(await fire({targetType:"tire",tire:0}),/"water"/);
+});
+
+test("cycles and trikes rate each wheel at its own position, a single wheel at the centre of its end",async()=>{
+  const {b,fire}=await duel();const shoot=firing(fire);
+  water("Ford",1.5,FRONT_HALF);
+  b.system.design.body="lightCycle";b.system.design.wheels=2;tiresAt(b,["front","rear"]);
+  await assert.rejects(fire({targetType:"tire",tire:0}),/over a foot of water/);
+  assert.doesNotMatch(await shoot(1),/"water"/);
+  b.system.design.body="lightTrike";b.system.design.wheels=3;tiresAt(b,["front","rear-left","rear-right"]);
+  await assert.rejects(fire({targetType:"tire",tire:0}),/over a foot of water/);
+  assert.doesNotMatch(await shoot(1),/"water"/);assert.doesNotMatch(await shoot(2),/"water"/);
+  // A reversed trike's pair is at the front.
+  b.system.design.reversed=true;tiresAt(b,["front-left","front-right","rear"]);
+  for(const tire of [0,1])await assert.rejects(fire({targetType:"tire",tire}),/over a foot of water/);
+  assert.doesNotMatch(await shoot(2),/"water"/);
+});
+
+test("water along one front edge reaches a reversed trike's front corner wheel but not a trike's centred front wheel",async()=>{
+  const {b,fire}=await duel();const shoot=firing(fire);
+  // Only the left front edge (x 0.4-1 in, y 0.5-1.1 in): the centre line x = 0.25 in stays dry.
+  water("Bank",1.5,rect(40,50,60,60));
+  b.system.design.body="lightTrike";b.system.design.wheels=3;tiresAt(b,["front","rear-left","rear-right"]);
+  assert.doesNotMatch(await shoot(0),/"water"/);
+  b.system.design.reversed=true;tiresAt(b,["front-left","front-right","rear"]);
+  await assert.rejects(fire({targetType:"tire",tire:0}),/over a foot of water/);
+  assert.doesNotMatch(await shoot(1),/"water"/);
+});
+
+test("a tire without a recorded position takes the one its wheel count gives",async()=>{
+  const {b,fire}=await duel();tiresAt(b,CORNERS);b.system.tires[3].corner="";
+  water("Ditch",0.75,rect(0,0,25,50));
+  assert.match(await fire({targetType:"tire",tire:3}),/"water":-2/);
 });
 
 test("a hand weapon aimed at a tire in water follows the same rule",async()=>{
@@ -79,6 +133,22 @@ test("a hand weapon aimed at a tire in water follows the same rule",async()=>{
   assert.match(await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire:0}),/"water":-2/);
   creek.source.flags["ballistic-asphalt"].terrain.depthFeet=2;saved.turn=2;
   await assert.rejects(command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Creek"],2));
+  // Only the targeted tire's own position counts.
+  b.system.tires=[{label:"Tire 1",corner:"front-left",value:9,max:9},{label:"Tire 2",corner:"front-right",value:9,max:9}];
+  creek.source.shapes=[rect(25,0,75,200)];saved.turn=3;
+  assert.doesNotMatch(await command("personalAttack",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire:1}),/"water"/);
+});
+
+test("tripod fire at a tire uses the water at that tire",async()=>{
+  const p=driver("Gunner"),q=driver("B"),b=vehicle("B",q);p.system.pedestrian={pace:"stationary"};game.actors.push(p,q,b);
+  token(p,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  b.system.tires=[{label:"Tire 1",corner:"front-left",value:9,max:9},{label:"Tire 2",corner:"front-right",value:9,max:9}];
+  await command("setupTripod",p,{preset:"gun",initialMode:"laidDown"});const weapon=p.items.at(-1);
+  await command("start");
+  water("Ditch",0.75,rect(25,0,75,200));
+  const fire=tire=>command("fireTripod",p,{itemId:weapon.id,targetUuid:target.uuid,targetType:"tire",tire,modifier:12});
+  assert.match(await fire(0),/"water":-2/);saved.turn=2;
+  assert.doesNotMatch(await fire(1),/"water"/);
 });
 
 async function dropper(preset) {

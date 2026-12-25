@@ -6,7 +6,7 @@
 // same update that removes the entry.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,gun,command,saved,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,gun,command,saved,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {inventorySaleQuote,saleCondition,saleRefusal,SALE_FRACTION} from "../module/rules/inventory-sale.mjs";
 import {inventoryRows} from "../module/sheets/inventory-rows.mjs";
@@ -71,9 +71,9 @@ test("the GM sells a stored part: the credit, the ledger entry and the entry's r
   assert.equal(fundsBalance(a.system.service),after);
 });
 
-test("only the GM sells, between encounters, and never an entry being installed or transferred",async()=>{
+test("only the owner or the GM sells, between encounters, and never an entry being installed or transferred",async()=>{
   const {a,entry,sell}=await stocked();
-  await assert.rejects(sell(owner),/The GM resolves sales from the parts inventory/);
+  await assert.rejects(sell(observer),/You must own this vehicle/);
   a.system.service.salvaged[0]={...entry,installing:{itemId:"pending"}};
   await assert.rejects(sell(),/being installed/);
   a.system.service.salvaged[0]={...entry,transfer:{id:"t1",destinationUuid:"Actor.other"}};

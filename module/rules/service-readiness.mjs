@@ -10,6 +10,7 @@
 // Record admission (rules profiles) is checked by the caller before this.
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {conscious} from "./personal-effects.mjs";
+import {mechanicRefusal,toolsRefusal} from "./refit-access.mjs";
 import {choice,finite} from "./validation.mjs";
 import {maintenanceRequirements,serviceDifficulty,restoreDurability,repairPartsCost,ARMOR_REPAIR_MULTIPLIERS} from "./maintenance.mjs";
 import {FACINGS,PLANTS} from "./construction.mjs";
@@ -167,13 +168,15 @@ function componentChecks({action,target,items,system,mechanic,tools}) {
 // the service's design callback. `tire` is the zero-based destination tire.
 export function serviceBlocker({user,active,operation,target,tire,tools,items=[],system,mechanic,destination,vehicleUuid,designFor}) {
   try{
-    if(!user?.isGM)refuse("The GM resolves campaign service attempts.");
+    // The vehicle's owner or the GM asks (Sacha, 2026-12-24); the sheet checks ownership before this.
     if(active)refuse("Resolve service work between encounters.","Service resumes once the encounter ends.");
     const action=choice(operation,SERVICE_OPERATIONS,"service operation");
     if(action==="transferStock"){transferChecks({system,target,destination,vehicleUuid,user});return null;}
     if(mechanic?.type!=="driver"||!conscious(mechanic.system))refuse("Choose a conscious mechanic.");
+    const unowned=mechanicRefusal(mechanic,user);if(unowned)refuse(unowned);
     const mechanicItems=mechanic.items?.contents??mechanic.items??[];
     tools=mechanicToolChoice(mechanicItems,tools);
+    const garage=toolsRefusal(tools,user);if(garage)refuse(garage);
     portableShop(items,tools);
     if(["installPart","salvageTire","replaceTire"].includes(action))inventoryChecks({operation:action,target,tire,items,system,mechanic,tools,designFor});
     else componentChecks({action,target,items,system,mechanic,tools});

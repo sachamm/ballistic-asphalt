@@ -6,7 +6,7 @@
 // (p. 41), and the vehicle can't start an encounter until they are all on.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,owner,gm} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,owner,observer,gm} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {ARMOR_TYPE_LOCKED,armorTypeChangePlan,builtArmorTypes} from "../module/rules/armor-type-change.mjs";
 import {resolveGmQuery,usesGmQuery} from "../module/services/gameplay.mjs";
@@ -81,9 +81,9 @@ test("stored old armor can be sold under the #236 rule, but not installed under 
   assert.equal(fundsBalance(a.system.service),before+56);
 });
 
-test("refusals come before any money moves: a player, short funds, a sidecar-less vehicle",async()=>{
+test("refusals come before any money moves: a non-owner, short funds, a sidecar-less vehicle",async()=>{
   const {a,payload}=await builtCar({funds:1000});
-  await assert.rejects(resolveGmQuery({action:"changeArmorType",actorUuid:a.uuid,payload},{user:owner}),/The GM resolves campaign equipment purchases/);
+  await assert.rejects(resolveGmQuery({action:"changeArmorType",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   await assert.rejects(command("changeArmorType",a,payload),/requires \$4224 from the vehicle's service funds \(\$384 retrofit surcharge\)/);
   await assert.rejects(command("changeArmorType",a,{...payload,section:"sidecar"}),/no sidecar/);
   assert.equal(fundsBalance(a.system.service),1000);assert.equal(a.system.design.armorType,"plastic");

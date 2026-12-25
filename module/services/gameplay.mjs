@@ -332,7 +332,7 @@ export async function resolveGmQuery(data,{user}={}) {
 }
 export async function requestGmQuery(action,actorUuid,payload={}) {
   const gm=game.users.activeGM;
-  if(!gm)throw new Error("A connected GM is required to buy or install armor or a power unit; nothing was changed.");
+  if(!gm)throw new Error("A connected GM is required for this work: the GM's client checks the rules, makes the rolls and moves the money. Nothing was changed.");
   const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
   return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
 }
@@ -2771,7 +2771,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const visible=trikeTopShot||(sideBearing!==undefined&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)<=90);
   if(!ground&&!pedestrian&&!visible&&!partTarget)throw new Error("The requested armor facing is hidden from this attacker.");
   const tire=payload.targetType==="tire"?finite(payload.tire??0,"Target tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
-  const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose}).modifier;
+  const waterTire=tire===undefined?0:tireWaterTargeting(target,{tokenPose},tire).modifier;
   if(payload.targetType==="turret"&&!exposedTurret(target.actor.items.contents))throw new Error("The target has no exposed installed turret.");
   const trikeTopAutoTurret=trikeTopShot&&exposedTurret(target.actor.items.contents);
   const firingRay=automaticSolution?.ray??{...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};

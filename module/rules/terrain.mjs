@@ -671,7 +671,9 @@ export function ditchCrossingResult({ widthFeet, speed, hasRamp = false }) {
 }
 
 // Classic p. 24: water depth limits, deceleration, standing-water hazard, and maneuver difficulty cap.
-// Non-half-foot effective depths are unstated in the printed text and surface adjudicateSpeedLoss.
+// Only whole half feet of depth count towards the speed loss (Sacha's ruling, 2026-12-24): 1.2 ft is two half
+// feet. With off-road suspension the whole half feet of depth above 1.5 ft count. A small tolerance keeps an exact
+// half foot (1.5 ft) at its full count despite floating-point error.
 export function waterTravelResult({ depthFeet, suspension = "standard" }) {
   nonnegative(depthFeet, "Water depth");
   choice(suspension, SUSPENSION_KINDS, "suspension");
@@ -679,9 +681,8 @@ export function waterTravelResult({ depthFeet, suspension = "standard" }) {
   const maxDepthFeet = suspension === "offroad" ? 3 : 1.5;
   const stalled = depthFeet > maxDepthFeet;
   const effectiveDepthFeet = suspension === "offroad" ? Math.max(0, depthFeet - 1.5) : depthFeet;
-  const halfFeet = effectiveDepthFeet * 2;
-  const isHalfFootIncrement = Math.abs(halfFeet - Math.round(halfFeet)) <= EPSILON;
-  const speedLossPerTurn = isHalfFootIncrement ? Math.round(halfFeet) * 5 : null;
+  const halfFeet = Math.floor(effectiveDepthFeet * 2 + EPSILON);
+  const speedLossPerTurn = halfFeet * 5;
   return {
     depthFeet,
     maxDepthFeet,
@@ -689,7 +690,6 @@ export function waterTravelResult({ depthFeet, suspension = "standard" }) {
     plantDamaged: false,
     hazard: depthFeet > 0.5 ? 2 : 0,
     speedLossPerTurn,
-    adjudicateSpeedLoss: !isHalfFootIncrement,
     maxManeuverDifficulty: depthFeet > 0 ? 3 : Infinity,
     maneuverDifficultyModifier: 0
   };

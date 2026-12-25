@@ -5,7 +5,7 @@
 // original design. The old metal is stored with its damage, and the new metal goes on as paid stock.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,owner,observer} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {METAL_FINISH_LOCKED,armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
 import {resolveGmQuery} from "../module/services/gameplay.mjs";
@@ -70,9 +70,9 @@ test("after the first build the metal finish is not a free design edit",async()=
   await assert.rejects(command("purchaseArmor",a,{facing:"front",layer:"metal",points:1,person:payload.person,tools:"basic"}),error=>error.message===METAL_FINISH_LOCKED);
 });
 
-test("refusals come before any money moves: a player, short funds, paid stock waiting, metal accessories",async()=>{
+test("refusals come before any money moves: a non-owner, short funds, paid stock waiting, metal accessories",async()=>{
   const {a,payload}=await builtCar({funds:100});
-  await assert.rejects(resolveGmQuery({action:"changeArmorType",actorUuid:a.uuid,payload},{user:owner}),/The GM resolves campaign equipment purchases/);
+  await assert.rejects(resolveGmQuery({action:"changeArmorType",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   await assert.rejects(command("changeArmorType",a,payload),/The metal finish change requires \$193\.6 from the vehicle's service funds/);
   assert.equal(fundsBalance(a.system.service),100);assert.equal(a.system.design.metalFinish,"plain");assert.equal(a.system.service.salvaged.length,0);
   const design={body:"midsize",metalFinish:"plain"},armor={front:{value:0,max:0,metal:2,metalMax:2}};

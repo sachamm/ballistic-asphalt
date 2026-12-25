@@ -2,7 +2,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,GM_QUERY,requestGmQuery,resolveGmQuery} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,command,owner,gm,gmNotices} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,owner,observer,gm,gmNotices} from "./support/gameplay-fixture.mjs";
 import {withFundsScope} from "../module/services/funds.mjs";
 import {armorPurchaseRequest} from "../module/services/purchases.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
@@ -115,7 +115,7 @@ test("armor purchase preflight rejects without spending anything",async()=>{
   a.system.service.funds=100000;
   await assert.rejects(command("purchaseArmor",a,{...payload,layer:"metal",points:100}),/Maximum chassis load exceeded/);
   assert.equal(fundsBalance(a.system.service),100000);assert.equal(a.system.service.minutes,0);assert.equal(a.system.service.log.length,0);assert.deepEqual(a.system.service.armorStock??[],[]);
-  await assert.rejects(execute({action:"purchaseArmor",actorUuid:a.uuid,payload},owner),/GM resolves/);
+  await assert.rejects(execute({action:"purchaseArmor",actorUuid:a.uuid,payload},observer),/You must own this vehicle/);
   await command("start");
   await assert.rejects(command("purchaseArmor",a,payload),/between encounters/);
 });
@@ -236,13 +236,13 @@ test("a purchase and its installation succeed inside one command scope, and a re
 test("armor goes to the active GM by query, and is refused plainly with no GM connected",async()=>{
   const {a,payload}=await builtCar();
   game.users.activeGM=null;
-  await assert.rejects(requestGmQuery("purchaseArmor",a.uuid,payload),/A connected GM is required to buy or install armor or a power unit; nothing was changed/);
+  await assert.rejects(requestGmQuery("purchaseArmor",a.uuid,payload),/A connected GM is required for this work: the GM's client checks the rules, makes the rolls and moves the money\. Nothing was changed\./);
   assert.equal(fundsBalance(a.system.service),500);assert.equal(a.system.armor.front.max,20);
   // A player's request reaches the GM's handler (run here as the GM's client) with the player as the authenticated requester.
   const sent=[];game.users.activeGM=gm;game.user=owner;
   CONFIG.queries[GM_QUERY]=resolveGmQuery;
-  gm.query=async(name,data,options)=>{sent.push({name,options});game.user=gm;return CONFIG.queries[name](data,{user:owner});};
-  await assert.rejects(requestGmQuery("purchaseArmor",a.uuid,payload),/The GM resolves campaign equipment purchases/);
+  gm.query=async(name,data,options)=>{sent.push({name,options});game.user=gm;return CONFIG.queries[name](data,{user:observer});};
+  await assert.rejects(requestGmQuery("purchaseArmor",a.uuid,payload),/You must own this vehicle/);
   assert.equal(sent[0].name,GM_QUERY);assert.ok(sent[0].options.timeout>0);
   assert.equal(fundsBalance(a.system.service),500);assert.deepEqual(a.system.service.armorStock??[],[]);
 });
