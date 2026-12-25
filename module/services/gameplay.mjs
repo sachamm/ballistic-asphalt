@@ -3691,9 +3691,10 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   const inWater=field.touches,waterNames=field.water.map(region=>region.name).join(", ");
   // Oil and burning oil work only on the field's dry cells: with none, the
   // field has no effect; with some, only they are kept (zonePolygons).
-  const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null;
-  const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,field):null;
-  return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect,inWater,covered:field.covered,waterNames,dry});
+  // Mines and spikes are hidden only when every cell is wholly in water.
+  const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null,covered=oily?field.covered:field.submerged;
+  const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,{touches:field.touches,covered}):null;
+  return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,kind,mount,effect,inWater,covered,waterNames,dry});
 }
 function resolveDrop(actor,shot,{port,portDamage},state) {
   const {weapon,token,scale,pose,center,zoneLength,kind,effect,inWater,covered,waterNames,dry}=shot;

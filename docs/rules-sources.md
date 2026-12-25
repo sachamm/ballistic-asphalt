@@ -569,7 +569,7 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   (see Sacha's ruling below).
 - **Dropped weapons** (`aimDrop` and `resolveDrop` in
   `module/services/gameplay.mjs`, `droppedFieldWater` in
-  `module/services/terrain-regions.mjs`, `dryCells` in
+  `module/services/terrain-regions.mjs`, `dryCells` and `waterSubmerges` in
   `module/rules/terrain-scene.mjs`): what counts is the water under the area
   of the field being dropped, not the vehicle's counter.
   - An oil field wholly in water has no effect, and burning oil there
@@ -599,10 +599,11 @@ every tire took the deepest water under the whole counter.
   with the counter. A tire on dry ground has no modifier. Where more than one
   water Region covers the tire, the deepest applies. A sidecar's wheel is not
   a separate tire target; shots at the sidecar target the sidecar. A tire
-  index the vehicle does not have is refused. A tire whose position cannot be
-  found (an unknown corner, or a tire count that matches no layout) takes the
-  deepest water under the whole counter rather than being refused, and a map
-  with no water gives no modifier at all. The speed
+  index the vehicle does not have is refused first, before the map is read;
+  only then does a map with no water give no modifier at all. A tire whose
+  position cannot be found (an unknown corner, or a tire count that matches
+  no layout) takes the deepest water under the whole counter rather than
+  being refused. The speed
   loss, the drown-out limit and the D3 limit still use the whole counter;
   dropped weapons use the field's own area (below).
 
@@ -631,13 +632,19 @@ Readings of those rulings (the coordinator's, December 24, 2026):
 
 How the code applies them:
 - A field touches water when its area overlaps a water Region's interior. It
-  is wholly in water when it touches water and none of its quarter-inch cells
-  is dry (`dryCells`, below), for every kind alike, so oil that would not be
-  placed and mines or spikes that would lie hidden agree. Two touching Regions
-  can cover a field together. A field whose only dry ground is a sliver
-  smaller than a whole cell counts as wholly in water. (December 24, 2026, at
-  the coordinator's request; this replaced a check of sample points over the
-  field.)
+  is wholly in water differently for the two uses (December 24, 2026, at the
+  coordinator's request):
+  - Oil and burning oil have no effect when the field touches water and none
+    of its quarter-inch cells is dry (`dryCells`, below), so a field whose
+    only dry ground is a sliver smaller than a whole cell is not placed.
+  - Mines and spikes are hidden only when every cell is wholly in water: each
+    cell's corners and centre, a hair inside it, lie in some water Region
+    (`waterSubmerges`). Two touching Regions can still cover the field
+    together, but a thin strip of water across every cell (along the centre
+    line, say), or a dry sliver at one edge, leaves the counter visible, so
+    a counter mostly on dry ground is never hidden. (This replaced, the
+    same day, a rule that hid them whenever no cell was dry, which had itself
+    replaced a check of sample points over the whole field.)
 - An oil or burning-oil field partly in water is placed whole as a drawing,
   and its hazard record keeps the dry part as a list of quarter-inch cells
   (`dryCells` in `module/rules/terrain-scene.mjs`, saved as `dry`). Every
