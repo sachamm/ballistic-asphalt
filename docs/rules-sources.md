@@ -7237,3 +7237,69 @@ check that the formula reproduces the 16 printed damage rows),
 
 Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
 `fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.
+
+## Combustion engines, fuel tanks and engine modifications, December 25, 2026 (Issue #28, step 1)
+
+**Source.** Compendium, second edition (1990): engines, mileage, tanks and
+modifications pp. 52–53; the fault table p. 53; top speed p. 55; fire, the
+suppressant odds and explosions p. 32; the beam battery p. 83. Each number was
+checked against the page image. Classic (2014) has no combustion engines, so no
+Classic value changes.
+
+**What this step is.** The pure rules only, in `module/rules/gasoline.mjs`,
+with `tests/gasoline.test.mjs`. The designer, the sheets and play do not use
+them yet, so no vehicle can have a combustion engine. Damage and fire in play
+come next, and the designer last, so the engines appear only once their rules
+work.
+
+**As printed.**
+- Thirteen engines from 10 to 700 cubic inches: price, weight, spaces, DP,
+  power factors and base mileage.
+- Acceleration uses the same power-to-weight steps as an electric plant. Top
+  speed is 240 × power ÷ (power + weight), rounded down to 2.5 mph.
+- Four tank kinds, priced and weighed by the gallon, with 2, 4, 4 and 8 DP.
+  All of a vehicle's tanks together take no space up to 5 gallons, then one
+  space for each 10 gallons or part. Fuel weighs 6 lb and costs $40 a gallon.
+- Seven modifications. Their power changes are percentages of the unmodified
+  engine, added together and applied once.
+- A breached tank leaks one die × 20% of its capacity (× 5% for the two
+  baffled kinds), then carries on at half its original DP.
+- Fire at the end of the turn: 1 in 6 after 5 or more points to the engine in a
+  turn, 2 in 6 after more than half its DP in a turn, 3 in 6 for a breached
+  light or reinforced tank, 2 in 6 for a baffled one, and 1 more when the
+  damage came from beams, flame, incendiary rounds or burning oil. A hit on the
+  engine adds 2 to a weapon's fire modifier and a tank breach adds 3.
+- A fitted suppressant works on one less in six, a hand-held one on 1 in 6. A
+  burning gasoline vehicle explodes on a 1, or a 1–2 if it also carries
+  volatile weapons.
+- The fault table: two dice plus one for each full 5 points of the hit.
+
+**Our readings, for Sacha to confirm or change.**
+1. *Mileage steps are tenths of the base mileage*, not compounding. The page
+   caps the gain at 120% of the base, which fits two flat steps.
+2. *The engine's two fire rows do not add.* More than half its DP in a turn
+   gives 2 in 6 even when that is also 5 points or more.
+3. *A tank is breached when its DP reach 0*, the same point at which any other
+   component is lost. The page says "in excess of" for the second breach only.
+4. *A leak of 100% or more empties the tank and ends it.* A die of 5 or 6 on
+   the two plain kinds is 100% and 120% of capacity. The leak is a share of
+   capacity, so a part-full tank can empty on a lower die.
+5. *The plain turbocharger's power factors always count; only its 5 mph of
+   acceleration waits for a full turn at maximum acceleration.* The page calls
+   the lagged part "the bonus" without saying which.
+6. *The variable-pitch turbocharger adds power only.* The page gives it 25%
+   more power and names no acceleration bonus and no lag.
+7. *The "$1 per added power factor" is counted on that part's own gain* from
+   the unmodified engine, whatever else is fitted.
+8. *A "grinding" result's second roll is unmodified.* The page gives modifiers
+   for the timed rechecks and none here.
+9. *A fuel-system fault gives a 2 in 6 fire chance each turn until the engine
+   stops.* Page 53 says to roll two dice each turn and gives no target; page 32
+   gives 2 in 6 for this result. We use page 32's odds at page 53's frequency.
+10. *The single carburetor's smaller mileage loss* (1 instead of 2 when the
+    base is under 10) is built as printed, though no printed engine is under 10.
+
+**Not built here.** Pushing any plant past its top speed (pp. 53–54) is a
+separate entry in `docs/reconciliation/compendium-1990.md` and belongs to all
+plants. Truck and boat engines use other speed formulas (pp. 61, 65) and come
+with those families.
