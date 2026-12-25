@@ -39,6 +39,8 @@ test("one set only, on the vehicle's own wheels",()=>{
   assert.equal(construction({...base,items:[set()]}).errors.includes(refusal),false);
   assert.equal(heavyBrakesFitted([set()]),true);
   assert.equal(heavyBrakesFitted([set({location:"cargo"})]),false);
+  assert.equal(heavyBrakesFitted([set({onSidecar:true})]),false);
+  assert.throws(()=>braking(20,2),/5 mph steps/);
   assert.equal(heavyBrakesFitted([set({durability:{value:0,max:1}})]),false);
   assert.equal(heavyBrakesFitted([{type:"component",system:{kind:"brakeControl"}}]),false);
 });

@@ -26,6 +26,7 @@ export function nextPhase({ turn, phase }) {
 export const HARDEST_BRAKING = 45;
 export function braking(difference, shift = 0) {
   finite(shift, "Brake shift", { min: 0, integer: true });
+  if (shift % 5) throw new RangeError("Brake shift must use 5 mph steps.");
   finite(difference, "Deceleration", { min: 0, max: HARDEST_BRAKING + shift });
   const amount = Math.max(0, Math.ceil(difference / 5) * 5 - shift);
   return {

@@ -215,7 +215,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // whatever armor the vehicle carries.
     const bladeWeight=data.kind==="bodyBlades"?3*armorWeight*ARMOR.plastic[1]:0,bladeCost=data.kind==="bodyBlades"?3*armorCost*ARMOR.plastic[0]:0;
     // Heavy-duty brakes (Compendium 1990 p. 89) are bought for every wheel.
-    const brakeCost=data.kind===HEAVY_BRAKES_KIND&&data.location!=="cargo"?heavyBrakesCost(wheels):0;
+    const brakeCost=data.kind===HEAVY_BRAKES_KIND&&data.location!=="cargo"&&!data.onSidecar?heavyBrakesCost(wheels):0;
     const cageFacings=cycle?2:6,cageWeight=data.kind==="rollCage"?armorWeight*5*cageFacings:0,cageCost=data.kind==="rollCage"?150*cageFacings:0;
     let guard={weight:0,cost:0};
     if(data.kind==="wheelguard") {
