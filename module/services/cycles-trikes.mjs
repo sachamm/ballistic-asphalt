@@ -3,7 +3,7 @@ import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {componentFireMark} from "../rules/component-fire.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {softCycleLocation, SOFT_NOTHING} from "../rules/soft-targets.mjs";
-import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
+import {penetrateArmor,fireproofLessFor,fireTakes} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking, sidecarLossUpdates, armorLossFlags} from "../rules/equipment.mjs";
 import {
@@ -158,7 +158,7 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     }
   }
   const update = {"system.sidecarArmor": sidecarArmor};
-  if (!suppressFire && hit.fireModifier && (!armorType.toLowerCase().includes("fireproof") || armor.remaining > 0)) {
+  if (!suppressFire && fireTakes(hit, {armorType, tireFireproof: actor.system.design.tireFireproof, breached: armor.remaining > 0})) {
     update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
   markComponentFire(actor, hit, state, itemUpdates, update);
@@ -217,7 +217,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     remaining = armor.remaining;
     parts.push(`${side} armor absorbed ${armor.absorbed} (2d6=${locRoll.total})`);
     if (remaining === 0) {
-      if (hit.fireModifier && !data.design.armorType.toLowerCase().includes("fireproof")) {
+      if (fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof})) {
         update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
       }
       await actor.update(update);
@@ -293,7 +293,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
     parts.push(`side 2d6=${sideRoll.total} hit tire: ${report}`);
   }
 
-  if (hit.fireModifier && (!data.design.armorType.toLowerCase().includes("fireproof") || remaining > 0)) {
+  if (fireTakes(hit, {armorType: data.design.armorType, tireFireproof: data.design.tireFireproof, breached: remaining > 0})) {
     update["system.turnState.fireEffects"] = [...(data.turnState?.fireEffects ?? []), {modifier: hit.fireModifier, expires: state.turn + (hit.burnDuration ?? 0)}];
   }
   markComponentFire(actor, hit, state, itemUpdates, update);

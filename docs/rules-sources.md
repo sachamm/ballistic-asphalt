@@ -8080,8 +8080,7 @@ load, or with one its layer cannot hold, is the plain field, so every saved fiel
   (ten phases after it lights, where the plain slick burns twenty-five). This is our reading of two sentences.
 
 **Not entered.**
-- Napalm mines: they must go off when a burning slick or flame cloud lies over them, and their fire is stopped only
-  by fireproof armor and fireproof tires together. Neither rule exists yet.
+- Napalm mines were entered later; see "Napalm mines" below.
 - Beacon mines: they divert radar- and laser-guided weapons, which come in steps 6 and 10.
 - Proximity fuses: they go off when anything touches the counter and arm after a delay the owner sets between
   fights. Fields here react only to vehicles' tires and have no arming clock.
@@ -9027,8 +9026,8 @@ allows the Compendium and are declared with the dropped liquids, where the page 
 - People on foot are not affected by ice; the pages give no rule for them.
 
 **Not built.**
-- The page also melts a patch hit by a flamethrower or by a napalm mine going off. A flamethrower cannot be aimed
-  at a field yet and napalm mines are not entered, so the GM removes the patch by hand in those cases.
+- The page also melts a patch hit by a flamethrower. A flamethrower cannot be aimed at a field yet, so the GM
+  removes the patch by hand in that case. A napalm mine going off melts the ice near it; see "Napalm mines".
 - An ice patch dropped in water is laid as on a road. The pages give a land vehicle no rule for ice laid in water.
 - (Ice rounds for the oil gun, p. 81, are entered with the oil bag launcher; see its section.)
 
@@ -10107,3 +10106,49 @@ that publication.
   A replacement plant for a vehicle built with them is priced and weighed with them.
 - A first build with a combustion engine is refused. A cycle built with them and later given a combustion engine
   keeps working: the cells then do nothing, as the other plant options do.
+
+## Napalm mines, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 81; ice, p. 79. Hidden in a world until its GM allows the
+publication. Each is its own catalogue entry: the mine layer, sold holding that load.
+
+| Entry | A mine | Tires | Underbody | Fire |
+|---|---|---|---|---|
+| Underbody mine layer, napalm mines | $60, 5 lb | 1d | 1d | Modifier 4 for 3 turns |
+| Reinforced mine layer, napalm mines | $150, 10 lb | 1d | 2d | Modifier 4 for 3 turns |
+
+**The rule.** The load is `napalm` on the weapon and on the field it lays, as for the other mine loads.
+`zoneEffect` in `module/rules/hazards.mjs` gives the damage and marks the underbody hit `napalm`. `fireTakes` in
+`module/rules/combat.mjs` decides whether a hit's fire modifier takes hold, for every hit. The helpers for the
+fire that sets the mines off and for melted ice are in `module/rules/napalm-mines.mjs`.
+
+- The mines go off as plain mines do: the same trigger die, the same blast on tires within an inch, the same burst.
+- The vehicle whose underbody is hit takes the fire modifier, unless it has fireproof armor and fireproof tires.
+- A layer holding napalm mines is volatile while it has mines left, as a flame weapon is. A burning gasoline
+  vehicle carrying one explodes on a 1 or 2.
+- Napalm mines that lie under burning oil or a burning flame cloud when a phase ends go off where they lie. The
+  tires within the blast, the underbody of a vehicle over the counter and the burst are rolled as for mines set off
+  by remote control. No firing action is used.
+- A napalm mine going off melts the ice patches within an inch of its counter's centre, on a level it reaches.
+
+**Decisions.**
+- With fireproof armor and fireproof tires the vehicle takes no fire modifier, even when the hit gets through the
+  armor. With fireproof armor alone it takes the modifier even when the armor holds. This is the page's sentence
+  read literally. Other fire hits keep their rule: fireproof armor stops the fire until the hit gets through.
+- "Fireproof tires" is the vehicle's tire option. Tires changed one by one are not tracked apart from it.
+- Only the vehicle that takes the underbody hit takes the fire. A vehicle that loses only tires to the blast does not.
+- "Underneath" a fire means the two counters overlap. Sharing an edge is not enough. Oil that has not lit yet,
+  and a flame cloud that has not lit yet, do not set the mines off. Oil dropped partly in water burns only on its
+  dry cells.
+- The page says an ice patch hit by exploding napalm mines melts. We take the mine burst's 1 inch radius, measured
+  from the counter's centre to the nearest part of the patch.
+- Remote-control napalm mines also go off under a fire. Their owner has no say in it.
+- The damage of mines set off by fire resolves at that phase end with the other queued hits.
+- The burst is kept, as for the other mine loads; the page does not take it away.
+
+**Not built.**
+- The mine layer's own explosion when it is destroyed: no weapon here has that rule.
+- Only the plain and the reinforced layer are sold with the load. The remote-control layers can hold it when a GM
+  sets it, as with the other loads.
+
+Tests: `tests/napalm-mines.test.mjs`, `tests/dropped-loads.test.mjs`.

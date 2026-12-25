@@ -17,7 +17,7 @@ import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
-import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
+import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, fireTakes, onFootDamage, trainingRound, sustainedLimit, nextSustained, damageLayers,interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
@@ -52,6 +52,7 @@ import {componentArmorShield,componentArmorSplit} from "../rules/component-armor
 import {workingHubs,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mjs";
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
+import {isNapalmField,underFire,iceInBlast} from "../rules/napalm-mines.mjs";
 import {hubForTire,hubTireIndex} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier,LIGHT_FRAME_SOURCE,frameDamage} from "../rules/body-options.mjs";
 import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES,EXTRA_CELLS_NAME,HIGH_OUTPUT_NAME,HIGH_OUTPUT_SOURCE,HIGH_OUTPUT_FAMILY} from "../rules/plant-boosters.mjs";
@@ -1087,7 +1088,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     if(effect.underbodyDamage!=="0") {
       const damage=await roll(effect.underbodyDamage);
       summaries.push(`underbody ${rollReport(effect.underbodyDamage,damage)}`);
-      if(damage.total>0)hits.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,travelHeading:headingOf(at),controlAt:at,inherit:inheritAt(at),mine:true,cause:"mine"});
+      if(damage.total>0)hits.push({actorUuid:actor.uuid,side:"underbody",amount:damage.total,dice:damage.dice,fireModifier:effect.fireModifier,burnDuration:effect.burnDuration,...(effect.napalm?{napalm:true}:{}),travelHeading:headingOf(at),controlAt:at,inherit:inheritAt(at),mine:true,cause:"mine"});
     }
     const burst=await burstHits(token.parent,zone.pose,MINE_BURST_RADIUS,state,{vehiclePoses:{[token.id]:detonation},ignoreOriginVehicle:true,levels:zone.levels});
     // Whether the gone-off record persisted, read back from the stored encounter.
@@ -1143,6 +1144,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
     // Spikes that went off are recorded like a mine field, so a counter that cannot be removed stays spent.
     if(!mine)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];
     summaries.push(await removeMineCounter(token.parent,zone.drawing,mine?"mine":"spike"));field.consumed=true;
+    summaries.push(...await napalmMelt(token.parent,zone,state));
     // A spike counter left on the scene without its spent mark is held spent only by the encounter's record, so that
     // record is saved here and does not wait for the movement command's own save.
     if(!mine&&token.parent.drawings?.get?.(zone.drawing.id)&&zone.drawing.getFlag?.(ID,SPENT_MINE_FLAG)!==true) {
@@ -1582,7 +1584,7 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const internals=[plants,crew,cargo,rearPlants].filter(group=>group.length);
   const face=f=>({plastic:data.armor[f].value,metal:data.armor[f].metal,metalMax:data.armor[f].metalMax});
   const turret=weapons("turret");
-  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
+  return {side,open:hit.amount>0&&Boolean(data.doors?.[side])&&!hit.collision,armorType:data.design.armorType,tireFireproof:Boolean(data.design.tireFireproof),metalFinish:data.design.metalFinish,faces:{[side]:face(side),[opposite]:face(opposite)},
     near:side==="top"?turret:side==="underbody"?[]:weapons(side),center:side==="rear"?[...internals].reverse():internals,far:side==="underbody"?turret:side==="top"?[]:weapons(opposite),turret,
     cage:installedWorking(installed,"rollCage"),barrier:exteriorBarrier,items,gear,turn:state.turn,...(pod?{pod}:{}),...(cupola?{cupola}:{})};
 }
@@ -1618,7 +1620,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
     if(kind==="item"){let entry=record(id,[...(inputs.pod?.weapons??[]),...inputs.near,...inputs.center.flat(),...inputs.far,...inputs.turret].find(entry=>entry.id===change.id).value);const {insulated,...rest}=entry,left=insulated?{durability:insulatedDurability(rest.from.durability,change.value),armor:0}:componentArmorSplit(entry.from.durability,entry.from.armor??0,change.value);entry=rest;entry.to.durability=left.durability;if(entry.from.armor!==undefined)entry.to.armor=left.armor;if(entry.from.rockets!==undefined)entry.to.rockets=Math.max(0,entry.from.rockets-2*Math.max(0,entry.from.durability-left.durability));items.push(entry);}
     if(kind==="crew")crew.push({id,received:event?.received??0,kit:personal[id]?.kit??null,vest:personal[id]?.vest??null});
   }
-  const fire=hit.fireModifier&&(!inputs.armorType.toLowerCase().includes("fireproof")||armor.remaining>0)?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
+  const fire=fireTakes(hit,{armorType:inputs.armorType,tireFireproof:inputs.tireFireproof,breached:armor.remaining>0})?{modifier:hit.fireModifier,expires:inputs.turn+(hit.burnDuration??0)}:null;
   const faceRecord=face=>({plastic:inputs.faces[face].plastic,metal:inputs.faces[face].metal}),farRecord=far&&{side:opposite,from:faceRecord(opposite),to:{plastic:far.plastic,metal:far.metal}};
   return {exposure,armor,result,opposite,fire,items,crew,far:farRecord,
     record:{side,amount,absorbed:armor.absorbed,remaining:armor.remaining,from:faceRecord(side),to:{plastic:armor.plastic,metal:armor.metal},fire,far:farRecord,crew,...(inputs.pod?{pod:{die:rolls.pod??null,struck,armor:podHit?.armorLost??0,onward}}:{})}};
@@ -2350,6 +2352,8 @@ async function advancePhase(user,payload) {
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
   summaries.push(...await cloudBombBursts(state));
+  // Napalm mines lying under a burning slick or flame cloud as the phase ends go off (Compendium 1990 p. 81).
+  summaries.push(...await napalmCookOff(state));
   summaries.push(...await tearGasExposures(state,{roll,tokenPose,roadZones,scenes:()=>[encounterScene(state)].filter(Boolean)}));
   // What those resolved (grenade landings, detonations, queued hits) is saved before any hit's record or write: a stopped hit is discardable and a retry never rerolls the landing.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
@@ -3982,6 +3986,28 @@ function mineBlastTargets(scene,zone,{first=null,firstPose=null}={}) {
   }
   return [...vehicles.values()].filter(entry=>entry.pose).map(entry=>({...entry,tires:[...entry.tires].sort((a,b)=>a-b)}));
 }
+// The dice of a mine field going off where it lies (set off by remote control, or napalm mines under a fire): the
+// tires within the blast, the underbody of a vehicle over the counter, and the burst. Fills `hits` and `summaries`.
+async function mineBlast(scene,zone,effect,state,hits,summaries) {
+  for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
+    const travelHeading=travelHeadingOf(pose,other.system.speed);
+    for(const index of tires) {
+      const damage=await roll(effect.tireDamage);
+      summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}`);
+      // As for contact mines: wheel damage, no wheelguard, only tire-loss hazards.
+      if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,controlAmount:0,travelHeading,mine:true,cause:"mine"});
+    }
+    if(over) {
+      const damage=await roll(effect.underbodyDamage);
+      summaries.push(`${other.name}: underbody ${rollReport(effect.underbodyDamage,damage)}`);
+      if(damage.total>0)hits.push({actorUuid:other.uuid,side:"underbody",amount:damage.total,dice:damage.dice,...(effect.fireModifier?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),...(effect.napalm?{napalm:true}:{}),travelHeading,mine:true,cause:"mine"});
+    }
+  }
+  // As for contact detonation, a vehicle over the mine does not shield the burst.
+  const burst=effect.burst?await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true,levels:zone.levels}):{hits:[],reports:[]};
+  summaries.push(...burst.reports);
+  return burst;
+}
 // Setting off a remote or dual field is a firing action (p. 32); its damage is queued for phase end, where each hit resolves as recorded steps. See docs/rules-sources.md.
 async function detonateMines(actor,payload,state,user) {
   if(actor.type!=="vehicle")throw new Error("Set off mines from the vehicle that laid them.");
@@ -4002,23 +4028,7 @@ async function detonateMines(actor,payload,state,user) {
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
   // Every die is rolled before the firing action is spent.
   const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
-  for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
-    const travelHeading=travelHeadingOf(pose,other.system.speed);
-    for(const index of tires) {
-      const damage=await roll(effect.tireDamage);
-      summaries.push(`${other.name}, tire ${index+1}: ${rollReport(effect.tireDamage,damage)}`);
-      // As for contact mines: wheel damage, no wheelguard, only tire-loss hazards.
-      if(damage.total>0)hits.push({actorUuid:other.uuid,tire:index,wheelDamage:true,amount:damage.total,dice:damage.dice,controlAmount:0,travelHeading,mine:true,cause:"mine"});
-    }
-    if(over) {
-      const damage=await roll(effect.underbodyDamage);
-      summaries.push(`${other.name}: underbody ${rollReport(effect.underbodyDamage,damage)}`);
-      if(damage.total>0)hits.push({actorUuid:other.uuid,side:"underbody",amount:damage.total,dice:damage.dice,travelHeading,mine:true,cause:"mine"});
-    }
-  }
-  // As for contact detonation, a vehicle over the mine does not shield the burst.
-  const burst=effect.burst?await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true,levels:zone.levels}):{hits:[],reports:[]};
-  summaries.push(...burst.reports);
+  const burst=await mineBlast(scene,zone,effect,state,hits,summaries);
   // The firing action (judged by read-back), then one save queuing the hits and recording the field as gone off; if that save does not land, the action is given back.
   // The counter is marked spent first, so a detonation save whose outcome cannot be read never leaves the field live.
   if(!await markMineSpent(zone.drawing))throw new Error("The mine counter could not be marked spent; the mines did not go off.");
@@ -4038,6 +4048,7 @@ async function detonateMines(actor,payload,state,user) {
   summaries.push("damage resolves at phase end");
   // Gone off whether or not its counter can be removed: a counter left behind is never crossed or set off again.
   summaries.push(await removeMineCounter(scene,zone.drawing));
+  summaries.push(...await napalmMelt(scene,zone,state));
   return `${summaries.filter(Boolean).join("; ")}.`;
 }
 
@@ -4878,6 +4889,40 @@ function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
 
 // Bursting smoke bombs whose time has come (Compendium 1990 p. 79). Each bursts once: its id is kept in the encounter
 // with the people's queued hits, saved before any vehicle is damaged, so a retry never rolls or damages twice.
+// The ice a napalm mine's blast melts (Compendium 1990 p. 79): patches within the mine burst's radius of the counter's centre, on a level it reaches.
+async function napalmMelt(scene,zone,state) {
+  if(!isNapalmField(zone.data))return [];
+  const scale=scene.grid.size*15/scene.grid.distance;
+  const ice=iceInBlast(zone,roadZones(scene,scale,state).filter(entry=>levelsMeet(entry.levels,zone.levels)).map(entry=>({...entry,kind:entry.data.kind})),MINE_BURST_RADIUS);
+  if(!ice.length)return [];
+  const ids=ice.map(entry=>entry.drawing.id),gone=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",ids),()=>ids.every(id=>!scene.drawings?.get?.(id)));
+  if(gone.saved)return [`${ice.length===1?"an ice patch":`${ice.length} ice patches`} melted in the blast`];
+  gmNotice(`Ice melted by napalm mines could not be removed${gone.error?` (${rejectionText(gone.error)})`:""}; remove ${ids.map(id=>`[${id}]`).join(", ")} by hand.`);
+  return ["the ice melted in the blast could not be removed; the GM removes it"];
+}
+// Napalm mines that end a phase under burning oil or a burning flame cloud go off where they lie (Compendium 1990
+// p. 81): the tires within the blast, the underbody of a vehicle over them, and the burst, as for mines set off by
+// remote control. Each counter is marked spent, then one save records the fields as gone off with their hits queued
+// for this phase end; a save that does not land clears the marks, so the phase end can be tried again.
+async function napalmCookOff(state) {
+  const scene=encounterScene(state);if(!scene)return [];
+  const scale=scene.grid.size*15/scene.grid.distance,zones=roadZones(scene,scale,state).map(zone=>({...zone,kind:zone.data.kind,dry:zone.data.dry}));
+  const due=zones.filter(zone=>isNapalmField(zone.data)&&!mineGoneOff(scene,zone.drawing,state)&&underFire(zone,zones.filter(fire=>fire.drawing!==zone.drawing&&levelsMeet(zone.levels,fire.levels))));
+  if(!due.length)return [];
+  const reports=[],marked=[];
+  for(const zone of due) {
+    const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[];
+    const burst=await mineBlast(scene,zone,effect,state,hits,summaries);
+    if(!await markMineSpent(zone.drawing)){gmNotice(`A napalm mine counter [${zone.drawing.id}] under a fire could not be marked spent; it did not go off.`);continue;}
+    state.pending.push(...hits,...burst.hits);state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(scene,zone.drawing)];
+    marked.push(zone);reports.push(`The ${roadNames[zone.data.kind]} field under the fire goes off${summaries.length?`: ${summaries.join("; ")}`:""}`);
+  }
+  if(!marked.length)return [];
+  try{await saveEncounter(state);}
+  catch(error){for(const zone of marked)await clearMineSpent(zone.drawing);throw error;}
+  for(const zone of marked)reports.push(await removeMineCounter(scene,zone.drawing),...await napalmMelt(scene,zone,state));
+  return [`${reports.join("; ")}.`];
+}
 async function cloudBombBursts(state) {
   const scene=encounterScene(state);if(!scene)return [];
   const done=new Set(state.cloudBursts??[]),due=scene.drawings.filter(drawing=>!done.has(drawing.id)&&cloudBombDue(drawing.getFlag(ID,"hazard"),state));
