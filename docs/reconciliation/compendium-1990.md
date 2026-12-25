@@ -162,7 +162,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Fire extinguisher, improved extinguisher | Same, plus a lower chance against gasoline fires | Gasoline engines | Part | 86 |
 | One-shot dischargers: flame, burning oil, fragments, ice, oil, paint, point defense, smoke, tear gas | New | One per 1/2" of a side; lost on a roll when that side is hit | Part | 85 |
 | Ejection seat; hang glider; parachute option | New | Airborne people | No | 85–86 |
-| Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | No | 86 |
+| Heavy-duty shock absorbers | New | One less difficulty for road hazards when on every tire | Yes | 86 |
 | Laser-triggered web | New | Reaction fire before guided rockets arrive | No | 86 |
 | Cargo safe, two small safes, two armored coolers | New | Armored container for cargo | No | 85–86 |
 | Active suspension, anti-lock brakes, portable shop, spoiler, airdam, both searchlights | Same | – | Yes | 87, 90–92 |

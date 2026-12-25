@@ -76,6 +76,7 @@ import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from 
 import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
+import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
@@ -1394,12 +1395,15 @@ function takeoffRequest(actor,payload) {
 // What a jump landing reads before its write (jumping.mjs), deep-copied.
 const landingRules=(state,heading)=>({
   roll,refresh:refreshHandlingEquipment,
-  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
+  facts:actor=>{const token=flightCounter(actor);return clone({...controlFacts(state,heading,token)(actor),oil:oilAt(token,state),...iceFact(token,state),brakeControl:installedWorking(actor.items.contents,"brakeControl"),...shockFact(actor),tires:JSON.parse(JSON.stringify(actor.system.tires)),tire:actor.system.design?.tire??null,handlingClass:actor.system.handlingClass,tireOptions:tireOptions(actor),participant:Boolean(state.active&&state.participants.includes(actor.uuid))});},
   // From the facts' tires.
   tireEvents:(actor,tires,facts)=>tireLossEvents(facts.tires,tires,tireOptions(actor)),
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
+// Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
+// before they existed reads the same facts.
+const shockFact=actor=>heavyShocksFitted(actor.items.contents)?{shocks:true}:{};
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
@@ -1407,7 +1411,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   // Worked out from these facts, read before its dice (stepBase, seen).
   // `at` reads oil where the event happened; otherwise the saved token pose.
   const token=counter??encounterCounters(actor,state)[0],oil=()=>road&&difficulty>0&&oilAt(token,state,at);
-  const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl")}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
+  const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
   const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
@@ -1433,6 +1437,12 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
 // status written stays relative to the recorded surface, which the move's
 // settle then moves to the surface it ends on.
 async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,design=null}={}) {
+  // Heavy-duty shock absorbers (Compendium 1990 p. 86) take one off a hazard, before the road adds to it. Hazards are
+  // the checks on crash table 2; maneuvers, on table 1, are not eased. A hazard brought to D0 has no control roll.
+  const shocks=table===2&&!lost?shockedHazard(difficulty,Boolean(seen.shocks)):{difficulty,eased:false};
+  if(shocks.eased&&shocks.difficulty===0&&!forceCrash)return {update:{"system.handling":seen.handling},summary:`handling ${seen.handling}; heavy-duty shock absorbers bring the D${difficulty} hazard to D0: no control roll`,difficulty:0,crash:null};
+  const shockNote=shocks.eased?`; heavy-duty shock absorbers took D1 off the D${difficulty} hazard`:"";
+  difficulty=shocks.difficulty;
   const conditions=surface?{...seen.conditions,surface}:seen.conditions;
   const shift=surface?terrainHandling(design,conditions)-terrainHandling(design,seen.conditions):0;
   const handling=Math.max(-6,seen.handling+shift);
@@ -1470,7 +1480,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
     }
     summary += `; next movement: ${!old||crash.total>=old.total?crash.kind:`${old.kind} retained over ${crash.kind}`}`;
   }
-  return {update,summary,difficulty,crash:saved};
+  return {update,summary:summary+shockNote,difficulty,crash:saved};
 }
 
 const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top"};
