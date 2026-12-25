@@ -59,3 +59,24 @@ export async function moveOnGround({name,readTurn,turnState,saveTurn,restoreTurn
   if(!await restored())throw stop(failure,reason=>`${name}: the counter did not move (${reason}), and the movement spent could not be put back. Do not repeat the move: the GM reviews this ${subject}'s movement this phase first.`,{partial:true});
   throw stop(failure,reason=>`${name}: the counter did not move (${reason}); nothing was spent. Try the move again.`);
 }
+
+// Poses in tabletop inches, for moves whose counter patch is not cleaned to whole pixels beforehand (#35): the same position within the Token's
+// pixel rounding, and the same heading.
+export const nearPose=tolerance=>(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=tolerance&&Math.abs((((a.rotation??0)-(b.rotation??0))%360+540)%360-180)<=1e-6;
+const thousandth=value=>Math.round(value*1000)/1000;
+export const poseText=at=>`${thousandth(at.x)} in, ${thousandth(at.y)} in, heading ${thousandth(at.rotation??0)}`;
+
+// A forced move whose record depends on effects resolved after it (crash movement on the ground, #35). Only the counter is judged here, and before
+// anything else is written: unless it is saved where intended, nothing of the move is applied and `pending` (what is being resolved) stays pending.
+// An error marked `adjusted` left the counter somewhere else for the GM to put right.
+export async function moveCounter({name,pending,moveToken,readToken,original,intended,samePosition=sameSnapshot,where=poseText}) {
+  let failure=null;
+  try{await moveToken();}catch(error){failure=error??new Error("unknown error");}
+  const at=readToken();
+  if(samePosition(at,intended)) {
+    if(failure)console.warn("ballistic-asphalt | counter moved with an error",failure);
+    return;
+  }
+  if(samePosition(at,original))throw stop(failure,reason=>`${name}: the counter did not move (${reason}); nothing else was applied and ${pending} is still pending. Resolve it again.`);
+  throw stop(failure,reason=>`${name}: the counter was saved at ${where(at)} instead of ${where(intended)} (${reason}). Nothing else was applied and ${pending} is still pending. Do not resolve it again yet: the GM puts the counter right first.`,{adjusted:true});
+}

@@ -99,7 +99,7 @@ import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate}
 import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
-import {moveOnGround} from "./ground-move.mjs";
+import {moveOnGround,moveCounter,nearPose,poseText} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
@@ -2791,8 +2791,21 @@ async function continueSpecial(actor,payload,state,user) {
   const deferred=operation.kind==="bootlegger";
   const stopped={"system.turnState.stopStamp":state.turn*5+state.phase-1,"system.turnState.stoppedTurn":false,"system.turnState.speedChangedTurn":turnKey(state)};
   const finish=async()=>{if(deferred&&!actor.system.turnState.crash)await actor.update({"system.speed":step.speed,...(step.complete?stopped:{})});};
-  await updatePose(token,preview,geometry.scale);
-  await actor.update({...(deferred?{}:{"system.speed":step.speed}),"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(!deferred&&step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
+  // The stage's speed and turn state (Actor) and its counter (Token) are two documents. Each write is confirmed by reading it back, as for an
+  // ordinary move (#98, #35): the Actor first, so a counter that does not move puts it back and the stage can be continued again, with nothing spent.
+  const priorSpeed=actor.system.speed,priorTurn=clone(actor.system.turnState),nextSpeed=deferred?priorSpeed:step.speed;
+  const nextTurn=clone({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(!deferred&&step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})});
+  try{await moveOnGround({name:actor.name,readTurn:()=>({speed:actor.system.speed,turnState:actor.system.turnState}),turnState:{speed:nextSpeed,turnState:nextTurn},saveTurn:()=>actor.update({"system.speed":nextSpeed,"system.turnState":replace(clone(nextTurn))}),restoreTurn:()=>actor.update({"system.speed":priorSpeed,"system.turnState":replace(clone(priorTurn))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:nearPose(savedPositionTolerance(geometry.scale)),where:poseText});}
+  catch(error) {
+    clearPreview();
+    if(!error.adjusted)throw error;
+    // The counter moved, though not where planned: the stage is spent and movement has begun this phase. A reversal's deferred speed is still set.
+    let failure=error;
+    try{await finish();}catch{failure=amendError(failure,text=>`${text} The speed the stage ends at was not saved either.`);}
+    state.movementStarted=true;
+    try{await saveEncounter(state);}catch{failure=amendError(failure,text=>`${text} The encounter's record that movement has begun was not saved either.`);}
+    throw failure;
+  }
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
   // Contacts on the stage keep the maneuver's direction of travel.
   const zoneOutcome={},travel=operation.travelHeading??null;
@@ -2863,7 +2876,16 @@ async function resolveCrash(actor,payload,state,user) {
     const write=values=>()=>actor.update({"system.turnState":replace({...clone(actor.system.turnState),...clone(values)})});
     try{await moveInFlight(actor,progress.airborne,{saveProgress:write(progress),restoreProgress:write(prior),moveToken:()=>token.update(patch,{animate:false}),readToken:()=>poseSnapshot(token),original,intended:{...original,...patch},progressSaved:saved=>sameFacts({spent:saved?.spent??null,phase:saved?.phase??null},{spent:progress.spent,phase:progress.phase})});}
     catch(error){if(error.adjusted){state.movementStarted=true;await saveEncounter(state);clearPreview();}throw error;}
-  } else await updatePose(token,result,geometry.scale);
+  } else {
+    // On the ground the counter moves before the crash's effects (#35): one that is not saved where intended applies none of them, and the crash stays pending.
+    try{await moveCounter({name:actor.name,pending:`the ${crash.kind}`,moveToken:()=>updatePose(token,result,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:result,samePosition:nearPose(savedPositionTolerance(geometry.scale))});}
+    catch(error) {
+      clearPreview();
+      // The counter moved, though not where planned: movement has begun this phase.
+      if(error.adjusted){state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
+      throw error;
+    }
+  }
   let next=null;
   if(crash.controlled&&crash.kind==="skid"&&crash.distance>distance)next={...crash,distance:crash.distance-distance};
   // New outcomes record the followup's own slowdown. Missing historical metadata
