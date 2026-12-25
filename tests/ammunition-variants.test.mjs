@@ -365,10 +365,9 @@ test("a tracer gun earns +1 then +3 on the same target and rolls one less a die"
   await command("preset",a,{preset:"gunTracer"});const hot=a.items.at(-1);
   await command("preset",a,{preset:"gun"});const plain=a.items.at(-1);
   await command("build",a);await command("start");
-  const fire=async item=>{const report=await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});await phases(5);return {stored:item.system.sustained,damage:Number(/(\d+) damage queued/.exec(report)[1])};};
-  const first=await fire(hot);
-  assert.deepEqual(first,{stored:1,damage:2},"the fixture's 3, less 1");
-  assert.equal((await fire(hot)).stored,3);
-  assert.equal((await fire(hot)).stored,3);
-  assert.equal((await fire(plain)).damage,3);
+  const fire=async item=>{const report=await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});await phases(5);return {used:Number(/"sustained":(\d)/.exec(report)[1]),stored:item.system.sustained,damage:Number(/(\d+) damage queued/.exec(report)[1])};};
+  assert.deepEqual(await fire(hot),{used:0,stored:1,damage:2},"the fixture's 3, less 1");
+  assert.deepEqual(await fire(hot),{used:1,stored:3,damage:2});
+  assert.deepEqual(await fire(hot),{used:3,stored:3,damage:2},"the third turn's shot is rolled at +3");
+  assert.deepEqual(await fire(plain),{used:0,stored:1,damage:3});
 });
