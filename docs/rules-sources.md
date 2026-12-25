@@ -7570,7 +7570,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 
 **Not entered: each needs a rule first.** Antipersonnel (double damage to people), explosive (a half-die burst),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (a third sustained-fire step), squash-head
-(metal armor lost on a 4), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
+(entered later, see "Squash-head shells" below), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
 smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
 
 Tests: `tests/ammunition-variants.test.mjs`.
@@ -7710,10 +7710,13 @@ against ordinary armor, and `fireproofLess` is how many points a fireproof layer
 
 **Decisions.**
 - The points come off only where the hit meets a fireproof plastic layer that still has points. Metal armor in
-  front takes its normal share first. Once the layer is gone the hit does normal damage inside, as the book says for
-  components and people. Tires and people on foot are never reduced.
-- The reduction is applied once, at the facing struck. Damage that passes through to the far facing is not reduced
-  again.
+  front takes its normal share first. The points come off the whole hit, including the part that goes on through
+  that layer: 8 points with 2 less against 3 points of fireproof armor leave 3 inside, not 5. A hit that meets no
+  such layer (the armor is already gone) does normal damage inside. Tires and people on foot are never reduced.
+- The reduction is applied once, at the first armor the hit meets. Damage that passes through to the far facing is
+  not reduced again. A hit on a cycle's side meets no cycle armor, so if it passes into the sidecar the sidecar's
+  armor is that first armor.
+- A burst from these weapons reaches only people on foot here, and people are never reduced.
 - It applies to car, cycle, sidecar and wheel-shroud armor, each by its own armor kind, and to these weapons on a
   tripod.
 - The fire modifier follows the existing rule: fireproof armor stops it unless damage gets past the armor.
@@ -7777,3 +7780,95 @@ character sheet with the doors and seats.
   driver's reflex bonus is lost.
 
 Tests: `tests/change-driver.test.mjs`.
+
+## The engine fault table in play, December 25, 2026 (Issue #28, step 3)
+
+**Source.** Compendium, second edition (1990), p. 53. Still dormant: the
+designer cannot build a combustion engine yet.
+
+**What happens in play.**
+- Each recorded hit on a working engine rolls on the fault table at the phase
+  end: two dice, plus one for each full 5 points of that hit. A hit that
+  destroys the engine rolls nothing.
+- Smoke and a "grinding" result that finds nothing worse are reported and leave
+  nothing behind. Every other result is saved on the engine as a fault.
+- At the end of each turn the engine's faults move on one second:
+  - the four wear faults count the seconds the engine runs and roll on the
+    table again, at their own modifier, each time their period is up;
+  - a transmission fault takes 5 mph of acceleration and 10 mph of top speed,
+    and the vehicle slows to the new top speed;
+  - a cooling fault may seize the engine from the 11th second it runs, an oil
+    fault from the 4th (on a 5 as well with a turbocharger);
+  - a fuel fault rolls a 2 in 6 fire check and stops the engine at its time;
+  - a breakdown slows the vehicle 15 mph a turn to 20 mph, then kills the
+    engine 5 seconds later. It cannot accelerate meanwhile.
+- A seized or dead engine has 0 DP, is marked ruined and is switched off. A
+  stalled or ruined engine draws no fuel, so the vehicle cannot accelerate or
+  start.
+- Recalculating a vehicle's performance keeps a transmission fault's loss.
+
+**How it is saved.** `system.gas.faults` (one record of each kind),
+`system.gas.stalled` and `system.gas.ruined` on the engine item. Hit rolls are
+part of the phase-end settlement's single update. A turn's fault changes go
+into the existing end-of-turn update with the vehicle's other fields.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+18. *A fault of a kind already running is not added twice.* The running one
+    carries on. A second "breakdown with fire" still lights the fire.
+19. *Faults are rolled at the end of the phase the hit happened in*, not in the
+    middle of it, with the tank breaches.
+20. *A stopped engine's wear, cooling, oil and fuel faults do not advance.* A
+    transmission fault and a breakdown advance every turn, engine on or off,
+    until the engine is destroyed or ruined. Then every fault stops, and a
+    finished breakdown's record is removed.
+21. *"Runs" means working, dry, switched on, fed and not stalled.*
+22. *The oil slick is due once*: when the gauge drops at 5 seconds, or when the
+    engine seizes before that.
+23. *A cooling fault's turbocharger does not matter.* Only the oil row names it.
+24. *A breakdown met at 20 mph or less keeps its speed* for the 5 seconds, and
+    the turn it is met is the first of them. A turn spent slowing to 20 mph is
+    not one of the five.
+25. *One turn ends an engine once.* A breakdown is settled before the other
+    faults. When it kills the engine, no seize or fuel check is made that turn.
+    When the engine seizes instead, the breakdown says nothing more and forces
+    no speed. A transmission fault counts the turn either way.
+26. *A breakdown cannot slow a vehicle in flight.* While it is still slowing
+    it waits for the landing: no turn is counted and nothing is reported. The
+    last 5 seconds, once begun, run on in the air.
+
+**Limits.**
+- The oil slick and the patch of burning fuel are reported for the GM to place.
+  They are not laid on the scene automatically yet.
+- Wear faults count only turns in an encounter. The hour, ten-minute and
+  two-minute rechecks between encounters are left to the GM.
+- Repairing a fault (the table's job difficulties, the tenth of the engine's
+  price for a saved oil fault, garage-only transmission work) is not built. A
+  GM clears a fault by editing the engine.
+- Fire's own damage to the engine each turn rolls no fault.
+- The boost bottle's fault roll at -3 comes with the bottle.
+
+Rules: the fault functions in `module/rules/gasoline.mjs`. Service:
+`module/services/gasoline.mjs`. Tests: `tests/gasoline-faults.test.mjs`.
+
+## Squash-head shells, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81; metal armor's usual loss is Classic p. 50. Hidden in a world until
+its GM allows the publication. Name ours.
+
+| Weapons | Damage | Price of a shot | Weight of a shot | Metal armor loses a point on |
+|---|---|---|---|---|
+| Recoilless launcher, anti-armor gun, four-die heavy cannon | unchanged | ×1.5 | same | each die of 4, 5 or 6 |
+
+**The rule.** A weapon may carry `metalLossFrom`, the lowest die that costs metal armor a point. `penetrateArmor`
+uses it in place of the usual 6 (5 for a burst weapon). Zero means the usual rule. The damage metal stops is
+unchanged, and the loss never exceeds the metal there.
+
+**Decisions.**
+- The shell keeps the weapon's burst; the book changes nothing else.
+- The number travels with the hit to every armor step that already counted the dice: car, cycle, sidecar and
+  wheel-shroud armor, the far facing, and these weapons on a tripod.
+- Custom weapons can set it on the item sheet. The field is new and starts at 0, so saved weapons are unchanged.
+
+**Limit.** The book also lists a tank gun for this shell; that weapon is not in the catalogue.
+
+Tests: `tests/ammunition-variants.test.mjs`.
