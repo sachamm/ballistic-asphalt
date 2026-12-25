@@ -2133,6 +2133,8 @@ async function startEncounter(user) {
   }
   // Each vehicle's damage points as the first phase begins (debris production).
   state.damageBaseline=damageBaselines(actors,{counter:encounterCounter});
+  // What each automatic targeting sensor has inside as the first phase begins: only what comes in later is fired on.
+  try{state.atad=targetingSnapshot(state,actors);}catch{/* a sensor that could not look now looks at the first phase end */}
   // The new encounter replaces whatever is saved when its turn in the queue
   // comes, so a save made during the setup above cannot leave it refused
   // after the vehicles were already reset. Night combat, the
@@ -2755,7 +2757,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
   // Switching the radar jammer is a firing action (Compendium 1990 p. 90; #27).
   // Changing the distance automatic targeting watches is a firing action (Compendium 1990 p. 87; #27).
-  if(action==="setAtadRange"){await assertMovementComplete(state);return setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
+  if(action==="setAtadRange"){await assertMovementComplete(state);return setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,forget:async weapon=>{const key=`${actor.uuid}|${weapon.id}`;if(state.atad?.[key]){delete state.atad[key];await saveEncounter(state);}}});}
   if(action==="switchJammer"){await assertMovementComplete(state);return switchJammer(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);return ejectPods(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
@@ -4051,32 +4053,48 @@ async function fireScheduled(actor,weapon,first,plan,state) {
 // counters inside its critical range and arc. One that was not there when it last looked has come in, and the weapon
 // fires at the nearest such, as automatic fire, unless it has fired this turn. What the sensor saw is kept in the
 // encounter, by weapon and distance: a weapon just connected, or given a new distance, has not looked yet.
+// The weapons a vehicle's automatic targeting watches for now.
+const targetingWeapons=actor=>actor.items.contents.filter(item=>atadConnected(item)&&item.system.durability.value>0&&!(item.system.onSidecar&&!actor.system.sidecar?.attached));
+// The encounter's vehicles and pedestrians on foot inside this weapon's critical range and arc, measured center to center.
+function targetingInside(actor,source,weapon,state) {
+  const first=tokenPose(source).pose,inside=[];
+  for(const target of source.parent.tokens.contents) {
+    if(target.id===source.id||!["vehicle","driver"].includes(target.actor?.type)||!state.participants.includes(target.actor.uuid)||(target.actor.type==="driver"&&target.actor.system.onFoot===false))continue;
+    const second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
+    if(range<=weapon.system.atadRange&&vehicleArc(first,second,weapon.system.mount,actor.system.design.body,{onSidecar:Boolean(weapon.system.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))inside.push({uuid:target.uuid,range,target});
+  }
+  return inside;
+}
+// What every sensor has inside as an encounter starts.
+function targetingSnapshot(state,actors) {
+  const memory={};
+  for(const actor of actors) {
+    if(actor?.type!=="vehicle"||actor.system.destroyed||!atadUnit(actor.items.contents))continue;
+    const source=encounterCounters(actor,state)[0];if(!source)continue;
+    for(const weapon of targetingWeapons(actor))memory[`${actor.uuid}|${weapon.id}`]={range:weapon.system.atadRange,uuids:targetingInside(actor,source,weapon,state).map(entry=>entry.uuid)};
+  }
+  return memory;
+}
 async function automaticTargeting(state) {
   const reports=[],memory={...(state.atad??{})};
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);if(actor?.type!=="vehicle"||actor.system.destroyed)continue;
     const unit=atadUnit(actor.items.contents),source=unit&&encounterCounters(actor,state)[0];if(!source)continue;
     const sensor=unit.system.sensor==="radar"?"radar":"laser";
-    // Its own jammer stops its radar (p. 90).
-    if(sensor==="radar"&&jammerOn(actor,state))continue;
-    const first=tokenPose(source).pose;
-    for(const weapon of actor.items.contents.filter(item=>atadConnected(item)&&item.system.durability.value>0&&!(item.system.onSidecar&&!actor.system.sidecar?.attached))) {
-      const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=[];
-      for(const target of source.parent.tokens.contents) {
-        if(target.id===source.id||!["vehicle","driver"].includes(target.actor?.type)||!state.participants.includes(target.actor.uuid)||(target.actor.type==="driver"&&target.actor.system.onFoot===false))continue;
-        const second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y);
-        if(range<=weapon.system.atadRange&&vehicleArc(first,second,weapon.system.mount,actor.system.design.body,{onSidecar:Boolean(weapon.system.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))inside.push({uuid:target.uuid,range,target});
-      }
+    // Its own jammer stops its radar (p. 90). What it saw is dropped: it looks afresh when the jammer is off.
+    if(sensor==="radar"&&jammerOn(actor,state)){for(const weapon of targetingWeapons(actor))delete memory[`${actor.uuid}|${weapon.id}`];continue;}
+    for(const weapon of targetingWeapons(actor)) {
+      const key=`${actor.uuid}|${weapon.id}`,before=atadSeen(memory[key],weapon.system.atadRange),inside=targetingInside(actor,source,weapon,state);
       memory[key]={range:weapon.system.atadRange,uuids:inside.map(entry=>entry.uuid)};
       const entered=atadEntered(before,inside);if(!entered.length)continue;
       if(weapon.system.lastFired===turnKey(state)){reports.push(`${actor.name}, ${weapon.name}: automatic targeting holds; the weapon has fired this turn`);continue;}
       for(const {target} of entered) {
         const name=target.name||target.actor.name;
         if(target.actor.type==="vehicle"&&iffFriend(actor.items.contents,target.actor.items.contents)){reports.push(`${actor.name}, ${weapon.name}: ${name} answers the friend-or-foe identifier; not fired on`);continue;}
-        if(sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
         const aim=()=>{const shot=aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0});if(!atadSees(sensor,shot.obscured))throw new Error("its laser sensor does not see through the cloud");return shot;};
         // One it cannot fire on (out of sight, behind a cloud) is passed over for the next nearest.
         try{aim();}catch(error){reports.push(`${actor.name}, ${weapon.name}: automatic targeting does not fire on ${name} (${rejectionText(error)})`);continue;}
+        if(sensor==="radar"&&jammerOn(target.actor,state)){const die=(await roll("1d6")).total;if(jammerBlocks(die)){reports.push(`${actor.name}, ${weapon.name}: ${name}'s radar jammer (1d6 ${die}) hides it from automatic targeting`);continue;}}
         reports.push(...(await fireScheduled(actor,weapon,async()=>aim(),aim,state)).map(text=>`Automatic targeting: ${text}`));
         break;
       }

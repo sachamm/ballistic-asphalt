@@ -30,7 +30,7 @@ export async function connectAtad(actor,payload,state,{allowed=true}={}) {
 }
 // Changing the distance a connected weapon watches, in an encounter: a firing action (p. 87). `deps`: crewActor,
 // barredPassenger, turnKey, rejectionText from the dispatcher.
-export async function setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText}) {
+export async function setAtadRange(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,forget}) {
   if(actor.type!=="vehicle")throw new Error("Automatic targeting is fitted to a vehicle.");
   if(actor.system.destroyed)throw new Error("Resolve escape from the destroyed vehicle first.");
   if(!atadUnit(actor.items.contents))throw new Error("This vehicle has no working automatic targeting unit.");
@@ -46,6 +46,8 @@ export async function setAtadRange(actor,payload,state,{crewActor,barredPassenge
   const key=turnKey(state),before=person.system.lastFired??null;
   const fired=await confirmedWrite(()=>person.update({"system.lastFired":key}),()=>person.system.lastFired===key);
   if(!fired.saved)throw Object.assign(new Error(`The firing action was not recorded${fired.error?` (${rejectionText(fired.error)})`:""}; the critical range was not changed.`),{publicMessage:"The firing action was not recorded; the critical range was not changed. The GM has the reason."});
+  // What the sensor saw at any earlier range is dropped, so a range changed and changed back starts again too.
+  await forget(weapon);
   const set=await confirmedWrite(()=>weapon.update({"system.atadRange":range}),()=>weapon.system.atadRange===range);
   if(!set.saved) {
     const back=await confirmedWrite(()=>person.update({"system.lastFired":before}),()=>(person.system.lastFired??null)===before);
@@ -55,6 +57,7 @@ export async function setAtadRange(actor,payload,state,{crewActor,barredPassenge
 }
 // The identifier's password, set between encounters by whoever may edit the vehicle.
 export async function setIffCode(actor,payload,state) {
+  if(actor.type!=="vehicle")throw new Error("A friend-or-foe identifier is fitted to a vehicle.");
   if(state.active)throw new Error("Set the identifier's password between encounters.");
   const unit=actor.items.get(payload.itemId);
   if(!unit||unit.system.kind!==IFF_KIND||unit.system.location==="cargo")throw new Error("Choose an installed friend-or-foe identifier.");

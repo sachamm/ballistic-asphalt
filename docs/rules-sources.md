@@ -9847,9 +9847,9 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 **Decisions, for Sacha to confirm.**
 - The sensor looks at the end of each phase, after that phase's movement, with the phase's other automatic fire.
   "At once" is that phase end, not the moment in the move.
-- "Comes inside" compares what is inside now with what was inside when the sensor last looked. What is already
-  inside when it first looks in an encounter, or after its range is changed, has not come in and is not fired on.
-  A counter that leaves and returns has come in again.
+- "Comes inside" compares what is inside now with what was inside when the sensor last looked. It first looks as
+  the encounter starts, before anyone moves. What is already inside then, or when its range is changed, has not
+  come in and is not fired on. A counter that leaves and returns has come in again.
 - When more than one has come in, the weapon fires at the nearest it is allowed to fire on.
 - The objects are the encounter's vehicles and pedestrians on foot. Debris, obstacles, dropped weapons and
   grenades do not set it off; the GM rules on those.
@@ -9860,7 +9860,8 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - The $1,000 for each sensor is worked out with the vehicle's price from the weapons connected and the links
   between them as they are, so it follows a link made or broken later. After the first build only the GM connects
   or removes a weapon; the owner may change the range between encounters.
-- A vehicle carries one working unit: laser or radar. A radar unit does nothing while its own vehicle's jammer is on.
+- A vehicle uses one working unit, laser or radar, and pays for its sensors once. A radar unit does nothing while
+  its own vehicle's jammer is on, and looks afresh when the jammer is switched off.
 - The identifier needs no separate joining price: the page gives none. A fitted, working one covers the vehicle's
   automatic targeting and computer gunners.
 - The password is text on the identifier's record. Foundry sends every record to every player's computer, so it is

@@ -57,6 +57,8 @@ test("the weapon fires on what has come inside, nearest first, and not on what w
   const price=items=>construction({body:"luxury",items}).cost-construction({body:"luxury",items:items.map(item=>item.system.kind==="atad"?{...item,system:{...item.system,location:"cargo"}}:item)}).cost;
   const unit={type:"component",id:"u",system:{...structuredClone(PRESETS.atadLaser.system),location:"equipment"}},gunAt=(id,range)=>({type:"weapon",id,system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"front",atadRange:range}});
   assert.deepEqual([price([unit,gunAt("a",-1)]),price([unit,gunAt("a",5)]),price([unit,gunAt("a",5),gunAt("b",0)])],[0,1000,2000]);
+  // Two units fitted: the sensors are paid for once.
+  assert.equal(construction({body:"luxury",items:[unit,{...unit,id:"v"},gunAt("a",5)]}).cost-construction({body:"luxury",items:[unit,{...unit,id:"v"},gunAt("a",-1)]}).cost,1000);
   assert.equal(price([unit,gunAt("a",5),gunAt("b",0),{type:"component",id:"l",system:{...structuredClone(PRESETS.weaponLink.system),location:"equipment",linkMembers:["a","b"]}}]),1000);
 });
 
@@ -109,7 +111,8 @@ test("in play the weapon fires by itself, at skill 0, when a vehicle comes insid
   f.p.system.gunnery=3;
   await command("start");
   const rounds=f.weapon.system.ammunition.value;
-  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  // The sensor looked as the encounter started: a vehicle that comes in during the very first phase is fired on.
+  assert.deepEqual(encounter().atad[`${f.a.uuid}|${f.weapon.id}`],{range:6,uuids:[]});
   f.place(5);
   const report=String(await phases(1));
   assert.match(report,/Automatic targeting: Guard, Test gun → Runner/);

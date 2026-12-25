@@ -252,9 +252,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     const primaryAmmoWeight = launcher ? grenadeRoundsWeight(primaryRounds, ammo) : ammo * nonnegative(data.ammoWeight ?? 0, "Ammunition weight");
     const primaryAmmoCost = launcher ? grenadeRoundsCost(primaryRounds, ammo) : ammo * nonnegative(data.ammoCost ?? 0, "Ammunition cost");
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
-    // Automatic targeting (Compendium 1990 p. 87): the fitted unit carries $1,000 for each weapon or linked set connected to it.
-    const sensorCost = data.kind === ATAD_KIND && data.location !== "cargo" ? atadSensorCost(mainItems) : 0;
-    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + aeroCost + sensorCost + guard.cost + primaryAmmoCost) * count;
+    cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     if (data.location === "cargo") cargoUsed += space;
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
@@ -275,6 +273,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       if (item.type === "weapon" && data.mount === "turret") mountSpaces.turret += jacket.space; else usedSpaces += jacket.space;
     }
   }
+  // Automatic targeting (Compendium 1990 p. 87): $1,000 for each weapon or linked set connected, once for the vehicle
+  // however many units it carries, with a sidecar's weapons counted.
+  if(items.some(item=>(item.system??item).kind===ATAD_KIND&&(item.system??item).location!=="cargo"))cost+=atadSensorCost(items);
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
   // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
   const tankErrors=[];let tankGallons=0,tanks=0;
