@@ -53,6 +53,14 @@ export function hubIntercept(dice) {
   return dice<=HUB_INTERCEPTION;
 }
 
+// The sheet's rows: one for each wheel that can carry a hub, and one for any fitted hub the design no longer has a
+// place for (after a change of body or wheel layout), which can only be taken off (`max` 0).
+export function hubRows(design,items,weightFactor=1) {
+  const hubs=installedHubs(items).filter(item=>!data(item).onSidecar),places=hubPositions(design),max=hubMaxPoints(weightFactor);
+  const corners=[...places,...new Set(hubs.map(item=>data(item).guardCorner).filter(corner=>!places.includes(corner)))];
+  return corners.map(corner=>{const hub=hubs.find(item=>data(item).guardCorner===corner);return {corner,fitted:hub?data(hub).guardArmor?.max??0:0,left:hub?data(hub).guardArmor?.value??0:0,max:places.includes(corner)?max:0};});
+}
+
 // What is wrong with a design's hubs beyond each hub's own construction; an empty list when nothing is.
 export function hubErrors(items) {
   const hubs=installedHubs(items),errors=[];

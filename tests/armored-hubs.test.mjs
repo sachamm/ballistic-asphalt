@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {construction,ARMOR} from "../module/rules/construction.mjs";
-import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubFaces,hubIntercept,hubErrors,workingHubs} from "../module/rules/armored-hubs.mjs";
+import {HUB_SOURCE,HUB_KIND,HUB_COST,HUB_WEIGHT,HUB_WEIGHT_LIMIT,HUB_INTERCEPTION,hubSide,hubPositions,hubMaxPoints,hubConstruction,hubForTire,hubFaces,hubIntercept,hubErrors,hubRows,workingHubs} from "../module/rules/armored-hubs.mjs";
 import {armorTypeChangePlan} from "../module/rules/armor-type-change.mjs";
 import {STATUS_KINDS} from "../module/rules/equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
@@ -79,6 +79,15 @@ test("the vehicle's armor type cannot be changed while a hub of the old type is 
   const armor=Object.fromEntries(["front","rear","left","right","top","underbody"].map(side=>[side,{value:10,max:10,metal:0,metalMax:0}]));
   assert.throws(()=>armorTypeChangePlan({design:{...car},armorType:"fireproof",armor,items:[hub("front-left",3)]}),/Armored hubs share the vehicle's armor type; the GM removes them/);
   assert.doesNotThrow(()=>armorTypeChangePlan({design:{...car},armorType:"fireproof",armor,items:[]}));
+});
+
+test("the sheet lists every wheel that can carry a hub, and a fitted hub the design no longer has a place for",()=>{
+  assert.deepEqual(hubRows(car,[hub("front-left",4,{guardArmor:{value:1,max:4}})]),[{corner:"front-left",fitted:4,left:1,max:10},{corner:"front-right",fitted:0,left:0,max:10},{corner:"rear-left",fitted:0,left:0,max:10},{corner:"rear-right",fitted:0,left:0,max:10}]);
+  assert.deepEqual(hubRows(car,[],1.1).map(row=>row.max),[9,9,9,9]);
+  // A body changed to a cycle, or a trike reversed: the hub stays listed so it can be taken off, and takes no new points.
+  assert.deepEqual(hubRows({body:"cycleMedium",wheels:2},[hub("rear-left",3)]),[{corner:"rear-left",fitted:3,left:3,max:0}]);
+  assert.deepEqual(hubRows({body:"trikeMedium",wheels:3,reversed:true},[hub("rear-left",3)]).map(row=>[row.corner,row.fitted,row.max]),[["front-left",0,10],["front-right",0,10],["rear-left",3,0]]);
+  assert.deepEqual(hubRows(car,[hub("front-left",3,{location:"cargo"}),hub("front-left",3,{onSidecar:true})]).map(row=>row.fitted),[0,0,0,0]);
 });
 
 // Every d6 shows `one`; 2d6 always hits.
@@ -165,4 +174,13 @@ test("in play damage that gets through a wheel shroud meets the hub next, each w
   const report=await turn();
   assert.match(report,/shroud intercepted \(4\), absorbed 2; hub intercepted \(4\), absorbed 1/);
   assert.deepEqual([shroud.system.guardArmor.value,hubsOf(b)[0].system.guardArmor.value,b.system.tires[0].value],[0,3,9]);
+});
+
+test("in play a hub left on a vehicle changed to a cycle can still be removed",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);allow();
+  await command("configureWheelHub",a,{corner:"front-left",points:3});
+  a.system.design.body="cycleMedium";a.system.design.wheels=2;
+  await assert.rejects(command("configureWheelHub",a,{corner:"front-left",points:2}),/cycle are not supported yet/);
+  assert.match(await command("configureWheelHub",a,{corner:"front-left",points:0}),/armored hub removed/);
+  assert.equal(hubsOf(a).length,0);
 });

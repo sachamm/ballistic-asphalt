@@ -1548,7 +1548,8 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
   // An armored hub is the same: tried only for a side shot at its own tire, with a second die, when damage is left.
   const guardDue=done=>{const inputs=stepResult(progress,"plan:tire")?.inputs,dice=stepResult(progress,"dice:tire"),guard=Array.isArray(inputs?.guards)?inputs.guards.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner):undefined,rolled=Boolean(guard&&hit.wheelDamage&&!hit.mine&&amount>0);
     const hub=Array.isArray(inputs?.hubs)?inputs.hubs.find(entry=>Array.isArray(entry)&&entry[1]===done.tire.corner&&entry[3]===done.tire.index):undefined,hubOpen=Boolean(hub&&hit.wheelDamage&&!hit.mine&&amount>0&&hubFaces(done.tire.corner,hit.side)),first=rolled?1:0;
-    if(!plain(inputs)||!Array.isArray(dice)||dice.length<first||dice.length>first+(hubOpen?1:0))return undefined;
+    // With no shroud to stop the damage first, an open hub is always rolled for.
+    if(!plain(inputs)||!Array.isArray(dice)||dice.length<first||dice.length>first+(hubOpen?1:0)||(hubOpen&&!rolled&&dice.length!==1))return undefined;
     return {guard:rolled&&wheelguardIntercept(inputs.design,done.tire.corner,dice[0].total)?guard[0]:null,hub:dice.length>first&&hubIntercept(dice[first].total)?hub[0]:null};};
   const dueMatches=done=>{const due=guardDue(done);return due!==undefined&&(done.guard?.id??null)===due.guard&&(done.hub?.id??null)===due.hub;};
   if(done!==undefined&&!(plain(done)&&isCount(done.amount)&&isText(done.summary)&&isTireEvents(done.events)&&plain(done.tire)&&done.tire.index===tireIndex&&isText(done.tire.corner)&&(done.guard===null||plain(done.guard))&&(done.hub==null||plain(done.hub))&&dueMatches(done)))throw new Error(`The progress record for ${actor.name} is malformed; nothing was applied. The hit stays pending for GM review.`);
