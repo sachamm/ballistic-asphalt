@@ -2,7 +2,7 @@
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {penetrateArmor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
-import {installedWorking, LINK_KINDS, armorLossFlags} from "../rules/equipment.mjs";
+import {installedWorking, sidecarSpanningLinks, armorLossFlags} from "../rules/equipment.mjs";
 import {
   SIDECAR_FRAMES, isCycleBody, cycleFrontRearLocation, cycleSideLocation,
   sidecarPassThrough, cycleBladeOutcome
@@ -325,26 +325,8 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   if (gunner.system.lastFired === turnKey) throw new Error("This crew member has already taken a firing action this turn.");
   if (assertMovementComplete) await assertMovementComplete(state);
 
-  // Break any links (including nested links) that connect cycle weapons to sidecar weapons.
-  const descendantWeapons = (item, seen = new Set()) => {
-    if (!item || seen.has(item.id)) return [];
-    seen.add(item.id);
-    if (item.type === "weapon") return [item];
-    if (!LINK_KINDS.includes(item.system.kind)) return [];
-    return (item.system.linkMembers ?? []).flatMap(id => descendantWeapons(actor.items.get(id), seen));
-  };
-  const linkUpdates = [];
-  for (const item of actor.items.contents) {
-    if (LINK_KINDS.includes(item.system.kind) && Array.isArray(item.system.linkMembers) && item.system.linkMembers.length) {
-      const weapons = descendantWeapons(item);
-      const hasCycle = weapons.some(w => !w.system.onSidecar);
-      const hasSidecar = weapons.some(w => Boolean(w.system.onSidecar));
-      if (hasCycle && hasSidecar) {
-        linkUpdates.push({_id: item.id, "system.linkMembers": []});
-      }
-    }
-  }
-  if (linkUpdates.length) await actor.updateEmbeddedDocuments("Item", linkUpdates);
+  // Classic p. 53: links joining cycle and sidecar weapons break and must be replaced.
+  const brokenLinks = sidecarSpanningLinks(actor.items.contents).map(id => ({_id: id, system: {linkMembers: [], linkAimedWeapon: "", durability: {value: 0}}}));
 
   const detached = {
     id: foundry.utils.randomID(),
@@ -356,7 +338,8 @@ export async function jettisonSidecarAction(actor, payload, state, user, {
   };
   await actor.update({
     "system.sidecar.attached": false,
-    "system.sidecar.detachedSpeed": detached.speed
+    "system.sidecar.detachedSpeed": detached.speed,
+    ...(brokenLinks.length ? {items: brokenLinks} : {})
   });
   await refreshInstalledPerformance(actor);
   state.detachedSidecars = [...(state.detachedSidecars ?? []), detached];

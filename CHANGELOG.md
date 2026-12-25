@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dropping a sidecar breaks any link between its weapons and the cycle's for
+  good: the link must be replaced, not just set up again. A single-weapon aiming
+  computer now treats the sidecar's mounts as different positions from the
+  cycle's, and an aiming aid on a lost sidecar no longer helps area sweeps or
+  the grenade launcher.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint

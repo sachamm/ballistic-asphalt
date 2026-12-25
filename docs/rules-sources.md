@@ -2701,7 +2701,9 @@ through a change of driver; each gunner assignment identifies its existing seat.
 Type-limited aids additionally retain the configured crew member, weapon's bare
 mechanical type and mount. The neural interface retains the particular Item and
 crew member, honoring its specific-weapon restriction. Identical other weapons
-can share a type-limited aid; a different mount/type cannot. Applicable bonuses
+can share a type-limited aid; a different mount/type cannot. A sidecar's mounts
+(p. 53) are positions of their own, so an aid set to a cycle's front gun does not
+aid the same gun on the sidecar's front. Applicable bonuses
 use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
@@ -5199,7 +5201,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   from the sidecar's side splits 1–4 cycle / 5–6 sidecar on 1d6, and direct
   sidecar targeting is blocked from the opposite side. `jettisonSidecar` spends
   a firing action with an operational `jettisonJoining`, inflicts a D2 hazard,
-  detaches the sidecar, breaks cycle-to-sidecar links, disables detached
+  detaches the sidecar, destroys cycle-to-sidecar links (p. 53 says such a link
+  is broken and must be replaced, so it can't be set up again or jury-rigged;
+  links whose weapons are all on one side stay whole), disables detached
   sidecar vehicular weapons and refreshes cycle HC and speed ratings.
   `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls

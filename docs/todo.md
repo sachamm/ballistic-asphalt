@@ -60,7 +60,7 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and immediate unaimed shots from the others, including no-target expenditure.
 - [x] Fire ordinary links that mix weapons with concealed turrets or guard
   actuators (p. 57), starting the mechanisms in the same firing action; smart
-  links with mechanisms await the p. 58 decision.
+  links take mechanisms under the same rules (p. 58; Sacha, 2026-12-23, #219).
 - [x] Add night searchlights (plain and armored): per-turn tracking that removes
   the darkness penalty, blinding at −10 to fire, and −3 shots at the light
   (vehicle and hand weapons; hand weapons damage the light only through their

@@ -64,6 +64,17 @@ export function weaponType(data) {
   return JSON.stringify([data.kind,data.damage,data.toHit,data.cost??0,data.weight??0,data.spaces??0,data.ammunition?.max??0,data.ammoCost??0,data.ammoWeight??0,data.energyCost??0,data.maxRange??1000,Boolean(data.infrared),Boolean(data.rocketPod),Boolean(data.disposable),...(data.mineTrigger&&data.mineTrigger!=="contact"?[data.mineTrigger]:[])]);
 }
 
+// The place a weapon is mounted. A sidecar has its own front, rear and side
+// mounts (Classic p. 53), distinct from the cycle's.
+export const weaponPosition=data=>`${data.onSidecar?"sidecar ":""}${data.mount??""}`;
+// The position a type-limited aid was set to at installation (p. 58). One saved
+// before sidecar positions were told apart holds a bare mount; the weapon it was
+// set up with, while still aboard, says whether that was on the sidecar.
+function aidPosition(items,data) {
+  const saved=data.aimingMount??"",chosen=data.assignedWeapon&&items.find(item=>itemId(item)===data.assignedWeapon);
+  return chosen&&chosen.system.onSidecar&&!saved.startsWith("sidecar ")?`sidecar ${saved}`:saved;
+}
+
 export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false}) {
   if(automatic||DROPPED_KINDS.includes(weapon?.system?.kind))return 0;
   const aids=items.filter(item=>AIMING_KINDS.includes(item.system.kind)&&item.system.location!=="cargo");
@@ -76,7 +87,7 @@ export function aimingBonus({items,crew,personId,weapon,legacy=0,automatic=false
   return Math.max(0,...aids.filter(item=>{
     const data=item.system;
     if(data.durability.value<=0||data.aimingPosition!==position||(data.requiresPlant&&!powered))return false;
-    if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||data.aimingMount!==weapon.system.mount))return false;
+    if(data.kind==="singleComputer"&&(data.assignedCrew!==personId||data.aimingWeaponType!==weaponType(weapon.system)||aidPosition(items,data)!==weaponPosition(weapon.system)))return false;
     if(data.kind==="neuralAim"&&(data.assignedCrew!==personId||data.assignedWeapon!==itemId(weapon)))return false;
     return true;
   }).map(item=>item.system.capacity));
@@ -92,7 +103,7 @@ export function planAimingAssignment(items,crew,{itemId:aidId,person,weaponId}={
   const weapon=items.find(item=>itemId(item)===weaponId);
   if(!weapon||weapon.type!=="weapon"||weapon.system.location==="cargo")throw new Error("Choose an installed weapon for this aiming aid.");
   if(DROPPED_KINDS.includes(weapon.system.kind))throw new Error("Dropped weapons cannot use an aiming aid.");
-  return {aid,member,position,weapon,update:{"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":itemId(weapon),"system.aimingWeaponType":weaponType(weapon.system),"system.aimingMount":weapon.system.mount??""}};
+  return {aid,member,position,weapon,update:{"system.aimingPosition":position,"system.assignedCrew":member.actorId,"system.assignedWeapon":itemId(weapon),"system.aimingWeaponType":weaponType(weapon.system),"system.aimingMount":weaponPosition(weapon.system)}};
 }
 
 export function planSeatAssignment(items,crew,design,{itemId:seatId,person,harness}={}) {
@@ -112,6 +123,28 @@ export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
   return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
+
+// Classic p. 53: a link between a cycle weapon and a sidecar weapon is broken
+// when the sidecar comes loose, and must be replaced. The links to break, each
+// checked through any links it contains.
+export function sidecarSpanningLinks(items) {
+  const byId=new Map(items.map(item=>[itemId(item),item]));
+  const weapons=(id,seen)=>{
+    const item=byId.get(id);
+    if(!item||seen.has(id))return [];
+    seen.add(id);
+    if(item.type==="weapon")return [item];
+    return LINK_KINDS.includes(item.system.kind)?(item.system.linkMembers??[]).flatMap(member=>weapons(member,seen)):[];
+  };
+  return items.filter(item=>LINK_KINDS.includes(item.system.kind)).map(itemId).filter(id=>{
+    const found=weapons(id,new Set());
+    return found.some(weapon=>weapon.system.onSidecar)&&found.some(weapon=>!weapon.system.onSidecar);
+  });
+}
+// A link broken that way is destroyed with no members left, which tells it from
+// one destroyed by damage. It can't be restored, only replaced.
+export const BROKEN_LINK_MESSAGE="This link is broken; replace it with a new link.";
+export const brokenLink=item=>LINK_KINDS.includes(item?.system?.kind)&&item.system.durability.value<=0&&!(item.system.linkMembers?.length);
 
 // A raise/lower mechanism a link can start (Classic p. 58): a retractable
 // wheelguard actuator or a concealed turret.
