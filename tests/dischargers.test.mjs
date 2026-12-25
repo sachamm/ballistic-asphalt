@@ -183,4 +183,9 @@ test("in play a hit on a cycle's front checks the discharger there",async()=>{
   dice(1);await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:5});
   assert.match(await turn(),/discharger check on the front 1d6 \[1\] = 1: Front charge destroyed/);
   assert.equal(front.system.durability.value,0);
+  // Through bare armor, the shot goes on to the cycle's parts, never to a live discharger outside it.
+  const spare=(await b.createEmbeddedDocuments("Item",[{...structuredClone(PRESETS.oilDischarger),name:"Second charge",system:{...structuredClone(PRESETS.oilDischarger.system),mount:"front",location:"equipment"}}]),b.items.find(item=>item.name==="Second charge"));
+  b.system.armor.front.value=0;
+  await turn();dice(6);await command("attack",a,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,person:p.id,side:"front",modifier:5});await turn();
+  assert.equal(spare.system.durability.value,1);
 });

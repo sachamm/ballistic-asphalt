@@ -25,7 +25,7 @@ export function dischargerErrors(items,body) {
   const mounted=items.map(item=>item.system??item).filter(data=>isDischarger(data)&&data.location!=="cargo"),errors=[];
   if(!mounted.length)return errors;
   if(mounted.some(data=>data.onSidecar))errors.push("Mount dischargers on the main vehicle, not a sidecar.");
-  if(mounted.some(data=>!DISCHARGER_FACINGS.includes(data.mount)))errors.push("A discharger is fixed to one facing: front, rear, left, right, top or underbody.");
+  if(mounted.some(data=>!data.onSidecar&&!DISCHARGER_FACINGS.includes(data.mount)))errors.push("A discharger is fixed to one facing: front, rear, left, right, top or underbody.");
   if(mounted.some(data=>(data.quantity??1)!==1))errors.push("Record each discharger as a separate item.");
   const capacity=dischargerCapacity(body);
   for(const facing of DISCHARGER_FACINGS) {
