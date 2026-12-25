@@ -1455,7 +1455,7 @@ movement-left and movement-order rules. `module/sheets/phase-status.mjs` adapts 
 for the sheet. Nothing is written, and no command is enabled or disabled: the
 panel states the order of movement, not whether a particular move is legal.
 
-`tests/phase-obligations.test.mjs` (11 tests) checks the summary against the real
+`tests/phase-obligations.test.mjs` (12 tests) checks the summary against the real
 `move`, `movePedestrian`, `finishPedestrianMove` and `next` commands:
 
 - a participant the summary says must wait is refused by the service for order,

@@ -20,7 +20,7 @@ export function phaseStatusContext({sheetId,state,record,resolve,gm=false,phaseE
       lines:phaseObligationLines(obligations,{gm,phaseEndWaiting})};
   }catch{
     // A malformed record is reported by the service when a command is sent.
-    return {...ids,title:"This phase",own:"",lines:[PHASE_STATUS_UNAVAILABLE]};
+    return {...ids,title:"unavailable",own:"",lines:[PHASE_STATUS_UNAVAILABLE]};
   }
 }
 export const phaseStatusSignature=view=>JSON.stringify(view?[view.title,view.own,view.lines]:null);

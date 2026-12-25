@@ -26,8 +26,9 @@ export function phaseObligations({state,participants}) {
   const movers=participants.filter(actor=>!actor.system.destroyed)
     .map((actor,index)=>({uuid:actor.uuid,name:actor.name,onFoot:onFoot(actor),speed:orderSpeed(actor),remaining:participantMovementLeft(actor,state),index}))
     .filter(mover=>mover.remaining>0);
-  for(const mover of movers)mover.waitsFor=movers.filter(other=>other.uuid!==mover.uuid&&movesBefore(other,mover)).map(other=>other.name);
+  // Sorted first, so each waiting list reads in movement order too.
   movers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||a.index-b.index);
+  for(const mover of movers)mover.waitsFor=movers.filter(other=>other.uuid!==mover.uuid&&movesBefore(other,mover)).map(other=>other.name);
   const notes=(Array.isArray(state.reconcile)?state.reconcile:[]).filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>note.text);
   return {
     turn:state.turn,phase:state.phase,
@@ -71,7 +72,7 @@ export function phaseObligationLines(obligations,{gm=false,phaseEndWaiting=false
     if(waiting.length)lines.push(`Then: ${list(waiting.map(mover=>`${mover.name} (${inches(mover.remaining)} left)`))}.`);
     blocks.push(`movement by ${list(movers.map(mover=>mover.name))}`);
   }else lines.push("Movement is resolved for every participant.");
-  if(obligations.sweeps)blocks.push("an area-sweep casualty selection");
+  if(obligations.sweeps)blocks.push(obligations.sweeps===1?"an area-sweep casualty selection":`${obligations.sweeps} area-sweep casualty selections`);
   if(obligations.attacks)lines.push(`${count(obligations.attacks,"hit is","hits are")} queued and will be applied when the phase ends.`);
   if(obligations.grenades)lines.push(`${count(obligations.grenades,"grenade is","grenades are")} in flight or on a timer.`);
   for(const text of obligations.unresolved)lines.push(`Unresolved, waiting for the GM to reconcile: ${text}`);

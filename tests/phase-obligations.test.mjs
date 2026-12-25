@@ -74,6 +74,15 @@ test("a faster vehicle makes the pedestrian wait, as the step service does",asyn
   await assert.rejects(command("movePedestrian",person,{dx:1,dy:0}),/Racer has faster movement to resolve first/);
 });
 
+test("a record that waits for several others names them in movement order, whatever the encounter order",async()=>{
+  const slow=car("Slow",20,0);car("Medium",40,600);car("Fast",50,1200);canvas.scene=scene;await command("start");
+  assert.deepEqual(encounter().participants.map(uuid=>resolve(uuid).name),["Slow","Medium","Fast"]);
+  assert.equal(own(slow),"This vehicle still has 1″ to move, after Fast and Medium.");
+  assert.equal(phaseObligationLines(obligations())[1],"Then: Medium (1″ left) and Slow (1″ left).");
+  setSaved({...saved,pendingSweeps:[{id:"a"},{id:"b"}]});
+  assert.match(phaseObligationLines(obligations()).at(-1),/movement by Fast, Medium and Slow; 2 area-sweep casualty selections\.$/);
+});
+
 test("a destroyed participant and one with no allowance owe nothing",async()=>{
   const wreck=car("Wreck",60,0),parked=car("Parked",0,600);canvas.scene=scene;await command("start");
   wreck.system.destroyed=true;
@@ -129,7 +138,7 @@ test("a malformed participant record shows the unavailable line instead of a gue
   const actor=car("Car",20,0);canvas.scene=scene;await command("start");
   const broken={uuid:"Actor.broken",name:"Broken",type:"vehicle",system:null};
   const shown=phaseStatusContext({sheetId:"sheet",state:encounter(),record:actor,resolve:uuid=>uuid===actor.uuid?broken:resolve(uuid)});
-  assert.deepEqual([shown.own,shown.lines],["",[PHASE_STATUS_UNAVAILABLE]]);
+  assert.deepEqual([shown.title,shown.own,shown.lines],["unavailable","",[PHASE_STATUS_UNAVAILABLE]]);
 });
 
 test("the template shows the panel once, above the controls, with a polite status for the viewed record",()=>{
