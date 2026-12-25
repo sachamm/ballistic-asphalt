@@ -106,8 +106,8 @@ import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./ed
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
-import {wallBlocksSight,wallsAt,arenaWallsBetween,arenaWallFireRefusal} from "./scene-walls.mjs";
-import {lowWallBlastCover,wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./scene-walls.mjs";
+import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
@@ -725,7 +725,7 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
   }
   const from={x:point.x*shape.scale,y:point.y*shape.scale},to={x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale};
   // A low arena wall between the blast and someone lying down is solid cover (#12, the coordinator's reading).
-  if(lowWallBlastCover({low:arenaWallsBetween(wallsAt(target),from,to).low,prone:target.actor.system.pedestrian?.prone===true}))return true;
+  if(lowWallShields(scene,null,point,shape.pose,target.actor.system,{where:wallsAt(target),scale:shape.scale}))return true;
   return wallBlocksSight(wallsAt(target),from,to);
 }
 // The exposed pedestrians a burst reaches, uncovered, from the scene as it is. With `levels` (a road field's), only counters on those levels (#204).

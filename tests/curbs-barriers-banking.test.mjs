@@ -336,3 +336,39 @@ test("the form shows each kind's own fields: DP and wall for a fixed obstacle, n
   assert.deepEqual(terrainFormData({kind:"crashBarrier",dp:"40",wall:"heavy"}),{kind:"crashBarrier"});
   assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"",wall:"low"}),{kind:"fixedObstacle",dp:80,wall:"low"});
 });
+
+// --- Notes from the review of #292 ---
+
+test("a grenade blast beside a crash barrier leaves it unchanged and reports nothing for it",async()=>{
+  const {blastFixedObstacles}=await import("../module/services/grenade-obstacles.mjs");
+  canvas.scene=scene;const barrier=terrainRegion("Armco",{kind:"crashBarrier"},[rect(100,100,50,50)]),tag=JSON.stringify(barrier.source.flags);
+  assert.deepEqual(await blastFixedObstacles({id:"g1",type:"fragmentation",position:{x:1.25,y:0.75}},scene,4,{scale:100}),[]);
+  assert.equal(JSON.stringify(barrier.source.flags),tag);
+  // The same blast does reach a fixed obstacle there.
+  terrainRegion("Block",{kind:"fixedObstacle",dp:10},[rect(100,100,50,50)]);
+  assert.deepEqual(await blastFixedObstacles({id:"g2",type:"fragmentation",position:{x:1.25,y:0.75}},scene,4,{scale:100}),["Block: 4 structural damage, DP 10 to 6"]);
+});
+
+for(const [label,payload] of [["swerve",{kind:"swerve",angle:15}],["controlled skid",{kind:"controlledSkid",angle:15,skid:0.25}]])
+  test(`a ${label} in a banked Region uses the bank: a level easier toward the inside, a level harder away from it`,async()=>{
+    // Inside to the east; facing up the map, a positive angle is toward the inside.
+    const run=async(angle,banked)=>{
+      resetGameplay();const {car,move}=await moving({speed:30,handling:6});
+      if(banked)terrainRegion("Curve",{kind:"banked",direction:90,steep:false},[rect(0,300,600,400)]);
+      return {report:await move({...payload,angle}),handling:car.system.handling};
+    };
+    const flat=await run(15,false),inward=await run(15,true),outward=await run(-15,true);
+    assert.doesNotMatch(flat.report,/banked turn/);assert.match(inward.report,/banked turn Curve: Inside to vehicle's right/);
+    assert.equal(inward.handling,flat.handling+1);assert.equal(outward.handling,flat.handling-1);
+    assert.equal((await run(-15,false)).handling,flat.handling);
+  });
+
+// As built: these Regions are for vehicles. A pedestrian's step onto one is an ordinary step.
+for(const terrain of [{kind:"curb"},{kind:"crashBarrier"},{kind:"banked",direction:90,steep:false}])
+  test(`a pedestrian stepping onto a ${terrain.kind} Region takes an ordinary step, with no hazard, stop or refusal`,async()=>{
+    const walker=driver("Walker");walker.system.pedestrian={pace:"run"};game.actors.push(walker);
+    const counter=token(walker,100,400,0);canvas.scene=scene;await command("start");
+    terrainRegion("Marked",terrain,[rect(counter.x+25,counter.y-100,50,300)]);const x=counter.x;
+    assert.equal(await command("movePedestrian",walker,{dx:1,dy:0}),"Walker: moved one quarter-inch square; 0.25/0.25 this phase.");
+    assert.equal(counter.x,x+25);assert.equal(walker.system.pedestrian.prone,false);assert.equal(walker.system.pedestrian.cover??null,null);
+  });
