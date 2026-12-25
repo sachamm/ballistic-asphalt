@@ -100,3 +100,13 @@ test("a car that drives onto the wide part of a heavy slick is on oil",async()=>
   assert.match(report,/oil/);
   assert.ok(drawing.getFlag("ballistic-asphalt","hazard").contacts?.[b.uuid]||(drawing.getFlag("ballistic-asphalt","hazard").checked??[]).includes(b.uuid));
 });
+
+test("a heavy dispenser's load goes onto its larger counter",async()=>{
+  const hot=await dropped("heavyBurningOilHighTemperature");
+  assert.deepEqual(hot.box,[-25,500,100,200]);
+  assert.deepEqual([hot.flag.load,hot.flag.sourceKind,hot.flag.burnsOut-hot.flag.ignites],["highTemperature","burningOil",10]);
+  resetGameplay();
+  const glow=await dropped("heavyPaintGlowPaint");
+  assert.deepEqual(glow.box,[-25,500,100,200]);
+  assert.deepEqual([glow.flag.kind,glow.flag.load],["paint","glow"]);
+});
