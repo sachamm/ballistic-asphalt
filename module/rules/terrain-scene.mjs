@@ -288,8 +288,11 @@ export function precedes(item,event,rank=zoneRank) {
 // before the first sample with no later entry is placed at the start only if
 // contact continued after the start (contactAfterStart).
 // With `regions` (the list given to detectTerrainRegions), `order` is each
-// Region's scene order; otherwise it is the contact order.
-export function terrainEventCandidates(contacts,regions=null) {
+// Region's scene order; otherwise it is the contact order. With
+// `waterControlLoss` (a bootlegger or T-stop stage, Sacha's ruling of
+// 2026-12-24), water already under the counter as the stage begins is reached
+// at the start: one candidate at index 0 for each such water Region.
+export function terrainEventCandidates(contacts,regions=null,{waterControlLoss=false}={}) {
   if(!Array.isArray(contacts))throw new RangeError("Contacts must be an array.");
   const raw=[];
   contacts.forEach((contact,position)=>{
@@ -299,6 +302,7 @@ export function terrainEventCandidates(contacts,regions=null) {
       if(entry)raw.push({contact,order,index:entry.index,pose:entry.pose,first:true});
       else if(contact.entered||contact.contactAfterStart)raw.push({contact,order,index:contact.firstContactIndex,pose:contact.firstContactPose,first:true});
     } else if(["debris","obstacle","water","ditch"].includes(contact.kind)) {
+      if(waterControlLoss&&contact.kind==="water"&&contact.startedInside)raw.push({contact,order,index:0,pose:contact.firstContactPose,first:false,atStart:true});
       for(const event of entryEvents(contact))raw.push({contact,order,...event});
     }
   });
@@ -320,17 +324,28 @@ export function terrainEventCandidates(contacts,regions=null) {
 // `countedThisPhase` lists the ids already met this phase, including those the
 // vehicle was on when the phase began, and a repeat entry has no effect. The
 // resolver's `counted` is that list with what this move has reached.
-const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required"]);
+// `waterControlLoss`: a bootlegger or T-stop stage whose maneuver is over D3
+// (Sacha's ruling, 2026-12-24): the vehicle loses control when it reaches
+// water, at that entry or, for water already under it, at the stage's start.
+// The loss is a "control-loss" step in place of the water hazard; it stops
+// the move. Only the first water reached does this.
+const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required","water-control-loss"]);
 export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch"]);
-export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[]}={}) {
+export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[],waterControlLoss=false}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
-  let debrisTriggered=false;
+  let debrisTriggered=false,controlLost=false;
+  const loss=(id,name,kind,atStart)=>{controlLost=true;return {type:"control-loss",id,name,kind,code:"water-control-loss",...(atStart?{atStart:true}:{})};};
   const noted=new Set(),counted=new Set(countedThisPhase);
   return {
     get debrisTriggered(){return debrisTriggered;},
     get counted(){return [...counted];},
     next(candidate,halted=null,haltedBy=null) {
       const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
+      // Water under the counter as a bootlegger or T-stop stage begins: control is lost there.
+      if(candidate.atStart) {
+        if(halted||controlLost||!waterControlLoss)return null;
+        return {id,name,kind,index,pose,afterStop:false,halts:true,debrisHit:false,steps:[{...loss(id,name,kind,true),pose}]};
+      }
       // A repeat: entered before in this move, already met this phase, or under the counter as the move began.
       const repeat=COUNTED_KINDS.includes(kind)&&(!first||counted.has(id));
       if(halted) {
@@ -354,7 +369,9 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       } else if(kind==="water"||kind==="ditch") {
         if(kind==="water") {
           const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
-          if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
+          // Control already lost on reaching the water: no separate water hazard for this entry.
+          if(waterControlLoss&&!controlLost)own.push(loss(id,name,kind,false));
+          else if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
           own.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
         } else {
           const effect=ditchCrossingResult({widthFeet:region.widthFeet,speed:mph,hasRamp:Boolean(region.hasRamp)});
@@ -379,7 +396,7 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
 export function terrainMovementPlan(contacts,options={}) {
   const resolver=terrainEventResolver(options);
   const events=[];let stop=null;
-  for(const candidate of terrainEventCandidates(contacts,options.regions??null)) {
+  for(const candidate of terrainEventCandidates(contacts,options.regions??null,options)) {
     const event=resolver.next(candidate,stop?.name??null,stop?.id??null);
     if(!event)continue;
     events.push(event);

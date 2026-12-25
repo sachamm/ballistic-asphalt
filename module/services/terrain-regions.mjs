@@ -82,7 +82,8 @@ function noteText(step) {
 // Read-only pass: this move's terrain candidates in path order and a resolver
 // that settles each one as processZones reaches it among the road-field events.
 // arrival: a jump landing; Regions under it are fresh entries.
-export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=false}) {
+// waterLoss: a bootlegger or T-stop stage that loses control on reaching water (Sacha's ruling, 2026-12-24).
+export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=false,waterLoss=null}) {
   const none={reports:[],candidates:[],resolver:null,phase:null,stop:null};
   if(actor?.type!=="vehicle"||!Array.isArray(path)||path.length<2)return none;
   const geometry=tokenPose(token);
@@ -100,11 +101,11 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   // earlier this phase, and those under the counter as this move begins. A jump landing's ground is a fresh
   // contact (Sacha's confirmation of 2026-12-23, #206), so it starts from none.
   const countedThisPhase=arrival?[]:[...new Set([...countedRecord(local,phase),...contacts.filter(contact=>contact.startedInside&&COUNTED_KINDS.includes(contact.kind)).map(contact=>contact.id)])];
-  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,countedThisPhase,regions};
+  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,countedThisPhase,waterControlLoss:Boolean(waterLoss),regions};
   // Terrain stops depend only on geometry, speed and suspension, never on dice,
   // so the first one (`stop`) is known before anything resolves.
   const {stop}=terrainMovementPlan(contacts,options);
-  return {reports,candidates:terrainEventCandidates(contacts,regions),resolver:terrainEventResolver(options),phase,stop};
+  return {reports,candidates:terrainEventCandidates(contacts,regions,options),resolver:terrainEventResolver(options),phase,stop};
 }
 
 // Resolves one terrain event. Every automated step happens at its own contact
@@ -112,15 +113,20 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
 // `tiresAt(tires, pose)`, which must resolve control, tire-loss hazards and
 // crash headings at that pose; this module never reaches a lookup that
 // defaults to the token's saved final position.
-export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,hazardAt,tiresAt}) {
+// `lossAt(pose)` (a bootlegger or T-stop stage) resolves the loss of control on reaching water.
+export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,hazardAt,tiresAt,lossAt=null}) {
   const reports=[];
   if(event.debrisHit)await actor.update({"system.turnState.terrainDebrisPhase":phase});
-  // Recorded before the event's effects, so a later move this phase does not count it again.
-  if(event.counted)reports.push(...await saveCountedTerrain(actor,phase,event.counted));
+  // Recorded before the event's effects, so a later move this phase does not count it again. An unconfirmed
+  // save is reported once, by settleCountedTerrain after the move, which saves the whole set again.
+  if(event.counted)await saveCountedTerrain(actor,phase,event.counted);
   for(const step of event.steps) {
     if(step.type!=="note"&&!step.pose)throw new Error("Terrain effects need their contact position.");
     const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
-    if(step.type==="tires") {
+    if(step.type==="control-loss") {
+      if(!step.pose||!lossAt)throw new Error("A loss of control on reaching water needs its contact position.");
+      reports.push(`${label}: ${step.atStart?"in the water as this stage begins":"reaches the water"}, so the vehicle loses control; ${await lossAt(step.pose)}`);
+    } else if(step.type==="tires") {
       const tires=[],lines=[];let damaged=false;
       for(const [index,tire]of actor.system.tires.entries()) {
         const copy={...(tire.toObject?.()??tire)};
@@ -150,7 +156,7 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
 // The debris, obstacle, water and ditch Regions already met in `phase`, as saved.
 function countedRecord(local,phase) {
   const record=local?.terrainCounted;
-  return record?.phase===phase&&Array.isArray(record.ids)?record.ids.filter(id=>typeof id==="string"):[];
+  return record?.phase===phase&&Array.isArray(record.ids)?[...new Set(record.ids.filter(id=>typeof id==="string"))]:[];
 }
 const sameIds=(a,b)=>a.length===b.length&&a.every(id=>b.includes(id));
 // Adds `reached` to the Regions saved as met this phase, confirmed by reading back; an unconfirmed save is
@@ -168,6 +174,36 @@ async function saveCountedTerrain(actor,phase,reached) {
 export async function settleCountedTerrain(actor,terrain) {
   if(!terrain?.resolver||!terrain.phase)return [];
   return saveCountedTerrain(actor,terrain.phase,terrain.resolver.counted);
+}
+
+// For a move that does not resolve zone events (a roll or vault): the Regions under the counter at `pose`, where
+// it began, are recorded as met this phase, as an ordinary move records them.
+export async function countTerrainUnder(actor,token,pose,state,{tokenPose}) {
+  return settleCountedTerrain(actor,planTerrainRegions(actor,token,[pose,{...pose}],state,{tokenPose}));
+}
+
+// Sacha's ruling of 2026-12-24 (#245, reading 4): a hazard met during a move uses the worst surface under the
+// counter where it happens. Returns pose => surface kind, or null where the scene has no surface rules (the
+// recorded surface then applies). The scene is read on the first hazard; if it cannot be read, the hazard uses
+// the recorded surface and the GM is told once.
+export function surfaceReader(actor,token,{tokenPose}) {
+  let read=null;
+  const reader=()=>{
+    if(read)return read;
+    try {
+      const geometry=tokenPose(token);
+      const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+      const setting=sceneUnmarkedGround(token.parent);
+      if(!surfaceRulesApply(regions,setting))return read=()=>null;
+      const design=actor.system.design??{},shape={length:geometry.length,width:geometry.width,body:design.body,reversed:Boolean(design.reversed)};
+      return read=pose=>footprintSurface(regions,pose,shape,setting).surface;
+    } catch(error) {
+      console.warn("ballistic-asphalt | surface under a hazard not read",error);
+      gmNotice(`${actor.name}: the surface under a hazard could not be read (${failureText(error)}); the recorded surface was used.`);
+      return read=()=>null;
+    }
+  };
+  return pose=>pose?reader()(pose):null;
 }
 
 // Classic p. 37 with Sacha's 2026-12-23 decision (#13): where a forced move of

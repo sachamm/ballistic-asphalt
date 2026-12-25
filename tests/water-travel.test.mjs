@@ -7,6 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {waterUnder,waterManeuverLimit,waterManeuverRefusal,waterTurnDeceleration} from "../module/rules/terrain-scene.mjs";
 import {movementAvailabilityContext} from "../module/sheets/movement-availability.mjs";
+import {movementSchedule} from "../module/rules/movement.mjs";
 import {phaseKey,previewMove,clearPreview,AMBIGUOUS_COUNTER} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,RegionDocument,Collection,gmNotices} from "./support/gameplay-fixture.mjs";
 
@@ -362,15 +363,93 @@ test("a stop record that saves without its speed is reported as inconsistent, no
   assert.equal(car.system.speed,10);assert.equal(car.system.turnState.stopStamp,9);
 });
 
-test("water added on a pending bootlegger's path after it began is flagged for the GM when the stage resolves (pre-review)",async()=>{
-  const {car,counter,move}=await moving({speed:30});
-  await move({kind:"bootlegger",angle:15});
-  assert.equal(car.system.turnState.special.kind,"bootlegger");
-  terrainRegion("Flood",{kind:"water",depthFeet:1},[rect(0,0,800,1000)]);
+// Sacha's ruling, 2026-12-24 (Classic p. 24): water added or moved onto the path of a bootlegger or T-stop under
+// way makes the car lose control when it reaches it, rolling on the crash table from that point. The
+// coordinator's readings: only for a maneuver over D3; Crash Table 1 with the maneuver's own control
+// difficulty and crash modifier; at the water's entry, with no D2 water hazard for that entry.
+// After the first stage, a T-stop begun at 35 mph is sideways at 15 mph with its leading edge at y 350 px;
+// a bootlegger begun at 30 mph is sideways at 30 mph.
+async function pendingSpecial(kind,speed,water) {
+  const f=await moving({speed});
+  await f.move({kind,angle:15});
+  assert.equal(f.car.system.turnState.special.kind,kind);
+  terrainRegion("Flood",{kind:"water",depthFeet:1},[water]);
+  // On to the next phase in which the vehicle has movement.
+  await command("next");
+  while(movementSchedule(f.car.system.speed)[saved.phase-1]<=0)await command("next");
+  return {...f,stage:()=>command("continueSpecial",f.car,{tokenUuid:f.counter.uuid})};
+}
+
+test("a bootlegger whose second stage begins in water added since loses control there at its own speed, once",async()=>{
+  const {car,stage}=await pendingSpecial("bootlegger",30,rect(0,0,800,1000));
+  const report=await stage();
+  assert.match(report,/^Car: reversal ends in a crash; 30 mph\. Car, Flood \(water\): in the water as this stage begins, so the vehicle loses control; control lost; no control die; crash table 1 at D7, 30 mph; next movement: /);
+  assert.doesNotMatch(report,/D2 hazard|GM rules/);
+  assert.equal(car.system.speed,30);assert.equal(car.system.turnState.special,null);assert.ok(car.system.turnState.crash);
+  assert.equal(car.system.turnState.stopStamp,undefined);
+  // A retry cannot apply it again: the maneuver is over and the crash is pending.
+  const crash=JSON.stringify(car.system.turnState.crash);
+  await assert.rejects(stage(),/No special maneuver is pending/);
+  assert.equal(JSON.stringify(car.system.turnState.crash),crash);assert.equal(car.system.speed,30);
+});
+
+test("a T-stop over D3 that reaches water a quarter inch into its slide crashes at the speed it has there",async()=>{
+  // Water up to y 325 px: reached after 0.25 in of the 0.75 in slide, so 15 - 5 = 10 mph.
+  const {car,stage}=await pendingSpecial("tStop",35,rect(0,0,800,325));
+  const tires=car.system.tires.map(tire=>tire.value);
+  const report=await stage();
+  assert.match(report,/^Car: sideways stop ends in a crash; 10 mph\. Car, Flood \(water\): reaches the water, so the vehicle loses control; control lost; no control die; crash table 1 at D4, 10 mph; next movement: /);
+  assert.match(report,/Car, Flood \(water\): 1 ft of water \(limit 1\.5 ft\)/);
+  assert.doesNotMatch(report,/D2 hazard/);
+  assert.equal(car.system.speed,10);assert.equal(car.system.turnState.special,null);assert.ok(car.system.turnState.crash);
+  // The T-stop's crash modifier (+2 at 35 mph) is the one its failed control roll uses.
+  assert.equal(car.system.turnState.crash.total,6);
+  assert.equal(car.system.turnState.stopStamp,undefined);assert.deepEqual(car.system.tires.map(tire=>tire.value),tires);
+  await assert.rejects(stage(),/No special maneuver is pending/);
+  assert.equal(car.system.speed,10);
+});
+
+test("a T-stop of D3 or less carries on through water added since, with the usual water hazard",async()=>{
+  // Water up to y 340 px, reached 0.1 in into the slide.
+  const {car,stage}=await pendingSpecial("tStop",30,rect(0,0,800,340));
+  const report=await stage();
+  assert.doesNotMatch(report,/loses control/);
+  assert.match(report,/Car, Flood \(water\): D2 hazard/);
+  assert.equal(car.system.turnState.special,null);
+});
+
+test("debris on the bootlegger's second stage that already cost control leaves the water after it untouched",async()=>{
+  // The debris (up to y 370 px) is reached before the water (up to y 300 px).
+  const {car,stage}=await pendingSpecial("bootlegger",30,rect(0,0,800,300));
+  terrainRegion("Junk",{kind:"debris"},[rect(0,0,800,370)]);
+  car.system.handling=-6;
+  const report=await stage();
+  assert.match(report,/Car, Junk \(debris\): D1 hazard; handling -6; 1d6 3, control target 4, lost; next movement: /);
+  assert.match(report,/Car, Flood \(water\): also touched after loss of control at Junk; not applied/);
+  assert.doesNotMatch(report,/loses control/);
+  assert.equal(car.system.speed,30);assert.equal((report.match(/next movement/g)??[]).length,1);
+});
+
+test("a bootlegger's second stage that loses control to anything else keeps the speed it began with (Classic p. 13)",async()=>{
+  const f=await moving({speed:30});
+  await f.move({kind:"bootlegger",angle:15});
   await command("next");await command("next");
-  const report=await command("continueSpecial",car,{tokenUuid:counter.uuid});
-  assert.match(report,/Car: this stage crosses water \(Flood\) that was not on its path when the bootlegger reversal began; GM rules on it/);
-  assert.equal(car.system.speed,0);assert.equal(car.system.turnState.special,null);
+  // Debris across the stage: its D1 hazard at 30 mph with handling -6 is lost on the fixture's roll of 3.
+  terrainRegion("Junk",{kind:"debris"},[rect(0,0,800,370)]);
+  f.car.system.handling=-6;
+  const report=await command("continueSpecial",f.car,{tokenUuid:f.counter.uuid});
+  assert.match(report,/^Car: reversal ends in a crash; 30 mph\./);
+  assert.match(report,/Car, Junk \(debris\): D1 hazard; handling -6; 1d6 3, control target 4, lost; next movement: /);
+  assert.equal(f.car.system.speed,30);assert.ok(f.car.system.turnState.crash);assert.equal(f.car.system.turnState.stopStamp,undefined);
+});
+
+test("a bootlegger's second stage that keeps control stops as before",async()=>{
+  const f=await moving({speed:30});
+  await f.move({kind:"bootlegger",angle:15});
+  await command("next");await command("next");
+  const report=await command("continueSpecial",f.car,{tokenUuid:f.counter.uuid});
+  assert.match(report,/^Car: reversal complete; 0 mph\./);
+  assert.equal(f.car.system.speed,0);assert.equal(f.car.system.turnState.special,null);assert.equal(typeof f.car.system.turnState.stopStamp,"number");
 });
 
 test("the water at a point is every water Region containing it",async()=>{
@@ -414,4 +493,26 @@ test("a field is submerged only when every cell's corners and centre lie in wate
   assert.equal(waterSubmerges([box("mud","offroad",0,0,2,2)],field,shape),false);
   // Turned a quarter: the field lies across, x 0.5-1.5.
   assert.equal(waterSubmerges([box("strip","water",0.5,0.75,1,0.5)],{...field,rotation:90},shape),true);
+});
+
+// Water on off-road ground (Sacha, 2026-12-24: "both apply"): the water adds no maneuver penalty of its own, but the
+// off-road +D1, handling difference and wear still count.
+test("a maneuver in water on off-road ground takes the off-road level and nothing for the water, and wear still runs",async()=>{
+  const results=[];
+  for(const water of [false,true]) {
+    resetGameplay();
+    const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=30;car.system.design.suspension="heavy";
+    await command("conditions",car,{surface:"offroad",weather:"dry",bank:"flat"});
+    assert.equal(car.system.handlingClass,0);
+    const counter=token(car,150,500,0);canvas.scene=scene;
+    terrainRegion("Field",{kind:"offroad"},[rect(0,0,600,800)]);
+    if(water)terrainRegion("Creek",{kind:"water",depthFeet:1},[AROUND]);
+    assert.match(await command("start"),/Car, off-road wear: 2d6 6: no damage\./);
+    // A D1 bend at handling 0: D1 off-road makes it D2 either way.
+    const report=await command("move",car,{kind:"bend",angle:15,distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)});
+    assert.match(report,/handling -2; no control roll required/,`water ${water}: ${report}`);
+    assert.equal(car.system.handling,-2);assert.equal(car.system.conditions.surface,"offroad");
+    results.push(car.system.handling);
+  }
+  assert.equal(results[0],results[1]);
 });

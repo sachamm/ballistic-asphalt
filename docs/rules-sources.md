@@ -98,8 +98,19 @@ How it is built (my implementation choices, not ruled on):
   was on when the phase began is counted, and each Region it reaches. The
   record is written before a counted event's effects and again after the
   move's terrain events, each time read back; a save that is not confirmed is
-  reported for the GM and does not stop the move. A record from another phase
-  is ignored.
+  reported for the GM once, at the end of the move, and does not stop the move.
+  A record from another phase is ignored.
+- `turnState` is a free-form `ObjectField` in the vehicle data model
+  (`module/data-models/records.mjs`), not a `SchemaField`. Foundry v14's
+  `ObjectField` cleaning keeps every key of a plain object, so
+  `turnState.terrainCounted` survives cleaning like the other turn-state keys
+  (`crash`, `special`). The tests run without Foundry's data models, so no
+  test loads the real model; this is checked against Foundry's `fields.mjs`.
+- The ids are deduplicated before saving.
+- A crash movement that skips the terrain walk (a roll or a vault, which only
+  checks for fixed obstacles) still adds the Regions under the counter where it
+  began. A later move that phase therefore does not count them again. Jumps and
+  falls keep the landing as a fresh contact (below).
 - Continuous effects are unchanged: water speed loss at the end of the turn
   and drowning are not entries. A different water Region (a deeper one, say)
   is a different Region and resolves on entry.
@@ -108,6 +119,10 @@ How it is built (my implementation choices, not ruled on):
   met earlier that phase. What it reaches is added to the phase's record.
 - A Region under the counter as a move begins is taken as already met, even
   when the counter was put there by hand between moves rather than by a move.
+
+The coordinator's decisions on #279's review (2026-12-24): keep the jump landing
+as a fresh contact, keep a counter placed by hand as already having met what is
+under it, and leave the `docs/classic-procedures.json` worksheet as it is.
 
 Tests: the "once per phase" cases at the end of `tests/terrain-regions.test.mjs`
 and the rewritten re-entry cases there.
@@ -302,7 +317,7 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   terrain stop or the loss-of-control event), or at the end of the move.
 - **Repeat entries (Sacha's ruling, 2026-12-24):** each debris, obstacle,
   water or ditch Region counts once per phase; see "Repeat entries: Sacha's
-  ruling" below. A repeat has no effect, no GM note and no stop. Debris stays
+  ruling" above. A repeat has no effect, no GM note and no stop. Debris stays
   at one hit per phase in total. After a stop, each Region not yet met is
   listed once, and debris that can no longer hit this phase is not listed. A road field the vehicle already
   occupied is not an event, unless burning oil is due to burn again.
@@ -312,7 +327,7 @@ Hazards use the ordinary control workflow, so road conditions still modify them
 for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions,
 ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
 the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering a Region already met this phase
-has no effect (Sacha's ruling of 2026-12-24, "Repeat entries: Sacha's ruling" below).
+has no effect (Sacha's ruling of 2026-12-24, "Repeat entries: Sacha's ruling" above).
 Pedestrian terrain effects and live Foundry v14 verification remain open under
 issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
 December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,
@@ -411,33 +426,66 @@ How it is built:
   surface: on a scene without surface rules, when the surface is left to the
   GM or not confirmed saved, and when the GM sets the road conditions.
 
-My implementation readings, not confirmed by Sacha:
+Sacha's rulings of 2026-12-24 on the readings put to them (#245): readings 1–3
+below are confirmed as built, and reading 4 is replaced ("option a").
 
-- A scene with no surface Regions and no unmarked-ground setting keeps the
-  GM's recorded surface, as before. The road default applies once a scene has
-  a surface Region, so older scenes with hand-set surfaces are not reset.
-- Sacha's ruling: the move that crosses onto a worse surface already counts
-  as being on it. So the maneuver control check for that move uses the worst
-  surface along the move for its difficulty and also for its handling. That
-  means the off-road handling difference (p. 23), including the loss of the
-  radial-tire bonus, and the off-road crash-table modifier. The recorded
-  surface still changes only after the move, and the handling class and
-  handling status change with it then. The handling status saved by the check
-  is measured against the recorded surface, so the off-road difference is not
-  counted twice. Hazards met during the move still use the recorded surface.
-- A Region counts when it overlaps the counter's interior. A Region that only
-  meets the counter's edge does not count, as edge-to-edge contact counts for
-  nothing elsewhere in the terrain rules. Unmarked ground is found by testing
-  15 points spread over the counter (its corners, edge midpoints, quarter
-  points and centre), so a sliver of unmarked ground between those points
-  can be missed.
-- A counter in flight is off the ground and uses no surface.
+- **Scenes without surface rules (confirmed).** A scene with no surface
+  Regions and no unmarked-ground setting keeps the GM's recorded surface, as
+  before. The road default applies once a scene has a surface Region, unless
+  the scene is set to off-road, so older scenes with hand-set surfaces are not
+  reset.
+- **Interior overlap and sample points (confirmed).** A Region counts when it
+  overlaps the counter's interior. A Region that only meets the counter's edge
+  does not count, as edge-to-edge contact counts for nothing elsewhere in the
+  terrain rules. Unmarked ground is found by testing 15 points spread over the
+  counter (its corners, edge midpoints, quarter points and centre), so a
+  sliver of unmarked ground between those points can be missed.
+- **In flight (confirmed).** A counter in flight is off the ground and uses no
+  surface.
+- **Hazards where they happen (ruled, "option a").** Sacha: "A hazard uses the
+  worst surface under the car at the point where it happens. Oil already works
+  from that point." (Replaced: hazards met during a move used the recorded
+  surface.)
+
+The maneuver check (Sacha's ruling of 2026-12-23): the move that crosses onto a
+worse surface already counts as being on it. So the maneuver control check for
+that move uses the worst surface along the move for its difficulty and also for
+its handling. That means the off-road handling difference (p. 23), including
+the loss of the radial-tire bonus, and the off-road crash-table modifier. The
+recorded surface still changes only after the move, and the handling class and
+handling status change with it then. The handling status saved by the check is
+measured against the recorded surface, so the off-road difference is not
+counted twice.
+
+The coordinator's readings of the hazard ruling, as built (2026-12-24):
+
+- A hazard uses the same surface calculation as the maneuver check: gravel
+  adds +D1 to the hazard, off-road adds no level but brings its handling
+  difference and crash-table modifier, and nothing is counted twice when the
+  recorded surface changes at the end of the move.
+- The straddle +D1 never applies to a hazard.
+- The point is the hazard's exact entry pose (the worst surface under the
+  whole counter there, read by `surfaceReader` in
+  `module/services/terrain-regions.mjs`).
+- A scene without surface rules keeps the recorded surface, and so does a
+  hazard outside a move (a hit, a tire loss between moves).
+
+My choices: the edge-drop hazard is checked after the move, at the counter's
+final position (see Scene edges), once the surface there has been recorded, so
+it already uses the surface at its own point. A maneuver's own control check keeps the
+surface along its path, as before.
+
+My choice: the scene's surface Regions are read only when the first hazard of
+the move needs them. If they cannot be read, the hazard falls back to the
+recorded surface and the GM is told once.
 - Evening-out (Sacha's ruling of 2026-12-24, see Evening-out below) may
   put the car on a different surface. After the shift the surface and the
   straddle are settled for the whole counter by `settleSurfaceRegion`, as
   after an ordinary move.
 
-Tests: `tests/surface-footprint.test.mjs`, the updated cases in
+Tests: `tests/surface-footprint.test.mjs` (including debris met on gravel,
+on the road after gravel, and off-road with and without off-road suspension),
+the updated cases in
 `tests/terrain-surfaces.test.mjs`, and the unmarked-ground case in
 `tests/movement-scene-inputs.test.mjs`.
 
@@ -543,10 +591,10 @@ too.
   bootlegger or T-stop, the later stages are checked before it starts, along
   the path the continuation will take on the saved travel heading: the
   bootlegger's second stage, or the rest of the T-stop's slide after its first
-  1 in step (the T-stop loses 20 mph per inch, p. 13). If water is added or
-  moved onto a stage's path after the maneuver began, the stage still
-  resolves (refusing it would strand the vehicle mid-maneuver) and its report
-  asks the GM to rule on it. A speed change
+  1 in step (the T-stop loses 20 mph per inch, p. 13). Water added or moved
+  onto a stage's path after the maneuver began is Sacha's ruling of
+  2026-12-24, below. (Replaced: the stage resolved and its report asked the GM
+  to rule.) A speed change
   refuses braking over D3 while the vehicle's counter is in water. Outside a
   move command, that counter is the token actor's own token or the vehicle's
   single linked counter across all scenes. Unlinked copies are ignored. Two
@@ -590,6 +638,61 @@ are confirmed as built, and in-between depths are now ruled.
   multiples.) Depths past the vehicle's limit still get no speed loss; the
   vehicle drowns out instead (see Drowning out). The "in water" test and the
   depth limits are unchanged.
+
+### Water on a running bootlegger or T-stop: Sacha's ruling, December 24, 2026 (Issue #13)
+
+Classic p. 24 refuses a maneuver over D3 in water but does not say what happens
+when water is added or moved onto the path of a bootlegger or T-stop already
+under way. Sacha ruled (2026-12-24): the "car loses control when it reaches the
+water". The option put to Sacha added that it rolls on the crash table from
+that point.
+
+The coordinator's readings, as built:
+
+- It applies only when the maneuver's base difficulty is over D3 (a bootlegger,
+  or a T-stop begun above 30 mph). A T-stop of D3 or less goes through water
+  as ordinary water travel.
+- The roll is on Crash Table 1 with the maneuver's own failed-roll modifiers
+  (the T-stop's crash modifier). The difficulty is the one saved on the
+  maneuver record when it began (the base difficulty for older records).
+- No control die is rolled and handling is left as it is: the vehicle goes
+  straight to the crash table.
+- The loss happens at the exact water entry in the path-ordered terrain walk,
+  and no D2 water hazard is rolled for that entry. Water already under the car
+  when the stage begins counts as reached at the start position.
+- The speed used is the speed the stage began at for a bootlegger. For a
+  T-stop it is that speed less 20 mph for each inch slid before the water.
+  That speed is also the saved speed.
+- Water speed loss and drowning work as before. The pending stage is cancelled
+  as any other crash cancels it. A retry is refused because no stage is
+  pending, so the loss is never applied twice.
+- An earlier event in the same stage that already cost control comes first:
+  the water is then listed as touched after the loss of control and not
+  applied.
+
+Separately, the coordinator asked that other losses of control during a
+bootlegger's second stage use the same speed (p. 13: the bootlegger's speed
+drops to 0 only once the stage is done). Before, the stage wrote speed 0 before
+its terrain walk, so a debris hazard on the way was checked at 0 mph. Now the
+speed and the stop record are written only once the stage ends without a
+crash. The crash heading for a loss during a stage is the saved travel
+heading, not the counter's facing.
+
+T-stop tire wear needed no change: a T-stop begins at 35 mph at most, so its
+first 1 in costs 20 mph (one full step and its tire wear), and no later stage
+of the same T-stop can lose another full 20 mph step.
+
+Tests: the "pending bootlegger" and "pending T-stop" cases in
+`tests/water-travel.test.mjs`.
+
+### Water on off-road ground: Sacha's ruling, December 24, 2026 (Issue #13)
+
+Asked whether water on off-road ground takes the water rules, the off-road rules
+or both, Sacha answered "both apply". Water adds no maneuver difficulty of its
+own (it only refuses maneuvers over D3), so a maneuver in water on off-road
+ground takes the off-road +D1 and handling difference, and off-road wear still
+runs each turn. This is how it already worked. Test: "a maneuver in water on
+off-road ground" in `tests/water-travel.test.mjs`.
 
 Tests: `tests/water-travel.test.mjs`.
 

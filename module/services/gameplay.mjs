@@ -111,7 +111,7 @@ import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-ext
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
-import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
@@ -772,7 +772,8 @@ async function standOnOil(actor,state) {
 // purposes (`end`) and what stopped automation, if anything (`halted`).
 // `headingAt(pose)` gives the direction of travel at a pose of a crash's
 // movement; ordinary movement leaves it null and uses facing and speed.
-async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false}={}) {
+// waterLoss {difficulty, crashModifier}: a bootlegger or T-stop stage over D3 loses control on reaching water.
+async function processZones(actor,token,path,state,outcome=null,{headingAt=null,arrival=false,waterLoss=null}={}) {
   // One chronological pass over every zone event of this move: terrain Region
   // entries (re-entries included) and road-field contacts, each at its exact
   // entry position (a fractional index into sampleMovementPath(path)), resolved
@@ -782,7 +783,9 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   // (Regions, then Drawings). After a terrain stop, or once an event costs the
   // vehicle control, later events are reported and not applied.
   const geometry=tokenPose(token),summaries=[];
-  const terrain=planTerrainRegions(actor,token,path,state,{tokenPose,arrival});
+  const terrain=planTerrainRegions(actor,token,path,state,{tokenPose,arrival,waterLoss});
+  // Hazards use the worst surface under the counter where they happen (Sacha's ruling, 2026-12-24, #245).
+  const surfaceAt=surfaceReader(actor,token,{tokenPose});
   summaries.push(...terrain.reports);
   const samples=sampleMovementPath(path),stamp=phaseStamp(state);
   const fields=roadZones(token.parent,geometry.scale,state,{token}).map(zone=>{
@@ -815,8 +818,12 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   // During crash movement, a contact after the slide is ordinary travel: a
   // crash there takes that heading, not the pending follow-up crash's.
   const inheritAt=pose=>!headingAt||headingAt(pose)!=null;
-  const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss,inherit:inheritAt(pose)});
-  const deps={roll,rollReport,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,headingOf(pose),{control:controlAt(pose),onLoss,inherit:inheritAt(pose)})};
+  const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss,inherit:inheritAt(pose),surface:surfaceAt(pose)});
+  // The loss on reaching water: Crash Table 1 (control lost during a maneuver, p. 17) with the maneuver's own
+  // difficulty and crash modifier, as its failed control roll would use, and no control die.
+  // `before(pose)` sets what the vehicle has at that point first (a T-stop's speed there).
+  const lossAt=waterLoss?async pose=>{await waterLoss.before?.(pose);return applyControl(actor,waterLoss.difficulty,1,state,headingOf(pose),{road:false,lost:true,crashModifier:waterLoss.crashModifier??0,at:pose,onLoss,inherit:inheritAt(pose)});}:null;
+  const deps={roll,rollReport,lossAt,hazardAt:(difficulty,pose)=>controlAt(pose)(difficulty),tiresAt:(tires,pose)=>updateTires(actor,tires,state,headingOf(pose),{control:controlAt(pose),onLoss,inherit:inheritAt(pose)})};
   const crashKey=()=>JSON.stringify(actor.system.turnState?.crash??null);
   // Resolves one road field, as a direct contact or (near) as the adjacent
   // contact at its proximity pose; true when it cost the vehicle control.
@@ -1187,7 +1194,7 @@ const landingRules=(state,heading)=>({
   control:(seen,difficulty,dice)=>controlOutcome(seen,difficulty,2,state,dice),
   wheelLoss:(seen,dice)=>wheelLossCrash(seen,state,dice)
 });
-async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
   await refreshHandlingEquipment(actor);
@@ -1197,7 +1204,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
   const facts=target=>({...controlFacts(state,travelHeading,token)(target),oil:oil(),brakeControl:installedWorking(target.items.contents,"brakeControl")}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
-  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,onLoss,inherit,surface,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
   if(braking) {
     // Rapid braking is this phase's maneuver, even when control is retained.
     // Persist the effective D once, including weather/oil and working ABS.
@@ -1211,25 +1218,29 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {roa
 }
 
 // A control check's outcome from its facts and dice, without writing.
+// lost: control is already lost (a bootlegger or T-stop reaching water, Sacha's
+// ruling of 2026-12-24): no control die, handling unchanged, straight to the
+// crash table at this difficulty.
 // surface: the surface this check is made on when it differs from the recorded
 // one (a move's worst ground along its path, #245). Its off-road handling
 // difference (p. 23) and crash modifier apply to this check only; the handling
 // status written stays relative to the recorded surface, which the move's
 // settle then moves to the surface it ends on.
-async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,onLoss=null,inherit=true,surface=null,design=null}={}) {
+async function controlOutcome(seen,difficulty,table,state,dice,{road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,design=null}={}) {
   const conditions=surface?{...seen.conditions,surface}:seen.conditions;
   const shift=surface?terrainHandling(design,conditions)-terrainHandling(design,seen.conditions):0;
   const handling=Math.max(-6,seen.handling+shift);
-  let environment=road&&difficulty>0?conditionDifficulty(seen.conditions):0;
+  // The surface this check is made on (a hazard's own point, #245) sets the road-condition difficulty too.
+  let environment=road&&difficulty>0?conditionDifficulty(conditions):0;
   if(road&&difficulty>0&&seen.oil)environment+=2;
   if(braking&&seen.brakeControl)environment=Math.max(0,environment-1);
   difficulty=Math.max(0,difficulty+environment);
-  const requirement=controlRequirement({speed:seen.speed,handling,difficulty});
-  const controlRoll=requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
-  const check = controlCheck({speed: seen.speed,handling,difficulty,roll:controlRoll});
-  const update = {"system.handling": shift?Math.max(-6,seen.handling-difficulty):check.handling};
+  const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
+  const controlRoll=!lost&&requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
+  const check = lost?{handling:seen.handling,success:false,target:null}:controlCheck({speed: seen.speed,handling,difficulty,roll:controlRoll});
+  const update = {"system.handling": lost?seen.handling:shift?Math.max(-6,seen.handling-difficulty):check.handling};
   let saved=null;
-  let summary = `handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
+  let summary = lost?`control lost; no control die; crash table ${table} at D${difficulty}, ${seen.speed} mph`:`handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success||forceCrash) {
     onLoss?.();
     if(forceCrash&&check.success)summary+="; tire loss requires a crash result";
@@ -2466,7 +2477,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     state.movementStarted=true;await saveEncounter(state);clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelHeadingOf(geometry.pose,actor.system.speed),{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null})}`:"";
-    const specialReports=special?await beginSpecial(actor,special,state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
+    // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
+    const specialReports=special?await beginSpecial(actor,{...special,controlDifficulty:difficulty},state,travelHeadingOf(geometry.pose,actor.system.speed)):[];
     // The surface is settled after this move's maneuver control check, which
     // used the worst surface along the move (#245); the recorded one changes here.
     const surfaceReports=airborne?[]:await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted});
@@ -2701,29 +2713,46 @@ async function continueSpecial(actor,payload,state,user) {
     const target=tokenPose(other);
     if(path.some(pose=>overlaps(counterCorners(pose,geometry.length,geometry.width),counterCorners(target.pose,target.length,target.width))))throw new Error(`Movement contacts ${other.name}; resolve the collision instead.`);
   }
-  const step=specialStep(operation,actor.system.speed,distance);
   // Water on this stage's path was checked when the maneuver began (p. 24).
-  // Water there now was added or moved since; the stage still resolves, and
-  // the GM rules on it.
-  let waterNote=null;
-  if(operation.difficulty>WATER_MANEUVER_CAP)try {
-    const water=waterAlong(token,path,{tokenPose});
-    if(water.length)waterNote=`${actor.name}: this stage crosses water (${water.map(region=>region.name).join(", ")}) that was not on its path when the ${operation.kind==="bootlegger"?"bootlegger reversal":"T-stop"} began; GM rules on it`;
-  } catch(error){gmNotice(`${actor.name}: water on this stage's path could not be checked (${rejectionText(error)}).`);waterNote=`${actor.name}: water on this stage's path could not be checked (the GM has the reason); GM checks it`;}
+  // Water there now was added or moved since. Sacha's ruling of 2026-12-24:
+  // the vehicle loses control when it reaches it, where the maneuver would
+  // have been refused at the start (base difficulty over D3). The loss uses
+  // the maneuver's own control difficulty (saved when it began; the base
+  // difficulty for a record from before that) and crash modifier.
+  const step=specialStep(operation,actor.system.speed,distance);
   // The speed the stage began at: a drop over an edge leaves with it.
   const dropSpeed=actor.system.speed;
+  // A T-stop that reaches the water has slid only that far: the crash rolls,
+  // and the vehicle keeps, the stage's starting speed less 20 mph per inch
+  // slid (the slide rounded to a thousandth of an inch, inside the entry
+  // search's precision). A stage that was to end stopped is then not stopped.
+  // (Tire wear needs no change: a T-stop begins at 35 mph at most, so no
+  // later stage completes another 20 mph step.)
+  const slideSpeed=pose=>Math.max(0,dropSpeed-20*Math.round(Math.hypot(pose.x-path[0].x,pose.y-path[0].y)*1000)/1000);
+  const waterLoss=operation.difficulty>WATER_MANEUVER_CAP&&!counterInFlight(token)?{difficulty:operation.controlDifficulty??operation.difficulty,crashModifier:operation.crashModifier??0,
+    ...(operation.kind==="tStop"?{before:pose=>actor.update({"system.speed":slideSpeed(pose),...(step.complete?{"system.turnState.stopStamp":local.stopStamp??null,"system.turnState.stoppedTurn":local.stoppedTurn??false}:{})})}:{})}:null;
+  // A bootlegger's second stage keeps its speed until the stage is resolved
+  // (Classic p. 13: a reversal that goes wrong loses speed only as the crash
+  // dictates). A loss of control on the way, water or any other, rolls and
+  // stays at the speed the stage began at; otherwise it stops as before.
+  const deferred=operation.kind==="bootlegger";
+  const stopped={"system.turnState.stopStamp":state.turn*5+state.phase-1,"system.turnState.stoppedTurn":false,"system.turnState.speedChangedTurn":turnKey(state)};
+  const finish=async()=>{if(deferred&&!actor.system.turnState.crash)await actor.update({"system.speed":step.speed,...(step.complete?stopped:{})});};
   await updatePose(token,preview,geometry.scale);
-  await actor.update({"system.speed":step.speed,"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
+  await actor.update({...(deferred?{}:{"system.speed":step.speed}),"system.turnState":replace({...local,spent:local.spent+distance,maneuvered:true,trace:[...(local.trace??[]),...path],special:step.complete?null:{...operation,lost:step.lost,notBefore:phaseStamp(state)+1},specialAimBlocked:!step.complete,...(!deferred&&step.complete?{stopStamp:state.turn*5+state.phase-1,stoppedTurn:false,speedChangedTurn:turnKey(state)}:{})})});
   const reports=step.wear?await damageTires(actor,String(step.wear)):[];
-  if(waterNote)reports.unshift(waterNote);
-  const zoneOutcome={};reports.push(...await processZones(actor,token,path,state,zoneOutcome));
+  // Contacts on the stage keep the maneuver's direction of travel.
+  const zoneOutcome={},travel=operation.travelHeading??null;
+  try{reports.push(...await processZones(actor,token,path,state,zoneOutcome,{waterLoss,headingAt:()=>travel}));}
+  catch(error){await finish();throw error;}
+  await finish();
   if(rubbleHalt)reports.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
   if(actor.system.turnState.crash)await actor.update({"system.turnState.special":null});
   await refreshHandlingEquipment(actor);
   reports.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end,halted:zoneOutcome.halted}));
   reports.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end,halted:zoneOutcome.halted,state,roll,hazard:difficulty=>applyControl(actor,difficulty,2,state,operation.travelHeading??travelHeadingOf(preview,actor.system.speed))}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
-  return `${actor.name}: ${operation.kind==="bootlegger"?"reversal":"sideways stop"} ${step.complete?"complete":"continues"}; ${step.speed} mph.${reports.length?` ${reports.join("; ")}.`:""}`;
+  return `${actor.name}: ${operation.kind==="bootlegger"?"reversal":"sideways stop"} ${actor.system.turnState.crash?"ends in a crash":step.complete?"complete":"continues"}; ${actor.system.speed} mph.${reports.length?` ${reports.join("; ")}.`:""}`;
 }
 
 // A forced move cut at rubble (#13): what the GM resolves next. A collision
@@ -2832,6 +2861,8 @@ async function resolveCrash(actor,payload,state,user) {
   const onSlide=pose=>!skidCorner||Math.hypot(pose.x-geometry.pose.x,pose.y-geometry.pose.y)+Math.hypot(skidCorner.x-pose.x,skidCorner.y-pose.y)<=Math.hypot(skidCorner.x-geometry.pose.x,skidCorner.y-geometry.pose.y)+1e-6;
   // Crash travel in flight touches no ground.
   const zoneOutcome={},road=!flying&&!["roll","vault"].includes(crash.kind)?await processZones(actor,token,path,state,zoneOutcome,{headingAt:pose=>onSlide(pose)?crash.travelHeading:null}):[];
+  // A roll or vault resolves no zone events, but what it began on still counts as met this phase.
+  if(!flying&&["roll","vault"].includes(crash.kind))road.push(...await countTerrainUnder(actor,token,path[0],state,{tokenPose}));
   if(rubbleHalt)road.push(rubbleStopReport(actor,token,rubbleHalt,state,zoneOutcome.halted));
   if(!flying)road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   if(!flying)road.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,roll,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
