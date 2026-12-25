@@ -74,9 +74,9 @@ order. A disputed rule blocks only the affected operation and its dependents.
   has recorded evidence. Expected results come from a referee, never from the output
   of the code under test.
 
-#95 compares a plan made from saved data with the real document adapter. It stays in
-`experiments/`. Re-pin it to the current service, since `main` now prepares and
-rechecks moves through its own input snapshots. Drop any part those already cover.
+#95 compares a plan made from saved data with the real document adapter. The
+[movement comparison](../shadow-movement.md) stays in `experiments/` and checks one
+straight move against today's service, including each write failing.
 
 ### P1 · Rule inventory and profiles, #34
 
