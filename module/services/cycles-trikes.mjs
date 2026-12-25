@@ -2,6 +2,7 @@
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
 import {componentFireMark} from "../rules/component-fire.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
+import {softCycleLocation, SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {installedWorking, sidecarLossUpdates, armorLossFlags} from "../rules/equipment.mjs";
@@ -196,6 +197,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       await refreshHandlingEquipment(actor);
       return `${actor.name} cycle (${side} 2d6=${locRoll.total}): exposed ${side} wheel hit; ${report}`;
     }
+    // Darts stopped by armor do nothing (Compendium 1990 p. 76). With no armor left they go on to the side table.
+    if (hit.softOnly && data.armor[side].value + (data.armor[side].metal ?? 0) > 0) return `${actor.name} cycle (${side} 2d6=${locRoll.total}): ${side} armor struck; ${SOFT_NOTHING}.`;
     const armor = penetrateArmor({
       amount,
       plastic: data.armor[side].value,
@@ -241,6 +244,7 @@ export async function damageCycleWeaponHit(actor, hit, state, {
 
   let excess = 0;
   const itemUpdates = [];
+  if (hit.softOnly && !softCycleLocation(loc.kind)) return `${actor.name} cycle: ${[...parts, `side 2d6=${sideRoll.total} struck ${loc.kind === "plant" ? "the power plant" : "a weapon"}; ${SOFT_NOTHING}`].join("; ")}.`;
   if (loc.kind === "driver") {
     const driverEntry = data.crew.find(m => m.role === "driver") ?? data.crew[0];
     const aboard = occupants(actor, state).filter(p => p.id !== data.sidecar?.passengerId);
@@ -300,6 +304,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
   await refreshHandlingEquipment(actor);
 
   // Classic p. 26: excess passes through harmlessly unless a sidecar is mounted on the opposite side.
+  // Darts do nothing to a sidecar.
+  if (hit.softOnly) excess = 0;
   const sc = data.sidecar;
   if (excess > 0 && data.design.sidecar && sc?.attached && oppositeSide[side] === sc.side) {
     const passRoll = await roll("1d6");

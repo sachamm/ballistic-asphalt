@@ -77,6 +77,7 @@ import {triggerCapacitors} from "./capacitor.mjs";
 import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacitor.mjs";
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
+import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
@@ -1681,7 +1682,8 @@ async function damageTireDetailed(actor, index, hit, state, progress=null) {
     const plan={tire:{index:tireIndex,corner:tires[tireIndex].corner,before,after:tires[tireIndex].value},guard:shroud?{id:shroud.id,before:armorOf(shroud.system),after:armorOf(intercepted.guard.system)}:null,...(hubItem?{hub:{id:hubItem.id,before:{plastic:hubItem.system.guardArmor.value},after:{plastic:intercepted.hub.system.guardArmor.value}}}:{})};
     tireReports=await updateTires(actor,tires,state,hit.travelHeading,{onLoss:hit.onLoss,at:hit.controlAt??null,inherit:hit.inherit!==false,hit:{progress,found,items:[intercepted.guard,intercepted.hub].filter(Boolean),value:{amount:intercepted.amount,summary:intercepted.summary,...plan}}});
   }
-  const hazard=hit.wheelDamage&&damageHazard(hit.controlAmount??amount);
+  // A shot that harms only people and tires, stopped whole by a shroud or hub, did no damage: no hazard.
+  const hazard=hit.wheelDamage&&!(hit.softOnly&&intercepted.amount===0)&&damageHazard(hit.controlAmount??amount);
   const control=hazard?await controlOnce(actor,progress,"hazard","the damage hazard",()=>applyControl(actor,hazard,2,state,hit.travelHeading,{progress})):"";
   return {report:`${actor.name}: tire ${tireIndex+1} ${done?`damage was already recorded (${done.amount} damage)`:`took ${intercepted.amount} damage`}${intercepted.summary?`; ${intercepted.summary}`:""}${[...tireReports,control].filter(Boolean).length?`; ${[...tireReports,control].filter(Boolean).join("; ")}`:""}`,excess};
 }
@@ -1729,6 +1731,8 @@ async function damageInterior(actor,hit,progress) {
 }
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
+  // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
+  if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.turret || hit.searchlight || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
   if (hit.searchlight) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
@@ -3716,7 +3720,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -3766,8 +3770,8 @@ async function rollShot(shot,state,{beam=false}={}) {
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders}=shot;
-  const attacks=[];let damage=0;const hits=[],burstReports=[];
+  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
   for(let i=0;i<count;i++)attacks.push(guided?guidedAttack({beam,dice:beam?(await roll("2d6")).total:null,inArc:arc,range,maxRange:data.maxRange}):attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,inArc:arc,range,maxRange:data.maxRange}));
@@ -3781,16 +3785,18 @@ async function strike(shot,count,state,{beam=false}={}) {
   for(const attack of attacks)if((attack.hit||attack.pod==="side")&&!ground) {
     const result=await roll(data.damage);
     const rolledAmount=energy?beamThroughCloud({distance:obscured,infrared:data.infrared,damage:result.total,dice:result.dice.length}).damage:result.total,amount=pedestrian?onFootDamage(Math.max(1,rolledAmount),data):rolledAmount;
-    damage+=amount;
     let hitSidecar=targetingSidecar;
     if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
+    // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
+    if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
+    damage+=amount;
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
-  return {attacks,hits,damage,burstReports};
+  return {attacks,hits,damage,burstReports,...(harmless?{harmless}:{})};
 }
 
 // What a shot writes and reports, from its aim and its dice.
@@ -3824,10 +3830,10 @@ function resolveShot(actor,shot,rolled,state) {
   const {attacks,damage,burstReports,training=false,lit,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
-  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
 }
 const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided, 2d6 ${attack.dice} vs ${attack.required} with no modifiers: ${attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.hit?"hit":"miss"}`).join("; ");
-const damageText=({damage,hits,burstReports,training},queued)=>training?"training round: the hit is marked and does nothing.":`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
+const damageText=({damage,hits,burstReports,training,harmless=0},queued)=>training?"training round: the hit is marked and does nothing.":harmless&&!hits.length?`no damage: ${SOFT_NOTHING}.`:`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
 // What became of the shot's misses, when the shooter let them carry on.
 function carriedText({carry},{attacks,carried},queued) {
   if(!carry||attacks.every(attack=>attack.hit||attack.pod==="side"))return "";

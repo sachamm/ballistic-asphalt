@@ -6,6 +6,7 @@ import {refreshHandlingEquipment} from "./equipment.mjs";
 import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {itemChange} from "./component-hits.mjs";
+import {SOFT_NOTHING} from "../rules/soft-targets.mjs";
 import {hubForTire,hubFaces,hubIntercept} from "../rules/armored-hubs.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 
@@ -110,6 +111,8 @@ export async function interceptWheelguard(actor,index,hit,roll) {
   if(!guard||!hit.wheelDamage||hit.amount===0)return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
   if(!wheelguardIntercept(actor.system.design,guard.system.guardCorner,dice))return {amount:hit.amount,summary:`shroud bypassed (${dice})`};
+  // A weapon that harms only people and tires is stopped by the shroud and does nothing to it (Compendium 1990 p. 76).
+  if(hit.softOnly)return {amount:0,summary:`shroud intercepted (${dice}); ${SOFT_NOTHING}`,guard:itemChange(guard.id,{"system.guardArmor.value":guard.system.guardArmor.value,"system.guardMetal.value":guard.system.guardMetal.value,"system.durability.value":guard.system.durability.value})};
   const data=guard.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:data.guardMetal.value,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(sectionMetalFinish(actor.system.design,"body")),dice:hit.dice??[],burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType),metalLossFrom:hit.metalLossFrom??0});
   return {amount:result.remaining,summary:`shroud intercepted (${dice}), absorbed ${result.absorbed}`,guard:itemChange(guard.id,{"system.guardArmor.value":result.plastic,"system.guardMetal.value":result.metal,"system.durability.value":result.plastic+result.metal>0?1:0})};
 }
@@ -121,6 +124,7 @@ export async function interceptHub(actor,index,hit,roll) {
   if(!hub||!hit.wheelDamage||hit.amount===0||!hubFaces(hub.system.guardCorner,hit.side))return {amount:hit.amount,summary:""};
   const dice=(await roll("1d6")).total;
   if(!hubIntercept(dice))return {amount:hit.amount,summary:`hub bypassed (${dice})`};
+  if(hit.softOnly)return {amount:0,summary:`hub intercepted (${dice}); ${SOFT_NOTHING}`,hub:itemChange(hub.id,{"system.guardArmor.value":hub.system.guardArmor.value,"system.durability.value":hub.system.durability.value})};
   const data=hub.system,result=penetrateArmor({amount:hit.amount,plastic:data.guardArmor.value,metal:0,laser:hit.laser,reflective:data.armorType.startsWith("reflective"),burst:hit.burst,fireproofLess:fireproofLessFor(hit,data.armorType)});
   return {amount:result.remaining,summary:`hub intercepted (${dice}), absorbed ${result.absorbed}`,hub:itemChange(hub.id,{"system.guardArmor.value":result.plastic,"system.durability.value":result.plastic>0?1:0})};
 }

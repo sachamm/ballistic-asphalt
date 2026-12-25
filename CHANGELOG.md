@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dart-stream gun (Compendium, second edition, 1990, p. 76), for worlds that
+  allow it: to hit 6, 1d6+1, $700. It harms people on foot and tires only.
+  Armor and every other part are untouched. Fired at a cycle, it harms the
+  rider or a wheel when the location roll gives one.
+
 - High-output cells for a cycle's or a trike's electric plant (2036 Catalog
   Update, 1986, p. 22), for worlds that allow them: twice the plant's price,
   25 lb and 1 DP more, 50 mph on the top speed, and a recharge that takes

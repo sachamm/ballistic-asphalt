@@ -48,7 +48,7 @@ weapons.
 | Entry | Against Classic | Needs | Support | Page |
 | --- | --- | --- | --- | --- |
 | Every vehicle weapon in Classic (pp. 55–56), including infrared lasers | Same | – | Yes | 34–35, 76–80 |
-| Flechette gun | New | Damage only to people and tires | No | 76 |
+| Flechette gun | New | Damage only to people and tires | Yes | 76 |
 | Magnetic needle gun | New | Projectile weapon that also draws plant or battery power | No | 76 |
 | Vehicle shotgun | New | – | Data | 76 |
 | Blast cannon | New | – | Data | 76 |
