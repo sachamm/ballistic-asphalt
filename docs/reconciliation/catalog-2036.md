@@ -33,10 +33,10 @@ The Compendium page lists what each of these needs.
 
 | Entry | 2036 Update | Later book | Page |
 | --- | --- | --- | --- |
-| Infrared lasers | Half damage, however deep the smoke | Classic (p. 56) and Compendium (p. 78): full damage, less 1 a die for each 1/2" of smoke | 5 |
-| Twin laser; targeting laser | Hit on 7; hit on 5 | 2038 Update (p. 5) and Compendium (p. 78): both hit on 6 | 5 |
 | Magnetic needle gun | No power use | Compendium: half a unit a shot (p. 76) | 4 |
 | Vehicle shotgun | Heavier, with dearer ammunition; affects an area | Compendium: lighter and cheaper, no area effect stated (p. 76) | 4 |
+| Infrared lasers | Half damage, however deep the smoke | Classic (p. 56) and Compendium (p. 78): full damage, less 1 a die for each 1/2" of smoke | 5 |
+| Twin laser; targeting laser | Hit on 7; hit on 5 | 2038 Update (p. 5) and Compendium (p. 78): both hit on 6 | 5 |
 | Delayed-blast cloud | Helicopters only, from low height. Explodes after a die roll of turns, for more damage | Compendium: explodes after two phases; no helicopter limit (p. 79) | 6 |
 | Chaff | −2 to radar fire through it | Compendium: −1 for each 1/2" crossed (p. 79) | 7 |
 | Gas streamer | Placed straight out from its side, or at any angle from a turret | Compendium: aimed like other weapons (p. 79) | 9 |

@@ -63,11 +63,11 @@ These are not in the Compendium. Add each one with the step it belongs to.
 | Entries | Step | Source |
 | --- | --- | --- |
 | Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
-| Vehicle-piercing hand-weapon ammunition; rocket launcher rounds that burst at a set distance | 3 | 2036, pp. 14, 17 |
+| Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
+| High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon | 10, with guided missiles | 2036, p. 33 |
-| High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Backpack battery for a tripod laser, silencer, drag chute | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38 |
 
 ## Work list for #28
