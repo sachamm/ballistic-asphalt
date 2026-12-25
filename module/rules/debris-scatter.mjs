@@ -55,7 +55,7 @@ const inside=(bounds,corners)=>!bounds||corners.every(({x,y})=>x>=bounds.x-EPSIL
 
 /**
  * Drops `count` debris counters around `center`. `bounds` ({x, y, width,
- * height}, or null for none) is the board; `blockers` are the polygons of the
+ * height}, or null for none) is the board (any position, no negative size); `blockers` are the polygons of the
  * counters already on the table. A drop off the board or overlapping a
  * blocker or an earlier counter of this scatter is made again, up to
  * `maxDrops` times per counter; a counter still not placed is null.
@@ -65,7 +65,7 @@ const inside=(bounds,corners)=>!bounds||corners.every(({x,y})=>x>=bounds.x-EPSIL
 export function placeScatter({center,bounds=null,blockers=[],uniform,count=SCATTER_COUNT,maxDrops=SCATTER_MAX_DROPS}) {
   if(typeof uniform!=="function")throw new TypeError("Scatter needs a source of uniform draws.");
   finite(count,"Counter count",{min:0,integer:true});finite(maxDrops,"Drops per counter",{min:1,integer:true});
-  if(bounds)for(const key of ["x","y","width","height"])finite(bounds[key],`Board ${key}`);
+  if(bounds)for(const key of ["x","y","width","height"])finite(bounds[key],`Board ${key}`,key==="width"||key==="height"?{min:0}:{});
   if(!Array.isArray(blockers))throw new RangeError("Blockers must be an array of polygons.");
   const taken=[...blockers],placed=[],corners=[];
   for(let index=0;index<count;index++) {

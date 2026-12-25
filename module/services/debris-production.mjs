@@ -111,7 +111,8 @@ const texts=list=>Array.isArray(list)&&list.every(text=>typeof text==="string");
 const wholeRecord=record=>{try{
   const fireOk=record.fire===undefined||(isPlain(record.fire)&&texts(record.fire.summaries));
   const debris=["baseline","summaries","placements"].filter(key=>key in record);
-  if(record.step==="discard")return typeof record.stamp==="string"&&texts(record.vehicles)&&record.fire===undefined&&debris.length===0&&record.digest===recordDigest(record);
+  // A discard never carries an explosion's scatter.
+  if(record.step==="discard")return typeof record.stamp==="string"&&texts(record.vehicles)&&record.fire===undefined&&!("scatter" in record)&&debris.length===0&&record.digest===recordDigest(record);
   if(record.scatter!==undefined&&(record.step!=="debris"||!isPlain(record.scatter)||!Object.values(record.scatter).every(isPlain)))return false;
   if(record.step!==undefined)return typeof record.stamp==="string"&&fireOk&&debris.length===0&&record.vehicles===undefined&&(record.step==="debris"||(record.step==="fire"&&record.fire===undefined))&&record.digest===recordDigest(record);
   const debrisOk=debris.length===0?record.fire!==undefined:debris.length===3&&isPlain(record.baseline)&&texts(record.summaries)&&Array.isArray(record.placements)&&record.placements.every(isPlain);

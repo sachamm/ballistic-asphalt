@@ -32,6 +32,10 @@ const inset=size=>Math.max(0,size/2-INSET);
 // Where each named wheel position (wheelPositions in rules/vehicles.mjs) sits on the counter, as forward and
 // right offsets in half lengths and half widths: corners, or the centre of an end for a single wheel.
 const WHEEL_OFFSETS={front:[1,0],rear:[-1,0],"front-left":[1,-1],"front-right":[1,1],"rear-left":[-1,-1],"rear-right":[-1,1]};
+// Whether a wheel position is one wheelPoint can place.
+export function knownWheelPosition(position) {
+  return typeof position==="string"&&Object.hasOwn(WHEEL_OFFSETS,position);
+}
 // The counter point a named wheel stands on. A six-wheeler's second rear pair shares the rear corners.
 export function wheelPoint(pose,{length,width},position) {
   const offset=Object.hasOwn(WHEEL_OFFSETS,position)?WHEEL_OFFSETS[position]:null;

@@ -380,3 +380,72 @@ test("burning oil dropped in water ignites but disperses: no field, and the shot
   assert.match(await drop(),/^A: burning oil dropped in water \(Creek\) ignites but disperses and has no effect; port roll 3/);
   assert.equal(scene.drawings.length,0);assert.equal(weapon.system.ammunition.value,ammunition-1);
 });
+
+test("a tire index the vehicle doesn't have is refused before any position is worked out",async()=>{
+  const {tireWaterTargeting}=await import("../module/services/terrain-regions.mjs");
+  const {tb}=await duel();
+  const unused=()=>{throw new Error("tokenPose should not be read");};
+  for(const tire of [4,-1,1.5,undefined])assert.throws(()=>tireWaterTargeting(tb,{tokenPose:unused},tire),/The targeted tire is not on this vehicle\./);
+});
+
+test("mines count as wholly in water when no quarter-inch cell is dry, as oil does",async()=>{
+  // The field is y 5-5.5 in; water from y 5.05 in reaches into every cell, leaving only a dry sliver.
+  const {drop}=await dropper("mine");
+  water("Pond",1,rect(0,505,100,100));
+  assert.match(await drop(),/placed mines field, hidden \(dropped in water: Pond\)/);
+  assert.equal(scene.drawings[0].hidden,true);
+});
+
+// A car whose counter (x 1.5-2 in, y 5-6 in) starts over the front of a 1 in field at y 5.6-6.6 in; moving
+// 1 in north never reaches the field's rear half (y 6.1-6.6 in).
+const UNDER_START={x:150,y:560,rotation:0,shape:{width:50,height:100}};
+const START_CELLS=[cellAt(0.375,-0.125),cellAt(0.375,0.125)],CLEAR_CELLS=[cellAt(-0.125,-0.125),cellAt(-0.125,0.125),cellAt(-0.375,-0.125),cellAt(-0.375,0.125)];
+
+test("a vehicle starting on a partly wet oil field meets the oil only if it starts on a dry cell",async()=>{
+  const wet=await crossing({...UNDER_START,dry:CLEAR_CELLS},{kind:"bend",angle:15});
+  assert.match(wet,/handling 2;/);assert.doesNotMatch(wet,/oil/);
+  resetGameplay();
+  const dry=await crossing({...UNDER_START,dry:START_CELLS},{kind:"bend",angle:15});
+  assert.match(dry,/handling 0;/);assert.match(dry,/Car, oil: direct contact/);
+});
+
+// A 2 in burning-oil field (y 4-6 in) under and behind a stationary car (y 4-5 in).
+async function standing(dry) {
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  roadDrawing({x:0,y:400,rotation:0,shape:{width:50,height:200},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil",checked:[],dry}}}});
+  await command("start");return {a,report:await command("next")};
+}
+const cells=(forwards)=>forwards.flatMap(forward=>[cellAt(forward,-0.125),cellAt(forward,0.125)]);
+
+test("burning oil on a partly wet field burns a stationary car only over its dry cells",async()=>{
+  // The dry cells start at y 5.25 in, clear of the car (a shared edge would count as contact).
+  const wet=await standing(cells([-0.375,-0.625,-0.875]));
+  assert.doesNotMatch(wet.report,/burning oil/);assert.equal(wet.a.system.armor.underbody.value,20);
+  resetGameplay();
+  const dry=await standing(cells([0.875]));
+  assert.match(dry.report,/burning oil: direct contact/);assert.equal(dry.a.system.armor.underbody.value,19);
+});
+
+// A plain laser from A (y 4-5 in) at B (y 0-1 in) along x = 0.25 in, across a 1 in by 0.5 in field at
+// y 2-2.5 in spanning x -0.15 to 0.85 in: the line runs through its second cell from the left.
+async function laserAcross(hazard) {
+  const p=driver("Pilot A"),q=driver("Pilot B"),a=vehicle("A",p),b=vehicle("B",q);game.actors.push(p,q,a,b);
+  await command("preset",a,{preset:"infraredLaser"});await command("build",a);
+  const weapon=a.items[0],ta=token(a,0,400,0),tb=token(b,0,0,180);weapon.system.infrared=false;
+  roadDrawing({x:-15,y:200,rotation:0,shape:{width:100,height:50},flags:{"ballistic-asphalt":{hazard:{checked:[],...hazard}}}});
+  await command("start");
+  return command("attack",a,{tokenUuid:ta.uuid,targetUuid:tb.uuid,itemId:weapon.id,side:"front",person:p.id,modifier:10});
+}
+const LINE_WET=[cellAt(0.125,0.125),cellAt(0.125,0.375),cellAt(-0.125,0.125),cellAt(-0.125,0.375)];
+const LINE_DRY=[cellAt(0.125,-0.125),cellAt(-0.125,-0.125)];
+
+test("burning oil on a partly wet field clouds a line only over its dry cells, and its smoke covers the whole field",async()=>{
+  await laserAcross({kind:"burningOil",dry:LINE_WET});
+  resetGameplay();
+  await assert.rejects(laserAcross({kind:"burningOil",dry:LINE_DRY}),/blocks this beam weapon/);
+  // Burnt out (the encounter starts at turn 1 phase 1, stamp 0): smoke over the whole field, wet part included.
+  resetGameplay();
+  await assert.rejects(laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:0,expiresPhase:300,dry:LINE_WET}),/blocks this beam weapon/);
+  resetGameplay();
+  await laserAcross({kind:"burningOil",sourceKind:"burningOil",ignites:0,burnsOut:1,expiresPhase:300,dry:LINE_WET});
+});
