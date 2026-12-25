@@ -53,13 +53,14 @@ export function podAimRefusal(items,side,seen) {
   if(side!==seen)return "A weapon pod is aimed at from its own side of the target.";
   return workingPodOn(items,side)?"":`The target has no weapon pod on its ${side} side.`;
 }
-// An ejection system is $250 a pod (p. 83). Every pod that has one goes at once, with the weapons in it.
+// An ejection system is $250 a pod (p. 83). A pod goes with the weapons in it.
 export const POD_EJECTOR_COST=250;
 // Side pods are linked and go together; a pod on top goes on its own. `group`: "sides" or "top".
 export const POD_GROUPS=Object.freeze(["sides","top"]);
 const inGroup=(pod,group)=>group===POD_TOP?data(pod).mount===POD_TOP:POD_SIDES.includes(data(pod).mount);
 export const podEjectors=(items,group="sides")=>workingPods(items).filter(pod=>data(pod).ejector===true&&inGroup(pod,group));
-export const podEjectionGroup=items=>podEjectors(items,"sides").length||!podEjectors(items,POD_TOP).length?"sides":POD_TOP;
+const fittedEjector=(items,group)=>installedPods(items).some(pod=>data(pod).ejector===true&&inGroup(pod,group));
+export const podEjectionGroup=items=>podEjectors(items,"sides").length?"sides":podEjectors(items,POD_TOP).length?POD_TOP:fittedEjector(items,"sides")||!fittedEjector(items,POD_TOP)?"sides":POD_TOP;
 export const podEjectionRefusal=(items,group="sides")=>podEjectors(items,group).length?"":installedPods(items).some(pod=>data(pod).ejector===true&&inGroup(pod,group))?(group===POD_TOP?"The top weapon pod is already off the vehicle.":"The weapon pods are already off the vehicle."):(group===POD_TOP?"This vehicle has no top weapon pod with an ejection system.":"This vehicle has no weapon pod with an ejection system.");
 export const podsEjected=(items,group="sides")=>podEjectors(items,group).flatMap(pod=>[pod,...podWeapons(items,data(pod).mount).filter(item=>(data(item).durability?.value??0)>0)]).map(item=>item.id??item._id);
 export const podded=item=>item.type==="weapon"&&POD_MOUNTS.includes(data(item).podSide)&&data(item).location!=="cargo";
@@ -109,6 +110,8 @@ export function podErrors(items,body) {
   const pods=installedPods(items),errors=[];
   const loose=items.filter(podded).filter(item=>!podOn(items,data(item).podSide));
   if(loose.length)errors.push("A weapon is recorded in a pod the vehicle does not have.");
+  // A pod that was torn off or ejected took its weapons with it: a working weapon is not in one.
+  if(items.some(item=>podded(item)&&(data(item).durability?.value??1)>0&&podOn(items,data(item).podSide)&&!workingPodOn(items,data(item).podSide)))errors.push("A working weapon is recorded in a pod that is off the vehicle.");
   if(items.some(item=>isPod(item)&&data(item).onSidecar))errors.push("Weapon pods on a sidecar are not allowed.");
   if(!pods.length)return errors;
   if(pods.some(item=>(data(item).quantity??1)!==1))errors.push("Record each weapon pod as a separate item.");

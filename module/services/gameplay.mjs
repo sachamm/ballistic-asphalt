@@ -3649,7 +3649,7 @@ async function rollShot(shot,state,{beam=false}={}) {
     const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);
     return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};
   }
-  const rolled=await strike(shot,shot.shotCount,state,{beam}),missed=rolled.attacks.filter(attack=>!attack.hit).length;
+  const rolled=await strike(shot,shot.shotCount,state,{beam}),missed=rolled.attacks.filter(attack=>!attack.hit&&attack.pod!=="side").length;// A shot at a pod that strikes the side has not gone by.
   // A guided rocket that misses is lost: it is too inaccurate to hit anything else.
   return missed&&shot.carry?.type==="aimed"&&!guidedRocket(shot.key.weapon.system)&&shot.key.weapon.system.targetingLaser!==true?{...rolled,carried:await strike(shot.carry,missed,state)}:rolled;
 }
@@ -3710,7 +3710,7 @@ const attackText=attacks=>attacks.map(attack=>attack.guided?(attack.beam?`guided
 const damageText=({damage,hits,burstReports,training},queued)=>training?"training round: the hit is marked and does nothing.":`${damage} damage ${queueStatus(hits.filter(hit=>!hit.personalBurst),queued)}.${burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:""}`;
 // What became of the shot's misses, when the shooter let them carry on.
 function carriedText({carry},{attacks,carried},queued) {
-  if(!carry||attacks.every(attack=>attack.hit))return "";
+  if(!carry||attacks.every(attack=>attack.hit||attack.pod==="side"))return "";
   if(!carried)return ` The miss goes no further: ${carry.none}.`;
   return ` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${attackText(carried.attacks)}; modifiers ${JSON.stringify(carry.modifiers)}; ${damageText(carried,queued)}`;
 }

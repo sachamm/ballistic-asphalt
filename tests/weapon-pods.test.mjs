@@ -464,3 +464,36 @@ test("in play other fire on the top passes a top pod; a collision there goes thr
   f.q.system.lastFired=null;
   await assert.rejects(command("attack",f.a,{itemId:f.shot.id,targetUuid:f.token.uuid,person:f.q.id,modifier:0,targetType:"turret"}),/no exposed installed turret/);
 });
+
+test("in play a pod that is off the vehicle takes no weapon, and refitting the pods replaces it whole",async()=>{
+  const f=await target(async b=>{await command("configureWeaponPods",b,{size:2,armor:3,ejection:true});await command("build",b);});
+  const p=game.actors.find(actor=>actor.name==="Driver");
+  f.left().system.guardArmor.value=1;
+  await command("ejectPods",f.b,{person:p.id});
+  await command("end");
+  assert.deepEqual(podRows(f.b.items.contents).map(row=>row.gone),[true,true]);
+  await assert.rejects(command("podWeapon",f.b,{itemId:f.inside.id,side:"left"}),/off the vehicle; refit it first/);
+  // A working weapon recorded in a pod that is gone is a design error.
+  assert.ok(podErrors([...pair(2,0,{durability:{value:0,max:1}}),{id:"g",...weapon("gun","left")}],"midsize").includes("A working weapon is recorded in a pod that is off the vehicle."));
+  assert.match(String(await command("configureWeaponPods",f.b,{size:2,armor:3,ejection:true})),/a pair of 2-space weapon pods/);
+  assert.deepEqual(podsOf(f.b).map(item=>[item.system.durability.value,item.system.guardArmor.value]),[[1,3],[1,3]]);
+  assert.equal(podEjectionRefusal(f.b.items.contents),"");
+  f.inside.system.mount="front";
+  await command("podWeapon",f.b,{itemId:f.inside.id,side:"left"});
+  assert.equal(f.inside.system.podSide,"left");
+});
+
+test("in play a shot at a pod that strikes the side does not carry on as a miss",async()=>{
+  const f=await duel(-400,0,90);await command("setBuildingScenario",null,{enabled:true});twoDice(7,6);
+  const struck=String(await aim(f,{carryMiss:true}));
+  assert.match(struck,/the pod is missed and the side is struck/);assert.doesNotMatch(struck,/The miss/);
+  resetGameplay();const g=await duel(-400,0,90);await command("setBuildingScenario",null,{enabled:true});twoDice(5,6);
+  assert.match(String(await aim(g,{carryMiss:true})),/The miss goes no further/);
+});
+
+test("an ejected top pod is named in the refusal",()=>{
+  const top=[topPod(2,0,{ejector:true,durability:{value:0,max:1}})];
+  assert.equal(podEjectionGroup(top),"top");
+  assert.match(podEjectionRefusal(top,podEjectionGroup(top)),/top weapon pod is already off/);
+  assert.equal(podEjectionGroup([]),"sides");
+});

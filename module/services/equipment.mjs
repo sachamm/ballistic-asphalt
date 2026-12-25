@@ -12,7 +12,7 @@ import {finite} from "../rules/validation.mjs";
 import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
 import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationErrors,fireInsulationFits} from "../rules/fire-insulation.mjs";
 import {HUB_KIND,HUB_SOURCE,hubConstruction,installedHubs} from "../rules/armored-hubs.mjs";
-import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,bodyPodCapacity,installedPods,podOn,podWeapons,podded,podErrors} from "../rules/weapon-pods.mjs";
+import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,bodyPodCapacity,installedPods,podWorking,workingPodOn,podOn,podWeapons,podded,podErrors} from "../rules/weapon-pods.mjs";
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -192,7 +192,8 @@ export async function configureWeaponPods(actor,payload,state,{allowed=true}={})
   if(!pods.length)requireAllowedSource("A weapon pod",POD_SOURCE,worldPublications());
   if(size>bodyPodCapacity(actor.system.design.body))throw new Error(bodyPodCapacity(actor.system.design.body)?"Weapon pod size exceeded for this body.":"This body cannot carry weapon pods.");
   if(rocketOnly&&armor)throw new Error("A rocket pod carries no armor.");
-  const system=side=>{const old=podOn(actor.items.contents,side);return {kind:POD_KIND,location:"equipment",mount:side,capacity:size,rocketOnly,ejector,guardArmor:{value:old?Math.min(armor,(old.system.guardArmor?.value??0)+Math.max(0,armor-(old.system.guardArmor?.max??0))):armor,max:armor}};};
+  // A pod torn off or ejected is replaced by a new one: whole, with whole armor.
+  const system=side=>{const kept=podOn(actor.items.contents,side),old=kept&&podWorking(kept)?kept:null;return {kind:POD_KIND,location:"equipment",mount:side,capacity:size,rocketOnly,ejector,guardArmor:{value:old?Math.min(armor,(old.system.guardArmor?.value??0)+Math.max(0,armor-(old.system.guardArmor?.max??0))):armor,max:armor}};};
   const named=side=>`${rocketOnly?"Rocket pod":"Weapon pod"} (${side})`;
   // The pair as it would be, with the weapons already in it.
   const proposed=[...actor.items.contents.filter(item=>!pods.includes(item)).map(item=>({type:item.type,system:item.system})),...mounts.map(side=>({type:"component",system:{...system(side),quantity:1}}))];
@@ -200,11 +201,11 @@ export async function configureWeaponPods(actor,payload,state,{allowed=true}={})
   if(errors.length)throw new Error(errors[0]);
   for(const side of mounts) {
     const old=podOn(actor.items.contents,side),next=system(side);
-    if(old)await old.update({name:named(side),"system.capacity":next.capacity,"system.rocketOnly":next.rocketOnly,"system.ejector":next.ejector,"system.guardArmor":next.guardArmor});
+    if(old)await old.update({name:named(side),"system.capacity":next.capacity,"system.rocketOnly":next.rocketOnly,"system.ejector":next.ejector,"system.guardArmor":next.guardArmor,...(podWorking(old)?{}:{"system.durability.value":Math.max(1,old.system.durability?.max??1)})});
     else await actor.createEmbeddedDocuments("Item",[{name:named(side),type:"component",flags:{"ballistic-asphalt":{source:{...POD_SOURCE}}},system:{...next,weight:0,cost:0,spaces:0,quantity:1,durability:{value:1,max:1}}}]);
   }
   const fitted=installedPods(actor.items.contents).filter(mine);
-  if(fitted.length!==mounts.length||fitted.some(pod=>pod.system.capacity!==size||Boolean(pod.system.rocketOnly)!==rocketOnly||Boolean(pod.system.ejector)!==ejector||(pod.system.guardArmor?.max??0)!==armor))throw new Error(`The weapon pods of ${actor.name} were not saved as asked; check ${top?"the top pod":"both pods"}.`);
+  if(fitted.length!==mounts.length||fitted.some(pod=>pod.system.capacity!==size||Boolean(pod.system.rocketOnly)!==rocketOnly||Boolean(pod.system.ejector)!==ejector||!podWorking(pod)||(pod.system.guardArmor?.max??0)!==armor))throw new Error(`The weapon pods of ${actor.name} were not saved as asked; check ${top?"the top pod":"both pods"}.`);
   if(top)return `${actor.name}: a ${size}-space ${rocketOnly?"rocket pod":"weapon pod"} on top${armor?`, ${armor} ${armor===1?"point":"points"} of armor`:""}${ejector?", with an ejection system":""}.`;
   return `${actor.name}: a pair of ${size}-space ${rocketOnly?"rocket pods":"weapon pods"}${armor?`, ${armor} ${armor===1?"point":"points"} of armor each`:""}${ejector?", each with an ejection system":""}.`;
 }
@@ -216,6 +217,7 @@ export async function podWeapon(actor,payload,state,{allowed=true}={}) {
   if(item?.type!=="weapon"||item.system.location==="cargo"||item.system.onSidecar||item.system.personal)throw new Error("Choose an installed vehicle weapon.");
   if(side!==""&&!POD_MOUNTS.includes(side))throw new Error("Choose the left pod, the right pod, the top pod or the inside of the vehicle.");
   if(side&&!podOn(actor.items.contents,side))throw new Error(`This vehicle has no pod on the ${side}.`);
+  if(side&&!workingPodOn(actor.items.contents,side))throw new Error(`The pod on the ${side} is off the vehicle; refit it first.`);
   if(side&&item.system.mount==="turret")throw new Error("A turret weapon cannot go in a pod.");
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,podSide:side}:other.system}));
   const errors=podErrors(proposed,actor.system.design.body);

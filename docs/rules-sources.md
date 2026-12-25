@@ -9401,7 +9401,7 @@ by body). Each number was read from the page images.
 - A near miss counts only for a shot that could have hit: a natural 2, or a target out of arc or range, strikes
   nothing. A guided rocket aimed at a pod hits the pod or misses; it has no near miss.
 - A pod torn off in a roll takes its weapons with it whatever their state, and its armor is not counted against
-  the roll's damage. The page does not say how a torn-off pod is replaced; the GM refits the pair.
+  the roll's damage. The page does not say how a torn-off pod is replaced.
 - A torn-off pod still costs the tenth of top speed while the other pod is on the vehicle.
 
 - A top pod uses the same table of sizes by body as the side pods, so a subcompact, which takes no turret, takes a
@@ -9417,7 +9417,10 @@ by body). Each number was read from the page images.
   for each pod as for a dropped weapon, beside the vehicle (behind it for a top pod) and to mark it as an obstacle.
 - Ejecting the last pod gives back the tenth of top speed. Ejecting one side pod's survivor after a roll ends the
   lone-pod handling loss.
-- A pod that is off the vehicle cannot be put back in play; the GM refits the pods between encounters.
+- A pod that is off the vehicle takes no weapon and cannot be put back during an encounter. Saving the pods again
+  between encounters replaces it with a whole one, armor included; its lost weapons stay destroyed. The price is
+  settled by hand, as for any change to the pods after the first build.
+- A shot aimed at a pod that strikes the side has not missed, so it does not carry on to another target.
 
 **Not built.**
 - The four-space pod's bodies (none of the bodies here take one).

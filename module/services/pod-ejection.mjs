@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ejecting weapon pods in play (issue #27; Compendium 1990 p. 83). A firing action with no dice: the vehicle is
-// read, the firing action is recorded with a read-back, and every pod with an ejection system goes at once, with
+// read, the firing action is recorded with a read-back, and the side pods with an ejection system (or the top pod) go, with
 // the weapons in it, in one update of the vehicle's items, read back. If that update does not land, the firing
 // action is given back. The obstacle each pod leaves is placed by the GM.
 import {POD_GROUPS,POD_TOP,podEjectionGroup,podEjectionRefusal,podsEjected,podEjectors} from "../rules/weapon-pods.mjs";
