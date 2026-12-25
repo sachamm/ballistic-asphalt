@@ -25,6 +25,8 @@ function world() {
 beforeEach(world);
 
 const CYCLE_ONLY=["jettisonJoining","cycleBlades"];
+// A cargo rack fits only a pickup (Catalog from Hell p. 79): its host is the same vehicle with a pickup's body.
+const PICKUP_ONLY=["cargoRack"];
 const plain=points=>({value:points,max:points,metal:0,metalMax:0});
 // The vehicle the entries go on: an extra-heavy six-wheeled van with 5 points of plastic armor a side, or a heavy
 // cycle with a heavy sidecar for what only a cycle carries. A heavy-duty transmission refuses the largest plant.
@@ -33,7 +35,7 @@ function host(key) {
   pilot.system.mechanic=3;game.actors.push(pilot,gunner,car);
   car.system.design=cycle
     ?{body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle4",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"}
-    :{body:"van",chassis:"extraHeavy",suspension:"heavy",plant:key==="heavyTransmission"?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
+    :{body:PICKUP_ONLY.includes(key)?"pickup":"van",chassis:"extraHeavy",suspension:"heavy",plant:key==="heavyTransmission"?"car5":"car6",tire:"resistant",armorType:"plastic",wheels:6,budget:0};
   for(const face of Object.keys(car.system.armor))car.system.armor[face]=plain(cycle&&!["front","rear"].includes(face)?0:5);
   car.system.service={fundsBase:100000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
   return {pilot,gunner,car,cycle};
@@ -74,7 +76,7 @@ async function reopen(car) {
 }
 const serve=(car,pilot,operation,target)=>command("service",car,{operation,target,person:pilot.id,tools:"garage",tire:0});
 // The parts with more than one damage point that no repair chart row covers.
-const NO_REPAIR=["portableShopCase","armoredSearchlight","soundSystem","towBar"];
+const NO_REPAIR=["portableShopCase","armoredSearchlight","soundSystem","towBar","cargoRack"];
 // A field the catalogue leaves out is saved as nothing: zero, or an empty magazine.
 const numbers=system=>({cost:system.cost??0,weight:system.weight??0,spaces:system.spaces??0,durability:{...system.durability},toHit:system.toHit??0,damage:system.damage??"",ammunition:{...system.ammunition??{value:0,max:0}},ammoCost:system.ammoCost??0,ammoWeight:system.ammoWeight??0});
 
@@ -129,7 +131,7 @@ test("every vehicle entry keeps its cost, weight and spaces through design, crew
     assert.deepEqual(totals(car),crewed,`${key} taken off and refitted`);
     assert.deepEqual(numbers(car.items.at(-1).system),installed,`${key} Item refitted`);
   }
-  assert.deepEqual([repaired,refitted],[142,257]);
+  assert.deepEqual([repaired,refitted],[142,258]);
 });
 
 test("a retractable guard pair keeps its numbers through the same steps",async()=>{

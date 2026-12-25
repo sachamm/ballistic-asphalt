@@ -10386,6 +10386,45 @@ more there, and a weapon over the limit that is taken off cannot go back on that
 built vehicle counts as already mounted. A compact
 television already on a vehicle keeps its saved values and is not lost with the engine; one added from now on is.
 
+## Cargo rack for a pickup, December 25, 2026 (Issue #27)
+
+Source: Catalog from Hell (1992), p. 79. Hidden in a world until its GM allows the publication. Entered as the
+component `cargoRack`: $150, 25 lb, no space, 3 DP.
+
+**The rule.** Helpers are in `module/rules/cargo-racks.mjs`; the hit and the loading are in
+`module/services/cargo-racks.mjs`.
+
+- The rack fits a pickup only, one to a vehicle, and gives it 8 more cargo spaces.
+- Cargo counts against those 8 spaces only when it is hung on the rack (`onRack` on an item packed as cargo). It is
+  moved on or off the rack between encounters, from the sheet's Cargo rack panel.
+- The rack is a target of its own at -4, for vehicle weapons and hand weapons. Its 3 DP take the damage.
+- The hit that destroys it drops everything on it behind the vehicle, in the same write. Dropped cargo stays on
+  the record marked `dropped`: it has no weight, takes no space and cannot be damaged, and its owner loads it
+  back inside, or onto a working rack, between encounters if it is picked up. The GM places it on the road.
+- A packed spare weapon takes one more space for each extra magazine packed with it, on the rack as in the bed.
+- A move is refused only for a fault it would add to the design. Cargo left on a rack that has been taken off can
+  always be brought inside.
+
+**Decisions, for Sacha to confirm.**
+- Damage beyond the rack's 3 DP goes nowhere, as with a searchlight. The page routes it nowhere.
+- The rack can be aimed at from any side: the page names no facing.
+- Like any other part but a tire, it takes damage only from weapons that affect vehicles. A hit on it is enemy
+  fire for the vehicle's control check, as a hit on a searchlight is.
+- Cargo on the rack is outside the body, so a hit that breaks through the armor does not reach it. Nothing but
+  the loss of the rack harms it.
+- The weight on the rack still counts toward the vehicle's load.
+- The rack itself cannot be put on a sidecar. Packed as cargo it is only a spare part.
+- Dropped cargo is an obstacle the GM places; no counter is made for it. The page says only that it is left
+  behind the vehicle.
+
+**Not built.**
+- An automatic counter or debris Region for the dropped cargo.
+- Repairing a damaged rack. No repair chart row covers it, so it is taken off and replaced.
+- The car-top carrier (Compendium p. 88), which is armored on five sides and comes next.
+
+Saved worlds are unchanged: the two item flags are new and off on every existing item, and cargo not on a rack
+is counted and hit as before. Tests: `tests/cargo-racks.test.mjs`.
+
 ## Flak jacket, December 25, 2026 (Issue #27)
 
 Source: 2038 Catalog Update (1988), p. 31. This is the first entry from that book, so it adds a publication switch

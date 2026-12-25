@@ -292,6 +292,8 @@ PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ball
 const HELL = "catalog-from-hell-1992";
 // Tire chains (Catalog from Hell p. 89): $25 and 5 lb a tire, priced by construction.
 PRESETS.tireChains = {name:"Tire chain set",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:89}}},system:{kind:"tireChains",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+// Cargo rack for a pickup (Catalog from Hell p. 79): eight cargo spaces outside the body, a target of its own.
+PRESETS.cargoRack = {name:"Pickup cargo rack",type:"component",flags:{"ballistic-asphalt":{source:{publication:HELL,page:79}}},system:{kind:"cargoRack",cost:150,weight:25,spaces:0,durability:{value:3,max:3}}};
 const hellSource = preset => { preset.flags["ballistic-asphalt"].source.publication = HELL; return preset; };
 Object.assign(PRESETS, {
   lightGun: hellSource(weapon(19,"Light kinetic gun",7,"1d6-1",850,100,1,2,20,20,2.5,{areaEffect: true})),
