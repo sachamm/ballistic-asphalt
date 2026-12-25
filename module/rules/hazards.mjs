@@ -5,9 +5,16 @@ export function phaseStamp({turn, phase}) {
   finite(turn,"Turn",{min:1,integer:true});finite(phase,"Phase",{min:1,max:5,integer:true});
   return (turn-1)*5+phase-1;
 }
-export function hazardTiming(kind,state) {
+// What a dropper can be loaded with in place of its plain round (Compendium 1990, pp. 80-81; #27 step 3).
+// The load is kept on the weapon (`fieldLoad`) and on the field it lays (`load`); anything else is the plain round.
+export const FIELD_LOADS=Object.freeze({spikes:["explosive"],mine:["dummy"],improvedMine:["wideTrigger","flatCharge"],burningOil:["highTemperature"]});
+export const fieldLoad=(kind,load)=>FIELD_LOADS[kind]?.includes(load)?load:"";
+// How near a tire must come to set a field off without touching it: a quarter inch, or half an inch for wide-trigger mines (p. 81).
+export const zoneProximity=(kind,load)=>["mine","improvedMine","spikes"].includes(kind)?fieldLoad(kind,load)==="wideTrigger"?0.5:0.25:0;
+export function hazardTiming(kind,state,load="") {
   const stamp=phaseStamp(state);
-  if(kind==="burningOil")return {sourceKind:kind,ignites:stamp+1,burnsOut:stamp+26,expiresPhase:stamp+326};
+  // High-temperature fuel burns for two turns, not five (p. 81).
+  if(kind==="burningOil"){const burning=fieldLoad(kind,load)==="highTemperature"?10:25;return {sourceKind:kind,ignites:stamp+1,burnsOut:stamp+1+burning,expiresPhase:stamp+301+burning};}
   // Smoke and tear gas (Classic p. 36) both last one minute.
   if(kind==="smoke"||kind==="irritant")return {expiresPhase:stamp+300};
   if(kind==="paint")return {expiresPhase:(state.turn+1)*5};
@@ -55,9 +62,17 @@ export function zoneContact(path,length,width,zone,padding=0) {
   const samples=path.flatMap((pose,index)=>index?sweptPoses(path[index-1],pose):[pose]);
   return samples.some(pose=>{const corners=counterCorners(pose,length,width);return polygons.some(polygon=>overlaps(corners,polygon));});
 }
-export function zoneEffect(kind,{roll=6,adjacent=false,solid=false}={}) {
+export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,load=""}={}) {
   choice(kind,ZONE_KINDS,"road zone");die(roll);
-  const triggered=roll<=(adjacent?2:4);
+  const triggered=roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
+  // Explosive spikes go off under the vehicle that sets them off and are then gone; no burst (p. 80).
+  if(loaded==="explosive")return {road:0,hazard:0,tireDamage:triggered?solid?"1d6-1":"1d6+1":"0",tireHalf:false,underbodyDamage:"0",consumed:triggered,burst:false,fireModifier:0,burnDuration:0,painted:false};
+  // Dummy mines look like mines and do nothing (p. 80).
+  if(loaded==="dummy")return {road:0,hazard:0,tireDamage:"0",tireHalf:false,underbodyDamage:"0",consumed:false,burst:false,fireModifier:0,burnDuration:0,painted:false};
+  // In the reinforced layer: wide-trigger mines do a plain mine's damage; flat-charge mines favor the tires (p. 81).
+  if(loaded==="wideTrigger"||loaded==="flatCharge")return {road:0,hazard:0,tireDamage:!triggered?"0":loaded==="flatCharge"?"1d6+3":"1d6",tireHalf:false,underbodyDamage:!triggered?"0":loaded==="flatCharge"?"1d6-2":"2d6",consumed:triggered,burst:true,fireModifier:0,burnDuration:0,painted:false};
+  // High-temperature fuel: 2 more a die, fire modifier one higher, burn duration 1 (p. 81).
+  if(loaded==="highTemperature")return {road:2,hazard:1,tireDamage:"1d6",tireHalf:false,underbodyDamage:"1d6",consumed:false,burst:false,fireModifier:4,burnDuration:1,painted:false};
   return {
     road:["oil","burningOil"].includes(kind)?2:0,
     hazard:kind==="burningOil"?1:0,
@@ -65,6 +80,7 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false}={}) {
     tireHalf:kind==="spikes"&&solid,
     underbodyDamage:kind==="improvedMine"&&triggered?"2d6+3":kind==="mine"&&triggered?"2d6":kind==="burningOil"?"1d6-2":"0",
     consumed:["mine","improvedMine"].includes(kind)&&triggered,
+    burst:["mine","improvedMine"].includes(kind),
     fireModifier:kind==="burningOil"?3:0,burnDuration:kind==="burningOil"?2:0,
     painted:kind==="paint"
   };

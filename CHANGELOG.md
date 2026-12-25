@@ -68,6 +68,10 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium loads for the dropped weapons (pp. 80-81): explosive-tipped
+  spikes that go off once and are gone, dummy mines, wide-trigger and
+  flat-charge mines for the reinforced mine layer, and high-temperature fuel
+  for the igniting oil dispenser, whose slick burns hotter for two turns.
 - Compendium tracer rounds (p. 81) for the standard gun, rotary gun and
   automatic cannon: sustained fire gives +3 from the third turn, and every
   die does 1 less.

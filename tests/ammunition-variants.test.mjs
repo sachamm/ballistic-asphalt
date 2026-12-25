@@ -43,7 +43,8 @@ const ARMOR_PIERCING={
   microLauncherArmorPiercing:["1d6+1",750,100,30,2.5],
   launcherArmorPiercing:["2d6+2",1000,200,52.5,5]
 };
-const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition);
+// Loads for the dropped weapons change the field they lay and have their own tests (tests/dropped-loads.test.mjs).
+const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition&&!preset.system.fieldLoad);
 
 // Incendiary loads, read from the p. 81 text.
 // key: [damage, weapon cost, weight, cost per shot, weight per shot, fire modifier, burn duration, less to fireproof]

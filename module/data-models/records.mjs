@@ -185,6 +185,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
       // A smoke dispenser loaded with tear gas (Classic p. 33).
       gasLoad:flag(),
+      // What a mine, spike or burning-oil layer holds in place of its plain round (module/rules/hazards.mjs).
+      fieldLoad:text(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
