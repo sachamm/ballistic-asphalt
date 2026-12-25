@@ -7781,6 +7781,37 @@ character sheet with the doors and seats.
 
 Tests: `tests/change-driver.test.mjs`.
 
+## How spinouts and rolls end (Classic p. 18)
+
+A spinout or roll is over once the vehicle has stopped. Before, the record
+stayed, and the spin or roll started again with the next acceleration.
+
+**Recovering from a spinout.** The driver rolls for control at handling -6. On a
+success the spin stops, and what follows depends on where the vehicle faces:
+- *Along its travel:* it drives on.
+- *Sideways:* it goes straight into a T-stop, with that maneuver's difficulty,
+  control roll and crash modifier. The 20-35 mph limit is for choosing a T-stop,
+  so it doesn't apply.
+- *Backward:* it now moves in reverse. Above its reverse limit (a fifth of top
+  speed, p. 14) it loses at least 5 mph a turn until it is under it.
+
+*Our readings:* one try in each phase the vehicle moves, before it moves. Facing
+goes to the nearest quarter turn, and exactly halfway counts as sideways. The
+page also lets the driver break off that T-stop by turning into the skid; it
+doesn't say what that costs, so it is left to the GM.
+
+**After a roll.** The quarter-rolls made give the side the vehicle lies on. It can
+be driven on only if it is on its wheels with tires on at least three corners. A
+cycle can't be driven after any roll. Otherwise its speed can't change until the
+GM clears the mark ("Clear edge landing or roll"). While it rolls, the driver
+can't change its speed.
+
+A spinning or rolling vehicle loses 20 mph a turn even without a driver or
+working power plant; the driverless 5 mph used to replace it.
+
+Pure rules: `module/rules/crash-endings.mjs`. Tests:
+`tests/crash-endings.test.mjs`.
+
 ## The engine fault table in play, December 25, 2026 (Issue #28, step 3)
 
 **Source.** Compendium, second edition (1990), p. 53. Still dormant: the

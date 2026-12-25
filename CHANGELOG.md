@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Spinouts and rolls now end (Classic p. 18). Both are over when the vehicle
+  stops, and the driver can try to recover from a spinout before that. A
+  vehicle that stops on its side or roof, or without tires on three corners,
+  can't be driven on; a motorcycle that rolled never can.
 - Combustion engines from the Compendium, second edition (1990), for worlds
   that allow it (pp. 52-53, 55, 83). The designer offers thirteen engines,
   seven engine modifications, four kinds of fuel tank and a beam battery. In
