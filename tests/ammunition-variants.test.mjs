@@ -251,14 +251,14 @@ test("metal armor loses a point for each die at or above the shell's number",()=
   assert.equal(lost({dice:[4,4,5,6],burst:true}),2,"a burst weapon: 5 and 6");
   assert.equal(lost({dice:[3,4,4,5,6],burst:true,metalLossFrom:4}),4,"squash-head: 4, 5 and 6, never the 3");
   assert.equal(penetrateArmor({amount:12,metal:2,dice:[4,5,6],burst:true,metalLossFrom:4}).metalLoss,2,"never more than the metal there is");
-  assert.equal(penetrateArmor({amount:9,metal:3,plastic:10,dice:[4,4],burst:true,metalLossFrom:4}).remaining,0,"the damage stopped is unchanged");
+  assert.equal(penetrateArmor({amount:9,metal:3,plastic:10,dice:[4,4],burst:true,metalLossFrom:4}).plastic,4,"metal still stops 3, so plastic takes 6");
   assert.throws(()=>penetrateArmor({amount:5,metal:2,metalLossFrom:7}),/threshold/);
 });
 
-test("a squash-head shell strips metal on a rolled 4 where the plain shell does not",async()=>{
+test("a squash-head shell strips metal on a rolled 4 where the plain shell does not",async t=>{
   allow();
   // Every die in this test comes up 4.
-  const Fixed=globalThis.Roll;
+  const Fixed=globalThis.Roll;t.after(()=>{globalThis.Roll=Fixed;});
   globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();const match=/^(\d+)d6([+-]\d+)?$/.exec(this.formula);if(match){const values=Array(Number(match[1])).fill(4);this.total=values.reduce((a,b)=>a+b,0)+Number(match[2]??0);this.dice=[{results:values.map(result=>({result,active:true}))}];}return this;}};
   const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
   game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
