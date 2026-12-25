@@ -61,6 +61,7 @@ import {plantDrowned} from "../rules/drowning.mjs";
 import {fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle} from "./engine-boost.mjs";
+import {slopeSpeed,SLOPE_SOURCE} from "../rules/slope.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {pitCrewAction,pitStop,pitRefusal} from "./racing.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
@@ -135,6 +136,7 @@ import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-ext
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
+import {vehicleSlope} from "./terrain-regions.mjs";
 import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,reportCountedTerrain,countTerrainUnder,surfaceReader,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,crashBarrierCollision,FIXED_OBSTACLE_KINDS,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
@@ -1144,6 +1146,22 @@ function drowningCounterMoved(token,changes) {
     const lines=await settleDrowningOutside(actor,{counters:()=>vehicleCounters(actor),water:counter=>vehicleWater(counter,{tokenPose}),stamp:`moved:${token.uuid}:${game.time?.worldTime??""}`,roll});
     if(lines.length)await ChatMessage.create({content:`<article class="ba-result"><h3>Ballistic Asphalt</h3>${lines.map(line=>`<p>${escape(line)}</p>`).join("")}</article>`});
   }).catch(error=>{ui.notifications?.error(error.message);console.error("Ballistic Asphalt drowning after a move",error);});
+}
+// The end of the turn on a steep road (#28; Dueltrack 1986 p. 35): the vehicle's speed after every other end-of-turn
+// change goes into the same update. A vehicle with no single readable counter is left alone.
+function slopeEndTurn(actor,update) {
+  const speed=update["system.speed"]??actor.system.speed;
+  if(!speed)return [];
+  let token,slope;
+  try{token=encounterCounter(actor);slope=token?vehicleSlope(token,{tokenPose}):null;}catch{return [];}
+  if(!slope)return [];
+  const names=slope.regions.map(region=>region.name).join(", ");
+  if(!worldPublications().has(SLOPE_SOURCE.publication))return [`${actor.name}: the steep road ${names} does not change speed, because this world does not allow its publication.`];
+  if(slope.conflict)return [`${actor.name}: the steep roads ${names} disagree, so the GM settles the speed change.`];
+  const result=slopeSpeed(speed,slope,tokenPose(token).pose.rotation);
+  if(!result.change)return [];
+  update["system.speed"]=result.speed;
+  return [`${actor.name}: ${result.grade==="down"?"descending":"climbing"} the steep road ${names}, ${result.change>0?"gains":"loses"} ${Math.abs(result.change)} mph, to ${Math.abs(result.speed)} mph${result.speed<0?" in reverse":""}.`];
 }
 function encounterCounter(actor) {
   if(actor.isToken)return actor.token??null;
@@ -2220,6 +2238,8 @@ async function advancePhase(user,payload) {
     if(gas.items.length)update.items=[...(update.items??[]),...gas.items];
     // Once a boost bottle's five turns are over, a vehicle above its top speed loses 10 mph a turn (p. 53).
     if(actor.system.turnState?.airborne==null)summaries.push(...boostEndTurn(actor,state,update));
+    // A steep road under the counter takes speed from a climbing vehicle and gives it to a descending one (Dueltrack p. 35).
+    if(actor.system.turnState?.airborne==null)summaries.push(...slopeEndTurn(actor,update));
     if(actor.system.turnState?.airborne!=null)delete update["system.speed"];
     await actor.update(update);
     // An explosion whose wreck update did not land (refused without an error)
