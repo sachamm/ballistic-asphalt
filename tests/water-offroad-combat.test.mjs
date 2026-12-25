@@ -118,6 +118,28 @@ test("water along one front edge reaches a reversed trike's front corner wheel b
   assert.doesNotMatch(await shoot(1),/"water"/);
 });
 
+test("a tire whose position can't be worked out is never refused on a map without water",async()=>{
+  const {b,fire}=await duel();tiresAt(b,["middle"]);
+  water("Far pond",3,rect(1000,1000,100,100));
+  // Water elsewhere on the scene: the position is needed, cannot be found, and the whole counter is dry.
+  assert.doesNotMatch(await fire({targetType:"tire",tire:0}),/"water"/);
+  resetGameplay();
+  const dry=await duel();tiresAt(dry.b,["middle"]);
+  assert.doesNotMatch(await dry.fire({targetType:"tire",tire:0}),/"water"/);
+});
+
+test("a tire whose position can't be worked out falls back to the deepest water under the whole counter",async()=>{
+  const {b,fire}=await duel();tiresAt(b,["middle"]);
+  // Water under the counter's front half only; the whole-counter depth applies.
+  water("Channel",2,FRONT_HALF);
+  await assert.rejects(fire({targetType:"tire",tire:0}),error=>error.message===submergedTireRefusal(["Channel"],2));
+  resetGameplay();
+  // A tire count no layout gives (five tires, no corner recorded).
+  const odd=await duel();odd.b.system.tires=Array.from({length:5},(_,i)=>({label:`Tire ${i+1}`,corner:"",value:9,max:9}));
+  water("Shallows",0.75,REAR_HALF);
+  assert.match(await odd.fire({targetType:"tire",tire:4}),/"water":-2/);
+});
+
 test("a tire without a recorded position takes the one its wheel count gives",async()=>{
   const {b,fire}=await duel();tiresAt(b,CORNERS);b.system.tires[3].corner="";
   water("Ditch",0.75,rect(0,0,25,50));

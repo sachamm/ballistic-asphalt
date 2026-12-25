@@ -287,7 +287,8 @@ Regions in the order they are touched:
   while the counter is in water. The vehicle sheet shows this limit while the
   counter is in water. At the end of each turn, a vehicle whose counter is in
   water loses 5 mph per whole half foot of the deepest water it is in (with
-  off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph. In water past its limit the vehicle drowns out: its power unit gives
+  off-road suspension, only water over 1.5 ft counts), so 1.2 ft costs 10 mph.
+  In water past its limit the vehicle drowns out: its power unit gives
   no power until it dries out, 1d6 hours of world time after it leaves the
   water. The GM can clear it from the record sheet at any time.
 - Aiming at a tire standing in water deeper than 6 inches takes -2, and a tire
