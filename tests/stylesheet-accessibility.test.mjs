@@ -136,3 +136,29 @@ test("two-column read-only values and record fields stack in narrow containers",
   assert.ok(stacked.some(rule=>rule.selectors.includes(".ballistic-asphalt .record-field")&&rule.decls.get("grid-template-columns")==="minmax(0, 1fr)"));
   assert.equal(decl(".ballistic-asphalt .record-body","container-type"),"inline-size");
 });
+
+// The three rules below were added after the rendered check (scripts/check-rendered-sheet.mjs) measured the failure each one fixes.
+test("every disclosure summary on a record is a full-size target",()=>{
+  const summary=".ballistic-asphalt .record-body summary";
+  assert.equal(decl(summary,"min-height"),"2.75rem","44px at the default text size, and it grows with the text");
+  assert.equal(decl(summary,"padding-block"),"0.5rem");
+  assert.equal(decl(summary,"min-height"),decl(".ballistic-asphalt .ba-campaign-review-body summary","min-height"),"records and campaign review agree");
+  assert.equal(decl(".ballistic-asphalt .record-body :is(button,select,input:not([type=\"checkbox\"]))","min-height"),"2.75rem");
+});
+test("a long option or value cannot make a field wider than the sheet",()=>{
+  const fields=".ballistic-asphalt .record-body :is(select,input:not([type=\"checkbox\"]),textarea)";
+  assert.equal(decl(fields,"max-width"),"100%");assert.equal(decl(fields,"min-width"),"0");
+});
+test("warning paragraphs sit on their own opaque surface in both themes",()=>{
+  const warning=".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty,[data-attack-error])";
+  assert.equal(decl(warning,"color"),"var(--ba-error-text)");assert.equal(decl(warning,"background"),"var(--ba-error-bg)");
+  assert.equal(decl(warning,"border-inline-start"),"3px solid var(--ba-error-edge)");
+  for(const theme of [DARK,LIGHT]){const palette=tokens(theme);assert.ok(ratio(palette["error-text"],palette["error-bg"])>=4.5,`${theme} warning text`);assert.ok(ratio(palette["error-edge"],palette["error-bg"])>=3,`${theme} warning edge`);}
+  // The forced-colors rule for the same paragraphs comes later and is no less specific, so it still wins there.
+  const forcedRule=all.find(rule=>rule.media==="@media (forced-colors: active)"&&rule.selectors.includes(".ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty)"));
+  assert.equal(forcedRule.decls.get("color"),"CanvasText");
+  const weight=selector=>(selector.match(/\.[\w-]+|\[[^\]]+\]|:not\(|:empty/g)??[]).length;
+  assert.ok(weight(":not(:empty,[data-attack-error])")-1<=weight(":not(:empty)"),":not() counts its most specific argument once");
+  // Inline field errors keep the surrounding text color, as before.
+  assert.equal(decl(".ballistic-asphalt .record-body .ba-attack-field [data-attack-error]","color"),"inherit");
+});

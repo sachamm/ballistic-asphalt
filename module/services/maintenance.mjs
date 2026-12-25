@@ -10,6 +10,7 @@ import {inventoryService,transferInventory} from "./inventory-service.mjs";
 import {removeSidecar} from "./sidecar-removal.mjs";
 import {removeArmor} from "./armor-removal.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
+import {brokenLink,BROKEN_LINK_MESSAGE} from "../rules/equipment.mjs";
 import {removeEquipment} from "./wheelguards.mjs";
 import {mechanicToolChoice} from "../rules/personal-tools.mjs";
 import {assertPortableShop,resolvePortableShop} from "./portable-shop.mjs";
@@ -74,6 +75,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     if(cost>0&&funds()<cost)throw new Error(`Replacement requires $${cost} from service funds.`);
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
+  if(!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))throw new Error(BROKEN_LINK_MESSAGE);
   const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});

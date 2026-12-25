@@ -4,8 +4,9 @@ import {INSTALLABLE_PRESETS, searchEquipment} from "../data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {SUPPORTED_LAUNCHER_GRENADES} from "./grenade-launcher.mjs";
 import {choice} from "./validation.mjs";
+import {sourceOf,validSource} from "./publications.mjs";
 
-// Blocked until automatic status-grenade payload exposure (#19) is complete.
+// Grenade payloads with no automatic effect yet, refused everywhere.
 // Empty since #19 slice 4: concussion, flash, tear gas and foam are all
 // applied automatically. A payload added here is refused everywhere.
 export const BLOCKED_STATUS_GRENADES = Object.freeze([]);
@@ -203,10 +204,9 @@ export function auditEquipmentPresets(presets = INSTALLABLE_PRESETS, personalPre
   const errors = [];
 
   for (const [presetId, preset] of Object.entries(presets)) {
-    const source = preset?.flags?.["ballistic-asphalt"]?.source;
-    if (!source || source.publication !== "classic-2014" || !Number.isSafeInteger(source.page)) {
+    if (!validSource(sourceOf(preset))) {
       invalidGateEntries.push(presetId);
-      errors.push(`Preset "${presetId}" is missing a valid classic-2014 page reference.`);
+      errors.push(`Preset "${presetId}" is missing a registered publication and page reference.`);
     }
     const gate = classifyPreset(presetId, preset);
     if (!gate) {

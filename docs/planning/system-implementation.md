@@ -82,9 +82,9 @@ order. A disputed rule blocks only the affected operation and its dependents.
   has recorded evidence. Expected results come from a referee, never from the output
   of the code under test.
 
-#95 compares a plan made from saved data with the real document adapter. It stays in
-`experiments/`. Re-pin it to the current service, since `main` now prepares and
-rechecks moves through its own input snapshots. Drop any part those already cover.
+#95 compares a plan made from saved data with the real document adapter. The
+[movement comparison](../shadow-movement.md) stays in `experiments/` and checks one
+straight move against today's service, including each write failing.
 
 ### P1 · Rule inventory and profiles, #34
 
@@ -109,8 +109,9 @@ material and extracts in the external library.
   terrain writes; and a gate that stops a duplicate or interrupted chat command from
   running twice in one browser.
 - **Left:** operations that still write several documents without a marker or a
-  visible stop. Ordinary ground moves (#98) and on-foot steps (#35) now confirm
-  each write; special-maneuver stages and crash movement do not yet.
+  visible stop. Ordinary ground moves (#98), on-foot steps, later special-maneuver
+  stages and the counter move of a crash (#35) now confirm their writes. #35 lists
+  what the audit of the other services found.
 
 Audit each remaining multi-write operation and give it the first row that fits:
 
@@ -142,13 +143,16 @@ application. #96 is a practice fixture and stays outside the install.
   sheet and canvas, targeting without the canvas, draft conflicts, focus
   restoration, forced-colors and reflow styling, and a phase summary on both
   sheets: who moves next, what is still due, what blocks the phase, and the
-  interrupted results waiting for the GM.
+  interrupted results waiting for the GM. A [headless-browser
+  check](../rendered-sheet-verification.md) of the record sheet measures contrast,
+  forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, and
+  every command is a native button with no pointer-only path.
 - **Left:**
   - a sheet control for area-sweep casualty selection, which blocks the phase and
     today has only its command;
-  - the same legal choices and results by keyboard as by pointer, including ground
-    points;
-  - rendered contrast, forced colors, 200% text zoom and 320 px reflow;
+  - the same measurements inside Foundry, where its own chrome supplies the colors
+    of ordinary text and fields, and on the practice, review and Region windows;
+  - the same results by keyboard as by pointer in a live encounter;
   - screen-reader and human sessions.
 - **Accept when** the original two-car practice encounter passes, with a GM and a
   player on separate clients:

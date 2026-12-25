@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Original preset names. Bare mechanics verified against Classic pp. 55-58.
+import {presetAllowed,presetListLabel} from "../rules/publications.mjs";
 const reference = page => ({"ballistic-asphalt": {source: {publication: "classic-2014", page}}});
 const weapon = (page, name, toHit, damage, cost, weight, spaces, dp, shots, ammoCost, ammoWeight, extras = {}) => ({
   name, type: "weapon", img: "systems/ballistic-asphalt/assets/weapon.svg",
@@ -130,12 +131,37 @@ for(const [key,name,kind,cost,capacity,page,weight,spaces]of [
 
 for(const [key,name,kind,cost,page]of [["weaponLink","Weapon trigger link","weaponLink",50,33],["smartLink","Coordinated trigger link","smartLink",500,58]])PRESETS[key]={name,type:"component",flags:reference(page),system:{kind,cost,weight:0,spaces:0,linkMembers:[],durability:{value:1,max:1}}};
 
+// Compendium, second edition (1990): weapons Classic does not have, which the
+// present rules run from their numbers alone (#27 step 2). Each line was read
+// from the weapon's own entry (pp. 76 and 78) and checked against the pp. 34-35
+// list. Hidden in a world until its GM allows the publication.
+const COMPENDIUM = "compendium-2e-1990";
+const compendiumWeapon = (...values) => {
+  const preset = weapon(...values);
+  preset.flags["ballistic-asphalt"].source.publication = COMPENDIUM;
+  return preset;
+};
+Object.assign(PRESETS, {
+  scatterGun: compendiumWeapon(76,"Two-point scatter gun",6,"2",950,90,1,2,10,5,1,{areaEffect: true}),
+  heavyCannon: compendiumWeapon(76,"Four-die heavy cannon",7,"4d6",4500,500,4,5,10,100,10,{burst: true,burstRadius: 2}),
+  // The fire table on p. 31 has no row for either X-ray beam, so neither has a
+  // fire modifier. They have no infrared version (p. 78).
+  xrayLaser: compendiumWeapon(78,"Four-die X-ray beam",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
+  heavyXrayLaser: compendiumWeapon(78,"Five-die X-ray beam",7,"5d6",20000,1500,5,3,0,0,0,{kind: "laser",energyCost: 5,areaEffect: true}),
+  // Fire modifier and burn duration: p. 31.
+  heavyFlame: compendiumWeapon(78,"Heavy flame projector",6,"2d6",1250,650,3,3,10,50,10,{kind: "flame",fireModifier: 5,burnDuration: 3,maxRange: 15,explosive: true,areaEffect: true}),
+  lightFlame: compendiumWeapon(78,"Light flame projector",6,"1d6-2",350,250,1,1,10,15,3,{kind: "flame",fireModifier: 2,burnDuration: 3,maxRange: 5,explosive: true,areaEffect: true})
+});
+PRESETS.heavyCannon.flags["ballistic-asphalt"].supplementalSources = [{publication: COMPENDIUM,page: 34,fields: ["burstRadius"]}];
+
 export const INSTALLABLE_PRESETS = {...PRESETS, ...CYCLE_ACCESSORIES};
 
-export function searchEquipment(query = "", type = "") {
+// `allowed` is the world's set of publications (module/rules/publications.mjs);
+// without one, only the base publication's entries are listed.
+export function searchEquipment(query = "", type = "", {allowed} = {}) {
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return Object.entries(INSTALLABLE_PRESETS).filter(([, preset]) => {
     const searchable = `${preset.name} ${preset.system.kind} ${preset.type}`.toLocaleLowerCase();
-    return (!type || preset.type === type) && terms.every(term => searchable.includes(term));
-  }).map(([value, preset]) => ({value, label: preset.name}));
+    return presetAllowed(preset, allowed) && (!type || preset.type === type) && terms.every(term => searchable.includes(term));
+  }).map(([value, preset]) => ({value, label: presetListLabel(preset)}));
 }

@@ -5,6 +5,7 @@ import {penetrateArmor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {itemChange} from "./component-hits.mjs";
+import {startCrewOperation} from "./crew-operation.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -32,8 +33,12 @@ export async function deployGuardPair(actor,payload,state,person) {
   if(item.system.guardOperation?.encounter)throw new Error("This pair is already moving.");
   if(guards.every(guard=>guard.system.guardRaised===payload.raised))throw new Error("This pair is already in that position.");
   if(person.system.lastFired===`${state.id}:${state.turn}`)throw new Error("This crew member has already acted this turn.");
-  await item.update({"system.guardOperation":new foundry.data.operators.ForcedReplacement({encounter:state.id,at:phaseStamp(state)+5,raised:payload.raised})});
-  await person.update({"system.lastFired":`${state.id}:${state.turn}`});
+  const key=`${state.id}:${state.turn}`,at=phaseStamp(state)+5,operation=()=>item.system.guardOperation;
+  await startCrewOperation({name:item.name,
+    start:()=>item.update({"system.guardOperation":new foundry.data.operators.ForcedReplacement({encounter:state.id,at,raised:payload.raised})}),
+    started:()=>operation()?.encounter===state.id&&operation().at===at&&operation().raised===payload.raised,
+    cancel:()=>item.update({"system.guardOperation":clearOperation()}),idle:()=>!operation()?.encounter,
+    spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
   return `${item.name}: ${payload.raised?"raising":"retracting"}; completes in five phases.`;
 }
 

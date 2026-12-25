@@ -1299,8 +1299,8 @@ Interpretations for confirmation:
 ### Ditch falls, December 21, 2026 (Issue #13, slice b)
 
 Classic p. 24: a vehicle that tries to cross a 2–4 ft ditch at less than
-20 mph falls in and hits the far wall at full speed, taking full damage for its
-speed. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
+20 mph falls in. It strikes the opposite side without losing speed first, and the
+impact damage is not reduced. Sacha's ruling of 2026-12-24 extends the fall to 20 to under 25 mph on a
 2–4 ft ditch and to any ditch over 4 ft without a ramp (see "Ditch crossing:
 Sacha's ruling"). The GM `ditchFall` command (`module/services/gameplay.mjs`, through the
 fixed-obstacle collision path) resolves it for a ditch Region the counter
@@ -2027,8 +2027,9 @@ Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
 `tests/grenade-interactions.test.mjs`) implement a bounded rules slice from the
 selected `classic-2014` PDF (SHA-256
 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`), using
-original wording and without exposing new playable grenade inventory, scene
-integration, or world writes (respecting the #19 admission gate):
+original wording. The helpers themselves do no scene integration or world
+writes; the playable grenades and their scene workflows came later under #19
+and are recorded in the December 24, 2026 grenade sections:
 
 - **Foam payloads (`foamGrenadeEffect`, `FOAM_GRENADE`; Classic 2014 pp. 33, 36;
   `effects.foam-grenade`, `effects.paint-on-windows`)**: Within 0.5 inches of a
@@ -2827,7 +2828,9 @@ through a change of driver; each gunner assignment identifies its existing seat.
 Type-limited aids additionally retain the configured crew member, weapon's bare
 mechanical type and mount. The neural interface retains the particular Item and
 crew member, honoring its specific-weapon restriction. Identical other weapons
-can share a type-limited aid; a different mount/type cannot. Applicable bonuses
+can share a type-limited aid; a different mount/type cannot. A sidecar's mounts
+(p. 53) are positions of their own, so an aid set to a cycle's front gun does not
+aid the same gun on the sidecar's front. Applicable bonuses
 use the largest value and do not stack. Automatic fire gets no aiming-aid bonus.
 
 Plant-dependent aiming hardware and suppressants are destroyed with their plant;
@@ -2876,15 +2879,16 @@ manual aimed modifier or sustained bonus; their expenditure and resulting queued
 damage are reported separately. Missing/blocked modeled targets still consume the
 shot, including all live rockets in a pod. A turret cannot supply a fixed unaimed
 line (p. 31). Pedestrians and automatic projected-spike ground placement now have
-their own implemented workflows below. Buildings and other missed-shot terrain
-effects remain outstanding.
+their own implemented workflows below. An aimed level shot that misses can go on
+to the next target ([Missed shots](#missed-shots-classic-p-37)). Buildings and
+other missed-shot terrain effects remain outstanding.
 
 Decoy ram faces implement the fake ramplate on rendered Classic pp. 57–58. Each
 costs and weighs five points of the vehicle's front armor, using the vehicle's
 plastic material multipliers. A front facing carrying only metal armor uses
 metal's 2.5 cost and five weight factors instead; a mixed metal/plastic front
-uses the plastic material, as an explicit interpretation because the page does
-not address layered fronts. A decoy has no collision effect and uses no space.
+uses the plastic material. The page does not address layered fronts; Sacha
+confirmed this reading on 2026-12-23 with the campaign pricing (#23). A decoy has no collision effect and uses no space.
 Like a real face it mounts only at the front (construction and campaign
 retrofits refuse any other mount for both; p. 57 sets no per-vehicle count, so
 none is enforced), and front-armor depletion destroys
@@ -3993,9 +3997,8 @@ Campaign purchase plans add a universal marker to the turret's design key only
 when the flag is set, so keys recorded for ordinary turrets are unchanged. The
 p. 37 building rule supplies what the elevation limit decides: each building level
 is ten feet high, and a target on a third-story rooftop or the fourth floor and
-above cannot be hit by regular vehicle weapons at street level unless the vehicle
-is farther away than the target is high; universal turrets and hand weapons are
-the exceptions. `streetLevelElevationCheck` implements that test, reading "third-story
+above cannot be hit by regular vehicle weapons at street level unless the distance to
+it exceeds its height; hand weapons and universal turrets have no such limit. `streetLevelElevationCheck` implements that test, reading "third-story
 rooftop, fourth floor or higher" as 30 ft or more and "farther away" as strictly
 greater horizontal distance. Exactly equal distance (a 45-degree line) is refused
 because p. 37 states the specific test; p. 58's general "no higher than 45°" would
@@ -5212,10 +5215,11 @@ spaces, 10-grenade capacity at 4 lb per grenade (240 lb loaded) and $50/15 lb
 extra magazines (55 lb loaded plus exact grenade costs). Exact FIFO mixed load
 order is enforced in `module/rules/grenade-launcher.mjs`, `module/rules/construction.mjs`
 and `module/services/grenades.mjs` across both primary and extra magazines,
-respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only the
-eight already-implemented grenade payloads (`smoke`, `paint`, `burningOil`,
-`inert`, `fragmentation`, `needles`, `thermal`, `smokeFire`, Classic p. 36) are
-permitted; unimplemented status grenades remain excluded pending #19. Each round
+respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only
+grenade payloads with an automatic effect are permitted: at first eight
+(`smoke`, `paint`, `burningOil`, `inert`, `fragmentation`, `needles`,
+`thermal`, `smokeFire`, Classic p. 36), and since #19 also `concussion`,
+`flash`, `irritant` and `foam`. Each round
 records its fuse (`timer` default or `:impact` at +$50 per Classic p. 34–36) so
 construction and paid reloading include impact-fuse surcharges and firing uses
 the loaded fuse rather than granting free impact fuses. Loading validates
@@ -5389,7 +5393,9 @@ in `module/rules/cycles-trikes.mjs`, `module/services/cycles-trikes.mjs`,
   from the sidecar's side splits 1–4 cycle / 5–6 sidecar on 1d6, and direct
   sidecar targeting is blocked from the opposite side. `jettisonSidecar` spends
   a firing action with an operational `jettisonJoining`, inflicts a D2 hazard,
-  detaches the sidecar, breaks cycle-to-sidecar links, disables detached
+  detaches the sidecar, destroys cycle-to-sidecar links (p. 53 says such a link
+  is broken and must be replaced, so it can't be set up again or jury-rigged;
+  links whose weapons are all on one side stay whole), disables detached
   sidecar vehicular weapons and refreshes cycle HC and speed ratings.
   `cycleBladePass` resolves adjacent pedestrian passes at 20+ mph (1–3 on 1d6
   hits for `Math.floor(speed / 20)` damage and a D2 hazard), and cycle rolls
@@ -5859,8 +5865,8 @@ counters across that second instead of only where they stand at touchdown:
 Classic (2014) p. 32 lets mines be set off by remote control, by radio or by
 cable. Doing so is a firing action, and the mines go off when the controller
 chooses. Mines that go off either by remote control or when run over cost
-double. The p. 32 blast itself is unchanged: each tire within 1" of any edge of
-the mine counter takes the mine's tire damage, the vehicle over the mines takes
+double. The p. 32 blast itself is unchanged: the mine's tire damage goes to
+every tire no more than 1" from the counter's edge, the vehicle over the mines takes
 the underbody damage, and the counter is removed.
 
 - **Layers.** The mine and reinforced mine layers each have a remote-only
@@ -7015,7 +7021,9 @@ Implementation choices:
   written as one marked update on the active GM's client. A field is put out
   when the grenade goes off, in one update that records the grenade and its
   roll, so a detonation resolved again after a failed save reuses that roll.
-  A cancelled write stops with the hit or the grenade still pending.
+  A cancelled write stops with the hit or the grenade still pending. The
+  report of a detonation resolved again names the fields it had already put
+  out.
 - Inside a vehicle with no fire aboard, nothing is rolled.
 
 Tests: `tests/foam-grenade.test.mjs`, and the heavy-wall case in
@@ -7296,6 +7304,158 @@ work.
 separate entry in `docs/reconciliation/compendium-1990.md` and belongs to all
 plants. Truck and boat engines use other speed formulas (pp. 61, 65) and come
 with those families.
+
+## Missed shots (Classic p. 37)
+
+**The rule.** Normally a miss is gone. Where a scenario has buildings, a level
+miss keeps its line to the edge of the map or the first obstacle. Any other
+vehicle or pedestrian standing right on that line may then be rolled against,
+at their own range and at -2 for not being the one aimed at. Damage is as for
+any hit.
+
+**What the system does.**
+- The GM marks the encounter as a scenario with buildings (`buildingScenario`,
+  off unless set). Without it, a miss is gone.
+- The page says the roll *can* be made. So the shooter chooses, with each firing
+  action and before any die, to let misses carry on.
+- The line runs from the firing vehicle through the point the shot aimed at. The
+  first vehicle or on-foot participant past the target whose counter it crosses
+  is the second target. The range is measured to where the line enters that
+  counter, as for automatic fire.
+- The second roll is an ordinary shot at the body and the facing toward the
+  shooter: the second target's own size, speed, cover, clouds and range, and -2.
+  The gunner's skill, computer and entered modifier still count. Sustained fire
+  doesn't, since nobody fired at that target.
+- Each weapon of a volley and each rocket of a pod that misses carries on by
+  itself. It costs no more ammunition, and sustained fire stays with the aimed
+  target.
+- Both shots are planned together, all dice are rolled first, and the damage
+  joins the phase's queue with the rest of the volley.
+
+**Limits.**
+- One further target only. A second miss ends the shot; see the open question.
+- "Level" means that the shooter, the target and the next counter have the same
+  elevation and scene level. Shots upward and downward follow the page's
+  building rules (stories hit, 1 to 6 inches of overshoot), which need building
+  records the system doesn't have (#18).
+- Buildings aren't modelled. A Foundry wall that blocks sight, a heavy arena
+  wall, or a cloud that stops a beam ends the shot. It does no damage to them.
+- Automatic and unaimed linked shots don't carry on, nor do projected spikes.
+- Hand weapons and tripods follow the same rule, up to their own maximum range.
+  A shot from inside a vehicle stays within the chosen side's arc. The sheet has
+  no tripod firing button yet, so for a tripod the choice is a field of the
+  `fireTripod` command.
+- An automatic point-blank hit can't miss, so nothing carries on.
+
+**Open question.** Whether a second miss carries on to a third target, and with
+the same -2 or a growing one; and whether automatic fire carries on too.
+
+Pure rules: `module/rules/missed-shots.mjs`. Scene side:
+`module/services/missed-shots.mjs`. Tests: `tests/missed-shots.test.mjs`.
+
+## What blocks and hinders a shot (Classic pp. 25, 27-28)
+
+**Pedestrians block the line of fire** (p. 25), as vehicles already did. This
+covers vehicle, hand and tripod weapons and area sweeps. Only on-foot
+participants of the encounter count.
+- The line is the one the system already traces for vehicles, center to center.
+- A pedestrian's counter can overlap a vehicle's. One within the firing
+  counter, or no nearer than the target's edge, blocks nothing.
+- The targets of one area sweep don't shield one another.
+- Grenades are thrown and launched at a square and are not affected.
+
+**Weather** (p. 27). The GM sets the weather for firing for the encounter:
+clear, rain (-2), or heavy rain or fog (-3). It applies wherever the night
+modifier does, including grenades, melee and automatic weapons.
+- Bad sight counts once: the worse of night and weather. The page gives heavy
+  rain, fog and night a single entry. *Our reading; open for Sacha.*
+- Night goggles and searchlights reduce only the night's part.
+- Each vehicle's road weather stays separate. It changes handling, and rain can
+  have stopped while the road is still wet.
+
+**Oil and gravel** (p. 28). A weapon fired from a vehicle that touches oil or
+burning oil, or whose road surface is gravel, takes -1, once. This covers
+vehicle weapons, launchers and hand and tripod weapons fired from aboard.
+- A vehicle in the air takes nothing.
+- "Bad road" is not defined in the edition and the system has no such surface.
+  The GM can use the other-modifier field. Open country (p. 23) is not counted.
+- Thrown grenades and pedestrians standing in oil take no modifier here.
+
+Pure rules: `module/rules/shot-conditions.mjs`. Scene side:
+`module/services/shot-conditions.mjs`. Tests: `tests/shot-conditions.test.mjs`.
+
+## Compendium weapons that need only numbers, December 25, 2026 (Issue #27, step 2)
+
+Publication: Compendium, second edition (1990), id `compendium-2e-1990`. These entries are hidden in a world until
+its GM allows that publication ([publication labels](sourcebooks.md#publication-labels)). Classic (2014) entries are
+unchanged. Names and descriptions are ours.
+
+| Key | Our name | Entry | Second reading |
+| --- | --- | --- | --- |
+| `scatterGun` | Two-point scatter gun | p. 76 | p. 34 list |
+| `heavyCannon` | Four-die heavy cannon | p. 76 | p. 34 list |
+| `xrayLaser` | Four-die X-ray beam | p. 78 | p. 35 list |
+| `heavyXrayLaser` | Five-die X-ray beam | p. 78 | p. 35 list |
+| `heavyFlame` | Heavy flame projector | p. 78 | pp. 31 and 35 |
+| `lightFlame` | Light flame projector | p. 78 | pp. 31 and 35 |
+| `portableRocketLauncher` | Four-shot shoulder rocket launcher | p. 48 list | its loaded-cost column |
+| `portableMicroLauncher` | Eight-shot shoulder micro-rocket launcher | p. 48 list | its loaded-cost column |
+
+Each number was read from the page image, then checked against a second place that prints it. For every weapon with
+ammunition, price plus shots times cost per shot equals the list's loaded cost, and the same holds for weight.
+
+**Decisions.**
+- **Scatter gun effect.** Its p. 76 entry names no effect; the p. 34 list gives it area effect. The list is followed.
+- **Heavy cannon burst.** 2-inch radius from the p. 34 list, recorded as a supplemental source like Classic's radii.
+  The p. 32 list of weapons that can blow up a burning vehicle does not name it, so it is not volatile.
+- **X-ray beams and fire.** The p. 31 fire table has no row for either one. No fire modifier is entered rather than
+  borrowing another laser's. They have no infrared version (p. 78).
+- **X-ray beam is invisible** (p. 78). Nothing in the system shows a beam's path, so this needs no rule.
+- **Flame projectors.** Fire modifier and burn duration from p. 31, maximum ranges from p. 78. Both are volatile:
+  p. 32 names any flamethrower.
+- **Firing-port class.** Scatter gun small-bore, heavy cannon large-bore, by their p. 76 headings.
+- **Portable launchers.** The list gives a price per rocket and no spare load, so none is sold; the launcher is
+  refilled between encounters at the per-rocket price. The list gives no burst radius, so none is entered. This
+  differs from the vehicle launchers of the same sizes and is left for the #26 catalogue comparison to settle.
+- **Tripods.** A tripod takes up to two spaces of weapons (Classic p. 46), so the scatter gun and light flame
+  projector qualify. Such a tripod carries the weapon's own publication label and needs that publication allowed.
+
+**Left out of this step.** The two one-shot beam tubes on p. 48 are not entered. A hand beam here draws on an internal
+charge or a power pack, and a tube with one shot and no recharge needs its own small rule first.
+
+Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Tests: `tests/compendium-weapons.test.mjs`.
+
+## Compendium skills the referee judges, December 25, 2026 (Issue #27, step 2)
+
+Publication: Compendium, second edition (1990), pp. 40–42. Fourteen skills have no numbers of their own: the book
+describes what each covers and leaves the result of a roll to the referee. They are entered as named skills that are
+bought, improved and rolled like any other. Labels are ours.
+
+| Key | Our label | Page |
+| --- | --- | --- |
+| `animalHandling`, `communications`, `engineering`, `espionage` | Animal handling, Communications, Engineering, Espionage | 40 |
+| `hobbies`, `journalism`, `law`, `leadership` | Hobbies and arts, Journalism, Law, Leadership | 41 |
+| `navigation`, `politics`, `science`, `survival`, `teaching`, `theft` | Navigation, Politics, Science, Survival, Teaching, Theft | 42 |
+
+**Rules applied.**
+- **Offered by publication.** A world lists these only when its GM allows the Compendium. In a world that hides it,
+  none can be chosen at the start, learned, improved or picked for a roll.
+- **Kept when hidden.** A character who already has one can still roll it, be put in a contest with it and earn points
+  for it. Improving it waits until the publication is allowed again.
+- **Engineering needs Mechanic** at base level or better (p. 40), at the start and when learned later.
+- **Cost.** The ordinary prices: 10 starting points a level; later $1,000, three months and 10 points to learn.
+
+**Left to the referee, as the book leaves it.**
+- What a success or failure means, including the worse results some entries describe for a roll missed by five.
+- Science is one skill here. The book splits it into fields; record the field in the character's notes. A character
+  with two fields cannot hold two levels yet.
+- Teaching's time and level limit (p. 42) are not enforced; nothing trains another character automatically.
+- The bonus Animal handling gives when fighting an animal is not applied: animals are not in the system.
+
+**Not entered.** The skills with numbers of their own (acrobatics, archery, blades, bodybuilding, explosives,
+stealth, swimming) and the four vehicle skills need rules first and stay on the work list.
+
+Rules: `module/rules/characters.mjs`. Tests: `tests/referee-skills.test.mjs`.
 
 ## Combustion engines and fuel tanks in play, December 25, 2026 (Issue #28, step 2)
 

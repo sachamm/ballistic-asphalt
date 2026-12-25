@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Shots follow three more Classic rules (pp. 25, 27-28). A pedestrian standing
+  in the line of fire now blocks it, as a vehicle does. The GM can set rain (-2)
+  or heavy rain and fog (-3) for the encounter; with night, only the worse one
+  counts. A weapon fired from a vehicle on oil or gravel is at -1.
+- Missed shots can hit someone else (Classic p. 37). The GM marks a scenario as
+  having buildings, and the shooter may then let a level miss from a vehicle,
+  hand or tripod weapon carry on. The next vehicle or pedestrian exactly in the line of fire
+  is rolled for at its own range and a further -2, and takes normal damage.
+- Every catalogue entry now records the publication it comes from as well as
+  its page, and item sheets show both. A world always has Classic (2014). The
+  GM allows each other publication in the system settings; until then its
+  equipment is not listed, installed or sold. Items already on a vehicle or
+  character stay and keep working.
+- First equipment from the Compendium, second edition (1990), for worlds that
+  allow it: a two-point scatter gun, a four-die heavy cannon, four-die and
+  five-die X-ray beams, heavy and light flame projectors with 15-inch and
+  5-inch ranges, and for people on foot a four-shot rocket launcher and an
+  eight-shot micro-rocket launcher.
+- Fourteen Compendium skills that the referee judges, from Animal handling to
+  Theft, for worlds that allow that book. They are learned, improved and
+  rolled like any other skill; Engineering needs Mechanic first. A character
+  keeps and can still roll such a skill if the book is later hidden.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
@@ -15,15 +37,33 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- Raising or concealing a pop-up turret, or moving a wheelguard pair, now
+  starts only if both the mechanism and the crew member's action were saved.
+  If either is refused, the request says so and leaves both as they were,
+  instead of reporting that it started.
 - A smoke dispenser can be bought loaded with tear gas ($50 and 1 lb a shot).
   Its cloud hampers fire like smoke and affects people on foot or on cycles
   exactly as a tear gas grenade's cloud does.
+- Continuing a reversal or sideways stop, and resolving a crash, are no longer
+  reported as done when the counter did not move or the vehicle's state was
+  not saved. Nothing is applied in that case and the step can be taken again;
+  if the counter ended up somewhere else, the GM is asked to put it right.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint
   clouds block it, and in daylight it does nothing. A blinded driver's
   maneuvers are harder, and someone blinded by both a flash and a searchlight
   takes the -10 only once.
+- A gameplay request that was cut short by the GM's page reloading or crashing
+  partway no longer sits in Chat as "awaiting GM resolution" for good. When
+  that GM's page next loads, it closes the request, says that part of it may
+  have been saved, and asks the GM to check before it is sent again. Nothing
+  is re-run automatically.
+- Dropping a sidecar breaks any link between its weapons and the cycle's for
+  good: the link must be replaced, not just set up again. A single-weapon aiming
+  computer now treats the sidecar's mounts as different positions from the
+  cycle's, and an aiming aid on a lost sidecar no longer helps area sweeps or
+  the grenade launcher.
 - Concussion grenades now handle every kind of cover themselves: an open door,
   a window or a "peeking" mark adds 3 to the effect roll, as does armor worn
   down to nothing on the side the blast hits; a sidecar's own armor protects

@@ -1,0 +1,63 @@
+# Release checklist
+
+One pass through this list takes a reviewed `main` commit to a public release
+under [the release policy](releasing.md). [Release automation](release-automation.md)
+explains each script. Nothing here has been published yet.
+
+**Who** is one of:
+
+- **Script**: runs locally or in CI, and stops on a problem.
+- **Sacha**: needs Sacha's decision or approval each time.
+- **Foundry**: needs a person and a licensed, isolated Foundry runtime. Permission
+  to run one is being settled in [#186](https://github.com/sachamm/ballistic-asphalt/issues/186).
+
+## Prepare
+
+| Step | Who | How |
+| --- | --- | --- |
+| Choose repository, channel, version and stage | Sacha | `configure-release.mjs` on a task branch, reviewed and merged |
+| Rehearse without changing the version | Script | `rehearse-release.mjs` |
+| Source checks and behavioral tests | Script | `check.mjs` and `node --test tests/*.test.mjs`; CI repeats them |
+| Copied-prose check against the reference library | Script, run on Sacha's PC | `check-originality.mjs <reference text>`; CI has no reference text |
+| Review of numeric tables and artwork origin | Sacha | [Licensing](licensing.md) |
+
+## Build the candidate
+
+| Step | Who | How |
+| --- | --- | --- |
+| Refuse unclean, unmerged or already tagged commits | Script | `prepare-candidate.mjs` |
+| Install ZIP from the listed files, `system.json` at its root, LICENSE and notices | Script | `package.mjs`, `release-files.mjs` |
+| Matching source archive from the same commit | Script | `package.mjs` |
+| No rulebook files, worlds, credentials or test output | Script | `check-release.mjs`, `release-content.mjs` |
+| Checksums, notes template and evidence record | Script | `prepare-candidate.mjs` |
+
+## Test the actual ZIP
+
+Record each result in the candidate's `verification-required.json`.
+
+| Check | Who |
+| --- | --- |
+| `install`: the ZIP installs in a disposable instance | Foundry |
+| `records`: vehicles, drivers and equipment save and reload | Foundry |
+| `multiplayer`: permissions and synchronization with two clients | Foundry |
+| `duel`: movement, combat and one complete two-car duel | Foundry |
+| `upgrade`: upgrade and recovery on disposable copies; may be skipped, with a reason, while there is no earlier supported release | Foundry |
+| `provenance`: licensing and copied-prose review | Script, then Sacha |
+| `foundryBuild`: the exact build used | Foundry |
+
+`compatibility.verified` must equal the build that was tested. Changing it makes a
+new commit, so build and test a new candidate afterwards.
+
+## Publish
+
+| Step | Who | How |
+| --- | --- | --- |
+| Finish the release notes | Script checks, person writes | `RELEASE-NOTES.md` |
+| Confirm assets, evidence and notes agree | Script | `check-publishable.mjs`, which prints the draft command and runs nothing |
+| Create the draft release and attach the assets | Sacha | The printed command |
+| Download the draft's assets and compare them with `SHA256SUMS` | Sacha | `sha256sum -c SHA256SUMS` |
+| Publish, which creates the tag | Sacha | GitHub |
+| Offer the version on its update channel | Script writes, Sacha approves | `promote-channel.mjs`, then a reviewed PR |
+| Keep the candidate directory with its evidence outside Git | Person | |
+
+Never replace a published asset. Fix a fault with a new version.
