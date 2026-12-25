@@ -3,7 +3,7 @@ import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
-import {rocketPlatform,bodyPlatformCapacity,platformRocket} from "./turrets.mjs";
+import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "./turrets.mjs";
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
@@ -179,7 +179,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(trike&&reversed)handlingClass=Math.min(3,handlingClass);
   let weight = frameWeight + plantWeight + wheels * tireWeight + armorPoints * armorWeight * weightFactor + metalPoints * armorWeight * 5 + 150 * (crew + passengers);
   let cost = frameCost * (1 + chassisCost + suspensionCost) + (reversed && trike ? baseCost * 0.5 : 0) + plantCost + wheels * tireCost + (armorPoints * armorCost * costFactor + metalPoints * armorCost * metalCost) * slopeCost + (streamlined ? baseCost * STREAMLINE_COST : 0) + (wheels === 6 ? 100 : 0);
-  let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers;
+  // A gunner's turret carries one gunner inside it (Compendium 1990 p. 82): that gunner takes no room in the body.
+  const mannedTurret = items.map(item => item.system ?? item).find(data => data.kind === "turret" && data.manned === true && data.location !== "cargo");
+  let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
   const guardErrors=[],guardCorners=[];
@@ -414,7 +416,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if (items.some(item => (item.system ?? item).mount === "turret" && (item.system ?? item).location !== "cargo" && !platformRocket(item))) errors.push("A rocket platform holds only rockets that are fired once.");
     if ((turret.system ?? turret).popUp) errors.push("A rocket platform cannot be a concealed mount.");
   }
-  else if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
+  else if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret - (mannedTurret ? GUNNER_TURRET.gunnerSpaces : 0)) errors.push(mannedTurret && installedTurret <= turretCapacity ? "Turret capacity exceeded: the gunner takes two of the turret's spaces." : "Turret capacity exceeded or no suitable turret is installed.");
+  if (mannedTurret && (rocketPlatform(mannedTurret) || installedTurret < GUNNER_TURRET.least)) errors.push("A gunner's turret is a turret of three spaces or more.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);
   // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.

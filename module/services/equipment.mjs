@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {LINK_KINDS,brokenLink,BROKEN_LINK_MESSAGE,dependentDestructions,installedWorking,equipmentHandling,aerodynamicDamage,planAimingAssignment,planSeatAssignment} from "../rules/equipment.mjs";
 import {cycleSidecarLinkAllowed} from "../rules/cycles-trikes.mjs";
+import {planTurretGunner} from "../rules/turrets.mjs";
 import {inspectEquipmentLink} from "../rules/linked-deployments.mjs";
 import {brokenAncestorLinks,defaultLinkAim} from "../rules/link-validation.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
@@ -82,6 +83,15 @@ export async function assignAiming(actor,payload,state) {
   const {aid,position,weapon,update}=planAimingAssignment(actor.items.contents,actor.system.crew,payload);
   await aid.update(update);
   return `${aid.name}: assigned to ${position==="driver"?"the driver position":"the selected gunner position"}${weapon?`, ${weapon.name}`:""}.`;
+}
+
+// A gunner takes their place in a gunner's turret, or leaves it (Compendium 1990 p. 82).
+export async function assignTurretGunner(actor,payload,state) {
+  if(state.active)throw new Error("Seat the turret's gunner between encounters.");
+  const {turret,person,update}=planTurretGunner(actor.items.contents,actor.system.crew,payload);
+  await turret.update(update);
+  if((turret.system.assignedCrew??"")!==person)throw new Error(`${turret.name}: the gunner was not saved; nothing changed.`);
+  return `${turret.name}: ${person?`${game.actors.get(person)?.name??"the gunner"} is in the turret`:"no gunner is in the turret"}.`;
 }
 
 export async function settleDependents(actor,options) {

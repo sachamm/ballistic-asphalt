@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The gunner's turret (Compendium, second edition, 1990, p. 82), for worlds
+  that allow it: a three-space turret on a van that carries its gunner and
+  one space of weapons, plain or concealed. The gunner inside aims its
+  weapons at +1, fires nothing else, and is struck before them when fire
+  breaks through the top armor.
+
 - Extra power cells and the surge capacitor (Compendium, second edition,
   1990, pp. 51 and 52), for worlds that allow it. The cells are a design
   option for an electric plant: dearer and heavier, with half as many power
