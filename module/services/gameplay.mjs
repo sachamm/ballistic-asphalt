@@ -37,7 +37,7 @@ import {vehicleFamily,drivingAbility,vehicleArc,wheelPositions} from "../rules/v
 import {resizeVehicleCounters} from "./counters.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect,deepWaterDropRefusal,waterPortFlooded,WATER_PORT_DAMAGE,offroadRollDamage} from "../rules/terrain.mjs";
-import {roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
+import {SURFACES,roadConditions,conditionDifficulty,terrainHandling,terrainCrashModifier,offroadWearChecks,offroadWearEffect} from "../rules/conditions.mjs";
 import {aimingBonus,BLADE_KINDS,LINK_KINDS,DROPPED_KINDS,linkedWeapons,installedWorking,ramplateAtContact,bumperSpikesAtContact,brushcutterClearsSmallTree,armorLossFlags,protectedCrew,equipmentHandling,STATUS_KINDS} from "../rules/equipment.mjs";
 import {assignAiming,configureLink,settleDependents,configureSeat,refreshHandlingEquipment,settleAerodynamics,aerodynamicUpdates,configureWheelguard,operationalItems,handlingEquipmentFields} from "./equipment.mjs";
 import {workingWheelguards,wheelguardIntercept} from "../rules/wheelguards.mjs";
@@ -818,7 +818,19 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   // During crash movement, a contact after the slide is ordinary travel: a
   // crash there takes that heading, not the pending follow-up crash's.
   const inheritAt=pose=>!headingAt||headingAt(pose)!=null;
-  const controlAt=pose=>difficulty=>applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss,inherit:inheritAt(pose),surface:surfaceAt(pose)});
+  // A hazard uses the surface under the counter where it happens (#245). When that surface gives better handling
+  // than the recorded one (the road, after leaving a field), the record is moved to it first, by the same checked
+  // write as at the end of a move, so the handling status never has to carry the difference past its -6 floor.
+  // A worse surface is handled inside the check, as for a maneuver, and recorded when the move ends.
+  const groundAt=async pose=>{
+    const surface=surfaceAt(pose),design=actor.system.design??{},conditions=actor.system.conditions;
+    if(!surface||terrainHandling(design,{...conditions,surface})<=terrainHandling(design,conditions))return {surface,note:""};
+    const from=SURFACES[roadConditions(conditions).surface],result=await writeRoadConditions(actor,{surface});
+    if(!result.saved)return {surface,note:`road surface not changed from ${from} to ${SURFACES[surface]} here, GM sets it; `};
+    try{await refreshHandlingEquipment(actor);}catch(error){console.warn("ballistic-asphalt | equipment handling refresh failed",error);}
+    return {surface,note:`road surface ${from} to ${SURFACES[surface]} here, handling class ${actor.system.handlingClass}; `};
+  };
+  const controlAt=pose=>async difficulty=>{const ground=await groundAt(pose);return `${ground.note}${await applyControl(actor,difficulty,2,state,headingOf(pose),{at:pose,onLoss,inherit:inheritAt(pose),surface:ground.surface})}`;};
   // The loss on reaching water: Crash Table 1 (control lost during a maneuver, p. 17) with the maneuver's own
   // difficulty and crash modifier, as its failed control roll would use, and no control die.
   // `before(pose)` sets what the vehicle has at that point first (a T-stop's speed there).
@@ -1238,11 +1250,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
   const requirement=lost?null:controlRequirement({speed:seen.speed,handling,difficulty});
   const controlRoll=!lost&&requirement.target>0&&requirement.target<7?(await dice("1d6")).total:undefined;
   const check = lost?{handling:seen.handling,success:false,target:null}:controlCheck({speed: seen.speed,handling,difficulty,roll:controlRoll});
-  // The saved status is measured against the recorded surface, which changes after the move. A worse surface
-  // here (a maneuver crossing onto it) saves the plain loss. A better one (a hazard met on the road after leaving
-  // a field, #245) saves the status after the check less the difference, which the surface change then adds
-  // back; it can sit below -6 until then, so the -6 floor is applied once, on the surface the check was made on.
-  const update = {"system.handling": lost?seen.handling:shift>0?check.handling-shift:shift?Math.max(-6,seen.handling-difficulty):check.handling};
+  const update = {"system.handling": lost?seen.handling:shift?Math.max(-6,seen.handling-difficulty):check.handling};
   let saved=null;
   let summary = lost?`control lost; no control die; crash table ${table} at D${difficulty}, ${seen.speed} mph`:`handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success||forceCrash) {
@@ -2729,11 +2737,12 @@ async function continueSpecial(actor,payload,state,user) {
   // A T-stop that reaches the water has slid only that far: the crash rolls,
   // and the vehicle keeps, the stage's starting speed less 20 mph per inch
   // slid, counted in whole quarter inches (the movement step) so the speed
-  // stays a multiple of 5 mph. A stage that was to end stopped is then not
-  // stopped: its stop record is put back.
+  // stays a multiple of 5 mph, and never less than 5 mph: it has not finished
+  // stopping. A stage that was to end stopped is then not stopped: its stop
+  // record is put back.
   // (Tire wear needs no change: a T-stop begins at 35 mph at most, so no
   // later stage completes another 20 mph step.)
-  const slideSpeed=pose=>Math.max(0,dropSpeed-5*Math.floor(Math.hypot(pose.x-path[0].x,pose.y-path[0].y)*4+1e-6));
+  const slideSpeed=pose=>Math.max(Math.min(5,dropSpeed),dropSpeed-5*Math.floor(Math.hypot(pose.x-path[0].x,pose.y-path[0].y)*4+1e-6));
   const waterLoss=operation.difficulty>WATER_MANEUVER_CAP&&!counterInFlight(token)?{difficulty:operation.controlDifficulty??operation.difficulty,crashModifier:operation.crashModifier??0,
     ...(operation.kind==="tStop"?{before:pose=>actor.update({"system.speed":slideSpeed(pose),...(step.complete?{"system.turnState.stopStamp":local.stopStamp??null,"system.turnState.stoppedTurn":local.stoppedTurn??false,"system.turnState.speedChangedTurn":local.speedChangedTurn??null}:{})})}:{})}:null;
   // A bootlegger's second stage keeps its speed until the stage is resolved

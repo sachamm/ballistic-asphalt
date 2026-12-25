@@ -229,8 +229,25 @@ test("debris on the road after a field at handling -6 still costs its level once
   terrainRegion("Field",{kind:"offroad"},[rect(0,598,600,200)]);
   terrainRegion("Highway",{kind:"paved"},[rect(0,0,600,598)]);
   terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
-  // Checked on the road at -6 + 3 = -3, the D1 debris leaves -4; ending on the road keeps it.
+  // The record moves to the road at the debris (-6 + 3 = -3), and the D1 debris leaves -4; ending on the road keeps it.
   const report=await move();
-  assert.match(report,/Car, Scrap \(debris\): D1 hazard; handling -4; /,report);
+  assert.match(report,/Car, Scrap \(debris\): D1 hazard; road surface Open country to Paved here, handling class 3; handling -4; /,report);
   assert.equal(car.system.conditions.surface,"paved");assert.equal(car.system.handlingClass,3);assert.equal(car.system.handling,-4);
+});
+
+test("a hazard on a road strip between two fields never leaves handling below -6 (pre-review)",async()=>{
+  // The car starts with its rear on the near field and ends with its front on the far field; the debris is on the road.
+  const {car,move}=await moving({surface:"offroad",handlingClass:0});
+  car.system.handling=-6;
+  terrainRegion("Near field",{kind:"offroad"},[rect(0,598,600,200)]);
+  terrainRegion("Far field",{kind:"offroad"},[rect(0,0,600,420)]);
+  terrainRegion("Highway",{kind:"paved"},[rect(0,420,600,178)]);
+  terrainRegion("Scrap",{kind:"debris"},[rect(160,440,30,10)]);
+  const seen=[];const update=car.update;car.update=async function(patch,...rest){const result=await update.call(this,patch,...rest);seen.push(car.system.handling);return result;};
+  const report=await move();
+  assert.match(report,/D1 hazard; road surface Open country to Paved here, handling class 3; handling -4; /,report);
+  assert.match(report,/road surface Paved to Open country; handling class 0/,report);
+  // -4 on the road, less the off-road difference, floored at -6 once back on the field.
+  assert.equal(car.system.conditions.surface,"offroad");assert.equal(car.system.handling,-6);assert.equal(car.system.handlingClass,0);
+  assert.ok(seen.every(value=>value>=-6),JSON.stringify(seen));
 });
