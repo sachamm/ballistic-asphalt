@@ -8,6 +8,8 @@ import {representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {privately} from "./gm-notice.mjs";
 import {gearContextRefusal,backpackPositionRefusal,backpackLoadRefusal,vestPositionRefusal} from "../rules/gear-readiness.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {countersOn,sceneById} from "./encounter-scene.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 function fits(actor,items) {
   const capacity=personalCarryLimit(actor.system);
@@ -18,7 +20,7 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
   if(!state.active) {
     const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===canvas.scene?.id);
     if(!token)return {};
-    const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
+    const shape=tokenPose(token);return {scene:token.parent.id,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const participant=state.participants.includes(actor.uuid),foot=representedOnFoot(actor.system,participant);
@@ -27,13 +29,13 @@ export async function personalEquipmentContext(actor,payload,state,user,{tokenFo
   if(!foot&&allowSeated){if(checkAction)await assertMovementComplete(state);return {};}
   if(checkAction)await assertMovementComplete(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),shape=tokenPose(token);
-  return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
+  return {scene:token.parent.id,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
 }
 function reach(pack,pose) {
   const where=pack.system.storagePose;
   if(!pose.scene)return;
   if(!where?.scene||where.scene!==pose.scene||Math.max(Math.abs(where.x-pose.x),Math.abs(where.y-pose.y))>0.25+1e-8)throw new Error("Stand beside the laid-down backpack in its recorded scene.");
-  if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:pose.x*pose.scale,y:pose.y*pose.scale},{x:where.x*pose.scale,y:where.y*pose.scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks access to the backpack.");
+  if(wallBlocksSight({scene:pose.scene,level:pose.level},{x:pose.x*pose.scale,y:pose.y*pose.scale},{x:where.x*pose.scale,y:where.y*pose.scale}))throw new Error("A wall blocks access to the backpack.");
 }
 export async function changeBackpack(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps),pack=actor.items.get(payload.itemId),mode=choice(payload.mode,["carried","worn","laidDown"],"backpack position");
@@ -75,9 +77,9 @@ export async function finishPersonalStorage(actor,state,{reset=false,tokenPose}=
     if(!conscious(actor.system))throw new Error("the character is incapacitated");
     const parts=storageMove(actor.items.contents,operation.item,operation.pack);
     if((parts.item.system.storedIn??"")!==operation.previous)throw new Error("the item's storage position changed");
-    const token=actor.getActiveTokens(false,true).find(token=>token.parent.id===operation.pose.scene);
+    const token=countersOn(actor,sceneById(operation.pose.scene))[0];
     if(!token||actor.system.onFoot===false)throw new Error("the pedestrian is no longer beside the backpack");
-    const shape=tokenPose(token),pose={...operation.pose,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
+    const shape=tokenPose(token),pose={...operation.pose,level:wallsAt(token).level,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};
     for(const pack of [parts.old,parts.pack].filter(item=>item&&backpackItem(item)))reach(pack,pose);
     fits(actor,parts.proposed);await privately("the item's new storage position could not be confirmed saved",()=>parts.item.update({"system.storedIn":operation.pack}));
     report=`${actor.name}: ${parts.item.name} ${parts.pack?`stored in ${parts.pack.name}`:"retrieved from the backpack"}; condition and ammunition unchanged.`;

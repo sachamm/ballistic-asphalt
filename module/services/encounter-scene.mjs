@@ -17,3 +17,13 @@ export const encounterSceneId=state=>recordedEncounterScene(state)??viewedEncoun
 export const sceneById=id=>id?globalThis.game?.scenes?.get?.(id)??(globalThis.canvas?.scene?.id===id?globalThis.canvas.scene:null):null;
 // The Scene document phase processing reads; null when a recorded scene is gone.
 export const encounterScene=state=>{const id=recordedEncounterScene(state);return id?sceneById(id):globalThis.canvas?.scene??null;};
+// An actor's counters on a scene, read from that scene's documents. Foundry's Actor#getActiveTokens reads only the
+// scene on the client's canvas; getDependentTokens reads any scene (#218).
+export const countersOn=(actor,scene)=>scene?actor.getDependentTokens({scenes:scene}).filter(token=>scene.tokens?.get?.(token.id)===token):[];
+// The actor's counters on the encounter's scene, whatever the resolving GM's canvas shows (#218). An encounter
+// without a recorded scene runs on the viewed one, as before; with no canvas at all, Foundry's own read is used.
+export function encounterCounters(actor,state) {
+  if(recordedEncounterScene(state))return countersOn(actor,encounterScene(state));
+  const viewed=globalThis.canvas?.scene;
+  return viewed?countersOn(actor,viewed):actor.getActiveTokens(false,true);
+}

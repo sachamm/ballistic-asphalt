@@ -15,6 +15,7 @@ import {personalVision} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {gmNotice} from "./gm-notice.mjs";
+import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 
 const errorText=error=>error?.message??String(error);
 const turnOf=state=>`${state.id}:${state.turn}`;
@@ -132,7 +133,7 @@ export async function operateSearchlight(actor,payload,state,user,{crewActor,req
   const posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(posture.blocked)throw new Error("The pedestrian is fully protected by cover.");
   const first=tokenPose(source).pose,second=tokenPose(target).pose,range=Math.hypot(second.x-first.x,second.y-first.y),scale=tokenPose(source).scale;
-  if(CONFIG.Canvas.polygonBackends.sight.testCollision({x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale},{type:"sight",mode:"any"}))throw new Error("A wall blocks the light.");
+  if(wallBlocksSight(wallsAt(source),{x:first.x*scale,y:first.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks the light.");
   const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
   for(const other of source.parent.tokens.contents)if(other.id!==source.id&&other.id!==target.id&&other.actor?.type==="vehicle") {
     const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));

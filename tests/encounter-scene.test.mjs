@@ -109,6 +109,16 @@ test("phase-end road-field contact reaches a vehicle on the recorded scene while
   assert.equal(a.system.armor.underbody.value,19,"the burning oil under the vehicle burned it");
 });
 
+test("burning oil injures a pedestrian on the recorded scene at turn end while the GM views another (#218)",async()=>{
+  const p=driver("Walker");p.system.pedestrian={pace:"stationary"};game.actors.push(p);const t=token(p,100,400,0);canvas.scene=scene;await command("start");p.system.bodyArmor.value=2;
+  roadDrawing({x:t.x,y:t.y,rotation:0,shape:{width:50,height:50},flags:{"ballistic-asphalt":{hazard:{kind:"burningOil"}}}});
+  // As in Foundry, getActiveTokens sees only the counters on the GM's canvas.
+  const all=p.getActiveTokens.bind(p);p.getActiveTokens=(...args)=>all(...args).filter(counter=>counter.parent===canvas.scene);
+  const bystander=driver("Bystander");canvas.scene=toOtherScene(token(bystander,800,800,0));
+  for(let i=0;i<5;i++)await command("next");
+  assert.equal(p.system.bodyArmor.value,1,"the burning oil under the pedestrian burned them");
+});
+
 test("a command waits while the GM views another scene, with the reason and remedy",async()=>{
   const p=runner(),here=token(p,0,400,0);await command("start");
   const bystander=driver("Bystander");canvas.scene=toOtherScene(token(bystander,800,800,0));
