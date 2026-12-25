@@ -2027,8 +2027,9 @@ Pure deterministic helpers in `module/rules/grenade-interactions.mjs` (tested in
 `tests/grenade-interactions.test.mjs`) implement a bounded rules slice from the
 selected `classic-2014` PDF (SHA-256
 `6e0944095a32dfda01e78759e8be63aa3f8242e0b7ef2e596cc1c55b65daec0f`), using
-original wording and without exposing new playable grenade inventory, scene
-integration, or world writes (respecting the #19 admission gate):
+original wording. The helpers themselves do no scene integration or world
+writes; the playable grenades and their scene workflows came later under #19
+and are recorded in the December 24, 2026 grenade sections:
 
 - **Foam payloads (`foamGrenadeEffect`, `FOAM_GRENADE`; Classic 2014 pp. 33, 36;
   `effects.foam-grenade`, `effects.paint-on-windows`)**: Within 0.5 inches of a
@@ -5214,10 +5215,11 @@ spaces, 10-grenade capacity at 4 lb per grenade (240 lb loaded) and $50/15 lb
 extra magazines (55 lb loaded plus exact grenade costs). Exact FIFO mixed load
 order is enforced in `module/rules/grenade-launcher.mjs`, `module/rules/construction.mjs`
 and `module/services/grenades.mjs` across both primary and extra magazines,
-respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only the
-eight already-implemented grenade payloads (`smoke`, `paint`, `burningOil`,
-`inert`, `fragmentation`, `needles`, `thermal`, `smokeFire`, Classic p. 36) are
-permitted; unimplemented status grenades remain excluded pending #19. Each round
+respecting `selectedMagazine`, `magazineSwitch` and `magazineOrder`. Only
+grenade payloads with an automatic effect are permitted: at first eight
+(`smoke`, `paint`, `burningOil`, `inert`, `fragmentation`, `needles`,
+`thermal`, `smokeFire`, Classic p. 36), and since #19 also `concussion`,
+`flash`, `irritant` and `foam`. Each round
 records its fuse (`timer` default or `:impact` at +$50 per Classic p. 34–36) so
 construction and paid reloading include impact-fuse surcharges and firing uses
 the loaded fuse rather than granting free impact fuses. Loading validates
@@ -7019,7 +7021,9 @@ Implementation choices:
   written as one marked update on the active GM's client. A field is put out
   when the grenade goes off, in one update that records the grenade and its
   roll, so a detonation resolved again after a failed save reuses that roll.
-  A cancelled write stops with the hit or the grenade still pending.
+  A cancelled write stops with the hit or the grenade still pending. The
+  report of a detonation resolved again names the fields it had already put
+  out.
 - Inside a vehicle with no fire aboard, nothing is rolled.
 
 Tests: `tests/foam-grenade.test.mjs`, and the heavy-wall case in

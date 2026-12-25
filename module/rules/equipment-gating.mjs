@@ -5,7 +5,7 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {SUPPORTED_LAUNCHER_GRENADES} from "./grenade-launcher.mjs";
 import {choice} from "./validation.mjs";
 
-// Blocked until automatic status-grenade payload exposure (#19) is complete.
+// Grenade payloads with no automatic effect yet, refused everywhere.
 // Empty since #19 slice 4: concussion, flash, tear gas and foam are all
 // applied automatically. A payload added here is refused everywhere.
 export const BLOCKED_STATUS_GRENADES = Object.freeze([]);

@@ -134,6 +134,17 @@ describe("through the real commands",()=>{
     assert.equal(hazard(fields.inside).foam,undefined);
   });
 
+  test("on a 1, a field whose wet part alone overlaps the square keeps burning",async()=>{
+    const {cars,fields,throwIt}=await foamScene();
+    // The field's only dry cell is its far corner, outside the square; Burner allows the roll.
+    fields.inside.flags["ballistic-asphalt"].hazard.dry=[{forward:-0.15,right:0.15,length:0.1,width:0.1}];
+    const [report]=await withDice([1],throwIt);
+    assert.match(report,/1d6 \[1\] = 1: put out Burner, Corner, Shielded;/);
+    assert.equal(hazard(fields.inside).foam,undefined);
+    await command("next");
+    assert.equal(cars.burner.system.burning,false);
+  });
+
   test("a cancelled field write leaves the grenade pending; the retry keeps the first field's roll",async()=>{
     const {cars,fields,throwIt}=await foamScene();
     const second=oil(80,340,40,40),update=second.update;
@@ -146,7 +157,7 @@ describe("through the real commands",()=>{
     // The grenade is still in flight in the saved encounter. Resolved again at the phase end: no new die, the recorded 1 stands.
     const [report,left]=await withDice([6],()=>command("next"));
     assert.equal(left,1,"no new die");
-    assert.match(report,/1d6 \[1\] = 1 \(recorded\): put out a burning-oil field, Burner, Corner, Shielded/);
+    assert.match(report,/1d6 \[1\] = 1 \(recorded\): put out a burning-oil field \(already put out\), a burning-oil field, Burner, Corner, Shielded/);
     assert.equal(hazard(second).foam.roll,1);
   });
 
@@ -196,6 +207,6 @@ test("a detonation resolved again keeps the roll recorded on the field it put ou
   const again=fakeScene({drawings:[drawing]});
   const [report]=await resolveGrenades(again.state,again.deps(6));
   assert.deepEqual(again.rolls,[],"no new die");
-  assert.match(report,/foam grenade: 1d6 \[1\] = 1 \(recorded\): put out Sedan, Other; windows foamed/);
+  assert.match(report,/foam grenade: 1d6 \[1\] = 1 \(recorded\): put out a burning-oil field \(already put out\), Sedan, Other; windows foamed/);
   assert.deepEqual(again.state.pending.map(hit=>[hit.actorUuid,hit.foam.extinguish]),[["Actor.car",true],["Actor.other",true]]);
 });

@@ -498,12 +498,15 @@ function fieldDistance(point,zone) {
 }
 // The roll a foam grenade already recorded on a field it put out, so a
 // detonation resolved again after a failed write keeps it.
+// `fields` counts the fields that carry the record, for the report.
 function recordedFoamRoll(scene,grenade) {
+  let kept=null;
   for(const drawing of scene.drawings?.contents??scene.drawings??[]) {
     const foam=drawing.getFlag?.("ballistic-asphalt","hazard")?.foam;
-    if(foam&&grenade.id!=null&&foam.grenade===grenade.id)return {total:foam.roll,dice:foam.dice??[foam.roll]};
+    if(!foam||grenade.id==null||foam.grenade!==grenade.id)continue;
+    kept??={total:foam.roll,dice:foam.dice??[foam.roll],fields:0};kept.fields++;
   }
-  return null;
+  return kept;
 }
 /**
  * Foam (Classic pp. 33, 36; Sacha, 2026-12-24, Q5, "follow the book"). With a
@@ -540,7 +543,8 @@ async function foam(grenade,scene,state,deps,{inside=null}={}) {
   if(kept||fireNear) {
     const result=kept??await deps.roll("1d6"),out=foamGrenadeEffect({mode:"area",distance:0,firePresent:true,roll:result.total}).extinguished;
     if(out) {
-      const names=[];
+      // Fields this grenade put out before an earlier save failed are named again.
+      const names=Array.from({length:kept?.fields??0},()=>"a burning-oil field (already put out)");
       for(const zone of fields) {
         // In the square, or exactly 1/2" away and touching its edge: a fire that allows the roll can always be put out.
         if(!zoneContact([square.pose],square.length-1e-8,square.width-1e-8,zone)&&fieldDistance(point,zone)>near)continue;
