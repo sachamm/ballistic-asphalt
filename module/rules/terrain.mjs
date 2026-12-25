@@ -19,7 +19,9 @@ export const TERRAIN_REGION_KINDS = [
   // #12: a curb (a D3 hazard to cross), an unbreakable crash barrier and a banked-turn marker.
   "curb",
   "crashBarrier",
-  "banked"
+  "banked",
+  // #28: a steep road that changes speed each turn (Dueltrack 1986 p. 35).
+  "slope"
 ];
 
 export const HIT_LOCATIONS = ["front", "rear", "left", "right", "top", "underbody"];

@@ -8747,6 +8747,59 @@ Rules: `module/rules/racing.mjs`. Service: `module/services/racing.mjs`,
 the `raceAward` action in `module/services/characters.mjs`. Tests:
 `tests/racing.test.mjs`.
 
+## Steep roads that change speed, December 25, 2026 (Issue #28)
+
+Source: Dueltrack (1986) p. 35, in the description of one hill-climb course.
+The page was read from the library's text extract; the library has no page
+image for it. A steep stretch of road takes 5 mph a turn from a vehicle
+climbing it, so the driver must accelerate by 5 mph to hold speed. Run the
+other way, it adds 5 mph a turn.
+
+A new terrain Region kind, `slope`, carries the map direction that runs
+downhill (clockwise degrees, 0 up the map, as a banked turn's direction is)
+and the mph a turn, 5 unless the GM enters another multiple of 5 up to 30.
+The GM terrain form offers it as "Steep road (changes speed)". At the end
+of each turn, after every other end-of-turn speed change and in the same
+update, a moving vehicle whose counter centre is in the Region loses or
+gains that speed. The report names the Region and the new speed. The change
+is not braking or acceleration: it makes no hazard and spends none of the
+vehicle's acceleration.
+
+Saving a slope tag needs Dueltrack allowed in the world. A tag already saved
+in a world that later hides Dueltrack stays but changes no speed, and the
+turn report says so. Scenes without the tag are unchanged; no migration.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+89. *The rule for one course is offered for any steep road.* The page gives
+    it for a single track's climb.
+90. *Travel within 45 degrees of downhill descends, within 45 degrees of
+    uphill climbs, and anything else crosses the slope with no change.* This
+    matches the banked-turn reading. A reversing vehicle travels opposite
+    its facing.
+91. *The slope is the one under the counter's centre at the end of the
+    turn*, however much of the turn was spent on it.
+92. *A stopped vehicle stays stopped*, and a climb slows a vehicle to a stop
+    and no further. Its brakes hold it.
+93. *A descent may carry a vehicle past its top speed.* The page sets no
+    limit.
+94. *A vehicle in flight is unaffected.*
+95. *The GM may mark another speed change*, for a steeper grade. The page
+    gives only 5 mph.
+96. *Slope Regions that disagree under one counter change nothing*; the
+    report asks the GM to settle it.
+
+**Limits.**
+- The Atlas rules for crossing a very steep slope sideways and for rolling
+  downhill (docs/guide-atlas-audit.md) are not built.
+- A parked vehicle does not roll away, and a slope does not change handling,
+  line of sight or jump landings.
+- No live Foundry check was possible; the form controls are listed on #186.
+
+Rules: `module/rules/slope.mjs`, the `slope` tag in
+`module/rules/terrain-scene.mjs`. Service: `slopeEndTurn` in
+`module/services/gameplay.mjs`, `vehicleSlope` in
+`module/services/terrain-regions.mjs`. Tests: `tests/slope.test.mjs`.
+
 ## Training paint rounds, December 25, 2026 (Issue #27, step 3)
 
 Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Name ours.

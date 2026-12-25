@@ -55,7 +55,7 @@ only used here to spot duplicates.
 
 | Rule | Source | Needs | Worth building |
 | --- | --- | --- | --- |
-| **Slopes change speed.** A graded road adds 5 mph a turn downhill and takes off 5 mph uphill. On a slope of about 45° it is 15 mph. | Atlas 4 p. 48. Dueltrack p. 35 has the same 5 mph rule for a steep road. | A slope direction and grade on terrain Regions | Yes, with racing |
+| **Slopes change speed.** A graded road adds 5 mph a turn downhill and takes off 5 mph uphill. On a slope of about 45° it is 15 mph. | Atlas 4 p. 48. Dueltrack p. 35 has the same 5 mph rule for a steep road. | A slope direction and grade on terrain Regions | Built from Dueltrack p. 35 (#28): the `slope` Region, with the mph a turn set by the GM |
 | **Crossing a steep slope sideways.** A vehicle turned more than 15° away from straight up or down goes to Crash Table 1 at once, and again each time it moves. | Atlas 4 p. 48 | The slope Region above | Yes, as an option |
 | **Rolling downhill.** The side that lands takes 3d on open slope or 6d on a steep road, and the vehicle gains 5 mph. On the gentler graded road it takes 6d and loses 15 mph. Rolling down onto that road adds collision damage at the current speed and a loss of 20 mph. | Atlas 4 p. 48 | The slope Region above | Low. It replaces Classic roll damage for one arena. |
 | **Dense wet woods.** Vehicles are held to 20 mph and people on foot to half speed. The range penalty is -1 per inch instead of -1 per 4 inches. A shot across the tree line takes -1, then range is counted afresh from the line. | Atlas 3 p. 46 | A vegetation Region and range split at its edge | Yes |
