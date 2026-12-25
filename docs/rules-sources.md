@@ -7914,8 +7914,8 @@ into the existing end-of-turn update with the vehicle's other fields.
     last 5 seconds, once begun, run on in the air.
 
 **Limits.**
-- The oil slick and the patch of burning fuel are reported for the GM to place.
-  They are not laid on the scene automatically yet.
+- The oil slick and the patch of burning fuel are laid on the scene since
+  "An engine's oil slick and burning fuel on the scene" below.
 - Wear faults count only turns in an encounter. The hour, ten-minute and
   two-minute rechecks between encounters are left to the GM.
 - Repairing a fault came later: see "Repairing engine faults and fuel tanks,
@@ -8628,3 +8628,46 @@ Rules: `module/rules/engine-boost.mjs`, `ENGINE_MODS` in
 the speed change and end of turn in `module/services/gameplay.mjs`, the
 refill in `module/services/fuel-supply.mjs`. Tests:
 `tests/engine-boost.test.mjs`.
+
+## An engine's oil slick and burning fuel on the scene, December 25, 2026 (Issue #28)
+
+**Source.** Compendium, second edition (1990), p. 53: an oil fault leaves an
+oil slick behind the vehicle once its gauge drops or the engine seizes; a
+fuel fault that catches fire leaves a 1/2 by 1 inch patch of burning fuel,
+treated as a flaming oil slick.
+
+**What it does.** At the end of the turn in which either is due, the field is
+drawn on the scene just behind the vehicle, and works like one dropped by a
+weapon: the slick is an oil field, and the patch is a burning oil field that
+lights the next phase and burns for five turns. Before, the report asked the
+GM to place them.
+
+**How it is saved.** The fault's own record (`slick`, or the fuel fault's
+count) is saved first, in the end-of-turn update. The field is created only
+once that update reads back, so a refused update lays nothing and a slick is
+never laid twice. When the field cannot be created, the report says so and
+asks the GM to place it by hand. Nothing new is stored on the vehicle.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+75. *Both fields are the standard dropped size, 1 inch long and 1/2 inch
+    wide.* The page sizes the fuel patch and not the slick.
+76. *"Behind" follows the direction of travel*: behind the rear of a vehicle
+    moving forward or standing still, beyond the front of one reversing. The
+    field touches the vehicle's edge and does not lie under it.
+77. *A vehicle in flight lays nothing*, and oil or burning fuel that falls
+    wholly in water has no effect, as for a dropped weapon. A field partly in
+    water works on its dry part.
+78. *The burning patch is laid when the fuel fault's own fire check starts the
+    fire*, once. A fire from another cause lays none.
+
+**Limits.**
+- A vehicle with no counter, or more than one, on a scene has nothing placed;
+  the report asks the GM to place the field.
+- If the game stops between the vehicle's update and the field's creation,
+  the field is not laid on a retry. The interrupted phase end already asks
+  the GM to check.
+- No live Foundry check was possible; this is listed on #186.
+
+Service: `placeEngineSpills` in `module/services/gameplay.mjs`; the spill
+list and its read-back in `module/services/gasoline.mjs`. Tests:
+`tests/gasoline-faults.test.mjs`.

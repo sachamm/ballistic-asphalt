@@ -2222,6 +2222,8 @@ async function advancePhase(user,payload) {
     // stops here; the begun mark leaves the GM to recover it.
     if(newExplosion&&(actor.system.destroyed!==true||actor.system.turnState?.explosion!==stamp))throw new Error(`${actor.name} exploded, but the update destroying it was not saved, so the phase was not advanced. Check the vehicle, then confirm the phase end applied or discard and re-run it.`);
     if(newExplosion)await confirmExplosion();
+    // An engine's oil slick or patch of burning fuel is laid behind it once its faults are saved (#28).
+    if(gas.spills.length)summaries.push(...(gas.spillsSaved()?await placeEngineSpills(actor,gas.spills,state):[`${actor.name}: its engine's faults were not confirmed saved, so nothing was laid on the road; the GM checks the engine and places ${gas.spills.map(kind=>roadNames[kind]).join(" and ")} by hand if it is due`]));
     // A vehicle in flight is not in the water below it (and keeps its speed).
     if(actor.system.turnState?.airborne==null)summaries.push(...await settleWaterDeceleration(actor,{tokenPose,counter:()=>encounterCounter(actor),state}));
     // Drowning out (Classic p. 24): drowned in deep water, or the drying roll on leaving it.
@@ -4266,6 +4268,35 @@ function aimDrop(actor,weapon,payload,state,user,docs) {
   const oily=["oil","burningOil"].includes(kind),dry=inWater&&oily?field.dry:null,covered=["mine","improvedMine","spikes"].includes(kind)?field.submerged:field.covered;
   const effect=inWater&&WATER_DROPPED_WEAPONS.includes(kind)?waterDroppedWeaponEffect(kind,{touches:field.touches,covered}):null;
   return keyed({type:"drop",weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,mount,effect,inWater,covered,waterNames,dry});
+}
+// What a combustion engine leaves on the road (Compendium 1990 p. 53; #28): an oil slick when its oil pressure goes,
+// a patch of burning fuel when a fuel fault catches fire. Each is a standard 1 by 1/2 inch field laid just behind
+// the vehicle in its direction of travel, with a dropped field's own water and flight rules. Returns report lines.
+async function placeEngineSpills(actor,spills,state) {
+  const reports=[];
+  for(const kind of spills) {
+    const name=roadNames[kind],byHand=why=>`${actor.name}: its ${name} could not be placed (${why}); the GM places a 1 by 1/2 inch ${name} field behind it by hand`;
+    let token=null;try{token=encounterCounter(actor);}catch{}
+    if(!token?.parent){reports.push(byHand("it has no single counter on a scene"));continue;}
+    if(actor.system.turnState?.airborne!=null){reports.push(`${actor.name}: its ${name} falls from the vehicle in flight and has no effect`);continue;}
+    const {scale,pose,length}=tokenPose(token),{length:zoneLength,width:zoneWidth}=droppedFieldSize({kind});
+    const center=movementPreview(pose,{kind:"drift",distance:length/2+zoneLength/2,reverse:actor.system.speed>=0,drift:0});
+    const field=droppedFieldWater(token,{tokenPose},{x:center.x,y:center.y,rotation:pose.rotation},{length:zoneLength,width:zoneWidth});
+    const effect=field.touches?waterDroppedWeaponEffect(kind,{touches:true,covered:field.covered}):null,waterNames=field.water.map(region=>region.name).join(", ");
+    if(effect&&!effect.effective){reports.push(`${actor.name}: its ${name} falls in water (${waterNames}) and has no effect`);continue;}
+    const placement=`${state.id}:${Math.random().toString(36).slice(2)}`;
+    const data={x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:"#292535",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),
+      flags:{[ID]:{placement,hazard:hazardState({kind,...hazardTiming(kind,state),...(effect?.partial&&field.dry?.length?{dry:field.dry}:{}),created:state.turn,checked:[]},state)}}};
+    let placed=false,reason="its creation was cancelled";
+    try{placed=Boolean((await token.parent.createEmbeddedDocuments("Drawing",[data]))?.length);}
+    catch(error){
+      // A rejected creation may have saved: its placement id on the scene confirms it.
+      try{placed=token.parent.drawings.contents.some(drawing=>drawing.getFlag(ID,"placement")===placement);}catch{}
+      if(!placed){reason="its creation failed; the GM has the reason";gmNotice(`${actor.name}: its ${name} field could not be created (${rejectionText(error)}).`);}
+    }
+    reports.push(placed?`${actor.name}: ${name} field placed behind it${effect?.partial?`, partly in water (${waterNames}); only its dry part works`:""}`:byHand(reason));
+  }
+  return reports;
 }
 function resolveDrop(actor,shot,{port,portDamage},state) {
   const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(weapon.system);
