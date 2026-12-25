@@ -1414,9 +1414,9 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops, and failing closed on fall heights outside the
-  16 printed quarter-inch rows (`0.25"`–`4"`) are implementation policies rather
-  than settled source contracts.
+  both front and rear end drops were implementation policies. Sacha confirmed
+  the first three on 2026-12-24 and replaced the refusal of other fall heights;
+  see Fall heights between and beyond the printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
@@ -1466,7 +1466,8 @@ modifier applies. Sacha decided both on 2026-12-23 (issue #209):
   a wheels-down fall.
 - The collision damage modifier does not apply; the table's dice are used as
   printed.
-- Fall heights outside the 16 printed rows stay refused and are left to the GM.
+- Fall heights between or beyond the 16 printed rows follow Sacha's ruling of
+  2026-12-24; see Fall heights between and beyond the printed rows.
 
 `module/rules/falls.mjs` holds the split and the fall record. It is tested in
 `tests/falls.test.mjs`. `module/services/falls.mjs` wires two GM-only
@@ -1533,8 +1534,9 @@ Issue #209. Sacha decided these on 2026-12-23 (Classic 2014, pp. 15–16):
   say which scene level it is on. It must not block movement, sight, light or
   sound. Checked against the installed Foundry 14.371 Wall schema.
 - The GM marks an edge on Foundry's Wall form, which gains a drop-height field.
-  A save is refused unless the height is one of the fall table's rows (0.25 to
-  4 inches), the direction is one-way and every restriction is none.
+  A save is refused unless the height is more than 0 and at most 100 inches
+  (see Fall heights between and beyond the printed rows), the direction is
+  one-way and every restriction is none.
 - After each move, each support corner is checked against the edges on the
   vehicle's level: four for cars, three for trikes, two for cycles.
 - One corner over an edge: HC -2, handling to -6 and a D6 hazard, rolled once
@@ -6554,3 +6556,40 @@ through the pedestrian command queue. The record sheet names the water or
 ditch under the pedestrian and explains a refused step or climb.
 
 Tests: `tests/pedestrian-water.test.mjs`.
+
+## Fall heights between and beyond the printed rows, December 24, 2026 (Issue #12)
+
+**Sacha's ruling (2026-12-24).** "keep 1-3, An in-between height uses the next
+row up, falls over 4 inches scale in a similar way". Items 1-3 are now
+confirmed as built:
+- takeoff distance scales evenly between the printed speeds;
+- landing difficulty never goes below 0, and the control check is still made;
+- landing on the front tips onto the top and landing on the back tips onto the
+  wheels, whichever end went over first.
+
+**The coordinator's reading of "scale in a similar way".** The printed fall
+table (Classic p. 16) is the ram damage (p. 21) at the speed of the falling car.
+A landing speed of 22 × √(height in inches) mph, rounded down to 5 mph and
+looked up as a ram, reproduces all 16 printed damage rows. The printed times fit
+round(4.841 × √height) phases, except 1.25 and 1.75 inches, which print one
+phase longer. So:
+- 4 inches or less: the printed row at or above the height. Anything under a
+  quarter inch uses the quarter-inch row.
+- Over 4 inches: round the height up to the next quarter inch and use both
+  formulas. For example, 5 inches is 4d and 11 phases, 6 inches is 5d and 12
+  phases, and 10 inches is 8d and 15 phases.
+
+**Our choices.**
+- The upper bound is 100 inches (1,500 ft at the usual scale), a landing speed
+  of 220 mph, 39d and 48 phases. Higher falls, and heights of 0 or less, are
+  refused and left to the GM. This applies to the GM's Record fall control,
+  edge drop heights and jumps that end in a fall.
+- The entered height is kept for display and in the fall record. The numbers
+  come from the row or rounded height (`tableHeightInches`).
+- The two printed timing exceptions stay as printed. The formulas apply only
+  over 4 inches.
+
+Pure rules: `fallProfile`, `fallLandingSpeed`, `fallPhases` and `fallDamage`
+in `module/rules/jumping.mjs`. Tests: `tests/jumping.test.mjs` (including the
+check that the formula reproduces the 16 printed damage rows),
+`tests/falls.test.mjs` and `tests/edges.test.mjs`.
