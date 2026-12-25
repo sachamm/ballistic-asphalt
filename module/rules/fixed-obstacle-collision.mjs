@@ -7,6 +7,7 @@ import { polygonsOverlapInterior, fixedObstacleImpact, ditchCrossingResult } fro
 import { ramDice, temporarySpeed, damageModifier } from "./collision.mjs";
 import { choice, finite, nonnegative } from "./validation.mjs";
 import { sceneTerrainRegions } from "./terrain-scene.mjs";
+import { arenaWallCrash, ARENA_WALL_LABELS } from "./arena-walls.mjs";
 
 export const FIXED_OBSTACLE_TYPES = ["head-on", "sideswipe"];
 export const AUTOMATIC = "auto";
@@ -59,7 +60,7 @@ export function fixedObstacleChoices(sources) {
   for (const source of tagged) {
     const [problem] = sceneTerrainRegions([source], 1).unsupported;
     if (problem) unsupported.push(`${problem.name}: ${problem.reason}`);
-    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.dp} DP`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
+    else options.push({ value: source.id, label: `${source.name || source.id} (${source.terrain.kind === "crashBarrier" ? "crash barrier, does not break" : `${source.terrain.wall ? `${ARENA_WALL_LABELS[source.terrain.wall]}, ` : ""}${source.terrain.dp} DP`})`, ...(source.terrain.kind === "crashBarrier" ? { unbreakable: true } : {}) });
   }
   if (!options.length && unsupported.length) return { options, unsupported, tagged: true, available: false, status: UNSUPPORTED_OBSTACLES };
   // Same name and DP would be indistinguishable: add the Region id to those labels.
@@ -107,7 +108,7 @@ export function counterTouchesPolygon(counter, polygon, { tolerance = TOUCH_TOLE
  * leading face (front, or rear while reversing; "auto" picks it); a Sideswipe
  * scrapes a side the GM names.
  */
-export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: dm } = {}, { speed, unbreakable = false }) {
+export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleDm: dm } = {}, { speed, wall = null, unbreakable = false }) {
   finite(speed, "Vehicle speed");
   const selected = choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   if (speed === 0) throw new Error(STATIONARY_VEHICLE);
@@ -115,13 +116,13 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
   let facing;
   if (selected === "head-on") {
     facing = side === AUTOMATIC ? leading : choice(side, ["front", "rear"], "head-on facing");
-    // A crash barrier never breaks, so there is no speed after a breach and no DM to enter.
-    if (!unbreakable && (dm === undefined || dm === null || dm === "")) throw new Error(OBSTACLE_DM_REQUIRED);
+    // An arena wall is never broken through by this command, and a crash barrier never breaks, so neither needs a DM.
+    if (!wall && !unbreakable && (dm === undefined || dm === null || dm === "")) throw new Error(OBSTACLE_DM_REQUIRED);
   } else {
     if (side === AUTOMATIC || side === undefined) throw new Error(SIDESWIPE_SIDE_REQUIRED);
     facing = choice(side, ["left", "right"], "sideswipe side");
   }
-  const value = selected === "head-on" && !unbreakable ? obstacleDm(dm) : null;
+  const value = selected === "head-on" && !unbreakable && !(wall && (dm === undefined || dm === null || dm === "")) ? obstacleDm(dm) : null;
   return { type: selected, side: facing, derived: side === AUTOMATIC ? ["side"] : [], obstacleDm: value, obstacleDmLabel: value === null ? null : value === 1 / 3 ? "1/3" : value === 2 / 3 ? "2/3" : String(value) };
 }
 
@@ -135,7 +136,7 @@ export function selectFixedObstacleCollision({ type, side = AUTOMATIC, obstacleD
  * the vehicle; a destroyed obstacle leaves it at its Temporary Speed. A
  * Sideswipe never changes speed; an unbroken obstacle is slid along.
  */
-export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm = null, damageRoll = 0, spike = 0 }) {
+export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm = null, damageRoll = 0, spike = 0, wall = null }) {
   choice(type, FIXED_OBSTACLE_TYPES, "fixed-obstacle collision type");
   nonnegative(speed, "Vehicle speed");
   if (speed === 0) throw new Error(STATIONARY_VEHICLE);
@@ -146,6 +147,19 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
   const collisionSpeed = type === "head-on" ? speed : Math.ceil(speed / 20) * 5;
   const combinedRoll = Math.max(0, damageRoll + spike);
   const given = Math.floor(combinedRoll * dmVehicle);
+  // An arena wall (Classic pp. 5, 22, 36; #12): its DP is not lowered. The
+  // vehicle takes what it gives, up to the wall's DP, and stops or slides. A
+  // breach (the DP or more) or break-through (twice the DP) is the GM's.
+  if (wall) {
+    const crash = arenaWallCrash({ damageGiven: given, dp }), headOn = type === "head-on";
+    return {
+      type, collisionSpeed, dice: ramDice(collisionSpeed), dm: dmVehicle, combinedRoll, damageGiven: given,
+      vehicleDamage: crash.vehicleDamage, objectDamage: 0, remainingDp: dp, destroyed: false,
+      stopped: headOn, slides: !headOn, finalSpeed: headOn ? 0 : speed,
+      hazard: Math.max(1, Math.ceil((headOn ? speed : collisionSpeed) / 10)),
+      wall, breach: crash.breach, breakThrough: crash.breakThrough
+    };
+  }
   if (type === "head-on" && dm === null) throw new Error(OBSTACLE_DM_REQUIRED);
   const impact = fixedObstacleImpact({ collisionType: type, incomingDamage: given, objectDp: dp, postBreachSpeed: type === "head-on" ? temporarySpeed(speed, dmVehicle, dm) : null });
   const { objectDamage, destroyed } = impact, finalSpeed = type === "head-on" ? impact.newSpeed : speed;

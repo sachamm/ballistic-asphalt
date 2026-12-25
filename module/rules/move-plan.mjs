@@ -44,11 +44,12 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   // counter touches along the path, and +D1 for a maneuver whose wheels are on different surfaces anywhere along
   // it. A counter in flight is off the ground; a scene with no surface Regions and no unmarked-ground setting
   // keeps the recorded surface.
-  const ground=flight?null:surfaceAlong(terrainRegions.length?sceneTerrainRegions(terrainRegions,geometry.scale).regions:[],path,{length:geometry.length,width:geometry.width,body,reversed},unmarkedGround);
+  const sceneRegions=terrainRegions.length?sceneTerrainRegions(terrainRegions,geometry.scale).regions:[];
+  const ground=flight?null:surfaceAlong(sceneRegions,path,{length:geometry.length,width:geometry.width,body,reversed},unmarkedGround);
   // A banked-turn Region under the counter's centre as the maneuver begins sets the bank for it (#12, p. 15),
   // from the marked direction and the counter's facing. Regions there that disagree are left to the GM: the
   // bank set by hand applies. A counter in flight is on no bank.
-  const bank=flight||payload.kind==="straight"||!terrainRegions.length?null:bankAtPoint(sceneTerrainRegions(terrainRegions,geometry.scale).regions,geometry.pose);
+  const bank=flight||payload.kind==="straight"||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
   const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
   let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded;
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3
@@ -62,14 +63,14 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
     // a T-stop's slide after its first 1 in step (20 mph a inch, p. 13).
     const slide=special?.kind==="tStop"?Math.max(0,Math.abs(speed)-20)/20:1;
     const later=special&&slide>0?sweptPoses(preview,specialPreview(preview,{...special,length:geometry.length,width:geometry.width,continuing:true,travelHeading:geometry.pose.rotation,distance:slide})):[];
-    const water=waterUnder(sceneTerrainRegions(terrainRegions,geometry.scale).regions,[...path,...later],geometry);
+    const water=waterUnder(sceneRegions,[...path,...later],geometry);
     if(water.length)throw new MovePlanRejection("water-maneuver",waterManeuverRefusal(water.map(region=>region.name),special?special.kind==="bootlegger"?"bootlegger reversal":"T-stop":"maneuver",base));
   }
   // Classic p. 37 with Sacha's 2026-12-23 decision (#13): a planned move whose
   // path would enter rubble is refused before anything is written. A counter
   // in flight passes over it; its landing is resolved by the GM.
   if(!flight&&terrainRegions.length) {
-    const rubble=rubbleEntered(path,geometry,sceneTerrainRegions(terrainRegions,geometry.scale).regions);
+    const rubble=rubbleEntered(path,geometry,sceneRegions);
     if(rubble.length)throw new MovePlanRejection("rubble-entry",vehicleRubbleRefusal(rubble.map(region=>region.name)));
   }
   if(payload.kind!=="straight"&&zones.some(zone=>["oil","burningOil"].includes(zone.kind)&&zoneContact(path,geometry.length,geometry.width,zone)))difficulty+=2;

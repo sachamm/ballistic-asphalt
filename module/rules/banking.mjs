@@ -28,7 +28,8 @@ export function bankAtPoint(regions,pose) {
   if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
   const matches=regions.filter(region=>region.kind==="banked"&&pointInPolygon(pose,region.points));
   if(!matches.length)return null;
-  const named=matches.map(({id,name})=>({id,name}));
+  // A Region listed twice is named once.
+  const named=[...new Map(matches.map(({id,name})=>[id,{id,name}])).values()];
   const settings=new Set(matches.map(region=>`${normalizeAngle(region.direction)}|${Boolean(region.steep)}`));
   if(settings.size>1)return {bank:null,conflict:true,regions:named};
   return {bank:bankForFacing(matches[0],pose.rotation),conflict:false,regions:named};

@@ -18,7 +18,8 @@ import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
-import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
+import {wallStance} from "../rules/arena-walls.mjs";
 const facing=(source,target)=>{const angle=targetBearing(source,target);return angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";};
 export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
@@ -68,6 +69,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(range>Math.min(20,data.maxRange??20))throw new Error("Hand weapons have a maximum range of twenty inches.");
   if(carrier&&!(vehicleFamily(carrier.system.design.body)==="cycle"&&role==="driver")&&!inArc(first,second,choice(payload.firingSide??"left",["left","right"],"firing side")))throw new Error("Fire through the selected vehicle side arc.");
   const origin={x:first.x*tokenPose(source).scale,y:first.y*tokenPose(source).scale},destination={x:second.x*tokenPose(source).scale,y:second.y*tokenPose(source).scale};
+  // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at, and someone lying down can neither be hit nor fire unless peeking.
+  const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part,target:person?wallStance(target.actor.system):{},firer:carrier?{}:wallStance(actor.system)});
+  if(wallRefusal)throw new Error(wallRefusal);
   if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
   const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
   for(const other of source.parent.tokens.contents)if(other.id!==source.id&&other.id!==target.id&&other.actor?.type==="vehicle") {
@@ -90,7 +94,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   // Issue #225: traced in 3D, from a pedestrian's 5 ft (a firer inside a vehicle shoots from its body, 3 ft) to the target point.
   const clouds=sceneCloudVolumes(source.parent,tokenPose(source).scale,roadZones);
   const crossed=cloudLineDistance({...first,z:counterElevation(source)+firingHeight({pedestrian:!carrier})},{...second,z:counterElevation(target)+targetHeight({pedestrian:person,part})},clouds);
-  if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke or paint cloud blocks this personal beam.");
+  if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal beam.");
   const key=`${state.id}:${state.turn}`,sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?data.sustained??0:0;
   const vision=personalVision(actor,{night:state.nightCombat});
   const lit=searchlightConditions(state,{night:vision.night,targetActorUuid:target.actor.uuid,firerVehicleUuid:carrier?.uuid??""});

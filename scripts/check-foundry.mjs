@@ -93,7 +93,7 @@ for(const Model of [VehicleData,DriverData,WeaponData,ComponentData]) {
 const legacy=new VehicleData({speed:30,handling:-2,armor:{front:{value:12,max:20}},notes:"Original local test record"});
 assert.equal(legacy.speed,30);assert.equal(legacy.handling,-2);assert.equal(legacy.armor.front.value,12);assert.equal(legacy.armor.front.metal,0);
 assert.deepEqual(legacy.toObject().conditions,{surface:"paved",weather:"dry",bank:"flat"});
-assert.deepEqual(legacy.toObject().originalConstruction,{chassis:"",suspension:"",origin:""});
+assert.deepEqual(legacy.toObject().originalConstruction,{chassis:"",suspension:"",origin:"",sidecarRecorded:false,sidecar:"",sidecarSuspension:"",sidecarSideRecorded:false,sidecarSide:"",bodyRecorded:false,body:"",wheels:0,reversed:false});
 const originalFrame=new VehicleData({originalConstruction:{chassis:"heavy",suspension:"offroad",origin:"first-build"}});
 assert.deepEqual(new VehicleData({}).toObject().tripMass,{});
 const tripRecord={version:1,id:"departure-one",mass:4001,rules:legacyRules()};
@@ -304,4 +304,48 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
     assert.throws(()=>model.updateSource({[key]:{ledger:"reset"}}),/own keys/);
   }
   console.log("Keyed funds ledger: legacy totals migrate to an unchanged opening base; partial updates keep it; distinct transaction keys merge, a repeated key is a no-op, and a malformed ledger is kept and refused.");
+}
+
+// Issue #186: a mixed-link volley is one Actor update carrying the vehicle's
+// power and its embedded Items. Run the system's own save and readback against
+// the installed core's embedded-Item merge and ForcedReplacement handling. Only
+// the database round trip is replaced: update() applies straight to the source.
+{
+  const {saveVehicle,startLinkedMechanisms,mechanismUnits}=await import("../module/services/linked-deployments.mjs");
+  const {ForcedReplacement}=foundry.data.operators,ids={gun:"FixtureGun000001",spare:"FixtureGun000002",turret:"FixtureTurret001"};
+  CONFIG.Actor={dataModels:{vehicle:VehicleData,driver:DriverData}};
+  game.model.Actor={vehicle:{},driver:{}};game.system.documentTypes.Actor={vehicle:{},driver:{}};
+  const fixture=apply=>{
+    const actor=new foundry.documents.BaseActor({_id:"FixtureActor0001",name:"Core merge fixture",type:"vehicle",system:{power:{value:50,max:50}},items:[
+      {_id:ids.gun,name:"Linked gun",type:"weapon",system:{ammunition:{value:20,max:20}}},
+      {_id:ids.spare,name:"Untouched gun",type:"weapon",system:{ammunition:{value:9,max:20}}},
+      {_id:ids.turret,name:"Linked turret",type:"component",system:{...PRESETS.popup1.system,turretOperation:{encounter:"old",at:3,raised:false,stale:true}}}
+    ]});
+    Object.defineProperty(actor,"update",{value:async data=>apply(actor,data)});
+    return actor;
+  };
+  const read=actor=>({power:actor.system.power.value,ammo:actor.items.get(ids.gun).system.ammunition.value,turret:actor.items.get(ids.turret).system.turretOperation});
+  const operation={encounter:"duel",at:7,raised:true},updates=[{_id:ids.turret,"system.turretOperation":operation}];
+  const units=actor=>[{id:ids.gun,rows:[[null,"system.power.value",48],[ids.gun,"system.ammunition.value",19]],key:()=>true,done:"fired",undone:"did not fire",notes:["damage note"]},...mechanismUnits(actor,updates)];
+  const shot=()=>({"system.power.value":48,items:[{_id:ids.gun,system:{ammunition:{value:19}}},{_id:ids.turret,system:{turretOperation:new ForcedReplacement(structuredClone(operation))}}]});
+  const saved=(actor,data)=>{actor.updateSource(data);return actor;};
+
+  const volley=fixture(saved),before=volley.toObject();
+  assert.equal(before.items[2].system.turretOperation.stale,true,"The fixture must start with the key the replacement drops");
+  await saveVehicle(volley,shot(),units(volley));
+  assert.deepEqual(read(volley),{power:48,ammo:19,turret:operation},"One update must save power, ammunition and the replaced operation without the old operation's extra key");
+  const after=volley.toObject();
+  assert.deepEqual(after.items.map(item=>item._id),before.items.map(item=>item._id),"Items the update leaves out must stay, in order");
+  assert.deepEqual(after.items[1],before.items[1],"An Item the update leaves out must not change");
+  assert.equal(after.items[0].system.ammunition.max,20,"A partial Item update must keep its sibling fields");
+
+  const mechanisms=fixture(saved);
+  await startLinkedMechanisms(mechanisms,{updates});
+  assert.deepEqual(read(mechanisms),{power:50,ammo:20,turret:operation});
+
+  const cancelled=fixture(()=>undefined);
+  await assert.rejects(saveVehicle(cancelled,shot(),units(cancelled)),/was cancelled/);
+  const partial=fixture((actor,data)=>saved(actor,{...data,items:data.items.slice(0,1)}));
+  await assert.rejects(saveVehicle(partial,shot(),units(partial)),error=>error.committed===true&&/saved in part/.test(error.message)&&/fired; damage note/.test(error.message)&&/was not started/.test(error.message),"Readback must report the gun that saved and the turret that did not");
+  console.log("Mixed-link save: one Actor update merges embedded Items by id, ForcedReplacement drops old operation keys, untouched Items stay, and readback reports cancelled and partial saves. The database round trip is not exercised.");
 }

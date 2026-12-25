@@ -23,7 +23,12 @@ export function terrainRegionData(raw) {
   // incline that cannot launch is still read, and refused at takeoff; saving
   // a new tag (terrainTagAdmission) admits only a launch angle.
   if(kind==="ramp")return {kind,angle:finite(raw.angle,"Ramp angle (degrees)",{min:0,max:90})};
-  if(kind==="fixedObstacle")return {kind,dp:finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true})};
+  // An arena wall (Classic p. 5; #12) is a fixed obstacle with the wall option.
+  if(kind==="fixedObstacle") {
+    const dp=finite(raw.dp,"Fixed obstacle DP",{min:1,integer:true});
+    if(raw.wall===undefined||raw.wall===null||raw.wall==="")return {kind,dp};
+    return {kind,dp,wall:choice(raw.wall,["low","heavy"],"arena wall type")};
+  }
   // Classic p. 23: some obstacles, such as potholes, cannot be carried.
   if(kind==="obstacle") {
     if(raw.immovable!==undefined&&typeof raw.immovable!=="boolean")throw new RangeError("Obstacle immovable must be true or false.");

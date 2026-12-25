@@ -6,10 +6,9 @@ import {SUPPORTED_LAUNCHER_GRENADES} from "./grenade-launcher.mjs";
 import {choice} from "./validation.mjs";
 
 // Blocked until automatic status-grenade payload exposure (#19) is complete.
-// Concussion left the list with #19 slice 1 and flash with slice 2, when
+// Concussion, flash and tear gas left the list with #19 slices 1 to 3, when
 // their effects became automatic.
 export const BLOCKED_STATUS_GRENADES = Object.freeze([
-  "irritant",
   "foam"
 ]);
 
@@ -34,7 +33,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
 export const GATED_SPECIAL_ACTIONS = Object.freeze({
   statusGrenadePayload: Object.freeze({
     blocker: "#19",
-    reason: "Status grenade payloads (irritant, foam) remain gated until automatic payload exposure is implemented."
+    reason: "Status grenade payloads (foam) remain gated until automatic payload exposure is implemented."
   }),
   utilityComputerAutopilot: Object.freeze({
     blocker: "#9",

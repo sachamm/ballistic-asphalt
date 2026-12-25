@@ -15,6 +15,7 @@ export const TERRAIN_REGION_KINDS = [
   "rubble",
   "fixedObstacle",
   "ramp",
+  "bunker",
   // #12: a curb (a D3 hazard to cross), an unbreakable crash barrier and a banked-turn marker.
   "curb",
   "crashBarrier",
@@ -737,6 +738,8 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
   const debrisTriggered = !debrisTriggeredThisPhase && enteredNewDebris;
 
   const obstaclesEntered = contacts.filter(contact => contact.kind === "obstacle" && contact.entered);
+  // #12 (Sacha's ruling of 2026-12-24): entering a curb is a D3 hazard, with no tire damage.
+  const curbsEntered = contacts.filter(contact => contact.kind === "curb" && contact.entered);
   const waterContacts = contacts
     .filter(contact => contact.kind === "water" && (contact.entered || contact.contactAfterStart || contact.endedInside))
     .map(contact => ({
@@ -769,6 +772,7 @@ export function evaluateTerrainContacts(contacts, { speed = 0, suspension = "sta
     debrisTriggered,
     debrisHazard: debrisTriggered ? 1 : 0,
     obstaclesEntered: obstaclesEntered.map(contact => ({ id: contact.id, hazard: 3, entries: contact.entries })),
+    curbsEntered: curbsEntered.map(contact => ({ id: contact.id, hazard: 3, entries: contact.entries })),
     waterContacts,
     ditchContacts,
     rubbleBlocked,

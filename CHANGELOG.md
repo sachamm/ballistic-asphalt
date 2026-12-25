@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
+  1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
+  rolls once, at the end of their first phase inside: knocked out for five
+  minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
+  milder roll does nothing while a worse effect lasts. People in cars and
+  anyone with a gas mask are safe. The cloud also hampers fire like smoke.
 - Flash grenades work: at night, a flash charge (or launcher round) blinds
   everyone within 2 inches who can see it for a second, or two with night
   goggles, people inside cars included. Walls, vehicles and smoke or paint

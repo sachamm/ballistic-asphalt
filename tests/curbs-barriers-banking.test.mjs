@@ -7,6 +7,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {terrainRegionData,terrainEventResolver,COUNTED_KINDS} from "../module/rules/terrain-scene.mjs";
 import {bankForFacing,bankAtPoint} from "../module/rules/banking.mjs";
+import {evaluateTerrainContacts} from "../module/rules/terrain.mjs";
 import {crashBarrierCollision,selectFixedObstacleCollision,fixedObstacleChoices,STATIONARY_VEHICLE,SIDESWIPE_SIDE_REQUIRED} from "../module/rules/fixed-obstacle-collision.mjs";
 import {damageModifier} from "../module/rules/collision.mjs";
 import {terrainFormData,terrainFormValues,describeTerrain,terrainRegionFormView,readTerrainForm,writeTerrainForm} from "../module/sheets/terrain-region-form.mjs";
@@ -45,6 +46,14 @@ test("a curb tag keeps only its kind, and counts once per phase like the other o
   // A second entry in the same move, or one in a later move that phase, does nothing.
   assert.equal(resolver.next({contact,first:false,index:3,pose}),null);
   assert.equal(terrainEventResolver({speed:30,countedThisPhase:["kerb"]}).next({contact,first:true,index:1,pose}),null);
+});
+
+test("the contact summary lists a curb entered as a D3 hazard, apart from obstacles",()=>{
+  const contact=kind=>({id:kind,kind,entered:true,entries:1,startedInside:false,endedInside:false,contactAfterStart:true});
+  const summary=evaluateTerrainContacts([contact("curb"),contact("obstacle")],{speed:30});
+  assert.deepEqual(summary.curbsEntered,[{id:"curb",hazard:3,entries:1}]);
+  assert.deepEqual(summary.obstaclesEntered,[{id:"obstacle",hazard:3,entries:1}]);
+  assert.deepEqual(evaluateTerrainContacts([{...contact("curb"),entered:false}],{speed:30}).curbsEntered,[]);
 });
 
 test("crossing a curb is a D3 hazard with no tire damage, in either direction, once per phase",async()=>{
@@ -183,6 +192,9 @@ test("the bank is read under the counter's centre; Regions there that disagree a
   assert.equal(bankAtPoint([box("a",90,false,0,0),box("b",90,false,0.5,0.5)],pose).bank,"right");
   assert.deepEqual(bankAtPoint([box("a",90,false,0,0),box("b",180,false,0.5,0.5)],pose),{bank:null,conflict:true,regions:[{id:"a",name:"a"},{id:"b",name:"b"}]});
   assert.equal(bankAtPoint([box("a",90,false,0,0),box("b",90,true,0.5,0.5)],pose).conflict,true);
+  // A Region listed twice is named once.
+  const twice=box("curve",90,false,0,0);
+  assert.deepEqual(bankAtPoint([twice,twice],pose).regions,[{id:"curve",name:"curve"}]);
 });
 
 test("a bend in a banked Region is a level easier toward the inside and a level harder away from it",async()=>{
@@ -265,4 +277,57 @@ test("the form's controls read and write the banked direction and steep box",()=
   writeTerrainForm(root,{...draft,direction:"270",steep:false});
   assert.equal(controls.direction.value,"270");assert.equal(controls.steep.checked,false);
   assert.deepEqual(readTerrainForm(root),{...draft,direction:"270",steep:false});
+});
+
+// Where this meets the arena walls of #290: one collision command, three kinds of fixed object.
+test("a fixed obstacle, an arena wall and a crash barrier each go through the collision command their own way",async()=>{
+  const hit=async(terrain,extra={})=>{
+    resetGameplay();
+    const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+    const counter=token(car,150,500,0),target=terrainRegion("Thing",terrain,[rect(160,480,30,20)]);
+    canvas.scene=scene;await command("start");car.system.speed=40;car.system.handling=6;
+    const front=car.system.armor.front.value;
+    const report=await command("obstacleCollision",car,{tokenUuid:counter.uuid,regionId:target.id,phase:phaseKey(saved),type:"head-on",side:"auto",...extra});
+    const full=Math.floor(9*damageModifier(Number(/Mass input (\d+) lb/.exec(report)[1])));
+    return {report,full,taken:front-car.system.armor.front.value,tag:target.source.flags["ballistic-asphalt"]?.terrain,speed:car.system.speed};
+  };
+  // A plain fixed obstacle needs its DM, takes the damage and loses that much DP.
+  await assert.rejects(hit({kind:"fixedObstacle",dp:20}),/needs the obstacle's damage modifier/);
+  const tree=await hit({kind:"fixedObstacle",dp:20},{obstacleDm:"1"});
+  assert.match(tree.report,/^Car, head-on with Thing: 40 mph impact/);
+  assert.equal(tree.taken,tree.full);assert.deepEqual(tree.tag,{kind:"fixedObstacle",dp:20-tree.full});assert.equal(tree.speed,0);
+  // An arena wall needs no DM, keeps its DP and gives the full damage back.
+  const wall=await hit({kind:"fixedObstacle",dp:80,wall:"heavy"});
+  assert.match(wall.report,/^Car, head-on with Thing \(heavy wall\): 40 mph impact/);
+  assert.match(wall.report,/The heavy wall Thing is unharmed: damage under its 80 DP has no effect and isn't tracked/);
+  assert.equal(wall.taken,wall.full);assert.deepEqual(wall.tag,{kind:"fixedObstacle",dp:80,wall:"heavy"});assert.equal(wall.speed,0);
+  // A wall hit for its DP or more reports the breach, and still keeps its tag and DP.
+  const thin=await hit({kind:"fixedObstacle",dp:3,wall:"low"});
+  assert.match(thin.report,/^Car, head-on with Thing \(low wall\)/);assert.match(thin.report,/breach/i);
+  assert.deepEqual(thin.tag,{kind:"fixedObstacle",dp:3,wall:"low"});
+  // A crash barrier needs no DM, has no DP and halves the damage.
+  const barrier=await hit({kind:"crashBarrier"});
+  assert.match(barrier.report,/^Car, head-on with Thing \(crash barrier\): 40 mph impact/);
+  assert.equal(barrier.taken,Math.floor(barrier.full/2));assert.deepEqual(barrier.tag,{kind:"crashBarrier"});assert.equal(barrier.speed,0);
+  assert.ok(barrier.taken<wall.taken);
+  // The three are listed together for the command, each with its own label.
+  const choices=fixedObstacleChoices([{id:"t",name:"Tree",shapes:[rect(0,0,10,10)],terrain:{kind:"fixedObstacle",dp:20}},{id:"w",name:"Wall",shapes:[rect(0,0,10,10)],terrain:{kind:"fixedObstacle",dp:80,wall:"heavy"}},{id:"b",name:"Armco",shapes:[rect(0,0,10,10)],terrain:{kind:"crashBarrier"}}]);
+  assert.deepEqual(choices.options.map(option=>option.label),["Tree (20 DP)","Wall (heavy wall, 80 DP)","Armco (crash barrier, does not break)"]);
+});
+
+test("the form shows each kind's own fields: DP and wall for a fixed obstacle, none for a barrier, curb or bunker",()=>{
+  const source={shapes:[rect(0,0,100,100)],flags:{}};
+  const view=values=>terrainRegionFormView({source,isGM:true,values:{dp:"",wall:"",direction:"",...values}});
+  const shown=values=>Object.entries(view(values).show).filter(([,on])=>on).map(([name])=>name);
+  assert.deepEqual(shown({kind:"fixedObstacle"}),["fixedObstacle"]);
+  assert.match(view({kind:"fixedObstacle"}).problem,/Fixed obstacle DP/);
+  // An arena wall with no DP entered takes its printed DP, so nothing is missing.
+  assert.equal(view({kind:"fixedObstacle",wall:"heavy"}).problem,"");
+  assert.deepEqual(shown({kind:"crashBarrier"}),["crashBarrier"]);assert.equal(view({kind:"crashBarrier"}).problem,"");
+  assert.deepEqual(shown({kind:"curb"}),["curb"]);assert.equal(view({kind:"curb"}).problem,"");
+  assert.deepEqual(shown({kind:"bunker"}),[]);assert.equal(view({kind:"bunker"}).problem,"");
+  assert.deepEqual(shown({kind:"banked",direction:"90"}),["banked"]);
+  // A wall setting left in the draft is not carried onto a barrier, and a barrier's tag has no DP.
+  assert.deepEqual(terrainFormData({kind:"crashBarrier",dp:"40",wall:"heavy"}),{kind:"crashBarrier"});
+  assert.deepEqual(terrainFormData({kind:"fixedObstacle",dp:"",wall:"low"}),{kind:"fixedObstacle",dp:80,wall:"low"});
 });
