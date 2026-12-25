@@ -13,7 +13,8 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | [Compendium, second edition (1990)](compendium-1990.md) | Reconciled |
 | [2035 Catalog (1985)](catalog-2035.md) | Reconciled |
 | [2036 Catalog Update (1986)](catalog-2036.md) | Reconciled |
-| 2038 and 2039 Catalog Updates | Not started |
+| [2038 Catalog Update (1988)](catalog-2038.md) | Reconciled |
+| 2039 Catalog Update | Not started |
 | Other owned supplements | Not started |
 
 Books we have only as a publisher's preview cannot be reconciled. They are listed on
@@ -58,17 +59,18 @@ In this order, because each step unlocks more entries than the next. Page refere
 
 ### Found only in the catalogues
 
-These are not in the Compendium. Add each one with the step it belongs to.
+The Compendium has no rules for these; at most it gives a weight (p. 49). Add each one with the step it belongs to.
 
 | Entries | Step | Source |
 | --- | --- | --- |
 | Camper shell refit, refit price for a high-angle mount | 2 | 2035, pp. 24, 26 |
+| Flak jacket, hand flare launcher as a weapon | 2 | 2038, pp. 31, 33 |
 | Rocket launcher smoke rounds that burst at a set distance; vehicle-piercing hand-weapon ammunition | 3 | 2036, pp. 14, 17 |
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
 | High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Chaff rounds | 10 | 2036, p. 15 |
-| Homing beacon | 10, with guided missiles | 2036, p. 33 |
-| Backpack battery for a tripod laser, silencer, drag chute | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38 |
+| Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
+| Backpack battery for a tripod laser, silencer, drag chute, damage sensor and deadman switch | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14 |
 
 ## Work list for #28
 
