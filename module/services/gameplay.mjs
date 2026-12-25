@@ -1091,7 +1091,7 @@ function ownMovementInputs(actor,state) {
   if(!savedLocal||typeof savedLocal!=="object"||Array.isArray(savedLocal))throw new MovementDataRejection();
   const local=savedLocal.phase===phaseKey(state)?savedLocal:{...savedLocal,phase:phaseKey(state),spent:0,maneuvered:false,maneuver:0};
   const driver=vehicleDriver(actor,state);
-  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor)});
+  return copyMovementData({speed:actor.system.speed,body:actor.system.design.body,reversed:Boolean(actor.system.design.reversed),slick:Boolean(actor.system.design.slick),local,conditions:actor.system.conditions,items:actor.items.contents.map(item=>copyMovementItemData(item.toObject())),driverAvailable:Boolean(driver&&driver.system.health.value>=2),driverBusy:Boolean(driver?.system.boarding?.encounter),driverBlinded:driverBlind(actor,state,driver),substituteRefusal:driver?substituteManeuverRefusal(actor.system,driver.system,state):null,substituteDifficulty:substituteDifficulty(actor.system,true),wheelDisabled:wheelDisabled(actor)});
 }
 function verifyOwnMovement(actor,readSet) {
   for(const record of ruleDocuments(actor))validateRulesContext(record.system.rules);
@@ -1177,7 +1177,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter()) {
   }
   const own=ownMovementInputs(actor,orderState),local=own.local,ownInputReadSet={state:orderState,expected:copyMovementData(own)};
   const sceneInputs=movementSceneInputs(token,geometry,orderState),sceneInputReadSet={state:orderState,expected:copyMovementData(sceneInputs)};
-  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,...sceneInputs};
+  const snapshot={speed:own.speed,body:own.body,reversed:own.reversed,slick:own.slick,phase:orderState.phase,stamp:phaseStamp(orderState),local,geometry,conditions:own.conditions,items:own.items,participants,driverAvailable:own.driverAvailable,driverBusy:own.driverBusy,driverBlinded:own.driverBlinded,substituteRefusal:own.substituteRefusal,substituteDifficulty:own.substituteDifficulty,wheelDisabled:own.wheelDisabled,...sceneInputs};
   snapshot.positionProjection=positionProjection;
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
@@ -2815,9 +2815,9 @@ async function createPractice(user) {
 async function damageTires(actor,formula,{half=false,double=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true}={}) {
   const tires=[],summaries=[];
   for(const [index,tire]of actor.system.tires.entries()) {
-    const result=select(tire)&&!tire.missing?await roll(formula):null,damage=slickDamage(double,Math.max(0,result?.total??0)),value=Math.max(0,tire.value-(half?Math.floor(damage/2):damage));
+    const result=select(tire)&&!tire.missing?await roll(formula):null,rolled=Math.max(0,result?.total??0),damage=slickDamage(double,half?Math.floor(rolled/2):rolled),value=Math.max(0,tire.value-damage);
     tires.push({...tire.toObject?.()??tire,value,...(wheelDamage&&tire.value>0&&!value?{wheelLost:true,missing:true}:{})});
-    if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${double?", doubled for a racing slick":""}${half?", halved down":""}; ${tire.value-value} damage`);
+    if(result)summaries.push(`${actor.name}, tire ${index+1}: ${rollReport(formula,result)}${half?", halved down":""}${double?", doubled for a racing slick":""}; ${tire.value-value} damage`);
   }
   summaries.push(...await updateTires(actor,tires,encounter(),heading,{control,onLoss,inherit}));
   return summaries;

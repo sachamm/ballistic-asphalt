@@ -127,3 +127,51 @@ test("a tire stored before slicks existed is still an ordinary tire on a vehicle
   assert.equal(keys(tireChangeOffer(base,[{value:4,max:4}],{slickAllowed:true})).includes("slick"),true);
   assert.equal(keys(tireChangeOffer(onSlicks,[{value:5,max:5}],{slickAllowed:false})).includes("slick"),true);
 });
+
+test("an off-road build on slicks has no handling bonus, and coming back to the road restores exactly two classes",async()=>{
+  const person=driver("Pilot"),car=vehicle("Racer",person);game.actors.push(person,car);
+  const plain=car.system.handlingClass;
+  car.system.initialized=false;for(const item of [...car.items])car.items.splice(car.items.indexOf(item),1);
+  car.system.design.slick=true;allow(true);
+  await command("build",car);
+  const road=car.system.handlingClass;
+  await command("conditions",car,{surface:"offroad"});
+  const off=car.system.handlingClass;
+  assert.equal(off,road-5);
+  await command("build",car);
+  assert.equal(car.system.handlingClass,off);
+  await command("conditions",car,{surface:"paved"});
+  assert.equal(car.system.handlingClass,road);
+  assert.ok(Number.isFinite(plain));
+});
+
+test("in play a bend in light rain costs a slick car D4 for the wet road where it costs another car D1",async()=>{
+  const {token}=await import("./support/gameplay-fixture.mjs");
+  const after={};
+  for(const slick of [false,true]) {
+    resetGameplay();
+    const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);token(car,0,400,0);
+    await command("start");
+    car.system.design.slick=slick;car.system.speed=30;car.system.handling=9;
+    car.system.conditions={surface:"paved",weather:"lightRain",bank:"flat"};
+    await command("move",car,{kind:"bend",angle:15,distance:1});
+    after[slick]=car.system.handling;
+  }
+  // A 15 degree bend is D1: 9 - (1 + 1) on ordinary tires, 9 - (1 + 4) on slicks.
+  assert.deepEqual(after,{false:7,true:4});
+});
+
+test("in play a braking hazard in heavy rain is D4 harder on slicks in place of D2",async()=>{
+  const {token}=await import("./support/gameplay-fixture.mjs");
+  const after={};
+  for(const slick of [false,true]) {
+    resetGameplay();
+    const person=driver("Pilot"),car=vehicle("Car",person);game.actors.push(person,car);token(car,0,400,0);
+    await command("start");
+    car.system.design.slick=slick;car.system.speed=35;car.system.handling=9;
+    car.system.conditions={surface:"paved",weather:"heavyRain",bank:"flat"};
+    await command("speed",car,{speed:0});
+    after[slick]=car.system.handling;
+  }
+  assert.equal(after.false-after.true,2);
+});
