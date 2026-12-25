@@ -2107,10 +2107,11 @@ function capacitorView(actor,state) {
   const items=actor.items.contents,total=capacitorsFitted(items);
   if(!total||gasEngineOf(items))return null;
   const charged=chargedCapacitors(items).length,spent=spentCapacitors(items).length,plant=items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo");
-  const record=actor.system.turnState?.capacitor,running=state?.active&&surgePhase(record,{encounter:state.id,turn:state.turn})==="active"?surgeTurnsLeft(record,{turn:state.turn}):0;
   const working=Boolean(plant)&&plant.system.durability.value>0;
+  // A plant that has stopped working takes no surge.
+  const record=actor.system.turnState?.capacitor,running=working&&state?.active&&surgePhase(record,{encounter:state.id,turn:state.turn})==="active"?surgeTurnsLeft(record,{turn:state.turn}):0;
   return {total,charged,spent,running,runningText:running===1?"1 more turn":`${running} more turns`,inPlay:Boolean(state?.active),canTrigger:Boolean(state?.active)&&charged>0&&!running&&working,
-    plantDamage:plant?surgeDamage(plant.system.durability.max,1):0,plantLeft:plant?.system.durability.value??0,plantFull:plant?.system.durability.max??0,recharge:CAPACITOR.rechargeCost*spent,rechargeMinutes:CAPACITOR.rechargeMinutes*spent};
+    plantDamage:plant?.system.durability.max>0?surgeDamage(plant.system.durability.max,1):0,plantLeft:plant?.system.durability.value??0,plantFull:plant?.system.durability.max??0,recharge:CAPACITOR.rechargeCost*spent,rechargeMinutes:CAPACITOR.rechargeMinutes*spent};
 }
 // A vehicle's boost bottles: how many are full, whether one is open, and the refill on offer. Null without one.
 function boostBottleView(actor,state) {

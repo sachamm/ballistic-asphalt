@@ -11,7 +11,7 @@ import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./gren
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
-import {CAPACITOR,capacitorsFitted} from "./capacitor.mjs";
+import {CAPACITOR,CAPACITOR_KIND,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
@@ -334,6 +334,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
   if(capacitors&&gas)errors.push("A surge capacitor works only with an electric power plant.");
+  if(items.some(item=>(item.system??item).kind===CAPACITOR_KIND&&((item.system??item).quantity??1)!==1))errors.push("Record each surge capacitor as a separate item.");
   if(capacitors>CAPACITOR.most)errors.push(`No more than ${CAPACITOR.most} surge capacitors can be fitted.`);
   for(const [kind,name] of [[OVERDRIVE_KIND,"Overdrive"],[TRANSMISSION_KIND,"A heavy-duty transmission"]]) {
     const sets=items.map(item=>item.system??item).filter(data=>data.kind===kind);

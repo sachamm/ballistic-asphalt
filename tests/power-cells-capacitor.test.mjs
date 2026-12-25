@@ -106,7 +106,8 @@ test("the capacitor: $500, 75 lb, one space, a damage point for the plant, three
   assert.match(construction({...base,plant:"gas200",items:[capacitor()]}).errors.join(" "),/only with an electric power plant/);
   // One carried as cargo is neither counted nor refused.
   const packed=construction({...base,items:[capacitor({location:"cargo"})]});
-  assert.equal(packed.plantDP,10);assert.equal(capacitorsFitted([capacitor({location:"cargo"}),capacitor({onSidecar:true}),capacitor()]),1);
+  assert.equal(packed.plantDP,10);
+  assert.match(construction({...base,items:[capacitor({quantity:2})]}).errors.join(" "),/each surge capacitor as a separate item/);assert.equal(capacitorsFitted([capacitor({location:"cargo"}),capacitor({onSidecar:true}),capacitor()]),1);
 });
 
 test("the surge: three turns, 5 mph and 20 mph each, a third of the plant's damage points each, then 10 mph a turn down",()=>{
@@ -125,7 +126,8 @@ test("the surge: three turns, 5 mph and 20 mph each, a third of the plant's dama
   assert.equal(surgeRefusal(ok),"");
   assert.match(surgeRefusal({...ok,electric:false}),/electric/);assert.match(surgeRefusal({...ok,charged:0}),/no charged/);
   assert.match(surgeRefusal({...ok,plantWorking:false}),/must be working/);assert.match(surgeRefusal({...ok,phase:"active"}),/already running/);
-  assert.match(surgeRefusal({...ok,count:3}),/Only 2 charged/);assert.match(surgeRefusal({...ok,count:0}),/how many/);assert.match(surgeRefusal({...ok,count:1.5}),/how many/);
+  assert.match(surgeRefusal({...ok,count:3}),/Only 2 charged/);assert.match(surgeRefusal({...ok,charged:5,count:4}),/No more than 3/);
+  assert.equal(surgePhase({encounter:"e",opened:4,count:4},{encounter:"e",turn:4}),"none");assert.match(surgeRefusal({...ok,count:0}),/how many/);assert.match(surgeRefusal({...ok,count:1.5}),/how many/);
   // Which are charged: installed, working and not used.
   const items=[capacitor(),capacitor({capacitor:{spent:true}}),capacitor({durability:{value:0,max:1}}),capacitor({location:"cargo"})];
   assert.equal(chargedCapacitors(items).length,1);assert.equal(spentCapacitors(items).length,1);assert.equal(capacitorSpent(items[1]),true);
@@ -135,10 +137,14 @@ test("a plant gains a damage point with each capacitor added and keeps count of 
   const plant=(value,max,record={})=>({system:{kind:"plant",durability:{value,max},capacitor:record}});
   assert.deepEqual(plantDpChange(plant(10,10),1),{max:11,value:11,fitted:1});
   assert.deepEqual(plantDpChange(plant(6,10),2),{max:12,value:8,fitted:2});
-  // A destroyed plant stays destroyed; one taken out lowers only the full figure.
+  // A destroyed plant stays destroyed; one taken out takes its point with it, so the damage carried stays the same.
   assert.deepEqual(plantDpChange(plant(0,10),1),{max:11,value:0,fitted:1});
   assert.deepEqual(plantDpChange(plant(12,12,{fitted:2}),1),{max:11,value:11,fitted:1});
-  assert.deepEqual(plantDpChange(plant(5,12,{fitted:2}),0),{max:10,value:5,fitted:0});
+  assert.deepEqual(plantDpChange(plant(5,12,{fitted:2}),0),{max:10,value:3,fitted:0});
+  // Out and in again heals nothing: 6 of 11, then 5 of 10, then 6 of 11.
+  const out=plantDpChange(plant(6,11,{fitted:1}),0);
+  assert.deepEqual(out,{max:10,value:5,fitted:0});assert.deepEqual(plantDpChange(plant(out.value,out.max,{fitted:0}),1),{max:11,value:6,fitted:1});
+  assert.deepEqual(plantDpChange(plant(1,11,{fitted:1}),0),{max:10,value:0,fitted:0});
   // A rebuild gives the full figure itself.
   assert.deepEqual(plantDpChange(plant(7,10),1,13),{max:13,value:8,fitted:1});
   // The count of capacitor damage is never more than is missing, and is repaired first at half price.
@@ -197,6 +203,9 @@ test("in play two triggered together double the gain and the damage, and a dead 
   const last=await command("triggerCapacitors",record,{person:person.id,count:1});
   assert.match(last,/takes 2 damage \(0 of 10 left\).*The power plant is destroyed/);
   assert.equal(plant.system.capacitor.damage,8);
+  // A dead plant takes no surge: the limits are the car's own.
+  const dead=speedLimits(record,{id:record.system.turnState.capacitor.encounter,turn:record.system.turnState.capacitor.opened});
+  assert.deepEqual([dead.acceleration,dead.topSpeed,dead.notes],[10,100,[]]);
   record.system.turnState.capacitor=null;person.system.lastFired="";
   await assert.rejects(command("triggerCapacitors",record,{person:person.id}),/no charged surge capacitor/);
 });

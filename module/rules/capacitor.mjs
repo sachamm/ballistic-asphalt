@@ -23,7 +23,7 @@ export const spentCapacitors=items=>items.filter(item=>fitted(item)&&dataOf(item
 // The surge record is {encounter, opened, count}: the turn the capacitors were triggered and how many. It lasts
 // that turn and the two after it.
 export function surgePhase(record,{encounter,turn}) {
-  if(!plain(record)||record.encounter!==encounter||!Number.isSafeInteger(record.opened)||!Number.isSafeInteger(record.count)||record.count<1)return "none";
+  if(!plain(record)||record.encounter!==encounter||!Number.isSafeInteger(record.opened)||!Number.isSafeInteger(record.count)||record.count<1||record.count>CAPACITOR.most)return "none";
   return turn<record.opened+CAPACITOR.turns?"active":"over";
 }
 export const surgeTurnsLeft=(record,{turn})=>Math.max(0,record.opened+CAPACITOR.turns-turn);
@@ -53,6 +53,7 @@ export function surgeRefusal({electric,plantWorking,charged,count,phase}) {
   if(!plantWorking)return "The power plant must be working to take a capacitor's surge.";
   if(phase==="active")return "A surge is already running; wait until it is over.";
   if(!Number.isSafeInteger(count)||count<1)return "Choose how many capacitors to trigger.";
+  if(count>CAPACITOR.most)return `No more than ${CAPACITOR.most} capacitors can be triggered together.`;
   if(count>charged)return charged===1?"Only 1 charged capacitor is installed.":`Only ${charged} charged capacitors are installed.`;
   return "";
 }
@@ -66,12 +67,13 @@ export function capacitorRepair(plant) {
   const damage=capacitorDamage(plant);
   return damage?{share:CAPACITOR.repairShare,left:damage-1}:{share:1,left:0};
 }
-// A plant records how many capacitors its damage points already count. When that number changes, a working plant
-// gains a point for each one added; one taken out lowers only the full figure. `full` is the new full figure.
+// A plant records how many capacitors its damage points already count. When that number changes, the point comes and
+// goes with the capacitor: a working plant gains one for each added and loses one for each taken out, so the damage
+// it carries stays the same. A destroyed plant gains nothing. `full` is the new full figure.
 // Returns the plant's new damage points and count.
 export const capacitorsCounted=plant=>{const counted=Number(dataOf(plant)?.capacitor?.fitted);return Number.isSafeInteger(counted)&&counted>0?counted:0;};
 export function plantDpChange(plant,fittedNow,full) {
   const {value,max}=dataOf(plant).durability,added=fittedNow-capacitorsCounted(plant);
   full??=max+added*CAPACITOR.plantDp;
-  return {max:full,value:Math.max(0,Math.min(full,added>0&&value>0?value+added*CAPACITOR.plantDp:value)),fitted:fittedNow};
+  return {max:full,value:Math.max(0,Math.min(full,added>0&&value<=0?value:value+added*CAPACITOR.plantDp)),fitted:fittedNow};
 }

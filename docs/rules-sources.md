@@ -9603,8 +9603,9 @@ from the page images. "Surge capacitor" is our name for the page's one-space acc
 - A vehicle that cannot accelerate at all gains only the top speed.
 - The slowing afterwards is applied at the end of each turn with no control roll. Overdrive still engaged keeps
   its 20 mph.
-- The plant gains its damage point when a capacitor is fitted and loses only the full figure when one is taken
-  out. A destroyed plant gains nothing.
+- The plant's added damage point comes and goes with the capacitor: a working plant gains one when a capacitor is
+  fitted and loses one when it is taken out, so the damage it carries is unchanged. A destroyed plant gains
+  nothing, and a surge does nothing for a plant that has stopped working.
 - The capacitor itself has 1 damage point; the page gives none. A destroyed one cannot be triggered, and still
   counts for the plant's damage points until it is taken out.
 - The plant keeps count of the damage its capacitors did. Those points are repaired first, each at half the

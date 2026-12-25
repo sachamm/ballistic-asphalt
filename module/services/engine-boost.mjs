@@ -9,6 +9,7 @@ import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,direct
 import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {CAPACITOR,surgeLimits} from "../rules/capacitor.mjs";
+import {installedWorking} from "../rules/equipment.mjs";
 import {capacitorEndTurn,surgeCount} from "./capacitor.mjs";
 import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
 
@@ -39,7 +40,8 @@ export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
   const engine=gasEngineOf(actor.items.contents);
   if(!engine) {
     // An electric vehicle with a capacitor's surge running (p. 51).
-    const count=surgeCount(actor,state);
+    // A plant that has stopped working takes no surge.
+    const count=installedWorking(actor.items.contents,"plant")?surgeCount(actor,state):0;
     if(count)return {...surgeLimits({acceleration,topSpeed},count),notes:[...notes,`surge capacitor${count===1?"":"s"} +${CAPACITOR.acceleration*count} mph acceleration, +${CAPACITOR.topSpeed*count} mph top speed`],engine:null};
   }
   if(!engine||engine.system.durability.value<=0||engineRuined(engine))return {acceleration,topSpeed,notes,engine:null};

@@ -70,7 +70,7 @@ import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseAr
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
-import {fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
+import {gasEngineOf,fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE,ENGINE_MOD_NAMES,engineModSource} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
 import {speedLimits,turboUpdate,boostEndTurn,openBoostBottle,surgeEndTurn} from "./engine-boost.mjs";
 import {triggerCapacitors} from "./capacitor.mjs";
@@ -2034,7 +2034,7 @@ async function refreshInstalledPerformance(actor) {
   const stats=designFor(actor),handlingClass=stats.handlingClass-driverPenalty-tireCondition(actor.system.tires,tireOptions(actor)).penalty+terrainHandling(actor.system.design,actor.system.conditions);
   await actor.update({"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.turnState.driverPenalty":driverPenalty,"system.equipmentHandling":equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design),"system.activeSuspension":installedWorking(items,"activeSuspension")});
   // A surge capacitor put in or taken out moves the plant's damage points with it (Compendium 1990 p. 51).
-  const plant=actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),fitted=isGasEngine(actor.system.design.plant)?0:capacitorsFitted(actor.items.contents);
+  const plant=actor.items.find(item=>item.system.kind==="plant"&&item.system.location!=="cargo"),fitted=gasEngineOf(actor.items.contents)?0:capacitorsFitted(actor.items.contents);
   if(plant&&fitted!==capacitorsCounted(plant)){const change=plantDpChange(plant,fitted);await plant.update({"system.durability.max":change.max,"system.durability.value":change.value,"system.capacitor.fitted":change.fitted});}
 }
 
