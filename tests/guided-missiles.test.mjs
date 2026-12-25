@@ -9,6 +9,7 @@ import {PRESETS} from "../module/data/equipment.mjs";
 import {MISSILE_SOURCE,JAMMER_SOURCE,MISSILE_SPEED,MISSILE_PHASES,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,guidedMissile,jammerBlocks,jammerRefusal,jammerRecordOn,jammerFitted,detectorFitted} from "../module/rules/guided-missiles.mjs";
 import {vehicleSensors} from "../module/rules/vehicle-sensors.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
+import {dependentDestructions} from "../module/rules/equipment.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 
 const BOOK="compendium-2e-1990";
@@ -56,17 +57,21 @@ test("the jammer blocks on 1 to 4, and switches only when fitted and not already
   assert.deepEqual([jammerRecordOn({encounter:"e",on:true},"e"),jammerRecordOn({encounter:"e",on:true},"f"),jammerRecordOn(null,"e")],[true,false,false]);
   const part=(kind,extra={})=>({type:"component",system:{kind,location:"equipment",durability:{value:1,max:1},...extra}});
   assert.deepEqual([jammerFitted([part("radarJammer")]),jammerFitted([part("radarJammer",{location:"cargo"})]),jammerFitted([part("radarJammer",{durability:{value:0,max:1}})]),detectorFitted([part("radarDetector")])],[true,false,false,true]);
+  // Both are lost with the power unit.
+  const lost=[{id:"p",system:{kind:"plant",location:"equipment",durability:{value:0,max:5}}},{id:"j",system:structuredClone(PRESETS.radarJammer.system)},{id:"d",system:structuredClone(PRESETS.radarDetector.system)}];
+  assert.deepEqual(dependentDestructions(lost).sort(),["d","j"]);
   // Its own radar does not work while the jammer is on.
   const plant={type:"component",system:{kind:"powerPlant",location:"equipment",durability:{value:5,max:5}}},radar=part("radar");
   assert.equal(vehicleSensors([plant,radar],{jamming:true}).radar,false);
 });
 
 // A shooter at the bottom of the scene and a target `inches` straight ahead of it, each with one crew member.
-async function field(preset,inches,{targetParts=[]}={}) {
+async function field(preset,inches,{targetParts=[],ownParts=[]}={}) {
   allow();
   const p=driver("Gunner"),q=driver("Target pilot"),a=vehicle("Shooter",p),b=vehicle("Target",q);game.actors.push(p,q,a,b);
   const source=token(a,400,3000,0),target=token(b,400,3000-inches*100,0);canvas.scene=scene;
   await command("preset",a,{preset});const weapon=a.items.at(-1);weapon.system.mount="front";
+  for(const part of ownParts)await command("preset",a,{preset:part});
   for(const part of targetParts)await command("preset",b,{preset:part});
   await command("build",a);await command("build",b);
   await command("start");
@@ -130,6 +135,20 @@ test("in play a jammer on the target has its die when a radar-guided missile is 
   assert.match(String(await command("switchJammer",f.b,{person:f.q.id,on:true})),/switches the radar jammer on \(firing action\)/);
   await assert.rejects(command("switchJammer",f.b,{person:f.q.id,on:false}),/already used/);
   assert.equal(f.b.system.turnState.jammer.on,true);
+  await phases(5);
+  assert.match(String(await command("switchJammer",f.b,{person:f.q.id,on:false})),/switches the radar jammer off/);
+  assert.equal(f.b.system.turnState.jammer,null);
+});
+
+test("in play a vehicle with its own jammer on fires no radar-guided missile, and its detector is silent",async()=>{
+  const f=await field("radarMissile",25,{targetParts:["radarJammer","radarDetector"],ownParts:["radarJammer"]});
+  f.a.system.turnState={...(f.a.system.turnState??{}),jammer:{encounter:encounter().id,on:true}};
+  await assert.rejects(f.fire(),/radar jammer is on/);
+  assert.equal(f.weapon.system.ammunition.value,1);
+  f.a.system.turnState.jammer=null;
+  // The target's jammer is on and its die would block; a detector behind a working jammer hears nothing either way.
+  f.b.system.turnState={...(f.b.system.turnState??{}),jammer:{encounter:encounter().id,on:true}};
+  assert.doesNotMatch(String(await f.fire()),/radar detector sounds/);
 });
 
 test("in play a jammed radar-guided missile stays on its launcher and the firing action is used; a jamming vehicle fires none",async()=>{

@@ -3501,7 +3501,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // The gunner in a gunner's turret fires its weapons only (Compendium 1990 p. 82).
   if(gunner){const refusal=turretGunnerRefusal(actor.items.contents,actor.system.crew,gunner.id,weapon);if(refusal)throw new Error(refusal);}
   if(data.kind==="grenadeLauncher")throw new Error("Use the grenade launcher firing action to launch mixed grenade rounds.");
-  if(data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
+  if(!missile&&data.onSidecar&&(!actor.system.design?.sidecar||!actor.system.sidecar?.attached))throw new Error("Vehicular weapons on a detached sidecar cannot be fired.");
   if(data.automatic&&!automatic)throw new Error("This weapon fires automatically at its scheduled time.");
   const energy=data.kind==="laser";
   if(!missile){requireWeaponPower(actor,data);requireWeaponMount(actor.items.contents,data);}
@@ -3555,7 +3555,8 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const arc=missile?true:vehicleArc(first,impact,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"});
   if(!arc)throw new Error("The target is outside the weapon's firing arc.");
   // Classic pp. 37, 58: a higher target is harder to hit, and a steep one is out of reach without a universal turret.
-  const height=ground?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
+  // A missile in flight is not held to its launcher's mount: no height entry and no steep-shot refusal.
+  const height=ground||missile?0:shotHeightModifier(source,target,{range,mount:data.mount,items:actor.items.contents});
   const scale=tokenPose(source).scale,origin={x:first.x*scale,y:first.y*scale},destination={x:impact.x*scale,y:impact.y*scale};
   // Arena walls (#12): a heavy wall blocks the line; across a low wall tires can't be aimed at and someone lying down can't be hit.
   const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:payload.targetType??"body",target:pedestrian?wallStance(targetActor.system):{}});
@@ -3631,7 +3632,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   // A guided missile (Compendium 1990 p. 77). In flight, its roll is the one worked out here from where it is. At
   // firing, nothing is rolled: what its roll will need is noted for the flight.
   const rollModifiers=missile?missileModifiers(modifiers,{kind:missile.kind,penalty:missile.penalty,bonus:missile.bonus}):modifiers;
-  const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)}:null;
+  const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
   return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
@@ -4045,23 +4046,24 @@ async function missileFlight(state) {
     const drop=()=>{state.missiles=(state.missiles??[]).filter(entry=>entry.id!==missile.id);};
     // The burst on the ground: the exposed pedestrians it reaches, queued with the phase's other hits.
     const burstAt=async point=>{
-      if(!missile.radius||!source?.parent)return "";
-      try{const burst=await burstHits(source.parent,point,missile.radius,state);state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
+      const ground=source?.parent??target?.parent??encounterScene(state);
+      if(!missile.radius||!ground)return "";
+      try{const burst=await burstHits(ground,point,missile.radius,state);state.pending.push(...burst.hits);return burst.reports.length?`. ${burst.reports.join("; ")}`:"";}
       catch(error){gmNotice(`${label}: its burst on the ground could not be worked out (${rejectionText(error)}).`);return ". Its burst could not be worked out; the GM decides who it reaches";}
     };
     const lost=async why=>{drop();reports.push(`${label} ${why}; it comes down at ${at(missile.pose)} and bursts${await burstAt(missile.pose)}`);};
     if(!actor||!weapon||!source||!target?.actor){await lost("has lost its launcher or its target");continue;}
-    if(missile.kind===WIRE_GUIDED) {
-      const {pose:now,scale}=tokenPose(source);
-      if(firerMoved(missile.firer,now)){await lost("is lost, because its firer moved");continue;}
-      if(wallBlocksSight(wallsAt(source),{x:now.x*scale,y:now.y*scale},{x:missile.pose.x*scale,y:missile.pose.y*scale})){await lost("is lost, because its firer can no longer see it");continue;}
-    }
+    // A wire-guided missile's firer must see it: checked where it starts the phase and again where its flight ends.
+    const unseen=()=>{if(missile.kind!==WIRE_GUIDED)return false;const {pose:now,scale}=tokenPose(source);return wallBlocksSight(wallsAt(source),{x:now.x*scale,y:now.y*scale},{x:missile.pose.x*scale,y:missile.pose.y*scale});};
+    if(missile.kind===WIRE_GUIDED&&firerMoved(missile.firer,tokenPose(source).pose)){await lost("is lost, because its firer moved");continue;}
+    if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}
     const aim=()=>supportedTarget(aimShot(actor,{itemId:weapon.id,tokenUuid:source.uuid,targetUuid:target.uuid,targetType:"body",modifier:0},state,game.user,{automatic:true,computerOverride:0,missile}));
     let shot;try{assertSupportedRecord(actor);shot=aim();}catch(error){await lost(`loses its target (${rejectionText(error)})`);continue;}
     const name=target.name??target.actor.name,step=missileStep(missile.pose,shot.second);
     if(!step.arrived) {
       missile.pose={x:step.x,y:step.y};missile.flown+=1;
       if(missileSpent(missile.flown)){await lost("is out of fuel");continue;}
+      if(unseen()){await lost("is lost, because its firer can no longer see it");continue;}
       reports.push(`${label} flies on: ${Number((step.distance-MISSILE_SPEED).toFixed(2))} inches from ${name}`);
       continue;
     }
