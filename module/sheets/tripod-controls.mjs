@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {tripodItem,tripodMagazineItem,eligibleTripodPresets,tripodWeapon,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
 import {personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable} from "../rules/personal-readiness.mjs";
@@ -35,8 +35,11 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
   }
   if(tripodReloadable(item)) {
     const reload=tripodReloadBlocker({person,weapon:item,items,state});
+    // What a new magazine costs and weighs on the character, shown before the purchase buttons.
+    let tripodMagazineNote="";
+    try{const magazine=tripodMagazine(item.system.personalProfile);tripodMagazineNote=`A loaded magazine holds ${magazine.system.ammunition.max} rounds, costs $${magazine.system.cost} to buy and is ${TRIPOD_EXTRA_MAGAZINE_GE} GE while carried.`;}catch{/* A profile with no magazine: the service refuses when sent. */}
     Object.assign(context,{
-      tripodReloads:true,
+      tripodReloads:true,tripodMagazineNote,
       tripodMagazines:tripodReloadMagazines(item,items).map(entry=>({value:idOf(entry),label:`${nameOf(entry)} · ${entry.system.ammunition.value} rounds · ${position(entry)}`})),
       tripodReloadUnavailable:reload?sentence(reload):"",tripodReloadHelpId:reload?`${sheetId}-tripod-reload-unavailable-${id}`:""
     });

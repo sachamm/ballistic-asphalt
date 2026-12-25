@@ -236,7 +236,7 @@ test("the tripod and magazine purchase commands have handlers and native control
   }
   // Both lists are labelled native selects, offered only between encounters; magazines only for weapons that take one.
   assert.match(template,/\{\{#unless encounterActive\}\}.*\{\{#if tripodPresets\.length\}\}<label>Tripod weapon<select data-input="tripodPreset">.*<label>Tripod gunshield armor<select data-input="tripodGunshield">.*\{\{\/if\}\}\{\{else\}\}/);
-  assert.match(template,/\{\{#if tripodReloads\}\}\{\{#unless \.\.\/encounterActive\}\}<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
+  assert.match(template,/\{\{#if tripodReloads\}\}\{\{#unless \.\.\/encounterActive\}\}(?:\{\{#if tripodMagazineNote\}\}<p>\{\{tripodMagazineNote\}\}<\/p>\{\{\/if\}\})<div class="ba-buttons"><button type="button" data-action="setupTripodMagazine"/);
   // A spoken visible label must be found in the accessible name: every aria-label on a tripod button starts with the button's text.
   const named=[...template.matchAll(/<button type="button" data-action="(?:\w*Tripod\w*)"[^>]*aria-label="([^"]*)"[^>]*>([^<]+)<\/button>/g)];
   assert.ok(named.length>=5);
@@ -270,7 +270,11 @@ test("the purchase list offers each allowed tripod weapon at the price the servi
   token(shielded,300,400,0);canvas.scene=scene;const bought=shielded.items.at(-1);
   await command("changeTripod",shielded,{itemId:bought.id,mode:"laidDown"});
   const before=fundsBalance(shielded.system.campaign);
+  // The row states the magazine's price and bulk before the buttons, and that price is what is charged.
+  const note=tripodRowContext({sheetId:"s",person:shielded,item:bought,items:shielded.items,state:{...saved,active:false}}).tripodMagazineNote;
+  assert.match(note,/^A loaded magazine holds 20 rounds, costs \$\d+ to buy and is 2 GE while carried\.$/);
   assert.match(await command("buyTripodMagazine",shielded,{itemId:bought.id}),/added for \$\d+/);
+  assert.equal(shielded.items.at(-1).system.cost,Number(/costs \$(\d+)/.exec(note)[1]));
   assert.equal(before-fundsBalance(shielded.system.campaign),shielded.items.at(-1).system.cost);
   // Deployed, it leaves room to add a magazine from the row's buttons.
   token(other,0,400,0);canvas.scene=scene;
