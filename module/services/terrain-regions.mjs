@@ -279,7 +279,7 @@ export function tireWaterTargeting(token,{tokenPose},tire) {
   const geometry=tokenPose(token);
   const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
   if(!regions.some(region=>region.kind==="water"))return {modifier:0,names:[],depthFeet:0};
-  const position=record.corner||wheelPositions(system.design,system.tires.length)[tire];
+  const position=record.corner||wheelPositions(system.design??{},system.tires.length)[tire];
   const water=knownWheelPosition(position)?waterAtPoint(regions,wheelPoint(geometry.pose,geometry,position)):waterUnder(regions,[geometry.pose],geometry);
   if(!water.length)return {modifier:0,names:[],depthFeet:0};
   const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
