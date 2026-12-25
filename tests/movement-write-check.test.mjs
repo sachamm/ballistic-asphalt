@@ -191,3 +191,20 @@ test("the shared chat command reports a cancelled Token update as failed, not co
   assert.equal(car.system.turnState.spent??0,0);
   assert.equal(counter.y,700);
 });
+
+// The counter patch is cleaned to what the Token document saves (whole pixels,
+// rotation in [0,360)) before the move and verified against the installed
+// fields (verifyTokenPosition), so the exact read-back holds for a maneuver
+// whose continuous end pose is fractional or turns past north.
+for(const angle of [-15,15])test(`a ${angle} degree bend with a fractional end pose reads back exactly and completes`,async()=>{
+  const {car,counter,payload}=await fixture({speed:30});
+  const seen=[],update=counter.update;
+  counter.update=async function(patch,...args){seen.push({...patch});return update.call(this,patch,...args);};
+  assert.match(await command("move",car,{...payload,kind:"bend",angle}),/Car: moved 1 inches/);
+  const [patch]=seen;
+  assert.ok(Number.isInteger(patch.x)&&Number.isInteger(patch.y)&&patch.rotation>=0&&patch.rotation<360,JSON.stringify(patch));
+  assert.equal(patch.rotation,angle<0?345:15);
+  assert.deepEqual({x:counter.x,y:counter.y,rotation:counter.rotation},patch);
+  assert.equal(car.system.turnState.spent,1);
+  assert.equal(saved.movementStarted,true);
+});

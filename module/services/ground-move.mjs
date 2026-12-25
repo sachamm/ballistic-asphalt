@@ -8,6 +8,13 @@ import {confirmedWrite,sameSnapshot} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
 import {failureText} from "./gm-notice.mjs";
 
+// Both comparisons are exact, and rest on what is saved verbatim:
+// - the counter patch is already what the Token document saves (whole pixels,
+//   rotation in [0,360)): the move plan cleans it and verifyTokenPosition
+//   checks it against the installed fields before any write. A saved position
+//   that differs at all was changed by something else.
+// - system.turnState is a plain ObjectField (data-models/records.mjs): no
+//   defaults are filled and no value is cast, so it reads back as written.
 // Saved values as plain data, without undefined keys.
 const facts=value=>JSON.parse(JSON.stringify(value??null));
 // A caught failure's own text reaches only the executing GM's error notice;
