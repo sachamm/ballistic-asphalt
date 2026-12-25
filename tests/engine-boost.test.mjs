@@ -57,7 +57,9 @@ test("the rules: lag, the boost's five turns, what each adds, and the slowing af
   // The last step up to top speed counts, though it is smaller.
   assert.equal(fullAcceleration({speed:95,target:100,...own}),true);
   assert.equal(boostSlowing({speed:130,topSpeed:100}),120);assert.equal(boostSlowing({speed:105,topSpeed:100}),95);
-  assert.equal(boostSlowing({speed:100,topSpeed:100}),null);assert.equal(boostSlowing({speed:-30,topSpeed:20}),-20);
+  assert.equal(boostSlowing({speed:100,topSpeed:100}),null);
+  // In reverse the top speed is a fifth: 20 mph for a 100 mph car.
+  assert.equal(boostSlowing({speed:-30,topSpeed:100}),-20);assert.equal(boostSlowing({speed:-20,topSpeed:100}),null);
   assert.match(boostRefusal({bottles:0,phase:"none",fuel:5,running:true}),/no full boost bottle/);
   assert.match(boostRefusal({bottles:1,phase:"active",fuel:5,running:true}),/already open/);
   assert.match(boostRefusal({bottles:1,phase:"over",fuel:5,running:false}),/must be running/);
@@ -127,6 +129,7 @@ test("opening a bottle uses a firing action, a gallon and the bottle, rolls a fa
   assert.deepEqual(engineFaults(engine).map(fault=>fault.key),["wearHalfMinute"]);
   assert.equal(typeof person.system.lastFired,"string");
   assert.equal(car.system.turnState.boost.encounter.length>0,true);
+  assert.doesNotMatch(report,/cannot accelerate|no acceleration left/);
   await assert.rejects(command("openBoostBottle",car,{person:person.id}),/already used this turn's firing action/);
   // 20 mph in one turn, and past the engine's own top speed.
   await assert.rejects(command("speed",car,{speed:25}),/Acceleration limit exceeded/);
@@ -136,6 +139,18 @@ test("opening a bottle uses a firing action, a gallon and the bottle, rolls a fa
   car.system.speed=100;
   await command("speed",car,{speed:120});
   assert.equal(car.system.speed,120);
+});
+
+test("a bottle that brings on a breakdown says the engine cannot accelerate",async()=>{
+  const {car,person,engine}=await gasCar({bottles:1});
+  await command("start");
+  // Two sixes less 3: the 9 row would be cooling; 12 + 3 for the top row needs more, so script a grinding reroll.
+  dice({"2d6":[10,12]});
+  const report=await command("openBoostBottle",car,{person:person.id});
+  assert.match(report,/fault table 2d6 10 - 3 = 7, grinding; second roll 2d6 12/);
+  assert.match(report,/The engine is breaking down and cannot accelerate\./);
+  assert.deepEqual(engineFaults(engine).map(fault=>fault.key),["breakdown"]);
+  await assert.rejects(command("speed",car,{speed:10}),/breaking down and can no longer accelerate/);
 });
 
 test("a bottle is refused without fuel, without a running engine or without a full bottle",async()=>{
@@ -161,9 +176,14 @@ test("after the fifth turn the car loses 10 mph a turn until it is back at its t
   assert.equal(update["system.speed"],115);
   // A greater slowing already in the update stands, and is not added to.
   update={"system.speed":95};assert.deepEqual(boostEndTurn(car,{id:"duel",turn:8},update),[]);assert.equal(update["system.speed"],95);
-  car.system.speed=105;update={};boostEndTurn(car,{id:"duel",turn:9},update);assert.equal(update["system.speed"],95);
-  // Back under: the record is cleared.
+  assert.equal(update["system.turnState.boost"],null);
+  // The step that brings it back under clears the record in the same update.
+  car.system.speed=105;update={};boostEndTurn(car,{id:"duel",turn:9},update);assert.deepEqual(update,{"system.turnState.boost":null,"system.speed":95});
   car.system.speed=95;update={};assert.deepEqual(boostEndTurn(car,{id:"duel",turn:10},update),[]);assert.deepEqual(update,{"system.turnState.boost":null});
+  // Reversing at 30 mph, over the 20 mph a 100 mph car may reverse at.
+  car.system.speed=-30;update={};
+  assert.match(boostEndTurn(car,{id:"duel",turn:8},update)[0],/slows to 20 mph, toward its top speed of 20 mph in reverse/);
+  assert.deepEqual(update,{"system.turnState.boost":null,"system.speed":-20});
   // Another encounter's record is cleared too.
   car.system.speed=125;update={};boostEndTurn(car,{id:"other",turn:1},update);assert.deepEqual(update,{"system.turnState.boost":null});
 });

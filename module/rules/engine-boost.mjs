@@ -47,11 +47,13 @@ export function fullAcceleration({speed,target,acceleration,topSpeed}) {
   const gain=Math.abs(target)-Math.abs(speed),limit=target<0?topSpeed/5:topSpeed;
   return gain>0&&(gain>=acceleration||Math.abs(target)+SPEED_STEP>limit);
 }
-// After the boost, a vehicle above its own top speed loses 10 mph a turn until it is back at or under it. Returns
-// the new speed, or null when nothing is due.
+// The top speed in the direction of travel: reverse is a fifth of it.
+export const directionLimit=(speed,topSpeed)=>speed<0?nonnegative(topSpeed,"Top speed")/5:nonnegative(topSpeed,"Top speed");
+// After the boost, a vehicle above its own top speed for its direction loses 10 mph a turn until it is back at or
+// under it. Returns the new speed, or null when nothing is due.
 export function boostSlowing({speed,topSpeed}) {
   const size=Math.abs(finite(speed,"Speed"));
-  return size>nonnegative(topSpeed,"Top speed")?Math.sign(speed)*Math.max(0,size-NITROUS.slowing):null;
+  return size>directionLimit(speed,topSpeed)?Math.sign(speed)*Math.max(0,size-NITROUS.slowing):null;
 }
 // Why a bottle cannot be opened now, or "".
 export function boostRefusal({bottles,phase,fuel,running}) {

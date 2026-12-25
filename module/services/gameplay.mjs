@@ -2581,7 +2581,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="speed") {
     const {local,speed,limits}=prepareSpeedChange(actor,payload,state);
-    const turbo=limits?turboUpdate(limits,{speed:actor.system.speed,target:speed.speed},state):{},boosted=limits?.notes.length&&Math.abs(speed.speed)>Math.abs(actor.system.speed)?" ("+limits.notes.join(", ")+")":"";
+    const turbo=limits?turboUpdate(limits,{speed:actor.system.speed,target:speed.speed},state):{},boosted=limits?.notes.length&&Math.abs(speed.speed)-Math.abs(actor.system.speed)>actor.system.acceleration?" ("+limits.notes.join(", ")+")":"";
     let summary="";
     // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
     const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);

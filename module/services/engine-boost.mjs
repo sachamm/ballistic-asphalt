@@ -3,9 +3,9 @@
 // action: the fault table is rolled first, the vehicle is read again, the firing action is recorded with a read-back,
 // and the bottle, the gallon of fuel, the fault and the boost record are one update of the vehicle. If that update
 // does not land, the firing action is given back.
-import {NITROUS,engineFaults,engineRuined,gasEngineOf} from "../rules/gasoline.mjs";
+import {NITROUS,breakingDown,engineFaults,engineRuined,gasEngineOf} from "../rules/gasoline.mjs";
 import {usableTanks,drawFuel} from "../rules/fuel-supply.mjs";
-import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,fullAcceleration,fullBottles,turboSpooled} from "../rules/engine-boost.mjs";
+import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,directionLimit,fullAcceleration,fullBottles,turboSpooled} from "../rules/engine-boost.mjs";
 import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 
@@ -37,10 +37,12 @@ export function boostEndTurn(actor,state,update) {
   const topSpeed=update["system.topSpeed"]??actor.system.topSpeed,slowed=phase==="over"?boostSlowing({speed:actor.system.speed,topSpeed}):null;
   if(slowed===null){update["system.turnState.boost"]=null;return [];}
   // Another slowing already in this update (coasting, a fault) is not added to: the greater one applies.
-  const planned=update["system.speed"]??actor.system.speed;
-  if(Math.abs(planned)<=Math.abs(slowed))return [];
+  const planned=update["system.speed"]??actor.system.speed,final=Math.abs(planned)<=Math.abs(slowed)?planned:slowed,limit=directionLimit(actor.system.speed,topSpeed);
+  // Back at or under its top speed: the boost is finished with.
+  if(Math.abs(final)<=limit)update["system.turnState.boost"]=null;
+  if(final===planned)return [];
   update["system.speed"]=slowed;
-  return [`${actor.name}: the boost is over; it slows to ${Math.abs(slowed)} mph, toward its top speed of ${topSpeed} mph (no braking hazard)`];
+  return [`${actor.name}: the boost is over; it slows to ${Math.abs(slowed)} mph, toward its top speed of ${limit} mph${actor.system.speed<0?" in reverse":""} (no braking hazard)`];
 }
 
 // Opening a boost bottle (p. 53). `deps`: crewActor, barredPassenger, turnKey, roll, rejectionText from the dispatcher.
@@ -55,7 +57,7 @@ export async function openBoostBottle(actor,payload,state,{crewActor,barredPasse
     const items=actor.items.contents,engine=gasEngineOf(items),bottles=fullBottles(items),tanks=usableTanks(items);
     const fuel=tanks.reduce((sum,tank)=>sum+tank.fuel,0),faults=engine?engineFaults(engine):[];
     return {engine,bottle:bottles[0]??null,tanks,faults,refusal:engine?boostRefusal({bottles:bottles.length,phase:boostPhase(actor.system.turnState?.boost,at(state)),fuel,running:engineRunning(actor,engine)}):"This vehicle has no combustion engine.",
-      facts:JSON.stringify([engine?.id??null,bottles.map(bottle=>bottle.id),tanks,faults,actor.system.turnState?.boost??null,actor.system.burning===true])};
+      facts:JSON.stringify([engine?.id??null,bottles.map(bottle=>bottle.id),tanks,faults,actor.system.turnState?.boost??null,actor.system.burning===true,actor.system.destroyed===true,person.system.lastFired??null])};
   };
   const first=read();
   if(first.refusal)throw new Error(first.refusal);
@@ -74,5 +76,7 @@ export async function openBoostBottle(actor,payload,state,{crewActor,barredPasse
     throw Object.assign(new Error(`${actor.name}: opening the bottle was not saved${opened.error?` (${rejectionText(opened.error)})`:""}; nothing changed${back.saved?" and the firing action is still available":", but the firing action may still show as used"}.`),{publicMessage:`${actor.name}: opening the bottle was not saved; nothing changed. The GM has the reason.`});
   }
   const limits=boostedLimits({acceleration:actor.system.acceleration,topSpeed:actor.system.topSpeed,boosting:true});
-  return `${actor.name}: ${person.name} opens a boost bottle (firing action). For ${boostTurnsLeft(record,{turn:state.turn})} turns, this one included: ${NITROUS.acceleration} mph more acceleration and a top speed of ${limits.topSpeed} mph. ${NITROUS.fuel} gallon of fuel used. ${rolled.report}.`;
+  // A breakdown just rolled, or an engine with no acceleration left, gets only the top speed.
+  const stuck=breakingDown(rolled.faults)?" The engine is breaking down and cannot accelerate.":actor.system.acceleration>0?"":" The engine has no acceleration left to add to.";
+  return `${actor.name}: ${person.name} opens a boost bottle (firing action). For ${boostTurnsLeft(record,{turn:state.turn})} turns, this one included: ${NITROUS.acceleration} mph more acceleration and a top speed of ${limits.topSpeed} mph. ${NITROUS.fuel} gallon of fuel used. ${rolled.report}.${stuck}`;
 }

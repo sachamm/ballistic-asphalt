@@ -8597,6 +8597,8 @@ optional fields; existing worlds need no migration.
     them the bottle is not opened.
 67. *The slowing stops once the vehicle is at or under its own top speed.*
     The last step may leave it under. Dueltrack says "back below".
+    In reverse its top speed is a fifth of the forward one, as for any
+    speed change.
 68. *The boost's slowing is not added to another slowing in the same turn*
     (coasting, a breakdown): the greater one applies.
 69. *A vehicle in flight does not slow*; the slowing starts when it lands.

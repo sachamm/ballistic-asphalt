@@ -49,7 +49,7 @@ export async function fuelService(actor,payload) {
   if(payload.operation==="refillBoost") {
     // Dueltrack (1986) p. 7: a used boost bottle is refilled for $200. Its publication must be allowed.
     requireAllowedSource("A boost bottle refill",BOOST_REFILL.source,worldPublications());
-    const spent=items.filter(item=>boostBottleItem(item)&&item.system.location!=="cargo"&&item.system.durability.value>0&&bottleSpent(item));
+    const spent=items.filter(item=>boostBottleItem(item)&&item.system.location!=="cargo"&&!item.system.onSidecar&&item.system.durability.value>0&&bottleSpent(item));
     if(!spent.length)throw new Error("This vehicle has no used boost bottle to refill.");
     const bottles=spent.length===1?"1 boost bottle":spent.length+" boost bottles",cost=BOOST_REFILL.cost*spent.length,label="refill of "+bottles;
     service.log.push({operation:"refillBoost",target:label,cost,minutes:0,success:true});

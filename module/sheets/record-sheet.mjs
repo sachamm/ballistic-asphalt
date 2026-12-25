@@ -2004,7 +2004,7 @@ function engineModOptions(chosen) {
 }
 // A vehicle's boost bottles: how many are full, whether one is open, and the refill on offer. Null without one.
 function boostBottleView(actor,state) {
-  const bottles=actor.items.contents.filter(item=>boostBottleItem(item)&&item.system.location!=="cargo");
+  const bottles=actor.items.contents.filter(item=>boostBottleItem(item)&&item.system.location!=="cargo"&&!item.system.onSidecar);
   if(!bottles.length||!gasEngineOf(actor.items.contents))return null;
   const full=fullBottles(actor.items.contents).length,spent=bottles.filter(item=>item.system.durability.value>0&&bottleSpent(item)).length;
   const record=actor.system.turnState?.boost,open=state?.active&&boostPhase(record,{encounter:state.id,turn:state.turn})==="active"?boostTurnsLeft(record,{turn:state.turn}):0;
