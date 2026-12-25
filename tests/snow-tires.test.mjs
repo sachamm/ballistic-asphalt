@@ -9,6 +9,7 @@ import {builtTires,tireRecord,tireTypeChange,tireChangeOffer,sameTireSpec,curren
 import {conditionDifficulty,weatherDifficulty} from "../module/rules/conditions.mjs";
 import {SNOW_TIRE_SOURCE,SNOW_TIRE_COST,SNOW_TIRE_OFFROAD_COST,SNOW_TIRE_EASE,SNOW_TIRE_PATCH_HAZARD,SNOW_NOT_SLICK,snowTireCost,snowPatchHazard} from "../module/rules/snow-tires.mjs";
 import {validSource} from "../module/rules/publications.mjs";
+import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 beforeEach(resetGameplay);
 
 const ID="ballistic-asphalt";
@@ -118,4 +119,31 @@ test("in play driving onto a dropped ice patch is a D1 hazard on snow tires wher
     left[snow]=9-a.system.handling;
   }
   assert.deepEqual(left,{false:2,true:1});
+});
+
+// The fixture's 2d6 always rolls 6: a Mechanic+3 passes a Trivial job with basic tools.
+async function garage() {
+  const p=driver("Mechanic"),a=vehicle("Car",p);p.system.mechanic=3;game.actors.push(p,a);
+  a.system.design={...a.system.design,tire:"standard"};
+  await command("build",a);
+  a.system.service={funds:5000,minutes:0,log:[],salvaged:[],replacements:[]};
+  return {a,payload:{person:p.id,tools:"basic"}};
+}
+
+test("in play the paid tire change fits and removes snow tires, and buys them only where the book is allowed",async()=>{
+  const {a,payload}=await garage();
+  await assert.rejects(command("changeTireType",a,{...payload,tire:"standard",snowTire:true}),/A snow tire comes from .*which this world does not allow/);
+  assert.equal(a.system.design.snowTire??false,false);
+  allow(true);
+  const funds=fundsBalance(a.system.service);
+  const report=String(await command("changeTireType",a,{...payload,tire:"standard",snowTire:true}));
+  assert.match(report,/standard tires, snow/);
+  assert.deepEqual([a.system.design.snowTire,a.system.installedTires.snowTire],[true,true]);
+  assert.equal(funds-fundsBalance(a.system.service),a.system.tires.length*tireUnitProfile(a.system.design,{}).cost);
+  // Where the book is no longer allowed, a new snow set of another type is refused; taking the set off is not.
+  allow(false);
+  await assert.rejects(command("changeTireType",a,{...payload,tire:"reinforced",snowTire:true}),/A snow tire comes from .*which this world does not allow/);
+  assert.deepEqual([a.system.design.tire,a.system.design.snowTire],["standard",true]);
+  await command("changeTireType",a,{...payload,tire:"reinforced"});
+  assert.deepEqual([a.system.design.tire,a.system.design.snowTire,a.system.installedTires.snowTire],["reinforced",false,false]);
 });

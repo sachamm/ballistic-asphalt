@@ -63,7 +63,7 @@ export function tireTypeChange(design,tires,request={}) {
 // selected, and the quote (or the reason it is refused) for a selection.
 // Whether a stored tire's specification is the vehicle's. A tire stored before slicks existed has no slick entry
 // and is not one.
-export const sameTireSpec=(stored,current)=>Object.entries(current).every(([key,value])=>(stored?.[key]??(key==="slick"||key==="snowTire"?false:undefined))===value);
+export const sameTireSpec=(stored,current)=>Object.entries(current).every(([key,value])=>(stored?.[key]??(key==="slick"||key==="snowTire"?false:undefined))===value)&&Boolean(stored?.snowTire)===Boolean(current?.snowTire);
 export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof",slick:"Racing slick",snowTire:"Snow tire"};
 export function tireChangeQuote(design,tires,request) {
   try {

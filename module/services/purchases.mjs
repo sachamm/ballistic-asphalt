@@ -474,7 +474,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
   // Slicks are bought only where their publication is allowed; a set already fitted may always be taken off (#27, #28).
   if(plan.spec.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
-  if(plan.spec.snowTire&&!actor.system.design.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
+  if(plan.spec.snowTire)requireAllowedSource("A snow tire",SNOW_TIRE_SOURCE,worldPublications());
   if(plan.spec.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
   const proposed=designFor(undefined,{design:plan.spec});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
