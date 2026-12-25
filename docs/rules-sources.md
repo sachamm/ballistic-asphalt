@@ -9756,8 +9756,9 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - A target can also be given by firing the gunner's weapon at it. Only the spoken order is built.
 - Its shot is worked as an automatic weapon's is: skill 0, no sustained-fire bonus, and a searchlight that
   blinds the crew does not blind it. The page says only "a gunner with skill 0".
-- With a linked set, each weapon is planned, rolled and saved in turn. If the first cannot fire at the target,
-  none does.
+- With a linked set, each weapon is planned, rolled and saved in turn. A weapon of the set that cannot fire at
+  the target (it is empty, or the target is out of its arc) is left out and the others fire. If none can, the
+  shot is refused. One linked set is fired by one computer gunner only.
 - The $50 goes on the gunner's own price while it is joined to a weapon and comes off when it is freed.
 - Anyone in the crew who can act can give the order, passengers included: it is speech, not a control.
 

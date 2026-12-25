@@ -30,7 +30,7 @@ export function gunnerWeapons(items,gunner) {
 export function joinRefusal(items,gunner,weapon) {
   if(!gunner||!isComputerGunner(gunner)||data(gunner).location==="cargo")return "Choose an installed computer gunner.";
   if(!weapon||!gunnerWeapon(weapon))return "Choose an installed vehicle weapon for the computer gunner.";
-  if(items.some(other=>isComputerGunner(other)&&id(other)!==id(gunner)&&data(other).location!=="cargo"&&data(other).assignedWeapon===id(weapon)))return "Another computer gunner already fires this weapon.";
+  if(items.some(other=>isComputerGunner(other)&&id(other)!==id(gunner)&&data(other).location!=="cargo"&&gunnerWeapons(items,other).some(fired=>id(fired)===id(weapon))))return "Another computer gunner already fires this weapon.";
   return "";
 }
 // The order a gunner holds in this encounter, or null. `orders`: the vehicle's saved orders by gunner id.

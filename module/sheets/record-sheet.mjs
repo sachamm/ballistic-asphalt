@@ -484,7 +484,7 @@ function recordSheet(Base) {
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
-        orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
+        orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
         assignTurretGunner: function(event,target) {return this._command("assignTurretGunner",{itemId:target.dataset.itemId,person:target.closest("li").querySelector('[data-turret-gunner]')?.value??""});},
         configureSeat: function(event,target) {const row=target.closest("li");return this._command("configureSeat",{itemId:target.dataset.itemId,person:row.querySelector('[data-seat-person]')?.value,harness:row.querySelector('[data-seat-harness]')?.checked});},
@@ -2108,7 +2108,7 @@ function computerGunnerRows(actor,state) {
   return items.filter(item=>isComputerGunner(item)&&item.system.location!=="cargo").map(item=>{
     const joined=joinedWeapon(items,item),order=state?.active?gunnerOrder(actor.system.turnState?.gunnerOrders,item.id,state.id):null,target=order?foundry.utils.fromUuidSync(order.target):null;
     return {id:item.id,name:item.name,working:item.system.durability.value>0,joined:joined?.name??"No weapon",fires:gunnerWeapons(items,item).map(weapon=>weapon.name).join(", "),
-      target:order?(target?.name??target?.actor?.name??"a counter that is gone"):"",canFire:Boolean(order)&&!gunnerFireRefusal({order,turn:state.turn,phase:state.phase}),
+      target:order?(target?.name||target?.actor?.name||"a counter that is gone"):"",canFire:Boolean(order)&&!gunnerFireRefusal({order,turn:state.turn,phase:state.phase}),
       weapons:[{value:"",label:"No weapon",selected:!joined},...weapons.map(weapon=>({value:weapon.id,label:weapon.name,selected:weapon.id===joined?.id}))]};
   });
 }

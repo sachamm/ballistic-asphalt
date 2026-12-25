@@ -30,7 +30,8 @@ export async function linkComputerGunner(actor,payload,state,{allowed=true}={}) 
   return wanted?`${gunner.name}: joined to ${weapon.name} ($${COMPUTER_GUNNER.link}).`:`${gunner.name}: freed from its weapon.`;
 }
 
-// A spoken order from someone in the vehicle: fire at this target, or stop (no target). `deps`: crewActor,
+// A spoken order from someone in the vehicle: fire at this target, or stop (`stop: true`). An order with neither
+// is refused, so a missing target never cancels the order the gunner holds. `deps`: crewActor,
 // rejectionText from the dispatcher.
 export async function orderComputerGunner(actor,payload,state,{crewActor,rejectionText}) {
   if(actor.type!=="vehicle")throw new Error("Give a computer gunner its orders from its vehicle.");
@@ -41,9 +42,9 @@ export async function orderComputerGunner(actor,payload,state,{crewActor,rejecti
   if(!person)throw new Error("Choose who gives the computer gunner its order.");
   const orders={...(actor.system.turnState?.gunnerOrders??{})},held=gunnerOrder(orders,gunner.id,state.id);
   let report;
-  if(payload.targetUuid) {
+  if(payload.stop!==true) {
     if(!gunnerWeapons(actor.items.contents,gunner).length)throw new Error(`${gunner.name} is not joined to a weapon.`);
-    const target=foundry.utils.fromUuidSync(payload.targetUuid);
+    const target=typeof payload.targetUuid==="string"&&payload.targetUuid?foundry.utils.fromUuidSync(payload.targetUuid):null;
     if(!target||target.documentName!=="Token"||!target.actor)throw new Error("Target a counter on the scene for the computer gunner.");
     if(target.actor.uuid===actor.uuid)throw new Error("The computer gunner is not turned on its own vehicle.");
     orders[gunner.id]={encounter:state.id,target:target.uuid,turn:state.turn,phase:state.phase};

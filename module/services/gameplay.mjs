@@ -2739,10 +2739,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="triggerCapacitors"){await assertMovementComplete(state);return triggerCapacitors(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   // Opening a boost bottle is a firing action (Compendium 1990 p. 53; #28).
   if(action==="openBoostBottle"){await assertMovementComplete(state);return openBoostBottle(actor,payload,state,{crewActor,barredPassenger,turnKey,roll,rejectionText});}
-  // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   // A computer gunner is given its target by word of mouth and fires for itself (Compendium 1990 p. 88; #27).
   if(action==="orderComputerGunner")return orderComputerGunner(actor,payload,state,{crewActor,rejectionText});
   if(action==="computerGunnerFire"){await assertMovementComplete(state);return computerGunnerFire(actor,payload,state,user);}
+  // Switching overdrive is a firing action too (Compendium 1990 p. 90; #27).
   if(action==="ejectPods"){await assertMovementComplete(state);return ejectPods(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText,refresh:refreshInstalledPerformance});}
   if(action==="switchOverdrive"){await assertMovementComplete(state);return switchOverdrive(actor,payload,state,{crewActor,barredPassenger,turnKey,rejectionText});}
   if(action==="evenOut") return evenOut(actor,payload,state,user,{tokenFor,tokenPose,localState,roadZones,phaseKey,refresh:refreshHandlingEquipment});
@@ -3979,10 +3979,12 @@ async function computerGunnerFire(actor,payload,state,user) {
   const weapons=gunnerWeapons(actor.items.contents,gunner).filter(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state));
   if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
   const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:0},state,user,{automatic:true,computerOverride:0});
-  // The first weapon's refusal is the order's: out of arc, out of sight or off the map, nothing is fired.
-  aim(weapons[0]);
+  // A weapon of the set that cannot fire at the target (empty, out of arc) is left out and the rest fire. When
+  // none can, the first one's reason is the refusal and nothing is fired.
+  let refusal0=null;const ready=weapons.filter(weapon=>{try{aim(weapon);return true;}catch(error){refusal0??=error;return false;}});
+  if(!ready.length)throw refusal0;
   const reports=[];
-  for(const weapon of weapons)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state)).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
+  for(const weapon of ready)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state)).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
   return `${gunner.name} fires. ${reports.join(" ")}`;
 }
 async function fireScheduled(actor,weapon,first,plan,state) {

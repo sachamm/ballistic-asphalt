@@ -38,6 +38,7 @@ test("what a computer gunner fires: its weapon, or the whole working link that h
   assert.deepEqual(computerGunners([gunner,part("d",{kind:"computerGunner",durability:{value:0,max:1}}),part("e",{kind:"computerGunner",location:"cargo"})]).map(item=>item.id),["c"]);
   assert.equal(joinRefusal([gunner,a,b],gunner,b),"");
   assert.match(joinRefusal([gunner,a,part("d",{kind:"computerGunner",assignedWeapon:"b"}),b],gunner,b),/Another computer gunner/);
+  assert.match(joinRefusal([gunner,a,b,part("d",{kind:"computerGunner",assignedWeapon:"a"}),part("l",{kind:"weaponLink",linkMembers:["a","b"]})],gunner,b),/Another computer gunner/,"one linked set, one gunner");
   assert.match(joinRefusal([gunner,a],gunner,weapon("p",{personal:true})),/installed vehicle weapon/);
   assert.match(joinRefusal([gunner,a],a,a),/installed computer gunner/);
 });
@@ -102,9 +103,34 @@ test("in play a spoken order uses no firing action; the gunner fires at skill 0 
   assert.match(String(await command("computerGunnerFire",f.a,{itemId:f.gunner.id})),/^Computer gunner fires\./);
   await phases(6);
   await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/phase 1/);
-  assert.match(String(await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id})),/to stop firing/);
+  // A click with nothing targeted is refused and leaves the order as it was.
+  for(const bad of [{},{targetUuid:""},{targetUuid:"Scene.none.Token.none"}])await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,...bad}),/Target a counter/);
+  assert.equal(f.a.system.turnState.gunnerOrders[f.gunner.id].target,f.target.uuid);
+  assert.match(String(await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,stop:true})),/to stop firing/);
   await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/no target/);
-  assert.match(String(await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id})),/has no target/);
+  assert.match(String(await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,stop:true})),/has no target/);
+  await assert.rejects(command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id}),/Target a counter/);
+});
+
+test("in play a linked set fires together, and an empty weapon in it does not stop the others",async()=>{
+  const f=await range({build:false});
+  await f.a.createEmbeddedDocuments("Item",[{name:"Second gun",type:"weapon",system:structuredClone(f.weapon.toObject?.().system??f.weapon.system)}]);
+  const second=f.a.items.find(item=>item.name==="Second gun");assert.notEqual(second.id,f.weapon.id);
+  await f.a.createEmbeddedDocuments("Item",[{name:"Link",type:"component",system:{kind:"weaponLink",location:"equipment",durability:{value:1,max:1},linkMembers:[f.weapon.id,second.id]}}]);
+  await command("build",f.a);
+  await command("linkComputerGunner",f.a,{itemId:f.gunner.id,weaponId:second.id});
+  await command("start");
+  await command("orderComputerGunner",f.a,{itemId:f.gunner.id,person:f.p.id,targetUuid:f.target.uuid});
+  const before=[f.weapon.system.ammunition.value,second.system.ammunition.value];
+  await command("computerGunnerFire",f.a,{itemId:f.gunner.id});
+  assert.deepEqual([f.weapon.system.ammunition.value,second.system.ammunition.value],[before[0]-1,before[1]-1]);
+  await phases(5);
+  f.weapon.system.ammunition.value=0;
+  assert.match(String(await command("computerGunnerFire",f.a,{itemId:f.gunner.id})),/^Computer gunner fires\./);
+  assert.equal(second.system.ammunition.value,before[1]-2,"the loaded weapon still fires");
+  await phases(5);
+  second.system.ammunition.value=0;
+  await assert.rejects(command("computerGunnerFire",f.a,{itemId:f.gunner.id}),/empty/);
 });
 
 test("in play a target out of the weapon's arc is not fired on, and a gunner without power or a weapon does nothing",async()=>{
