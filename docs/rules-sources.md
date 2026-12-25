@@ -1533,9 +1533,12 @@ Implementation policies and open obligations (distinct from source approval):
   flooring slope-modified landing difficulty at `0`, skipping already-destroyed
   or missing tires during jump landing checks, applying the literal Classic
   p. 16 landing-facing settle rule (`front` -> `top`, `back` -> `tires`) for
-  both front and rear end drops were implementation policies. Sacha confirmed
-  the first three on 2026-12-24 and replaced the refusal of other fall heights;
-  see Fall heights between and beyond the printed rows below.
+  both front and rear end drops were implementation policies. On 2026-12-24
+  Sacha confirmed three of them: the takeoff scaling, the landing difficulty
+  floored at 0, and the tipping rule for end drops. Skipping destroyed or
+  missing tires stays an implementation policy. The same ruling replaced the
+  refusal of other fall heights; see Fall heights between and beyond the
+  printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
   independent source-review signoff of the 16-row fall oracle, complete
   contracts, Foundry service/scene persistence and live Foundry verification
