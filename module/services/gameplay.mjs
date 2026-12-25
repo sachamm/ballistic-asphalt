@@ -54,6 +54,7 @@ import {guidingLaser,guidedRocket,guidedAttack} from "../rules/laser-guidance.mj
 import {throughWheelArmor,weakestFacing} from "../rules/flame-clouds.mjs";
 import {hubForTire} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE,slopeModifier} from "../rules/body-options.mjs";
+import {PLANT_BOOSTER_SOURCE,BOOSTER_NAMES} from "../rules/plant-boosters.mjs";
 import {POD_SIDES,podOn,podWeapons,podded,podIntercept,podDamage} from "../rules/weapon-pods.mjs";
 import {configureWeaponPods,podWeapon} from "./equipment.mjs";
 import {fireInsulated,flameHit,insulatedValue,insulatedDurability} from "../rules/fire-insulation.mjs";
@@ -1948,6 +1949,7 @@ async function buildVehicle(actor,state) {
   if(!actor.system.initialized&&actor.system.design.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
+  for(const [key,name] of Object.entries(BOOSTER_NAMES))if(!actor.system.initialized&&actor.system.design[key])requireAllowedSource(name,PLANT_BOOSTER_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;

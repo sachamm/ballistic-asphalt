@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Platinum catalysts and superconductors (Compendium, second edition, 1990,
+  p. 51), for worlds that allow it: two choices on a new electric vehicle's
+  design. They add 5% or 10% to the plant's power factors for 20% or 50% of
+  its price, or 15% for 70% together. Both are fixed at the first build.
 - Streamlining and sloped armor (Compendium, second edition, 1990, pp. 50
   and 51), for worlds that allow it: two choices on a new vehicle's design.
   Streamlining costs half the body's price, takes a tenth of the space and
