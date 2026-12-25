@@ -298,7 +298,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
   // Issue #225: traced in 3D, from a pedestrian's 5 ft (a tripod fired from a vehicle shoots from its body, 3 ft) to the target point.
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
   const crossedCloud = cloudLineDistance({...first, z: counterElevation(source) + firingHeight({pedestrian: !carrier})}, {...second, z: counterElevation(target) + targetHeight({pedestrian: person, part})}, clouds);
-  if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke or paint cloud blocks this beam weapon.");
+  if (energy && !data.infrared && crossedCloud > 1e-9) throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
   const cloudMeasures = cloudSteps(crossedCloud);
   const key = `${state.id}:${state.turn}`;
   const sustained = data.lastFired === `${state.id}:${state.turn - 1}` && data.lastTarget === target.uuid ? data.sustained ?? 0 : 0;

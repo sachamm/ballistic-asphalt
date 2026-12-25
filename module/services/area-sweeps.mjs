@@ -122,7 +122,7 @@ export async function areaSweep(actor, payload, state, user, {
     }
     const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
     if (energy && beamThroughCloud({distance: obscured, infrared: data.infrared}).blocked) {
-      throw new Error("A smoke or paint cloud blocks this beam weapon.");
+      throw new Error("A smoke, paint or gas cloud blocks this beam weapon.");
     }
     targetRecords.push({
       id: target.uuid,

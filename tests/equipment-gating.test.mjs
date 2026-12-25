@@ -81,16 +81,16 @@ test("special-action readiness allows implemented equipment actions and fails cl
   assert.equal(isSpecialActionAllowed("gun", "ejectionSeat").allowed, false);
 });
 
-test("grenade payload exposure permits the ten supported payloads (concussion and flash included) and blocks the other #19 status payloads", () => {
+test("grenade payload exposure permits the eleven supported payloads (concussion, flash and tear gas included) and blocks foam", () => {
   const supported = Object.keys(SUPPORTED_LAUNCHER_GRENADES);
-  assert.equal(supported.length, 10);
-  assert.ok(supported.includes("concussion")&&supported.includes("flash"));
+  assert.equal(supported.length, 11);
+  assert.ok(["concussion","flash","irritant"].every(payload=>supported.includes(payload)));
   for (const payload of supported) {
     assert.equal(isGrenadePayloadExposed(payload, {context: "launcher"}).exposed, true, `launcher:${payload}`);
     assert.equal(isGrenadePayloadExposed(payload, {context: "personal"}).exposed, true, `personal:${payload}`);
   }
 
-  assert.deepEqual(BLOCKED_STATUS_GRENADES, ["irritant", "foam"]);
+  assert.deepEqual(BLOCKED_STATUS_GRENADES, ["foam"]);
   for (const payload of BLOCKED_STATUS_GRENADES) {
     for (const context of ["launcher", "personal"]) {
       const verdict = isGrenadePayloadExposed(payload, {context});
@@ -128,16 +128,16 @@ test("auditEquipmentPresets catches unclassified accessories, missing source pag
 
   const withBlockedGrenade = {
     ...PERSONAL_PRESETS,
-    irritantGrenade: {
-      name: "Tear gas charge",
+    foamGrenade: {
+      name: "Foam charge",
       type: "component",
-      system: {personal: true, kind: "personalGrenade", grenadeType: "irritant", charges: {value: 1, max: 1}, durability: {value: 1, max: 1}}
+      system: {personal: true, kind: "personalGrenade", grenadeType: "foam", charges: {value: 1, max: 1}, durability: {value: 1, max: 1}}
     }
   };
   const grenadeAudit = auditEquipmentPresets(INSTALLABLE_PRESETS, withBlockedGrenade);
   assert.equal(grenadeAudit.ok, false);
-  assert.deepEqual(grenadeAudit.exposedBlockedGrenades, ["personal:irritantGrenade"]);
-  assert.equal(auditEquipmentPresets(INSTALLABLE_PRESETS, PERSONAL_PRESETS).ok, true, "the concussion and flash presets are exposed with their effects");
+  assert.deepEqual(grenadeAudit.exposedBlockedGrenades, ["personal:foamGrenade"]);
+  assert.equal(auditEquipmentPresets(INSTALLABLE_PRESETS, PERSONAL_PRESETS).ok, true, "the concussion, flash and tear gas presets are exposed with their effects");
 });
 
 test("searchReadyEquipment filters installable equipment by ready special actions and never exposes gated actions", () => {
