@@ -111,7 +111,7 @@ import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-ext
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
-import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleCountedTerrain,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
@@ -809,7 +809,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   });
   const events=orderByPosition([...terrain.candidates.map(candidate=>({terrain:candidate,index:candidate.index,order:candidate.order})),...fields.filter(field=>field.contact&&!field.noop).map(field=>({field,index:field.contact.index,order:field.order}))]);
   let halted=null,haltedBy=null,stopPose=null,lostControl=false;
-  const onLoss=()=>{lostControl=true;},reentryNotes=[];
+  const onLoss=()=>{lostControl=true;};
   // Control is resolved where each event happened: oil at that pose and its heading.
   const headingOf=pose=>headingAt?.(pose)??travelHeadingOf(pose,actor.system.speed);
   // During crash movement, a contact after the slide is ordinary travel: a
@@ -847,9 +847,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
       if(!resolved)continue;
       if(halted){summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));continue;}
       lostControl=false;
-      const before=crashKey(),from=summaries.length;
+      const before=crashKey();
       summaries.push(...await resolveTerrainEvent(actor,resolved,terrain.phase,deps));
-      if(resolved.steps.some(step=>step.code==="debris-reentry"))for(let line=from;line<summaries.length;line++)reentryNotes.push(line);
       if(resolved.halts){halted=resolved.name;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       else if(lostControl||crashKey()!==before){halted=`loss of control at ${resolved.name}`;haltedBy=resolved.id;stopPose=resolved.pose;await resolvePending(event);}
       continue;
@@ -859,8 +858,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     if(halted){field.skipped=true;summaries.push(`${actor.name}, ${roadNames[field.zone.data.kind]}: touched after ${halted}; not applied, GM applies it only if the vehicle got this far`);continue;}
     if(await runField(field)){loseControlAt(field);await resolvePending(event);}
   }
-  // A debris hit reached later in the move settles an earlier re-entry question.
-  if(terrain.resolver?.debrisTriggered)for(const line of reentryNotes.reverse())summaries.splice(line,1);
+  // What the move began on and reached counts as met for the rest of the phase.
+  summaries.push(...await settleCountedTerrain(actor,terrain));
   // Occupancy bookkeeping for fields not consumed or skipped: where the vehicle
   // ends, which is the stop or loss-of-control position when there is one.
   const end=stopPose??path.at(-1);

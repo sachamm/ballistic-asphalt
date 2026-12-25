@@ -38,9 +38,9 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
 - Rubble vehicle-entry blocking (p. 37) surfaced in `evaluateTerrainContacts`.
 
 Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
-including repeat re-entry to the same obstacle, concurrent damage aggregation
-and family-specific exceptions. (The uncovered 2–4 ft ditch speeds were settled
-by Sacha's ruling of 2026-12-24, below.)
+including concurrent damage aggregation and family-specific exceptions. (The
+uncovered 2–4 ft ditch speeds and repeat entries into the same Region were
+settled by Sacha's rulings of 2026-12-24, below.)
 
 ### Ditch crossing: Sacha's ruling, December 24, 2026 (Issue #13)
 
@@ -74,6 +74,43 @@ side and up the other. Such a gully is not marked as a ditch Region: a ditch
 Region always means the crossing rule above. The GM leaves the gully untagged,
 or marks its sides with other terrain as fits the scene. The terrain form's
 ditch fields say so. There is no new Region kind for it.
+
+### Repeat entries: Sacha's ruling, December 24, 2026 (Issue #13)
+
+Classic pp. 22–24 do not say what happens when a vehicle touches the same
+obstacle, debris, water or ditch twice in one phase. Asked, Sacha answered
+"each one counts once per phase". The option put to Sacha: a second touch of
+the same obstacle, debris, water or ditch does nothing and the move carries on;
+the same goes for one the car was already on when the phase began; two
+different obstacles still count separately.
+
+How it is built (my implementation choices, not ruled on):
+- `terrainEventResolver` (`module/rules/terrain-scene.mjs`) takes the Region
+  ids already met this phase. An entry into one of them, or a second entry in
+  the same move, returns nothing: no effect, no note, no stop. The re-entry
+  notes and their halt are removed.
+- Debris keeps its own rule as well: one debris hit per phase in total,
+  whichever debris it is (`terrainDebrisPhase`).
+- The ids are saved per phase in the vehicle's `turnState.terrainCounted`
+  (`{phase, ids}`), so the rule holds across several moves in one phase (a
+  vehicle can split its phase's movement into more than one move). A move adds
+  the Regions under the counter as it begins, which is how a Region the car
+  was on when the phase began is counted, and each Region it reaches. The
+  record is written before a counted event's effects and again after the
+  move's terrain events, each time read back; a save that is not confirmed is
+  reported for the GM and does not stop the move. A record from another phase
+  is ignored.
+- Continuous effects are unchanged: water speed loss at the end of the turn
+  and drowning are not entries. A different water Region (a deeper one, say)
+  is a different Region and resolves on entry.
+- A jump landing keeps Sacha's confirmation of 2026-12-23 (#206): the ground
+  under the landing is a fresh contact, so a landing does not skip a Region
+  met earlier that phase. What it reaches is added to the phase's record.
+- A Region under the counter as a move begins is taken as already met, even
+  when the counter was put there by hand between moves rather than by a move.
+
+Tests: the "once per phase" cases at the end of `tests/terrain-regions.test.mjs`
+and the rewritten re-entry cases there.
 
 ### Scene Region wiring, December 20, 2026
 
@@ -247,9 +284,9 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   an effect met before it.
 - **Stops:** the move stops being automated at the first event that stops or
   could stop the vehicle: rubble, a fixed obstacle, drowning out, any ditch
-  result other than a crossing, or any repeat entry into water or a ditch.
-  Re-entering water or a ditch could drown out the vehicle or drop it into the
-  ditch. Automation also stops once an event costs the vehicle control: a
+  result other than a crossing. (Until Sacha's ruling of 2026-12-24, a repeat
+  entry into water or a ditch also stopped it; a repeat now has no effect, see
+  Repeat entries.) Automation also stops once an event costs the vehicle control: a
   failed or forced control check, or a forced wheel-loss crash. That crash
   result begins at that point. Every later event, terrain or road field, is
   reported for the GM and not applied, so mines are not set off and nothing
@@ -263,19 +300,19 @@ Drawing road fields (mines, spikes, oil, smoke, paint).
   vehicle's selected road conditions are actor settings, not a position, and
   still apply. Field occupancy is recorded where automation stopped (the
   terrain stop or the loss-of-control event), or at the end of the move.
-- **Repeat entries:** later entries into an obstacle are reported, and debris
-  stays once per phase. An earlier note about re-entering debris the vehicle
-  started on is withdrawn only when a later debris hit is actually resolved.
-  After a stop, each Region is listed once, and debris that can no longer hit
-  this phase is not listed. A road field the vehicle already
+- **Repeat entries (Sacha's ruling, 2026-12-24):** each debris, obstacle,
+  water or ditch Region counts once per phase; see "Repeat entries: Sacha's
+  ruling" below. A repeat has no effect, no GM note and no stop. Debris stays
+  at one hit per phase in total. After a stop, each Region not yet met is
+  listed once, and debris that can no longer hit this phase is not listed. A road field the vehicle already
   occupied is not an event, unless burning oil is due to burn again.
 
 Hazards use the ordinary control workflow, so road conditions still modify them
 (Classic pp. 15, 23). Falling into a ditch, ramp jumps over wide ditches, rubble blocking and fixed-obstacle collisions are reported
 for the GM, not applied. Drowning out is now applied; see the Drowning out section. Fixed-obstacle collisions,
 ditch falls and rubble collisions are now resolved by GM commands, and planned moves into rubble are refused; see
-the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering an obstacle within one move, or re-entering debris
-the vehicle started on, is reported because it remains an unresolved contract.
+the Fixed-object collisions, Ditch falls and Vehicles and rubble sections. Re-entering a Region already met this phase
+has no effect (Sacha's ruling of 2026-12-24, "Repeat entries: Sacha's ruling" below).
 Pedestrian terrain effects and live Foundry v14 verification remain open under
 issue #13. The GM Region terrain form (`module/sheets/terrain-region-config.mjs`,
 December 21, 2026) adds no rules: it saves through `configureTerrainRegion`,

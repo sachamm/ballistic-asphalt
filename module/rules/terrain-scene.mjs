@@ -314,18 +314,28 @@ export function terrainEventCandidates(contacts,regions=null) {
 // nothing is automated. An event's steps are "tires" and
 // "hazard" (automated, carrying the contact pose) or "note" (for the GM).
 // `halts` marks an event that stops or could stop the vehicle: rubble, a
-// fixed obstacle, drowning out, a ditch result other than a crossing, or any
-// repeat entry into water or a ditch. Debris is hit once per phase.
-const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required","reentry"]);
-export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false}={}) {
+// fixed obstacle, drowning out, or a ditch result other than a crossing.
+// Debris is hit once per phase. Each debris, obstacle, water or ditch Region
+// counts once per phase (Sacha's ruling, 2026-12-24, Classic pp. 22-24):
+// `countedThisPhase` lists the ids already met this phase, including those the
+// vehicle was on when the phase began, and a repeat entry has no effect. The
+// resolver's `counted` is that list with what this move has reached.
+const HALTS=new Set(["rubble-blocked","fixed-obstacle","water-stall","ditch-fall-in","ditch-jump-required"]);
+export const COUNTED_KINDS=Object.freeze(["debris","obstacle","water","ditch"]);
+export function terrainEventResolver({speed=0,suspension="standard",debrisTriggeredThisPhase=false,countedThisPhase=[]}={}) {
   const mph=Math.abs(finite(speed,"Speed"));
   let debrisTriggered=false;
-  const noted=new Set();
+  const noted=new Set(),counted=new Set(countedThisPhase);
   return {
     get debrisTriggered(){return debrisTriggered;},
+    get counted(){return [...counted];},
     next(candidate,halted=null,haltedBy=null) {
       const {contact,first,index,pose}=candidate,{id,kind,region={}}=contact,name=region.name||id;
+      // A repeat: entered before in this move, already met this phase, or under the counter as the move began.
+      const repeat=COUNTED_KINDS.includes(kind)&&(!first||counted.has(id));
       if(halted) {
+        // A repeat would have had no effect, so there is nothing for the GM to apply.
+        if(repeat)return null;
         // The Region that stopped the vehicle is not listed again.
         if(id===haltedBy)return null;
         // Debris already hit this phase cannot hit again: nothing for the GM to apply.
@@ -335,15 +345,14 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
         return {id,name,kind,index,pose,afterStop:true,halts:false,debrisHit:false,steps:[{type:"note",id,name,kind,code:"after-stop",after:halted}]};
       }
       const own=[];let hitsDebris=false;
+      if(COUNTED_KINDS.includes(kind))counted.add(id);
+      if(repeat)return null;
       if(kind==="debris") {
-        if(first&&!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
-        else if(!first&&contact.startedInside&&!debrisTriggeredThisPhase&&!debrisTriggered)own.push({type:"note",id,name,kind,code:"debris-reentry"});
+        if(!debrisTriggeredThisPhase&&!debrisTriggered){hitsDebris=true;own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:1});}
       } else if(kind==="obstacle") {
-        if(first)own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
-        else own.push({type:"note",id,name,kind,code:"obstacle-reentry"});
+        own.push({type:"tires",id,name,kind},{type:"hazard",id,name,kind,difficulty:3});
       } else if(kind==="water"||kind==="ditch") {
-        if(!first)own.push({type:"note",id,name,kind,code:"reentry"});
-        else if(kind==="water") {
+        if(kind==="water") {
           const effect=waterTravelResult({depthFeet:region.depthFeet,suspension});
           if(effect.hazard)own.push({type:"hazard",id,name,kind,difficulty:effect.hazard});
           own.push({type:"note",id,name,kind,code:effect.stalled?"water-stall":"water-travel",effect});
@@ -358,32 +367,25 @@ export function terrainEventResolver({speed=0,suspension="standard",debrisTrigge
       // Automated steps keep their contact pose: conditions (oil) and the crash
       // heading are read there, never at the saved final position.
       for(const step of own)if(step.type!=="note")step.pose=pose;
-      // One note per Region for repeated re-entries.
-      const notes=own.filter(step=>step.type==="note"&&["debris-reentry","obstacle-reentry","reentry"].includes(step.code));
-      if(notes.length&&notes.length===own.length&&noted.has(`${notes[0].code}:${id}`))return null;
-      for(const note of notes)noted.add(`${note.code}:${id}`);
       if(hitsDebris)debrisTriggered=true;
-      return {id,name,kind,index,pose,afterStop:false,halts:own.some(step=>HALTS.has(step.code)),debrisHit:hitsDebris,steps:own};
+      return {id,name,kind,index,pose,afterStop:false,halts:own.some(step=>HALTS.has(step.code)),debrisHit:hitsDebris,steps:own,...(COUNTED_KINDS.includes(kind)?{counted:[...counted]}:{})};
     }
   };
 }
 
 // Terrain alone, with no other events: resolves every candidate in order.
-// The first halting event is `stop`. A debris hit anywhere settles an earlier
-// debris re-entry question, so those notes are dropped. `steps` flattens the
-// events' steps in order.
+// The first halting event is `stop`. `steps` flattens the events' steps in
+// order.
 export function terrainMovementPlan(contacts,options={}) {
   const resolver=terrainEventResolver(options);
-  let events=[],stop=null;
+  const events=[];let stop=null;
   for(const candidate of terrainEventCandidates(contacts,options.regions??null)) {
     const event=resolver.next(candidate,stop?.name??null,stop?.id??null);
     if(!event)continue;
     events.push(event);
     if(event.halts&&!stop)stop={id:event.id,name:event.name,index:event.index,pose:event.pose};
   }
-  const debrisTriggered=resolver.debrisTriggered;
-  if(debrisTriggered)events=events.map(event=>({...event,steps:event.steps.filter(step=>step.code!=="debris-reentry")})).filter(event=>event.steps.length);
-  return {events,steps:events.flatMap(event=>event.steps),debrisTriggered,stop};
+  return {events,steps:events.flatMap(event=>event.steps),debrisTriggered:resolver.debrisTriggered,counted:resolver.counted,stop};
 }
 
 // Exact entry position of a moving counter into something tested per pose:
