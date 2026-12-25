@@ -4,6 +4,7 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket} from "./turrets.mjs";
+import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
@@ -76,6 +77,11 @@ export function originalConstruction(design,record={},legacy=false) {
       if(now.streamlined!==Boolean(record.streamlined)||now.sloped!==Boolean(record.sloped))throw new Error(SHAPE_LOCKED);
       if(!record.shapeRecorded)next={...next,shapeRecorded:true,...now};
     }
+    {
+      const now=builtBoosters(design);
+      if(now.platinumCatalysts!==Boolean(record.platinumCatalysts)||now.superconductors!==Boolean(record.superconductors))throw new Error(BOOSTERS_LOCKED);
+      if(!record.boostersRecorded)next={...next,boostersRecorded:true,...now};
+    }
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
     else {
       const now=builtBody(design);
@@ -83,7 +89,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return next;
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design)};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design)};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -101,7 +107,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, platinumCatalysts = false, superconductors = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -117,7 +123,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
   // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
   const gas=isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
-  const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
+  const [barePlantCost, plantWeight, plantSpaces, plantDP, barePower] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
+  // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
+  // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
+  const boosters = gas ? {} : {platinumCatalysts, superconductors};
+  const plantCost = boostedPlantCost(barePlantCost, boosters), power = boostedPower(barePower, boosters);
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
   // A racing body's own suspension sets its handling class and is in its price. The design's suspension stays at

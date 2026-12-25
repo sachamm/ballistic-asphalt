@@ -126,6 +126,7 @@ import {FIRE_INSULATION_SOURCE,fireInsulated,fireInsulationFits} from "../rules/
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {HUB_SOURCE,hubRows} from "../rules/armored-hubs.mjs";
 import {BODY_OPTIONS_SOURCE} from "../rules/body-options.mjs";
+import {PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
@@ -1766,7 +1767,7 @@ function recordSheet(Base) {
       const gasAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:GAS_SOURCE}}},worldPublications());
       const racingAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:RACING_SOURCE}}},worldPublications());
       const slickAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:SLICK_SOURCE}}},worldPublications());
-      const shapeAllowed=worldPublications().has(BODY_OPTIONS_SOURCE.publication);
+      const shapeAllowed=worldPublications().has(BODY_OPTIONS_SOURCE.publication),boostersAllowed=worldPublications().has(PLANT_BOOSTER_SOURCE.publication);
       let trip=null,tripError="";
       if(vehicle&&this._rulesSupported)try{trip=readTripMass(document.system.tripMass,document.system.rules);}catch{tripError="Departure-mass data requires GM review. Preserve/export this record before conversion.";}
       if(vehicle&&!this._rulesSupported)tripError="Departure mass is unavailable for this unsupported record. Preserve/export it for GM review.";
@@ -1975,7 +1976,7 @@ function recordSheet(Base) {
         legacyConstruction:vehicle&&document.system.originalConstruction?.origin==="legacy-current",
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[]),bottle:gasAllowed&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
-        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name]))].map(name=>({name,label:name==="slick"?"racing slick":name==="sloped"?"sloped armor":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
+        designFlags:vehicle?["steelbelt","radial","offroad","tireFireproof",...(slickAllowed||document.system.design.slick?["slick"]:[]),"reversed",...(["streamlined","sloped"].filter(name=>shapeAllowed||document.system.design[name])),...(["platinumCatalysts","superconductors"].filter(name=>(boostersAllowed&&!isGasEngine(document.system.design.plant))||document.system.design[name]))].map(name=>({name,label:name==="slick"?"racing slick":name==="sloped"?"sloped armor":name==="platinumCatalysts"?"platinum catalysts":name.replace(/([a-z])([A-Z])/g,"$1 $2"),checked:document.system.design[name],locked:name==="reversed"?Boolean(document.system.originalConstruction?.chassis):Boolean(document.system.initialized)})):[],bodyLocked:vehicle&&Boolean(document.system.originalConstruction?.chassis),
         design:vehicle?document.system.design:null,
         weapon:document.documentName==="Item"&&document.type==="weapon"&&!personalItem, resourcesLocked:state.active&&!game.user.isGM||partStatsLocked(document,game.user),partStatsLocked:partStatsLocked(document,game.user),
         itemFlags:document.documentName==="Item"&&document.type==="weapon"?["automatic","explosive","burst","disposable","infrared","rocketPod"].map(name=>({name,checked:document.system[name]})):[]

@@ -9421,3 +9421,24 @@ the page images.
 **Not built.**
 - Electric vehicles do not track range here, so streamlining changes only a combustion engine's mileage.
 - Repair prices for sloped armor are unchanged.
+
+## Platinum catalysts and superconductors, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 51. Each number was read from the page image.
+
+- Platinum catalysts add 5% to the plant's power factors for 20% of the plant's price. Superconductors add 10%
+  for 50%. Fitted together they add 15% for 70% (`module/rules/plant-boosters.mjs`).
+- They add no weight or space, and leave the plant's damage points and power units as they were.
+
+**Decisions, for Sacha to confirm.**
+- They work on electric plants only: the page lists them for the electric plants, and combustion engines have
+  their own list. A design with a combustion engine is neither charged for them nor helped by them, and the
+  sheet does not offer them for one.
+- Both are chosen on the design and fixed at the first build. The page gives no price or task for fitting them
+  later. A vehicle built before this change has neither.
+- A replacement plant bought for a vehicle built with them is priced with the same additions, at the new
+  plant's price.
+- The raised power factors are worked to the hundredth and not rounded further before acceleration and top
+  speed are worked out.
+
+**Not built.** Extra power cells and the supercharger capacitor (pp. 51-52).

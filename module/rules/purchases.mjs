@@ -10,6 +10,7 @@ import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
 import {bodyPlatformCapacity,rocketPlatform} from "./turrets.mjs";
 import {SLOPE_ARMOR_COST} from "./body-options.mjs";
+import {boostedPlantCost} from "./plant-boosters.mjs";
 import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -516,7 +517,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
       const plantKey=choice(named,Object.keys(PLANTS),"power plant");
       if(small!==plantKey.startsWith("cycle"))throw new Error("The power plant does not match the vehicle family.");
       const [plantCost,plantWeight]=PLANTS[plantKey];
-      base=roundCurrency(plantCost);
+      // A vehicle built with platinum catalysts or superconductors has them on its replacement plant too (Compendium 1990 p. 51).
+      base=roundCurrency(boostedPlantCost(plantCost,design));
       weight=roundCurrency(plantWeight);
     }
   } else if(kind==="fuelTank") {
