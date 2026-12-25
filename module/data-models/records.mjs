@@ -68,7 +68,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       // The armor points built and paid for, per section, facing and layer (builtArmor); unrecorded until the first build.
       installedArmor:state(),
       // The tire type and options the vehicle was built or last refitted with (builtTires); an empty tire means unrecorded.
-      installedTires:new SchemaField({tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag()}),
+      installedTires:new SchemaField({tire:text(),steelbelt:flag(),radial:flag(),offroad:flag(),tireFireproof:flag(),slick:flag()}),
       // The original design's power unit type, for the p. 52 retrofit charge after a type change.
       originalPlant:text(),
       originalWeapons:new SchemaField({recorded:flag(),origin:text(),sidecarKeys:flag(),slots:new ArrayField(new SchemaField({key:text(),count:count()}))}),
@@ -99,7 +99,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
         budget: number({min: 0}),
-        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), reversed: flag(),
+        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),

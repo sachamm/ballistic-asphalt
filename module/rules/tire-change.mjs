@@ -4,12 +4,12 @@
 // swaps the whole set. The new set costs its normal price with no p. 52
 // retrofit charge and installs as a Trivial job (p. 41). Each tire taken off
 // becomes its own inventory entry with its own damage. Pure helpers only.
-import {TIRES} from "./construction.mjs";
+import {TIRES,SLICK_ALONE} from "./construction.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 
-export const TIRE_SPEC_KEYS=["tire","steelbelt","radial","offroad","tireFireproof"];
-const FLAGS=["steelbelt","radial","offroad","tireFireproof"];
+export const TIRE_SPEC_KEYS=["tire","steelbelt","radial","offroad","tireFireproof","slick"];
+const FLAGS=["steelbelt","radial","offroad","tireFireproof","slick"];
 const roundCurrency=value=>Math.round(value*100)/100;
 const flag=(value,label)=>{
   if(value===true||value==="true")return true;
@@ -51,6 +51,7 @@ export function tireTypeChange(design,tires,request={}) {
   if(!Array.isArray(tires)||!tires.length)throw new Error("This vehicle has no tire positions to fit.");
   const spec={tire:choice(request.tire??design.tire,Object.keys(TIRES),"tire type"),...Object.fromEntries(FLAGS.map(key=>[key,flag(request[key],key)]))};
   if(spec.radial&&spec.offroad)throw new Error("Radial and off-road tire options cannot be combined.");
+  if(spec.slick&&(spec.radial||spec.offroad))throw new Error(SLICK_ALONE);
   const current=currentTireSpec(design);
   if(TIRE_SPEC_KEYS.every(key=>spec[key]===current[key]))throw new Error("The vehicle already has these tires.");
   if(tires.some(tire=>tire.wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
@@ -60,7 +61,7 @@ export function tireTypeChange(design,tires,request={}) {
 
 // The record sheet's offer: the tire types and options with the vehicle's own
 // selected, and the quote (or the reason it is refused) for a selection.
-export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof"};
+export const TIRE_OPTION_LABELS={steelbelt:"Steelbelted",radial:"Radial",offroad:"Off-road",tireFireproof:"Fireproof",slick:"Racing slick"};
 export function tireChangeQuote(design,tires,request) {
   try {
     const plan=tireTypeChange(design,tires,request),stored=plan.removed.length;

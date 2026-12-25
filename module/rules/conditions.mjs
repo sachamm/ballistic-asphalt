@@ -11,9 +11,12 @@ export function roadConditions(data={}) {
 
 // Classic pp. 15, 23. Conditions alter an existing maneuver/hazard; they do
 // not cause a control check merely by being present.
+// What the weather alone adds to a maneuver or hazard: the slippery part of the conditions.
+const WEATHER_DIFFICULTY={dry:0,lightRain:1,heavyRain:2,lightSnow:2,heavySnow:3,ice:4};
+export const weatherDifficulty=data=>WEATHER_DIFFICULTY[roadConditions(data).weather];
 export function conditionDifficulty(data,{kind="hazard",angle=0,drift=0}={}) {
   const {surface,weather,bank}=roadConditions(data);
-  let value={dry:0,lightRain:1,heavyRain:2,lightSnow:2,heavySnow:3,ice:4}[weather];
+  let value=WEATHER_DIFFICULTY[weather];
   if(surface==="gravel")value++;
   if(kind!=="hazard"&&kind!=="straight"&&surface==="offroad")value++;
   if(kind==="straight")return 0;
@@ -28,8 +31,11 @@ export function conditionDifficulty(data,{kind="hazard",angle=0,drift=0}={}) {
 export function terrainHandling(design,data) {
   if(roadConditions(data).surface!=="offroad")return 0;
   const family=vehicleFamily(design.body);
-  const cappedRadial=family==="trike"&&design.reversed&&["heavy","offroad"].includes(design.suspension);
-  return (design.suspension==="offroad"?0:{car:-3,cycle:-2,trike:-1}[family])-(design.radial&&!cappedRadial?1:0)+(design.offroad?1:0);
+  // The handling a radial or racing slick tire gave does not count off-road (Compendium 1990 p. 15). A reversed
+  // trike's class stops at 3, so only the part of the bonus it was given is taken back.
+  const tireBonus=(design.radial?1:0)+(design.slick?2:0);
+  const room=family==="trike"&&design.reversed?Math.max(0,3-(({light:0,improved:1,heavy:2,offroad:2})[design.suspension]+1)):tireBonus;
+  return (design.suspension==="offroad"?0:{car:-3,cycle:-2,trike:-1}[family])-Math.min(tireBonus,room)+(design.offroad?1:0);
 }
 
 // The record change for new road conditions. The off-road handling difference
@@ -50,6 +56,8 @@ export function offroadWearChecks(design,data,speed) {
   return Math.max(0,Math.ceil((Math.abs(speed)-10)/20));
 }
 
+// Open country wears a racing slick twice as fast (Compendium 1990 p. 15).
+export const offroadTireWear=design=>design.slick?2:1;
 export function offroadWearEffect(design,dice) {
   finite(dice,"Off-road wear roll",{min:2,max:12,integer:true});
   if(design.offroad)return null;

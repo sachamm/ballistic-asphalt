@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Racing slick tires from the Compendium, second edition (1990, p. 54), for
+  worlds that allow it: two more handling classes on the road, none off it,
+  double damage from spikes, debris and obstacles, and much harder going on
+  oil, rain, snow and ice.
 - Combustion engines from the Compendium, second edition (1990), for worlds
   that allow it (pp. 52-53, 55, 83). The designer offers thirteen engines,
   seven engine modifications, four kinds of fuel tank and a beam battery. In

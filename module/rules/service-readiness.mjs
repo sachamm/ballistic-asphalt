@@ -81,7 +81,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
   const service=system.service??{minutes:0,log:[],salvaged:[]};
   const salvaged=(service.salvaged??[]).map((part,index)=>({...part,inventoryId:part.inventoryId??`legacy-${index}`}));
   const stats=designFor(),tires=system.tires;
-  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
+  const tireSpec=()=>Object.fromEntries(["tire","steelbelt","radial","offroad","tireFireproof","slick"].map(key=>[key,system.design[key]??false]).concat([["cycle",system.design.body.startsWith("cycle")]]));
   let difficulty="trivial";
   if(operation==="installPart") {
     if(!target?.startsWith("stock:"))refuse("Choose a salvaged inventory entry.");
