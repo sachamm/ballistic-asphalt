@@ -172,6 +172,9 @@ Object.assign(PRESETS, {
   xrayLaser: compendiumWeapon(78,"Four-die X-ray beam",7,"4d6",15000,750,3,3,0,0,0,{kind: "laser",energyCost: 4,areaEffect: true}),
   heavyXrayLaser: compendiumWeapon(78,"Five-die X-ray beam",7,"5d6",20000,1500,5,3,0,0,0,{kind: "laser",energyCost: 5,areaEffect: true}),
   // Flame clouds (p. 79; fire table p. 31): the cloud lights a phase after it is laid and burns two turns.
+  // Chaff dispensers (pp. 79-80): a cloud of foil that spoils radar-directed fire for one second (rules/chaff.mjs).
+  chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
+  heavyChaff: compendiumWeapon(80,"Heavy-duty chaff dispenser",7,"0",600,50,2,2,10,40,8,{kind: "chaff",mount: "rear",heavyField: true}),
   flameCloud: compendiumWeapon(79,"Flame cloud dispenser",7,"0",500,50,2,2,10,60,5,{kind: "flameCloud",mount: "rear"}),
   heavyFlameCloud: compendiumWeapon(79,"Heavy-duty flame cloud dispenser",7,"0",1000,100,3,2,10,240,20,{kind: "flameCloud",mount: "rear",heavyField: true}),
   flameStreamer: compendiumWeapon(79,"Cloud streamer, flame",7,"0",200,100,2,1,2,300,25,{smokeLine: STREAMER_COUNTERS,lineKind: "flameCloud"}),

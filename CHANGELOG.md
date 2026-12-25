@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Chaff dispensers (Compendium, second edition, 1990, pp. 79-80), for worlds
+  that allow them, in two sizes. The cloud lasts one second. A radar-guided
+  missile, or a weapon fired by a radar sensor's automatic targeting, loses 1
+  to hit for each half inch of chaff on its line. Driving through it is a D1
+  hazard.
+
 - Computer gunner software (Compendium, second edition, 1990, p. 88), for
   worlds that allow it: +1 to hit for one computer gunner. At the end of a
   turn in which the power plant was hit, a roll of 1 on one die scrambles it

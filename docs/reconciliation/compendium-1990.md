@@ -73,7 +73,7 @@ weapons.
 | Gas streamers: flame, smoke, paint, tear gas | New | Long narrow cloud from an aimed dropped weapon | Yes | 79 |
 | Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Part | 79 |
 | Ice dropper, two sizes | New | Ice counter that fire melts | Part | 79 |
-| Chaff dispenser, two sizes | New | Radar-guided fire | No | 79–80 |
+| Chaff dispenser, two sizes | New | Radar-guided fire | Yes | 79–80 |
 | Drop-spike plate, two sizes, and dummies | New | Underbody mount, one-use plate counter | No | 80 |
 | Junk dropper | New | Random debris counters | Part | 80 |
 

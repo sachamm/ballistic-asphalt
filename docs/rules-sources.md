@@ -9824,8 +9824,8 @@ Source: Compendium, second edition (1990), pp. 77 and 90. Each number was read f
 **Not built.**
 - The jammer's die against being found on radar at a distance, and the detector's warning of ordinary tracking
   radar: spotting at long range is the GM's (see the radar section above).
-- Joining the detector to a chaff dispenser or other weapon so that it fires by itself. Chaff (pp. 79 to 80) is not
-  entered.
+- Joining the detector to a chaff dispenser or other weapon so that it fires by itself. Chaff (pp. 79 to 80) is
+  entered in its own section below.
 - Armor-piercing missiles, and missiles on rocket platforms, in rocket weapon pods and in rocket magazines.
 - The radar-proof coating (p. 87), automatic targeting (p. 87) and the surface-to-air missile (p. 77).
 
@@ -9899,3 +9899,29 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - The surge protector that prevents the roll: no such part is priced in this book's accessory list.
 - The autopilot (p. 87) and so the package's handling bonus.
 - The personalities a package may be bought with: they have no effect in play.
+
+## Chaff dispensers, December 25, 2026 (Issue #27, step 10)
+
+Source: Compendium, second edition (1990), pp. 79 to 80. Each number was read from the page image.
+
+- Chaff dispenser (p. 79): $300, 25 lb, 1 space, 2 DP, 10 shots at $10 and 2 lb each. Its cloud is 1" by 1/2".
+- Heavy-duty chaff dispenser (p. 80): $600, 50 lb, 2 spaces, 2 DP, 10 shots at $40 and 8 lb each. Its cloud is
+  twice as long and twice as wide, as the other heavy-duty dispensers' are.
+- Radar-directed fire through chaff is at -1 for each 1/2" of chaff on its line.
+- The cloud lasts one second. Driving through it is a D1 hazard.
+
+**Decisions, for Sacha to confirm.**
+- Radar-directed fire is a radar-guided missile, and a weapon fired by automatic targeting through a radar sensor.
+  A shot a person aims is not, even when the vehicle's radar lifts a darkness penalty for it.
+- The distance is measured in the cloud itself, in three dimensions as smoke is. Each full 1/2" counts; less than
+  1/2" in all counts nothing. The chaff in several clouds on one line is added before it is counted.
+- A radar-guided missile counts the chaff on each stretch it flies, and on the last stretch to its target. Chaff
+  that has gone before the missile reaches it counts nothing.
+- One second is five phases from the phase the cloud was laid.
+- The cloud is laid behind the vehicle, where the other dropped clouds go. The page puts it beside the vehicle.
+- Chaff does not block sight, and does nothing to a wire-guided missile or to laser sensors.
+- A radar jammer and chaff both apply: the jammer's die first, then the chaff on the roll.
+
+**Not built.**
+- Joining the radar detector to a chaff dispenser so that it fires by itself (p. 90).
+- Chaff as a darkness or sight penalty for a vehicle's own radar.
