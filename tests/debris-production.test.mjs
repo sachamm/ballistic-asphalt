@@ -495,8 +495,9 @@ test("a read-back whose placement was changed is not confirmed",async()=>{
 
 test("a produced Region covers only the counter's level and elevation",async()=>{
   const {tb,ta,fire}=await duel();
-  tb.elevation=20;
+  // Raised after the shot: firing up would take the p. 37 height penalty and miss.
   await fire("4d6");
+  tb.elevation=20;
   await command("next");
   const [region]=produced(),data=region.toObject();
   assert.deepEqual(data.elevation,{bottom:20,top:20,topInclusive:true});

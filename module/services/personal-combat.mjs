@@ -8,6 +8,7 @@ import {pedestrianSpeed,representedOnFoot,resting,rubbleBraced} from "../rules/p
 import {phaseStamp} from "../rules/hazards.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
+import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -101,6 +102,9 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   const sizeMod=person?0:cycleTrikeSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part});
   const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!person&&!component&&!inArc(second,first,side)?-2:0)});
   if(waterTire)modifiers.water=waterTire;
+  // Classic p. 37: a higher target is harder to hit; hand weapons have no elevation limit.
+  const height=shotHeightModifier(source,target,{range,handWeapon:true});
+  if(height)modifiers.height=height;
   // Fired from aboard a vehicle in flight: -2, as for its own weapons.
   const airborne=carrier?airborneFireModifier(local):0;
   if(airborne)modifiers.airborne=airborne;
