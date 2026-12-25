@@ -10378,7 +10378,10 @@ component `cargoRack`: $150, 25 lb, no space, 3 DP.
 - The rack is a target of its own at -4, for vehicle weapons and hand weapons. Its 3 DP take the damage.
 - The hit that destroys it drops everything on it behind the vehicle, in the same write. Dropped cargo stays on
   the record marked `dropped`: it has no weight, takes no space and cannot be damaged, and its owner loads it
-  back inside between encounters if it is picked up. The GM places it on the road.
+  back inside, or onto a working rack, between encounters if it is picked up. The GM places it on the road.
+- A packed spare weapon takes one more space for each extra magazine packed with it, on the rack as in the bed.
+- A move is refused only for a fault it would add to the design. Cargo left on a rack that has been taken off can
+  always be brought inside.
 
 **Decisions, for Sacha to confirm.**
 - Damage beyond the rack's 3 DP goes nowhere, as with a searchlight. The page routes it nowhere.

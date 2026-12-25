@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {insideCargo} from "./cargo-racks.mjs";
 // A grenade that goes off inside the vehicle it was thrown from (Classic p. 35:
 // a natural 2 or 3 drops it inside). Classic gives no outcome; Sacha decided it
 // on 2026-12-23 (docs/rules-sources.md): every occupant takes the payload's
@@ -16,8 +17,9 @@ export const interiorBlastPayload=type=>Object.hasOwn(GRENADE_BLASTS,type);
 // (not turret weapons, which sit in the turret), its power plants and its cargo.
 // Sidecar items are outside the body. These are the item components the
 // existing interior-damage path can damage; crew take their own personal hits.
+// Cargo hung on a cargo rack, or fallen off with it, is not inside (Catalog from Hell 1992, p. 79).
 export function interiorComponents(items) {
-  return items.filter(item=>!item.system.onSidecar&&Number.isSafeInteger(item.system.durability?.value)&&(item.system.location==="cargo"||(item.type==="weapon"&&item.system.mount!=="turret")||item.system.kind==="plant"||item.system.kind==="fuelTank"));
+  return items.filter(item=>!item.system.onSidecar&&Number.isSafeInteger(item.system.durability?.value)&&(insideCargo(item)||(item.type==="weapon"&&item.system.mount!=="turret")||item.system.kind==="plant"||item.system.kind==="fuelTank"));
 }
 
 // Every interior component loses the full roll from its DP; a rocket pod loses

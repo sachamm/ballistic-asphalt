@@ -25,7 +25,9 @@ export const droppedCargo=item=>data(item).location==="cargo"&&data(item).droppe
 // Cargo hung on the rack, outside the body.
 export const onRack=item=>data(item).location==="cargo"&&data(item).onRack===true&&!droppedCargo(item);
 export const rackCargo=items=>items.filter(onRack);
-export const rackSpacesUsed=items=>rackCargo(items).reduce((total,item)=>total+(Number(data(item).spaces)||0)*count(item),0);
+// The cargo spaces one packed item takes: its own, and one for each extra magazine packed with it.
+export const cargoSpacesOf=item=>((Number(data(item).spaces)||0)+(data(item).magazines?.length??0))*count(item);
+export const rackSpacesUsed=items=>rackCargo(items).reduce((total,item)=>total+cargoSpacesOf(item),0);
 // Cargo inside the body: what an interior hit can reach.
 export const insideCargo=item=>data(item).location==="cargo"&&!onRack(item)&&!droppedCargo(item);
 
@@ -44,9 +46,8 @@ export function rackErrors(items,body) {
 // Whether one more item fits on the rack, or why not.
 export function rackLoadRefusal(items,item) {
   if(!item||data(item).location!=="cargo")return "Choose an item packed as cargo.";
-  if(droppedCargo(item))return "This cargo fell off with the rack; load it back on the vehicle first.";
   if(!workingRack(items))return "This vehicle has no working cargo rack.";
-  if(!onRack(item)&&rackSpacesUsed(items)+(Number(data(item).spaces)||0)*count(item)>RACK_SPACES+1e-8)return `The cargo rack holds ${RACK_SPACES} spaces.`;
+  if(!onRack(item)&&rackSpacesUsed(items)+cargoSpacesOf(item)>RACK_SPACES+1e-8)return `The cargo rack holds ${RACK_SPACES} spaces.`;
   return "";
 }
 // Shooting the rack: its DP takes the damage. The page sends the excess nowhere, so it is reported, not applied.
@@ -59,9 +60,10 @@ export function rackDamage({durability,amount}) {
 // The sheet's panel: the rack, what hangs on it, what lies on the road and what could be hung on it.
 export function rackPanel(items) {
   const rack=fittedRacks(items)[0]??null;
-  const row=item=>({id:item.id??item._id,name:item.name,spaces:(Number(data(item).spaces)||0)*count(item)});
-  const fallen=items.filter(droppedCargo).map(row);
-  if(!rack&&!fallen.length)return null;
+  const row=item=>({id:item.id??item._id,name:item.name,spaces:cargoSpacesOf(item)});
+  // Cargo still recorded on a rack that has been taken off is shown too, so that it can be brought inside.
+  const fallen=items.filter(droppedCargo).map(row),carried=rackCargo(items).map(row);
+  if(!rack&&!fallen.length&&!carried.length)return null;
   return {fitted:Boolean(rack),working:Boolean(rack&&rackWorking(rack)),durability:rack?`${data(rack).durability.value} / ${data(rack).durability.max} DP`:"",used:rackSpacesUsed(items),capacity:RACK_SPACES,
-    carried:rackCargo(items).map(row),loose:items.filter(insideCargo).map(row),fallen};
+    carried,loose:items.filter(insideCargo).map(row),fallen};
 }

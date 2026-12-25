@@ -44,11 +44,13 @@ export async function loadRack(actor,payload,state,{designFor,rejectionText=erro
   if(to==="rack"){const refusal=rackLoadRefusal(actor.items.contents,item);if(refusal)throw new Error(refusal);}
   const wanted={onRack:to==="rack",dropped:false};
   if(Boolean(item.system.onRack)===wanted.onRack&&!droppedCargo(item))return `${actor.name}: ${item.name} is already ${to==="rack"?"on the cargo rack":"inside the vehicle"}.`;
-  // The vehicle must still be a legal design with the item where it is going.
+  // The move is refused only for a fault it would add: one the vehicle already has (cargo left on a rack that
+  // was taken off, say) never stops cargo from being brought inside.
   const proposed=actor.items.contents.map(other=>other.id===item.id?{id:other.id,name:other.name,type:other.type,system:{...other.system,...wanted}}:other);
-  const rack=rackErrors(proposed,actor.system.design.body);
-  if(rack.length)throw new Error(rack[0]);
-  if(designFor){const design=designFor(actor,proposed);if(design.errors?.length&&to==="inside")throw new Error(`${item.name} does not fit inside: ${design.errors[0]}`);}
+  const added=(after,before)=>after.find(error=>!before.includes(error));
+  const rackFault=added(rackErrors(proposed,actor.system.design.body),rackErrors(actor.items.contents,actor.system.design.body));
+  if(rackFault)throw new Error(rackFault);
+  if(designFor){const fault=added(designFor(actor,proposed).errors??[],designFor(actor,actor.items.contents).errors??[]);if(fault)throw new Error(`${item.name} cannot go ${to==="rack"?"on the rack":"inside"}: ${fault}`);}
   const saved=await confirmedWrite(()=>item.update({"system.onRack":wanted.onRack,"system.dropped":false}),()=>Boolean(item.system.onRack)===wanted.onRack&&item.system.dropped!==true);
   if(!saved.saved)throw new Error(`${actor.name}: moving ${item.name} was not saved${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed.`);
   return `${actor.name}: ${item.name} is now ${to==="rack"?`on the cargo rack (${RACK_SPACES} spaces)`:"inside the vehicle"}.`;

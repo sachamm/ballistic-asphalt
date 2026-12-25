@@ -6,7 +6,7 @@ import {resetGameplay,driver,vehicle,token,command,saved,scene,gun} from "./supp
 import {PRESETS} from "../module/data/equipment.mjs";
 import {construction} from "../module/rules/construction.mjs";
 import {attackModifiers} from "../module/rules/combat.mjs";
-import {RACK_SOURCE,RACK_KIND,RACK_SPACES,RACK_AIM_MODIFIER,rackErrors,rackDamage,rackLoadRefusal,rackPanel,rackSpacesUsed,onRack,insideCargo,droppedCargo,workingRack} from "../module/rules/cargo-racks.mjs";
+import {RACK_SOURCE,RACK_KIND,RACK_SPACES,RACK_AIM_MODIFIER,rackErrors,rackDamage,rackLoadRefusal,rackPanel,rackSpacesUsed,cargoSpacesOf,onRack,insideCargo,droppedCargo,workingRack} from "../module/rules/cargo-racks.mjs";
 beforeEach(resetGameplay);
 
 const ID="ballistic-asphalt";
@@ -52,6 +52,17 @@ test("cargo on the rack uses the rack's eight spaces, not the body's",()=>{
   assert.equal(pickup(hung).weight,pickup(inside).weight+25);
 });
 
+test("a packed spare's extra magazines take rack space with it",()=>{
+  const spare=crate("gun",2,{onRack:true,magazines:[{id:"m1",ammunition:{value:0,max:10}},{id:"m2",ammunition:{value:0,max:10}}]});
+  assert.equal(cargoSpacesOf(spare),4);
+  assert.equal(rackSpacesUsed([rack(),spare]),4);
+  assert.equal(pickup([rack(),spare]).cargoUsed,0);
+  assert.equal(pickup([rack(),{...spare,system:{...spare.system,onRack:false}}]).cargoUsed,4);
+  assert.deepEqual(rackErrors([rack(),spare,crate("b",5,{onRack:true})],"pickup"),["Cargo rack capacity exceeded."]);
+  assert.equal(rackLoadRefusal([rack(),crate("b",5,{onRack:true})],{...spare,system:{...spare.system,onRack:false}}),"The cargo rack holds 8 spaces.");
+  assert.equal(rackPanel([rack(),spare]).carried[0].spaces,4);
+});
+
 test("cargo that fell off is no longer on the vehicle: no weight, no space, not on the rack, not inside",()=>{
   const fallen=crate("a",4,{dropped:true});
   assert.equal(droppedCargo(fallen),true);assert.equal(onRack({...fallen,system:{...fallen.system,onRack:true}}),false);assert.equal(insideCargo(fallen),false);
@@ -74,10 +85,14 @@ test("loading is refused without a working rack, beyond eight spaces, and for an
   assert.equal(rackLoadRefusal(items,items[1]),"");
   assert.equal(rackLoadRefusal(items,items[0]),"Choose an item packed as cargo.");
   assert.equal(rackLoadRefusal([crate("a",1)],crate("a",1)),"This vehicle has no working cargo rack.");
-  assert.match(rackLoadRefusal(items,crate("d",1,{dropped:true})),/fell off/);
+  // Cargo that fell off goes straight back on a working rack with room for it.
+  assert.equal(rackLoadRefusal(items,crate("d",1,{dropped:true})),"");
+  assert.equal(rackLoadRefusal(items,crate("d",3,{dropped:true})),"The cargo rack holds 8 spaces.");
   const panel=rackPanel(items);
   assert.deepEqual({fitted:panel.fitted,working:panel.working,used:panel.used,capacity:panel.capacity,carried:panel.carried.map(row=>row.id),loose:panel.loose.map(row=>row.id)},{fitted:true,working:true,used:6,capacity:8,carried:["a"],loose:["b","c"]});
   assert.equal(rackPanel([crate("a",1)]),null);
+  // Cargo left on a rack that was taken off is still shown, so that it can be brought inside.
+  assert.deepEqual(rackPanel([crate("a",1,{onRack:true})]).carried.map(row=>row.id),["a"]);
   assert.deepEqual(rackPanel([crate("a",1,{dropped:true})]).fallen.map(row=>row.id),["a"]);
 });
 
@@ -144,6 +159,43 @@ test("the hit that destroys the rack drops everything on it in the same write; c
   // Picked up again, the fallen cargo goes back inside.
   assert.match(await command("loadRack",b,{itemId:first.id,to:"inside"}),/inside the vehicle/);
   assert.equal(first.system.dropped,false);
+});
+
+test("cargo left on a rack that was taken off is brought inside one item at a time",async()=>{
+  const {b,fitted,crates:[first,second]}=await standoff({cargo:[2,3]});
+  await command("loadRack",b,{itemId:first.id,to:"rack"});await command("loadRack",b,{itemId:second.id,to:"rack"});
+  await b.deleteEmbeddedDocuments("Item",[fitted.id]);
+  assert.match(await command("loadRack",b,{itemId:first.id,to:"inside"}),/inside the vehicle/);
+  assert.match(await command("loadRack",b,{itemId:second.id,to:"inside"}),/inside the vehicle/);
+  assert.equal(first.system.onRack,false);assert.equal(second.system.onRack,false);
+});
+
+test("cargo that fell off goes back on a new rack, and is refused inside a body with no room for it",async()=>{
+  const {a,b,target,weapon,fitted,crates:[first]}=await standoff({cargo:[8]});
+  await command("loadRack",b,{itemId:first.id,to:"rack"});
+  // Fill the bed and the body: 11 cargo spaces and what the body has left.
+  await b.createEmbeddedDocuments("Item",[{name:"Ballast",type:"component",system:{kind:"carriedGear",location:"cargo",spaces:14,weight:10,cost:1,quantity:1,durability:{value:1,max:1}}}]);
+  await command("start");
+  await command("attack",a,shot(weapon,target));await command("next");
+  assert.equal(first.system.dropped,true);
+  await command("end");
+  await assert.rejects(command("loadRack",b,{itemId:first.id,to:"inside"}),/cannot go inside: Interior space exceeded/);
+  assert.equal(first.system.dropped,true);
+  await assert.rejects(command("loadRack",b,{itemId:first.id,to:"rack"}),/no working cargo rack/);
+  await fitted.update({"system.durability.value":3});
+  assert.match(await command("loadRack",b,{itemId:first.id,to:"rack"}),/on the cargo rack/);
+  assert.equal(first.system.dropped,false);assert.equal(first.system.onRack,true);
+});
+
+test("a queued hit that finds the rack already destroyed changes nothing and drops nothing twice",async()=>{
+  const {a,b,target,weapon,fitted,crates:[first]}=await standoff();
+  await command("loadRack",b,{itemId:first.id,to:"rack"});
+  await command("start");
+  await command("attack",a,shot(weapon,target));
+  await fitted.update({"system.durability.value":0});
+  const resolved=await command("next");
+  assert.match(resolved,/took 0 of \d+ damage; \d+ excess not applied/);assert.doesNotMatch(resolved,/falls behind/);
+  assert.equal(first.system.dropped??false,false);assert.ok(b);
 });
 
 test("a vehicle with no working rack is refused before any roll or write",async()=>{
