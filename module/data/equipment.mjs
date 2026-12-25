@@ -244,6 +244,8 @@ Object.assign(AMMUNITION_VARIANTS, {
   // A plain mine's damage, set off from half an inch away.
   wideTriggerMines: {label: "wide-trigger mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 150, ammoWeight: 10, damage: "2d6", fieldLoad: "wideTrigger"},
   // 1d+3 to tires, 1d-2 to the underbody.
+  // Four times the price of a shot, same weight; a vehicle coated by it is easier to see at night.
+  glowPaint: {label: "glow paint", page: 80, weapons: ["paint"], perDie: 0, costFactor: 4, weightFactor: 1, fieldLoad: "glow"},
   flatChargeMines: {label: "flat-charge mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 100, ammoWeight: 10, damage: "1d6-2", fieldLoad: "flatCharge"}
 });
 Object.freeze(AMMUNITION_VARIANTS);

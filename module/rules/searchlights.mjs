@@ -95,9 +95,12 @@ export function searchlightEffects(lights,{turn,targetActorUuid="",firerVehicleU
 // Visibility adjustment for one attack. A tracked target removes the night
 // entry entirely, including the reduced -1 for night optics. Blindness affects
 // a character, so automatic fire (which ignores personal impairment) is exempt.
-export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false}={}) {
+// `glowing`: the target is coated in glow paint (Compendium 1990, p. 80), which cuts the night entry to -1,
+// or to nothing for a firer whose night optics had already reduced it.
+export const glowNight=night=>finite(night,"Night modifier")<-1?-1:0;
+export function searchlightVisibility({night=0,tracked=false,blinded=false,automatic=false,glowing=false}={}) {
   finite(night,"Night modifier");
-  return {night:tracked?0:night,blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
+  return {night:tracked?0:glowing?glowNight(night):night,blinded:blinded&&!automatic?SEARCHLIGHT_BLINDED_PENALTY:0};
 }
 
 // Shooting the light: its DP takes the damage. p. 59 does not route excess

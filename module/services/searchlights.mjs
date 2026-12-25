@@ -41,8 +41,10 @@ export function encounterLights(state) {
 export function searchlightConditions(state,{night=0,targetActorUuid="",firerVehicleUuid="",automatic=false}={}) {
   if(state.nightCombat!==true)return {night:sightInWeather(night,state.firingWeather),blinded:0,tracked:false};
   const effects=searchlightEffects(encounterLights(state),{turn:turnOf(state),targetActorUuid,firerVehicleUuid});
-  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic});
-  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked};
+  // A vehicle that drove through glow paint this encounter (Compendium 1990, p. 80).
+  const glowing=Boolean(targetActorUuid)&&foundry.utils.fromUuidSync(targetActorUuid)?.system?.turnState?.glowing===true;
+  const lit=searchlightVisibility({night,tracked:effects.tracked,blinded:effects.blinded,automatic,glowing});
+  return {...lit,night:sightInWeather(lit.night,state.firingWeather),tracked:effects.tracked,glowing};
 }
 
 // Read-side visibility for a grenade, which is aimed at a point (Classic p. 35),
