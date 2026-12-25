@@ -298,7 +298,9 @@ export function obstacleRegionData(source) {
   if(!source||typeof source!=="object")throw new RangeError("The carried obstacle record is missing.");
   const terrain=source.flags?.["ballistic-asphalt"]?.terrain;
   const {regions:[checked],unsupported}=sceneTerrainRegions([{id:"carried",shapes:source.shapes,terrain:terrain??null}],1);
-  if(!checked)throw new RangeError(unsupported[0]?.reason??"Only movable obstacle Regions can be carried.");
+  // A Region read only through Foundry's outline (an ellipse, a rotated rectangle, several shapes) is struck by
+  // movement but has no plain shape a put-down could recreate, so it is not carried.
+  if(!checked)throw new RangeError(unsupported[0]?`Only an obstacle drawn as one plain rectangle or polygon can be carried: ${unsupported[0].reason}`:"Only movable obstacle Regions can be carried.");
   const {kind,immovable}=terrainRegionData(terrain);
   if(!obstacleCarryable({kind,immovable}))throw new RangeError("Only movable obstacle Regions can be carried.");
   const [shape]=source.shapes;

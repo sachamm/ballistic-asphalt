@@ -30,12 +30,30 @@ export const pedestrianPosture=(token,{tokenPose,fire=true})=>pedestrianTarget(t
 // Saved Region source data only: shapes and flags as persisted, not the
 // prepared client geometry. With a token, Regions whose elevation range or
 // scene levels exclude that token's saved elevation and level are left out.
+// Foundry's own outline of a Region (the client RegionDocument's polygonTree:
+// every shape converted and combined, holes cut out, as Foundry tests tokens
+// against it), for terrain-scene's regionPoints. {points} (scene pixels) when
+// it is one area with no holes, {problem} when it is not, or null when no
+// outline is available (no client polygon tree) or the Region is restricted
+// by walls, whose clipped outline movement does not use.
+export function regionOutline(region) {
+  if(region?.restriction?.enabled)return null;
+  let tree;
+  try{tree=region?.polygonTree;}catch{return null;}
+  if(!tree||typeof tree[Symbol.iterator]!=="function")return null;
+  const nodes=[...tree],outer=nodes.filter(node=>!node.isHole);
+  if(!nodes.length)return {problem:"The Region has no area."};
+  if(outer.length!==1||nodes.length!==1)return {problem:`Terrain regions must be one area without holes; this one makes ${outer.length} separate area${outer.length===1?"":"s"}${nodes.length>outer.length?` with ${nodes.length-outer.length} hole${nodes.length-outer.length===1?"":"s"}`:""}.`};
+  const points=Array.from(nodes[0].points??[]);
+  return points.length>=6?{points}:{problem:"The Region has no area."};
+}
 export function terrainRegionSources(scene,token) {
   const position=token?.toObject(true);
   return (scene?.regions?.contents??[]).flatMap(region=>{
     const source=region.toObject(true);
     if(position&&(!regionElevationIncludes(source.elevation,position.elevation??0)||(position.level!=null&&typeof region.includedInLevel==="function"&&!region.includedInLevel(position.level))))return [];
-    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain}];
+    const outline=regionOutline(region);
+    return [{id:region.id,name:source.name??region.name,shapes:source.shapes,terrain:source.flags?.[ID]?.terrain,...(outline?{outline}:{})}];
   });
 }
 
@@ -403,7 +421,7 @@ async function writeTerrainRegion(region,data,{before,confirm,operation,also}) {
   if(typeof also==="function")also=also(region);
   let terrain=null;
   if(data!==null) {
-    const admission=terrainTagAdmission(region.toObject(true),data);
+    const outline=regionOutline(region),admission=terrainTagAdmission({...region.toObject(true),...(outline?{outline}:{})},data);
     // A RangeError, as terrainRegionData has always thrown for invalid data.
     if(admission.problem)throw new RangeError(terrainTagRefusal(admission.problem));
     terrain=admission.terrain;

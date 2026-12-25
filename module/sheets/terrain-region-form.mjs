@@ -54,7 +54,7 @@ export function terrainRegionFormView({source,isGM,values=null}) {
   const current={...terrainFormValues(saved),...(values??{})};
   let ignored="";
   if(saved) {
-    const {unsupported}=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,terrain:saved}],1);
+    const {unsupported}=sceneTerrainRegions([{id:"region",name:"Region",shapes:source?.shapes,outline:source?.outline,terrain:saved}],1);
     if(unsupported.length)ignored=`Movement ignores the saved tag: ${unsupported[0].reason}`;
   }
   let problem="";

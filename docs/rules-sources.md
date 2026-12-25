@@ -45,11 +45,37 @@ uncovered 2–4 ft ditch speed intervals
 ### Scene Region wiring, December 20, 2026
 
 `module/rules/terrain-scene.mjs` converts saved Foundry v14 Region source data
-into rule regions. It reads one shape per Region: an unrotated, top-left-anchored,
-pixel-sized rectangle or an absolute-point polygon. The shape model was checked
-against the installed 14.371 `common/data/data.mjs`. Rotated, anchored,
-grid-based, hole, multi-shape, ellipse and other shapes are reported rather than
-approximated. `terrainEventCandidates` turns contacts into ordered terrain event
+into rule regions. One unrotated, top-left-anchored, pixel-sized rectangle or one
+absolute-point polygon is read from its saved data. The shape model was checked
+against the installed 14.371 `common/data/data.mjs`.
+
+**Other Region shapes (December 24, 2026, at the coordinator's request).** Any
+other Region (rotated, anchored or grid-based rectangles, circles, ellipses,
+cones, rings, lines, emanations, several shapes, holes) is read through
+Foundry's own outline: the client `RegionDocument.polygonTree` (14.371
+`client/documents/region.mjs` and `client/data/polygon-tree.mjs`), which
+converts every shape with the scene grid, unions the shapes and cuts the holes
+out, as Foundry itself tests tokens against the Region (`regionOutline` in
+`module/services/terrain-regions.mjs`, `regionPoints` in
+`module/rules/terrain-scene.mjs`).
+- Such a Region is read when its outline is one area with no holes, so two
+  overlapping shapes, or a hole that only notches an edge, are read too. The
+  outline is one simple polygon, which every reader already handles: terrain
+  contact during movement, `waterUnder`, `dryCells` and `waterSubmerges`,
+  tire water, surfaces, rubble for vehicles and pedestrians, fixed obstacles,
+  ditch falls, grenade blasts against obstacles and debris placement.
+  Curves follow Foundry's polygon, to its 1/100 pixel precision.
+- A Region that makes two or more separate areas, or has a hole inside it, is
+  still reported, with the number of areas and holes, and so is one whose
+  outline cannot be read (no client polygon tree). A Region restricted by
+  walls (Foundry's movement restriction) is read only from its saved shapes,
+  because its clipped outline depends on the walls; any other shape on it is
+  reported as before.
+- The GM terrain form and `configureTerrainRegion` admit exactly what
+  movement reads, through the same outline.
+- An obstacle read through its outline is met and struck like any other, but
+  cannot be picked up: a put-down recreates only a plain rectangle or
+  polygon, and the refusal says so. `terrainEventCandidates` turns contacts into ordered terrain event
 candidates and `terrainEventResolver` settles each one as it is reached;
 `processZones` resolves them with road-field events after vehicle movement
 through `module/services/terrain-regions.mjs` (tests: `tests/terrain-regions.test.mjs`). The
@@ -4214,8 +4240,8 @@ review it. Reach and damage share one boundary test, so an obstacle measured a h
 half an inch by floating-point error is both reached and damaged. An obstacle whose shape changed meanwhile is not damaged, and the
 report asks the GM to apply the damage. Raw Region edits made outside these
 services are not queued, because Foundry has no conditional update; #197
-tracks them. A fixed obstacle whose shape cannot be converted (rotated, or not a
-rectangle) is not skipped: the public report says only that some obstacles could not be
+tracks them. A fixed obstacle whose shape cannot be converted (see Other Region
+shapes) is not skipped: the public report says only that some obstacles could not be
 checked, and the GM gets each name and reason to judge, since the obstacle may
 be somewhere the players have not seen. Any other failed or unconfirmed write is reported publicly
 without its reason, and the GM gets the reason and checks the DP. Buildings
