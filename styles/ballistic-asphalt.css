@@ -30,6 +30,10 @@
 .ballistic-asphalt .ba-panel { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin: 0 0 1rem; border-radius: 5px; }
 .ballistic-asphalt .ba-panel h2 { font-size: 1.1rem; margin: 0 0 0.7rem; }
 .ballistic-asphalt .ba-panel summary { font-size: 1.05rem; font-weight: bold; cursor: pointer; margin-bottom: 0.7rem; }
+/* Every disclosure is a full-size target, like the buttons beside it. */
+.ballistic-asphalt .record-body summary { cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; }
+/* A long option or value never makes a field wider than the sheet. */
+.ballistic-asphalt .record-body :is(select,input:not([type="checkbox"]),textarea) { max-width: 100%; min-width: 0; }
 .ballistic-asphalt .ba-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.7rem; align-items: end; margin-bottom: 0.7rem; }
 .ballistic-asphalt .record-body label:has(> :is(input:not([type="checkbox"]),select,textarea)) { display: grid; gap: max(8px, 0.3rem); }
 .ballistic-asphalt .ba-attack-field { min-width: 0; }
@@ -67,6 +71,8 @@
 .ballistic-asphalt .ba-danger,.ballistic-asphalt .ba-error { color: #e26755; font-weight: bold; }
 :is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) :is(.ba-danger,.ba-error) { color: #a02a21; }
 .ballistic-asphalt .ba-banner .ba-danger { color: #ffb4a8; }
+/* Warning paragraphs carry their own opaque surface, so their contrast does not depend on the window behind them. */
+.ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty,[data-attack-error]) { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; }
 .ballistic-asphalt .ba-readonly-notes { white-space: pre-wrap; }
 .ballistic-asphalt [data-movement-preview] { overflow-wrap: anywhere; }
 .ballistic-asphalt .ba-save-errors:not(:empty) { border: 1px solid var(--color-border-light-primary); padding: 0.8rem; margin-bottom: 1rem; }

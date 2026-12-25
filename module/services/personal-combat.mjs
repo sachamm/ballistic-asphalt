@@ -10,12 +10,13 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
 import {finite,choice} from "../rules/validation.mjs";
-import {inArc,targetBearing,rayIntersection,counterCorners} from "../rules/geometry.mjs";
+import {inArc,targetBearing} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {searchlightConditions,targetSearchlight} from "./searchlights.mjs";
+import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalFiringVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {tireWaterTargeting,pedestrianPosture,pedestrianInRubble} from "./terrain-regions.mjs";
@@ -75,10 +76,7 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   if(wallRefusal)throw new Error(wallRefusal);
   if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
   const ray={...first,rotation:Math.atan2(second.x-first.x,first.y-second.y)*180/Math.PI};
-  for(const other of source.parent.tokens.contents)if(other.id!==source.id&&other.id!==target.id&&other.actor?.type==="vehicle") {
-    const shape=tokenPose(other),distance=rayIntersection(ray,counterCorners(shape.pose,shape.length,shape.width));
-    if(distance>0&&distance<range)throw new Error(`${other.name??other.actor.name} blocks the firing line.`);
-  }
+  requireOpenLine({source,target,ray,range,state,poseOf:tokenPose});
   const side=person?"front":choice(payload.side??facing(second,first),["front","rear","left","right"],"target facing"),sideBearing={front:0,right:90,rear:180,left:270}[side];
   if(!person&&!component&&Math.abs(((targetBearing(second,first)-sideBearing+540)%360)-180)>90)throw new Error("The requested armor facing is hidden.");
   const tire=part==="tire"?finite(payload.tire??0,"Tire",{min:0,max:target.actor.system.tires.length-1,integer:true}):undefined;
@@ -108,6 +106,8 @@ export async function personalAttack(actor,payload,state,user,{tokenFor,tokenPos
   // Fired from aboard a vehicle in flight: -2, as for its own weapons.
   const airborne=carrier?airborneFireModifier(local):0;
   if(airborne)modifiers.airborne=airborne;
+  const surface=carrier?firingSurface(carrier,source,{state,tokenPose,roadZones}):0;
+  if(surface)modifiers.surface=surface;
   // Classic p. 37: a pedestrian firing from rubble is braced.
   const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):0;
   if(braced)modifiers.braced=braced;

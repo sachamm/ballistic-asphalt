@@ -9,11 +9,12 @@ import {pedestrianPosture} from "./terrain-regions.mjs";
 import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.mjs";
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {shotHeightModifier} from "./aim-height.mjs";
-import {counterCorners,rayIntersection,targetBearing} from "../rules/geometry.mjs";
+import {targetBearing} from "../rules/geometry.mjs";
 import {finite} from "../rules/validation.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {areaEffectWeapon,areaSweepDamage,validateSweepCluster,validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
+import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal} from "./scene-walls.mjs";
 import {wallStance} from "../rules/arena-walls.mjs";
@@ -90,6 +91,8 @@ export async function areaSweep(actor, payload, state, user, {
   const clouds = sceneCloudVolumes(source.parent, sourceShape.scale, roadZones);
   const firerHeight = counterElevation(source) + firingHeight({mount: data.mount});
   const targetRecords = [];
+  const sweepIds = new Set();
+  for (const uuid of targetUuids) sweepIds.add((await fromUuid(uuid))?.id);
   const seenActors = new Set();
   for (const uuid of targetUuids) {
     const target = await fromUuid(uuid);
@@ -115,13 +118,8 @@ export async function areaSweep(actor, payload, state, user, {
       throw new Error(`A wall blocks the line of fire to ${target.name ?? target.actor.name}.`);
     }
     const ray = {...first, rotation: Math.atan2(second.x - first.x, first.y - second.y) * 180 / Math.PI};
-    for (const other of source.parent.tokens.contents) {
-      if (other.id !== source.id && other.id !== target.id && other.actor?.type === "vehicle") {
-        const shape = tokenPose(other);
-        const distance = rayIntersection(ray, counterCorners(shape.pose, shape.length, shape.width));
-        if (distance > 0 && distance < range) throw new Error(`${other.name ?? other.actor.name} blocks the firing line.`);
-      }
-    }
+    // The sweep's own targets stand together and don't shield one another.
+    requireOpenLine({source, target, ray, range, state, poseOf: tokenPose, except: sweepIds});
     // Classic pp. 37, 58: as for a single target.
     const height = shotHeightModifier(source, target, {range, mount: data.mount, items: actor.items.contents});
     const obscured = cloudLineDistance({...first, z: firerHeight}, {...second, z: counterElevation(target) + targetHeight({pedestrian: true})}, clouds);
@@ -148,6 +146,8 @@ export async function areaSweep(actor, payload, state, user, {
   const computer = aimingBonus({items: operationalItems(actor), crew: actor.system.crew, personId: gunner.id, weapon, legacy: gunner.system.computer ?? 0});
   const extraMod = finite(payload.modifier ?? 0, "Other modifier", {min: -30, max: 30});
   const spikePenalty = data.kind === "projectedSpikes" ? -4 : 0;
+
+  const surface = firingSurface(actor, source, {state, tokenPose, roadZones});
 
   const attacks = [];
   for (const entry of targetRecords) {
@@ -177,6 +177,7 @@ export async function areaSweep(actor, payload, state, user, {
       other: extraMod + entry.posture.modifier + (local.firePenalty ?? 0) + airborneFireModifier(local) + (local.paintedUntil >= state.turn ? -2 : 0) + spikePenalty
     });
     if (entry.height) modifiers.height = entry.height;
+    if (surface) modifiers.surface = surface;
     attacks.push(attackResult({dice: (await roll("2d6")).total, toHit: data.toHit, modifiers, range: entry.range, maxRange: data.maxRange}));
   }
 

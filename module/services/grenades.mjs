@@ -14,6 +14,7 @@ import {cloudSteps,spendShot} from "../rules/combat.mjs";
 import {vehicleGunnery} from "../rules/characters.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {personalEquipmentContext} from "./personal-storage.mjs";
+import {firingSurface} from "./shot-conditions.mjs";
 import {grenadeSearchlight,grenadeLightNote} from "./searchlights.mjs";
 import {operationalItems} from "./equipment.mjs";
 import {phaseStamp,hazardTiming,hazardState,zoneDistance,zoneContact,tirePoint} from "../rules/hazards.mjs";
@@ -720,6 +721,8 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+airborneFireModifier(local)+(local.paintedUntil>=state.turn?-2:0)
   };
+  const surface=firingSurface(actor,source,{state,tokenPose,roadZones});
+  if(surface)modifiers.surface=surface;
   const schedule=grenadeSchedule(state,{delay,fuse,placed:false});
   const grenade={
     id:`${state.id}:${weapon.uuid}:${state.turn}:${state.phase}:${foundry.utils.randomID()}`,
