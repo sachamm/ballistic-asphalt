@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cargo rack for a pickup (Catalog from Hell, 1992, p. 79), for worlds that
+  allow it: $150, 25 lb, 3 damage points, 8 more cargo spaces outside the
+  body. It is a target of its own at -4. The hit that destroys it drops the
+  cargo hung on it behind the vehicle.
 - Snow tires (Catalog from Hell, 1992, p. 85), for worlds that allow them:
   a tire option at $100 more a tire, $50 on an off-road tire, not for
   racing slicks. Snow and ice add D2 less to a maneuver or hazard, and a

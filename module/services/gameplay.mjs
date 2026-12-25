@@ -88,6 +88,8 @@ import {tireChainsFitted} from "../rules/tire-chains.mjs";
 import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
+import {targetRack,damageRack,loadRack} from "./cargo-racks.mjs";
+import {insideCargo} from "../rules/cargo-racks.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
 import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
@@ -1599,7 +1601,8 @@ function hitInputs(actor,hit,state,exteriorBarrier=false) {
   const plants=installed.filter(item=>item.system.kind==="plant"&&item.system.location!=="rearPlant").map(component);
   const rearPlants=installed.filter(item=>item.system.kind==="plant"&&item.system.location==="rearPlant").map(component);
   // An installed fuel tank is hit with the cargo: it is neither crew nor power unit (Compendium 1990 p. 30; #28).
-  const cargo=actor.items.contents.filter(item=>item.system.location==="cargo"||(fuelTankItem(item)&&!item.system.onSidecar)).map(component);
+  // Cargo hung on a cargo rack, or fallen off with it, is not inside the body (Catalog from Hell p. 79).
+  const cargo=actor.items.contents.filter(item=>insideCargo(item)||(fuelTankItem(item)&&!item.system.onSidecar)).map(component);
   if(!cargo.length&&designFor(actor).usedSpaces<designFor(actor).spaces)cargo.push({id:"empty:cargo",value:0});
   // The gunner in a gunner's turret is struck before its weapons when fire breaks through the top armor (Compendium
   // 1990 p. 82): a layer of their own ahead of the turret, and not among the crew inside for that hit.
@@ -1760,12 +1763,13 @@ async function damageInterior(actor,hit,progress) {
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
   if (hit.interior === true) return damageInterior(actor, hit, progress);
   // A hit that harms only people and tires (Compendium 1990 p. 76) does nothing to anything but a tire or a cycle's own body.
-  if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.turret || hit.searchlight || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
+  if (hit.softOnly && hit.tire === undefined && (hit.sidecar === true || hit.turret || hit.searchlight || hit.rack || hit.pod || !isCycleBody(actor.system.design.body) || !["front", "rear", "left", "right"].includes(hit.side ?? "front"))) return `${actor.name}: ${SOFT_NOTHING}; nothing is damaged.`;
   if (hit.tire !== undefined) return damageTireIndex(actor, hit.tire, hit, state, progress);
-  if (hit.searchlight) {
+  if (hit.searchlight || hit.rack) {
     // The light's DP takes the hit, but Classic's hazard table (p. 15) rates
     // enemy fire by the damage the vehicle takes, so the control check applies.
-    const report = await damageSearchlight(actor, hit, progress);
+    // A cargo rack (Catalog from Hell p. 79) is a target of its own in the same way.
+    const report = hit.rack ? await damageRack(actor, hit, progress) : await damageSearchlight(actor, hit, progress);
     const hazard = damageHazard(hit.controlAmount ?? hit.amount), driver = vehicleDriver(actor, state);
     const control = await hazardOnce(actor, progress, hazard && driver?.system.health.value >= 2, () => applyControl(actor, hazard, 2, state, hit.travelHeading, {progress, driven: true}), Boolean(hazard));
     return control ? `${report} ${control}` : report;
@@ -2744,6 +2748,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="configureWheelHub")return configureWheelHub(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureWeaponPods")return configureWeaponPods(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="podWeapon")return podWeapon(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
+  if(action==="loadRack")return loadRack(actor,payload,state,{designFor,rejectionText});
   if(action==="configureFireInsulation")return configureFireInsulation(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);
@@ -3691,7 +3696,10 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   const targetIsCycle=!ground&&!pedestrian&&isCycleBody(target.actor.system.design.body);
   const targetingSidecar=!ground&&!pedestrian&&payload.targetType==="sidecar";
   // Turrets and searchlights are separate target parts, not an armor facing.
-  const partTarget=["turret","searchlight"].includes(payload.targetType);
+  const partTarget=["turret","searchlight","rack"].includes(payload.targetType);
+  // A pickup's cargo rack is aimed at as a part of its own (Catalog from Hell p. 79).
+  if(payload.targetType==="rack"&&(ground||pedestrian))throw new Error("Select a vehicle to target its cargo rack.");
+  const rackTarget=payload.targetType==="rack"?targetRack(target.actor):null;
   if(payload.targetType==="searchlight"&&(ground||pedestrian))throw new Error("Select a vehicle to target its searchlight.");
   const lightTarget=payload.targetType==="searchlight"?targetSearchlight(target.actor,{id:payload.searchlightId,index:payload.searchlight}):null;
   if(targetingSidecar) {
@@ -3765,7 +3773,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   }
   const launch=guidance?{kind:guidance,penalty:closePenalty(range),bonus:guidance===WIRE_GUIDED?modifiers.skill+modifiers.computer+(modifiers.gunnerTurret??0):0,pose:{x:first.x,y:first.y},firer:{x:first.x,y:first.y,rotation:first.rotation},radius,jammed:guidance===RADAR_GUIDED&&jammerOn(target.actor,state),detector:guidance===RADAR_GUIDED&&detectorFitted(target.actor.items.contents)&&!jammerOn(target.actor,state)}:null;
   const carry=payload.carryMiss&&!automatic&&!guidance&&passed===null?planCarriedMiss(actor,{payload,state,user,source,target,ground,data,first,range,firingRay,computerOverride,shared}):null;
-  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,first,second,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
+  return keyed({launch,missile:missile?{id:missile.id,kind:missile.kind}:null,carry,burstPoint,bystanders,type:"aimed",...(guidedRocket(data)&&!ground?{beacons:beaconsOnPath(source.parent,first,second,state,levelOf(source))}:{}),weapon,payload,automatic,energy,shotCount,source,ground,point,target,targetActor:targetActor?.uuid??null,pedestrian,targetingSidecar,sidecarSplit,partTarget,trikeTopAutoTurret,topPod:Boolean(topPod),lightTarget,rackTarget,tire,side,first,second,impact,range,arc,radius,obscured,sustained,...(softOnly(data)?{cycleTarget:targetIsCycle}:{}),modifiers:rollModifiers,travelHeading:ground?null:travelHeadingOf(second,target.actor.system.speed)});
 }
 
 // Where a miss goes next (Classic p. 37), planned with the shot so its key holds it: a second shot, {none: why not},
@@ -3819,7 +3827,7 @@ async function rollShot(shot,state,{beam=false}={}) {
 // `count` attacks on one target, with their damage.
 async function strike(shot,count,state,{beam=false}={}) {
   // The weapon as planned: its key's record, not the live item.
-  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
+  const {key:{weapon:{system:data}},payload,energy,source,ground,targetActor,pedestrian,targetingSidecar,sidecarSplit,trikeTopAutoTurret,topPod,lightTarget,rackTarget,tire,side,range,arc,radius,obscured,modifiers,travelHeading,burstPoint,bystanders,cycleTarget=false}=shot;
   const attacks=[];let damage=0,harmless=0;const hits=[],burstReports=[],soft=softOnly(data);
   // A guided rocket rolls two dice with no modifiers when the beam is on the target, and cannot hit without it.
   const guided=guidedRocket(data);
@@ -3853,9 +3861,9 @@ async function strike(shot,count,state,{beam=false}={}) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
     // A weapon that harms only people and tires does nothing to armor or any other part (Compendium 1990 p. 76).
-    if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
+    if(soft&&softReach({pedestrian,tire:tire!==undefined,cycle:cycleTarget&&["front","rear","left","right"].includes(side),sidecar:hitSidecar,part:Boolean(lightTarget)||Boolean(rackTarget)||Boolean(topPod)||trikeTopAutoTurret||payload.targetType==="turret"||attack.pod==="pod"})==="none"){harmless++;continue;}
     damage+=amount;
-    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,...(soft?{softOnly:true}:{}),side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:(payload.targetType==="turret"&&!topPod)||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),...(rackTarget?{rack:rackTarget.id}:{}),...(attack.pod==="pod"||topPod?{pod:true}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}
@@ -4203,7 +4211,7 @@ const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.
 function damageNote(hit) {
-  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
+  const struck=hit.personalBurst?"burst":hit.interior?"every interior component":hit.tire!==undefined?`tire ${hit.tire+1}`:hit.turret?"turret":hit.searchlight?`searchlight ${hit.searchlight}`:hit.rack?"cargo rack":hit.side,part=hit.sidecar?["sidecar",struck].filter(Boolean).join(" "):struck;
   const kind=[hit.laser&&"laser",hit.flamethrower&&"flamethrower",hit.burst&&"burst weapon"].filter(Boolean);
   if(hit.dice?.length)kind.push(`dice ${hit.dice.join(", ")}`);
   if(hit.fireModifier)kind.push(`fire modifier ${hit.fireModifier}`);

@@ -7,6 +7,7 @@ import {rocketPlatform,bodyPlatformCapacity,platformRocket,GUNNER_TURRET} from "
 import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED,builtHighOutput,highOutputPlant,HIGH_OUTPUT_FAMILY,HIGH_OUTPUT_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
+import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
@@ -198,6 +199,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   let usedSpaces = plantSpaces + crew * 2 + tripodOperators + passengers - (mannedTurret && gunners > 0 ? GUNNER_TURRET.gunnerSpaces : 0);
   const mountSpaces = Object.fromEntries([...FACINGS, "turret"].map(mount => [mount,0]));
   let cargoUsed = 0;
+  // Cargo that fell off with a destroyed cargo rack is no longer on the vehicle (Catalog from Hell p. 79).
+  items = items.filter(item => !droppedCargo(item));
   const guardErrors=[],guardCorners=[];
   const sidecarItems = items.filter(item => Boolean((item.system ?? item).onSidecar) && (item.system ?? item).location !== "cargo");
   const mainItems = items.filter(item => !((item.system ?? item).onSidecar && (item.system ?? item).location !== "cargo"));
@@ -225,7 +228,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       }
       // A packed spare and its attached magazines occupy the same cargo store.
       // Installed magazines still use interior space, including turret feeds.
-      if(data.location==="cargo")cargoUsed+=count;else usedSpaces+=count;
+      if(data.location==="cargo"){if(!onRack(item))cargoUsed+=count;}else usedSpaces+=count;
     }
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
@@ -269,7 +272,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     weight += (nonnegative(data.weight ?? 0, "Equipment weight") + ramWeight + decoyWeight + spikeWeight + bladeWeight + cageWeight + shockWeight + aeroWeight + guard.weight + primaryAmmoWeight) * count;
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
-    if (data.location === "cargo") cargoUsed += space;
+    // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
+    if (data.location === "cargo") { if (!onRack(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
     else if (data.mount !== "turret" && !podded(item)) usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
@@ -405,6 +409,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   errors.push(...dischargerErrors(items,body));
   errors.push(...hubErrors(items,{body}));
   errors.push(...podErrors(items,body));
+  errors.push(...rackErrors(items,body));
   if(streamlined&&racing)errors.push("A racing body cannot be streamlined.");
   if(lightFrame&&racing)errors.push("A racing body cannot take a lightweight frame.");
   // One pod of a pair unbalances the vehicle (p. 83).
