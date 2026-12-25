@@ -3,6 +3,7 @@ import {reflectiveMetal,sectionMetalFinish} from "../rules/metal-finish.mjs";
 import {workingWheelguards,wheelguardIntercept,wheelguardPair,operationalWheelguardPair} from "../rules/wheelguards.mjs";
 import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
+import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {itemChange} from "./component-hits.mjs";
 import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
@@ -74,13 +75,31 @@ export const mayRemoveEquipment=(actor,user)=>!actor?.system?.initialized||Boole
 // the vehicle before its first build, only the GM after it. Players get new parts through the paid campaign purchase.
 export const ADD_AFTER_BUILD="After the vehicle's first build only the GM can add equipment outright. Ask the GM to buy it as a campaign purchase: it is charged to the vehicle's service funds and installed with a mechanic's roll.";
 export const mayAddEquipment=mayRemoveEquipment;
-export async function removeEquipment(actor,itemId,state) {
+// The deletion comes first and is read back (#35): refused, nothing has changed. Before, an actuator's wheelguards were
+// recorded as raised and the actuator then stayed if its deletion was refused. After the deletion nothing throws, so a
+// caller that stores the part (salvage) still does: what could not follow is named in the report and in `notes`.
+export async function removeEquipment(actor,itemId,state,{notes=[],refresh=true}={}) {
   if(state.active)throw new Error("Remove equipment between encounters.");
   const item=actor.items.get(itemId);if(!item)throw new Error("Choose installed equipment.");
   if(actor.system.service?.replacements?.some(replacement=>replacement.itemId===itemId))throw new Error("Finish the pending replacement installation first.");
-  if(item.system.kind==="guardActuator")await actor.updateEmbeddedDocuments("Item",(item.system.guardMembers??[]).filter(id=>actor.items.get(id)?.system.kind==="wheelguard").map(_id=>({_id,"system.guardRaised":true})));
-  await actor.deleteEmbeddedDocuments("Item",[itemId]);await refreshHandlingEquipment(actor);
-  return `${item.name} removed from ${actor.name}.`;
+  const raise=item.system.kind==="guardActuator"?(item.system.guardMembers??[]).filter(id=>actor.items.get(id)?.system.kind==="wheelguard").map(_id=>({_id,"system.guardRaised":true})):[];
+  const attempt=async write=>{try{await write();return null;}catch(error){return error;}};
+  const failed=await attempt(()=>actor.deleteEmbeddedDocuments("Item",[itemId]));
+  if(actor.items.get(itemId)) {
+    const text=reason=>`${item.name} could not be removed from ${actor.name} (${reason}); nothing changed.`;
+    throw failed?reasonedError(failed,text):new Error(text("the deletion was refused"));
+  }
+  if(raise.length) {
+    const error=await attempt(()=>actor.updateEmbeddedDocuments("Item",raise));
+    if(!raise.every(row=>actor.items.get(row._id)?.system.guardRaised===true)) {
+      if(error)gmNotice(`${actor.name}: the wheelguards of the removed ${item.name} could not be recorded as raised (${failureText(error)}).`);
+      notes.push(`its wheelguards could not be recorded as raised (${error?"the GM has the reason":"the update was refused"}): the GM raises them`);
+    }
+  }
+  // A caller that refreshes after its own save (salvage) asks for no refresh here.
+  const stale=refresh?await attempt(()=>refreshHandlingEquipment(actor)):null;
+  if(stale){gmNotice(`${actor.name}: the handling refresh after removing ${item.name} failed (${failureText(stale)}).`);notes.push(`${actor.name}'s handling could not be refreshed (the GM has the reason): the GM checks it`);}
+  return `${item.name} removed from ${actor.name}.${notes.length?` But ${notes.join("; ")}.`:""}`;
 }
 
 // The shroud's interception of a tire hit; it writes nothing, as the caller saves the shroud's change with the tire's in one update, so a retry never rolls or damages it twice.

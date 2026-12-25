@@ -76,6 +76,7 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   const helper=operation.helper?await fromUuid(operation.helper):null;
   let report,kept="";
+  const clear=actor=>tryPerson(actor,{"system.personalOperation":replace({})},()=>!actor.system.personalOperation?.encounter&&!actor.system.personalOperation?.owner);
   try {
     if(reset||operation.encounter!==state.id)throw new Error("unfinished action cleared for the new encounter");
     if(!controlsAvailable(person.system)||helper&&!controlsAvailable(helper.system))throw new Error("a reloader is incapacitated");
@@ -83,6 +84,10 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
     const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
+    // The reloader's finished operation is cleared first, read back (#35): once the rounds have changed places the reload must not
+    // be found again at the next phase end. Unsaved, nothing has changed and that phase end tries again.
+    const pending=await clear(person);
+    if(pending)return `${person.name}: the end of the reload ${pending}; it stays pending and is tried again at the next phase end.`;
     if(shell) {
       await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update(loaded));
       // Read back (#35): a refused update loads nothing and keeps the shell; a shell that outlives a loaded weapon is named.
@@ -107,6 +112,11 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     }
     report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?`; spare shell consumed${kept}`:`; removed clip retains ${oldRounds} rounds`}.`;
   } catch(error){report=`${person.name}: reload cancelled; ${error.message}.`;}
-  for(const actor of [person,helper].filter(Boolean))if(actor.system.personalOperation?.owner===person.uuid)await actor.update({"system.personalOperation":replace({})});
-  return report;
+  // What is left (a helper's part; the reloader's own after a cancelled reload) is cleared and read back; one that stays is named.
+  const stuck=[];
+  for(const actor of [person,helper].filter(Boolean))if(actor.system.personalOperation?.owner===person.uuid) {
+    const unsaved=await clear(actor);
+    if(unsaved)stuck.push(`${actor.name}'s finished reload ${unsaved.replace("could not be saved","could not be cleared")}`);
+  }
+  return stuck.length?`${report} ${stuck.join("; ")}: the GM clears it before they act again.`:report;
 }

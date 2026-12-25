@@ -457,7 +457,12 @@ separate writes, each read back:
   deleted after the weapon was loaded is named in the phase report for the GM
   to remove.
 
-Clearing a finished reload from its characters is still an unchecked update.
+A reload that finishes at a phase end clears the reloader's operation first
+(`tryPerson`), before the rounds change places. Unsaved, nothing has changed
+and the next phase end tries again, so a clip exchange can never be found and
+applied a second time. A helper's part, or the reloader's own after a
+cancelled reload, is cleared afterwards and read back; one that stays is named
+in the phase report for the GM.
 
 ## Grenade writes (issue #35)
 
@@ -489,6 +494,15 @@ back (`module/services/grenades.mjs`, through `savePerson` and `tryPerson`).
 
 Picking a grenade up, foam grenades and the personal grenade launcher already
 confirmed their writes and are unchanged.
+
+A detonation writes little itself. Its damage and status effects are planned
+and added to the encounter's queued hits, which the queue applies under its
+own markers. Structural damage to an obstacle records the blast on the
+obstacle and reports a save it could not confirm. A foam grenade's field
+update and a cloud's creation each fail the detonation when refused, leaving
+the grenade pending. A cloud records its grenade, so a grenade that goes off
+again because the encounter save after it failed keeps the field it placed
+instead of placing a second one.
 
 ## Encounter scene
 
@@ -601,6 +615,17 @@ the deletion first, then the record that stores the part. A deletion that did
 not happen records nothing. A record that is not saved after the deletion is
 a `committed` error naming the part for the GM to add by hand; it is not
 replayed.
+
+`removeEquipment` deletes first and reads the deletion back; refused, nothing
+has changed. Only then are a removed actuator's wheelguards recorded as raised
+and the handling refreshed, and neither throws: a failure is added to the
+report, so a salvage still stores the part it took off. The refresh after any
+saved service is reported the same way, with the reason sent to the GM.
+
+Resizing counters (`module/services/counters.mjs`) is left unconfirmed
+because it is safe to repeat: each counter's new position is worked out from
+the difference between its current and intended size, which is zero once it
+has been resized.
 
 ## Terrain Region writes (issue #197)
 
