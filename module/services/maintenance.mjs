@@ -22,6 +22,8 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
+import {itemPatch} from "./person-update.mjs";
+import {reasonedError} from "./gm-notice.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
@@ -95,14 +97,13 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   service.minutes+=attempt.minutes;
   const entry={operation:action,stage:action==="replaceDisposable"?(pending?"install":"remove"):null,target:guardTarget?`${item.name}: ${guardLayer} armor`:facingArmor?facing.label:item.name,mechanicId:person.id,tools,...(portableShop?{portableShop}:{}),cost:attempt.success?cost:0,...attempt};
   service.log.push(entry);
-  // The service record changes and the payment are one actor update (with the
-  // keyed ledger entry); item changes follow, so an interruption leaves paid
-  // work rather than unpaid work.
-  const actorEffects={},itemEffects=[];
+  // The service record, the payment (its keyed ledger entry) and the part's own change are one update of the vehicle, which
+  // owns the part (#35): saved together or not at all. Only a salvaged part's deletion is a separate step, taken first.
+  const actorEffects={},patches=[];let remove=false;
   if(attempt.success) {
     if(action==="replaceDisposable") {
       if(pending) {
-        itemEffects.push(()=>item.update({name:pending.item.name,system:pending.item.system,flags:pending.item.flags??{}}));
+        patches.push({_id:item.id,name:pending.item.name,system:pending.item.system,flags:pending.item.flags??{}});
         service.replacements=service.replacements.filter(replacement=>replacement.itemId!==item.id);
       } else {
         const spent=item.toObject();delete spent._id;delete spent.id;spent.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;service.salvaged.push(spent);
@@ -110,29 +111,43 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
         Object.assign(replacement.system,{ammunition:{value:1,max:1},durability:{value:item.system.durability.max,max:item.system.durability.max},juryRigged:false,lastFired:"",sustained:0});
         if(replacement.system.rocketPod)replacement.system.rockets=6;
         service.replacements.push({itemId:item.id,name:item.name,costPaid:cost,item:replacement});
-        itemEffects.push(()=>item.update({"system.durability.value":0}));
+        patches.push(itemPatch(item,{"system.durability.value":0}));
       }
     } else if(action==="reload") {
-      if(feed.id==="")itemEffects.push(()=>item.update({"system.ammunition.value":feed.ammunition.max}));
-      else itemEffects.push(()=>item.update({"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))}));
+      if(feed.id==="")patches.push(itemPatch(item,{"system.ammunition.value":feed.ammunition.max}));
+      else patches.push(itemPatch(item,{"system.magazines":item.system.magazines.map(magazine=>({...magazine,ammunition:{...magazine.ammunition,value:magazine.id===feed.id?magazine.ammunition.max:magazine.ammunition.value}}))}));
     } else if(action==="salvage") {
       const saved=item.toObject();delete saved._id;delete saved.id;saved.inventoryId=`${foundry.utils.randomID()}-${service.log.length}`;
       service.salvaged.push(saved);entry.itemId=item.id;
-      itemEffects.push(()=>removeEquipment(actor,item.id,state));
+      remove=true;
     } else {
       const result=restoreDurability({...restoration,success:true});
-      if(guardTarget)itemEffects.push(()=>item.update({[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
+      if(guardTarget)patches.push(itemPatch(item,{[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
       else if(armor)actorEffects[facing.path]=result.value;
-      else itemEffects.push(()=>item.update({"system.durability.value":result.value,"system.juryRigged":result.juryRigged}));
+      else patches.push(itemPatch(item,{"system.durability.value":result.value,"system.juryRigged":result.juryRigged}));
     }
   }
   const insufficient={reload:`Reloading requires $${cost} from the vehicle's service funds.`,replaceDisposable:`Replacement requires $${cost} from service funds.`,repair:`Repair parts require $${cost} from the vehicle's service funds.`}[action];
-  // Unpaid work (salvage, jury-rigging, a prepaid installation) keeps its item
-  // change ahead of the record, as before the ledger.
-  const delta=attempt.success?-cost:0;
-  if(!delta)for(const effect of itemEffects)await effect();
-  await applyFundsTransaction(actor,{delta,kind:`service-${action}`,label:entry.target,insufficient},{"system.service":service,...actorEffects});
-  if(delta)for(const effect of itemEffects)await effect();
+  const delta=attempt.success?-cost:0,name=item?.name??entry.target;
+  // A salvaged part leaves the vehicle before its record is saved; a deletion that did not happen records nothing.
+  if(remove) {
+    await removeEquipment(actor,item.id,state);
+    if(actor.items.get(item.id))throw new Error(`${name}: the part could not be taken off (the deletion was refused); nothing was recorded.`);
+  }
+  const lost=reason=>`${name} was taken off ${actor.name}, but the service record could not be saved (${reason}). The part is not in the parts inventory: do not repeat the salvage; the GM adds the part by hand.`;
+  const unsaved=reason=>`${entry.target}: the service work could not be saved (${reason}); nothing changed.`;
+  let result;
+  try{result=await applyFundsTransaction(actor,{delta,kind:`service-${action}`,label:entry.target,insufficient},{"system.service":service,...actorEffects,...(patches.length?{items:patches}:{})});}
+  catch(error) {
+    if(remove)throw Object.assign(reasonedError(error,lost),{committed:true});
+    // An unconfirmed ledger entry means the one update was not saved: say that nothing changed.
+    if(error?.code==="funds-unconfirmed")throw new Error(unsaved("the update was refused"),{cause:error});
+    throw error;
+  }
+  if(result?.cancelled) {
+    if(remove)throw Object.assign(new Error(lost("the update was refused")),{committed:true});
+    throw new Error(unsaved("the update was refused"));
+  }
   if(attempt.success&&action==="salvage")await recalculate?.();
   await refreshHandlingEquipment(actor);
   return `${entry.target}: ${entry.stage??action} ${attempt.success?"succeeded":"failed"}; ${attempt.total} against ${attempt.threshold}; ${attempt.minutes} minutes recorded${entry.cost?`; $${entry.cost} paid`:""}${portableShopReport(portableShop)}.`;
