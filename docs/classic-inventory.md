@@ -220,10 +220,11 @@ immobilization counting remain open, as do full eligibility and stored-HC migrat
 See [the exact scope](rule-audit.md#paired-wheel-loss). No identity or denominator
 changed with these evidence links.
 
-The worksheet explicitly retains the unresolved curb discrepancy: PDF 15 lists
-curb contact as D3 while PDF 62 gives D1 for its described high curb. No precedence
-or distinct-curb interpretation is selected. Source conflict, exact-90-degree
-fork handling, physical-scatter translation and blueprint-versus-campaign-refit
+The worksheet keeps both printed curb values: PDF 15 lists curb contact as D3
+while PDF 62 gives D1 for its described high curb. Sacha ruled on 2026-12-24 that
+any curb is a D3 hazard, once per phase, with no tire damage
+([#12](https://github.com/sachamm/ballistic-asphalt/issues/12#issuecomment-8052987405)).
+The curb contracts stay pending. Exact-90-degree fork handling, physical-scatter translation and blueprint-versus-campaign-refit
 scope remain contract gates, rather than silent runtime choices.
 
 Evidence links distinguish bounded source oracles, alpha characterization, mocked
