@@ -194,9 +194,9 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       gasLoad:flag(),
       // A rocket that lays this many smoke counters in a line and does no damage (module/rules/smoke-rockets.mjs).
       smokeLine:count(),
-      // A cloud streamer's load, the field its line is made of: smoke, irritant or paint (Compendium 1990, p. 79).
+      // A cloud streamer's load, the field its line is made of: smoke, irritant, paint or a flame cloud (Compendium 1990, p. 79).
       // Blank for a rocket, whose line is smoke, or tear gas with gasLoad.
-      lineKind:new StringField({initial:"",blank:true,choices:["","smoke","irritant","paint"]}),
+      lineKind:new StringField({initial:"",blank:true,choices:["","smoke","irritant","paint","flameCloud"]}),
       // A round that can be fired at a ground point to light an area at night (module/rules/flares.mjs).
       flare:flag(),
       // What a mine, spike or burning-oil layer holds in place of its plain round (module/rules/hazards.mjs).

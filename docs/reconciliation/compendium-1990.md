@@ -69,8 +69,8 @@ weapons.
 | Twin laser | New | Damage falls when one tube is lost | Part | 78 |
 | Light and heavy-duty flamethrowers | New | Own maximum ranges | Data | 78 |
 | Delayed-blast cloud | New | Smoke cloud that explodes two phases later | No | 79 |
-| Flame cloud ejector, two sizes | New | Cloud that ignites, damages every exposed part and leaves smoke | No | 79 |
-| Gas streamers: flame, smoke, paint, tear gas | New | Long narrow cloud from an aimed dropped weapon | Part | 79 |
+| Flame cloud ejector, two sizes | New | Cloud that ignites, damages every exposed part and leaves smoke | Yes | 79 |
+| Gas streamers: flame, smoke, paint, tear gas | New | Long narrow cloud from an aimed dropped weapon | Yes | 79 |
 | Heavy-duty smoke, paint, oil and flaming oil | New | Larger counters | Part | 79 |
 | Ice dropper, two sizes | New | Ice counter that fire melts | Part | 79 |
 | Chaff dispenser, two sizes | New | Radar-guided fire | No | 79–80 |

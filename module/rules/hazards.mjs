@@ -1,5 +1,6 @@
 import { counterCorners, counterPoint, overlaps, sweptPoses } from "./geometry.mjs";
 import { choice, die, finite } from "./validation.mjs";
+import {FLAME_CLOUD,FLAME_MIST,FLAME_CLOUD_DAMAGE,FLAME_CLOUD_HAZARD,FLAME_CLOUD_FUSE,FLAME_CLOUD_BURN,FLAME_CLOUD_FIRE} from "./flame-clouds.mjs";
 
 export function phaseStamp({turn, phase}) {
   finite(turn,"Turn",{min:1,integer:true});finite(phase,"Phase",{min:1,max:5,integer:true});
@@ -15,6 +16,8 @@ export function hazardTiming(kind,state,load="") {
   const stamp=phaseStamp(state);
   // High-temperature fuel burns for two turns, not five (p. 81).
   if(kind==="burningOil"){const burning=fieldLoad(kind,load)==="highTemperature"?10:25;return {sourceKind:kind,ignites:stamp+1,burnsOut:stamp+1+burning,expiresPhase:stamp+301+burning};}
+  // A flame cloud lights a phase after it is laid, burns two turns and leaves a standard smoke cloud (Compendium 1990 p. 79).
+  if(kind===FLAME_CLOUD)return {sourceKind:kind,ignites:stamp+FLAME_CLOUD_FUSE,burnsOut:stamp+FLAME_CLOUD_FUSE+FLAME_CLOUD_BURN,expiresPhase:stamp+FLAME_CLOUD_FUSE+FLAME_CLOUD_BURN+300};
   // Smoke and tear gas (Classic p. 36) both last one minute.
   if(kind==="smoke"||kind==="irritant")return {expiresPhase:stamp+300};
   if(kind==="paint")return {expiresPhase:(state.turn+1)*5};
@@ -27,10 +30,13 @@ export function hazardState(data,state) {
   if((data.sourceKind??data.kind)==="burningOil"&&data.ignites!==undefined) {
     return {...data,kind:stamp<data.ignites?"oil":stamp<data.burnsOut?"burningOil":"smoke"};
   }
+  if((data.sourceKind??data.kind)===FLAME_CLOUD&&data.ignites!==undefined) {
+    return {...data,kind:stamp<data.ignites?FLAME_MIST:stamp<data.burnsOut?FLAME_CLOUD:"smoke"};
+  }
   return {...data};
 }
 
-export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint","irritant","ice"];
+export const ZONE_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint","irritant","ice",FLAME_CLOUD,FLAME_MIST];
 export function tirePoint(pose,corner,length,width) {
   choice(corner,["front","rear","front-left","front-right","rear-left","rear-right"],"wheel position");
   const forward=(corner.startsWith("front")?1:-1)*length/2;
@@ -73,6 +79,9 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,load=""}={}) 
   if(loaded==="wideTrigger"||loaded==="flatCharge")return {road:0,hazard:0,tireDamage:!triggered?"0":loaded==="flatCharge"?"1d6+3":"1d6",tireHalf:false,underbodyDamage:!triggered?"0":loaded==="flatCharge"?"1d6-2":"2d6",consumed:triggered,burst:true,fireModifier:0,burnDuration:0,painted:false};
   // High-temperature fuel: 2 more a die, fire modifier one higher, burn duration 1 (p. 81).
   if(loaded==="highTemperature")return {road:2,hazard:1,tireDamage:"1d6",tireHalf:false,underbodyDamage:"1d6",consumed:false,burst:false,fireModifier:4,burnDuration:1,painted:false};
+  // A burning flame cloud (p. 79): a D2 hazard to drive into, and `engulf` damage to every armor facing and tire.
+  // Before it lights it only blocks sight.
+  if(kind===FLAME_CLOUD)return {road:0,hazard:FLAME_CLOUD_HAZARD,tireDamage:"0",tireHalf:false,underbodyDamage:"0",engulf:FLAME_CLOUD_DAMAGE,consumed:false,burst:false,fireModifier:FLAME_CLOUD_FIRE.modifier,burnDuration:FLAME_CLOUD_FIRE.duration,painted:false};
   return {
     road:["oil","burningOil"].includes(kind)?2:0,
     // Driving onto an ice patch is a D2 hazard (Compendium 1990, p. 79).

@@ -35,8 +35,8 @@ export function fireInsulationBuild(spaces) {
 // DP (`insulatedValue`); what is left of that gives the DP it keeps (`insulatedDurability`).
 export const insulatedValue=durability=>2*Math.max(0,durability);
 export const insulatedDurability=(durability,left)=>Math.max(0,Math.min(durability,Math.floor(Math.max(0,left)/2)));
-// A flame weapon's hit: a flamethrower or burning oil on the road.
-export const flameHit=hit=>hit?.flamethrower===true||hit?.flamingOil===true;
+// A flame weapon's hit: a flamethrower, burning oil on the road or a burning flame cloud.
+export const flameHit=hit=>hit?.flamethrower===true||hit?.flamingOil===true||hit?.flameCloud===true;
 
 // What is wrong with a design's fire insulation; an empty list when nothing is.
 // `items`: item records ({type, system}); `cycle`: a cycle body.

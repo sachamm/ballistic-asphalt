@@ -36,7 +36,9 @@ const KIND_CLASSES=Object.freeze({
   // Compendium 1990 p. 79 lists the ice dispensers with the dropped liquids.
   ice:"droppedLiquid",
   smoke:"droppedGas",
-  paint:"droppedGas"
+  paint:"droppedGas",
+  // The flame cloud weapons are listed with the dropped gases (Compendium 1990 p. 79).
+  flameCloud:"droppedGas"
 });
 // Plain projectile presets share one kind, so their heading comes from an exact
 // catalogue match. Rockets are recognized by their rocket repair class instead.
@@ -45,7 +47,7 @@ const PROJECTILE_CLASSES=Object.freeze({gun:"smallBore",rotary:"smallBore",canno
   // Catalog from Hell (1992): machine guns are small-bore; its p. 201 table lists the heavy recoilless launcher as large-bore.
   lightGun:"smallBore",heavyGun:"smallBore",heavyRecoilless:"largeBore",
   // Compendium p. 79 lists the gas streamer with the dropped gases.
-  smokeStreamer:"droppedGas",tearGasStreamer:"droppedGas",paintStreamer:"droppedGas"});
+  smokeStreamer:"droppedGas",tearGasStreamer:"droppedGas",paintStreamer:"droppedGas",flameStreamer:"droppedGas"});
 // A weapon loaded with an ammunition variant is declared as the weapon it is.
 const PROJECTILE_SIGNATURES=new Map(Object.entries(PRESETS).flatMap(([key,preset])=>{
   const category=PROJECTILE_CLASSES[preset.flags?.["ballistic-asphalt"]?.ammunition?.weapon??key];

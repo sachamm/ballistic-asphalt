@@ -9254,3 +9254,46 @@ Saved worlds are unchanged: the new fields are off on every existing item, and a
 and guided rockets is worked out exactly as before.
 
 Tests: `tests/laser-guidance.test.mjs`.
+
+## Flame clouds, December 25, 2026 (Issue #27, step 7)
+
+Source: Compendium, second edition (1990), p. 79 (the weapons and the cloud), p. 31 (fire table) and p. 85 (the
+discharger). Each number was read from the page images.
+
+- Dispenser: 2 DP, $500, 50 lb, 2 spaces, 10 shots at $60 and 5 lb; a half-inch by one-inch cloud.
+  Heavy-duty dispenser: 2 DP, $1,000, 100 lb, 3 spaces, 10 shots at $240 and 20 lb; a one-inch by two-inch cloud.
+  Streamer: 1 DP, $200, 100 lb, 2 spaces, 2 shots at $300 and 25 lb; a straight line five inches long, aimed
+  like the other streamers. Discharger: $150, on the dischargers' own rules.
+- The cloud looks like a paint cloud and blocks fire as one does, but does not coat a vehicle. It lights one
+  phase after it is laid, burns for two turns and then is an ordinary smoke cloud
+  (`module/rules/flame-clouds.mjs`, `module/rules/hazards.mjs`).
+- A burning cloud does 1d6-1 to every armor facing and every exposed part of a vehicle in it. A wheel's shroud
+  takes the damage before its hub, and the hub before the tire, with no die to decide it. A part behind armor
+  that is gone takes one 1d6-1 as a weapon hit would deliver it.
+- Driving into a burning cloud is a D2 hazard.
+- Fire table: fire modifier 3, burn duration 1, for all three flame cloud weapons.
+
+**Decisions, for Sacha to confirm.**
+- The page does not say how often a vehicle in the cloud is burned. It is burned when it enters or is first
+  found in the burning cloud, and again once a turn while it stays, as burning oil already works here.
+- One roll for each of the six armor facings and one for each tire. Each facing's roll is applied as a weapon
+  hit on that facing, so damage past the armor goes inside in the usual order; the damage itself causes no
+  further control roll, as with burning oil.
+- The fire modifier is applied once for each burning, on the damaged facing with the least armor left. The 2038
+  catalogue (p. 13) says once however many parts are damaged; the Compendium's table does not say.
+- Dischargers on a burned facing are checked for loss like on any weapon hit there. A fire suit protects the
+  crew as it does from a flamethrower, and fire insulation halves the damage to an insulated part.
+- The D2 hazard applies when a vehicle first drives into a burning cloud. A vehicle already inside when the
+  cloud lights takes the damage and no hazard. "From open air" is not checked against other clouds.
+- People on foot are not harmed: the page names vehicle parts and armor only.
+- A cycle's open sides: each side's roll is applied as one weapon hit on that side, not to every exposed part.
+- The smoke left behind lasts a minute, like other smoke, and covers the same counter.
+- A flame cloud does not melt ice: the page lists flamethrowers, burning oil and napalm mines.
+
+**Not built.**
+- The cloud bomb (p. 79), and mines set off by a burning cloud or burning oil.
+- The parts the page lists for large vehicles (fifth wheels, trailer hitches).
+
+Saved worlds are unchanged: the new field kinds appear only when a flame cloud weapon is fired.
+
+Tests: `tests/flame-clouds.test.mjs`.

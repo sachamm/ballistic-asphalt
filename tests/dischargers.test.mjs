@@ -34,7 +34,8 @@ test("each discharger carries the page's price: 5 lb, no space, one shot that is
     assert.deepEqual([...equipmentGateFor(key).readyActions],[...equipmentGateFor(like).readyActions],key);
     assert.equal(isDischarger(data),true);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.discharger).sort(),Object.keys(DISCHARGERS).sort());
+  // The flame cloud discharger is checked in tests/flame-clouds.test.mjs.
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.discharger&&PRESETS[key].system.kind!=="flameCloud").sort(),Object.keys(DISCHARGERS).sort());
   assert.equal(PRESETS.burningOilDischarger.system.explosive,undefined,"it is outside the vehicle, not one of the weapons that make a fire explode");
   const weapons=Object.values(PRESETS).filter(preset=>preset.type==="weapon");
   assert.equal(new Set(weapons.map(preset=>weaponType(preset.system))).size,weapons.length,"every weapon entry stays distinguishable");

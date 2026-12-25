@@ -73,12 +73,13 @@ In this order, because each step unlocks more entries than the next. Page refere
 4. **Larger and longer counters:** the heavy-duty smoke, paint, oil and igniting oil dispensers are entered with
    their 2 by 1 inch counter, the two ice dispensers with their ice patch, and the gas streamer with its three loads (p. 79). Seven
    one-shot dischargers are entered with their per-facing limit and their loss when the facing is hit (p. 85).
-   Left for step 7: the flame cloud streamer and discharger. Not entered: the flechette and point-defense charges.
+   The flame cloud streamer and discharger came with step 7. Not entered: the flechette and point-defense charges.
 5. **Protection of single parts:** component armor (p. 85) and fire insulation (p. 86) are entered for weapons and the
    power plant, insulation for fuel tanks too, and armored hubs (p. 85) for wheels that face a side. Not built:
    hubs on cycles and metal hubs.
 6. **Laser guidance:** the targeting laser, guidance tuning and guided rockets are entered (pp. 78, 83).
-7. **Flame clouds** (p. 79), after step 4.
+7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Not built:
+   the cloud bomb (p. 79) and mines set off by a burning cloud.
 8. **External mounts:** weapon pods, rocket racks, rocket magazines, manned turrets (pp. 82–84).
 9. **Construction options:** plant boosters, streamlining, sloped armor, lightweight frame (pp. 50–51), new tires (p. 54),
    heavy-duty brakes, overdrive and transmission (pp. 89–90).
