@@ -3,7 +3,7 @@
 // to pedestrians and exposed cyclists within 1"; a d6 effect roll for people
 // within 2"; intact vehicle armor protects occupants; a solid object between
 // adds 5. Cases this slice leaves to the GM are reported, never immune.
-import {test,beforeEach} from "node:test";
+import {test,describe,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {concussionExposure,concussionOutcome} from "../module/rules/concussion-grenade.mjs";
 import {resolveGrenades} from "../module/services/grenades.mjs";
@@ -50,7 +50,6 @@ test("the concussion charge is a Classic p. 35 preset at $40",()=>{
 // The fixture's grid is 100 px to the inch and every die rolls 3. A
 // grenadier (counter centre 1.25, 3.5 in) throws an impact concussion grenade
 // into the next square, at (1.25, 3.75); it goes off on landing.
-const ID="ballistic-asphalt";
 function walker(name,x,y,pedestrian={}) {
   const person=driver(name);person.system.pedestrian={pace:"stationary",...pedestrian};game.actors.push(person);token(person,x,y,0);return person;
 }
@@ -62,13 +61,12 @@ async function grenadier({count=1}={}) {
 const throwIt=(g,item)=>command("throwGrenade",g,{itemId:item.id,x:1.25,y:3.75});
 const clocks=person=>({unconscious:person.system.personalEffects?.unconscious??0,stunned:person.system.personalEffects?.stunned??0});
 
-describeOnFoot();
-function describeOnFoot() {
+describe("through the real commands",()=>{
   beforeEach(resetGameplay);
   test("people on foot: 1 point within 1\", the effect roll within 2\", +5 behind a wall, the GM's peeking cover reported",async()=>{
     const {g,item}=await grenadier();
     const near=walker("Near",100,400),mid=walker("Mid",200,450),far=walker("Far",600,300),peek=walker("Peeker",150,250,{cover:"peeking"});
-    const walled=walker("Walled",-100,300);
+    const walled=walker("Walled",-100,300),safe=walker("Safe",200,350,{cover:"safe"});
     scene.walls={contents:[{id:"w1",move:20,sight:20,door:0,ds:0,c:[0,0,0,1000],levels:[]}]};
     await command("start");
     const report=await throwIt(g,item());
@@ -76,6 +74,8 @@ function describeOnFoot() {
     assert.match(report,/Near: 1 personal damage queued; effect 1d6 \[3\] = 3: unconscious 60 s, stunned 180 s/);
     assert.match(report,/Mid: effect 1d6 \[3\] = 3: unconscious 60 s, stunned 180 s/);
     assert.match(report,/Walled: effect 1d6 \[3\] = 3 \+5 for solid cover: no effect/);
+    assert.match(report,/Safe: effect 1d6 \[3\] = 3 \+5 for solid cover: no effect/,"the GM's safe cover is a solid object");
+    assert.ok(saved.pending.every(hit=>hit.actorUuid!==safe.uuid));
     assert.match(report,/GM resolves \(p\. 35, 1d6 each, the 1 point within 1"\): Peeker \(the GM's peeking cover\)/);
     assert.doesNotMatch(report,/Far/);
     assert.deepEqual(saved.pending.map(hit=>[game.actors.find(a=>a.uuid===hit.actorUuid).name,hit.amount??null,hit.personalEffects?hit.effectRoll:null]),[["Grenadier",1,null],["Grenadier",null,3],["Near",1,null],["Near",null,3],["Mid",null,3]]);
@@ -131,7 +131,7 @@ function describeOnFoot() {
     assert.match(report,/GM resolves .*Occupant \(the vehicle's armor facing the blast is breached\)/);
     assert.ok(saved.pending.every(hit=>hit.actorUuid!==q.uuid));
   });
-}
+});
 
 test("a concussion grenade dropped inside a vehicle exposes every occupant with no cover, and the 1 point",async()=>{
   resetGameplay();

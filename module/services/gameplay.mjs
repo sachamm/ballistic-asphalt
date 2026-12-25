@@ -1522,7 +1522,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
 async function applyEffectHit(person,hit,progress) {
   if(person.type!=="driver")throw new Error(`${person.name} is not a person, so temporary effects cannot be applied; nothing was applied. ${RECONCILE}`);
   if(stepDone(person,progress,"effects")!==undefined)return `${person.name}: ${hit.cause} effects from this hit already applied`;
-  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}`,phaseOffset:hit.phaseOffset??0});
+  const {update,report}=afflictionUpdate(person,hit.personalEffects,{cause:`${hit.cause}, effect 1d6 ${hit.effectRoll}${hit.effectBonus?` +${hit.effectBonus} for solid cover`:""}`,phaseOffset:hit.phaseOffset??0});
   await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
   return report;
 }

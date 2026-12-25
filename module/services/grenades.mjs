@@ -363,7 +363,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     if(exposure.status==="gm"){gm.push(`${person.name} (${GM_REASONS[exposure.reason]??exposure.reason})`);return;}
     const roll=await deps.roll("1d6"),effects=concussionOutcome(exposure,roll.total),parts=[];
     if(exposure.injury){hits.push({actorUuid:person.uuid,amount:exposure.injury,dice:[],personalBurst:true,cause,...extra});parts.push(`${exposure.injury} personal damage queued`);}
-    if(Object.values(effects).some(value=>value>0))hits.push({actorUuid:person.uuid,personalEffects:effects,effectRoll:roll.total,phaseOffset:1,cause,...extra});
+    if(Object.values(effects).some(value=>value>0))hits.push({actorUuid:person.uuid,personalEffects:effects,effectRoll:roll.total,...(exposure.cover==="solid"?{effectBonus:5}:{}),phaseOffset:1,cause,...extra});
     parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${exposure.cover==="solid"?" +5 for solid cover":""}: ${effectText(effects)}`);
     reports.push(`${person.name}: ${parts.join("; ")}`);
   };
@@ -382,7 +382,7 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
         if(distance>2+1e-8)continue;
         seen.add(actor.uuid);
         // The GM's cover marks: safe is complete solid cover (+5); peeking and rubble are for the GM. The holder has none against their own grenade.
-        const marked=grenade.heldBy===actor.uuid?"open":actor.system.pedestrian?.cover??"open",line=lineCover(token,shape.pose);
+        const holder=grenade.heldBy===actor.uuid,marked=holder?"open":actor.system.pedestrian?.cover??"open",line=holder?"open":lineCover(token,shape.pose);
         const cover=line==="solid"||marked==="safe"?"solid":["peeking","rubble"].includes(marked)?marked:line;
         await expose(actor,["solid","open"].includes(cover)?concussionExposure({kind:"onFoot",distance,cover}):{status:"gm",reason:cover});
         continue;
