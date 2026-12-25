@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A vault now lands on its roof or its wheels, depending on how far it flies
+  (Classic p. 18), at the speed it began at. Only the tires on the side it goes
+  over are damaged when it takes off, and its driver can't change speed in the
+  air.
 - Spinouts and rolls now end (Classic p. 18). Both are over when the vehicle
   stops, and the driver can try to recover from a spinout before that. A
   vehicle that stops on its side or roof, or without tires on three corners,

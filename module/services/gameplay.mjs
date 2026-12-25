@@ -100,7 +100,7 @@ import {phaseEndDebris,discardPhaseDebris,assertPhaseDebrisUsable,phaseEndInProg
 import {throwGrenade,throwOutGrenade,pickUpGrenade,setGrenadeTimer,resolveGrenades,loadGrenadeLauncher,fireGrenadeLauncher} from "./grenades.mjs";
 import {loadPersonalGrenadeLauncher,firePersonalGrenadeLauncher} from "./personal-grenade-launcher.mjs";
 import {assertMayUseWeapons,weaponUser,WEAPON_ACTIONS} from "../rules/weapon-use.mjs";
-import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit} from "../rules/crash-endings.mjs";
+import {rollEnding,rolledReason,spinRecovery,spinFacing,spinTurn,reverseLimit,rolledSide,vaultQuarters,vaultTire} from "../rules/crash-endings.mjs";
 import {controllerId,substituteOf,barredPassenger,barredSidecarRider,substituteManeuverRefusal,substituteSpeedRefusal,substituteWeaponRefusal,substituteDifficulty,substituteCoasts,controlsUsedMark,substituteSeat} from "../rules/substitute-driver.mjs";
 import {grenadeFlightCounters,grenadePhaseStatus} from "../rules/grenades.mjs";
 import {interiorComponents,interiorComponentDamage} from "../rules/grenade-interior.mjs";
@@ -279,6 +279,7 @@ function prepareSpeedChange(actor,payload,state) {
   const local=localState(actor,state);
   if(local.special)throw new Error("Complete the special maneuver before changing speed.");
   if(local.crash?.kind==="roll")throw new Error("A rolling vehicle is out of the driver's control until it stops.");
+  if(local.crash?.kind==="vault"&&local.crash.started)throw new Error("A vaulting vehicle is out of the driver's control.");
   if(local.rolledTo&&!local.rolledTo.drivable)throw new Error(rolledReason(local.rolledTo));
   if(readAirborne(local.airborne))throw new Error("A vehicle in flight cannot accelerate or decelerate until it lands.");
   // A cycle's only reverse is its rider pushing it at 2.5 mph (Classic p. 14).
@@ -3082,7 +3083,10 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="skid"&&local.skidPhase===phaseKey(state))throw new Error("A vehicle may skid only once per phase.");
   const allowance=movementSchedule(actor.system.speed)[state.phase-1],distance=Math.min(1,allowance-local.spent,...(flight?[airborneRemaining(flight)]:[]));
   if(distance<=0)throw new Error("The crash resolves in the next phase with movement.");
-  const vault=crash.kind==="vault"?{dice:ramDice(Math.abs(actor.system.speed)),modifier:damageModifier(designFor(actor).weight)}:null;
+  // A vault keeps the speed it began at and the inches it will fly; one already in flight without them lands as it used to.
+  const launch=crash.kind==="vault"&&!crash.started?{inches:crash.remaining,launchSpeed:Math.abs(actor.system.speed)}:{};
+  const flownInches=launch.inches??crash.inches,quarters=crash.kind==="vault"?vaultQuarters(flownInches):null;let landed="";
+  const vault=crash.kind==="vault"?{dice:ramDice(launch.launchSpeed??crash.launchSpeed??Math.abs(actor.system.speed)),modifier:damageModifier(designFor(actor).weight)}:null;
   const travel={...geometry.pose,rotation:crash.travelHeading};
   let result=movementPreview(travel,{distance}),skidCorner;result.rotation=geometry.pose.rotation;
   if(crash.kind==="fishtail") result=turnAtCorner(geometry.pose,crash.angle*crash.direction,geometry.length,geometry.width,true);
@@ -3129,8 +3133,8 @@ async function resolveCrash(actor,payload,state,user) {
   // preserves the serialized alpha behavior rather than reinterpreting a queue.
   if(crash.kind==="skid"&&crash.followup)next={...crash,distance:crash.followup,followup:0,deceleration:crash.followupDeceleration??0,tireDamage:"0"};
   if(crash.kind==="spin"||crash.kind==="roll")next={...crash};
-  if(crash.kind==="vault"&&crash.remaining>distance)next={...crash,remaining:crash.remaining-distance};
-  if(crash.tireDamage&&crash.tireDamage!=="0"&&(crash.controlled?!next:!crash.started))await damageTires(actor,crash.tireDamage);
+  if(crash.kind==="vault"&&crash.remaining>distance)next={...crash,...launch,remaining:crash.remaining-distance};
+  if(crash.tireDamage&&crash.tireDamage!=="0"&&(crash.controlled?!next:!crash.started))await damageTires(actor,crash.tireDamage,crash.kind==="vault"?{select:vaultTire(crash.direction)}:{});
   if(crash.damage) {
     const side=(crash.direction>0?["right","top","left","underbody"]:["left","top","right","underbody"])[(local.rollSide??0)%4];
     // Classic p. 24: rolling off-road (the vehicle's road surface) does 1d-2.
@@ -3146,7 +3150,11 @@ async function resolveCrash(actor,payload,state,user) {
   if(crash.kind==="vault"&&!next) {
     const dice=vault.dice;
     const damage=(await roll(dice.count?`${dice.count}d6${dice.modifier<0?dice.modifier:""}`:"0")).total;
-    await damageVehicle(actor,{side:"top",amount:Math.floor(damage*vault.modifier),collision:true},state);
+    const amount=Math.floor(damage*vault.modifier),side=quarters==null?"roof":rolledSide(quarters,crash.direction);
+    // On its wheels, each tire takes the damage, as after a roll over an edge (p. 16); without tires the underbody does.
+    if(side==="wheels"&&actor.system.tires.some(tire=>tire.value>0))await damageTires(actor,String(amount));
+    else await damageVehicle(actor,{side:side==="wheels"?"underbody":"top",amount,collision:true},state);
+    landed=`, landing on its ${side} for ${amount} damage${side==="wheels"?" to each tire":""}`;
     for(const person of occupants(actor,state))await injurePerson(person,1,state,{physicalImpact:true,cause:"vault landing"});
     next={kind:"roll",total:crash.total,direction:crash.direction,travelHeading:crash.travelHeading,deceleration:20,damage:"1d6",firePenalty:null};
   }
@@ -3160,7 +3168,7 @@ async function resolveCrash(actor,payload,state,user) {
   const followUp=next?{...next,...(newCrash?{}:{started:true})}:null;
   // The speed the crash move began at: a drop over an edge leaves with it.
   const dropSpeed=actor.system.speed;
-  const finish=()=>actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,flown)}:{}),phase:phaseKey(state),spent:local.spent+flown,maneuvered:local.maneuvered||crash.kind==="skid",crash:clone(followUp),rollSide:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
+  const finish=()=>actor.update({"system.speed":speed,"system.turnState":replace({...clone(actor.system.turnState),...(flight?{airborne:airborneTravel(flight,flown)}:{}),phase:phaseKey(state),spent:local.spent+flown,maneuvered:local.maneuvered||crash.kind==="skid",crash:clone(followUp),rollSide:landed&&quarters!=null?quarters:(local.rollSide??0)+(crash.kind==="roll"?1:0),firePenalty:newCrash?next.firePenalty:crash.firePenalty,trace:[...(local.trace??[]),...path],...(crash.kind==="skid"?{skidPhase:phaseKey(state)}:{})})});
   // In flight the follow-up is confirmed; a lost write is reported for the GM.
   if(!flight)await finish();
   else {
@@ -3179,7 +3187,7 @@ async function resolveCrash(actor,payload,state,user) {
   if(!flying)road.push(...await settleSurfaceRegion(actor,token,{tokenPose,refresh:refreshHandlingEquipment,from:path[0],to:zoneOutcome.end??result,halted:zoneOutcome.halted??null}));
   if(!flying)road.push(...await settleEdges(actor,token,{path,dropSpeed,tokenPose,to:zoneOutcome.end??result,halted:zoneOutcome.halted??null,state,roll,tumbling:["roll","vault"].includes(crash.kind),hazard:difficulty=>applyControl(actor,difficulty,2,state,crash.travelHeading)}));
   state.movementStarted=true;await saveEncounter(state);clearPreview();
-  return `${actor.name}: resolved ${crash.kind}.${road.length?` ${road.join("; ")}.`:""}`;
+  return `${actor.name}: resolved ${crash.kind}${landed}.${road.length?` ${road.join("; ")}.`:""}`;
 }
 
 // One shot's aim, read synchronously; `key` is compared before the dice and before the commit.
