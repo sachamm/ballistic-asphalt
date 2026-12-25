@@ -36,19 +36,18 @@ only used here to spot duplicates.
   adventures. They were searched for rule wording: dice, hit rolls, damage,
   hazards, speeds, weights and Car Wars statistics. A rule written without any of
   those words could have been missed.
-- Every figure in "Rules worth keeping", and every edition difference except the
+- Every figure in "Rules found", and every edition difference except the
   windjammer's, was compared with the rendered page. The Classic side of those
   differences comes from the publisher's digital text.
 - The duplicates and the expressive material were identified from extracted text
   only. A duplicate means the same item is named in the other book. Its figures
   were not compared, so take them from that book through #26.
-
 - The readable pages of Vehicle Guide 3 hold stock vehicles and one suggestion
   (p. 2, checked on the page): in stock-vehicle arena events, only allow armor to be
   moved between sides, and not on a vehicle with a ram plate. That is a house rule
   for a GM, so it is not passed on.
 
-## Rules worth keeping
+## Rules found
 
 "Needs" is what the system would have to gain first.
 
@@ -160,6 +159,9 @@ In suggested order:
 4. **Slopes, portable bridge and barge:** [issue #28](https://github.com/sachamm/ballistic-asphalt/issues/28).
 5. **Cryogenic unit:** [issue #27](https://github.com/sachamm/ballistic-asphalt/issues/27).
 6. **Missing books and pages:** [issue #24](https://github.com/sachamm/ballistic-asphalt/issues/24).
+
+Holding someone at gunpoint, finding a hidden person and the batting match are
+recorded only and not passed on.
 
 Issue #29 stays open until the titles marked "Not finished" and "Not started" can
 be read.
