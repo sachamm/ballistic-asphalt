@@ -4,6 +4,9 @@ const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {powerSupplyRefusal,rechargeCost} from "../rules/power-supply.mjs";
 import {fuelSupplyView} from "../rules/fuel-supply.mjs";
+import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
+import {gasEngineOf} from "../rules/gasoline.mjs";
+import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
 import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview } from "../services/gameplay.mjs";
@@ -425,6 +428,8 @@ function recordSheet(Base) {
         purchaseBeamBattery: function() {return this._command("purchaseEnginePart",{person:this._input("mechanic"),tools:this._input("serviceTools"),part:"beamBattery"});},
         changeTireType: function() {return this._command("changeTireType",{person:this._input("mechanic"),tools:this._input("serviceTools"),...this._tireChangeRequest()});},
         rechargePower: function() {return this._command("service",{operation:"recharge"});},
+        repairEngineFault: function() {return this._command("service",{operation:"repairFault",target:this._input("engineFaultEngine"),fault:this._input("engineFault"),person:this._input("mechanic"),tools:this._input("serviceTools")});},
+        payEngineUpkeep: function() {return this._command("service",{operation:"upkeep",months:this._input("upkeepMonths",true)});},
         refuelTanks: function() {return this._command("service",{operation:"refuel",gallons:this._input("refuelGallons")});},
         recordTrip: function() {return this._command("service",{operation:"trip",miles:this._input("tripMiles",true),speed:this._input("tripSpeed",true)});},
         removeSidecar: function() {return this._command("service",{operation:"removeSidecar",person:this._input("mechanic"),tools:this._input("serviceTools")});},
@@ -618,7 +623,7 @@ function recordSheet(Base) {
       const help=this.element?.querySelector("[data-service-unavailable]"),button=this.element?.querySelector('[data-action="service"]');
       if(!help||!button)return;
       const document=this.document,selection=Object.fromEntries(Object.entries(SERVICE_INPUTS).map(([key,input])=>[key,this._input(input)]));
-      const state=encounter(),text=serviceAvailabilityText({vehicle:document,user:game.user,active:state.active,encounterRules:state.rules,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items)});
+      const state=encounter(),text=serviceAvailabilityText({vehicle:document,user:game.user,active:state.active,encounterRules:state.rules,selection,actors:game.actors,resolveUuid:uuid=>foundry.utils.fromUuidSync(uuid),designFor:items=>designFor(document,items),publications:worldPublications()});
       if(help.textContent!==text)help.textContent=text;
       help.hidden=!text;
       if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
@@ -1857,6 +1862,7 @@ function recordSheet(Base) {
         service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost(document.system.power),speed:document.system.topSpeed}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
+        engineCare:vehicle&&document.system.initialized?engineCare(document):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
@@ -1954,6 +1960,14 @@ function armorTypeChangeOffer(actor) {
   const types=Object.keys(ARMOR).map(type=>{const plan=section(type);return {value:type,label:plan?`${type}: $${plan.total} for the body ($${plan.surcharge} retrofit surcharge)`:type};});
   const points=FACINGS.reduce((sum,facing)=>sum+(actor.system.armor?.[facing]?.max??0),0);
   return {types,text:`Replaces every plastic armor point of the chosen section (the body has ${points} ${design.armorType??"plastic"} points${design.sidecar?`; the sidecar's armor is ${design.sidecarArmorType??"plastic"}`:""}) with the new type at its per-point price, plus the 10% retrofit charge on points beyond the original design's. The old points go to the parts inventory, where they can be sold or transferred. The vehicle can't start an encounter until every new point is installed. After the first build the armor type changes only this way.`};
+}
+
+// An installed combustion engine's faults and upkeep, for Campaign service (issue #28).
+function engineCare(actor) {
+  const engine=gasEngineOf(actor.items.contents);
+  if(!engine)return null;
+  let enginePrice=0;try{enginePrice=plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]);}catch{/* an unreadable design shows no prices */}
+  return engineCareView(engine,{enginePrice,racing:isRacingBody(actor.system.design.body),dueltrack:worldPublications().has(DUELTRACK)});
 }
 
 // The same family's power unit types, each with its price; the design's own type is selected.

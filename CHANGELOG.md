@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A combustion engine's faults can now be repaired as a service job
+  (Compendium, second edition, 1990, p. 53). A new publication switch,
+  Dueltrack (1986), adds the cooling and fuel fault repairs, fuel tank repair
+  and monthly engine upkeep (pp. 8-9).
 - A combustion-engined vehicle can now buy a replacement or different
   combustion engine with chosen modifications, more fuel tanks and a beam
   battery through the paid services, in worlds that allow the Compendium,

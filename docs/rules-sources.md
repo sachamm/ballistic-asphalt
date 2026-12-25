@@ -7918,9 +7918,8 @@ into the existing end-of-turn update with the vehicle's other fields.
   They are not laid on the scene automatically yet.
 - Wear faults count only turns in an encounter. The hour, ten-minute and
   two-minute rechecks between encounters are left to the GM.
-- Repairing a fault (the table's job difficulties, the tenth of the engine's
-  price for a saved oil fault, garage-only transmission work) is not built. A
-  GM clears a fault by editing the engine.
+- Repairing a fault came later: see "Repairing engine faults and fuel tanks,
+  and engine upkeep" below.
 - Fire's own damage to the engine each turn rolls no fault.
 - The boost bottle's fault roll at -3 comes with the bottle.
 
@@ -8472,3 +8471,74 @@ in `module/rules/purchases.mjs`. Service: `plantPurchaseRequest` and
 `purchaseEnginePart` in `module/services/purchases.mjs`, the release in
 `module/services/inventory-service.mjs`. Tests:
 `tests/engine-purchase.test.mjs`.
+
+## Repairing engine faults and fuel tanks, and engine upkeep, December 25, 2026 (Issue #28)
+
+**Source.** Compendium, second edition (1990), p. 53, for the repair job each
+row of the fault table names. Dueltrack (1986), pp. 8-9, for what the
+Compendium leaves out: the cooling and fuel faults' repairs, a fuel tank's
+repair and the engine's monthly upkeep. Dueltrack is a new publication
+switch (`dueltrack-1986`), off until the world's GM allows it.
+
+**What it does.**
+- *Repair fault* is a service job on the installed engine, between
+  encounters, with a mechanic and tools like any repair. One success removes
+  the chosen fault.
+  - The four wear faults: an Easy job for the mildest, Medium for the other
+    three. No parts charge.
+  - A transmission fault: a Hard job, garage tools only. Its lost speed
+    returns with the repair.
+  - An oil fault: a Medium job at a tenth of the engine's price.
+  - A cooling fault (Dueltrack): an Easy job at a tenth of the engine's price.
+  - A fuel fault (Dueltrack): a Medium job at one die x 10% of the engine's
+    price. A repaired one lets a stopped engine start again.
+  - A breakdown has no repair. The engine is replaced.
+- *A fuel tank's repair* (Dueltrack) is an Easy job at a tenth of the empty
+  tank's price for each point restored.
+- *Engine upkeep* (Dueltrack) is paid by the month: $100 for a duelling
+  vehicle, $500 for a racing one. It needs no mechanic.
+- Without Dueltrack, a cooling fault, a fuel fault and a fuel tank cannot be
+  repaired through the services, and upkeep is not offered. The refusal says
+  so and names the setting.
+
+**How it is saved.** The fault's removal, the service record and the payment
+are one update of the vehicle through the funds ledger, read back before
+anything is reported. Every die is rolled first and the engine is read again
+after the rolls. No new field is stored and no migration is needed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+54. *The engine's price is the design's engine with its modifications.* Each
+    share of "the engine's cost" is taken from that.
+55. *The wear and transmission repairs cost no parts.* The Compendium's table
+    gives each a job and no price.
+56. *One success clears one fault.* A failed job costs its time and no parts.
+57. *The funds must cover the most a fuel fault's repair can cost (60% of the
+    engine's price) before its die is rolled*, so a roll can never be refused
+    for money afterwards.
+58. *A ruined or destroyed engine's faults cannot be repaired.* A seized
+    engine is replaced. So "shut off in time" for the oil and cooling faults
+    means the engine has not seized.
+59. *A tank repaired to its full DP is whole again*: losing all its DP later
+    is a first breach.
+60. *A racing vehicle, for upkeep, is one built on a racing body.* Dueltrack
+    does not say how to tell the two apart.
+61. *Upkeep has no effect in play.* The book gives a price and no penalty for
+    skipping it, so paying it is only recorded.
+62. *Damage to the engine itself keeps the Compendium's power-unit repair*
+    (a Hard job at the general repair price). Dueltrack's Medium job at a
+    tenth of the engine's price a point is not used, because the Compendium
+    is the later book.
+
+**Limits.**
+- Dueltrack's salvage values (roadside parts at half the engine's price, each
+  usable on a 1 in 6; a whole engine sold from a garage at 80%) are not
+  built. They differ from the quarter-price sale Sacha ruled on 2026-12-23.
+  *Open for Sacha.*
+- Wear faults' rechecks between encounters are still left to the GM.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `module/rules/engine-repair.mjs`, `serviceDifficulty` in
+`module/rules/maintenance.mjs`. Service: `module/services/engine-repair.mjs`,
+the tank branch of `performService` in `module/services/maintenance.mjs`,
+the upkeep branch of `fuelService` in `module/services/fuel-supply.mjs`.
+Tests: `tests/engine-repair.test.mjs`.

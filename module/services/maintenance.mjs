@@ -24,13 +24,16 @@ import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {itemPatch} from "./person-update.mjs";
 import {reasonedError,gmNotice,failureText} from "./gm-notice.mjs";
+import {DUELTRACK,tankRepairCost} from "../rules/engine-repair.mjs";
+import {repairEngineFault} from "./engine-repair.mjs";
+import {worldPublications} from "./publications.mjs";
 
 export async function performService(actor,payload,state,user,roll,designFor,recalculate) {
   // Players run refit on their own cars (Sacha, 2026-12-24); the active GM's client checks, rolls and writes.
   assertRefitRequester(actor,user);
   if(state.active)throw new Error("Resolve service work between encounters.");
   if(POWER_OPERATIONS.includes(payload.operation))return powerService(actor,payload);
-  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor"],"service operation");
+  const action=choice(payload.operation,["repair","juryRig","salvage","reload","replaceDisposable","installPart","salvageTire","replaceTire","transferStock","removeSidecar","removeArmor","repairFault"],"service operation");
   if(action==="transferStock")return transferInventory(actor,payload,user);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
@@ -40,6 +43,7 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   assertPortableShop(actor,payload.tools);
   if(["installPart","salvageTire","replaceTire"].includes(action))return inventoryService(actor,payload,person,roll,designFor,recalculate);
   if(action==="removeSidecar")return removeSidecar(actor,payload,person,roll,recalculate);
+  if(action==="repairFault")return repairEngineFault(actor,payload,person,roll,recalculate);
   if(action==="removeArmor")return removeArmor(actor,payload,person,roll,recalculate,designFor);
   const guardTarget=payload.target?.startsWith("guard:")?payload.target.split(":"):null;
   if(guardTarget&&guardTarget.length!==3)throw new Error("Choose a wheelguard armor layer.");
@@ -81,7 +85,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   }
   const job=action==="replaceDisposable"?(pending?"repair":"salvage"):action;
   if(!["salvage","reload","replaceDisposable"].includes(action)&&brokenLink(item))throw new Error(BROKEN_LINK_MESSAGE);
-  const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass});
+  const tank=!armor&&fuelTankItem(item);
+  const difficulty=serviceDifficulty({action:job,type:item?.type,kind:armor?"armor":item.system.kind,repairClass:item?.system.repairClass,tankRepair:worldPublications().has(DUELTRACK)});
   const restoration={...resource,juryRigged:item?.system.juryRigged??false,action,armor};
   if(!["salvage","reload","replaceDisposable"].includes(action))restoreDurability({...restoration,success:false});
   if(action==="repair") {
@@ -89,7 +94,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
     const originalCost=armor?0:item.system.kind==="plant"?plantPrice(actor.system.design.plant,actor.system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:actor.system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(actor.system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
-    cost=repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
+    // A fuel tank's point costs a tenth of the empty tank's price (Dueltrack p. 9), not the general repair price.
+    cost=tank?tankRepairCost(originalCost):repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
     if(cost>0&&funds()<cost)throw new Error(`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   const {tools,portableShop}=await resolvePortableShop(actor,person,payload.tools,roll);
@@ -129,7 +135,8 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
       const result=restoreDurability({...restoration,success:true});
       if(guardTarget)patches.push(itemPatch(item,{[`system.${guardResource}.value`]:result.value,"system.durability.value":result.value+item.system[guardLayer==="metal"?"guardArmor":"guardMetal"].value>0?1:0}));
       else if(armor)actorEffects[facing.path]=result.value;
-      else patches.push(itemPatch(item,{"system.durability.value":result.value,"system.juryRigged":result.juryRigged}));
+      // A tank repaired to its full DP is whole again: a later loss of all its DP is a first breach (issue #28).
+      else patches.push(itemPatch(item,{"system.durability.value":result.value,"system.juryRigged":result.juryRigged,...(tank&&action==="repair"&&result.value===resource.max&&item.system.gas?.breached===true?{"system.gas.breached":false}:{})}));
     }
   }
   const insufficient={reload:`Reloading requires $${cost} from the vehicle's service funds.`,replaceDisposable:`Replacement requires $${cost} from service funds.`,repair:`Repair parts require $${cost} from the vehicle's service funds.`}[action];

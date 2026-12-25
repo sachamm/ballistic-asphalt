@@ -8,12 +8,13 @@ import {assertSupportedRecord} from "./rule-admission.mjs";
 import {gasEngineOf} from "../rules/gasoline.mjs";
 import {fuelService} from "./fuel-supply.mjs";
 
-export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel"]);
+export const POWER_OPERATIONS=Object.freeze(["recharge","trip","refuel","upkeep"]);
 export async function powerService(actor,payload) {
   assertSupportedRecord(actor);
   // A combustion engine burns fuel on a trip, buys fuel, and recharges only its beam battery (issue #28).
   if(gasEngineOf(actor.items.contents))return fuelService(actor,payload);
   if(payload.operation==="refuel")throw new Error("Only a combustion-engined vehicle takes on fuel.");
+  if(payload.operation==="upkeep")throw new Error("Only a combustion engine has monthly upkeep.");
   const refusal=powerSupplyRefusal(actor.system,actor.items.contents);if(refusal)throw new Error(refusal);
   const {value,max}=actor.system.power,service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];

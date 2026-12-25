@@ -26,7 +26,7 @@ function admissionBlocker(records) {
 // finds the mechanic by id and `resolveUuid` the transfer destination.
 // Returns the explanation text, or "" when nothing these checks cover would
 // refuse the selection.
-export function serviceAvailabilityText({vehicle,user,active,encounterRules,selection,actors,resolveUuid,designFor}) {
+export function serviceAvailabilityText({vehicle,user,active,encounterRules,selection,actors,resolveUuid,designFor,publications}) {
   try{
     // The form is offered only between encounters, where the dispatcher's
     // participant checks do not run.
@@ -43,7 +43,7 @@ export function serviceAvailabilityText({vehicle,user,active,encounterRules,sele
     const owned=vehicle.testUserPermission?.(user,"OWNER")?null:{reason:"You must own this vehicle.",remedy:""};
     const result=admissionBlocker([mechanic,destination?.actor??destination])??owned??serviceBlocker({
       vehicle,user,active,operation:selection.operation,target:selection.target,tire:Number(selection.tire??0)-1,tools:selection.tools,
-      items:vehicle.items.contents,system:vehicle.system,mechanic,destination,vehicleUuid:vehicle.uuid,designFor
+      items:vehicle.items.contents,system:vehicle.system,mechanic,destination,vehicleUuid:vehicle.uuid,designFor,publications
     });
     return result?`${PREFIX}${sentence(result)}`:"";
   }catch{
