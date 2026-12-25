@@ -80,15 +80,29 @@ async function startDrying(actor,plant,{stamp,roll}) {
 // an encounter's move or end of turn. `counters` lists the vehicle's counters
 // (its own token, or every linked one on every scene); `water(token)` is the
 // water under one. The state is read again here, so repeated or stale moves
-// roll nothing more once the record has changed.
+// roll nothing more once the record has changed. A drying unit whose time
+// has passed on the world clock (the clock's hook not yet run) is dried out
+// here rather than drowned again. Water that can't be read (null) settles
+// nothing, as at an end of turn.
+const notedCounters=new Set();
 export async function settleDrowningOutside(actor,{counters,water,stamp,roll}) {
   if(actor?.type!=="vehicle"||actor.system.destroyed)return [];
   const plant=plantOf(actor),state=plant&&drownedState(plant.system);
   if(!state)return [];
   try {
+    if(!state.wet&&dryingDue(plant.system,worldTime()))return [await dryOut(actor,plant,worldTime())];
     const list=counters();
-    if(list.length!==1)return state.wet?[`${actor.name}: moved out of an encounter with ${list.length?"several linked counters":"no counter on any scene"}, so its drowned power unit is not settled from the map; the GM clears it by hand`]:[];
-    const deep=pastDepthLimit(actor,water(list[0]));
+    if(list.length!==1) {
+      // Several linked counters: noted once per drowned state, and only while
+      // a counter is out of the deep water (so the GM has something to clear).
+      const key=`${plant.uuid??actor.uuid}:${state.stamp}`;
+      if(!state.wet||notedCounters.has(key)||(list.length&&list.every(token=>pastDepthLimit(actor,water(token)??[]))))return [];
+      notedCounters.add(key);
+      return [`${actor.name}: moved out of an encounter with ${list.length?"several linked counters":"no counter on any scene"}, so its drowned power unit is not settled from the map; the GM clears it by hand`];
+    }
+    const regions=water(list[0]);
+    if(regions==null)return [];
+    const deep=pastDepthLimit(actor,regions);
     if(deep){if(state.wet)return [];const line=await drownPlant(actor,stamp);return line?[line]:[];}
     if(!state.wet)return [];
     return [await startDrying(actor,plant,{stamp,roll})];
@@ -119,6 +133,11 @@ function everyVehicle() {
 
 // The world clock moved (updateWorldTime, active GM): every drying power unit
 // whose time has come dries out. Returns the report lines.
+// Clears a drying unit whose time has come, read back. Returns the report line.
+async function dryOut(actor,plant,time) {
+  await plant.update({"system.drowned":{...DRY,stamp:`dried:${time}`}});
+  return drownedState(plant.system)?`${actor.name}: the power unit's drying time has passed, but its dry state was not confirmed saved; GM checks it`:`${actor.name}: the power unit has dried out and works again.`;
+}
 export async function dryOutPlants(time=worldTime()) {
   if(typeof time!=="number"||!Number.isFinite(time))return [];
   const lines=[];
@@ -126,8 +145,7 @@ export async function dryOutPlants(time=worldTime()) {
     const plant=plantOf(actor);
     if(!plant||!dryingDue(plant.system,time))continue;
     try {
-      await plant.update({"system.drowned":{...DRY,stamp:`dried:${time}`}});
-      lines.push(drownedState(plant.system)?`${actor.name}: the power unit's drying time has passed, but its dry state was not confirmed saved; GM checks it`:`${actor.name}: the power unit has dried out and works again.`);
+      lines.push(await dryOut(actor,plant,time));
     } catch(error) {
       console.warn("ballistic-asphalt | drying out failed",error);
       gmNotice(`${actor.name}: the power unit's drying time has passed, but it was not cleared: ${failureText(error)}.`);
