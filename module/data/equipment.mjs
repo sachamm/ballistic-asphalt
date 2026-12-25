@@ -205,13 +205,15 @@ PRESETS.superRocket.flags["ballistic-asphalt"].supplementalSources = [{publicati
 // labelled with the Compendium page, so a Classic weapon's own entry never
 // changes. A single-shot rocket has no separate ammunition, so its factors
 // apply to the rocket itself.
-export const AMMUNITION_VARIANTS = Object.freeze({
+export const AMMUNITION_VARIANTS = {
   highDensity: {label: "high-density rounds", page: 80, weapons: ["gun", "rotary", "cannon"], perDie: 1, costFactor: 2, weightFactor: 2},
   shapedCharge: {label: "shaped-charge shells", page: 80, weapons: ["recoilless", "antiArmor"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
   sabot: {label: "sabot shells", page: 80, weapons: ["antiArmor"], perDie: 2, costFactor: 2, weightFactor: 1.5, noBurst: true},
   armorPiercing: {label: "armor-piercing warhead", page: 80, weapons: ["rocket", "lightRocket", "mediumRocket", "miniRocket", "rocketPod", "microLauncher", "launcher"], perDie: 1, costFactor: 1.5, weightFactor: 1, noBurst: true},
   // Fire modifier one higher and a burn duration of 1 (pp. 31 and 81).
-  highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1},
+  // The igniting oil dispenser takes the same fuel; its slick then burns for two turns (the `highTemperature` field load).
+  highTemperature: {label: "high-temperature fuel", page: 81, weapons: ["flame", "heavyFlame", "lightFlame", "burningOil"], perDie: 2, costFactor: 4, weightFactor: 1.5, fireModifier: 1, burnDuration: 1,
+    byWeapon: {burningOil: {fieldLoad: "highTemperature"}}},
   // Normal damage, but 1 point less to fireproof armor; fire modifier 2 for one turn (p. 81).
   incendiary: {label: "incendiary rounds", page: 81, weapons: ["gun", "rotary", "cannon"], perDie: 0, costFactor: 1.5, weightFactor: 1, fireModifier: 2, burnDuration: 1, fireproofLess: 1},
   // Double damage to people on foot, normal to everything else; five times the price, same weight (p. 80).
@@ -231,7 +233,20 @@ export const AMMUNITION_VARIANTS = Object.freeze({
       microLauncher: {ammoCost: 35, ammoWeight: 6, fireModifier: 2, burnDuration: 1},
       launcher: {ammoCost: 60, ammoWeight: 11, fireModifier: 3, burnDuration: 2}
     }}
+};
+// Loads for the mine and spike layers (pp. 80-81). Each has a printed price and weight for one round and its own
+// effect on the field it lays (module/rules/hazards.mjs); `damage` is what the entry shows.
+Object.assign(AMMUNITION_VARIANTS, {
+  // 1d-1 to solid tires, 1d+1 to the others; the counter goes once they are set off.
+  explosiveSpikes: {label: "explosive-tipped spikes", page: 80, weapons: ["spikes"], perDie: 0, ammoCost: 50, ammoWeight: 5, damage: "1d6+1", fieldLoad: "explosive"},
+  // Weighted imitations: no effect.
+  dummyMines: {label: "dummy mines", page: 80, weapons: ["mine"], perDie: 0, ammoCost: 10, ammoWeight: 5, damage: "0", fieldLoad: "dummy"},
+  // A plain mine's damage, set off from half an inch away.
+  wideTriggerMines: {label: "wide-trigger mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 150, ammoWeight: 10, damage: "2d6", fieldLoad: "wideTrigger"},
+  // 1d+3 to tires, 1d-2 to the underbody.
+  flatChargeMines: {label: "flat-charge mines", page: 81, weapons: ["improvedMine"], perDie: 0, ammoCost: 100, ammoWeight: 10, damage: "1d6-2", fieldLoad: "flatCharge"}
 });
+Object.freeze(AMMUNITION_VARIANTS);
 const diceIn = formula => Number(/^(\d{1,3})d6/.exec(formula)?.[1] ?? 0);
 // "2d6-1" with +1 a die becomes "2d6+1"; a flat number has no dice and is unchanged.
 export function damageWithDieBonus(formula, perDie = 0) {
@@ -249,7 +264,8 @@ for (const [variant, general] of Object.entries(AMMUNITION_VARIANTS)) for (const
   const supplemental = structuredClone(base.flags["ballistic-asphalt"].supplementalSources ?? []).filter(entry => !spec.noBurst || !entry.fields?.includes("burstRadius"));
   const {supplementalSources: _dropped, ...kept} = preset.flags["ballistic-asphalt"];
   preset.flags["ballistic-asphalt"] = {...kept, source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
-  data.damage = damageWithDieBonus(data.damage, spec.perDie);
+  data.damage = spec.damage ?? damageWithDieBonus(data.damage, spec.perDie);
+  if (spec.fieldLoad) data.fieldLoad = spec.fieldLoad;
   if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);
   // A printed price and weight for the round replace the factors.
   if ((spec.ammoCost === undefined) !== (spec.ammoWeight === undefined)) throw new Error(`${weaponKey} ${variant} needs both a price and a weight for its round.`);

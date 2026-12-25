@@ -26,7 +26,7 @@ import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
-import { zoneContact, zoneEffect, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
+import { zoneContact, zoneEffect, zoneProximity, fieldLoad, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
 import {performService} from "./maintenance.mjs";
 import {garageToolsNote} from "../rules/refit-access.mjs";
@@ -880,7 +880,7 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
   summaries.push(...terrain.reports);
   const samples=sampleMovementPath(path),stamp=phaseStamp(state);
   const fields=roadZones(token.parent,geometry.scale,state,{token}).map(zone=>{
-    const mine=["mine","improvedMine"].includes(zone.data.kind),proximity=["mine","improvedMine","spikes"].includes(zone.data.kind)?0.25:0;
+    const mine=["mine","improvedMine"].includes(zone.data.kind),proximity=zoneProximity(zone.data.kind,zone.data.load);
     if(["mine","improvedMine","spikes"].includes(zone.data.kind)&&path.length<2)return {zone,mine,proximity,ignored:true};
     // Remote-only mines go off only by remote control (Classic p. 32), and a field already gone off never goes off again.
     if(remoteOnly(zone.data)||mineGoneOff(token.parent,zone.drawing,state))return {zone,mine,proximity,ignored:true};
@@ -997,7 +997,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   const contacts={...(zone.data.contacts??{})},stamp=phaseStamp(state);
   field.contacts=contacts;
   const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
-  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid"});
+  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid",load:zone.data.load});
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
@@ -1069,7 +1069,9 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   if(fieldHazard&&!checked.includes(actor.uuid)&&path.length>1)summaries.push(await applyControl(actor,fieldHazard,2,state,headingOf(at),{road:false,onLoss,inherit:inheritAt(at)}));
   if(effect.painted){await actor.update({"system.turnState.paintedUntil":state.turn+3});summaries.push(`${actor.name}: paint coating recorded`);}
   if(effect.consumed){
-    summaries.push(await removeMineCounter(token.parent,zone.drawing));field.consumed=true;return summaries;
+    // Spikes that went off are recorded like a mine field, so a counter that cannot be removed stays spent.
+    if(!mine)state.detonatedMines=[...(state.detonatedMines??[]),mineFieldKey(token.parent,zone.drawing)];
+    summaries.push(await removeMineCounter(token.parent,zone.drawing,mine?"mine":"spike"));field.consumed=true;return summaries;
   }
   contacts[actor.uuid]={kind:zone.data.kind,stamp};
   return summaries;
@@ -3482,14 +3484,14 @@ function remoteMineRecord(actor,weapon) {
   return ["mine","improvedMine"].includes(weapon.system.kind)&&["remote","dual"].includes(trigger)?{trigger,layer:actor.uuid}:{};
 }
 // A gone-off mine's counter, removed and judged by read-back; a removal cancelled or rejected is reported for the GM (the field stays gone off).
-async function removeMineCounter(scene,drawing) {
+async function removeMineCounter(scene,drawing,noun="mine") {
   // Flagged spent first, so a counter whose removal fails stays spent in later encounters too.
   const spent=await markMineSpent(drawing);
   const removed=await confirmedWrite(()=>scene.deleteEmbeddedDocuments("Drawing",[drawing.id]),()=>!scene.drawings?.get?.(drawing.id));
-  if(removed.saved)return "mine field removed";
+  if(removed.saved)return `${noun} field removed`;
   // The report is public: the reason goes to the GM's notice only.
-  gmNotice(`The mine counter [${drawing.id}] could not be removed${removed.error?` (${rejectionText(removed.error)})`:" (the deletion did not read back)"}; remove it by hand.`);
-  return `the mine counter could not be removed; it is recorded as gone off${spent?"":" for this encounter only (its spent mark could not be saved)"}, and the GM removes it (the GM has the reason)`;
+  gmNotice(`The ${noun} counter [${drawing.id}] could not be removed${removed.error?` (${rejectionText(removed.error)})`:" (the deletion did not read back)"}; remove it by hand.`);
+  return `the ${noun} counter could not be removed; it is recorded as gone off${spent?"":" for this encounter only (its spent mark could not be saved)"}, and the GM removes it (the GM has the reason)`;
 }
 // A detonation save's outcome read back from the stored encounter: "landed", "absent", or "unknown" when it cannot be read.
 function goneOffRecord(state,key) {
@@ -3542,7 +3544,7 @@ async function detonateMines(actor,payload,state,user) {
   if(!(state.remoteMines??[]).some(entry=>matchesRemoteDeployment(entry,{key,layer:actor.uuid,kind:zone.data.kind,trigger:zone.data.trigger})))throw new Error("These mines have no remote-control deployment recorded in this encounter for this vehicle.");
   if(mineGoneOff(scene,zone.drawing,state))throw new Error("These mines have already gone off.");
   // Every die is rolled before the firing action is spent.
-  const effect=zoneEffect(zone.data.kind,{roll:1}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
+  const effect=zoneEffect(zone.data.kind,{roll:1,load:zone.data.load}),hits=[],summaries=[`${actor.name}: ${gunner.name} set off the ${roadNames[zone.data.kind]} field by remote control`];
   for(const {actor:other,tires,over,pose} of mineBlastTargets(scene,zone)) {
     const travelHeading=travelHeadingOf(pose,other.system.speed);
     for(const index of tires) {
@@ -3558,7 +3560,7 @@ async function detonateMines(actor,payload,state,user) {
     }
   }
   // As for contact detonation, a vehicle over the mine does not shield the burst.
-  const burst=await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true,levels:zone.levels});
+  const burst=effect.burst?await burstHits(scene,zone.pose,MINE_BURST_RADIUS,state,{ignoreOriginVehicle:true,levels:zone.levels}):{hits:[],reports:[]};
   summaries.push(...burst.reports);
   // The firing action (judged by read-back), then one save queuing the hits and recording the field as gone off; if that save does not land, the action is given back.
   // The counter is marked spent first, so a detonation save whose outcome cannot be read never leaves the field live.
@@ -4242,5 +4244,5 @@ function resolveDrop(actor,shot,{port,portDamage},state) {
   const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...hazardTiming(fieldKind,state),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-scale/4,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:scale/2,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
 }

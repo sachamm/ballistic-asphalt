@@ -7570,8 +7570,8 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 
 **Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
-(entered later, see "Squash-head shells" below), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
-smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
+(entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
+igniting-oil layers" below), flare, smoke and tear gas rockets, the other mine loads and fuses, and glowing paint.
 
 Tests: `tests/ammunition-variants.test.mjs`.
 
@@ -8006,6 +8006,48 @@ third, where a plain weapon earns +2 (`sustainedLimit` and `nextSustained` in `m
 A weapon holds one kind of round here, so tracers are entered only with plain rounds.
 
 Tests: `tests/ammunition-variants.test.mjs`.
+
+## Loads for the spike, mine and igniting-oil layers, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), pp. 80–81. Hidden in a world until its GM allows the publication. Names
+ours. Each load is its own catalogue entry: the layer itself, sold holding that load.
+
+| Entry | Layer | A round | What the field does | Page |
+|---|---|---|---|---|
+| Explosive-tipped spikes | Tire spike layer | $50, 5 lb | 1d+1 to each tire, 1d−1 to a solid tire; then the counter is gone. No burst. | 80 |
+| Dummy mines | Underbody mine layer | $10, 5 lb | Nothing. | 80 |
+| Wide-trigger mines | Reinforced mine layer | $150, 10 lb | A plain mine's damage (2d underbody, 1d tires), set off from ½ inch away where others need ¼ inch. | 81 |
+| Flat-charge mines | Reinforced mine layer | $100, 10 lb | 1d+3 to tires, 1d−2 to the underbody. | 81 |
+| High-temperature fuel | Igniting oil dispenser | 4× price, 1½× weight | 1d where the plain slick does 1d−2; fire modifier 4 for one more turn; the slick burns two turns. | 81 |
+
+**The rule.** The weapon carries the load (`fieldLoad`), the field it drops carries it too (`load` on the field's
+flag), and `zoneEffect`, `zoneProximity` and `hazardTiming` in `module/rules/hazards.mjs` read it. A field with no
+load, or with one its layer cannot hold, is the plain field, so every saved field and weapon is unchanged.
+
+**Decisions.**
+- Explosive spikes go off when plain spikes would strike: the same trigger die, the same tires. The page says only
+  that a vehicle hitting them sets them off. Solid tires take 1d−1 in place of the half damage plain spikes do to
+  them. Racing slicks still take double, since these are spikes. People on foot are treated as with plain spikes.
+- A set-off spike counter is removed the way a mine counter is, and is recorded as gone off if it cannot be removed.
+- Dummy mines roll the usual trigger die and report no effect. Set off by remote control they do nothing and
+  throw no burst. The entry's name and the field's data say what they are: Foundry sends both to every player, so
+  the deception is at the table, not in the data.
+- Wide-trigger mines keep the usual chances: 1–4 on direct contact, 1–2 from beside the counter.
+- Flat-charge and wide-trigger mines keep the burst every mine has; the page does not take it away.
+- High-temperature fuel: the page gives a burn duration of 1 and also says the burning oil lasts two turns. We
+  read the first as how long the fire modifier stays on a vehicle and the second as how long the slick burns
+  (ten phases after it lights, where the plain slick burns twenty-five). This is our reading of two sentences.
+
+**Not entered.**
+- Napalm mines: they must go off when a burning slick or flame cloud lies over them, and their fire is stopped only
+  by fireproof armor and fireproof tires together. Neither rule exists yet.
+- Beacon mines: they divert radar- and laser-guided weapons, which come in steps 6 and 10.
+- Proximity fuses: they go off when anything touches the counter and arm after a delay the owner sets between
+  fights. Fields here react only to vehicles' tires and have no arming clock.
+- Mixed loads in one magazine (Sacha's decision to leave for now).
+- The load is not on the item sheet; a custom layer gets one by starting from a catalogue entry.
+
+Tests: `tests/dropped-loads.test.mjs`.
 
 ## Designing a vehicle with a combustion engine, December 25, 2026 (Issue #28, step 4)
 
