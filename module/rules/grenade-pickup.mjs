@@ -14,6 +14,7 @@ export const grenadeInReach=(center,point)=>obstacleInReach(center,[point,point,
 // pedestrian's scene level (null without levels); `center` their position.
 export function grenadePickupRefusal(grenade,{scene,level=null,center}) {
   if(!grenade)return "Choose a live grenade lying on the ground.";
+  if(grenade.charge)return "A discharger's charge cannot be picked up.";
   if(grenade.insideVehicle)return "That grenade lies inside a vehicle; only its occupants can throw it out.";
   if(grenade.status!=="landed")return "A grenade in flight can't be picked up.";
   if(grenade.heldBy)return "That grenade is already in someone's hands.";

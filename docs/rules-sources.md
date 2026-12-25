@@ -10152,3 +10152,37 @@ fire that sets the mines off and for melted ice are in `module/rules/napalm-mine
   sets it, as with the other loads, and are then volatile too.
 
 Tests: `tests/napalm-mines.test.mjs`, `tests/dropped-loads.test.mjs`.
+
+## Dart-burst discharger, December 25, 2026 (Issue #27)
+
+Source: Compendium, second edition (1990), p. 85. Hidden in a world until its GM allows the publication. Name ours.
+
+| Entry | Price | Weight | Space | Effect |
+|---|---|---|---|---|
+| Dart-burst discharger | $50 | 5 lb | none | 1d to people on foot and exposed cycle riders within 2 inches; nothing to tires or vehicle parts |
+
+**The rule.** It is a discharger like the others: one shot, fixed to one facing, counted against that facing's
+limit, knocked off when the facing is hit. Fired, it lays no field. Its charge is recorded with the encounter's
+grenades as a needle charge lying at its burst point and due at the end of that phase (`burstCharge` on the weapon;
+helpers in `module/rules/dischargers.mjs`). The blast is the one the needle grenade already has (as built in
+`module/services/grenades.mjs`): one die, each person on foot within 2 inches, each exposed cycle rider
+within 2 inches, nothing else. The same cover applies: a vehicle or wall between the burst and a person shields them.
+
+**Decisions.**
+- The page does not say where the burst is centred. A charge on the front, rear or a side bursts 1/8 inch outside
+  the middle of that facing, so its own vehicle shields people on its far side. A charge on the top or underbody
+  bursts at the vehicle's centre and its own vehicle shields no one.
+- The burst resolves at the end of the phase it is fired in, with the other queued damage, at the point where the
+  vehicle was when it fired.
+- The firing vehicle is not spared: a cycle that fires one has its own exposed rider inside the burst. The page
+  spares no one, and its point-defense charge says outright that the firing vehicle is in the burst.
+- A burst point outside the scene is left to the GM, as for a grenade.
+- It is declared with the dropped solids, since it lays no cloud or slick.
+- Its record keeps the kind of the smoke discharger with `burstCharge` set; nothing reads that kind when it fires.
+
+**Not built.**
+- The point-defense charge (p. 85): 1d in a 1 inch burst, half to tires and vehicle parts, the firing vehicle's
+  armor included. The page does not say what the burst does to other vehicles' armor or how the halves round, and
+  no burst here damages vehicle parts by halves. Left for Sacha's reading.
+
+Tests: `tests/dart-discharger.test.mjs`.
