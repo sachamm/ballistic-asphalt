@@ -40,7 +40,7 @@ Exact physical printings still need to be recorded when comparing page reference
 | Original Car Wars / Pocket Box | Reprint bundles listed; edition audit pending. |
 | Car Wars Classic | Publisher's 2014 PDF available; partially implemented. Check earlier printings separately. |
 | Car Wars Deluxe Edition | Digital edition listed; physical printing and rules audit pending. |
-| Car Wars Compendium, first and second editions | Digital Compendium listed; exact edition/printing and page checks pending. |
+| Car Wars Compendium, first and second editions | Second edition (1990) owned as a full scan, [reconciled with Classic](reconciliation/compendium-1990.md). First edition not acquired. |
 | Truck Stop | Listed; reference and rules audit pending. |
 | Crash City | Listed; reference and rules audit pending. |
 | Dueltrack, including Chassis & Crossbow | Listed; reference and rules audit pending. |
@@ -95,6 +95,9 @@ Publisher references: [ADQ catalogue](https://warehouse23.com/collections/autodu
 Atlases also support GURPS; identify Classic mechanical content separately from
 setting prose and GURPS procedures. Audit other periodicals and official errata
 in a further bibliography pass rather than assuming ADQ is exhaustive.
+
+The [guide and road atlas audit](guide-atlas-audit.md) records which of these titles
+have been audited, the rules found in them and what is still missing.
 
 ## Scenarios, arenas and map supplements
 

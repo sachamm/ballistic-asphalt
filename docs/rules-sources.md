@@ -1456,7 +1456,8 @@ out the collision, and the fixed-obstacle collision command resolves it:
   breach, and a barrier is never breached.
 - Bumper spikes are not rolled, as for a ditch wall or rubble: they would add
   only to damage the barrier never takes. This also means they do not add to
-  the damage that is halved. Not ruled on.
+  the damage that is halved. The coordinator accepted this because Sacha ruled
+  the same way for ditch walls. It is not a ruling by Sacha on barriers.
 - The control hazard is the usual one for the collision: one level per 10 mph
   of speed lost in a Head-On, or per 10 mph of Swipe-Speed, at least D1.
 - A move that reaches a barrier stops there for the collision tools, as at a
@@ -1657,9 +1658,13 @@ Implementation policies and open obligations (distinct from source approval):
   refusal of other fall heights; see Fall heights between and beyond the
   printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
-  independent source-review signoff of the 16-row fall oracle, complete
-  contracts, Foundry service/scene persistence and live Foundry verification
-  remain open.
+  independent source-review signoff of the 16-row fall oracle and complete
+  contracts remain open.
+- The Foundry services and scene persistence are built: the jump-landing
+  command (#103), flight state between takeoff and landing (#111), fall
+  timing and impact (#211), and scene edges with corner, side, end and full
+  drops (#213, #216). See the sections below. Live Foundry verification
+  remains open and is tracked under #186.
 
 ### Jump-landing service command, December 20, 2026
 
@@ -2032,9 +2037,9 @@ integration, or world writes (respecting the #19 admission gate):
   vehicle use (`distance === 0`) extinguishes that vehicle's fire only on a 1.
   Offensive use within 0.5 inches blocks visibility like paint (`-2` to-hit for
   the remainder of the current turn plus three turns). Missing required dice
-  return `needs-roll` (`1d6`) rather than fabricating outcomes. Area geometry,
-  tire-versus-vehicle fire distinction, offensive duration edge cases, and
-  overlapping fire sources remain open contracts.
+  return `needs-roll` (`1d6`) rather than fabricating outcomes. The scene
+  workflow, with its area geometry and what counts as a fire, is recorded under
+  "Foam grenades, December 24, 2026".
 - **Exposed riders (`riderExposureProfile`, `exposedRiderGrenadeEffect`; Classic
   2014 pp. 28, 33, 35–36, 52; `damage.burst-effect`, `effects.concussion-grenade`,
   `effects.flechette-grenade`, `effects.flash-grenade`, `effects.tear-gas`,
@@ -2554,8 +2559,8 @@ malformed case records block the shop rather than raising its chance.
 Not implemented: a shop carried in a different vehicle from the one being
 repaired and cases carried by pedestrians. Campaign retrofit purchases of cases
 install at Easy, the salvage difficulty for unnamed parts (Sacha, 2026-12-23;
-see Issue #23 accessory installation). Interpretations
-to confirm: per-case pricing; the search is repeated for every attempt; a
+see Issue #23 accessory installation). Readings Sacha confirmed on December
+20, 2026: per-case pricing; the search is repeated for every attempt; a
 damaged (1 DP) case still counts; and a missing part leaves carried tools in use.
 
 Sacha requested all classic sourcebook data on December 2, 2026, using neutral
@@ -3121,7 +3126,7 @@ Straight movement and hazards are not maneuvers and take nothing. The vehicle's
 driver counts as blinded when its occupants are. The higher difficulty decides
 the control roll, and it is recorded as the phase's maneuver difficulty, as
 weather and oil already are. That record also sets the existing fire penalty
-for maneuvering, an interpretation to confirm. The move and speed reports say
+for maneuvering (confirmed by Sacha, December 20, 2026). The move and speed reports say
 when the +D3 applied.
 
 Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
@@ -3130,7 +3135,7 @@ target's installed lights in item order, and the chosen one must be working.
 A light on a detached sidecar can't be operated or targeted and has no effect.
 At phase end the hit reduces the
 light's DP. Page 59 does not route excess
-damage, so it is reported and not applied (an interpretation to confirm). The
+damage, so it is reported and not applied (confirmed by Sacha, December 20, 2026). The
 write is a step of the queued hit (below): if it was cancelled or refused, the
 command raises an error, the hit stays pending and the phase does not
 advance, so the GM can review it. Once the damage is recorded, the target
@@ -4043,7 +4048,7 @@ and personal weapons, records with a zero quantity, and turret weapons on a hull
 (main vehicle or sidecar) whose installed turrets are all lowered concealed
 turrets. That omission
 follows p. 58, which says the pop-up turret hides inside the vehicle so an
-opponent may think it lightly armed; it is an interpretation to confirm. A
+opponent may think it lightly armed; Sacha confirmed it on December 20, 2026. A
 missing mount takes the schema's front default; an unknown mount is reported as
 an unrecorded location. The vehicle sheet shows the declaration as read-only
 text and writes nothing. Fired single-shot rockets and destroyed weapons stay
@@ -5013,7 +5018,7 @@ the readable current choice are UI policy. The typed `movement.falling-damage`
 obligation remains open.
 
 Older material does contain contextual personal-fall outcomes: Sunday Drivers
-second edition (1982), printed pages 7 and 11; Truck Stop (1983), unpaginated PDF
+second edition (1982), printed pages 4 and 7; Truck Stop (1983), unpaginated PDF
 page 11, section 8; and equipment-specific Compendium/Catalogue treatments.
 The central external library retains the bounded source audit and printing hashes.
 Those contextual procedures are not silently adopted into Classic 2014, extrapolated
@@ -5236,12 +5241,25 @@ payload list, per-type costs and `:impact` surcharge, and keeps one ordered
 five-round load whose count must match the saved rounds. Setup loading may
 replace or append; a setup replacement can also unload the launcher or repair a
 mismatched record. A purchase always appends and debits campaign funds for the
-added rounds only. Loading happens between encounters. The p. 47 row gives no
-spare magazine and Classic gives no field-reload time for this weapon, so neither
-is offered, and the clip, refill and ordinary firearm actions reject it.
+added rounds only. This loading happens between encounters, and the refill and
+ordinary firearm actions reject the launcher.
 
-`module/services/personal-grenade-launcher.mjs` fires the next round from an
-on-foot participant. It uses the throw's on-foot guards and carry limit, the
+Spare clips follow the rendered p. 45, which names grenade launchers directly
+(an earlier version of this section said Classic had no such clip; that was
+wrong). A clip costs $50 plus a full load, so all five grenades are listed in
+firing order when it is added, and it takes 1 GE. The same page gives every hand
+weapon a one-turn reload that replaces one magazine and allows nothing else, so
+the launcher uses the ordinary five-phase reload: on foot or seated, the clip
+and the launcher's own magazine change places, each with its grenades in order.
+Both records are saved in one write. Between encounters a spare clip can be
+loaded or topped up like the launcher itself, and it fits a vest's magazine
+slot. Not offered, pending Sacha's answer on #16: an extended launcher clip. The
+page gives one a bulk of 2 GE, but its list of weapons that have extended clips
+is pistols, submachine guns and rifles.
+
+`module/services/personal-grenade-launcher.mjs` fires the next round for a
+pedestrian or a vehicle's occupant (below). On foot it uses the throw's on-foot
+guards. Both use the throw's carry limit, the
 shared firing action, range modifiers (+4 under one inch, otherwise −1 per full
 four inches), Handgunner skill with the wound penalty, and the throw's vision and
 cloud penalties. The record goes into the existing grenade lifecycle with
@@ -5264,7 +5282,7 @@ refunded, if an encounter started or the launcher became unusable while it was p
 and any load is undone if an encounter started while the launcher write was pending.
 Only a ledger entry this attempt created stands in for a lost payment response. A shot
 is recorded only while both the launcher and the firing action still show it, and
-while every firing check (on foot, controls, carrying limit, an available launcher
+while every firing check (position, controls, carrying limit, an available launcher
 with a valid record) still passes. Each tracked document is also fingerprinted apart from the
 fields the command writes, so any other edit to the launcher or character (range,
 to-hit, storage, durability, magazines, wounds, skills and so on; only funds, ledger and
@@ -5278,6 +5296,25 @@ whose writes are serialized by the primary GM's command queue. A queued command 
 is compared with the encounter read when it runs. and a restoration or refund whose call rejects after it persisted is recognised
 by re-reading the document or ledger. A setup
 load never writes campaign data. The original error is always kept.
+
+### Firing it from a vehicle
+
+The launcher is on the p. 47 hand-weapon list, so it follows the p. 34 rule for
+any hand weapon: minus 3 for the driver of a moving vehicle, minus 1 for a gunner
+or passenger, nothing when the vehicle is stopped. Page 25 limits it to the left
+or right arc of a car, truck or sidecar and gives a cycle's driver every
+direction. These are the rules the other hand weapons already use here, with
+the same maneuver, crash and airborne penalties.
+
+*Reading, for Sacha to confirm (#16):* the p. 35 rules for a vehicle, a flat
+minus 2 and a natural 2 or 3 that leaves the grenade inside, are worded for a
+grenade that is thrown or dropped. They are not applied to a launched one, so a
+natural 2 or 3 is an ordinary bad miss. The flight record keeps the vehicle, so
+its own counter never deflects the shot, and leaves out `fromVehicle`, which is
+what marks a throw. The seat, role, speed, maneuver state and counter are checked
+again after the launcher and firing action are written; a change undoes both.
+
+### Purchase and save order
 
 A purchase pays first through the keyed funds ledger (#141): one entry under the
 command's transaction id, with the planned load in the campaign log of the same
@@ -6899,6 +6936,14 @@ Implementation choices:
 Tear gas in a smokescreen (p. 33) was added under Issue #9; see the next
 section.
 
+After the review of slice 3: who can be gassed matches blasts, concussion and
+flash, which is every person counter on the encounter's scene that is on foot
+and not aboard a vehicle, and every exposed cycle rider, whether or not they
+joined the encounter. A queued roll names the person, so it is still written
+if a rider has dismounted before the queue reaches it. A vehicle crossing a
+cloud gets the same "direct contact" report line as for smoke and the field's
+record of who is in it; nothing else changes.
+
 Tests: `tests/tear-gas.test.mjs`.
 
 ## Tear gas in a smokescreen, December 25, 2026 (Issue #9)
@@ -6919,6 +6964,66 @@ effects on unprotected pedestrians.
   and tear gas in one weapon, so that is not offered.
 
 Tests: `tests/tear-gas-dispenser.test.mjs`.
+
+## Foam grenades, December 24, 2026 (Issue #19, slice 4)
+
+Classic (2014) pp. 33, 36. A foam grenade that goes off within 1/2" of a fire
+puts out all fire in a 1" by 1" area on a roll of 1 on 1d6. Going off inside a
+vehicle, the same roll puts out all fire in that vehicle. Used against a
+vehicle within 1/2", it covers the windows as paint does: -2 to hit for the
+rest of the turn and the next three. Code: `foam()` in
+`module/services/grenades.mjs`, `applyFoamHit` in
+`module/services/gameplay.mjs`, and the older `foamGrenadeEffect` and
+`FOAM_GRENADE` in `module/rules/grenade-interactions.mjs`. The fire foam
+capsule preset ($30, 1 GE) and the grenade launcher now accept it. No status
+grenade is gated any more: `BLOCKED_STATUS_GRENADES` is empty, and the
+equipment audit now fails any personal grenade preset whose payload has no
+automatic effect.
+
+Sacha's ruling, December 24, 2026 (Q5 on #19): "option a", which was put to
+Sacha as: follow the book, 1 in 6. A success puts out every burning car and
+all burning oil in the 1-inch square. Separately, any car within 1/2 inch gets
+the -2 for foamed windows, with no roll needed.
+
+The coordinator's readings (not Sacha's rulings):
+- One die for the grenade, not one for each fire.
+- The 1" square is centred on the blast and lined up with the map grid. A
+  burning vehicle is in it when its counter overlaps the square's interior.
+- A burning-oil field that overlaps the square is put out whole.
+- "Within 1/2 inch" for foamed windows is measured to the counter, on the
+  blast's levels, with the solid-cover check other blasts use: a solid wall, a
+  heavy arena wall or another vehicle's counter between the blast and the
+  counter's centre keeps the foam off.
+- Foamed windows are the existing painted-windows record. The later of the two
+  end turns stands, and the -2 is never doubled.
+- A foam grenade inside a vehicle does not foam that vehicle's own windows.
+
+Implementation choices:
+- The fires the system records are a vehicle's `burning` flag and burning-oil
+  fields, so those are what "all fire" takes in. It records no burning tires,
+  people or buildings; a pending ignition chance (`fireEffects`) is not a
+  fire and is left alone.
+- The fire that allows the roll is a burning vehicle's counter or a burning-oil
+  field within 1/2" of the blast, with no cover check. The square reaches
+  0.71" at its corners, so a fire there can be put out by a roll that a nearer
+  fire allowed, but does not allow one itself. A fire exactly 1/2" away only
+  touches the square's edge; it allows the roll, so it is also put out.
+- A whole field is put out, not only the covered part: a field's `dry` cell
+  list is in the field's own turned frame, and many fields have no cells, so
+  clearing part of one is not a small change.
+- A field put out becomes the smoke a burnt-out oil fire leaves, for the rest
+  of the field's time. Open for a ruling: the book does not say what foam
+  leaves behind.
+- Any vehicle counter can be foamed, as any can be painted, including cycles.
+- Each vehicle's change (fire out, windows foamed, or both) is one queued hit
+  written as one marked update on the active GM's client. A field is put out
+  when the grenade goes off, in one update that records the grenade and its
+  roll, so a detonation resolved again after a failed save reuses that roll.
+  A cancelled write stops with the hit or the grenade still pending.
+- Inside a vehicle with no fire aboard, nothing is rolled.
+
+Tests: `tests/foam-grenade.test.mjs`, and the heavy-wall case in
+`tests/arena-walls.test.mjs`.
 
 ## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
 
@@ -7066,6 +7171,8 @@ check that the formula reproduces the 16 printed damage rows),
   is solid cover in full: no blast damage, the concussion +5, and no line to a
   flash. Peeking cancels all of it; a peeker has the usual peeking cover.
 - The GM's cover control brings a pedestrian back from a bunker.
+- The ruling on lying down behind a low wall is about firing. Someone lying
+  down may still throw a grenade over the wall.
 
 **Our choices.**
 - **Marking.** A wall is a fixed-obstacle Region with the Arena wall option
@@ -7075,7 +7182,12 @@ check that the formula reproduces the 16 printed damage rows),
 - **Crossing.** A line crosses a wall when it cuts through the Region's
   outline. A low wall counts only when neither end of the line is on it, so a
   pedestrian standing on a low wall is not behind it. A heavy wall counts
-  whenever the line meets it.
+  whenever the line meets it, with one exception: a line with one end inside
+  a heavy wall may leave through the face nearest that end
+  (`lineLeavesWall`). A car resting against a wall after a crash can overlap
+  it a little, and this keeps it from being walled in on every side. A line
+  through the wall's body to another face stays blocked, and so does a line
+  with both ends inside.
 - **Heavy walls** are checked in the shared wall helper
   (`module/services/scene-walls.mjs`), so every line that a Foundry wall
   blocks stops at them: fire, melee reach, searchlights, bursts and grenades.
@@ -7089,7 +7201,13 @@ check that the formula reproduces the 16 printed damage rows),
   an arena wall, since the command never breaks through one. The vehicle stops
   even on a break-through, and the GM adjudicates the rest.
 - **Grenade damage** to a wall isn't tracked. A blast doing the wall's DP or
-  more in one hit is reported to the GM as a breach.
+  more in one hit is reported to the GM as a breach. The blast is recorded on
+  the Region like any applied blast, with the wall's tag unchanged, so a
+  replayed grenade doesn't report the breach again.
+- **Stepping out.** Only a step that newly enters a heavy wall is refused. A
+  pedestrian whose square already overlaps one can step out or move on.
+- **Aboard a vehicle.** Lying down and peeking count only for people on
+  foot. A posture left on the record of someone aboard is ignored.
 - **Bunkers.** Stepping into the notch sets safe cover and records the
   bunker. While it is recorded, the pedestrian's movement, stance and weapon
   commands are refused. Setting any cover with the GM's control clears it, and
@@ -7102,6 +7220,17 @@ check that the formula reproduces the 16 printed damage rows),
   commands, such as boarding or medical aid, aren't refused.
 - A wall Region whose shape can't be read is ignored for lines, as movement
   ignores it. The Region form says so.
+- An error while reading the scene's wall Regions is treated like unreadable
+  Foundry walls: a burst leaves that pedestrian to the GM, and other checks
+  fail with the reason.
+- A peeking pedestrian is already covered from vehicle bursts by the existing
+  cover rule, so the low wall changes nothing for them there.
+- The exception for a line leaving a heavy wall is strict: a line through a
+  corner of the nearest face, or out of a neighbouring short edge of a curved
+  or many-sided wall, stays blocked.
+- Grenade flight and blast lines still stop at the outline of a heavy wall
+  the grenade starts inside. Only lines of fire and sight get the exception
+  above.
 
 Pure rules: `module/rules/arena-walls.mjs`, and the wall branch of
 `fixedObstacleCollision`. Tests: `tests/arena-walls.test.mjs`.

@@ -2,6 +2,7 @@
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {personalLoad,personalClip,personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {grenadeFuseConfig} from "../rules/grenades.mjs";
+import {personalLauncherItem,personalLauncherClip} from "../rules/personal-grenade-launcher.mjs";
 import {choice} from "../rules/validation.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {armoredVestCompatible} from "../rules/personal-vests.mjs";
@@ -18,14 +19,16 @@ export async function personalEquipment(actor,action,payload,state,user) {
   }
   if(["setupPersonalClip","buyPersonalClip"].includes(action)) {
     const weapon=actor.items.get(payload.itemId);if(weapon?.type!=="weapon"||!weapon.system.personal)throw new Error("Select a personal weapon for the spare clip.");
-    const clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard");
+    // A launcher clip is priced with a full load (Classic p. 45), so all five grenades are named in firing order.
+    const launcher=personalLauncherItem(weapon),clip=personalClip(weapon.system.personalProfile,payload.clipType??"standard",{rounds:payload.rounds??[]});
+    if(launcher&&clip.system.ammunition.value!==clip.system.ammunition.max)throw new Error(`List the clip's ${clip.system.ammunition.max} grenades in load order.`);
     if(personalLoad([...actor.items.contents,clip],personalCarryLimit(actor.system))>personalCarryLimit(actor.system))throw new Error(`The spare exceeds the ${personalCarryLimit(actor.system)}-GE carrying limit.`);
     if(action==="buyPersonalClip")await chargeCampaign(actor,{cost:clip.system.cost,kind:"personalPurchase",name:clip.name,insufficient:`Insufficient campaign funds; loaded spare costs $${clip.system.cost}.`});
     await actor.createEmbeddedDocuments("Item",[clip]);return `${actor.name}: ${clip.name} added${action==="buyPersonalClip"?` for $${clip.system.cost}`:" during setup"}.`;
   }
   if(action==="refillPersonal") {
     const item=actor.items.get(payload.itemId),data=item?.system,preset=PERSONAL_PRESETS[data?.personalProfile];
-    if(data?.kind==="personalGrenadeLauncher")throw new Error("Use the grenade launcher loading action to buy rounds in load order.");
+    if(personalLauncherItem(item)||personalLauncherClip(item))throw new Error("Use the grenade launcher loading action to buy rounds in load order.");
     if(!data?.personal||!preset||preset.system.disposable||!data.ammunition?.max)throw new Error("Choose a reusable personal weapon or spare clip.");
     const missing=data.ammunition.max-data.ammunition.value,cost=missing*preset.system.ammoCost;
     if(missing<=0)throw new Error("This weapon or clip is already full.");

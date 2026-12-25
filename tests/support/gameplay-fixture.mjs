@@ -112,7 +112,7 @@ export function roadDrawing(data) {
   const drawing={id:`road${++sequence}`,...structuredClone(data),
     getFlag(scope,key){return this.flags?.[scope]?.[key];},
     async setFlag(scope,key,value){setPath(this,`flags.${scope}.${key}`,value);},
-    async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);}};
+    async update(update){for(const [path,value]of Object.entries(update))setPath(this,path,value);return this;}};
   scene.drawings.push(drawing);return drawing;
 }
 

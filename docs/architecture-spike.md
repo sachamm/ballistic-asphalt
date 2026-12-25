@@ -317,10 +317,11 @@ The check replays the logged writes from the starting stores and requires the
 result to equal the reloaded stores, so a saved change with no logged write
 fails. It then compares the spent and changed quantities (movement, counter
 position, rounds, armor, handling, queue length, phase) with the ledger, and the
-order of written stores and the rolls. Five controls run the adapter with one
+order of written stores and the rolls. Six controls run the adapter with one
 fault each and must be rejected: a cancelled encounter write on a move, a
 cancelled pilot write on a miss, a round charged twice, armor taken twice for one
-hit, and a transcript with one write removed.
+hit, a failed counter write whose restore is also cancelled, and a transcript
+with one write removed.
 
 Limits:
 

@@ -129,6 +129,18 @@ test("P0 adapter trace control: a second armor write for one hit is caught",asyn
   const trace=await adapterTrace("mutualFire",{interrupt:(target,patch)=>{if(Object.hasOwn(patch,"system.armor.front.value"))patch["system.armor.front.value"]-=3;}});
   assert.throws(()=>checkTrace(trace,expected.mutualFire),/step 3 \(next\): ledger/);
 });
+test("P0 adapter trace control: a caller's fault adds to the case's own",async()=>{
+  // The counter write still fails as the case says; the cancelled restore is extra.
+  let cancel=false;
+  const trace=await adapterTrace("tokenFailure",{interrupt:(target,patch)=>{
+    if(target==="Scene.scene.Token.t7"){cancel=true;return undefined;}
+    if(cancel&&Object.hasOwn(patch,"system.turnState")){cancel=false;return "cancelled";}
+  }});
+  const [first]=trace.steps,names=trace.context.names;
+  assert.deepEqual(first.events.filter(event=>event.type==="write").map(event=>`${event.target} ${event.status}`),[`${names.carA} saved`,`${names.counterA} failed`,`${names.carA} cancelled`]);
+  assert.match(first.error,/Do not repeat the move/);
+  assert.throws(()=>checkTrace(trace,expected.tokenFailure),/step 1 \(move\): ledger/);
+});
 test("P0 adapter trace control: a saved change with no logged write is caught",async()=>{
   const trace=await adapterTrace("move"),[step]=trace.steps;
   step.events=step.events.filter(event=>event.type!=="write"||event.target!==trace.context.names.counterA);

@@ -65,18 +65,26 @@ order. A disputed rule blocks only the affected operation and its dependents.
 - **Done:** the architecture comparison, shared movement planner, browser movement
   benchmark, and GM/player draft and render checks. The retain-or-replace decision
   is settled: keep the native modules, four data models and ApplicationV2 sheets.
-- **Left:** characterization traces for a move, a declaration, phase settlement and
-  a conditional miss that fail when a write is omitted or a cost is charged twice;
-  the legality and preview timing matrix (#97); the partial-render comparison; and
-  independently derived expected results.
+  [Adapter traces](../architecture-spike.md#adapter-traces) for a move, a
+  declaration, phase settlement and a conditional miss run against current code and
+  fail when a write is omitted or a cost is charged twice (#303). Their expected
+  values were written by hand from the fixture, not by a referee.
+- **Left:**
+  - the legality and preview timing matrix on the current planner. The
+    [#97 figures](../public-movement-timing.md) are for the December 15 planner,
+    and the fixture has no terrain, water, rubble, jump or searchlight case. It
+    needs a quiet machine;
+  - the partial-render comparison, which needs a live Foundry runtime (#186);
+  - independently derived expected results, which need a rules checker other than
+    the author (question 3 below).
 - **Accept when:** each trace runs against current code, the budgets in the reviewed
   design are measured with their raw samples kept, and each architecture decision
   has recorded evidence. Expected results come from a referee, never from the output
   of the code under test.
 
-#95 compares a plan made from saved data with the real document adapter. It stays in
-`experiments/`. Re-pin it to the current service, since `main` now prepares and
-rechecks moves through its own input snapshots. Drop any part those already cover.
+#95 compares a plan made from saved data with the real document adapter. The
+[movement comparison](../shadow-movement.md) stays in `experiments/` and checks one
+straight move against today's service, including each write failing.
 
 ### P1 · Rule inventory and profiles, #34
 
@@ -101,8 +109,8 @@ material and extracts in the external library.
   terrain writes; and a gate that stops a duplicate or interrupted chat command from
   running twice in one browser.
 - **Left:** operations that still write several documents without a marker or a
-  visible stop. #98 covers ground moves. On-foot steps write the Actor and then the
-  Token in the same unchecked way and belong in this audit.
+  visible stop. Ordinary ground moves (#98) and on-foot steps (#35) now confirm
+  each write; special-maneuver stages and crash movement do not yet.
 
 Audit each remaining multi-write operation and give it the first row that fits:
 

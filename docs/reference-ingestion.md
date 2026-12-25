@@ -84,8 +84,8 @@ with explicit exceptions for larger-type specifications. Restriction symbols,
 fractions, embedded OCR and fresh OCR remain flagged; the original user's PDF
 checksum matches the reserved runtime copy.
 
-**The filter dropped real rules and tables.** The [scan audit](scan-audit.md) lists the affected pages for the sources
-checked so far. Read the page before concluding that something is absent from a book.
+**The filter dropped real rules and tables.** The [scan audit](scan-audit.md) lists the affected pages
+for every full source. Read the page before concluding that something is absent from a book.
 
 These checks establish structural integrity and selected extraction behavior.
 They do not certify every numeral, table association, source page, or filtering

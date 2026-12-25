@@ -106,8 +106,8 @@ import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./ed
 import {readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
 import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
-import {wallBlocksSight,wallsAt,arenaWallsBetween,arenaWallFireRefusal} from "./scene-walls.mjs";
-import {lowWallBlastCover,wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
+import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./scene-walls.mjs";
+import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-walls.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
@@ -725,7 +725,7 @@ function burstCovered(scene,point,target,state,pose,vehiclePoses,ignoreOriginVeh
   }
   const from={x:point.x*shape.scale,y:point.y*shape.scale},to={x:shape.pose.x*shape.scale,y:shape.pose.y*shape.scale};
   // A low arena wall between the blast and someone lying down is solid cover (#12, the coordinator's reading).
-  if(lowWallBlastCover({low:arenaWallsBetween(wallsAt(target),from,to).low,prone:target.actor.system.pedestrian?.prone===true}))return true;
+  if(lowWallShields(scene,null,point,shape.pose,target.actor.system,{where:wallsAt(target),scale:shape.scale}))return true;
   return wallBlocksSight(wallsAt(target),from,to);
 }
 // The exposed pedestrians a burst reaches, uncovered, from the scene as it is. With `levels` (a road field's), only counters on those levels (#204).
@@ -1665,6 +1665,18 @@ async function applyEffectHit(person,hit,progress) {
   await stepUpdate(person,progress,"effects",update,`${person.name}'s ${hit.cause} effects`);
   return report;
 }
+// A foam grenade's effect on one vehicle (Classic pp. 33, 36), as one marked
+// update: its fire put out, its windows foamed, or both. Foamed windows use
+// the paint record; the later of the two ends it, so the -2 is never doubled.
+async function applyFoamHit(vehicle,hit,progress) {
+  if(vehicle.type!=="vehicle")throw new Error(`${vehicle.name} is not a vehicle, so foam cannot be applied; nothing was applied. ${RECONCILE}`);
+  if(stepDone(vehicle,progress,"foam")!==undefined)return `${vehicle.name}: foam from this grenade already applied`;
+  const out=hit.foam.extinguish===true&&vehicle.system.burning===true,until=hit.foam.foamedUntil,painted=vehicle.system.turnState?.paintedUntil??0;
+  const foamed=Number.isFinite(until)&&until>painted;
+  await stepUpdate(vehicle,progress,"foam",{...(out?{"system.burning":false}:{}),...(foamed?{"system.turnState.paintedUntil":until}:{})},`${vehicle.name}'s foam`);
+  const parts=[hit.foam.extinguish===true?(out?"fire put out":"no longer burning"):null,Number.isFinite(until)?(foamed?`windows foamed, -2 to hit through turn ${until}`:"windows already coated at least as long"):null].filter(Boolean);
+  return `${vehicle.name}: foam grenade; ${parts.join("; ")}.`;
+}
 // Resolves the queue head as recorded steps, then shifts it in one save. `context` adds a contact mine's movement callbacks (never saved).
 async function resolveQueueHead(state,summaries,context=()=>({})) {
     const hit = state.pending[0], key = pendingHitKey(state);let target=null;
@@ -1683,7 +1695,7 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
       if(state.hitStarted!==key){state.hitStarted=key;await saveEncounter(state);}
       const poseOf=()=>{const activeTokens=target.getActiveTokens(false,true),token=recordedEncounterScene(state)?linkedFoot(target,encounterScene(state)):activeTokens.find(t=>t.parent.id===canvas.scene?.id)??activeTokens[0];if(!token)return null;const shape=tokenPose(token);return {scene:token.parent.id,x:shape.pose.x,y:shape.pose.y,scale:shape.scale};};
       const targetPose=target.type==="driver"?poseOf():null;
-      summaries.push(hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
+      summaries.push(hit.foam?await applyFoamHit(target,hit,progress):hit.gas||hit.personalEffects?await applyEffectHit(target,hit,progress):target.type==="driver"?await protectedInjury(target,hit.amount,state,{weaponHit:true,flamethrower:hit.flamethrower===true,vehicleEffect:hit.vehicleEffect??"full",pose:targetPose,livePose:poseOf,cause:"weapon hit"},progress):await damageVehicle(target,{...hit,...context(hit)},state,undefined,progress));}
     } catch(error) {
       // A stop leaves its note; an entry-guard failure or a GM no longer active leaves the queue to the active GM.
       if(error.guard||!primaryGM()){error.publicMessage??=handoffMessage(key);throw error;}
@@ -2230,7 +2242,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="pickUpGrenade")return pickUpGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter});
   if(action==="throwOutGrenade")return throwOutGrenade(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter});
   if(action==="loadPersonalGrenadeLauncher")return loadPersonalGrenadeLauncher(actor,payload,encounter(),user,{readEncounter:encounter});
-  if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,saveEncounter,readEncounter:encounter});
+  if(action==="firePersonalGrenadeLauncher")return firePersonalGrenadeLauncher(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,saveEncounter,readEncounter:encounter});
   if(action==="setGrenadeTimer")return setGrenadeTimer(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(["wearPersonalVision","recordPersonalPaint","cleanPersonalVision"].includes(action))return personalVisionAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="wearPersonalArmor")return wearPersonalArmor(actor,payload,encounter(),user);

@@ -66,10 +66,30 @@ function strictlyInside(point,points) {
   return true;
 }
 
+const edgeDistance=(point,a,b)=>{
+  const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy,t=length?Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/length)):0;
+  return Math.hypot(point.x-(a.x+t*dx),point.y-(a.y+t*dy));
+};
+// Whether a line with exactly one end inside a heavy wall only leaves it: it
+// cuts the outline once, through the face nearest that end. A car resting
+// against a wall after a crash can overlap it a little; its lines out through
+// the face it rests on aren't blocked, while a line through the wall's body
+// to another face still is. Our choice, not a printed rule.
+export function lineLeavesWall(from,to,points) {
+  const fromInside=strictlyInside(from,points),toInside=strictlyInside(to,points);
+  if(fromInside===toInside)return false;
+  const end=fromInside?from:to,edges=points.map((point,index)=>[point,points[(index+1)%points.length]]);
+  const cut=edges.filter(([a,b])=>segmentsCross(from,to,a,b));
+  if(cut.length!==1)return false;
+  const distances=edges.map(([a,b])=>edgeDistance(end,a,b));
+  return edgeDistance(end,...cut[0])<=Math.min(...distances)+1e-7;
+}
+
 // The arena walls a line crosses, as {low, heavy} lists of {id, name}.
 // `regions` are terrain Regions (sceneTerrainRegions) on the line's level.
 // A low wall counts only when neither end is on it: a pedestrian crossing a
-// low wall is not behind it. A heavy wall counts whenever the line meets it.
+// low wall is not behind it. A heavy wall counts whenever the line meets it,
+// unless the line only leaves the wall one end is in (lineLeavesWall).
 export function wallsOnLine(regions,from,to) {
   const low=[],heavy=[];
   for(const region of Array.isArray(regions)?regions:[]) {
@@ -77,7 +97,7 @@ export function wallsOnLine(regions,from,to) {
     const entry={id:region.id,name:region.name};
     if(region.wall==="heavy") {
       // An end on the wall's face (a grenade that burst against it) is outside it.
-      if(lineCrossesPolygon(from,to,region.points)||strictlyInside(from,region.points)||strictlyInside(to,region.points))heavy.push(entry);
+      if((lineCrossesPolygon(from,to,region.points)||strictlyInside(from,region.points)||strictlyInside(to,region.points))&&!lineLeavesWall(from,to,region.points))heavy.push(entry);
     } else if(!pointInPolygon(from,region.points)&&!pointInPolygon(to,region.points)&&lineCrossesPolygon(from,to,region.points))low.push(entry);
   }
   return {low,heavy};
@@ -96,7 +116,8 @@ export function lowWallFireRefusal({low,part="body",target={},firer={}}) {
   return null;
 }
 // A pedestrian's part in the low-wall rule, from their saved posture and the GM's cover choice.
-export const wallStance=system=>({pedestrian:true,prone:system?.pedestrian?.prone===true,peeking:system?.pedestrian?.cover==="peeking"});
+// Someone aboard a vehicle is not lying behind a wall, whatever posture their record still holds.
+export const wallStance=system=>system?.onFoot===false?{}:({pedestrian:true,prone:system?.pedestrian?.prone===true,peeking:system?.pedestrian?.cover==="peeking"});
 // A low wall between a blast and a pedestrian lying down is solid cover; it
 // is none for anyone standing.
 export const lowWallBlastCover=({low,prone})=>Boolean(low?.length&&prone);
@@ -119,8 +140,8 @@ export function arenaWallCrashNote({name,wall,dp,breach,breakThrough}) {
 export const arenaWallHit=({damage,dp})=>({breach:damage>=dp});
 
 // Pedestrians and walls: a heavy wall can't be climbed.
-export function heavyWallStepRefusal(regions,square) {
-  const walls=(Array.isArray(regions)?regions:[]).filter(region=>isArenaWall(region)&&region.wall==="heavy"&&square(region.points));
+export function heavyWallStepRefusal(regions,enters,inside=()=>false) {
+  const walls=(Array.isArray(regions)?regions:[]).filter(region=>isArenaWall(region)&&region.wall==="heavy"&&enters(region.points)&&!inside(region.points));
   return walls.length?`A pedestrian can't climb the heavy wall ${names(walls)}.`:null;
 }
 export const BUNKER_REFUSAL="This pedestrian is in a pedestrian bunker: safe, but out of the event. The GM's cover control brings them back.";

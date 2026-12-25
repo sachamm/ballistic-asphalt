@@ -12,7 +12,7 @@ import {tearGasExposures} from "../module/services/tear-gas.mjs";
 import {resolveGrenades} from "../module/services/grenades.mjs";
 import {riderExposureProfile} from "../module/rules/grenade-interactions.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,gun} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,saved,setSaved,roadDrawing,gun} from "./support/gameplay-fixture.mjs";
 
 const none={unconscious:0,stunned:0,blind:0,gasSevere:0,gasMild:0};
 const added=outcome=>Object.fromEntries(Object.entries(outcome.added).filter(([,value])=>value>0));
@@ -185,6 +185,38 @@ describe("through the real commands",()=>{
     weapon.system.kind="laser";a.system.power={value:50,max:50};
     await a.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",durability:{value:10,max:10}}}]);
     await assert.rejects(command("attack",a,{itemId:weapon.id,person:p.id,targetUuid:target.uuid,side:"front"}),/A smoke, paint or gas cloud blocks this beam weapon\./);
+  });
+
+  test("moving through tear gas has no contact effect on a vehicle or a pedestrian",async()=>{
+    const p=driver("Driver"),car=vehicle("Car",p);game.actors.push(p,car);const counter=token(car,0,800,0);
+    const w=walker("Walker",300,400);w.system.pedestrian={pace:"run"};canvas.scene=scene;
+    await command("setupPersonal",w,{preset:"gasMask"});const mask=w.items.at(-1);await command("wearPersonalVision",w,{itemId:mask.id,mode:"worn"});
+    await command("start");Object.assign(car.system,{speed:40,handling:3});
+    const gas=(x,y,width,height)=>roadDrawing({x,y,rotation:0,shape:{width,height},flags:{"ballistic-asphalt":{hazard:{kind:"irritant",created:1,checked:[]}}}});
+    // One cloud across the car's first inch ahead, one across the walker's step.
+    const road=gas(-50,650,200,150),path=gas(300,400,200,200);
+    const before=JSON.stringify([car.system.handling,car.system.tires,car.system.turnState?.paintedUntil??null,car.system.turnState?.fireEffects,car.system.burning??false,car.system.armor]);
+    const driven=await command("move",car,{tokenUuid:counter.uuid,kind:"straight",distance:1});
+    // The contact is named, as for smoke, and does nothing.
+    assert.equal(driven,"Car: moved 1 inches; 1/1 this phase. Car, tear gas: direct contact.");
+    assert.equal(JSON.stringify([car.system.handling,car.system.tires,car.system.turnState?.paintedUntil??null,car.system.turnState?.fireEffects,car.system.burning??false,car.system.armor]),before,"nothing on the car changed");
+    const walked=await command("movePedestrian",w,{dx:1,dy:0});
+    assert.doesNotMatch(walked,/gas|irritant/i);
+    assert.notEqual(mask.system.painted,true,"gas does not coat a mask");
+    assert.deepEqual(gasClocks(w),{unconscious:0,gasSevere:0,gasMild:0});
+    // Only the bookkeeping of who is in the field, as for smoke; a person on foot is not recorded.
+    assert.deepEqual([road,path].map(field=>field.flags["ballistic-asphalt"].hazard.checked),[[car.uuid],[]]);
+    assert.equal(saved.pending.length,0,"nothing queued");
+  });
+
+  test("a queued rider's roll is still written if the rider has dismounted by then",async()=>{
+    const {far}=await gassed();
+    // Far rolled as a cycle rider; the queue stalled and Far is now on foot, away from the cloud.
+    saved.pending.push({actorUuid:far.uuid,effectRoll:3,gas:{turn:`${saved.id}:${saved.turn}`,phase:saved.phase},cause:"tear gas",rider:"Actor.cycleGone"});
+    setSaved(saved);
+    const report=await command("next");
+    assert.match(report,/Far: tear gas 1d6 3; Severe gas 60 seconds/);
+    assert.equal(gasClocks(far).gasSevere,300);
   });
 });
 

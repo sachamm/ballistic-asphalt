@@ -282,6 +282,13 @@ value after the read-back is not seen. Special-maneuver stages and crash
 movement on the ground still write without this confirmation; a jump flight
 has its own (`moveInFlight`).
 
+An on-foot step (`movePedestrian`, issue #35) goes through the same helper
+with the pedestrian's movement record (`system.pedestrian`) in place of the
+turn state, and ends the same ways. Its counter patch is not cleaned to whole
+pixels beforehand, so the saved position is compared within the Token's pixel
+rounding instead of exactly. The other on-foot actions (pace, prone, standing,
+cover, a ditch climb, declining movement) each write one document.
+
 ## Encounter scene
 
 An encounter records the scene it runs on (`scene`, a Scene id) when `start`
