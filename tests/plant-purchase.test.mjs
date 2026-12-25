@@ -3,7 +3,7 @@
 // Hard job). Sacha, 2026-12-23: a newly bought unit arrives fully charged; the old unit's charge leaves with it.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,saved,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,saved,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {installedPlantCharge,purchasedPlantPart} from "../module/rules/purchases.mjs";
 import {plantPurchaseRequest} from "../module/services/purchases.mjs";
@@ -118,9 +118,9 @@ test("the charge rule fills only a bought unit",()=>{
   assert.throws(()=>purchasedPlantPart({plant:"warp"}),/power plant/);
 });
 
-test("the purchase is resolved by the active GM's query handler, refusing a player as requester",async()=>{
+test("the purchase is resolved by the active GM's query handler, refusing a non-owner as requester",async()=>{
   const {a,payload}=await carWithoutPlant();
-  await assert.rejects(resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload},{user:owner}),/The GM resolves campaign equipment purchases/);
+  await assert.rejects(resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload},{user:observer}),/You must own this vehicle/);
   assert.equal(fundsBalance(a.system.service),3000);assert.equal(plants(a).length,0);
   assert.match(await resolveGmQuery({action:"purchasePlant",actorUuid:a.uuid,payload},{user:gm}),/fully charged \(250 power units\)/);
   assert.equal(plants(a).length,1);assert.equal(fundsBalance(a.system.service),1000);

@@ -58,6 +58,7 @@ import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {inventoryRows} from "./inventory-rows.mjs";
+import {mechanicRefusal,refitRefusal} from "../rules/refit-access.mjs";
 import {armorTypeChangeRequest,accessoryPurchasePart,accessoryPurchaseQuote,armorPurchaseRequest,magazinePurchaseRequest,plantPurchaseRequest,sidecarFrameRequest,suspensionUpgradeRequest} from "../services/purchases.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS} from "../rules/cycles-trikes.mjs";
 import {magazineFeeds} from "../rules/ammunition.mjs";
@@ -1671,7 +1672,7 @@ function recordSheet(Base) {
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
-            paidHardware:weapon&&!energy&&!item.system.disposable&&vehicle&&game.user?.isGM&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
+            paidHardware:weapon&&!energy&&!item.system.disposable&&vehicle&&refitRefusal(document,game.user)===null&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
             ...(weapon&&vehicle&&active?weaponAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,state}):{}),
             ...(weapon&&vehicle&&active&&item.system.link?legacyLinkAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:equipmentLabels}):{}),
             ...deployment,hasLinkControls:!deployment.deploymentLink||!state.active,linkActionLabel:explicitLink?linkLabels.get(item.id)?.label:undefined,linkDisplayName:explicitLink?linkLabels.get(item.id)?.name:undefined,explicitLink,legacyLink:weapon&&Boolean(item.system.link),statusComponent:STATUS_KINDS.includes(item.system.kind),
@@ -1687,7 +1688,7 @@ function recordSheet(Base) {
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
-        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active,removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",
@@ -1741,15 +1742,19 @@ function recordSheet(Base) {
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
         stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
+        // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
+        // their own characters as mechanics; the GM sees every character and the GM-only corrections.
+        refitAllowed:vehicle&&refitRefusal(document,game.user)===null,gmConnected:Boolean(game.users?.activeGM),
+        mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
         presets:searchEquipment(),
-        service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:game.user?.isGM&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
+        service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,
         serviceDestinations:vehicle?game.actors.filter(actor=>actor.type==="vehicle"&&actor.uuid!==document.uuid&&actor.testUserPermission(game.user,"OWNER")).map(actor=>({value:actor.uuid,label:actor.name})):[],
         plantPurchase:vehicle&&document.system.initialized?plantPurchaseOffer(document):null,
-        armorTypeChange:vehicle&&document.system.initialized&&game.user.isGM?armorTypeChangeOffer(document):null,
-        metalFinishChange:vehicle&&document.system.initialized&&game.user.isGM?metalFinishChangeOffer(document):null,
+        armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
+        metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
         tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[]):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,

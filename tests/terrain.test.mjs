@@ -320,14 +320,12 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   assert.equal(dry.stalled, false);
   assert.equal(dry.hazard, 0);
   assert.equal(dry.speedLossPerTurn, 0);
-  assert.equal(dry.adjudicateSpeedLoss, false);
   assert.equal(dry.maxManeuverDifficulty, Infinity);
 
   const shallow = waterTravelResult({ depthFeet: 0.5, suspension: "standard" });
   assert.equal(shallow.stalled, false);
   assert.equal(shallow.hazard, 0);
   assert.equal(shallow.speedLossPerTurn, 5);
-  assert.equal(shallow.adjudicateSpeedLoss, false);
   assert.equal(shallow.maxManeuverDifficulty, 3);
   assert.equal(shallow.maneuverDifficultyModifier, 0);
 
@@ -335,37 +333,45 @@ test("water travel enforces depth limits, off-road suspension offset, D2 hazard,
   assert.equal(deepStandard.stalled, false);
   assert.equal(deepStandard.hazard, 2);
   assert.equal(deepStandard.speedLossPerTurn, 15);
-  assert.equal(deepStandard.adjudicateSpeedLoss, false);
 
   const stalledStandard = waterTravelResult({ depthFeet: 2, suspension: "standard" });
   assert.equal(stalledStandard.stalled, true);
   assert.equal(stalledStandard.plantDamaged, false);
 
   const quarterFoot = waterTravelResult({ depthFeet: 0.25, suspension: "standard" });
-  assert.equal(quarterFoot.speedLossPerTurn, null);
-  assert.equal(quarterFoot.adjudicateSpeedLoss, true);
+  // Only whole half feet count (Sacha's ruling, 2026-12-24).
+  assert.equal(quarterFoot.speedLossPerTurn, 0);
   assert.equal(quarterFoot.hazard, 0);
 
   const threeQuarterFoot = waterTravelResult({ depthFeet: 0.75, suspension: "standard" });
-  assert.equal(threeQuarterFoot.speedLossPerTurn, null);
-  assert.equal(threeQuarterFoot.adjudicateSpeedLoss, true);
+  assert.equal(threeQuarterFoot.speedLossPerTurn, 5);
   assert.equal(threeQuarterFoot.hazard, 2);
 
   const offroadShallow = waterTravelResult({ depthFeet: 1.5, suspension: "offroad" });
   assert.equal(offroadShallow.stalled, false);
   assert.equal(offroadShallow.hazard, 2);
   assert.equal(offroadShallow.speedLossPerTurn, 0);
-  assert.equal(offroadShallow.adjudicateSpeedLoss, false);
 
   const offroadFractional = waterTravelResult({ depthFeet: 1.75, suspension: "offroad" });
   assert.equal(offroadFractional.stalled, false);
-  assert.equal(offroadFractional.speedLossPerTurn, null);
-  assert.equal(offroadFractional.adjudicateSpeedLoss, true);
+  assert.equal(offroadFractional.speedLossPerTurn, 0);
 
   const offroadDeep = waterTravelResult({ depthFeet: 2.5, suspension: "offroad" });
   assert.equal(offroadDeep.stalled, false);
   assert.equal(offroadDeep.speedLossPerTurn, 10);
-  assert.equal(offroadDeep.adjudicateSpeedLoss, false);
+
+  // 2.2 ft is 0.7 ft over 1.5 ft: one whole half foot.
+  assert.equal(waterTravelResult({ depthFeet: 2.2, suspension: "offroad" }).speedLossPerTurn, 5);
+  assert.equal(waterTravelResult({ depthFeet: 2.99, suspension: "offroad" }).speedLossPerTurn, 10);
+  assert.equal(waterTravelResult({ depthFeet: 3, suspension: "offroad" }).speedLossPerTurn, 15);
+  // 1.2 ft is two whole half feet; floating-point sums at exact half feet keep their full count.
+  assert.equal(waterTravelResult({ depthFeet: 1.2, suspension: "standard" }).speedLossPerTurn, 10);
+  assert.equal(waterTravelResult({ depthFeet: 0.49, suspension: "standard" }).speedLossPerTurn, 0);
+  // These sums fall just short of a whole half foot in floating point.
+  assert.ok(0.3 + 0.3 + 0.3 + 0.1 < 1);
+  assert.equal(waterTravelResult({ depthFeet: 0.3 + 0.3 + 0.3 + 0.1, suspension: "standard" }).speedLossPerTurn, 10);
+  assert.ok(0.7 + 0.7 + 0.7 + 0.4 < 2.5);
+  assert.equal(waterTravelResult({ depthFeet: 0.7 + 0.7 + 0.7 + 0.4, suspension: "offroad" }).speedLossPerTurn, 10);
 
   const offroadStalled = waterTravelResult({ depthFeet: 3.5, suspension: "offroad" });
   assert.equal(offroadStalled.stalled, true);

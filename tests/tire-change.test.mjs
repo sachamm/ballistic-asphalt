@@ -4,7 +4,7 @@
 // own inventory entry with its damage; a stored tire fits only a vehicle with the same tire type.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {TIRES} from "../module/rules/construction.mjs";
 import {tireTypeChange,tireChangeQuote,tireChangeOffer,currentTireSpec} from "../module/rules/tire-change.mjs";
@@ -70,8 +70,8 @@ test("a tire change the funds cannot cover is refused before anything is written
   assert.deepEqual({design:a.system.design,tires:a.system.tires,service:a.system.service},before);
 });
 
-test("only the GM changes tires, through the GM query",async()=>{
+test("only the owner or the GM changes tires, through the GM query",async()=>{
   const {a,payload}=await car();
-  await assert.rejects(resolveGmQuery({action:"changeTireType",actorUuid:a.uuid,payload:{...payload,tire:"reinforced"}},{user:owner}),/GM/);
+  await assert.rejects(resolveGmQuery({action:"changeTireType",actorUuid:a.uuid,payload:{...payload,tire:"reinforced"}},{user:observer}),/You must own this vehicle/);
   assert.match(await resolveGmQuery({action:"changeTireType",actorUuid:a.uuid,payload:{...payload,tire:"reinforced"}},{user:gm}),/^Fitted \d+ reinforced tires/);
 });

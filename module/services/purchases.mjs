@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {conscious} from "../rules/personal-effects.mjs";
+import {assertOwnedMechanic,assertRefitRequester,toolsRefusal} from "../rules/refit-access.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
@@ -24,8 +25,10 @@ import {failureText,gmNotice,privately} from "./gm-notice.mjs";
 // Tires, ammunition and magazines have their own replacement and reload services.
 const SEPARATE_SERVICE_KINDS=["tire","ammunition","magazine"];
 
+// Players run refit on their own cars (Sacha, 2026-12-24): the vehicle's owner or the GM asks, and the active GM's
+// client prices, rolls and writes (module/rules/refit-access.mjs).
 function purchaseContext(actor,payload,state,user) {
-  if(!user.isGM)throw new Error("The GM resolves campaign equipment purchases.");
+  assertRefitRequester(actor,user);
   if(state.active)throw new Error("Purchase and install campaign equipment between encounters.");
   if(!actor.system.initialized)throw new Error("Complete the original design before purchasing campaign modifications.");
   originalConstruction(actor.system.design,actor.system.originalConstruction,true);
@@ -35,8 +38,10 @@ function purchaseContext(actor,payload,state,user) {
   assertArmorWithinRecord(actor.system);
   const person=game.actors.get(payload.person);
   if(person?.type!=="driver"||!conscious(person.system))throw new Error("Choose a conscious mechanic.");
+  assertOwnedMechanic(person,user);
   assertSupportedRecord(actor);assertSupportedRecord(person);
   const tools=mechanicToolChoice(person.items.contents,payload.tools);
+  const garage=toolsRefusal(tools,user);if(garage)throw new Error(garage);
   // Refuse a missing shop before the purchase is debited and stocked.
   assertPortableShop(actor,tools);
   return {person,tools};

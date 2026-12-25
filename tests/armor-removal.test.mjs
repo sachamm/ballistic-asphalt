@@ -5,7 +5,7 @@
 // successful roll. The record of armor built and paid for moves with the points, so they can't be duplicated.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,command,gm,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {designFor,execute,encounter,phaseKey,resolveGmQuery} from "../module/services/gameplay.mjs";
 import {ARMOR_TYPE_LOCKED,METAL_FINISH_LOCKED} from "../module/rules/armor-type-change.mjs";
 import {BODY_LOCKED} from "../module/rules/construction.mjs";
@@ -91,11 +91,11 @@ test("armor typed in over its record can't be taken off into the inventory",asyn
   assert.equal(stored(a).length,0);
 });
 
-test("taking armor off is refused before the first build, for a player, on an empty layer and on a cycle's side",async()=>{
+test("taking armor off is refused before the first build, for a non-owner, on an empty layer and on a cycle's side",async()=>{
   const {a,payload}=await car({build:false});
   await assert.rejects(takeOff(a,payload),/Before the first build, armor is a design choice/);
   const {a:built,payload:pay}=await car();
-  await assert.rejects(execute({action:"service",actorUuid:built.uuid,payload:{phase:phaseKey(encounter()),...pay,operation:"removeArmor",facing:"front",layer:"plastic",points:3}},owner),/The GM resolves campaign service attempts/);
+  await assert.rejects(execute({action:"service",actorUuid:built.uuid,payload:{phase:phaseKey(encounter()),...pay,operation:"removeArmor",facing:"front",layer:"plastic",points:3}},observer),/You must own this vehicle/);
   await assert.rejects(takeOff(built,pay,{layer:"metal"}),/has no metal armor to take off/);
   const {a:bike,payload:bikePay}=await cycle();
   await assert.rejects(takeOff(bike,bikePay,{facing:"left"}),/armor facing/);

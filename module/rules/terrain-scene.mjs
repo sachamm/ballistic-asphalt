@@ -77,6 +77,13 @@ export function waterCovers(regions,pose,{length,width}) {
   return ALONG.every(f=>ACROSS.every(r=>{const p=counterPoint(pose,f*along,r*across);return water.some(region=>pointInPolygon(p,region.points));}));
 }
 
+// Water Regions containing a point (a tire's position): the tire rule is rated
+// tire by tire (Sacha's ruling, 2026-12-24).
+export function waterAtPoint(regions,point) {
+  if(!Array.isArray(regions))throw new RangeError("Regions must be an array.");
+  return regions.filter(region=>region.kind==="water"&&pointInPolygon(point,region.points)).map(({id,name,depthFeet})=>({id,name,depthFeet}));
+}
+
 // Classic p. 24: no maneuver with an original, unmodified difficulty over D3
 // can be made in water. Braking is a maneuver on the deceleration chart
 // (p. 8), so braking harder than D3 is refused too. The sheet shows the first
@@ -90,18 +97,17 @@ export function waterManeuverRefusal(names,label,difficulty) {
 }
 
 // Classic p. 24: 5 mph off the speed per turn for each half foot of water, or
-// for each half foot over 1.5 ft with off-road suspension. Interpretation:
-// the deepest water Region the counter is in at the end of the turn applies.
-// Returns {depthFeet, loss, speed} with `loss` null when the depth is not a
-// half-foot multiple (the GM sets it), or {depthFeet, stalled:true} beyond the
-// vehicle's depth limit, where it drowns out instead.
+// for each half foot over 1.5 ft with off-road suspension; only whole half
+// feet count (Sacha's ruling, 2026-12-24). The deepest water Region the
+// counter is in at the end of the turn applies. Returns {depthFeet, loss,
+// speed}, or {depthFeet, stalled:true} beyond the vehicle's depth limit, where
+// it drowns out instead.
 export function waterTurnDeceleration({speed,depths,suspension="standard"}) {
   finite(speed,"Speed");
   if(!Array.isArray(depths)||!depths.length)throw new RangeError("Water depths must be a non-empty array.");
   const depthFeet=Math.max(...depths.map(depth=>positive(depth,"Water depth (feet)")));
   const effect=waterTravelResult({depthFeet,suspension});
   if(effect.stalled)return {depthFeet,stalled:true,loss:null,speed};
-  if(effect.speedLossPerTurn===null)return {depthFeet,stalled:false,loss:null,speed};
   return {depthFeet,stalled:false,loss:effect.speedLossPerTurn,speed:Math.sign(speed)*Math.max(0,Math.abs(speed)-effect.speedLossPerTurn)};
 }
 

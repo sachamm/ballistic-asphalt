@@ -97,9 +97,15 @@ export const LOCKED_ITEM_FIELD="After the vehicle's first build, a part's own st
 export const LOCKED_ITEM_ADD="After the vehicle's first build only the GM can add or remove its parts outright. Ask the GM to buy, install or salvage the part instead.";
 
 // Why this user may not save these changes to this vehicle, or null.
+// Service funds, their ledger and the parts inventory (with each stored part's price) are money: only the system's
+// own commands, run on the GM's client, change them, before the first build as after it. Players run refit through
+// those commands (Sacha, 2026-12-24); a hand edit is a GM correction.
+export const LOCKED_SERVICE="A vehicle's service funds, ledger and parts inventory change only through refit work and the GM's corrections; only the GM edits them by hand.";
 export function vehicleUpdateRefusal(actor,changes,user,options={}) {
-  if(actor?.type!=="vehicle"||!actor.system?.initialized||user?.isGM)return null;
+  if(actor?.type!=="vehicle"||user?.isGM)return null;
   const paths=changedSystemPaths(changes,options);
+  if(touches(paths,["service"]))return LOCKED_SERVICE;
+  if(!actor.system?.initialized)return null;
   if(embeddedChange(changes)||touches(paths,VEHICLE_RECORD_FIELDS))return LOCKED_VEHICLE_RECORD;
   if(paths.some(path=>/^(armor|sidecarArmor)(\.|$)/.test(path))||touches(paths,[...CALCULATED_VEHICLE_FIELDS,...LIVE_VEHICLE_FIELDS]))return LOCKED_VEHICLE_FIELD;
   return null;

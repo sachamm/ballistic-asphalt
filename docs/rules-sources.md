@@ -33,14 +33,13 @@ printed/PDF pp. 22–24 and p. 37 using the recorded PDF SHA-256
   (counting only depth above 1.5 ft for off-road suspension), D3 maneuver cap
   with no added maneuver difficulty, `-2` tire targeting above 0.5 ft and no
   tire targeting above 1 ft, and ineffective/dispersed oil versus hidden
-  mines/spikes. Non-half-foot effective depths return `speedLossPerTurn: null`
-  with `adjudicateSpeedLoss: true` rather than selecting an unstated rounding
-  policy.
+  mines/spikes. Only whole half feet of the effective depth count (Sacha's
+  ruling of December 24, 2026; see Water travel).
 - Rubble vehicle-entry blocking (p. 37) surfaced in `evaluateTerrainContacts`.
 
 Unresolved contracts from [the worksheet](classic-procedures.json) remain open,
 including repeat re-entry to the same obstacle, concurrent damage aggregation,
-non-half-foot water rounding, uncovered 2–4 ft ditch speed intervals
+uncovered 2–4 ft ditch speed intervals
 (`20 <= speed < 25` and `40 < speed < 45`), and family-specific exceptions.
 
 ### Scene Region wiring, December 20, 2026
@@ -471,20 +470,26 @@ too.
 - The vehicle sheet shows the first sentence of the service's refusal while the
   counter is in water, linked to the maneuver select and the speed button.
 
-Interpretations, flagged for Sacha on #13:
-- **Original difficulty.** It is the maneuver's own chart difficulty, so it
+Sacha's rulings, December 24, 2026 (recorded on #13): the first three readings
+are confirmed as built, and in-between depths are now ruled.
+- **Original difficulty (confirmed).** It is the maneuver's own chart difficulty, so it
   includes a controlled skid's distance. The reverse +D1, road, weather, oil
   and blinding modifiers are left out. For a bootlegger it is D7, and for a
   T-stop it is the speed divided by 10, rounded up.
-- **In water, for maneuvers.** A maneuver counts as in water if any part of its
+- **In water, for maneuvers (confirmed).** A maneuver counts as in water if any part of its
   path overlaps a water Region (interior overlap, as for terrain entry). For
   braking, the saved counter must be in the water.
-- **Per-turn loss.** The loss applies at the end of each turn to a vehicle
+- **Per-turn loss (confirmed).** The loss applies at the end of each turn to a vehicle
   whose counter is in water then. The deepest water Region it overlaps
   applies. No control roll is made, because the rule gives no hazard for it.
-- **Unstated depths.** For depths that aren't half-foot multiples, the GM sets
-  the loss. Depths past the vehicle's limit get no speed loss; the vehicle
-  drowns out instead (see Drowning out).
+- **Whole half feet only (ruled).** Only whole half feet of depth count
+  towards the loss, so 1.2 ft costs 10 mph a turn and 0.25 ft costs nothing.
+  With off-road suspension, the whole half feet of the depth above 1.5 ft
+  count, so 2.2 ft costs 5 mph. The GM no longer sets the loss for in-between
+  depths. (Replaced: the GM set the loss for depths that weren't half-foot
+  multiples.) Depths past the vehicle's limit still get no speed loss; the
+  vehicle drowns out instead (see Drowning out). The "in water" test and the
+  depth limits are unchanged.
 
 Tests: `tests/water-travel.test.mjs`.
 
@@ -538,6 +543,8 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   is checked by vehicle weapon attacks, hand-weapon attacks and tripod fire
   when a tire is the target. Over 6 in of water gives -2 (shown as `water` in
   the attack's modifiers); over a foot refuses the shot before anything is spent.
+  The depth is read at the targeted tire's own position on the saved counter
+  (see Sacha's ruling below).
 - **Dropped weapons** (`aimDrop` and `resolveDrop` in
   `module/services/gameplay.mjs`, `droppedFieldWater` in
   `module/services/terrain-regions.mjs`, `waterCovers` in
@@ -557,9 +564,21 @@ functions `submergedTireTargeting` and `waterDroppedWeaponEffect`
   tire when the underbody lands. Tire damage from any formula is now floored
   at 0, so a negative roll never repairs a tire.
 
-Interpretation, flagged for Sacha on #13:
-- **Which water, for tires.** A tire is in the deepest water Region its
-  vehicle's counter overlaps; all tires count as equally deep.
+Sacha's ruling, December 24, 2026 (recorded on #13): "each tire is
+independently rated for tire depth". This replaces the earlier reading that
+every tire took the deepest water under the whole counter.
+- **Which water, for tires (ruled).** Each tire is rated by the water at its
+  own position (`wheelPoint` in `module/rules/surface-footprint.mjs`, shared
+  with the mixed-surface rule, and `waterAtPoint` in
+  `module/rules/terrain-scene.mjs`). A car's or six-wheeler's tires stand at
+  the counter's corners, and a six-wheeler's second rear pair shares the rear
+  corners. A cycle's wheels, and a trike's single wheel, sit at the centre of
+  their end; a reversed trike has its pair at the front. The positions turn
+  with the counter. A tire on dry ground has no modifier. Where more than one
+  water Region covers the tire, the deepest applies. A sidecar's wheel is not
+  a separate tire target; shots at the sidecar target the sidecar. The speed
+  loss, the drown-out limit and the D3 limit still use the whole counter;
+  dropped weapons use the field's own area (below).
 
 Sacha's rulings, December 24, 2026 (recorded on #13):
 - **Dropped weapons (changed).** "Dropped weapons are only affected insofar as
@@ -3402,8 +3421,9 @@ How it is written:
   price, condition, amount and the part as sold) are one actor update. A sale
   is therefore its own idempotency marker: once it is saved, the entry is gone
   and a repeat is refused.
-- **Who and when.** Only the GM sells, between encounters, on the vehicle's
-  record sheet (the parts inventory's Sell button shows the price). The sale
+- **Who and when.** The vehicle's owner or the GM sells (owners since
+  2026-12-24; see "Players run refit on their own cars"), between encounters,
+  on the vehicle's record sheet (the parts inventory's Sell button shows the price). The sale
   goes to the active GM as a query and runs on the same one-at-a-time queue
   as purchases. Entries that are being installed or transferred are refused.
 
@@ -5747,7 +5767,8 @@ So both directions are Medium, up to three points per successful roll
 (`module/rules/armor-removal.mjs`).
 
 **How it works.**
-- **Taking armor off.** The GM runs it from the paid armor controls, using the
+- **Taking armor off.** The vehicle's owner or the GM runs it from the paid
+  armor controls (owners since 2026-12-24), using the
   facing, layer and points chosen there, with the mechanic and tools of the
   campaign service. Each roll takes up to three of the requested points off one
   facing's plastic or metal layer, on the body or the attached sidecar.
@@ -5763,7 +5784,7 @@ So both directions are Medium, up to three points per successful roll
     layer's per-point price, so a sale pays a quarter, scaled by the damage.
   - It is refused in these cases:
     - before the first build, when armor is still a design choice;
-    - for a player, because the GM resolves service;
+    - for a non-GM who doesn't own both the vehicle and the mechanic;
     - on a layer with no points;
     - while the armor is over its record;
     - while the design's body, sidecar frame, armor type or metal finish
@@ -5821,3 +5842,67 @@ So both directions are Medium, up to three points per successful roll
 
 Code: `module/rules/armor-removal.mjs` and `module/services/armor-removal.mjs`.
 Tests: `tests/armor-removal.test.mjs`.
+
+## Players run refit on their own cars, December 24, 2026 (Issue #23)
+
+**Sacha's ruling (2026-12-24, recorded on #23).** "Players run refit on their
+own cars. They can buy, install, take off, sell and repair between fights. The
+GM's client still checks every rule, makes the rolls and moves the money, so
+nothing is free. A GM needs to be connected. Corrections and free edits stay
+GM-only."
+
+**How it works.**
+- **One shared check** (`module/rules/refit-access.mjs`): the requester is a
+  GM or owns the vehicle. It opens these, which were GM-only before:
+  - every campaign purchase (`purchaseContext`): weapons, accessories,
+    magazines, power units, sidecar frames, suspension kits and armor;
+  - the paid armor installation;
+  - the armor type and metal finish changes, and the tire type change;
+  - every service operation (`performService`): repair, jury-rig, salvage,
+    reload, launcher replacement, installing a stored part, tire salvage and
+    replacement, transfers, sidecar removal and taking armor off;
+  - sales from the parts inventory.
+- **Who the requester is.** The requester is the authenticated user Foundry
+  names: the chat command's creator, or the GM query's sender. It is never a
+  payload field.
+- **Where the work runs.** Unchanged: on the active GM's client, through the
+  one command queue, and between encounters only. Prices, difficulties, rolls
+  and results come from the GM's side. The payload only chooses what to do,
+  for example the preset, facing, points or target. Each choice is checked
+  against the vehicle as it is.
+- **A GM must be connected.** Without one, a request is refused with a
+  message saying why, and the sheet's campaign service panel says so too.
+- **GM-only still:** these are corrections, free grants or the GM's
+  judgement:
+  - service funds adjustments;
+  - clearing a stuck transfer;
+  - adjudicating a lost wheel;
+  - departure mass;
+  - Add to design and Remove after the first build;
+  - clearing a drowned power unit. Classic p. 24: once the vehicle is out of
+    the water, the unit dries out and works again in 1d hours. Clearing it
+    records the GM's judgement that this has happened, with no roll, cost or
+    service time, so it stays a GM grant rather than refit work.
+
+**Defaults and choices (the orchestrator's and ours, not Sacha's rulings).**
+- **A player's mechanic must be one of their own characters.** The GM may use
+  anyone. The mechanic's tools come from that character and any portable
+  shop from the vehicle, so no other document in the payload is used.
+- **Both cars in a transfer must be owned by the player.** The transfer
+  already required an owned destination.
+- **Garage work.** A player can't claim work in a garage (+2, p. 41), because
+  where the vehicle is is the GM's call. The GM can run garage work.
+- **Service records can't be hand-edited by players.** A player can't edit
+  service funds, the funds ledger or the parts inventory, including a stored
+  part's price, by hand. This holds before the first build as well as after
+  it, and is enforced in the pre-save hook (`LOCKED_SERVICE`,
+  `module/rules/record-locks.mjs`). As with #256's locks, that hook runs on
+  the player's own client. Foundry runs no system code on its server, so the
+  hook is a trusted-client check; the GM's work and checks stay
+  authoritative.
+- **Taking armor off runs the design check.** It now checks the design
+  before and after the roll, so a removal can't leave a vehicle that won't
+  build.
+
+Tests: `tests/player-refit.test.mjs`, and the earlier player refusals in the
+purchase, service and sale tests, which now check a non-owner instead.

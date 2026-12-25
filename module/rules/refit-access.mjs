@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Who may ask for refit work on a vehicle (issue #23; Sacha, 2026-12-24): "Players run refit on their own cars. They
+// can buy, install, take off, sell and repair between fights. The GM's client still checks every rule, makes the
+// rolls and moves the money, so nothing is free. A GM needs to be connected. Corrections and free edits stay
+// GM-only."
+//
+// The requester is the authenticated user Foundry names for the command (the chat message's creator or the query's
+// sender), never a payload field. The work itself still runs on the active GM's client through the one queue
+// (serialGM in module/services/gameplay.mjs), which prices, rolls and writes; these checks only admit the request.
+// Pure helpers: documents are passed in.
+
+export const REFIT_NOT_OWNER="Only the vehicle's owner or the GM can ask for refit work on it.";
+export const MECHANIC_NOT_OWNED="Choose a mechanic you own; only the GM can put another character to work.";
+const OWNER="OWNER";
+
+// Why this user may not ask for refit work on this vehicle, or null: a GM, or a user who owns the vehicle.
+export function refitRefusal(actor,user) {
+  if(user?.isGM)return null;
+  if(!user||actor?.type!=="vehicle"||!actor.testUserPermission?.(user,OWNER))return REFIT_NOT_OWNER;
+  return null;
+}
+export function assertRefitRequester(actor,user) {
+  const refusal=refitRefusal(actor,user);
+  if(refusal)throw new Error(refusal);
+}
+
+// Why this user may not put this character to work as the mechanic, or null. A player's mechanic is one of their own
+// characters (the owner's default, not one of Sacha's rulings); the GM may use anyone. The mechanic's tools and any
+// portable shop are read from the mechanic and the vehicle, both checked here, so no other payload document is used.
+export function mechanicRefusal(person,user) {
+  if(user?.isGM)return null;
+  if(!user||!person||!person.testUserPermission?.(user,OWNER))return MECHANIC_NOT_OWNED;
+  return null;
+}
+export function assertOwnedMechanic(person,user) {
+  const refusal=mechanicRefusal(person,user);
+  if(refusal)throw new Error(refusal);
+}
+
+// Working in a regular garage (+2, Classic p. 41) is where the vehicle is, which the GM judges; a player's request uses
+// the tools the mechanic and the vehicle carry (our choice, not one of Sacha's rulings). The mechanic's own kit and a
+// portable shop case are checked by the existing tool rules.
+export const GARAGE_GM_ONLY="Only the GM can record work in a garage; choose the tools your mechanic or vehicle carries.";
+export function toolsRefusal(tools,user) {
+  return !user?.isGM&&tools==="garage"?GARAGE_GM_ONLY:null;
+}

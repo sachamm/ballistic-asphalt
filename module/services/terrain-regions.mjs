@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Applies GM-defined terrain Regions to a completed vehicle movement segment.
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
+import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterCovers,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,waterCovers,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
 import {pedestrianTarget} from "../rules/pedestrians.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {drownPlant} from "./drowning.mjs";
-import {footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
+import {wheelPoint,footprintSurface,surfaceRulesApply,unmarkedGroundSetting,UNMARKED_GROUND_FLAG,DEFAULT_UNMARKED_GROUND} from "../rules/surface-footprint.mjs";
 
 const ID="ballistic-asphalt";
 const KIND_NAMES={debris:"debris",obstacle:"obstacle",water:"water",ditch:"ditch",rubble:"rubble",fixedObstacle:"fixed obstacle"};
@@ -50,7 +51,7 @@ function noteText(step) {
   case "reentry":return `${label}: entered again during this move; not applied, GM resolves the repeat entry`;
   case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
   case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
-  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn===null?"GM sets the speed loss for this depth":`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`}`;}
+  case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out`;
   case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
   case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
@@ -259,12 +260,18 @@ export function droppedFieldWater(token,{tokenPose},pose,shape) {
   return {water,touches:water.length>0,covered:water.length>0&&waterCovers(regions,pose,shape)};
 }
 
-// Classic p. 24: the to-hit modifier for targeting a tire of the vehicle on
-// `token`: -2 in over 6 in of water, and a refusal in over a foot.
-// Interpretation: the deepest water Region its saved counter overlaps applies
-// to every tire. Returns {modifier, names, depthFeet}.
-export function tireWaterTargeting(token,{tokenPose}) {
-  const water=vehicleWater(token,{tokenPose});
+// Classic p. 24: the to-hit modifier for targeting tire `tire` (its index in
+// system.tires) of the vehicle on `token`: -2 in over 6 in of water, and a
+// refusal in over a foot. Each tire is rated by the water at its own position
+// on the saved counter (Sacha's ruling, 2026-12-24); the deepest water Region
+// there applies, and a tire on dry ground has no modifier. Returns
+// {modifier, names, depthFeet}.
+export function tireWaterTargeting(token,{tokenPose},tire) {
+  const geometry=tokenPose(token),system=token.actor.system,record=system.tires?.[tire];
+  if(!record)throw new RangeError("The targeted tire is not on this vehicle.");
+  const position=record.corner||wheelPositions(system.design,system.tires.length)[tire];
+  const {regions}=sceneTerrainRegions(terrainRegionSources(token.parent,token),geometry.scale);
+  const water=waterAtPoint(regions,wheelPoint(geometry.pose,geometry,position));
   if(!water.length)return {modifier:0,names:[],depthFeet:0};
   const depthFeet=Math.max(...water.map(region=>region.depthFeet)),names=water.map(region=>region.name);
   const result=submergedTireTargeting(depthFeet);
@@ -280,12 +287,11 @@ export function waterAlong(token,poses,{tokenPose}) {
 }
 
 // End of turn (Classic p. 24): a vehicle whose saved counter is in water loses
-// 5 mph per half foot of the deepest water it is in (per half foot over 1.5 ft
-// with off-road suspension). One snapshot (speed, suspension, counter pose)
+// 5 mph per whole half foot of the deepest water it is in (per whole half foot
+// over 1.5 ft with off-road suspension). One snapshot (speed, suspension, counter pose)
 // is compared immediately before the write, and the saved speed is read back.
 // `counter()` may throw (an ambiguous counter); that is a GM note too.
-// Depths the rules don't give, drowned-out depths and every failure become GM
-// notes; the turn's other bookkeeping always continues.
+// Drowned-out depths and every failure become GM notes; the turn's other bookkeeping always continues.
 // `counter()` resolves the vehicle's counter (null when it has none) inside
 // the same protection. A loss that brings the vehicle to rest is a stop like
 // any other: it records the stop time (state.turn and phase), so a full
@@ -303,7 +309,6 @@ export async function settleWaterDeceleration(actor,{tokenPose,counter,state}) {
     const names=water.map(region=>region.name).join(", ");
     const result=waterTurnDeceleration({speed:actor.system.speed,depths:water.map(region=>region.depthFeet),suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard"});
     if(result.stalled)return [`${actor.name}, ${names}: ${result.depthFeet} ft of water is past its depth limit; it drowns out, so no water speed loss is applied`];
-    if(result.loss===null)return [`${actor.name}, ${names}: GM sets the speed loss for ${result.depthFeet} ft of water`];
     if(result.loss===0||result.speed===actor.system.speed)return [];
     if(record()!==snapshot)return [`${actor.name}, ${names}: water speed loss not applied; the vehicle changed meanwhile, GM applies it`];
     const before=actor.system.speed,prior=JSON.parse(JSON.stringify(actor.system.turnState??{})),special=prior.special??null,stopped=result.speed===0;
