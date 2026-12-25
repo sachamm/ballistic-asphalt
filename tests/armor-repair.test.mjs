@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import {resetGameplay,driver,vehicle,command,gm,owner,observer} from "./support/gameplay-fixture.mjs";
 import {encounter,execute,phaseKey} from "../module/services/gameplay.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
-import {facingArmorRepair,METAL_RECORD_MISSING} from "../module/rules/armor-repair.mjs";
+import {facingArmorRepair,repairableArmorTargets,METAL_RECORD_MISSING,METAL_RECORD_REMEDY} from "../module/rules/armor-repair.mjs";
 import {ARMOR_EXCEEDS_RECORD} from "../module/rules/record-locks.mjs";
 import {serviceBlocker} from "../module/rules/service-readiness.mjs";
 beforeEach(()=>{resetGameplay();ui.notifications.warn=()=>{};});
@@ -60,9 +60,9 @@ test("a repair restores only points the armor record shows were built or bought"
   await assert.rejects(command("service",a,{...mech,operation:"repair",target:"armor:rear"}),error=>error.message===ARMOR_EXCEEDS_RECORD);
   // An older vehicle with no record yet can't show its metal was bought.
   delete a.system.installedArmor;
-  await assert.rejects(command("service",a,{...mech,operation:"repair",target:"armor:front:metal"}),error=>error.message===METAL_RECORD_MISSING);
+  await assert.rejects(command("service",a,{...mech,operation:"repair",target:"armor:front:metal"}),error=>error.message===`${METAL_RECORD_MISSING} ${METAL_RECORD_REMEDY}`);
   const {a:unbuilt,mech:other}=await metalCar({build:false});unbuilt.system.armor.front.metal=3;
-  await assert.rejects(command("service",unbuilt,{...other,operation:"repair",target:"armor:front:metal"}),error=>error.message===METAL_RECORD_MISSING);
+  await assert.rejects(command("service",unbuilt,{...other,operation:"repair",target:"armor:front:metal"}),error=>error.message===`${METAL_RECORD_MISSING} ${METAL_RECORD_REMEDY}`);
   // A facing with no metal has nothing to reweld.
   await assert.rejects(command("service",a,{...mech,operation:"repair",target:"armor:rear:metal"}),/The rear facing has no metal armor to repair/);
   assert.equal(a.system.service.log.length,0,"nothing was attempted");
@@ -127,8 +127,50 @@ test("the readiness explanation gives the service's own refusal and none for a l
   a.system.armor.front.metal=1;
   assert.equal(explain("armor:front:metal"),null);
   delete a.system.installedArmor;
-  assert.deepEqual(explain("armor:front:metal"),{reason:METAL_RECORD_MISSING,remedy:""});
+  // The sheet names the step that clears it: rebuild, or start an encounter.
+  assert.deepEqual(explain("armor:front:metal"),{reason:METAL_RECORD_MISSING,remedy:METAL_RECORD_REMEDY});
+  assert.match(METAL_RECORD_REMEDY,/^Rebuild it or start an encounter/);
   // The pure rule names what it repairs.
   a.system.installedArmor={recorded:true,body:{front:{plastic:20,metal:6}},sidecar:{}};
   assert.deepEqual(facingArmorRepair(a.system,"armor:front:metal"),{section:"body",facing:"front",layer:"metal",resource:{value:1,max:6},multiplier:2.5,label:"front metal armor",path:"system.armor.front.metal"});
+});
+
+test("the sheet lists metal only where it is installed, sidecar armor only on an attached sidecar, and each value is a repair the service makes",async()=>{
+  const {a}=await metalCar();
+  assert.deepEqual(repairableArmorTargets(a.system),[{value:"armor:front:metal",label:"front metal armor"}]);
+  const {a:cycle,mech:rider}=await sidecarCycle();
+  Object.assign(cycle.system.armor.rear,{metal:2,metalMax:2});
+  cycle.system.installedArmor.body.rear.metal=2;
+  const listed=repairableArmorTargets(cycle.system);
+  assert.deepEqual(listed.map(entry=>entry.value),["armor:rear:metal","sidecar:right","sidecar:right:metal"]);
+  assert.deepEqual(listed.map(entry=>entry.label),["rear metal armor","sidecar right armor","sidecar right metal armor"]);
+  // Each listed target, once damaged, is repaired by the service.
+  Object.assign(cycle.system.armor.rear,{metal:0});Object.assign(cycle.system.sidecarArmor.right,{value:3,metal:0});
+  for(const {value} of listed)assert.match(await command("service",cycle,{...rider,operation:"repair",target:value}),/repair succeeded/);
+  assert.deepEqual([cycle.system.armor.rear.metal,cycle.system.sidecarArmor.right.value,cycle.system.sidecarArmor.right.metal],[2,6,3]);
+  // A detached sidecar, or none, lists no sidecar armor.
+  cycle.system.sidecar={...cycle.system.sidecar,attached:false};
+  assert.deepEqual(repairableArmorTargets(cycle.system).map(entry=>entry.value),["armor:rear:metal"]);
+  cycle.system.sidecar.attached=true;cycle.system.design.sidecar="";
+  assert.deepEqual(repairableArmorTargets(cycle.system).map(entry=>entry.value),["armor:rear:metal"]);
+  assert.deepEqual(repairableArmorTargets({}),[]);
+});
+
+test("a sidecar frame and sidecar armor bought after the build raise the armor record, so that armor can be repaired",async()=>{
+  const p=driver("Rider"),a=vehicle("Cycle",p);p.system.mechanic=3;
+  a.system.design={body:"cycleHeavy",chassis:"standard",suspension:"heavy",plant:"cycle3",tire:"standard",armorType:"plastic",wheels:2,budget:0,sidecar:"",sidecarSide:"right",sidecarSuspension:"light",sidecarArmorType:"plastic"};
+  a.system.tires=[{label:"Tire 1",corner:"front",value:4,max:4},{label:"Tire 2",corner:"rear",value:4,max:4}];
+  a.system.armor=Object.fromEntries(FACINGS.map(side=>[side,{value:["front","rear"].includes(side)?10:0,max:["front","rear"].includes(side)?10:0,metal:0,metalMax:0}]));
+  a.system.sidecarArmor=Object.fromEntries(FACINGS.map(side=>[side,{value:0,max:0,metal:0,metalMax:0}]));
+  game.actors.push(p,a);await command("build",a);
+  a.system.service={funds:10000,minutes:0,log:[],salvaged:[]};
+  const mech={person:p.id,tools:"basic"};
+  assert.match(await command("purchaseSidecar",a,{...mech,frame:"heavySidecar",side:"right"}),/installPart succeeded/);
+  assert.match(await command("purchaseArmor",a,{...mech,section:"sidecar",facing:"right",layer:"plastic",points:3}),/Installed 3 plastic armor points/);
+  assert.match(await command("purchaseArmor",a,{...mech,section:"sidecar",facing:"right",layer:"metal",points:3}),/Installed 3 metal armor points/);
+  assert.deepEqual(a.system.installedArmor.sidecar.right,{plastic:3,metal:3},"the purchases raised the record");
+  Object.assign(a.system.sidecarArmor.right,{value:0,metal:1});
+  assert.match(await command("service",a,{...mech,operation:"repair",target:"sidecar:right"}),/^sidecar right armor: repair succeeded/);
+  assert.match(await command("service",a,{...mech,operation:"repair",target:"sidecar:right:metal"}),/^sidecar right metal armor: repair succeeded/);
+  assert.deepEqual({value:a.system.sidecarArmor.right.value,metal:a.system.sidecarArmor.right.metal},{value:3,metal:3});
 });

@@ -6288,7 +6288,7 @@ How it works:
   `sidecar:<facing>` and `sidecar:<facing>:metal` for an attached sidecar.
   Body plastic keeps `armor:<facing>`. Each layer is its own job, as for
   wheelguards. The sheet's service list offers each layer that has armor
-  installed. The pure check is `facingArmorRepair` in
+  installed (`repairableArmorTargets`). The pure check is `facingArmorRepair` in
   `module/rules/armor-repair.mjs`. The service and the readiness explanation
   both use it.
 - **The armor record bounds a repair** (`installedArmor`, #256). A repair
@@ -6297,8 +6297,13 @@ How it works:
   vehicle with no record yet, because it was never built or was built before
   the record existed, can't show its metal was built or bought, so its metal
   repair is refused. The message says to rebuild or start an encounter, which
-  takes the record. Plastic repair keeps working without a record, as it did
-  before.
+  takes the record, and the sheet's explanation shows that step as its
+  remedy. Plastic repair keeps working without a record, as it did before.
+- **Body plastic repair can now be refused.** Before #275, patching body
+  plastic didn't look at the armor record. Now, like every facing repair, it
+  is refused while that facing's installed plastic points are above the
+  record, for example points a player typed in. Setting the armor back to the
+  points built and paid for clears it.
 - **Everything else is the existing armor repair.** The funds are checked
   before the roll, a failed roll records time without charging, and a
   success saves the points, the log and the payment in one update on the
@@ -6311,7 +6316,10 @@ Readings, not rulings:
 - The sidecar's repair price is the same flat $50 a point as the body's. Page
   52 gives a flat price per hit, not one tied to the frame's armor cost.
 
-Tests: `tests/armor-repair.test.mjs`. Not yet checked in live Foundry.
+Tests: `tests/armor-repair.test.mjs`. They include the sheet's target list,
+and a sidecar frame and sidecar armor bought after the build. Those purchases
+raise the armor record, so that armor can be repaired. Not yet checked in live
+Foundry.
 
 ## Concussion grenades, December 24, 2026 (Issue #19, slice 1)
 

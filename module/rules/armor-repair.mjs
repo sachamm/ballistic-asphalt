@@ -17,7 +17,11 @@ import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
 import {ARMOR_EXCEEDS_RECORD} from "./record-locks.mjs";
 
 const FACINGS=["front","rear","left","right","top","underbody"];
-export const METAL_RECORD_MISSING="This vehicle has no record yet of the armor it was built with and bought, so its metal armor can't be repaired. Rebuild it or start an encounter to take the record, then try again.";
+export const METAL_RECORD_MISSING="This vehicle has no record yet of the armor it was built with and bought, so its metal armor can't be repaired.";
+export const METAL_RECORD_REMEDY="Rebuild it or start an encounter to take the record, then try again.";
+// A refusal with the step that clears it: the readiness explanation shows it as its remedy, and the service adds it
+// to its message (performService).
+const withRemedy=(reason,remedy)=>Object.assign(new Error(reason),{remedy});
 
 export const isFacingArmorTarget=target=>typeof target==="string"&&(target.startsWith("armor:")||target.startsWith("sidecar:"));
 
@@ -42,9 +46,19 @@ export function facingArmorRepair(system,target) {
   if(max<=0)throw new Error(`The ${where} facing has no ${layer} armor to repair.`);
   // The record bounds what a repair may restore.
   const record=system?.installedArmor;
-  if(metal&&!record?.recorded)throw new Error(METAL_RECORD_MISSING);
+  if(metal&&!record?.recorded)throw withRemedy(METAL_RECORD_MISSING,METAL_RECORD_REMEDY);
   if(record?.recorded&&max>(Number(record[section]?.[facing]?.[layer])||0))throw new Error(ARMOR_EXCEEDS_RECORD);
   const multiplier=metal?metalRepairMultiplier(sectionMetalFinish(design,section)):ARMOR_REPAIR_MULTIPLIERS[section==="sidecar"?(design.sidecarArmorType??"plastic"):(design.armorType??"plastic")];
   if(!multiplier)throw new Error("This armor type has no repair price.");
   return {section,facing,layer,resource:{value,max},multiplier,label:`${where}${metal?" metal":""} armor`,path:`system.${field}.${facing}.${metal?"metal":"value"}`};
+}
+
+// The facing armor the sheet offers for repair, beyond body plastic (listed for every facing, as before): body metal
+// where metal is installed, and an attached sidecar's plastic and metal where each is installed. Each value is a
+// target facingArmorRepair accepts.
+export function repairableArmorTargets(system) {
+  const body=FACINGS.filter(side=>(Number(system?.armor?.[side]?.metalMax)||0)>0).map(side=>({value:`armor:${side}:metal`,label:`${side} metal armor`}));
+  if(!system?.design?.sidecar||system?.sidecar?.attached===false)return body;
+  const layers=[["plastic","max",""],["metal","metalMax",":metal"]];
+  return [...body,...FACINGS.flatMap(side=>layers.filter(([,key])=>(Number(system.sidecarArmor?.[side]?.[key])||0)>0).map(([layer,,suffix])=>({value:`sidecar:${side}${suffix}`,label:`sidecar ${side} ${layer==="metal"?"metal ":""}armor`})))];
 }

@@ -40,7 +40,9 @@ export async function performService(actor,payload,state,user,roll,designFor,rec
   const facingArmor=isFacingArmorTarget(payload.target),armor=Boolean(facingArmor||guardTarget);
   if(facingArmor&&action!=="repair")throw new Error("Armor supports repair only.");
   // Body or sidecar facing armor, plastic or metal (#275), bounded by the armor record.
-  const facing=facingArmor?facingArmorRepair(actor.system,payload.target):null;
+  let facing=null;
+  // A refusal that names its remedy says it in the service's message too.
+  if(facingArmor)try{facing=facingArmorRepair(actor.system,payload.target);}catch(error){if(typeof error?.remedy==="string"&&error.remedy)throw new Error(`${error.message} ${error.remedy}`);throw error;}
   const item=facingArmor?null:actor.items.get(guardTarget?guardTarget[1]:payload.target);
   if(!armor&&!item)throw new Error("Choose an installed component or armor facing.");
   const guardLayer=guardTarget?choice(guardTarget[2],["plastic","metal"],"wheelguard armor layer"):null;
