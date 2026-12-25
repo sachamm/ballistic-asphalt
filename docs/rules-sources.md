@@ -2559,8 +2559,8 @@ malformed case records block the shop rather than raising its chance.
 Not implemented: a shop carried in a different vehicle from the one being
 repaired and cases carried by pedestrians. Campaign retrofit purchases of cases
 install at Easy, the salvage difficulty for unnamed parts (Sacha, 2026-12-23;
-see Issue #23 accessory installation). Interpretations
-to confirm: per-case pricing; the search is repeated for every attempt; a
+see Issue #23 accessory installation). Readings Sacha confirmed on December
+20, 2026: per-case pricing; the search is repeated for every attempt; a
 damaged (1 DP) case still counts; and a missing part leaves carried tools in use.
 
 Sacha requested all classic sourcebook data on December 2, 2026, using neutral
@@ -3124,7 +3124,7 @@ Straight movement and hazards are not maneuvers and take nothing. The vehicle's
 driver counts as blinded when its occupants are. The higher difficulty decides
 the control roll, and it is recorded as the phase's maneuver difficulty, as
 weather and oil already are. That record also sets the existing fire penalty
-for maneuvering, an interpretation to confirm. The move and speed reports say
+for maneuvering (confirmed by Sacha, December 20, 2026). The move and speed reports say
 when the +D3 applied.
 
 Vehicle weapons can target a light at −3 (p. 27), exempt from armor-facing
@@ -3133,7 +3133,7 @@ target's installed lights in item order, and the chosen one must be working.
 A light on a detached sidecar can't be operated or targeted and has no effect.
 At phase end the hit reduces the
 light's DP. Page 59 does not route excess
-damage, so it is reported and not applied (an interpretation to confirm). The
+damage, so it is reported and not applied (confirmed by Sacha, December 20, 2026). The
 write is a step of the queued hit (below): if it was cancelled or refused, the
 command raises an error, the hit stays pending and the phase does not
 advance, so the GM can review it. Once the damage is recorded, the target
@@ -4046,7 +4046,7 @@ and personal weapons, records with a zero quantity, and turret weapons on a hull
 (main vehicle or sidecar) whose installed turrets are all lowered concealed
 turrets. That omission
 follows p. 58, which says the pop-up turret hides inside the vehicle so an
-opponent may think it lightly armed; it is an interpretation to confirm. A
+opponent may think it lightly armed; Sacha confirmed it on December 20, 2026. A
 missing mount takes the schema's front default; an unknown mount is reported as
 an unrecorded location. The vehicle sheet shows the declaration as read-only
 text and writes nothing. Fired single-shot rockets and destroyed weapons stay

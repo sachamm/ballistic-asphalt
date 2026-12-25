@@ -30,26 +30,28 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   passive: "Passive construction, handling, protection, or turn-end component effect"
 });
 
+// Actions that are not offered. A blocker names the issue that would build one;
+// null means Classic has no rule for it, so nothing is waiting to be built.
 export const GATED_SPECIAL_ACTIONS = Object.freeze({
   statusGrenadePayload: Object.freeze({
     blocker: "#19",
     reason: "Status grenade payloads (foam) remain gated until automatic payload exposure is implemented."
   }),
   utilityComputerAutopilot: Object.freeze({
-    blocker: "#9",
-    reason: "Non-aiming utility computer actions remain gated until their Classic procedures are implemented."
+    blocker: null,
+    reason: "Classic (p. 58) leaves a vehicular computer's other programs to the referee, so only its targeting bonus is automated."
   }),
   communications: Object.freeze({
-    blocker: "#9",
-    reason: "Classic communications and radio actions remain gated until their procedures are implemented."
+    blocker: null,
+    reason: "Classic lists no vehicle radio to buy and no rule for using one, so none is offered."
   }),
   ejectionSeat: Object.freeze({
-    blocker: "#9",
-    reason: "Ejection-seat launch and landing actions remain gated until their Classic procedures are implemented."
+    blocker: null,
+    reason: "Classic has no ejection seat, so none is offered."
   }),
   sensorScan: Object.freeze({
-    blocker: "#9",
-    reason: "Sensor and radar scanning actions remain gated until their Classic procedures are implemented."
+    blocker: null,
+    reason: "Classic has no radar or sensor equipment, so none is offered."
   })
 });
 
@@ -151,7 +153,7 @@ export function isSpecialActionAllowed(presetId, actionId) {
   }
   if (gate.gatedActions.includes(actionId)) {
     const gated = GATED_SPECIAL_ACTIONS[actionId];
-    return {allowed: false, reason: gated?.reason ?? `Special action "${actionId}" is gated.`, blocker: gated?.blocker ?? "#9"};
+    return {allowed: false, reason: gated?.reason ?? `Special action "${actionId}" is gated.`, blocker: gated ? gated.blocker : "#9"};
   }
   if (gate.readyActions.includes(actionId)) {
     return {allowed: true, reason: "", blocker: null};

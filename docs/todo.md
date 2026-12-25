@@ -37,6 +37,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   and phase-end personal armor/injury; direct hits do not create a road field.
 - [ ] Audit remaining Classic equipment against pp. 45-59. Implement special
   actions before exposing grenade ammunition and other accessories.
+  The [equipment audit](classic-equipment-audit.md) lists each entry's state,
+  what is left and the rulings it waits on.
   The [selected component values](vehicle-component-values-contract.md) have an
   independent source-approved numeric oracle; broader operational and catalogue
   scope remains open.
