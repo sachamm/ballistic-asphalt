@@ -52,6 +52,12 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium tracer rounds (p. 81) for the standard gun, rotary gun and
+  automatic cannon: sustained fire gives +3 from the third turn, and every
+  die does 1 less.
+- Compendium antipersonnel rounds (p. 80) for the standard and rotary guns:
+  double damage to a person on foot, and full instead of half damage to each
+  person in an area sweep. Not yet available for hand weapons.
 - Compendium squash-head shells (p. 81) for the recoilless launcher, the
   anti-armor gun and the heavy cannon: same damage, but metal armor loses a
   point on every die of 4 or more.
@@ -77,6 +83,10 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- A turret or wheelguard pair that finishes moving at a phase end is reported
+  as raised, concealed or retracted only once that was saved. If the save is
+  refused, the report says it is still moving and the next phase end finishes
+  it. Setting their starting positions is checked the same way.
 - When an area sweep hits only some of a group, the sheet now shows who must
   choose the casualties: tick the pedestrians hit and confirm. Before, this
   could only be done by a typed command, yet it stopped the phase from ending.

@@ -5,7 +5,7 @@ import {penetrateArmor,fireproofLessFor} from "../rules/combat.mjs";
 import {refreshHandlingEquipment} from "./equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {itemChange} from "./component-hits.mjs";
-import {startCrewOperation} from "./crew-operation.mjs";
+import {startCrewOperation,mechanismWrite} from "./crew-operation.mjs";
 
 const clearOperation=()=>new foundry.data.operators.ForcedReplacement({});
 function actuatorFor(actor,id) {
@@ -20,8 +20,12 @@ export async function configureGuardPair(actor,payload,state) {
   if(typeof payload.raised!=="boolean")throw new Error("Choose the pair's initial position.");
   if(actor.items.some(other=>other.id!==item.id&&other.system.kind==="guardActuator"&&other.system.location!=="cargo"&&other.system.guardMembers?.some(id=>payload.members.includes(id))))throw new Error("A wheelguard already belongs to another actuator pair.");
   const old=(item.system.guardMembers??[]).filter(id=>!payload.members.includes(id)&&actor.items.get(id)?.system.kind==="wheelguard");
-  await actor.updateEmbeddedDocuments("Item",[...old.map(_id=>({_id,"system.guardRaised":true})),...guards.map(guard=>({_id:guard.id,"system.guardRaised":payload.raised}))]);
-  await item.update({"system.guardMembers":payload.members,"system.guardOperation":clearOperation()});await refreshHandlingEquipment(actor);
+  // The shrouds and their actuators are Items of one vehicle: one vehicle update, all or none, read back (#35).
+  const positions=[...old.map(id=>[id,true]),...guards.map(guard=>[guard.id,payload.raised])];
+  const unsaved=await mechanismWrite(item.name,()=>actor.update({items:[...positions.map(([_id,guardRaised])=>({_id,system:{guardRaised}})),{_id:item.id,system:{guardMembers:payload.members,guardOperation:clearOperation()}}]}),
+    ()=>positions.every(([id,raised])=>actor.items.get(id)?.system.guardRaised===raised)&&JSON.stringify(item.system.guardMembers??[])===JSON.stringify(payload.members)&&!item.system.guardOperation?.encounter);
+  if(unsaved)throw new Error(`${item.name}: the pair ${unsaved}; nothing was configured.`);
+  await refreshHandlingEquipment(actor);
   return `${item.name}: pair configured ${payload.raised?"raised":"retracted"}.`;
 }
 
@@ -49,9 +53,13 @@ export async function finishGuardOperations(actor,state,{reset=false}={}) {
     if(reset||operation.encounter!==state.id){await item.update({"system.guardOperation":clearOperation()});continue;}
     if(operation.at>phaseStamp(state))continue;
     let guards;
-    try{guards=operationalWheelguardPair(actor.items.contents,item,actor.system.design);}catch{results.push(`${item.name}: movement cancelled because its pair is unavailable.`);}
-    if(guards){await actor.updateEmbeddedDocuments("Item",guards.map(guard=>({_id:guard.id,"system.guardRaised":operation.raised})));results.push(`${item.name}: ${operation.raised?"raised":"retracted"}.`);}
-    await item.update({"system.guardOperation":clearOperation()});
+    try{guards=operationalWheelguardPair(actor.items.contents,item,actor.system.design);}catch{/* The pair is unavailable: the operation is cancelled below. */}
+    // The pair's new position and the finished operation in one vehicle update, read back (#35): a pair never reads as moved while its
+    // operation still runs, or the reverse. Unsaved, the operation is still recorded and the next phase end completes it.
+    const unsaved=await mechanismWrite(item.name,()=>actor.update({items:[...(guards??[]).map(guard=>({_id:guard.id,system:{guardRaised:operation.raised}})),{_id:item.id,system:{guardOperation:clearOperation()}}]}),
+      ()=>(guards??[]).every(guard=>guard.system.guardRaised===operation.raised)&&!item.system.guardOperation?.encounter);
+    if(unsaved)results.push(`${item.name}: its ${guards?(operation.raised?"raised":"retracted"):"cancelled"} state ${unsaved}; it is still moving and completes at a phase end that saves it.`);
+    else results.push(guards?`${item.name}: ${operation.raised?"raised":"retracted"}.`:`${item.name}: movement cancelled because its pair is unavailable.`);
   }
   await refreshHandlingEquipment(actor);return results;
 }
