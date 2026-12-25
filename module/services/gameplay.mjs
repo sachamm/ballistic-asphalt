@@ -159,7 +159,7 @@ import {wallStance,arenaWallCrashNote,ARENA_WALL_LABELS} from "../rules/arena-wa
 import {personalVision} from "../rules/personal-vision.mjs";
 import {personalVisionAction,markPersonalPaint} from "./personal-vision.mjs";
 import {wornArmoredVest,personalInterception} from "../rules/personal-vests.mjs";
-import {wornPortableKit} from "../rules/personal-gear.mjs";
+import {wornPortableKit,packBatteryItem,wornPackBattery,backUnitStrikeOn,batteryIgnites,batteryFireChecks,PACK_BATTERY} from "../rules/personal-gear.mjs";
 import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-extinguishers.mjs";
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
@@ -1404,6 +1404,26 @@ const landingRules=(state,heading)=>({
 // Working heavy-duty shock absorbers, as a control check's fact. Left out when there are none, so a check begun
 // before they existed reads the same facts.
 const shockFact=actor=>heavyShocksFitted(actor.items.contents)?{shocks:true}:{};
+// The end of a turn for a person's pack batteries (2035 Catalog p. 33). One worn and alight does its wearer 1 damage.
+// Then each battery struck this turn has its 1 chance in 6 of catching fire, once for each hit that struck it.
+async function packBatteryTurn(person,state) {
+  const reports=[],batteries=person.items.filter(packBatteryItem);
+  const burning=wornPackBattery(person);
+  if(burning?.system.packBurning===true&&person.system.medical?.dead!==true)reports.push(`${burning.name}, worn and on fire: ${await injurePerson(person,PACK_BATTERY.burn,state,{cause:"burning pack battery"})}`);
+  for(const battery of batteries.filter(item=>(item.system.fireChecks??0)>0)) {
+    // Checks left from another turn or encounter are cleared without a roll.
+    const due=batteryFireChecks(battery,turnKey(state));
+    if(!due){await confirmedWrite(()=>battery.update({"system.fireChecks":0,"system.fireTurn":""}),()=>(battery.system.fireChecks??0)===0);continue;}
+    // One already alight has nothing to roll for.
+    if(battery.system.packBurning===true){await confirmedWrite(()=>battery.update({"system.fireChecks":0,"system.fireTurn":""}),()=>(battery.system.fireChecks??0)===0);continue;}
+    const dice=[];let alight=false;
+    for(let check=0;check<due&&!alight;check++){const die=(await roll("1d6")).total;dice.push(die);alight=batteryIgnites(die);}
+    const patch={"system.fireChecks":0,"system.fireTurn":"",...(alight?{"system.packBurning":true}:{})};
+    const saved=await confirmedWrite(()=>battery.update(patch),()=>(battery.system.fireChecks??0)===0&&(!alight||battery.system.packBurning===true));
+    reports.push(`${person.name}: ${battery.name} was struck this turn, 1d6 = ${dice.join(", ")}: ${alight?"it catches fire":"no fire"}${saved.saved?"":"; that could not be saved, and the GM records it"}.`);
+  }
+  return reports;
+}
 async function applyControl(actor, difficulty, table, state, travelHeading, {road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null}={}) {
   // The step's dice: kept before the write and replayed on any retry.
   const dice=stepDice(progress,step,roll);
@@ -1486,7 +1506,8 @@ async function controlOutcome(seen,difficulty,table,state,dice,{road=true,brakin
 const OPPOSITE_FACE={front:"rear",rear:"front",left:"right",right:"left",top:"underbody",underbody:"top"};
 // A hit's damage is a pure function of these plain inputs, the hit and its rolls (vehicleHitPlan), so a keyed record is checked by recomputing it.
 // A crew member's protection as a hit reads it (kit, vest, armor, fire suit and their DP, health).
-const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
+// kitOn is recorded only for a back unit struck on more than a 1 (a pack battery), so older records read the same.
+const personGear=person=>({suit:wornFireSuit(person)?.id??null,kit:wornPortableKit(person)?.system.durability.value??null,...(wornPortableKit(person)&&backUnitStrikeOn(wornPortableKit(person))>1?{kitOn:backUnitStrikeOn(wornPortableKit(person))}:{}),vest:wornArmoredVest(person)?.system.durability.value??null,worn:[wornPortableKit(person)?.id,wornArmoredVest(person)?.id,person.system.wornArmor].map(id=>id??null),health:person.system.health.value,bodyArmor:person.system.bodyArmor.value,wornArmor:person.items?.get?.(person.system.wornArmor)?.system.durability.value??null});
 // A queued injury outside crew layers (a pedestrian, a sidecar passenger): its protection and interception dice are kept in the GM-only record before it applies, so a retry uses the same dice and stops if the protection changed.
 // The protection worn (tripod shield by item and DP) and its interception dice, in injurePerson's order.
 // With the on-foot state and encounter injurePerson reads, taken before the protection roll.
@@ -1581,7 +1602,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   };
   let result=interior({});
   const personal=rolls.personal??{},shields={};
-  for(const event of result.events)if(event.id.startsWith("crew:")&&event.received>0&&personal[event.id.slice(5)]){const gear=inputs.gear[event.id.slice(5)],dice=personal[event.id.slice(5)];shields[event.id]=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:dice.kit,vestDP:gear.vest??0,vestDie:dice.vest}).total;}
+  for(const event of result.events)if(event.id.startsWith("crew:")&&event.received>0&&personal[event.id.slice(5)]){const gear=inputs.gear[event.id.slice(5)],dice=personal[event.id.slice(5)];shields[event.id]=personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:dice.kit,kitOn:gear.kitOn??1,vestDP:gear.vest??0,vestDie:dice.vest}).total;}
   if(Object.keys(shields).length)result=interior(shields);
   const far=!hit.turret&&result.remaining?penetrateArmor({amount:result.remaining,plastic:inputs.faces[opposite].plastic,metal:inputs.faces[opposite].metal,...rules}):null;
   const items=[],crew=[];
@@ -1612,7 +1633,7 @@ async function prepareVehicleDamage(actor, hit, state, {exteriorBarrier=false}={
     // Personal interception is rolled only for occupants actually struck.
     if(!hit.collision)for(const event of plan.result.events.filter(event=>event.id.startsWith("crew:")&&event.received>0)) {
       const id=event.id.slice(5),gear=inputs.gear[id];if(gear.kit===null&&gear.vest===null)continue;
-      const kit=gear.kit!==null?(await roll("1d6")).total:6,vest=gear.vest!==null&&event.received>personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:kit}).kit?(await roll("1d6")).total:6;
+      const kit=gear.kit!==null?(await roll("1d6")).total:6,vest=gear.vest!==null&&event.received>personalInterception({amount:event.received,kitDP:gear.kit??0,kitDie:kit,kitOn:gear.kitOn??1}).kit?(await roll("1d6")).total:6;
       rolls.personal[id]={kit,vest};
     }
     if(Object.keys(rolls.personal).length)plan=vehicleHitPlan(inputs,hit,rolls);
@@ -2350,6 +2371,8 @@ async function advancePhase(user,payload) {
   else if(state.phase===5)await beginEndTurnFire(state);
   if(state.phase===5&&!fireDone) for(const uuid of state.participants) {
     const actor = await fromUuid(uuid);if(!actor)continue;
+    // Pack batteries (2035 Catalog p. 33), for a person on foot and for everyone aboard a vehicle.
+    for(const person of actor.type==="driver"?[actor]:occupants(actor,state))summaries.push(...await packBatteryTurn(person,state));
     if(actor.type==="driver") {
       const token=encounterCounters(actor,state)[0];
       if(token&&pedestrianRoadKinds(token,state).has("burningOil"))summaries.push(await injurePerson(actor,1,state,{environmentalFire:true,cause:"burning oil"}));
@@ -2600,6 +2623,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="refillPortableExtinguisher")return refillPortableExtinguisher(actor,payload,encounter(),user);
   if(["setupPersonal","buyPersonal","removePersonal","setupPersonalClip","buyPersonalClip","refillPersonal","recordPersonalCharge"].includes(action))return personalEquipment(actor,action,payload,encounter(),user);
   if(["setupTripod","buyTripod","setupTripodMagazine","buyTripodMagazine"].includes(action))return tripodEquipment(actor,action,payload,encounter(),user,{tokenPose});
+  // A burning pack battery is put out by the GM (2035 Catalog p. 33 gives no way to put it out).
+  if(action==="douseBattery") {
+    requireGM(user);
+    const battery=actor.items.get(payload.itemId);if(!packBatteryItem(battery))throw new Error("Choose a tripod battery.");
+    if(battery.system.packBurning!==true)return `${battery.name}: not on fire.`;
+    const saved=await confirmedWrite(()=>battery.update({"system.packBurning":false,"system.fireChecks":0}),()=>battery.system.packBurning===false);
+    if(!saved.saved)throw new Error(`${battery.name}: the change was not saved.`);
+    return `${battery.name}: the fire is out.`;
+  }
   if(action==="changeTripod")return changeTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="reloadTripod")return reloadTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="fireTripod")return fireTripod(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits,encounter});

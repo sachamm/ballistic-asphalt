@@ -18,6 +18,10 @@ const EXCLUDED_KINDS = ["mine", "improvedMine", "spikes", "oil", "burningOil", "
 
 export const tripodItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodWeapon");
 export const tripodMagazineItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodMagazine");
+// A battery can also be worn as a backpack (2035 Catalog p. 33); its bulk is the same 3 GE.
+export const TRIPOD_BATTERY_MODES = Object.freeze(["carried", "laidDown", "worn"]);
+// The positions the changeTripod command can give this piece of gear.
+export const tripodModes = item => item?.system?.personal && item.system.kind === "tripodBattery" ? TRIPOD_BATTERY_MODES : ["carried", "laidDown"];
 export const tripodBatteryItem = item => Boolean(item?.system?.personal && item.system.kind === "tripodBattery");
 
 // Gear with a carried and a deployed position, moved by the changeTripod command.
@@ -148,7 +152,7 @@ export function tripodCarryBulk(item) {
     return mode === "laidDown" ? 0 : TRIPOD_EXTRA_MAGAZINE_GE;
   }
   if (tripodBatteryItem(item)) {
-    const mode = choice(item.system.wearMode ?? "carried", ["carried", "laidDown"], "tripod battery position");
+    const mode = choice(item.system.wearMode ?? "carried", TRIPOD_BATTERY_MODES, "tripod battery position");
     return mode === "laidDown" ? 0 : TRIPOD_BATTERY_GE;
   }
   return finite(item.system.ge ?? 0, "Equipment bulk", {min: 0});

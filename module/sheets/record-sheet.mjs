@@ -489,6 +489,7 @@ function recordSheet(Base) {
         connectAtad: function(event,target) {return this._command("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:rangeEntered(target)});},
         setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:rangeEntered(target)});},
         setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
+        douseBattery: function(event,target) {return this._command("douseBattery",{itemId:target.dataset.itemId});},
         restoreSoftware: function(event,target) {return this._command("restoreSoftware",{itemId:target.dataset.itemId});},
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
         orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The tripod battery (Uncle Albert's 2035 Catalog, 1985, p. 33) can be worn on
+  the back. A hit on its wearer strikes it first on a 1 or 2; a struck battery
+  catches fire on a 1 at the end of that turn, and then does its wearer 1
+  damage at the end of each turn it is worn. The GM puts the fire out.
+
 - Heavy-duty shock absorbers (Compendium, second edition, 1990, p. 86), for
   worlds that allow them: one set at $400 and 5 lb a tire. Every hazard is
   one difficulty easier, and a hazard brought to D0 has no control roll.
