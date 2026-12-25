@@ -86,8 +86,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    aiming at a pod, pods in a roll or a collision, pods on cycles, manned turrets, magazines of rockets with
    other loads.
 9. **Construction options:** the lightweight frame, streamlining, sloped armor, platinum catalysts and
-   superconductors are entered (pp. 50–51). Still to do: extra power cells and the supercharger capacitor
-   (pp. 51–52), new tires (p. 54), heavy-duty brakes, overdrive and transmission (pp. 89–90).
+   superconductors are entered (pp. 50–51), and so is the plastic-core tire (p. 54). Still to do: extra power
+   cells and the supercharger capacitor (pp. 51–52), heavy-duty brakes, overdrive and transmission (pp. 89–90).
 10. **Radar and night sight** (pp. 89–90), then guided missiles (p. 77), automatic targeting and computer gunners
     (pp. 87–88), which depend on them.
 

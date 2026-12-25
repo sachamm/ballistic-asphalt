@@ -68,7 +68,8 @@ export function zoneContact(path,length,width,zone,padding=0) {
   const samples=path.flatMap((pose,index)=>index?sweptPoses(path[index-1],pose):[pose]);
   return samples.some(pose=>{const corners=counterCorners(pose,length,width);return polygons.some(polygon=>overlaps(corners,polygon));});
 }
-export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,load=""}={}) {
+// `solid`, `plasticCore`: the tires of the vehicle that touched the field.
+export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,plasticCore=false,load=""}={}) {
   choice(kind,ZONE_KINDS,"road zone");die(roll);
   const triggered=roll<=(adjacent?2:4),loaded=fieldLoad(kind,load);
   // Explosive spikes go off under the vehicle that sets them off and are then gone; no burst (p. 80).
@@ -87,7 +88,8 @@ export function zoneEffect(kind,{roll=6,adjacent=false,solid=false,load=""}={}) 
     // Driving onto an ice patch is a D2 hazard (Compendium 1990, p. 79).
     hazard:kind==="burningOil"?1:kind==="ice"?2:0,
     tireDamage:kind==="improvedMine"&&triggered?"1d6-3":kind==="mine"&&triggered?"1d6":kind==="spikes"&&triggered?"1d6":kind==="burningOil"?"1d6-2":"0",
-    tireHalf:kind==="spikes"&&solid,
+    // Spikes do half damage to solid tires, and to plastic-core tires too (Compendium 1990 p. 33).
+    tireHalf:kind==="spikes"&&(solid||plasticCore),
     underbodyDamage:kind==="improvedMine"&&triggered?"2d6+3":kind==="mine"&&triggered?"2d6":kind==="burningOil"?"1d6-2":"0",
     consumed:["mine","improvedMine"].includes(kind)&&triggered,
     burst:["mine","improvedMine"].includes(kind),

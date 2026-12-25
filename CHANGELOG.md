@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Plastic-core tires (Compendium, second edition, 1990, p. 54), for worlds
+  that allow it: a fifth tire type at $1,000, 150 lb and 25 DP. Spikes do it
+  half damage and a jump landing none. Once one has taken 4 points of damage
+  the vehicle's handling class is 1 lower until that tire is replaced.
 - Lightweight frame (Compendium, second edition, 1990, p. 50), for worlds
   that allow it: a choice on a new vehicle's design. The body costs four
   times as much and weighs half, and the vehicle takes double damage in

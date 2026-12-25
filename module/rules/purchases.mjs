@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {metalFactors,metalFinish,sectionMetalFinish} from "./metal-finish.mjs";
 import {AERO_KINDS,weaponType} from "./equipment.mjs";
-import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,SLICK_ALONE,originalConstruction} from "./construction.mjs";
+import {ARMOR,BODIES,FACINGS,PLANTS,TIRES,SLICK,tireOptionRefusal,originalConstruction} from "./construction.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {wheelguardConstruction} from "./wheelguards.mjs";
 import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles-trikes.mjs";
@@ -72,8 +72,8 @@ export function tireUnitProfile(design,spec={}) {
   // A specification that names a tire describes that tire in full: one stored before slicks existed is not a
   // slick, whatever the vehicle now wears. Only an empty specification means the design's own tires.
   const slick=Boolean(spec.slick??(spec.tire===undefined?design.slick:false));
-  if(radial&&offroad)throw new Error("Radial and off-road tire options cannot be combined.");
-  if(slick&&(radial||offroad))throw new Error(SLICK_ALONE);
+  const refusal=tireOptionRefusal({tire,steelbelt,radial,offroad,slick});
+  if(refusal)throw new Error(refusal);
   const small=isCycle||body.startsWith("trike");
   let [cost,weight,dp]=TIRES[tire];
   if(small)weight/=2;
