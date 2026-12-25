@@ -185,7 +185,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   interactions with buildings and other destructible scene objects.
   Flechette blasts now reach exposed cycle riders (#18), and structural blasts
   damage DP-rated fixed-obstacle Regions; explosive/thermal/white-phosphorus
-  rider exposure, open-top crews, status/foam payloads (#19) and buildings remain.
+  rider exposure, open-top crews and buildings remain. Concussion, flash, tear gas
+  and foam payloads are automatic (#19 slices 1 to 4).
 - [x] Verify concussion cover/duration, flash/night-optic duration and irritant
   severity clocks, including later stun time and non-stacking gas penalties.
 - [x] Persist temporary effect clocks, apply movement/crew/attack restrictions,

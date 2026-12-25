@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Foam grenades work: a fire foam capsule (or launcher round) that goes off
+  within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
+  vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
+  inch, with nothing solid between, has its windows foamed: -2 to hit, as for
+  paint, for the rest of the turn and three more. Inside a vehicle, the same
+  roll puts out only that vehicle's fire. All four status grenades are now
+  available.
 - Tear gas grenades work: an irritant gas capsule (or launcher round) leaves a
   1-inch cloud for a minute. Each turn, anyone on foot or riding a cycle in it
   rolls once, at the end of their first phase inside: knocked out for five

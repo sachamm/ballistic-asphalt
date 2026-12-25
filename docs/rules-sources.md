@@ -2037,9 +2037,9 @@ integration, or world writes (respecting the #19 admission gate):
   vehicle use (`distance === 0`) extinguishes that vehicle's fire only on a 1.
   Offensive use within 0.5 inches blocks visibility like paint (`-2` to-hit for
   the remainder of the current turn plus three turns). Missing required dice
-  return `needs-roll` (`1d6`) rather than fabricating outcomes. Area geometry,
-  tire-versus-vehicle fire distinction, offensive duration edge cases, and
-  overlapping fire sources remain open contracts.
+  return `needs-roll` (`1d6`) rather than fabricating outcomes. The scene
+  workflow, with its area geometry and what counts as a fire, is recorded under
+  "Foam grenades, December 24, 2026".
 - **Exposed riders (`riderExposureProfile`, `exposedRiderGrenadeEffect`; Classic
   2014 pp. 28, 33, 35–36, 52; `damage.burst-effect`, `effects.concussion-grenade`,
   `effects.flechette-grenade`, `effects.flash-grenade`, `effects.tear-gas`,
@@ -6932,6 +6932,14 @@ Implementation choices:
 Tear gas in a smokescreen (p. 33) was added under Issue #9; see the next
 section.
 
+After the review of slice 3: who can be gassed matches blasts, concussion and
+flash, which is every person counter on the encounter's scene that is on foot
+and not aboard a vehicle, and every exposed cycle rider, whether or not they
+joined the encounter. A queued roll names the person, so it is still written
+if a rider has dismounted before the queue reaches it. A vehicle crossing a
+cloud gets the same "direct contact" report line as for smoke and the field's
+record of who is in it; nothing else changes.
+
 Tests: `tests/tear-gas.test.mjs`.
 
 ## Tear gas in a smokescreen, December 25, 2026 (Issue #9)
@@ -6952,6 +6960,66 @@ effects on unprotected pedestrians.
   and tear gas in one weapon, so that is not offered.
 
 Tests: `tests/tear-gas-dispenser.test.mjs`.
+
+## Foam grenades, December 24, 2026 (Issue #19, slice 4)
+
+Classic (2014) pp. 33, 36. A foam grenade that goes off within 1/2" of a fire
+puts out all fire in a 1" by 1" area on a roll of 1 on 1d6. Going off inside a
+vehicle, the same roll puts out all fire in that vehicle. Used against a
+vehicle within 1/2", it covers the windows as paint does: -2 to hit for the
+rest of the turn and the next three. Code: `foam()` in
+`module/services/grenades.mjs`, `applyFoamHit` in
+`module/services/gameplay.mjs`, and the older `foamGrenadeEffect` and
+`FOAM_GRENADE` in `module/rules/grenade-interactions.mjs`. The fire foam
+capsule preset ($30, 1 GE) and the grenade launcher now accept it. No status
+grenade is gated any more: `BLOCKED_STATUS_GRENADES` is empty, and the
+equipment audit now fails any personal grenade preset whose payload has no
+automatic effect.
+
+Sacha's ruling, December 24, 2026 (Q5 on #19): "option a", which was put to
+Sacha as: follow the book, 1 in 6. A success puts out every burning car and
+all burning oil in the 1-inch square. Separately, any car within 1/2 inch gets
+the -2 for foamed windows, with no roll needed.
+
+The coordinator's readings (not Sacha's rulings):
+- One die for the grenade, not one for each fire.
+- The 1" square is centred on the blast and lined up with the map grid. A
+  burning vehicle is in it when its counter overlaps the square's interior.
+- A burning-oil field that overlaps the square is put out whole.
+- "Within 1/2 inch" for foamed windows is measured to the counter, on the
+  blast's levels, with the solid-cover check other blasts use: a solid wall, a
+  heavy arena wall or another vehicle's counter between the blast and the
+  counter's centre keeps the foam off.
+- Foamed windows are the existing painted-windows record. The later of the two
+  end turns stands, and the -2 is never doubled.
+- A foam grenade inside a vehicle does not foam that vehicle's own windows.
+
+Implementation choices:
+- The fires the system records are a vehicle's `burning` flag and burning-oil
+  fields, so those are what "all fire" takes in. It records no burning tires,
+  people or buildings; a pending ignition chance (`fireEffects`) is not a
+  fire and is left alone.
+- The fire that allows the roll is a burning vehicle's counter or a burning-oil
+  field within 1/2" of the blast, with no cover check. The square reaches
+  0.71" at its corners, so a fire there can be put out by a roll that a nearer
+  fire allowed, but does not allow one itself. A fire exactly 1/2" away only
+  touches the square's edge; it allows the roll, so it is also put out.
+- A whole field is put out, not only the covered part: a field's `dry` cell
+  list is in the field's own turned frame, and many fields have no cells, so
+  clearing part of one is not a small change.
+- A field put out becomes the smoke a burnt-out oil fire leaves, for the rest
+  of the field's time. Open for a ruling: the book does not say what foam
+  leaves behind.
+- Any vehicle counter can be foamed, as any can be painted, including cycles.
+- Each vehicle's change (fire out, windows foamed, or both) is one queued hit
+  written as one marked update on the active GM's client. A field is put out
+  when the grenade goes off, in one update that records the grenade and its
+  roll, so a detonation resolved again after a failed save reuses that roll.
+  A cancelled write stops with the hit or the grenade still pending.
+- Inside a vehicle with no fire aboard, nothing is rolled.
+
+Tests: `tests/foam-grenade.test.mjs`, and the heavy-wall case in
+`tests/arena-walls.test.mjs`.
 
 ## Pedestrians in water and ditches (house rule), December 24, 2026 (Issue #278)
 

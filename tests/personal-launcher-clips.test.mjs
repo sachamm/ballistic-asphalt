@@ -37,7 +37,7 @@ test("buying a clip needs its full ordered load and charges it once",async()=>{
   const {p,item}=await grenadier({funds:300});
   await assert.rejects(command("buyPersonalClip",p,{itemId:item.id,rounds:["smoke"]}),/List the clip's 5 grenades in load order/);
   await assert.rejects(command("buyPersonalClip",p,{itemId:item.id}),/List the clip's 5 grenades/);
-  await assert.rejects(command("buyPersonalClip",p,{itemId:item.id,rounds:Array(5).fill("foam")}),/grenade payload/);
+  await assert.rejects(command("buyPersonalClip",p,{itemId:item.id,rounds:Array(5).fill("napalm")}),/grenade payload/);
   assert.equal(actorFunds(p),300);assert.equal(p.items.length,1);
   assert.match(await command("buyPersonalClip",p,{itemId:item.id,rounds:FIVE}),/added for \$270/);
   assert.equal(actorFunds(p),30);assert.deepEqual(p.items.at(-1).system.grenadeRounds,FIVE);

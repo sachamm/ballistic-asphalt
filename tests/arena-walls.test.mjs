@@ -313,6 +313,15 @@ test("a heavy wall shields from a grenade's blast, gives +5 against a concussion
   resetGameplay();assert.doesNotMatch((await blast("flashGrenade",{kind:"heavy",night:true})).report,/Near/);
 });
 
+test("a heavy wall keeps foam off a car's windows",async()=>{
+  // A car 0.45 in from the blast, its near edge at y 4.2 in, just past the wall.
+  const foamed=async kind=>{
+    const owner=driver("Owner"),parked=vehicle("Parked",owner);game.actors.push(owner,parked);token(parked,100,420,0);
+    return (await blast("foamGrenade",{kind})).report;
+  };
+  assert.match(await foamed(null),/windows foamed \(-2 to hit through turn 4\): Parked/);
+  resetGameplay();assert.doesNotMatch(await foamed("heavy"),/Parked/);
+});
 test("a low wall shields only someone lying down from a grenade's blast",async()=>{
   assert.match((await blast("blastGrenade",{kind:"low"})).report,/Near: \d+ personal damage queued/,"standing: no cover");
   resetGameplay();assert.doesNotMatch((await blast("blastGrenade",{kind:"low",near:{prone:true}})).report,/Near/);
