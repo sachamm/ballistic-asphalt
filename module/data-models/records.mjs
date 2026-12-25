@@ -59,7 +59,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -99,7 +99,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
         budget: number({min: 0}),
-        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(),
+        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(), streamlined: flag(), sloped: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),

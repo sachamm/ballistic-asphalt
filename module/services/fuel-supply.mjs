@@ -4,6 +4,7 @@
 // record and the payment are one update of the vehicle, read back before anything is reported.
 import {finite} from "../rules/validation.mjs";
 import {gasEngineOf,engineStalled,engineRuined} from "../rules/gasoline.mjs";
+import {shapedMileage} from "../rules/body-options.mjs";
 import {engineMileage,tripFuel,fuelRange,usableTanks,drawFuel,refuel,batteryRecharge,workingBatteries} from "../rules/fuel-supply.mjs";
 import {applyFundsTransaction} from "./funds.mjs";
 import {itemPatch} from "./person-update.mjs";
@@ -70,7 +71,7 @@ export async function fuelService(actor,payload) {
   }
   if(engine.system.durability.value<=0||engineRuined(engine))throw new Error("This vehicle has no working engine.");
   if(engineStalled(engine))throw new Error("The engine has stopped and will not start until it is repaired.");
-  const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system,mpg=engineMileage(engine);
+  const speed=finite(payload.speed,"Speed"),miles=finite(payload.miles,"Miles"),{topSpeed}=actor.system,mpg=shapedMileage(engineMileage(engine),Boolean(actor.system.design.streamlined));
   const used=tripFuel({mpg,topSpeed,speed,miles}),fuel=held();
   if(used.gallons>fuel)throw new Error(`This trip needs ${gallonsText(used.gallons)} and ${fuel} are left: about ${fuelRange({fuel,mpg,topSpeed,speed})} miles at ${speed} mph.`);
   const changes=drawFuel(tanks,used.gallons),minutes=Math.round(miles/speed*60),trip=`${miles} miles at ${speed} mph, ${gallonsText(used.gallons)} at ${used.mpg} mpg`;

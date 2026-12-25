@@ -114,8 +114,8 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Plastic, fireproof, reflective, combined and metal armor | Same prices and weights | – | Yes | 50 |
 | Radar-proof armor | New | Radar detection | No | 50 |
 | Lightweight frame | New | Body cost and weight factors; double collision and roll damage | No | 50 |
-| Streamlined body | New | Space, top-speed and power-use factors | No | 51 |
-| Sloped armor | New | Cost and space factors; a to-hit modifier that ends when that side is breached | No | 51 |
+| Streamlined body | New | Space, top-speed and power-use factors | Part: no electric range | 51 |
+| Sloped armor | New | Cost and space factors; a to-hit modifier that ends when that side is breached | Yes | 51 |
 | Two plant power boosters, alone or together | New | Power and cost factors on the plant | No | 51 |
 | Extra power cells | New | Plant cost, weight, DP, space and stored power factors | No | 51 |
 | One-use acceleration capacitor | New | Timed boost, self-damage to the plant, recharge | No | 51 |
