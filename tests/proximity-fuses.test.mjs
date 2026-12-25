@@ -20,7 +20,7 @@ async function car(data,x=0) {
   const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
   roadDrawing({x,y:300,rotation:0,shape:{width:50,height:50},flags:hazard(data)});
   await command("start");a.system.speed=10;
-  return {a,go:async()=>String(await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1}))};
+  return {a,t,go:async()=>String(await command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1}))};
 }
 beforeEach(resetGameplay);
 
@@ -81,6 +81,15 @@ test("in play a car whose counter passes within a quarter inch sets a fused fiel
   resetGameplay();
   f=await car({kind:"mine",fuse:{armsAt:0}},-80);forceDie(1);
   assert.doesNotMatch(await f.go(),/mines/,"0.3 inch away is out of reach");assert.equal(mines(),1);
+});
+
+test("in play a car that survives the near roll is not rolled for again, and a touch still sets the field off",async()=>{
+  const f=await car({kind:"mine",fuse:{armsAt:0}},-70);forceDie(5);
+  assert.match(await f.go(),/adjacent contact; trigger 1d6 \[5\] = 5, no effect/);
+  // It ends beside the field. Next phase it drifts onto it: no second near die, the fuse answers the touch.
+  f.a.system.speed=50;await command("next");forceDie(6);
+  const report=String(await command("move",f.a,{tokenUuid:f.t.uuid,kind:"drift",drift:-0.25,distance:1}));
+  assert.match(report,/mines: direct contact; proximity fuse, detonated/);assert.doesNotMatch(report,/trigger 1d6/);assert.equal(mines(),0);
 });
 
 test("in play a person on foot who steps onto an armed fused field sets it off; other mines ignore people",async()=>{

@@ -943,7 +943,8 @@ async function processZones(actor,token,path,state,outcome=null,{headingAt=null,
     // Direct contact is preferred; a proximity contact reached earlier is
     // `near`, the fallback when automation stops before the direct contact.
     const direct=firstContact(samples,touches(0)),close=proximity>0?firstContact(samples,touches(proximity)):null;
-    const near=direct&&close&&close.index<direct.index?close:null;
+    // A near pass already rolled for is not rolled again: only the touch itself counts then.
+    const near=!checkedBefore&&direct&&close&&close.index<direct.index?close:null;
     // A counter that waited beside armed fused mines and now touches them sets them off.
     const noop=checkedBefore&&!(fused&&direct);
     return {zone,mine,fused,proximity,noop,contact:direct??close,adjacent:!direct&&Boolean(close),near};
