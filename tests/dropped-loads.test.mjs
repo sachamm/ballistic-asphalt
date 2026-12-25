@@ -164,8 +164,9 @@ test("a world that has not allowed the Compendium does not sell the loads",async
 
 test("a tire passing a third of an inch from the counter sets off wide-trigger mines but not plain ones",async()=>{
   // The fixture car has one tire, front left, running along x = 0; the counter ends 35 px (0.35") to its left.
+  let car;
   const beside=async data=>{
-    const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
+    const p=driver("Pilot"),a=vehicle("A",p);car=a;game.actors.push(p,a);const t=token(a,0,400,0);canvas.scene=scene;
     roadDrawing({x:-85,y:300,rotation:0,shape:{width:50,height:50},flags:hazard(data)});
     await command("start");a.system.speed=10;forceDie(2);
     return command("move",a,{tokenUuid:t.uuid,kind:"straight",distance:1});
@@ -175,6 +176,7 @@ test("a tire passing a third of an inch from the counter sets off wide-trigger m
   assert.doesNotMatch(await beside({kind:"improvedMine",load:"flatCharge"}),/reinforced mines/);assert.equal(scene.drawings.length,1);
   resetGameplay();
   assert.match(await beside({kind:"improvedMine",load:"wideTrigger"}),/reinforced mines: adjacent contact; trigger 1d6 \[2\] = 2, detonated/);assert.equal(scene.drawings.length,0);
+  assert.deepEqual([car.system.tires[0].value,car.system.armor.underbody.value],[7,14],"1d (forced to 2) on the tire and 2d on the underbody");
 });
 
 test("a car standing in a high-temperature slick takes 1d and a fire modifier of 4 that lasts one more turn",async()=>{
