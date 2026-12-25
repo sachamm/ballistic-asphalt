@@ -187,7 +187,7 @@ export function tripodFireBlocker({person,weapon,items=[],state,actors=[]}) {
   } else supply=data.ammunition.value;
   try{
     spendShot({ammunition:supply,lastFired:data.lastFired,crewLastFired:system.lastFired,turnKey:personalTurnKey(state),durability:data.durability.value});
-  }catch(error){return blocker(error.message,/empty/.test(error.message)?"Reload it from an external tripod magazine.":shotRemedy(error.message,data));}
+  }catch(error){return blocker(error.message,/empty/.test(error.message)&&tripodReloadable(weapon)?"Reload it from an external tripod magazine.":shotRemedy(error.message,data));}
   return null;
 }
 
@@ -206,7 +206,7 @@ function tripodHandlingBlocker(person,state) {
 export function tripodChangeBlocker({person,item,mode,items=[],state}) {
   const handling=state?.active?tripodHandlingBlocker(person,state):null;
   if(handling)return handling;
-  if(!(tripodItem(item)||tripodMagazineItem(item))||(item.system.quantity??1)!==1||item.system.durability.value<=0)return blocker("Choose an available individual tripod weapon or tripod magazine.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
+  if(!(tripodItem(item)||tripodMagazineItem(item))||(item.system.quantity??1)!==1||!(item.system.durability?.value>0))return blocker("Choose an available individual tripod weapon or tripod magazine.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
   if(item.system.wearMode===mode)return blocker("This tripod equipment is already in that position.");
   const id=item.id??item._id;
   return tripodLoadBlocker(person.system,items.map(entry=>(entry.id??entry._id)===id?{id,type:entry.type,system:{...entry.system,wearMode:mode}}:entry));
@@ -221,7 +221,7 @@ export const tripodReloadable=weapon=>tripodItem(weapon)&&!weapon.system.disposa
 // Returns null or {reason, remedy} for Reload tripod weapon. The chosen magazine is checked when sent.
 export function tripodReloadBlocker({person,weapon,items=[],state}) {
   const data=weapon.system;
-  if(!tripodItem(weapon)||data.durability.value<=0)return blocker("Choose an operational tripod weapon.","This weapon is destroyed. Repair or replace it between encounters.");
+  if(!tripodItem(weapon)||data.durability.value<=0)return blocker("Choose an operational tripod weapon.",tripodItem(weapon)?"This weapon is destroyed. Repair or replace it between encounters.":"");
   if(!tripodReloadable(weapon))return blocker("This tripod weapon cannot be reloaded from an external magazine.");
   if(data.ammunition.max-data.ammunition.value<=0)return blocker("This tripod weapon is already full.");
   if(!tripodReloadMagazines(weapon,items).length)return blocker("Choose an available external tripod magazine.","Carry or deploy a loaded magazine for this weapon.");

@@ -11,10 +11,12 @@ const position=item=>item.system.wearMode==="laidDown"?"deployed":"carried";
 // stay enabled and the services check everything again, with the reach to a
 // deployed tripod, the target and unfinished movement, when a command is sent.
 // Returns {} for any other item.
-export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],label}) {
+// `labels` maps item ids to accessible names that tell same-named items apart.
+export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],labels}) {
   const weapon=tripodItem(item),magazine=tripodMagazineItem(item);
   if(!weapon&&!magazine)return {};
-  const id=item.id??item._id,name=label||item.name,noun=weapon?"tripod":"tripod magazine";
+  const idOf=entry=>entry.id??entry._id,nameOf=entry=>labels?.get(idOf(entry))||entry.name;
+  const id=idOf(item),name=nameOf(item),noun=weapon?"tripod":"tripod magazine";
   const mode=item.system.wearMode==="laidDown"?"carried":"laidDown";
   const verb=mode==="laidDown"?"Deploy":"Pick up";
   const move=tripodChangeBlocker({person,item,mode,items,state});
@@ -33,7 +35,7 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
     const reload=tripodReloadBlocker({person,weapon:item,items,state});
     Object.assign(context,{
       tripodReloads:true,
-      tripodMagazines:tripodReloadMagazines(item,items).map(entry=>({value:entry.id??entry._id,label:`${entry.name} · ${entry.system.ammunition.value} rounds · ${position(entry)}`})),
+      tripodMagazines:tripodReloadMagazines(item,items).map(entry=>({value:idOf(entry),label:`${nameOf(entry)} · ${entry.system.ammunition.value} rounds · ${position(entry)}`})),
       tripodReloadUnavailable:reload?sentence(reload):"",tripodReloadHelpId:reload?`${sheetId}-tripod-reload-unavailable-${id}`:""
     });
   }

@@ -1494,6 +1494,10 @@ A tripod weapon's row now has:
 A tripod magazine's row has **Deploy tripod magazine** or **Pick up tripod
 magazine**.
 
+Tripod rows no longer show **Fire personal weapon**, **Start reload**, the
+spare-clip buttons or **Refill ammunition**. Each of those commands refuses
+tripod gear, so the buttons could never work.
+
 Each button is a native button. When the character, the gear or the encounter
 would make the service refuse, a sentence under the button says why and what
 would help, tied to the button with `aria-describedby`. The buttons stay
