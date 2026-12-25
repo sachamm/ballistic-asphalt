@@ -42,6 +42,10 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium incendiary loads (p. 81): incendiary rounds for the three
+  kinetic guns, and incendiary warheads for the four single rockets and both
+  rocket launchers. They add a fire modifier, and fireproof armor takes less
+  damage from them. Custom weapons gain a matching field.
 - Compendium gear with a price, weight and size but no game effect (pp. 47,
   88-92): a map navigation unit, camouflage net, two crew mannequins, a galley,
   a long-range radio, a loudspeaker system, a tow bar, two vehicle video

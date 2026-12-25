@@ -10,6 +10,8 @@ import {weaponType} from "../module/rules/equipment.mjs";
 import {equipmentGateFor,auditEquipmentPresets} from "../module/rules/equipment-gating.mjs";
 import {burstSpecification} from "../module/rules/weapon-effects.mjs";
 import {construction} from "../module/rules/construction.mjs";
+import {penetrateArmor,fireproofLessFor} from "../module/rules/combat.mjs";
+import {tripodWeapon} from "../module/rules/personal-tripods.mjs";
 import {allowedPublications,publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
 
@@ -42,6 +44,23 @@ const ARMOR_PIERCING={
 };
 const variants=Object.entries(PRESETS).filter(([,preset])=>preset.flags["ballistic-asphalt"].ammunition);
 
+// Incendiary loads, read from the p. 81 text.
+// key: [damage, weapon cost, weight, cost per shot, weight per shot, fire modifier, burn duration, less to fireproof]
+const INCENDIARY={
+  // Rounds: half again the price, same weight, normal damage, 1 less to fireproof armor, fire modifier 2 for 1 turn.
+  gunIncendiary:["1d6",1000,150,37.5,2.5,2,1,1],
+  rotaryIncendiary:["2d6",2000,350,52.5,5,2,1,1],
+  cannonIncendiary:["3d6",6500,500,112.5,10,2,1,1],
+  // Single rockets: twice the price, half again the weight, +1 a die that fireproof armor does not take.
+  miniRocketIncendiaryWarhead:["1d6",100,30,0,0,1,0,1],
+  lightRocketIncendiaryWarhead:["1d6+1",150,37.5,0,0,2,1,1],
+  mediumRocketIncendiaryWarhead:["2d6+2",280,75,0,0,3,2,2],
+  rocketIncendiaryWarhead:["3d6+3",400,150,0,0,4,3,3],
+  // Launcher rounds have their own printed rows: 1d+1 at $35 and 6 lb; 2d+2 at $60 and 11 lb.
+  microLauncherIncendiaryWarhead:["1d6+1",750,100,35,6,2,1,1],
+  launcherIncendiaryWarhead:["2d6+2",1000,200,60,11,3,2,2]
+};
+
 test("a bonus for each die is added to the formula's modifier",()=>{
   assert.equal(damageWithDieBonus("1d6",1),"1d6+1");
   assert.equal(damageWithDieBonus("3d6",2),"3d6+6");
@@ -73,8 +92,8 @@ test("armor-piercing rockets cost half again, weigh the same and add one point a
 });
 
 test("exactly these weapon and variant pairs exist, and nothing else about the weapon changes",()=>{
-  assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING)].sort());
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration"];
+  assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING),...Object.keys(INCENDIARY)].sort());
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess"];
   for(const [key,preset] of variants) {
     const {variant,weapon}=preset.flags["ballistic-asphalt"].ammunition,base=PRESETS[weapon],spec=AMMUNITION_VARIANTS[variant];
     assert.equal(key,ammunitionVariantKey(weapon,variant));
@@ -144,4 +163,65 @@ test("reloading a high-density gun bills the variant's price for each missing ro
   await command("service",car,{operation:"reload",target:gun.id,person:person.id,tools:"basic"});
   assert.equal(gun.system.ammunition.value,20);
   assert.equal(car.system.service.log[0].cost,6*50);
+});
+
+test("incendiary loads carry the p. 81 numbers",()=>{
+  for(const [key,[damage,cost,weight,perShot,shotWeight,fireModifier,burnDuration,less]] of Object.entries(INCENDIARY)) {
+    const preset=PRESETS[key],data=preset.system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page:81},key);
+    assert.deepEqual([data.damage,data.cost,data.weight,data.ammoCost,data.ammoWeight,data.fireModifier,data.burnDuration,data.fireproofLess],[damage,cost,weight,perShot,shotWeight,fireModifier,burnDuration,less],key);
+  }
+  // The book's loaded magazine for the twin-die launcher: $650 and 125 lb for ten rounds and the magazine.
+  const launcher=PRESETS.launcherIncendiaryWarhead.system;
+  assert.deepEqual([launcher.ammunition.max*launcher.ammoCost+50,launcher.ammunition.max*launcher.ammoWeight+15],[650,125]);
+  assert.equal(PRESETS.rocketPodIncendiaryWarhead,undefined,"the pod's half-point fire modifier is not built, so it is not entered");
+  assert.equal(Object.values(PRESETS).some(preset=>preset.system.fireproofLess&&!preset.flags["ballistic-asphalt"].ammunition),false);
+  const tripod=tripodWeapon("gunIncendiary").system;
+  assert.deepEqual([tripod.fireproofLess,tripod.fireModifier,tripod.burnDuration],[1,2,1],"a tripod keeps the round's numbers");
+});
+
+test("fireproof armor takes the points off an incendiary hit; other armor and what lies behind do not",()=>{
+  assert.equal(fireproofLessFor({fireproofLess:2},"fireproof"),2);
+  assert.equal(fireproofLessFor({fireproofLess:2},"reflectiveFireproof"),2);
+  assert.equal(fireproofLessFor({fireproofLess:2},"plastic"),0);
+  assert.equal(fireproofLessFor({fireproofLess:2},"reflective"),0);
+  assert.equal(fireproofLessFor({},"fireproof"),0);
+  const through=input=>{const {plastic,metal,remaining}=penetrateArmor(input);return [plastic,metal,remaining];};
+  assert.deepEqual(through({amount:5,plastic:10,fireproofLess:1}),[6,0,0],"5 points, 1 less: the armor loses 4");
+  assert.deepEqual(through({amount:5,plastic:10}),[5,0,0]);
+  assert.deepEqual(through({amount:8,plastic:3,fireproofLess:2}),[0,0,3],"6 reach the armor, 3 go through");
+  assert.deepEqual(through({amount:1,plastic:3,fireproofLess:2}),[3,0,0],"never below nothing");
+  assert.deepEqual(through({amount:5,plastic:0,fireproofLess:2}),[0,0,5],"no armor left: normal damage inside");
+  assert.deepEqual(through({amount:5,plastic:4,metal:3,dice:[5],fireproofLess:1}),[3,3,0],"metal takes its normal share first");
+  assert.throws(()=>penetrateArmor({amount:5,plastic:4,fireproofLess:-1}),/Damage\/armor/);
+});
+
+test("an incendiary gun strips one point less from a fireproof car and still sets its fire modifier past the armor only",async()=>{
+  allow();
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("preset",a,{preset:"gunIncendiary"});const hot=a.items.at(-1);
+  await command("preset",a,{preset:"gun"});const plain=a.items.at(-1);
+  await command("build",a);await command("start");
+  const shoot=async item=>{
+    const before=b.system.armor.front.value;
+    const queued=Number(/(\d+) damage queued/.exec(await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20}))[1]);
+    await phases(5);
+    return {queued,lost:before-b.system.armor.front.value};
+  };
+  const normal=await shoot(plain);
+  assert.equal(normal.lost,normal.queued);
+  const plastic=await shoot(hot);
+  assert.deepEqual(plastic,normal,"plastic armor takes an incendiary round's full damage");
+  assert.deepEqual(b.system.turnState.fireEffects.at(-1).modifier,2);
+  b.system.design.armorType="fireproof";b.system.turnState.fireEffects=[];
+  const fireproof=await shoot(hot);
+  assert.deepEqual([fireproof.queued,fireproof.lost],[normal.queued,normal.queued-1]);
+  assert.equal(b.system.turnState.fireEffects.length,0,"nothing got past the fireproof armor, so no fire modifier");
+  assert.deepEqual(await shoot(plain),normal,"a plain round is not reduced by fireproof armor");
+  // With one point of armor left the round gets through, and the fire modifier applies.
+  b.system.armor.front.value=1;b.system.turnState.fireEffects=[];
+  const past=await shoot(hot);
+  assert.equal(past.lost,1);
+  assert.equal(b.system.turnState.fireEffects.at(-1).modifier,2);
 });
