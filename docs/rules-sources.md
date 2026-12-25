@@ -9441,7 +9441,7 @@ Source: Compendium, second edition (1990), p. 51. Each number was read from the 
 - The raised power factors are worked to the hundredth and not rounded further before acceleration and top
   speed are worked out.
 
-**Not built.** Extra power cells and the supercharger capacitor (pp. 51-52).
+Extra power cells and the capacitor on the same page have their own section below.
 
 ## Lightweight frame, December 25, 2026 (Issue #27, step 9)
 
@@ -9562,3 +9562,57 @@ from the page images.
 - Overdrive's saving on a trip's power or fuel (worked as if 20 mph slower): trips are recorded at or under the
   vehicle's own top speed.
 - Towing: what the transmission lets a car pull waits for trailers (#28).
+
+## Extra power cells and the surge capacitor, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 51, and p. 52 for the slowing after a surge. Each number was read
+from the page images. "Surge capacitor" is our name for the page's one-space acceleration capacitor.
+
+- Extra power cells add 25% to an electric plant's price and weight and 10% to its damage points and spaces,
+  each rounded up. The plant holds half as many power units again. Its power factors, load and top speed do not
+  change (`module/rules/plant-boosters.mjs`, `module/rules/construction.mjs`).
+- A surge capacitor is $500, 75 lb and one space, and adds 1 damage point to the plant. No more than three are
+  fitted (`module/rules/capacitor.mjs`).
+- Triggering is a firing action. For three turns each capacitor triggered adds 5 mph of acceleration and 20 mph
+  of top speed. The plant takes a third of its damage points, rounded down, for each one: no fire, no hazard, and
+  component armor does not take it (`module/services/capacitor.mjs`).
+- When the surge ends above the top speed, the vehicle loses 10 mph a turn until it is at or under it.
+- A used capacitor is recharged for $10 in two minutes. The damage capacitors did to the plant costs half as
+  much to repair.
+
+**Decisions, for Sacha to confirm.**
+- The cells are one option, fitted once: the page prices one set. They are chosen on the design and fixed at the
+  first build, as the catalysts are.
+- The cells' 25% and the boosters' share are both taken of the plant's own price and added; the total is rounded
+  up.
+- "50% more power units" is taken of the plant's own units and rounded down to the whole unit (a cycle plant
+  with 75 units holds 112).
+- A trip's use per mile is worked from the plant's own units, so the cells give half as much range again. The
+  page's formula read with the larger figure would give no more range at all.
+- The page gives the set of cells the same recharge time and price as the plant it is added to. So a full
+  recharge with the cells costs twice the plant's own and takes 20 minutes, not 10. A part recharge is charged at the same rate for each
+  unit, a third more than the ordinary one.
+- The capacitor works only with an electric plant; a design with a combustion engine and a fitted capacitor is
+  refused. One carried as cargo counts for nothing.
+- Capacitors on one vehicle are linked: one firing action triggers as many charged ones as the player chooses,
+  and their gains and damage add up. A second surge cannot be started while one is running.
+- The three turns are the turn of the trigger and the two after it. Triggering follows the vehicle's movement
+  for the phase, as the other firing actions here do; the page puts it in the acceleration phase.
+- "The damage points the plant originally had" is read as the plant's full figure as fitted, with the cells' and
+  the capacitors' own additions.
+- A vehicle that cannot accelerate at all gains only the top speed.
+- The slowing afterwards is applied at the end of each turn with no control roll. Overdrive still engaged keeps
+  its 20 mph.
+- The plant gains its damage point when a capacitor is fitted and loses only the full figure when one is taken
+  out. A destroyed plant gains nothing.
+- The capacitor itself has 1 damage point; the page gives none. A destroyed one cannot be triggered, and still
+  counts for the plant's damage points until it is taken out.
+- The plant keeps count of the damage its capacitors did. Those points are repaired first, each at half the
+  ordinary price for that point, to the cent.
+- Several capacitors are recharged one after another: two minutes each.
+
+**Not built.**
+- Fitting the cells to a plant after the first build (a Very Hard job on the page): the design cannot be changed
+  after it, so a vehicle either starts with them or does not have them.
+- A vehicle's power units are not used up turn by turn in an encounter, so the cells matter for trips and beam
+  weapons only.

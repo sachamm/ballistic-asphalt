@@ -5,6 +5,7 @@ import {MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,hardwareOfKind,installationP
 import {SIDECAR_FRAMES} from "../rules/cycles-trikes.mjs";
 import {builtSidecarSide,PLASTIC_CORE} from "../rules/construction.mjs";
 import {tireCondition} from "../rules/tires.mjs";
+import {capacitorsCounted} from "../rules/capacitor.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {LINK_KINDS,installedWorking,equipmentHandling} from "../rules/equipment.mjs";
 import {LASER_BATTERY,isGasEngine} from "../rules/gasoline.mjs";
@@ -198,7 +199,7 @@ async function assertInstallable(actor,stock,stats,designFor) {
   if(stock.system.onSidecar&&(!actor.system.design.sidecar||actor.system.sidecar?.attached===false))throw new Error(`${stock.name} is for the sidecar, which is detached or gone; install it once the sidecar is attached.`);
   if(stock.system.kind==="wheelguard"&&actor.items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))throw new Error("This wheel position already has a shroud.");
   if(stock.system.kind==="plant"&&actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit first.");
-  if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)throw new Error("The salvaged power unit does not match the design.");
+  if(stock.system.kind==="plant"&&stock.system.durability.max-capacitorsCounted(stock)!==stats.plantOwnDP)throw new Error("The salvaged power unit does not match the design.");
   if(isHardware(stock)) {
     const weapon=hardwareWeapon(actor,stock);
     if(!weapon)throw new Error(`The weapon ${stock.name} was bought for is no longer on this vehicle; remove this entry.`);

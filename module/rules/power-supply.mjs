@@ -3,14 +3,20 @@
 import {finite} from "./validation.mjs";
 import {gasEngineOf} from "./gasoline.mjs";
 import {installedWorking} from "./equipment.mjs";
+import {CELLS_RECHARGE,EXTRA_CELLS} from "./plant-boosters.mjs";
 
 export const RECHARGE_MINUTES=10;
-// $1 for every five units, to the cent.
-export function rechargeCost({value,max}) {
+// With extra power cells (Compendium 1990 p. 51) the set of cells takes as long again as the plant.
+export const rechargeMinutes=(cells=false)=>RECHARGE_MINUTES*(cells?CELLS_RECHARGE:1);
+// $1 for every five units, to the cent. With extra power cells a full recharge costs twice the plant's own for
+// half as many units again, so each unit costs a third more.
+export function rechargeCost({value,max,cells=false}) {
   finite(value,"Charge",{min:0,integer:true});finite(max,"Full charge",{min:0,integer:true});
-  return Math.max(0,max-value)*20/100;
+  const missing=Math.max(0,max-value);
+  return cells?Math.round(missing*20*CELLS_RECHARGE/(1+EXTRA_CELLS.powerUnits))/100:missing*20/100;
 }
-// Each mile uses full charge x speed / (top speed x 100). A whole trip's use is rounded up to a unit.
+// Each mile uses full charge x speed / (top speed x 100). A whole trip's use is rounded up to a unit. With extra
+// power cells, `max` is the plant's own full charge: the cells add units, not use.
 export function tripPower({max,topSpeed,speed,miles}) {
   finite(max,"Full charge",{min:1,integer:true});finite(topSpeed,"Top speed",{min:Number.EPSILON});finite(miles,"Miles",{min:Number.EPSILON});
   finite(speed,"Speed",{min:Number.EPSILON});

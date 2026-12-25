@@ -59,7 +59,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
       burning: flag(),
       destroyed: flag(),
       initialized: flag(),
-      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),frameRecorded:flag(),lightFrame:flag()}),
+      originalConstruction:new SchemaField({chassis:text(),suspension:text(),origin:text(),sidecarRecorded:flag(),sidecar:text(),sidecarSuspension:text(),sidecarSideRecorded:flag(),sidecarSide:text(),bodyRecorded:flag(),body:text(),wheels:count(),reversed:flag(),shapeRecorded:flag(),streamlined:flag(),sloped:flag(),boostersRecorded:flag(),platinumCatalysts:flag(),superconductors:flag(),cellsRecorded:flag(),extraCells:flag(),frameRecorded:flag(),lightFrame:flag()}),
       // The power unit type the vehicle was built or last refitted with (installedPlantType).
       installedPlant:text(),
       // The plastic armor types (body, sidecar) and metal finishes (bodyMetal, sidecarMetal) the vehicle was built or
@@ -99,7 +99,7 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
         metalFinish: new StringField({initial: "plain", choices: ["plain", "reflective"]}),
         wheels: number({integer: true,min: 2,max: 6,initial: 4}),
         budget: number({min: 0}),
-        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(),
+        steelbelt: flag(), radial: flag(), offroad: flag(), tireFireproof: flag(), slick: flag(), reversed: flag(), streamlined: flag(), sloped: flag(), lightFrame: flag(), platinumCatalysts: flag(), superconductors: flag(), extraCells: flag(),
         sidecar: new StringField({initial: "", blank: true}),
         sidecarSide: new StringField({initial: "right", choices: ["left", "right"]}),
         sidecarSuspension: new StringField({initial: "light", choices: ["light", "improved", "heavy", "offroad"]}),
@@ -220,6 +220,9 @@ export class ComponentData extends foundry.abstract.TypeDataModel {
       // A combustion engine's or fuel tank's own state (issue #28; module/rules/gasoline.mjs): engine {engine, hits},
       // tank {tank, gallons, fuel, breached, hits}. Empty on every other component.
       gas:state(),
+      // A surge capacitor's {spent}, and on a power unit {damage, fitted}: the damage its capacitors did and how many
+      // its damage points count (module/rules/capacitor.mjs). Empty on every other component.
+      capacitor:state(),
       // A power unit's drowned state (Classic p. 24; module/rules/drowning.mjs).
       drowned:new SchemaField({wet:flag(),hours:count(),dryAt:new NumberField({required:true,nullable:true,initial:null}),stamp:text()})};
   }

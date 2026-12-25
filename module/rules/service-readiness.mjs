@@ -10,6 +10,7 @@
 // The service stays authoritative; this never permits or blocks a command.
 // Record admission (rules profiles) is checked by the caller before this.
 import {metalRepairMultiplier,sectionMetalFinish} from "./metal-finish.mjs";
+import {capacitorsCounted,capacitorRepair} from "./capacitor.mjs";
 import {conscious} from "./personal-effects.mjs";
 import {brokenLink,BROKEN_LINK_MESSAGE} from "./equipment.mjs";
 import {mechanicRefusal,refitRefusal} from "./refit-access.mjs";
@@ -101,7 +102,7 @@ function inventoryChecks({operation,target,tire:tireIndex,items,system,mechanic,
       difficulty=installationProcedure(stock).difficulty;
       if(stock.system.kind==="wheelguard"&&items.some(item=>item.system.kind==="wheelguard"&&item.system.location!=="cargo"&&item.system.guardCorner===stock.system.guardCorner))refuse("This wheel position already has a shroud.");
       if(stock.system.kind==="plant"&&items.some(item=>item.system.kind==="plant"))refuse("Salvage the installed power unit first.");
-      if(stock.system.kind==="plant"&&stock.system.durability.max!==stats.plantDP)refuse("The salvaged power unit does not match the design.");
+      if(stock.system.kind==="plant"&&stock.system.durability.max-capacitorsCounted(stock)!==stats.plantOwnDP)refuse("The salvaged power unit does not match the design.");
       const proposed=designFor([...items.map(plain),stock]);
       if(!proposed.valid)refuse(proposed.errors.join(" "));
     }
@@ -162,7 +163,8 @@ function componentChecks({action,target,items,system,mechanic,tools,publications
     const originalCost=armor?0:item.system.kind==="plant"?plantPrice(system.design.plant,system.design.engineMods??[]):fuelTankItem(item)?fuelTankPrice(item):item.system.cost+(item.system.magazines?.length??0)*50+(item.system.magazineSwitch?250:0);
     const armorType=guardTarget?item.system.armorType:system.design.armorType;
     const armorMultiplier=facing?facing.multiplier:guardLayer==="metal"?metalRepairMultiplier(sectionMetalFinish(system.design,"body")):ARMOR_REPAIR_MULTIPLIERS[armorType];
-    const cost=!armor&&fuelTankItem(item)?tankRepairCost(originalCost):repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost;
+    // The damage a surge capacitor did to its plant is repaired at half price (Compendium 1990 p. 51).
+    const cost=!armor&&fuelTankItem(item)?tankRepairCost(originalCost):Math.round(repairPartsCost({...resource,armor,originalCost,armorMultiplier}).cost*(armor?1:capacitorRepair(item).share)*100)/100;
     requireFunds(fundsRecord,cost,`Repair parts require $${cost} from the vehicle's service funds.`);
   }
   // resolvePortableShop repeats the portable-shop check made earlier.

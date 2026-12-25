@@ -4,13 +4,14 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
 import {rocketPlatform,bodyPlatformCapacity,platformRocket} from "./turrets.mjs";
-import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED} from "./plant-boosters.mjs";
+import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,cellsPlant,cellsCapacity,CELLS_LOCKED} from "./plant-boosters.mjs";
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,installedPods} from "./weapon-pods.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
 import {HEAVY_BRAKES_KIND,heavyBrakesCost} from "./heavy-brakes.mjs";
+import {CAPACITOR,capacitorsFitted} from "./capacitor.mjs";
 import {OVERDRIVE_KIND,overdriveCost,TRANSMISSION_KIND,transmissionCost,transmissionRefusal,transmissionAcceleration} from "./overdrive.mjs";
 import {dischargerErrors} from "./dischargers.mjs";
 import {componentArmorBuild,componentArmorErrors,componentArmorFitted} from "./component-armor.mjs";
@@ -98,6 +99,11 @@ export function originalConstruction(design,record={},legacy=false) {
       if(now.platinumCatalysts!==Boolean(record.platinumCatalysts)||now.superconductors!==Boolean(record.superconductors))throw new Error(BOOSTERS_LOCKED);
       if(!record.boostersRecorded)next={...next,boostersRecorded:true,...now};
     }
+    {
+      const now=builtCells(design);
+      if(now.extraCells!==Boolean(record.extraCells))throw new Error(CELLS_LOCKED);
+      if(!record.cellsRecorded)next={...next,cellsRecorded:true,...now};
+    }
     if(!record.bodyRecorded)next={...next,bodyRecorded:true,...builtBody(design)};
     else {
       const now=builtBody(design);
@@ -105,7 +111,7 @@ export function originalConstruction(design,record={},legacy=false) {
     }
     return next;
   }
-  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),frameRecorded:true,...builtFrame(design)};
+  return {chassis:design.chassis,suspension:design.suspension,origin:legacy?"legacy-current":"first-build",sidecarRecorded:true,...builtSidecar(design),sidecarSideRecorded:true,sidecarSide:builtSidecarSide(design),bodyRecorded:true,...builtBody(design),shapeRecorded:true,...builtShape(design),boostersRecorded:true,...builtBoosters(design),cellsRecorded:true,...builtCells(design),frameRecorded:true,...builtFrame(design)};
 }
 
 // Sacha, 2026-12-23: once a vehicle is built, its power unit type changes only by
@@ -123,7 +129,7 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, slick = false, tireFireproof = false, reversed = false, streamlined = false, sloped = false, lightFrame = false, platinumCatalysts = false, superconductors = false, extraCells = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
   choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
@@ -141,10 +147,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
   // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
   const gas=isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
-  const [barePlantCost, plantWeight, plantSpaces, plantDP, barePower] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
+  const [barePlantCost, ownPlantWeight, ownPlantSpaces, ownPlantDP, barePower] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
   // Platinum catalysts and superconductors (Compendium 1990 p. 51) add to an electric plant's price and power factors.
   // They do nothing for a combustion engine, which has its own list: a vehicle built with them and later given an engine keeps working.
-  const boosters = gas ? {} : {platinumCatalysts, superconductors};
+  // Extra power cells (same page) add to an electric plant's price, weight, spaces, damage points and power units.
+  const boosters = gas ? {} : {platinumCatalysts, superconductors, extraCells};
+  const {weight: plantWeight, spaces: plantSpaces, dp: plantOwnDP} = cellsPlant({weight:ownPlantWeight,spaces:ownPlantSpaces,dp:ownPlantDP},boosters);
+  // Each surge capacitor in an electric vehicle adds a damage point to its plant (p. 51).
+  const capacitors = capacitorsFitted(items), plantDP = plantOwnDP + (gas ? 0 : capacitors * CAPACITOR.plantDp);
   const plantCost = boostedPlantCost(barePlantCost, boosters), power = boostedPower(barePower, boosters);
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
@@ -323,6 +333,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if(trike&&!reversed&&items.some(item=>(item.system??item).kind==="airdam"&&(item.system??item).location!=="cargo"))errors.push("Only reversed trikes can carry a front aerodynamic stabilizer.");
   for(const kind of AERO_KINDS)if(items.filter(item=>(item.system??item).kind===kind&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0)>1)errors.push("Install only one stabilizer at each end.");
   if(cycle&&items.some(item=>(item.system??item).kind==="safetySeat"&&(item.system??item).location!=="cargo"))errors.push("Cycles cannot carry restrained impact seats.");
+  if(capacitors&&gas)errors.push("A surge capacitor works only with an electric power plant.");
+  if(capacitors>CAPACITOR.most)errors.push(`No more than ${CAPACITOR.most} surge capacitors can be fitted.`);
   for(const [kind,name] of [[OVERDRIVE_KIND,"Overdrive"],[TRANSMISSION_KIND,"A heavy-duty transmission"]]) {
     const sets=items.map(item=>item.system??item).filter(data=>data.kind===kind);
     if(sets.some(data=>data.location==="cargo"||data.onSidecar))errors.push(`${name} is built into the vehicle; it cannot be packed as cargo or put on a sidecar.`);
@@ -416,5 +428,5 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
   if (installedPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : small ? plantDP * 25 : plantSpaces * 50, ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, plantOwnDP, capacitors, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : cellsCapacity(small ? ownPlantDP * 25 : ownPlantSpaces * 50, boosters), ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }

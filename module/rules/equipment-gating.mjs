@@ -27,6 +27,7 @@ export const IMPLEMENTED_SPECIAL_ACTIONS = Object.freeze({
   jettisonSidecar: "Cycle sidecar jettison release",
   operateSearchlight: "Night searchlight tracking or blinding roll by a crew member",
   switchOverdrive: "Overdrive engaged or disengaged by a crew member as a firing action",
+  triggerCapacitors: "Surge capacitors triggered by a crew member as a firing action",
   passive: "Passive construction, handling, protection, or turn-end component effect",
   carried: "Bought, carried and damaged like any part; the book gives it no game effect, so its use is the referee's to judge"
 });
@@ -117,6 +118,8 @@ function classifyPreset(presetId, preset) {
       readyActions = ["operateSearchlight"];
     } else if (kind === "overdrive") {
       readyActions = ["switchOverdrive"];
+    } else if (kind === "capacitor") {
+      readyActions = ["triggerCapacitors"];
     }
   }
 

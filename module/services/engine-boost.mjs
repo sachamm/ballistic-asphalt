@@ -8,6 +8,8 @@ import {usableTanks,drawFuel} from "../rules/fuel-supply.mjs";
 import {boostPhase,boostRefusal,boostSlowing,boostTurnsLeft,boostedLimits,directionLimit,fullAcceleration,fullBottles,turboSpooled} from "../rules/engine-boost.mjs";
 import {engineRunning,rollEngineFault} from "./gasoline.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {CAPACITOR,surgeLimits} from "../rules/capacitor.mjs";
+import {capacitorEndTurn,surgeCount} from "./capacitor.mjs";
 import {OVERDRIVE,TRANSMISSION,overdriveEngaged,overdriveFitted,overdriveLimits,transmissionFitted,transmissionLimit} from "../rules/overdrive.mjs";
 
 const at=state=>({encounter:state.id,turn:state.turn});
@@ -35,6 +37,11 @@ export function ownLimits(actor,state,topSpeed=actor.system.topSpeed) {
     if(geared<acceleration){acceleration=geared;notes.push(`heavy-duty transmission, ${geared} mph a turn below ${TRANSMISSION.slowBelow} mph`);}
   }
   const engine=gasEngineOf(actor.items.contents);
+  if(!engine) {
+    // An electric vehicle with a capacitor's surge running (p. 51).
+    const count=surgeCount(actor,state);
+    if(count)return {...surgeLimits({acceleration,topSpeed},count),notes:[...notes,`surge capacitor${count===1?"":"s"} +${CAPACITOR.acceleration*count} mph acceleration, +${CAPACITOR.topSpeed*count} mph top speed`],engine:null};
+  }
   if(!engine||engine.system.durability.value<=0||engineRuined(engine))return {acceleration,topSpeed,notes,engine:null};
   const boosted=boostedLimits({acceleration,topSpeed,speed:actor.system.speed,mods:modsOf(engine),
     spooled:turboSpooled(actor.system.turnState?.turbo,at(state)),boosting:boostPhase(actor.system.turnState?.boost,at(state))==="active"});
@@ -46,6 +53,8 @@ export function turboUpdate(limits,{speed,target},state) {
   if(!limits.engine||!modsOf(limits.engine).includes("turbo"))return {};
   return fullAcceleration({speed,target,acceleration:limits.acceleration,topSpeed:limits.topSpeed})?{"system.turnState.turbo":at(state)}:{};
 }
+// The end of the turn for a capacitor's surge: the top speed to come down to keeps overdrive's 20 mph while it is engaged.
+export const surgeEndTurn=(actor,state,update)=>capacitorEndTurn(actor,state,update,(update["system.topSpeed"]??actor.system.topSpeed)+(overdriveWorking(actor,state)?OVERDRIVE.topSpeed:0));
 // The end of the turn: once the boost is over, a vehicle above its own top speed loses 10 mph, and the record is
 // cleared when it is back under. `update` is the end-of-turn update; returns report lines.
 export function boostEndTurn(actor,state,update) {

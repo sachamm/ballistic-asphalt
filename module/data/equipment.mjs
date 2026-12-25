@@ -234,6 +234,8 @@ PRESETS.bunk.system.kind = "bunk";
 // Compendium p. 90: overdrive, one set at $100 a wheel with no weight or space, switched on and off in play. p. 89:
 // the heavy-duty transmission, priced as the body with its chassis, 300 lb and 2 spaces (rules/overdrive.mjs).
 PRESETS.overdrive = {name:"Overdrive gearing",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:90}}},system:{kind:"overdrive",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
+// Compendium p. 51: the surge capacitor, a burst of acceleration and top speed for an electric vehicle (rules/capacitor.mjs).
+PRESETS.capacitor = {name:"Surge capacitor",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:51}}},system:{kind:"capacitor",cost:500,weight:75,spaces:1,durability:{value:1,max:1}}};
 PRESETS.heavyTransmission = {name:"Heavy-duty transmission",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyTransmission",cost:0,weight:300,spaces:2,durability:{value:1,max:1}}};
 PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 

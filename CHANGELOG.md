@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Extra power cells and the surge capacitor (Compendium, second edition,
+  1990, pp. 51 and 52), for worlds that allow it. The cells are a design
+  option for an electric plant: dearer and heavier, with half as many power
+  units again. A capacitor is $500 and one space; triggered from the vehicle
+  sheet as a firing action, it gives 5 mph more acceleration and 20 mph more
+  top speed for three turns and damages the plant. It is recharged for $10.
+
 - Overdrive and the heavy-duty transmission (Compendium, second edition,
   1990, pp. 89 and 90), for worlds that allow it. Overdrive is $100 a wheel
   and is switched from the vehicle sheet as a firing action: 20 mph more top
