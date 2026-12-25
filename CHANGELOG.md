@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Electric vehicles now use charge on trips between encounters, and can be
+  recharged for $1 per five power units (Classic p. 50). Both are under Campaign
+  service on the vehicle sheet. Before, a drained power unit couldn't be
+  recharged.
 - A vault now lands on its roof or its wheels, depending on how far it flies
   (Classic p. 18), at the speed it began at. Only the tires on the side it goes
   over are damaged when it takes off, and its driver can't change speed in the
