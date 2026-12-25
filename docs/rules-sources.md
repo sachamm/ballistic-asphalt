@@ -7420,8 +7420,11 @@ ammunition, price plus shots times cost per shot equals the list's loaded cost, 
 - **Tripods.** A tripod takes up to two spaces of weapons (Classic p. 46), so the scatter gun and light flame
   projector qualify. Such a tripod carries the weapon's own publication label and needs that publication allowed.
 
-**Left out of this step.** The two one-shot beam tubes on p. 48 are not entered. A hand beam here draws on an internal
-charge or a power pack, and a tube with one shot and no recharge needs its own small rule first.
+**One-shot beam tubes (p. 48), added later the same day.** `beamTube` (Disposable three-die beam tube) and
+`lightBeamTube` (Disposable two-die beam tube) take their row from the p. 48 list. The list gives one shot and no
+cost per shot, so each holds a single internal shot, draws on no power pack, and cannot be recharged or refilled; it
+is replaced once fired, like Classic's disposable tubes. As a beam it is stopped by smoke, paint and gas clouds and
+counts as laser fire against the target.
 
 Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Tests: `tests/compendium-weapons.test.mjs`.
 

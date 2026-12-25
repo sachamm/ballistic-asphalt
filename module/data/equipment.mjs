@@ -182,12 +182,14 @@ for (const [variant, spec] of Object.entries(AMMUNITION_VARIANTS)) for (const we
   preset.name = `${base.name}, ${spec.label}`;
   // A round with no burst drops the weapon's supplemental burst-radius source.
   const supplemental = structuredClone(base.flags["ballistic-asphalt"].supplementalSources ?? []).filter(entry => !spec.noBurst || !entry.fields?.includes("burstRadius"));
-  preset.flags["ballistic-asphalt"] = {source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
+  const {supplementalSources: _dropped, ...kept} = preset.flags["ballistic-asphalt"];
+  preset.flags["ballistic-asphalt"] = {...kept, source: {publication: COMPENDIUM, page: spec.page}, ammunition: {variant, weapon: weaponKey}, ...(supplemental.length ? {supplementalSources: supplemental} : {})};
   data.damage = damageWithDieBonus(data.damage, spec.perDie);
+  if (spec.perDie && data.damage === base.system.damage) throw new Error(`${weaponKey} has no dice for ${variant} to add to.`);
   if (data.ammoCost > 0) { data.ammoCost *= spec.costFactor; data.ammoWeight *= spec.weightFactor; }
   else { data.cost *= spec.costFactor; data.weight *= spec.weightFactor; }
   if (spec.noBurst) { data.burst = false; delete data.burstRadius; }
-  if (spec.fireModifier) data.fireModifier += spec.fireModifier;
+  if (spec.fireModifier) data.fireModifier = (data.fireModifier ?? 0) + spec.fireModifier;
   if (spec.burnDuration !== undefined) data.burnDuration = spec.burnDuration;
   PRESETS[ammunitionVariantKey(weaponKey, variant)] = preset;
 }
