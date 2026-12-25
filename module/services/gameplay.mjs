@@ -15,6 +15,7 @@ import { controlRequirement,controlCheck, crashResult, LOST_DRIVER_DIFFICULTY,LO
 import { movementPreview, counterCorners, overlaps, inArc, targetBearing, sweptPoses, rayIntersection, turnAtCorner } from "../rules/geometry.mjs";
 import {MISSED_SHOT_MODIFIER} from "../rules/missed-shots.mjs";
 import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.mjs";
+import { smokeLine, smokeLineLength, smokeLineKind, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, onFootDamage, trainingRound, sustainedLimit, nextSustained, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
 import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
@@ -3316,8 +3317,16 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,comp
   if(local.specialAimBlocked&&actor.system.speed!==0&&!automatic)throw new Error("This maneuver prevents aimed fire until the vehicle stops.");
   if(local.firePenalty===null&&!automatic)throw new Error("The crash prevents aimed fire this turn.");
   const source=ownedToken(actor,docs.source,user),ground=payload.targetType==="ground";
-  if(ground&&data.kind!=="projectedSpikes")throw new Error("This weapon has no supported ground effect.");
+  const lineCounters=smokeLineLength(data);
+  if(ground&&data.kind!=="projectedSpikes"&&!lineCounters)throw new Error("This weapon has no supported ground effect.");
+  if(lineCounters&&!ground)throw new Error("Choose a ground point: a smoke rocket lays its line from the vehicle's side toward that point.");
   const point=ground?{x:finite(payload.groundX,"Ground X",{min:0.25,max:source.parent.width?source.parent.width/tokenPose(source).scale-0.25:Infinity}),y:finite(payload.groundY,"Ground Y",{min:0.25,max:source.parent.height?source.parent.height/tokenPose(source).scale-0.25:Infinity}),rotation:0}:null;
+  if(lineCounters) {
+    // No target and no to-hit roll: the direction must lie in the weapon's arc (Catalog from Hell 1992, p. 33).
+    const counter=tokenPose(source);
+    if(!vehicleArc(counter.pose,point,data.mount,actor.system.design.body,{onSidecar:Boolean(data.onSidecar),sidecarSide:actor.system.sidecar?.side??actor.system.design.sidecarSide??"right"}))throw new Error("The chosen direction is outside the weapon's firing arc.");
+    return keyed({type:"line",weapon,payload,automatic,source,scale:counter.scale,laid:smokeLine(counter,point,lineCounters),fieldKind:smokeLineKind(data)});
+  }
   const target=ground?{uuid:`ground:${source.parent.id}:${point.x}:${point.y}`,name:`ground (${Number(point.x.toFixed(3))}, ${Number(point.y.toFixed(3))})`,actor:{system:{speed:0}}}:docs.target;
   const pedestrian=!ground&&target?.actor?.type==="driver",posture=pedestrian?pedestrianPosture(target,{tokenPose}):{blocked:false,modifier:0};
   if(!ground&&(!target||target.documentName!=="Token"||!["vehicle","driver"].includes(target.actor?.type)||target.parent.id!==source.parent.id||target.id===source.id||(pedestrian&&(target.actor.system.onFoot===false||!state.participants.includes(target.actor.uuid)))))throw new Error("Target another vehicle or participating pedestrian in the same scene.");
@@ -3429,7 +3438,7 @@ function obstructionPose(token,shared) {
 
 // Every die a shot needs, rolled before anything is written.
 async function rollShot(shot,state) {
-  if(shot.type==="fixed")return {};
+  if(shot.type==="fixed"||shot.type==="line")return {};
   if(shot.type==="drop") {
     if(!shot.inWater)return {port:"",portDamage:0};
     const die=(await roll("1d6")).total;
@@ -3470,6 +3479,12 @@ function resolveShot(actor,shot,rolled,state) {
   if(shot.type==="drop")return resolveDrop(actor,shot,rolled,state);
   const energy=data.kind==="laser",spent={...(energy?{}:ammoUpdate(data)),...(data.rocketPod?{"system.rockets":0}:{}),"system.lastFired":turnKey(state)},cost=energy?data.energyCost:0;
   if(shot.type==="fixed")return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields:[],report:()=>`${actor.name}, ${weapon.name}: unaimed shot spent; ${shot.reason}.`};
+  if(shot.type==="line") {
+    // One ordinary smoke or tear gas field for each counter of the line, end to end from the vehicle's side.
+    const {source,scale,laid,fieldKind}=shot,name=roadNames[fieldKind],wide=SMOKE_COUNTER_WIDTH*scale,long=SMOKE_COUNTER_LENGTH*scale;
+    const fields=laid.counters.map(center=>({scene:source.parent,name:`${name} field`,at:center,data:{x:center.x*scale-wide/2,y:center.y*scale-long/2,rotation:laid.bearing,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:fieldKind==="irritant"?"#9aa86b":"#737b89",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...hazardTiming(fieldKind,state),created:state.turn,checked:[]},state)}}}}));
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits:[],fields,report:({placed})=>`${actor.name}, ${weapon.name}: ${name} line of ${fields.length} ${fields.length===1?"counter":"counters"} from its side${placed?" placed":"; not every counter could be placed"}.`};
+  }
   const {attacks,damage,burstReports,training=false,carried=null}=rolled,own=rolled.hits,hits=[...own,...(carried?.hits??[])],{automatic,ground,target,source,point,modifiers}=shot,scale=tokenPose(source).scale;
   const fields=ground&&attacks.some(attack=>attack.hit)?[{scene:source.parent,name:"spike counter",at:point,data:{x:(point.x-0.25)*scale,y:(point.y-0.25)*scale,rotation:0,shape:{type:"r",width:scale/2,height:scale/2},fillType:1,fillColor:"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:"spikes",created:state.turn,checked:[]}}}}}]:[];
   return {weapon,patch:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?(attacks.some(attack=>attack.hit)?(placed?"spike counter placed":"spike counter not placed"):"no counter placed"):damageText({damage,hits:own,burstReports,training},queued)}${ground?".":""}${carriedText(shot,rolled,queued)}`};
@@ -3519,8 +3534,9 @@ function planAutomaticShot(actor,weapon,state,user,token) {
   if(data.rocketPod&&!rocketPodSize(data.durability.value,data.rockets))throw new Error("This pod has no live rockets; replace it.");
   spendShot({ammunition:data.kind==="laser"?Math.floor(actor.system.power.value/Math.max(1,data.energyCost)):ammunitionSupply(data).ammunition.value,lastFired:data.lastFired,turnKey:turnKey(state),automatic:true,durability:data.durability.value});
   const source=tokenPose(token).pose,ray={...source,rotation:source.rotation+mount},candidates=[];
-  if(data.kind==="projectedSpikes") {
-    const point=movementPreview(ray,{distance:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
+  // Projected spikes land at their set distance; a smoke rocket's line runs straight out from its mount.
+  if(data.kind==="projectedSpikes"||smokeLineLength(data)) {
+    const point=movementPreview(ray,{distance:smokeLineLength(data)?tokenPose(token).length+1:data.automaticGroundRange}),payload={itemId:weapon.id,tokenUuid:token.uuid,targetType:"ground",groundX:point.x,groundY:point.y};
     try{return aimShot(actor,payload,state,user,{automatic:true},{source:token});}
     catch(error){if(!/Ground [XY]|wall blocks|blocks the firing line/.test(error.message))throw error;return fixedShot(weapon,payload,error.message);}
   }

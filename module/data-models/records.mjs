@@ -183,8 +183,10 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       automatic: flag(), explosive: flag(), burst: flag(), antipersonnel: flag(), tracer: flag(), training: flag(), areaEffect: new BooleanField({required: false, nullable: true, initial: null}), infrared: flag(), rocketPod: flag(),
       automaticGroundRange:number({min:0}),
       mineTrigger:new StringField({initial:"contact",choices:["contact","remote","dual"]}),
-      // A smoke dispenser loaded with tear gas (Classic p. 33).
+      // A smoke dispenser loaded with tear gas (Classic p. 33), or a rocket that lays tear gas (smokeLine).
       gasLoad:flag(),
+      // A rocket that lays this many smoke counters in a line and does no damage (module/rules/smoke-rockets.mjs).
+      smokeLine:count(),
       // What a mine, spike or burning-oil layer holds in place of its plain round (module/rules/hazards.mjs).
       fieldLoad:text(),
       // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).

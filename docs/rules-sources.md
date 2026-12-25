@@ -7572,7 +7572,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 **Not entered: each needs a rule first.** Antipersonnel (entered later for the vehicle guns, see "Antipersonnel rounds" below), explosive (a half-die burst),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (entered later, see "Tracer rounds" below), squash-head
 (entered later, see "Squash-head shells" below), high-temperature fuel for burning oil, explosive spikes and three mine loads (entered later, see "Loads for the spike, mine and
-igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare, smoke and tear gas rockets, and the other mine loads and fuses.
+igniting-oil layers" below), glowing paint (entered later, see "Glow paint" below), flare rounds, smoke and tear gas rockets (entered later, see "Smoke and tear gas rockets" below), and the other mine loads and fuses.
 
 Tests: `tests/ammunition-variants.test.mjs`.
 
@@ -8070,7 +8070,8 @@ read with the searchlight conditions, so it applies to vehicle weapons, hand wea
 
 **Still not entered from pp. 80–81 and 90, each for want of a rule.**
 - Flare rounds: they light an area for one turn, and no area lighting exists yet.
-- Smoke and tear gas rockets: they lay a line of clouds, and the page does not say where the line lies.
+- Smoke and tear gas rockets: they lay a line of clouds, and the page does not say where the line lies (entered
+  later with the 1992 catalogue's answer, see "Smoke and tear gas rockets" below).
 - Training paint rounds (p. 90): a hit must do nothing at all, and the firing code gives a person on foot at least
   1 point from any hit. That needs changes in each firing path (entered later, see "Training paint rounds" below).
 - Burning-oil and ice rounds: their weapon is not in the catalogue yet (step 4).
@@ -8868,3 +8869,50 @@ round's list and labels the entries with this book.
 - Explosive rounds stay with Sacha, as for the Compendium's guns.
 
 Tests: `tests/catalogue-rounds.test.mjs`.
+
+## Smoke and tear gas rockets, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81. Where the line lies is from Catalog from Hell (1992), p. 33, which
+repeats the entry and adds that sentence. Hidden in a world until its GM allows the Compendium. Names ours.
+
+| Weapon | Counters in the line | Smoke | Tear gas |
+|---|---|---|---|
+| Single compact rocket | 2 | $50 | $100 |
+| Single light rocket | 2 | $75 | $150 |
+| Single medium rocket | 4 | $140 | $280 |
+| Single heavy rocket | 6 | $200 | $400 |
+| Six-rocket pod | 2 | $450 | $900 |
+| One-die rocket launcher | 2 | $20 a round | $40 a round |
+| Twin-die rocket launcher | 4 | $35 a round | $70 a round |
+
+Weights are the plain rocket's or round's.
+
+**The rule.** A rocket marked `smokeLine` does no damage and rolls nothing. Fired at a ground point, it lays that
+many ordinary smoke counters (1 inch by 1/2 inch) end to end. The line starts where its direction leaves the
+firing vehicle's counter and runs toward the chosen point; the point gives only the direction, and it must lie in
+the weapon's arc. Each counter is an ordinary smoke or tear gas field and lasts as one does. Rules:
+`module/rules/smoke-rockets.mjs`.
+
+**Decisions.**
+- *Where the line lies.* The Compendium does not say. The later book puts the line at the side of the firing
+  vehicle, in a direction of the firer's choice within the weapon's arc, and that is what is built. The answer is
+  used in a world that allows only the Compendium, since it settles the same entry. This is for Sacha to confirm.
+- *Two counters a die.* The compact rocket rolls one die less one, so it counts one die and lays two counters.
+- *The pod.* The page gives it six overlapped two-inch lines. They lie on the same two inches, so two counters are
+  laid, and the pod is used up as usual.
+- *No to-hit roll.* Nothing is aimed at. The shot still uses the weapon, the round and the firing action, and it
+  is refused when aimed fire is refused (after a crash, or during a maneuver that bars it).
+- *Choosing the direction.* The sheet's existing ground-square target gives the point. A target on the map is
+  refused for these rockets.
+- *Fired unaimed along its fixed line*, the rocket lays its line straight out from its mount.
+- Tear gas costs twice the plain price: twice the rocket for a single rocket or the pod, twice the round for a
+  launcher.
+- Rockets stay volatile, as with every other load.
+
+**Limits.**
+- Not on a tripod: a tripod has no vehicle side to lay the line from, so these entries are not offered for one.
+- The 1992 book also loads these rockets with a hotter smoke; that smoke is not built.
+- Walls and water do not change the line; each counter then follows the rules every smoke counter follows.
+- The fields are new on the item only: `smokeLine` starts at 0, so saved weapons are unchanged.
+
+Tests: `tests/smoke-rockets.test.mjs`.
