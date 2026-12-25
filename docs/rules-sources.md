@@ -10541,3 +10541,36 @@ in place of the one weapon a facing may protect, priced by the set's total space
 
 Saved worlds are unchanged: no field is new, and a design with one armored weapon on a mount is priced as before.
 Tests: `tests/component-armor.test.mjs`.
+
+## Dueltrack hand-to-hand weapons (#27)
+
+Source: Dueltrack (1986), p. 16, the weapon table of its low-tech campaign. Hidden in a world until its GM allows
+the publication. Each number was read from the page image.
+
+| Weapon | Price | Bulk | To hit | Damage |
+| --- | --- | --- | --- | --- |
+| Bat (`bat`) | $20 | 2 | 9 | one die less 2 |
+| Heavy chain (`heavyChain`) | $50 | 1 | 9 | one die less 2 |
+| Cycle chain (`cycleChain`) | $30 | 1 | 9 | one die less 4 |
+
+They are used with the adjacent hand-to-hand action, as the knife and the Catalog from Hell weapons are
+(`module/rules/personal-blades.mjs`): at least 1 point to a person, the bare result to a tire, nothing to armor.
+
+**Decisions, for Sacha to confirm.**
+- The table prints the bat and the heavy chain as "1-2". It is read as one die less 2, because the same table
+  prints the knife that way and Classic gives the knife one die less 2. The other reading is 1 or 2 points.
+- The cycle chain is printed as "1" with a note of one die less 4; the note is taken.
+- None of the three damages vehicle armor: the page says nothing of it, and Classic lets hand-to-hand weapons harm
+  people and tires.
+- The table is part of the low-tech campaign. The weapons are sold in any world that allows Dueltrack; the
+  campaign's own limits on what can be bought are not built.
+
+**Not built, from the same table.**
+- Bow and crossbow: they need a count of turns to reload after each shot, and arrows carried by the ten.
+- Thrown bricks: the page gives no range for the throw.
+- The pike (reach of two squares, set against a charge, used from a moving cycle) and the tripod crossbow (ranges
+  read one step closer, reloaded by one person or two).
+- The heavy chain strung across a road as a barrier: a GM matter.
+- Fists: one die less 5 on the table, against the unarmed rules already built from Classic. Kept as built.
+
+Saved worlds are unchanged. Tests: `tests/dueltrack-hand-weapons.test.mjs`.

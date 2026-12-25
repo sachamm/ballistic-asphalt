@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Three hand-to-hand weapons from Dueltrack (1986, p. 16), for worlds that
+  allow it: a bat, a heavy chain and a cycle chain. They strike people and
+  tires.
 - Component armor for a linked set (Compendium, 1990, p. 85): identical
   weapons joined by one link on one mount can be armored together. Each
   gets the same points, the set is priced by its total space, and its
