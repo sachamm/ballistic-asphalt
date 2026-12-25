@@ -90,10 +90,11 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // Arena walls and bunkers (Classic p. 5, #12): a heavy wall can't be climbed, a low wall is crossed without
   // stopping, and entering a bunker's notch makes the pedestrian safe but out of the event.
   const enters=points=>polygonsOverlapInterior(counterCorners(preview,0.25,0.25),points);
-  const wallRefusal=heavyWallStepRefusal(regions,enters);
-  if(wallRefusal)throw new Error(wallRefusal);
-  // Only on entering: a pedestrian the GM brought back may walk on inside the notch or out of it.
+  // Only on entering: a pedestrian already overlapping a heavy wall can step out of it, and one the GM brought
+  // back to a bunker may walk on inside the notch or out of it.
   const inside=points=>polygonsOverlapInterior(counterCorners(geometry.pose,0.25,0.25),points);
+  const wallRefusal=heavyWallStepRefusal(regions,enters,inside);
+  if(wallRefusal)throw new Error(wallRefusal);
   const bunker=regions.filter(region=>region.kind==="bunker"&&enters(region.points)&&!inside(region.points)).map(region=>region.name);
   const waterOrDitchIds=new Set(sources.filter(source=>["water","ditch"].includes(source.terrain?.kind)).map(source=>source.id));
   notes.push(...unsupported.filter(entry=>waterOrDitchIds.has(entry.id)).map(entry=>`${entry.name}: ignored for pedestrians; ${entry.reason}`));

@@ -38,7 +38,7 @@ together; that assumption still needs verification against actual Foundry storag
 | Invalid move | No state change; no candidate plan produced. |
 | Receipt candidate, before/after each target-write failure | Explicit reconciliation reaches the intended snapshot without rerolling. |
 | Candidate, external prior-state change | Blocks before a first write; requires recovery after a partial action. |
-| Alpha, Token update fails after Actor allowance update | Allowance spent, pose unchanged; ordinary retry fails for insufficient allowance. |
+| Alpha, Token update fails after Actor allowance update | Allowance spent, pose unchanged; ordinary retry failed for insufficient allowance. The move's writes are now read back (#98), so the allowance is restored and the retry is one ordinary move. |
 | Alpha, damage applies but acknowledgment is lost | Pending hit remains; retry applied three damage again (20 → 17 → 14). A queued hit's step marker now saves with its damage, so the retry skips it (20 → 17). |
 
 Do not describe the alpha's browser message-ID claim as recoverable execution.
@@ -286,3 +286,52 @@ exercises real Actor, embedded-Item and Token updates, a public JSON-text journa
 uncertain acknowledgments, restart/reconnect and actual canceled-update hooks.
 It closes specific storage observations and exposes the dotted-key encoding
 issue; it does not connect the candidate to gameplay or close the remaining gates.
+
+## Adapter traces
+
+`node --test tests/adapter-traces.test.mjs` runs seven two-car cases through the
+real command adapter (`execute`) on the in-memory document fixture and checks each
+against a ledger written by hand in the test. They run against current code, so
+they describe today's behavior, not the December 3 alpha.
+
+| Case | What the ledger requires |
+| --- | --- |
+| `move` | One inch spent, the counter 100 pixels forward, the encounter marked as moving. Car, counter and encounter are written in that order. |
+| `invalid` | A two-inch move with one inch allowed: reads only, no roll, no write. |
+| `declaration` | One round and the pilot's shot spent, one hit queued. |
+| `mutualFire` | Two declarations, then one phase advance: each car loses 3 front armor and one handling step, the queue empties and the phase becomes 2. |
+| `miss` | A to-hit roll of 2: the round and the shot are spent, no damage die is rolled and nothing is queued. |
+| `tokenFailure` | The counter write fails: the turn state is put back, nothing is spent, and the retry is one ordinary move (#98). |
+| `lostReply` | An armor write saves and its reply is lost: the phase stops with both hits queued, and the retry neither takes the armor again nor rerolls the hit. |
+
+Each transcript is plain JSON. It holds the fixture identities, the saved stores
+before the first command, and for each command its request, its lookups and
+permission checks, its rolls, each write with its patch and the store before and
+after, the result or error, and the stores after a JSON round trip. Print one with:
+
+```powershell
+node --input-type=module -e "import {adapterTrace} from './tests/support/architecture-traces.mjs'; console.log(JSON.stringify(await adapterTrace('lostReply'),null,2))"
+```
+
+The check replays the logged writes from the starting stores and requires the
+result to equal the reloaded stores, so a saved change with no logged write
+fails. It then compares the spent and changed quantities (movement, counter
+position, rounds, armor, handling, queue length, phase) with the ledger, and the
+order of written stores and the rolls. Five controls run the adapter with one
+fault each and must be rejected: a cancelled encounter write on a move, a
+cancelled pilot write on a miss, a round charged twice, armor taken twice for one
+hit, and a transcript with one write removed.
+
+Limits:
+
+- The ledger was written from the fixture's dice and the alpha profile as built.
+  It is not checked against the printed rules; that is the separate oracle gate.
+- Consecutive writes to one store count once, so the number of updates a hit or
+  the encounter takes is not pinned. Identifiers that differ per run are not
+  compared.
+- Field reads and collection iteration are not method calls and are not logged.
+- The GM-only hit journal and settings other than the encounter are not in the
+  stores. The fixture is not Foundry: no chat transport, second client, hook or
+  disk reload is exercised.
+- GM is both requester and resolver. Everything saved is delivered to every
+  client; see [delivery evidence](data-visibility.md).

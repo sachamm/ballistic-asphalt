@@ -3,6 +3,7 @@ import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting} from "../rules/pedestrians.mjs";
 import {personalClip,installedClipBulk} from "../rules/personal-equipment.mjs";
+import {personalLauncherItem,personalLauncherClip,personalLauncherRounds} from "../rules/personal-grenade-launcher.mjs";
 import {personalReloadVehicles,personalTurnKey} from "../rules/personal-readiness.mjs";
 import {privately} from "./gm-notice.mjs";
 import {countersOn,encounterCounters} from "./encounter-scene.mjs";
@@ -33,6 +34,8 @@ function reloadParts(person,operation) {
   if(weapon?.system.storedIn||clip?.system.storedIn)throw new Error("Retrieve the weapon and spare from their backpacks before reloading.");
   if(weapon?.type!=="weapon"||!weapon.system.personal||weapon.system.durability.value<=0||!clip?.system.personal||clip.system.durability.value<=0||!["personalClip","personalShell"].includes(clip.system.kind))throw new Error("The weapon or loaded spare is unavailable.");
   const expected=personalClip(weapon.system.personalProfile,clip.system.clipType||"standard");
+  // A launcher and its clip must each show the grenades they hold; a record that does not match is refused.
+  if(personalLauncherItem(weapon)){if(!personalLauncherClip(clip))throw new Error("Choose a compatible loaded spare.");personalLauncherRounds(weapon.system);personalLauncherRounds(clip.system);}
   if(clip.system.personalProfile!==weapon.system.personalProfile||clip.system.ammunition.max!==expected.system.ammunition.max||clip.system.ammunition.value<=0)throw new Error("Choose a compatible loaded spare.");
   if(weapon.system.personalProfile==="bazooka"&&weapon.system.ammunition.value>0)throw new Error("The anti-armor tube is already loaded.");
   return {weapon,clip,expected};
@@ -64,11 +67,22 @@ export async function finishPersonalReload(person,state,{tokenPose,reset=false}=
     if(helper&&(helper.system.personalOperation?.owner!==person.uuid||!canHelp(person,helper,state,tokenPose)))throw new Error("the helper is no longer available");
     const {weapon,clip,expected}=reloadParts(person,operation),shell=weapon.system.personalProfile==="bazooka",oldType=weapon.system.clipType||"standard",oldCapacity=weapon.system.ammunition.max,oldRounds=weapon.system.ammunition.value;
     const nextBulk=weapon.system.ge+installedClipBulk(weapon.system.personalProfile,expected.system.clipType)-installedClipBulk(weapon.system.personalProfile,oldType);
-    await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update({"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk}));
-    if(shell)await privately("the spare shell could not be confirmed removed",()=>person.deleteEmbeddedDocuments("Item",[clip.id]));
-    else {
-      const removed=personalClip(weapon.system.personalProfile,oldType);
-      await privately("the removed clip could not be confirmed saved",()=>clip.update({name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost}));
+    const loaded={"system.ammunition":{value:clip.system.ammunition.value,max:clip.system.ammunition.max},"system.clipType":expected.system.clipType,"system.ge":nextBulk};
+    if(shell) {
+      await privately("the reloaded weapon could not be confirmed saved",()=>weapon.update(loaded));
+      await privately("the spare shell could not be confirmed removed",()=>person.deleteEmbeddedDocuments("Item",[clip.id]));
+    } else {
+      // The two clips change places, a launcher's with their grenades in load order.
+      const launcher=personalLauncherItem(weapon),oldLoad=[...(weapon.system.grenadeRounds??[])],newLoad=[...(clip.system.grenadeRounds??[])],newRounds=clip.system.ammunition.value,newCapacity=clip.system.ammunition.max;
+      const reads=(item,rounds,capacity,type,load)=>item.system.ammunition.value===rounds&&item.system.ammunition.max===capacity&&(item.system.clipType||"standard")===type&&(!launcher||String(item.system.grenadeRounds)===String(load));
+      const removed=personalClip(weapon.system.personalProfile,oldType,{rounds:launcher?oldLoad:[]});
+      // One write saves both records, so a failure never leaves the same rounds in the weapon and the clip.
+      await privately("the clip exchange could not be confirmed saved",()=>person.updateEmbeddedDocuments("Item",[
+        {_id:weapon.id,...loaded,...(launcher?{"system.grenadeRounds":newLoad}:{})},
+        {_id:clip.id,name:removed.name,"system.ammunition":{value:oldRounds,max:oldCapacity},"system.clipType":oldType,"system.ge":removed.system.ge,"system.cost":removed.system.cost,...(launcher?{"system.grenadeRounds":oldLoad}:{})}
+      ]));
+      // Foundry drops a hook-cancelled Item from the write without an error, so both are read back.
+      if(!reads(weapon,newRounds,newCapacity,expected.system.clipType,newLoad)||!reads(clip,oldRounds,oldCapacity,oldType,oldLoad))throw new Error("the clip exchange was not confirmed saved; check both ammunition records");
     }
     report=`${person.name}: reload completed; ${weapon.system.ammunition.value} rounds in ${weapon.name}${shell?"; spare shell consumed":`; removed clip retains ${oldRounds} rounds`}.`;
   } catch(error){report=`${person.name}: reload cancelled; ${error.message}.`;}

@@ -36,6 +36,10 @@ control rolls, reflexes, recovery, hazard checks and pending crash consequences.
 The GM can waive remaining movement for adjudicated exceptions. Advanced maneuvers
 and edition variants outside these controls require normal tabletop adjudication.
 
+Jumps, falls and drops over scene edges are built. So are the terrain Region
+kinds for arena walls, pedestrian bunkers, curbs, crash barriers and banked
+turns. Their live Foundry verification is tracked separately (#186).
+
 ## 3. A complete duel — implemented and live tested
 
 Weapon arcs, modifiers, line-of-fire checks, individual firing limits, linked and

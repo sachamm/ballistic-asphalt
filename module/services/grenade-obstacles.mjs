@@ -102,7 +102,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
   }
   for(const target of reached) {
     const region=scene.regions?.get?.(target.id),snapshot=snapshots.get(target.id);if(!region||!snapshot||applied.has(target.id))continue;
-    let outcome=null,result="",skip="";
+    let outcome=null,result="",skip="",breach=false;
     // Decided in the terrain write queue, against the obstacle as it then stands.
     const revise=current=>{
       if(recordOf(region,grenade.id)){skip="applied";return undefined;}
@@ -110,7 +110,11 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       outcome=destructibleObjectGrenadeDamage({payload:grenade.type,distance:target.distance,dp:current.dp,roll});
       if(outcome.status!=="resolved"||!outcome.damage){skip="unharmed";return undefined;}
       // An arena wall (#12; Classic p. 36): damage under its DP isn't tracked, and its DP or more is a breach for the GM.
-      if(current.wall){skip=arenaWallHit({damage:outcome.damage,dp:current.dp}).breach?"breach":"wall";return undefined;}
+      // A breach is recorded on the Region like any applied blast, its tag unchanged, so a replay reports it once.
+      if(current.wall){
+        if(!arenaWallHit({damage:outcome.damage,dp:current.dp}).breach){skip="wall";return undefined;}
+        breach=true;result="an arena wall, breached at that spot (the GM marks the breach)";return current;
+      }
       result=describe(outcome,current.dp);
       return outcome.destroyed?null:{...current,dp:outcome.remainingDp};
     };
@@ -123,7 +127,7 @@ export async function blastFixedObstacles(grenade,scene,roll,{dice=[roll],segmen
       if(skip==="applied"){reports.push(`${target.name}: this blast was already applied`);continue;}
       if(skip==="untagged"){reports.push(`${target.name}: no longer a fixed obstacle with DP, so the blast leaves it alone`);continue;}
       if(skip==="wall"){reports.push(`${target.name}: an arena wall, unharmed (damage under its DP has no effect and isn't tracked)`);continue;}
-      if(skip==="breach"){gmNotice(`${target.name}: the ${grenade.type} grenade blast did ${outcome.damage} structural damage in one hit, at least the arena wall's DP: a breach at that spot (Classic p. 36). Mark the breach; the wall's Region is unchanged.`);reports.push(`${target.name}: an arena wall, breached at that spot (the GM marks the breach)`);continue;}
+      if(breach&&!skip&&recordOf(region,grenade.id)){gmNotice(`${target.name}: the ${grenade.type} grenade blast did ${outcome.damage} structural damage in one hit, at least the arena wall's DP: a breach at that spot (Classic p. 36). Mark the breach; the wall's Region is unchanged.`);reports.push(`${target.name}: an arena wall, breached at that spot (the GM marks the breach)`);continue;}
       if(skip)continue;
       if(!recordOf(region,grenade.id))throw new Error("its blast record did not read back as written");
       reports.push(`${target.name}: ${result}`);
