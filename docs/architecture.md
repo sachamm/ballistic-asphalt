@@ -637,6 +637,16 @@ back.
   (compare-and-set) update. The read-back and the form's overlap check report
   some of these cases, not all.
 
+## Portable extinguisher writes (issue #35)
+
+`usePortableExtinguisher` rolls, then saves the spent use and the turn's
+action in one update of the character (`savePerson`). Unsaved, nothing is
+used and the fire is untouched. The fire is on the vehicle, a second document:
+if the roll put it out and that update does not read back, a `committed`
+error says the use is spent and asks the GM to mark the fire as out. A refill
+charges funds first (the keyed ledger); if the charges are then not saved, the
+`committed` error names the $20.
+
 ## Queued hit progress
 
 Phase-end hits are resolved by the active GM from the encounter's queue
