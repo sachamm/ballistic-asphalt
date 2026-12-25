@@ -7790,7 +7790,7 @@ landed on its roof, and all its tires took the vaulting damage.
   a trike's single one are on both sides.
 - The side that lands takes collision damage at the speed the vault began at.
 - It then rolls on from the side it landed on. The driver can't change its speed
-  in the air.
+  once the vault is due.
 
 *Our readings:* the crash's left or right die gives the side it goes over. On its
 wheels, each tire takes the landing damage, as p. 16 says for a roll over an edge;

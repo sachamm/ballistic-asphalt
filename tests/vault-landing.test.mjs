@@ -56,5 +56,10 @@ test("a two-inch vault lands on its wheels at the speed it began at, and each ti
 test("with no tires left the underbody takes a landing on the wheels",async()=>{
   const f=await vaulting({inches:2,tire:9});f.a.system.tires.forEach(tire=>{tire.value=0;});await f.fly();
   if(f.a.system.turnState.crash.kind!=="vault")assert.fail(f.a.system.turnState.crash.kind);
-  await f.next();await f.fly();assert.ok(f.a.system.armor.underbody.value<20);assert.equal(f.a.system.armor.top.value,20);
+  await f.next();assert.match(await f.fly(),/on its wheels for \d+ damage to the underbody/);assert.ok(f.a.system.armor.underbody.value<20);assert.equal(f.a.system.armor.top.value,20);
+});
+
+test("the driver can't brake before a vault that is already due, and one that has stopped is over",async()=>{
+  const f=await vaulting({inches:1});await assert.rejects(command("speed",f.a,{speed:40}),/vaulting vehicle/);
+  f.a.system.speed=0;assert.match(await phases(1),/its vault is over/);assert.equal(f.a.system.turnState.crash,null);assert.equal(f.a.system.turnState.rollSide,0);
 });
