@@ -28,7 +28,7 @@ The Compendium page lists what each of these needs.
 
 | Entries | Page |
 | --- | --- |
-| Cluster bomb, heavy-duty flamethrower, heavy-duty flaming oil, ice dropper, heavy-duty smoke, paint and oil | 4, 10, 11, 13, 16, 18, 19 |
+| Cluster bomb, heavy-duty flamethrower (see misprints), heavy-duty flaming oil, ice dropper, heavy-duty smoke, paint and oil | 4, 10, 11, 13, 16, 18, 19 |
 | Rocket magazines, cargo safe, tinted windows, paint-proof windshield, sunroof, long-distance radio, sound system | 12, 16, 17, 20, 22, 23 |
 | Four-space turrets, manned turrets, sidecar turrets, bumper trigger, anti-theft system, laser scope, adhesive mine, backpack flamethrower | 24, 25, 28, 33, 35, 36 |
 
@@ -45,11 +45,12 @@ The Compendium page lists what each of these needs.
 | Fireproof armor repair | Three times the cost | Classic: twice (p. 48). Compendium: three times (p. 50) | 14 |
 | Retractable wheelguards | Mechanism priced for each guard | Classic (p. 58) and Compendium (p. 86): for each pair | 15 |
 | Roll cage | One price and weight for any vehicle; no help in a ram | Classic (p. 58) and Compendium (p. 86): scaled by armor, and halves ram damage inside | 18 |
+| Tear gas for a smokescreen (see misprints) | $20 and 5 lbs a shot | Classic: $50 and 1 lb (p. 33). The Compendium prints both (pp. 33, 35) | 17 |
 | Smoke discharger | Weighs nothing | Compendium: 5 lbs (p. 85) | 18 |
 | Oil and paint guns against a vehicle | −4 to hit | Compendium: −2 (p. 77) | 19 |
 | Laser guidance link | A guided rocket uses the laser's to-hit number, one rocket at a time, and can still fire unguided | Compendium: the laser must hit, then each rocket rolls; no useful unguided fire (p. 83) | 20 |
 | Ejection seat | Leaves after five phases and climbs slowly | Compendium: three phases, twice the climb rate (pp. 85–86) | 21 |
-| Infrared sight; radar | No power use | Compendium: both draw power (pp. 89–90) | 21, 30 |
+| Infrared sight (see misprints); radar | No power use | Compendium: both draw power (pp. 89–90) | 21, 30 |
 | Remote control | No power use | Compendium: both sets draw power (p. 91) | 23 |
 | Roof carrier; external weapon pods | Top speed falls by 10 mph; pods have no ejection option | Compendium: falls by 10%; pods may eject (pp. 83, 88) | 22, 27 |
 | Spoiler and airdam | One price and weight. Each lowers maneuver difficulty by 1 at 60 mph or more | Classic (p. 59) and Compendium (p. 92): priced by armor. One adds to handling class; both together also lower difficulty | 26 |
