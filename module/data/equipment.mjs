@@ -176,6 +176,8 @@ Object.assign(PRESETS, {
   // Flame clouds (p. 79; fire table p. 31): the cloud lights a phase after it is laid and burns two turns.
   // Chaff dispensers (pp. 79-80): a cloud of foil that spoils radar-directed fire for one second (rules/chaff.mjs).
   chaff: compendiumWeapon(79,"Chaff dispenser",7,"0",300,25,1,2,10,10,2,{kind: "chaff",mount: "rear"}),
+  // p. 79: one shot; a heavy smoke cloud that bursts two phases later if its roll succeeds (rules/cloud-bombs.mjs).
+  cloudBomb: compendiumWeapon(79,"Bursting smoke bomb",6,"0",1000,100,1,1,1,0,0,{kind: "smoke",mount: "rear",heavyField: true,cloudBomb: true}),
   heavyChaff: compendiumWeapon(80,"Heavy-duty chaff dispenser",7,"0",600,50,2,2,10,40,8,{kind: "chaff",mount: "rear",heavyField: true}),
   flameCloud: compendiumWeapon(79,"Flame cloud dispenser",7,"0",500,50,2,2,10,60,5,{kind: "flameCloud",mount: "rear"}),
   heavyFlameCloud: compendiumWeapon(79,"Heavy-duty flame cloud dispenser",7,"0",1000,100,3,2,10,240,20,{kind: "flameCloud",mount: "rear",heavyField: true}),

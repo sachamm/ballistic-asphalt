@@ -78,6 +78,7 @@ import {capacitorsFitted,capacitorsCounted,plantDpChange} from "../rules/capacit
 import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {surgeProtectedAtHit} from "../rules/surge-protector.mjs";
 import {softOnly,softReach,SOFT_NOTHING} from "../rules/soft-targets.mjs";
+import {CLOUD_BOMB_TO_HIT,CLOUD_BOMB_FUSE,CLOUD_BOMB_DAMAGE,CLOUD_BOMB_BURST_RADIUS,isCloudBomb,cloudBombMixes,cloudBombRecord,cloudBombDue} from "../rules/cloud-bombs.mjs";
 import {heavyShocksFitted,shockedHazard} from "../rules/heavy-shocks.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
@@ -1046,7 +1047,7 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
     const stopped=[];
     covers.forEach((item,place)=>{const before=layer(item),after=through.layers[place];if(after.plastic!==before.plastic||after.metal!==before.metal){armorLeft.set(item.id,after);changed.add(item.id);stopped.push(item.system.kind==="wheelguard"?"shroud":"hub");}});
     const before=tire.value;tire.value=Math.max(0,before-through.tire);
-    reports.push(`${actor.name}, tire ${index+1}: flame ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}; ${before-tire.value} damage`);
+    reports.push(`${actor.name}, tire ${index+1}: ${effect.label??"flame"} ${rollReport(effect.engulf,result)}${amount-through.tire?`, ${amount-through.tire} stopped by its ${stopped.join(" and ")}`:""}; ${before-tire.value} damage`);
   }
   const items=[...changed].map(id=>{const item=actor.items.get(id),left=armorLeft.get(id);return itemChange(id,{"system.guardArmor.value":left.plastic,...(item.system.kind==="wheelguard"?{"system.guardMetal.value":left.metal}:{}),"system.durability.value":left.plastic+left.metal>0?1:0});});
   reports.push(...await updateTires(actor,tires,state,heading,{control,onLoss,inherit,hit:{progress:null,items,value:{}}}));
@@ -1054,8 +1055,8 @@ async function engulfVehicle(actor,effect,state,{control,heading,inherit,at,onLo
   const burns=[];for(const side of FACINGS){const result=await roll(effect.engulf);burns.push({side,result,amount:Math.max(0,result.total)});}
   const burned=burns.filter(burn=>burn.amount>0).map(burn=>burn.side),fireFace=burned.length?weakestFacing(actor.system.armor,burned):null;
   for(const {side,result,amount} of burns) {
-    if(!amount){reports.push(`${side} flame ${rollReport(effect.engulf,result)}: no damage`);continue;}
-    reports.push(`${side} flame ${rollReport(effect.engulf,result)}`,await damageVehicle(actor,{side,amount,weapon:true,flameCloud:true,controlAmount:0,...(side===fireFace?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),travelHeading:heading,inherit,controlAt:at,onLoss},state));
+    if(!amount){reports.push(`${side} ${effect.label??"flame"} ${rollReport(effect.engulf,result)}: no damage`);continue;}
+    reports.push(`${side} ${effect.label??"flame"} ${rollReport(effect.engulf,result)}`,await damageVehicle(actor,{side,amount,weapon:true,flameCloud:true,controlAmount:0,...(side===fireFace?{fireModifier:effect.fireModifier,burnDuration:effect.burnDuration}:{}),travelHeading:heading,inherit,controlAt:at,onLoss},state));
   }
   return reports;
 }
@@ -2338,6 +2339,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await missileFlight(state));
   summaries.push(...await resolveGrenades(state,{tokenPose,roll,roadZones},{endPhase:true}));
   // Tear gas on the encounter's scene: each exposed person's one roll this turn, saved below with its queued hit.
+  summaries.push(...await cloudBombBursts(state));
   summaries.push(...await tearGasExposures(state,{roll,tokenPose,roadZones,scenes:()=>[encounterScene(state)].filter(Boolean)}));
   // What those resolved (grenade landings, detonations, queued hits) is saved before any hit's record or write: a stopped hit is discardable and a retry never rerolls the landing.
   if(JSON.stringify(state)!==generated)await saveEncounter(state);
@@ -3756,6 +3758,9 @@ async function rollShot(shot,state,{beam=false}={}) {
   // A guided missile is not rolled for at firing. A jammer on its target has its die now (Compendium 1990 p. 90).
   if(shot.launch)return {jam:shot.launch.jammed?(await roll("1d6")).total:null};
   if(shot.type==="drop") {
+    // A bursting smoke bomb's roll decides whether its charge mixes (Compendium 1990 p. 79). Nothing is rolled for one that lays no cloud.
+    const mix=isCloudBomb(shot.key.weapon.system)&&!shot.airborne&&!(shot.effect&&!shot.effect.effective)?(await roll("2d6")).total:null;
+    if(mix!==null)return {port:"",portDamage:0,mix,...(shot.inWater?await (async()=>{const die=(await roll("1d6")).total;if(!waterPortFlooded(die))return {port:`; port roll ${die}: no water backs up`};const result=await roll(WATER_PORT_DAMAGE),portDamage=Math.max(0,result.total);return {port:`; port roll ${die}: water backs up, ${rollReport(WATER_PORT_DAMAGE,result)}, ${portDamage} damage to the weapon`,portDamage};})():{})};
     if(!shot.inWater)return {port:"",portDamage:0};
     const die=(await roll("1d6")).total;
     if(!waterPortFlooded(die))return {port:`; port roll ${die}: no water backs up`,portDamage:0};
@@ -4836,10 +4841,47 @@ async function placeEngineSpills(actor,spills,state) {
   }
   return reports;
 }
-function resolveDrop(actor,shot,{port,portDamage},state) {
+function resolveDrop(actor,shot,{port,portDamage,mix=null},state) {
+  const live=mix!==null&&cloudBombMixes(mix),mixText=mix===null?"":`; 2d6 ${mix} vs ${CLOUD_BOMB_TO_HIT}: ${live?`the charge mixes and the cloud bursts at the end of the ${CLOUD_BOMB_FUSE===2?"second":`${CLOUD_BOMB_FUSE}th`} phase from now`:"the charge does not mix; the cloud is plain smoke"}`;
   const {weapon,token,scale,pose,center,zoneLength,zoneWidth,kind,effect,inWater,covered,waterNames,dry}=shot,fieldKind=droppedFieldKind(weapon.system);
   const patch={...ammoUpdate(weapon.system),"system.lastFired":weapon.system.automatic?phaseKey(state):turnKey(state),...(portDamage?{"system.durability.value":Math.max(0,weapon.system.durability.value-portDamage)}:{})};
   if(shot.airborne)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped from the airborne vehicle has no effect; no field placed, shot used; ammunition ${weapon.system.ammunition.value}.`};
   if(effect&&!effect.effective)return {weapon,patch,cost:0,hits:[],fields:[],report:()=>`${actor.name}: ${roadNames[fieldKind]} dropped in water (${waterNames}) ${effect.dispersed?"ignites but disperses":"spreads"} and has no effect${port}; ammunition ${weapon.system.ammunition.value}.`};
-  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon)},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}; ammunition ${weapon.system.ammunition.value}.`};
+  return {weapon,patch,cost:0,hits:[],fields:[{scene:token.parent,name:`${roadNames[fieldKind]} field`,at:center,data:{...(effect?.hidden?{hidden:true}:{}),x:center.x*scale-zoneWidth*scale/2,y:center.y*scale-zoneLength*scale/2,rotation:pose.rotation,shape:{type:"r",width:zoneWidth*scale,height:zoneLength*scale},fillType:1,fillColor:{smoke:"#737b89",irritant:"#9aa86b",paint:"#c9a34b",oil:"#292535",burningOil:"#292535",mine:"#c34843",improvedMine:"#c34843",spikes:"#b9c0c7",ice:"#bfe3f2",chaff:"#dfe3e8",flameCloud:"#c9a34b"}[fieldKind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(token)),flags:{[ID]:{hazard:hazardState({kind:fieldKind,...(fieldLoad(fieldKind,weapon.system.fieldLoad)?{load:fieldLoad(fieldKind,weapon.system.fieldLoad)}:{}),...hazardTiming(fieldKind,state,weapon.system.fieldLoad),...(effect?.partial&&dry?.length?{dry}:{}),created:state.turn,checked:["mine","improvedMine","spikes"].includes(kind)?[actor.uuid]:[],...remoteMineRecord(actor,weapon),...(live?cloudBombRecord(state):{})},state)}}}}],report:({placed})=>`${actor.name}: ${placed?"placed":"could not place"} ${roadNames[fieldKind]} field${effect?.hidden?`, hidden (dropped in water: ${waterNames})`:effect?.partial&&dry?.length?`, partly in water (${waterNames}); only its dry part works`:inWater?` ${covered?"in":"partly in"} water (${waterNames})`:""}${port}${placed?mixText:""}; ammunition ${weapon.system.ammunition.value}.`};
+}
+
+// Bursting smoke bombs whose time has come (Compendium 1990 p. 79). Each bursts once: its id is kept in the encounter
+// with the people's queued hits, saved before any vehicle is damaged, so a retry never rolls or damages twice.
+async function cloudBombBursts(state) {
+  const scene=encounterScene(state);if(!scene)return [];
+  const done=new Set(state.cloudBursts??[]),due=scene.drawings.filter(drawing=>!done.has(drawing.id)&&cloudBombDue(drawing.getFlag(ID,"hazard"),state));
+  if(!due.length)return [];
+  const scale=scene.grid.size*15/scene.grid.distance,zones=roadZones(scene,scale,state),reports=[],vehicles=[];let burst=0;
+  for(const drawing of due) {
+    // A cloud that is no longer a field on the scene is marked done and bursts nothing.
+    const zone=zones.find(entry=>entry.drawing===drawing);if(!zone)continue;
+    burst++;
+    // People on foot: two dice in or touching the cloud, whatever stands between them and its centre; one die for
+    // the others within the burst radius of its centre, unless something covers them as from any burst.
+    const touching=token=>zoneDistance(tokenPose(token).pose,zone)<=0.125+1e-8;
+    const inCloud=exposedPedestrians(scene,state).filter(token=>fieldReachesLevel(zone.levels,levelOf(token))&&touching(token)).map(token=>({token,actor:token.actor.uuid,name:token.actor.name}));
+    const struck=new Set(inCloud.map(entry=>entry.actor)),nearby=burstVictims(scene,zone.pose,CLOUD_BOMB_BURST_RADIUS,state,{levels:zone.levels}).filter(entry=>!struck.has(entry.actor)&&!touching(entry.token));
+    for(const {actor,name,inside} of [...inCloud.map(entry=>({...entry,inside:true})),...nearby.map(entry=>({...entry,inside:false}))]) {
+      const formula=inside?CLOUD_BOMB_DAMAGE:"1d6",damage=await roll(formula);
+      state.pending.push({actorUuid:actor,amount:damage.total,dice:damage.dice,personalBurst:true,cause:"bursting smoke cloud"});
+      reports.push(`${name}: ${inside?"in the cloud":"near it"}, ${rollReport(formula,damage)}`);
+    }
+    for(const token of scene.tokens?.contents??[]) {
+      const actor=token.actor;if(actor?.type!=="vehicle"||actor.system.destroyed||!state.participants.includes(actor.uuid)||!fieldReachesLevel(zone.levels,levelOf(token)))continue;
+      const shape=tokenPose(token);
+      if(zoneContact([shape.pose],shape.length,shape.width,zone))vehicles.push({actor,pose:shape.pose});
+    }
+  }
+  state.cloudBursts=[...done,...due.map(drawing=>drawing.id)];
+  await saveEncounter(state);
+  for(const {actor,pose} of vehicles) {
+    try{reports.push(...await engulfVehicle(actor,{engulf:CLOUD_BOMB_DAMAGE,label:"burst"},state,{heading:travelHeadingOf(pose,actor.system.speed),inherit:true,at:pose}));}
+    catch(error){noteForGM(state,`cloudBomb:${actor.uuid}:${phaseStamp(state)}`,`${actor.name}: the bursting smoke cloud's damage could not be applied in full (${rejectionText(error)}); check the vehicle and apply the rest by hand.`);reports.push(`${actor.name}: the burst's damage could not be applied in full; the GM has the reason`);}
+  }
+  return burst?[`${burst===1?"A smoke cloud bursts":`${burst} smoke clouds burst`}${reports.length?`: ${reports.join("; ")}`:"; nothing is in or near"}.`]:[];
 }

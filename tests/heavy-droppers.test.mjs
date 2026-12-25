@@ -33,7 +33,7 @@ test("each heavy-duty dispenser carries the page's row and totals to its loaded 
     assert.equal(weaponDeclarationClass(data),weaponDeclarationClass(base),key);
     assert.notEqual(weaponType(data),weaponType(base),key);
   }
-  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.heavyField&&!["ice","flameCloud","chaff"].includes(PRESETS[key].system.kind)&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),Object.keys(HEAVY).sort());
+  assert.deepEqual(Object.keys(PRESETS).filter(key=>PRESETS[key].system.heavyField&&!PRESETS[key].system.cloudBomb&&!["ice","flameCloud","chaff"].includes(PRESETS[key].system.kind)&&!PRESETS[key].flags["ballistic-asphalt"].ammunition).sort(),Object.keys(HEAVY).sort());
 });
 
 test("a heavy-duty counter is twice as long and twice as wide; mines, spikes and plain dispensers keep theirs",()=>{

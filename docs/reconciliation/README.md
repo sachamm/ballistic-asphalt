@@ -79,7 +79,7 @@ In this order, because each step unlocks more entries than the next. Page refere
    for a cycle's wheels. Not built: metal hubs.
 6. **Laser guidance:** the targeting laser, guidance tuning and guided rockets are entered (pp. 78, 83).
 7. **Flame clouds:** the two dispensers, the streamer and the discharger are entered (pp. 31, 79, 85). Not built:
-   the cloud bomb (p. 79) and mines set off by a burning cloud.
+   mines set off by a burning cloud. The cloud bomb (p. 79) is entered with its burst.
 8. **External mounts:** rocket platforms in three sizes, with the universal option, and rocket magazines for the
    four single rockets are entered (pp. 82, 84), and so are paired side weapon pods and rocket pods with their
    armor, hit die, speed loss and lone-pod handling loss (pp. 82–84). A pod is struck first in a collision, torn off
