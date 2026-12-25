@@ -45,7 +45,7 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Entry | Deluxe | Later book | Page |
 | --- | --- | --- | --- |
 | Phases in a turn | Ten; faster than 100 mph moves 2" in some of them | Five; faster than 50 mph moves 2" in some (Classic p. 7) | 8 |
-| Hard braking | D3, D5 and D7 at 20, 25 and 30 mph; more goes straight to the crash table | Starts at 15 mph with D1, reaches D11 at 45 mph (Classic p. 8) | 8 |
+| Hard braking | D3, D5 and D7 at 20, 25 and 30 mph; more goes straight to the crash table | Starts at 15 mph with D1, reaches D11 at 45 mph (Classic pp. 8–9) | 8 |
 | Top speed in reverse | 20 mph | One fifth of top speed (Classic p. 14) | 10 |
 | Control table | Handling 3 to −6, up to 200 mph, with other numbers | Handling 7 to −6, up to 300 mph (Classic p. 10) | 9 |
 | Crash tables for cars and cycles | Fewer results: no spinout, and a skid costs no speed | Classic pp. 17–18 | 11 |
