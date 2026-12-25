@@ -60,6 +60,9 @@ test("construction adds the insulation's price, weight and one space",()=>{
   assert.ok(construction({body:"midsize",items:[PRESETS.turret1,turretGun(true)]}).errors.includes(full));
   assert.ok(construction({body:"midsize",items:[made(PRESETS.gun,{fireInsulated:true,componentArmor:{value:2,max:2}})]}).errors.includes("A part carries fire insulation or component armor, not both."));
   assert.deepEqual(jacket.errors,bare.errors);
+  // A fuel tank is priced by the space it would take alone.
+  const fuel=(gallons,insulated)=>construction({body:"midsize",items:[{...tank(gallons),system:{...tank(gallons).system,fireInsulated:insulated}}]});
+  for(const [gallons,cost,weight] of [[5,0,0],[15,150,25],[16,300,50]])assert.deepEqual([fuel(gallons,true).cost-fuel(gallons,false).cost,fuel(gallons,true).weight-fuel(gallons,false).weight,fuel(gallons,true).usedSpaces-fuel(gallons,false).usedSpaces],[cost,weight,1]);
 });
 
 test("flame damage to an insulated part is halved, rounded up; an insulated weapon cannot start a fire",()=>{

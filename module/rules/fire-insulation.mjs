@@ -45,7 +45,7 @@ export function fireInsulationErrors(items,{cycle=false}={}) {
   if(!insulated.length)return errors;
   if(cycle)errors.push("Fire insulation on a cycle is not supported yet.");
   if(insulated.some(item=>data(item).kind==="plant"&&gasEngineItem(item)))errors.push("A combustion engine cannot be insulated.");
-  else if(insulated.some(item=>!fireInsulationFits(item)))errors.push("Fire insulation fits an installed weapon, an electric power plant or a fuel tank.");
+  if(insulated.some(item=>!(data(item).kind==="plant"&&gasEngineItem(item))&&!fireInsulationFits(item)))errors.push("Fire insulation fits an installed weapon, an electric power plant or a fuel tank.");
   if(insulated.some(item=>data(item).location==="cargo"))errors.push("Fire insulation fits an installed part, not one packed as cargo.");
   if(insulated.some(item=>data(item).onSidecar))errors.push("Fire insulation on a sidecar's parts is not supported yet.");
   if(insulated.some(item=>(data(item).quantity??1)!==1))errors.push("Record each insulated part as a separate item.");
