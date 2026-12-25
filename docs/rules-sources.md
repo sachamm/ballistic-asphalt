@@ -1456,7 +1456,8 @@ out the collision, and the fixed-obstacle collision command resolves it:
   breach, and a barrier is never breached.
 - Bumper spikes are not rolled, as for a ditch wall or rubble: they would add
   only to damage the barrier never takes. This also means they do not add to
-  the damage that is halved. Not ruled on.
+  the damage that is halved. The coordinator accepted this because Sacha ruled
+  the same way for ditch walls. It is not a ruling by Sacha on barriers.
 - The control hazard is the usual one for the collision: one level per 10 mph
   of speed lost in a Head-On, or per 10 mph of Swipe-Speed, at least D1.
 - A move that reaches a barrier stops there for the collision tools, as at a
@@ -1657,9 +1658,13 @@ Implementation policies and open obligations (distinct from source approval):
   refusal of other fall heights; see Fall heights between and beyond the
   printed rows below.
 - The `docs/classic-procedures.json` worksheet entries remain unfrozen;
-  independent source-review signoff of the 16-row fall oracle, complete
-  contracts, Foundry service/scene persistence and live Foundry verification
-  remain open.
+  independent source-review signoff of the 16-row fall oracle and complete
+  contracts remain open.
+- The Foundry services and scene persistence are built: the jump-landing
+  command (#103), flight state between takeoff and landing (#111), fall
+  timing and impact (#211), and scene edges with corner, side, end and full
+  drops (#213, #216). See the sections below. Live Foundry verification
+  remains open and is tracked under #186.
 
 ### Jump-landing service command, December 20, 2026
 
