@@ -244,6 +244,11 @@ test("the bank goes by the centre at the start of the maneuver, and disagreeing 
   const straight=await moving();
   terrainRegion("Curve",{kind:"banked",direction:90,steep:true},[rect(0,300,600,400)]);
   assert.doesNotMatch(await straight.move(),/banked/);
+  // Nor does a maneuver a bank does not change, such as a bootlegger.
+  resetGameplay();
+  const reversal=await moving({speed:30,handling:10});
+  terrainRegion("Curve",{kind:"banked",direction:90,steep:true},[rect(0,300,600,400)]);
+  assert.doesNotMatch(await reversal.move({kind:"bootlegger",angle:15}),/banked/);
 });
 
 // --- The GM's terrain form ---

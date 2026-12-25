@@ -12,7 +12,7 @@ import {blindedManeuverDifficulty} from "./searchlights.mjs";
 import {sceneTerrainRegions,waterUnder,waterManeuverRefusal,WATER_MANEUVER_CAP} from "./terrain-scene.mjs";
 import {rubbleEntered,vehicleRubbleRefusal} from "./rubble-vehicles.mjs";
 import {surfaceAlong,straddleDifficulty} from "./surface-footprint.mjs";
-import {bankAtPoint} from "./banking.mjs";
+import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 
 // Extracted alpha semantics. Source-conformance oracles remain a separate gate.
 // All geometry is in tabletop inches and clockwise degrees around counter centers.
@@ -48,8 +48,9 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   const ground=flight?null:surfaceAlong(sceneRegions,path,{length:geometry.length,width:geometry.width,body,reversed},unmarkedGround);
   // A banked-turn Region under the counter's centre as the maneuver begins sets the bank for it (#12, p. 15),
   // from the marked direction and the counter's facing. Regions there that disagree are left to the GM: the
-  // bank set by hand applies. A counter in flight is on no bank.
-  const bank=flight||payload.kind==="straight"||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
+  // bank set by hand applies. A counter in flight is on no bank. Only the
+  // maneuvers a bank changes read it (conditionDifficulty: bends, swerves, their controlled forms and drifts).
+  const bank=flight||!BANKED_MANEUVERS.includes(payload.kind)||!sceneRegions.length?null:bankAtPoint(sceneRegions,geometry.pose);
   const moveConditions={...conditions,...(ground?{surface:ground.surface}:{}),...(bank?.bank?{bank:bank.bank}:{})};
   let difficulty=Math.max(0,maneuverBase+conditionDifficulty(moveConditions,payload)+straddleDifficulty(payload.kind,ground?.straddling))+blinded;
   // Classic p. 24: a maneuver whose original, unmodified difficulty is over D3

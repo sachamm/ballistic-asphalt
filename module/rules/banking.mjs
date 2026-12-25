@@ -10,6 +10,8 @@ import {finite} from "./validation.mjs";
 // The coordinator's reading (2026-12-24, not Sacha's): a car facing within 45 degrees of the marked inside
 // direction, or of its opposite, is driving up or down the slope and counts as flat. Otherwise the inside is to
 // its left or right, whichever side the marked direction lies on, whichever way the car is facing.
+// The maneuvers a bank changes (Classic p. 15, as conditionDifficulty applies it).
+export const BANKED_MANEUVERS=Object.freeze(["bend","swerve","controlledSkid","controlledSwerve","drift"]);
 export const BANK_FLAT_WITHIN=45;
 export function bankForFacing({direction,steep=false},rotation) {
   finite(direction,"Bank direction (degrees)");finite(rotation,"Counter rotation");
