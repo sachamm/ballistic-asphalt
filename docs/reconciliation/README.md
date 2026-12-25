@@ -57,8 +57,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    navigation unit, camouflage net, mannequins, galley, long-range radio, loudspeaker system, tow bar and vehicle
    cameras (pp. 88–92) and the two cameras for people on foot (p. 47). Four rows marked *Data* turned out to need a
    rule. Two are entered with theirs: bunks (a van or larger body) and the field radio (struck first on a 1 when
-   its wearer is hit). The satellite station and training paint rounds are not entered yet
-   ([reasons](../rules-sources.md)).
+   its wearer is hit). Training paint rounds are entered with theirs (a hit does nothing). The satellite station
+   is not entered yet ([reasons](../rules-sources.md)).
 3. **Ammunition variants** (pp. 80–81). The mechanism is built, and the five variants that change only numbers are
    entered: high-density, shaped-charge, sabot, armor-piercing rockets and high-temperature fuel. Incendiary rounds
    and warheads are entered with their rule (less damage to fireproof armor), squash-head shells with theirs
@@ -101,7 +101,7 @@ each one with the step it belongs to.
 | High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
-| Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
+| Wearing the backpack battery for a tripod laser (the battery itself is entered), silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
 | Heavy rotary machine gun, automatic grenade launcher, ammunition ejector, weapon stabilizer, rifle-launched grenade, drug-needle guns, stun gun, mirrored goggles, heavy adhesive mine, gas detector, laser communication | After the list; most need their own mechanic | Catalog from Hell, pp. 17–20, 29, 61, 73–77, 134–141 |
 | Fixed artillery piece; recharging prices by vehicle size; fortified truck stop as a scenario | After the list | Truck Stop, section 10 |
 | Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |

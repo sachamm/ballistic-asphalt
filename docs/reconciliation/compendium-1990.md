@@ -189,7 +189,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Radar, long-range radar, detector, jammer | New | Radar rules; power drain over time | No | 90 |
 | Paint-proof windshield | New | Exemption from paint clouds | No | 90 |
 | Sealed crew compartment | New | Air supply; gas protection until armor is breached | No | 90 |
-| Training paint ammunition | New | Rounds that do no damage | Data | 90 |
+| Training paint ammunition | New | Rounds that do no damage | Yes | 90 |
 | Radio detonator; remote control | New | Remote actions on a to-hit roll | No | 90–91 |
 | Side door, solar panel, stealth equipment, surge protector, tinted windows, weapon timer | New | One small rule each | No | 91–92 |
 

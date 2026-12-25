@@ -93,6 +93,9 @@ for(const [key,name,ge,damage,toHit,cost] of [
   PERSONAL_PRESETS[key]=weapon(name,ge,damage,toHit,cost,0,0,"none",{personalMelee:true});
   PERSONAL_PRESETS[key].flags["ballistic-asphalt"].source={publication:"catalog-from-hell-1992",page:133};
 }
+// 2035 Catalog (1985), p. 33: the battery a tripod-mounted beam weapon needs on foot (Classic p. 47 asks for one and
+// lists none). $1,000, 3 GE, 2 DP, twelve shots of the one-die beam, which draws one power unit a shot.
+PERSONAL_PRESETS.tripodBattery={name:"Pack battery for a tripod beam weapon",type:"component",img:"systems/ballistic-asphalt/assets/weapon.svg",flags:{"ballistic-asphalt":{source:{publication:"catalog-2035-1985",page:33}}},system:{personal:true,kind:"tripodBattery",cost:1000,ge:3,wearMode:"carried",power:{value:12,max:12},durability:{value:2,max:2}}};
 // Compendium p. 80: antipersonnel rounds for pistols, the carbine and the rifle. Five times the price of a round,
 // double damage to a person on foot and normal damage to everything else (module/rules/personal-rounds.mjs).
 for(const key of ANTIPERSONNEL_HAND_WEAPONS) {

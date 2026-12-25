@@ -1547,9 +1547,12 @@ These four send `setupTripod`, `buyTripod`, `setupTripodMagazine` and
 `buyTripodMagazine`, which had no control before. The listed price is the
 amount the service charges; a test compares them.
 
-Not covered here: no command creates a tripod battery, so a powered tripod
-weapon cannot be given one from the sheet, and a battery cannot be chosen by
-hand when firing; the first charged one is used. Not checked in live Foundry.
+A battery for a powered tripod weapon is in the **Personal equipment** list in a
+world that allows the 2035 Catalog. Its row shows its charge and position and has
+**Deploy tripod battery** or **Pick up tripod battery** and, for the GM,
+**Record GM recharge**. A battery cannot be chosen by hand when firing: a
+charged one that is carried is used first, then one deployed in reach. Not
+checked in live Foundry.
 
 ## Area sweep and vehicle grenade launcher controls
 

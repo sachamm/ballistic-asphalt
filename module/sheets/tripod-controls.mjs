@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {tripodItem,tripodMagazineItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
+import {tripodItem,tripodMagazineItem,tripodBatteryItem,eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_EXTRA_MAGAZINE_GE,TRIPOD_GUNSHIELD_MAX_POINTS,TRIPOD_GUNSHIELD_COST_PER_POINT,TRIPOD_GUNSHIELD_WEIGHT_PER_POINT,TRIPOD_GUNSHIELD_GE} from "../rules/personal-tripods.mjs";
 import {personalLoadedPrice} from "../rules/personal-equipment.mjs";
 import {PRESETS} from "../data/equipment.mjs";
 import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable} from "../rules/personal-readiness.mjs";
@@ -7,7 +7,7 @@ import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMa
 const sentence=({reason,remedy})=>[reason,remedy].filter(Boolean).join(" ");
 const position=item=>item.system.wearMode==="laidDown"?"deployed":"carried";
 
-// The view for a tripod weapon's or tripod magazine's row on a character
+// The view for a tripod weapon's, magazine's or battery's row on a character
 // sheet: where it is, the one position change on offer, the magazines that can
 // feed it and why each command would be refused now. View only: the buttons
 // stay enabled and the services check everything again, with the reach to a
@@ -15,15 +15,15 @@ const position=item=>item.system.wearMode==="laidDown"?"deployed":"carried";
 // Returns {} for any other item.
 // `labels` maps item ids to accessible names that tell same-named items apart.
 export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],labels}) {
-  const weapon=tripodItem(item),magazine=tripodMagazineItem(item);
-  if(!weapon&&!magazine)return {};
+  const weapon=tripodItem(item),magazine=tripodMagazineItem(item),battery=tripodBatteryItem(item);
+  if(!weapon&&!magazine&&!battery)return {};
   const idOf=entry=>entry.id??entry._id,nameOf=entry=>labels?.get(idOf(entry))||entry.name;
-  const id=idOf(item),name=nameOf(item),noun=weapon?"tripod":"tripod magazine";
+  const id=idOf(item),name=nameOf(item),noun=weapon?"tripod":magazine?"tripod magazine":"tripod battery";
   const mode=item.system.wearMode==="laidDown"?"carried":"laidDown";
   const verb=mode==="laidDown"?"Deploy":"Pick up";
   const move=tripodChangeBlocker({person,item,mode,items,state});
   const context={
-    tripod:weapon,tripodMagazine:magazine,tripodLabel:name,tripodPosition:position(item),
+    tripod:weapon,tripodMagazine:magazine,tripodBattery:battery,tripodLabel:name,tripodPosition:position(item),
     tripodMoveMode:mode,tripodMoveText:`${verb} ${noun}`,tripodMoveLabel:`${verb} ${noun}: ${name}`,
     tripodMoveUnavailable:move?sentence(move):"",tripodMoveHelpId:move?`${sheetId}-tripod-move-unavailable-${id}`:"",
     tripodFireUnavailable:"",tripodFireHelpId:"",tripodReloads:false,tripodMagazines:[],tripodReloadUnavailable:"",tripodReloadHelpId:""
