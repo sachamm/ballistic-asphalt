@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // GM form for one scene Region's Ballistic Asphalt terrain tag (#13). It
 // replaces the console helper for ordinary use; both save through
-// configureTerrainRegion, which is GM-only and admits a tag only if the
-// movement engine reads it.
-import {configureTerrainRegion,regionOutline,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
+// configureTerrainRegion on the active GM's one queue (requestTerrainWrite,
+// #197), which is GM-only and admits a tag only if the movement engine reads it.
+import {regionOutline,terrainTagRecord,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,TERRAIN_CHANGED,TERRAIN_OVERLAPPED,TERRAIN_UNCONFIRMED} from "../services/terrain-regions.mjs";
 import {terrainRegionFormView,readTerrainForm,writeTerrainForm,applyTerrainFormView,applyTerrainPending,terrainFormData,runTerrainSave} from "./terrain-region-form.mjs";
 import {terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {requestTerrainWrite} from "../services/gameplay.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 
 const ID="ballistic-asphalt";
@@ -131,7 +132,8 @@ export class TerrainRegionConfig extends HandlebarsApplicationMixin(ApplicationV
         try {
           // No snapshot means no rendered view to have decided against.
           if(snapshot===null)throw new Error(TERRAIN_CHANGED);
-          const result=await configureTerrainRegion(this.region,value,game.user,{snapshot,operation:{[ID]:{terrainWrite:this.terrainWriteId}}});
+          // Written on the active GM's one queue (requestTerrainWrite, #197).
+          const result=await requestTerrainWrite(this.region,value,{snapshot,operation:{[ID]:{terrainWrite:this.terrainWriteId}}});
           // Foundry has no compare-and-set: another user's write that landed
           // during this one may have been overwritten, or may have overwritten it.
           if(this.terrainIntervened)throw new Error(TERRAIN_OVERLAPPED);

@@ -251,7 +251,11 @@ was added). An obstacle can be picked up and carried only when it is drawn as
 one plain rectangle or polygon. If the Region changes while the form is open, the save is refused
 so that you can review it first. Foundry cannot make a save conditional on the
 Region being unchanged, so if another GM's change lands while your save is
-being written, the form says so and asks you to check the result.
+being written, the form says so and asks you to check the result. Every save
+from this form or the helper below is written on the active GM's client, one
+at a time with the system's own terrain changes, so it needs a GM connected
+as the active GM. Editing the Region in Foundry's own Region sheet bypasses
+that queue.
 
 A GM macro or the console can do the same:
 

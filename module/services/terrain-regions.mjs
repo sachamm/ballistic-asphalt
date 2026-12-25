@@ -403,8 +403,11 @@ export const terrainTagRecord=region=>{const source=region.toObject(true);return
 // and returns the tag to write (null removes it; undefined writes nothing), so
 // a blast queued behind a GM edit damages the edited obstacle. Only the
 // shapes are then held to the snapshot. `also` may likewise be a function of
-// the Region. Edits made outside these services (another GM's raw Region
-// edit) are not queued; Foundry has no conditional update (issue #197).
+// the Region. The form and the API reach this through requestTerrainWrite
+// (module/services/gameplay.mjs), on the active GM's one queue, so a second
+// GM's edit queues there too (#197). Edits made outside these services (Foundry's
+// own Region sheet, a macro updating the Region) are not queued; Foundry has no
+// conditional update.
 let terrainQueue=null;
 export async function configureTerrainRegion(region,data,user=game.user,{snapshot=null,confirm=true,operation=null,also=null}={}) {
   if(!user?.isGM)throw new Error(TERRAIN_GM_ONLY);

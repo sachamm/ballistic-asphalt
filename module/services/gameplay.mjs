@@ -110,7 +110,7 @@ import {usePortableExtinguisher,refillPortableExtinguisher} from "./portable-ext
 import {angleEntered,moveInFlight,planJumpLanding,planJumpTakeoff,recordJumpTakeoff,resolveJumpLanding} from "./jumping.mjs";
 import {planFallImpact,planFallStart,recordFallStart,resolveFallImpact} from "./falls.mjs";
 import {airborneDropWasted,airborneFireModifier,airborneRemaining,airborneTravel,flightComplete,readAirborne} from "../rules/airborne.mjs";
-import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
+import {pedestrianPosture,planTerrainRegions,rampUnder,resolveTerrainEvent,settleSurfaceRegion,sceneUnmarkedGround,clearStraddling,terrainRegionSources,droppedFieldWater,configureTerrainRegion,TERRAIN_GM_ONLY,TERRAIN_NOT_REGION,writeRoadConditions,conditionsRecord,CONDITIONS_CHANGED,CONDITIONS_UNCONFIRMED,CONDITIONS_INCONSISTENT,vehicleWater,waterAlong,settleWaterDeceleration,tireWaterTargeting,forcedRubbleStop} from "./terrain-regions.mjs";
 import {rubbleChoices,selectRubbleCollision,rubbleCollision,NO_RUBBLE,CHOOSE_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {selectFixedObstacleCollision,fixedObstacleCollision,counterTouchesPolygon,savedPositionTolerance,fixedObstacleChoices,NO_FIXED_OBSTACLE,RAMPLATE_NOT_AUTOMATED,CHOOSE_OBSTACLE,ditchFallChoices,ditchFallCollision,assertDitchFall,NO_DITCH,CHOOSE_DITCH} from "../rules/fixed-obstacle-collision.mjs";
 import {sampleMovementPath,firstContact,ZONE_TIE,orderByPosition,precedes,sceneTerrainRegions,waterManeuverRefusal,WATER_MANEUVER_CAP} from "../rules/terrain-scene.mjs";
@@ -337,6 +337,34 @@ export async function requestGmQuery(action,actorUuid,payload={}) {
   const data=JSON.parse(JSON.stringify({action,actorUuid,payload}));
   return gm.id===game.user.id?resolveGmQuery(data,{user:game.user}):gm.query(GM_QUERY,data,{timeout:120000});
 }
+// A terrain tag written from the GM terrain form or the API (#197). Every terrain Region write the system makes runs
+// on the active GM's client, on the one queue: collisions and grenade blasts already resolve there as commands, and
+// these join them, so a second GM's form edit waits its turn instead of using its own client's queue.
+// configureTerrainRegion still takes its fresh read, makes one update and reads it back. The tag is plain data (or null
+// to clear it); a revision function can't cross clients and stays with configureTerrainRegion on the GM. Edits made
+// outside these services (Foundry's own Region sheet, a macro updating the Region) are not queued: Foundry has no
+// conditional update, and the read-back and the form's overlap check report what they can.
+export const TERRAIN_QUERY=`${ID}.terrain`;
+export async function resolveTerrainQuery(data,{user}={}) {
+  const requester=game.users.get(user?.id);
+  if(!requester)throw new Error("The authenticated requesting user is unavailable.");
+  if(!requester.isGM)throw new Error(TERRAIN_GM_ONLY);
+  const region=typeof data?.regionUuid==="string"?foundry.utils.fromUuidSync(data.regionUuid):null;
+  if(region?.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
+  const saved=await serialGM(()=>configureTerrainRegion(region,data.terrain??null,requester,{snapshot:data.snapshot??null,operation:data.operation??null}));
+  return saved?.uuid??region.uuid;
+}
+export async function requestTerrainWrite(region,terrain,{snapshot=null,operation=null}={}) {
+  if(!game.user?.isGM)throw new Error(TERRAIN_GM_ONLY);
+  if(!region||region.documentName!=="Region")throw new Error(TERRAIN_NOT_REGION);
+  if(typeof terrain==="function")throw new Error("A terrain revision runs only on the GM's own queue; send the tag itself.");
+  const gm=game.users.activeGM;
+  if(!gm)throw new Error("A connected GM is required to save terrain. Nothing was changed.");
+  if(gm.id===game.user.id)return serialGM(()=>configureTerrainRegion(region,terrain,game.user,{snapshot,operation}));
+  const data=JSON.parse(JSON.stringify({regionUuid:region.uuid,terrain,snapshot,operation}));
+  const uuid=await gm.query(TERRAIN_QUERY,data,{timeout:120000});
+  return (uuid&&foundry.utils.fromUuidSync(uuid))||region;
+}
 // The requester's own report card, already resolved, so the GM's command hook leaves it alone.
 export async function requestGmQueryReport(action,actorUuid,payload={}) {
   let result,failure;
@@ -390,7 +418,7 @@ function taggedDocument(document,id,overrides={}) {
 }
 export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
-  if(CONFIG.queries)CONFIG.queries[GM_QUERY]=resolveGmQuery;
+  if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
   // Open sheets re-render when the encounter or its phase-end record changes
   // (the GM's recovery controls follow the record).

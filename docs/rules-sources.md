@@ -4268,15 +4268,18 @@ they keep the record after losing their tag. Only records of grenades still
 unresolved in the encounter are kept, since a retry re-resolves exactly those.
 
 Every terrain write the system makes (the GM form, fixed-obstacle collisions
-and grenade blasts) waits its turn in one queue on the GM's client. A blast's
+and grenade blasts) waits its turn in one queue on the active GM's client.
+A save from the form or the console on another GM's client is sent there by
+GM query and queued with the rest (#197). A blast's
 damage is decided inside that queue, against the obstacle's DP at that moment,
 so a GM edit saved first is damaged rather than overwritten. A form edit
 decided against a view older than a queued blast is refused and asks the GM to
 review it. Reach and damage share one boundary test, so an obstacle measured a hair over
 half an inch by floating-point error is both reached and damaged. An obstacle whose shape changed meanwhile is not damaged, and the
 report asks the GM to apply the damage. Raw Region edits made outside these
-services are not queued, because Foundry has no conditional update; #197
-tracks them. A fixed obstacle whose shape cannot be converted (see Other Region
+services (Foundry's own Region sheet, a macro updating the Region itself) are
+not queued, because Foundry has no conditional update; the read-back and the
+form's overlap check report what they can (#197). A fixed obstacle whose shape cannot be converted (see Other Region
 shapes) is not skipped: the public report says only that some obstacles could not be
 checked, and the GM gets each name and reason to judge, since the obstacle may
 be somewhere the players have not seen. Any other failed or unconfirmed write is reported publicly
