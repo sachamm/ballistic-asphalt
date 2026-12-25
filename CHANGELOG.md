@@ -68,6 +68,8 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium heavy-duty dispensers (p. 79) for smoke, paint, oil and igniting
+  oil. Each lays a counter twice as long and twice as wide as the plain one.
 - Compendium glow paint (p. 80) for the paint dispenser: at night, a vehicle
   coated by it is fired on at -1 where the dark would give -3.
 - Compendium loads for the dropped weapons (pp. 80-81): explosive-tipped

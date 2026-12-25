@@ -187,6 +187,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       gasLoad:flag(),
       // What a mine, spike or burning-oil layer holds in place of its plain round (module/rules/hazards.mjs).
       fieldLoad:text(),
+      // A heavy-duty dispenser, whose counter is twice as long and wide (module/rules/equipment.mjs).
+      heavyField:flag(),
       burstRadius:number({min:0}),
       tripodShield:resource(),
       link: text(), lastFired: text(), lastTarget: text(), sustained: count()
