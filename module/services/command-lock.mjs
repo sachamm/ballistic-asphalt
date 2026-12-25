@@ -5,6 +5,14 @@ const lockKey=(world,user)=>`ballistic-asphalt:commands:${world}:${user}`;
 export function withCommandLock({locks,world,user},task) {
   return locks?.request?locks.request(lockKey(world,user),()=>task()):task();
 }
+// Ids of commands a tab of this browser finished resolving. The gate records each before it releases the lock, so a tab that takes the lock next
+// knows the command is over even if its own copy of the chat card has not caught up. null when the record cannot be read.
+const finishedKey=(world,user)=>`${lockKey(world,user)}:finished`;
+export function finishedCommands({storage,world,user}) {
+  if(!storage)return new Set();
+  try{const list=JSON.parse(storage.getItem(finishedKey(world,user))??"[]");return Array.isArray(list)?new Set(list.filter(id=>typeof id==="string")):null;}
+  catch{return null;}
+}
 export function createCommandGate({locks,storage,world,user}) {
   const key=lockKey(world,user);
   return async (messageId,task)=>{
@@ -21,7 +29,11 @@ export function createCommandGate({locks,storage,world,user}) {
       // reviewed by the GM, never automatically repeated after a reload.
       try {storage.setItem(key,JSON.stringify([...attempted.slice(-255),messageId]));}
       catch {throw new Error("Command protection could not save its claim; no command was executed.");}
-      return task();
+      try{return await task();}
+      finally {
+        const finished=finishedCommands({storage,world,user});
+        try{storage.setItem(finishedKey(world,user),JSON.stringify([...(finished??[])].slice(-255).concat(messageId)));}catch{/* A second tab may then close this card as interrupted; the claim above still prevents a second run. */}
+      }
     });
   };
 }

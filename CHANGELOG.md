@@ -16,7 +16,7 @@
   takes the -10 only once.
 - A gameplay request that was cut short by the GM reloading, crashing or
   disconnecting no longer sits in Chat as "awaiting GM resolution" for good.
-  The GM's client now closes it and says whether it was interrupted partway
+  When a GM's page next loads, it closes it and says whether it was interrupted partway
   (check the records before sending it again) or never started (send it
   again). Nothing is re-run automatically.
 - Concussion grenades now handle every kind of cover themselves: an open door,

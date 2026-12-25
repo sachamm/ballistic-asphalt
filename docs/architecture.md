@@ -119,44 +119,47 @@ card would read "awaiting GM resolution" for good (issue #35).
 `module/services/stranded-commands.mjs` closes such cards. Nothing is resumed
 or replayed.
 
-- **When.** On the active GM's client, when it becomes ready, and 10 seconds
-  after a GM user disconnects. The wait is there because a dropped connection
-  is not a closed page: Foundry 14.371 reloads a page that was disconnected
-  for 5 seconds or more and gives up reconnecting after about as long
-  (`client/game.mjs`), so after the wait a GM user who is still away has no
-  page that could run a queued request. The scan then reads who is connected
-  afresh, takes its turn on the GM queue and holds the command lock, so no
-  command of that browser is running during it.
+- **When.** Only when a GM's page becomes ready. A page that has just loaded
+  holds no queue of its own, so what it finds unfinished was left by an earlier
+  page. Nothing is concluded from a GM user's disconnection: Foundry reports a
+  dropped connection the same way as a closed page, and a page that reconnects
+  within 5 seconds is not reloaded and keeps its queue (`client/game.mjs` in
+  14.371). The scan takes its turn on the GM queue and holds the command lock.
+- **Interrupted.** A card marked `running` names the GM user resolving it
+  (`flags.ballistic-asphalt.resolver`). Any GM's page closes that user's own
+  running cards on loading; the active GM's page also closes those of a GM
+  user who is no longer connected. The card becomes `failed` and says that
+  part of the request may have been saved and that it is not repeated. The GM
+  is told to check the report and the records. The marked steps described
+  below (hits, funds, collisions, pick-ups) still refuse or finish a repeat on
+  their own.
+- **Never started.** On the active GM's page, with no other GM user connected,
+  a card still `pending` becomes `failed` and says it was not started and can
+  be sent again. A request is started only after its card is saved as
+  `running`; if that save is refused (no document comes back and the card is
+  not running), nothing runs. A late run would act on a game that has moved on.
 - **A page that lost its own connection** does not start a request it had
   queued before the drop, even once it is back: it missed the updates sent
-  while it was away, so its copy of the card may be stale. It closes the card
-  as never started instead.
-- **Interrupted.** A card marked `running` names the GM user resolving it
-  (`flags.ballistic-asphalt.resolver`). If that user is gone, or is the
-  scanning user in an earlier page load, the card becomes `failed` and says
-  that part of the request may have been saved and that it is not repeated.
-  The GM is told to check the report and the records. The marked steps
-  described below (hits, funds, collisions, pick-ups) still refuse or finish a
-  repeat on their own.
-- **Never started.** A card still `pending` that the scanning page has not
-  queued becomes `failed` and says it was not started and can be sent again. A
-  request is started only after its card is saved as `running`; if that save
-  is refused (no document comes back and the card is not running), nothing
-  runs. A late run would act on a game that has moved on.
+  while it was away, so a GM page loaded meanwhile may have closed the card
+  unseen. It closes the card as never started instead.
+- **Two tabs of one browser.** The command gate records each command it
+  finishes in browser storage before it releases the lock. A tab that loads
+  while another resolves a command waits for the lock, then leaves that card
+  alone even if its own copy still reads `running`. Requests still waiting in
+  the other tab's queue are closed as never started and can be sent again.
 - **One update per card**, checked by its return value. The decision is read
   from the card and the connected users immediately before the update.
-- **Limits.** While another GM user is connected, their running cards and all
-  pending cards are left alone, since their page may hold them; they are closed
-  when that user disconnects or by that user's next page load. A second browser
-  profile or device signed in as the same GM user is not seen by the command
-  lock: keep one responding client per GM user, as above. In a second tab of
-  the same browser, the lock covers the command being resolved, not requests
-  still waiting behind it: a scan from another tab closes those as never
-  started, and they can be sent again. Cards deleted from
-  Chat are not found. A request already being resolved when its page drops
-  keeps running on that page; if another GM's scan closed its card meanwhile,
-  the page's result replaces that text when it finishes. The scan reads the card only; it does not work out what
-  an interrupted request saved.
+- **Limits.** With another GM user connected, their running cards and all
+  pending cards are left alone, since their page may hold them. If a GM's page
+  dies while another GM stays connected, its cards stay as they are until a GM
+  page next loads with that user gone, or that user's own page loads again. A
+  second browser profile or device signed in as the same GM user shares neither
+  the lock nor the storage: keep one responding client per GM user, as above.
+  A request already being resolved when its page drops keeps running there; if
+  a page loaded meanwhile closed its card, the result replaces that text when
+  it finishes. A command that finished but whose final card update failed
+  keeps a `running` card. Cards deleted from Chat are not found. The scan
+  reads the card only; it does not work out what an interrupted request saved.
 
 ## Keyed funds ledger
 

@@ -96,8 +96,8 @@ import {operationBlocksDriving} from "../rules/grenade-readiness.mjs";
 import {conscious,controlsAvailable,personalImpairment,sightPenalty} from "../rules/personal-effects.mjs";
 import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate} from "./personal-effects.mjs";
 import {tearGasExposures} from "./tear-gas.mjs";
-import {createCommandGate,withCommandLock} from "./command-lock.mjs";
-import {stopStrandedCommands,strandedNotice,closeCard,DISCONNECT_GRACE_MS} from "./stranded-commands.mjs";
+import {createCommandGate,withCommandLock,finishedCommands} from "./command-lock.mjs";
+import {stopStrandedCommands,strandedNotice,closeCard,actionName} from "./stranded-commands.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
@@ -490,24 +490,22 @@ export function registerGameplay() {
   let storage;try{storage=globalThis.localStorage;}catch{/* Retain single-client support when browser storage is disabled. */}
   if(CONFIG.queries){CONFIG.queries[GM_QUERY]=resolveGmQuery;CONFIG.queries[TERRAIN_QUERY]=resolveTerrainQuery;}
   const commandGate=(messageId,task)=>createCommandGate({locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id})(messageId,task);
-  // Requests this page's queue holds. After a reload, a crash or a GM's disconnection, the active GM stops the ones no page holds any more (#35):
-  // they are never resumed. The scan takes its turn on the queue and holds the command lock, so no command of this browser runs during it.
+  // Requests this page's queue holds. When a GM's page loads, it stops the requests no page holds any more (#35): they are never resumed. The
+  // scan takes its turn on the queue and holds the command lock, so no command of this browser runs during it.
   const queuedCommands=new Set();
   const otherGMs=()=>(game.users?.contents??[]).filter(user=>user?.active&&user.isGM&&user.id!==game.user.id).map(user=>user.id);
   const stopStranded=()=>{
-    if(!primaryGM())return;
-    serialGM(()=>withCommandLock({locks:globalThis.navigator?.locks,world:game.world?.id??"world",user:game.user.id},async()=>{
-      const report=await stopStrandedCommands(game.messages?.contents??[],{queued:queuedCommands,escape,context:()=>({active:primaryGM(),me:game.user.id,otherGMs:otherGMs()})});
+    if(!game.user?.isGM)return;
+    const browser={locks:globalThis.navigator?.locks,storage,world:game.world?.id??"world",user:game.user.id};
+    serialGM(()=>withCommandLock(browser,async()=>{
+      const report=await stopStrandedCommands(game.messages?.contents??[],{queued:queuedCommands,finished:finishedCommands(browser),escape,context:()=>({me:game.user.id,primary:primaryGM(),otherGMs:otherGMs()})});
       const notice=strandedNotice(report);
       if(notice)ui.notifications.warn(notice,{permanent:true});
     })).catch(error=>{ui.notifications.error(error.message);console.error("Ballistic Asphalt unfinished requests",error);});
   };
   Hooks.on("ready",stopStranded);
-  // A GM whose connection drops may still have a live page that reconnects within seconds: the scan waits until no such page can be left, and
-  // then reads who is connected afresh.
-  Hooks.on("userConnected",(user,connected)=>{if(!connected&&user?.isGM)setTimeout(stopStranded,DISCONNECT_GRACE_MS);});
-  // This page's own connection: a request queued before a drop is not started after it, since its card may have been closed by another GM's
-  // scan meanwhile, unseen here (a page that reconnects quickly is not reloaded and missed the updates sent while it was away).
+  // This page's own connection: a request queued before a drop is not started after it. A page that reconnects quickly is not reloaded and missed
+  // the updates sent while it was away, so a GM page loaded meanwhile may have closed the card unseen here.
   let connection=0;
   game.socket?.on?.("disconnect",()=>{connection++;});
   // Open sheets re-render when the encounter or its phase-end record changes
@@ -646,7 +644,7 @@ export function registerGameplay() {
       if(connection!==queuedAt||game.socket?.connected===false) {
         // Closed from here too, so the card is not left waiting when no other GM's scan closes it.
         let closed;try{closed=await closeCard(message,"pending",escape);}catch(error){console.error("Ballistic Asphalt unfinished request",error);}
-        throw new Error(`This client lost its connection after a ${message.getFlag(ID,"command")?.action??"gameplay"} request was queued; the request was not started${closed===undefined?", and its card could not be closed":""}. It can be sent again.`);
+        throw new Error(`This client lost its connection after a ${actionName(message)} request was queued; the request was not started${closed===undefined?", and its card could not be closed":""}. It can be sent again.`);
       }
       // The card names its resolver, so another GM's client can tell a request this one is still resolving from one it left behind. A refused mark (no document
       // returned, and the card not running) starts nothing.
