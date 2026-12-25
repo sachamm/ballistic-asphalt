@@ -40,7 +40,16 @@ export const PLANTS = {
 // Racing slicks (Compendium 1990 p. 54): the factors on price and weight, the added DP and the handling bonus.
 export const SLICK=Object.freeze({cost:4,weight:2,dp:1,handling:2});
 export const SLICK_ALONE="A racing slick cannot also be a radial or an off-road tire.";
-export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [200,50,9], solid: [500,75,12] };
+// The plastic-core tire (Compendium 1990 p. 54) has a rubber tread over a solid plastic core. It is the only type
+// here from outside Classic; what it does in play is in tires.mjs.
+export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [200,50,9], solid: [500,75,12], plasticCore: [1000,150,25] };
+export const PLASTIC_CORE="plasticCore";
+export const PLASTIC_CORE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:54});
+export const PLASTIC_CORE_PLAIN="A plastic-core tire cannot be steelbelted, radial or off-road.";
+// The first option a tire type refuses, for a tire's price and a tire type change. A design reports every refusal
+// together, so construction() below repeats these three checks one by one: change both.
+export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false})=>
+  radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
 // Compendium 1990 p. 90: passenger bunks go only in a van or a larger vehicle. The van is the largest body here.
 export const BUNK_BODIES = Object.freeze(["van"]);
@@ -356,6 +365,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (!gas && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (slick && (radial || offroad)) errors.push(SLICK_ALONE);
+  if (tire === PLASTIC_CORE && (steelbelt || radial || offroad)) errors.push(PLASTIC_CORE_PLAIN);
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
   if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
   if (usedSpaces + Math.max(0,cargoUsed - cargoSpaces) > spaces - (reversed && trike ? 1 : 0)) errors.push("Interior space exceeded.");

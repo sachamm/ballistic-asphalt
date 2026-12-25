@@ -4,7 +4,7 @@
 // swaps the whole set. The new set costs its normal price with no p. 52
 // retrofit charge and installs as a Trivial job (p. 41). Each tire taken off
 // becomes its own inventory entry with its own damage. Pure helpers only.
-import {TIRES,SLICK_ALONE} from "./construction.mjs";
+import {TIRES,PLASTIC_CORE,tireOptionRefusal} from "./construction.mjs";
 import {tireUnitProfile} from "./purchases.mjs";
 import {choice} from "./validation.mjs";
 
@@ -50,8 +50,8 @@ export function removedTireEntry(tire,design,inventoryId) {
 export function tireTypeChange(design,tires,request={}) {
   if(!Array.isArray(tires)||!tires.length)throw new Error("This vehicle has no tire positions to fit.");
   const spec={tire:choice(request.tire??design.tire,Object.keys(TIRES),"tire type"),...Object.fromEntries(FLAGS.map(key=>[key,flag(request[key],key)]))};
-  if(spec.radial&&spec.offroad)throw new Error("Radial and off-road tire options cannot be combined.");
-  if(spec.slick&&(spec.radial||spec.offroad))throw new Error(SLICK_ALONE);
+  const refusal=tireOptionRefusal(spec);
+  if(refusal)throw new Error(refusal);
   const current=currentTireSpec(design);
   if(TIRE_SPEC_KEYS.every(key=>spec[key]===current[key]))throw new Error("The vehicle already has these tires.");
   if(tires.some(tire=>tire.wheelLost))throw new Error("The GM must adjudicate and record wheel replacement before the tires are changed.");
@@ -71,12 +71,14 @@ export function tireChangeQuote(design,tires,request) {
     return `$${plan.total}: ${plan.count} tires at $${plan.unit.cost} each (${plan.unit.dp} DP), no retrofit charge; Trivial installation. ${stored} old tire${stored===1?" goes":"s go"} to the parts inventory with ${stored===1?"its":"their"} damage.`;
   } catch(error) {return error.message;}
 }
-// `slickAllowed`: whether this world allows the slicks' publication. Hidden slicks are offered only to a vehicle
-// already on them, so they can be taken off.
-export function tireChangeOffer(design,tires,{slickAllowed=true}={}) {
+// `slickAllowed`, `plasticCoreAllowed`: whether this world allows that tire's publication. A hidden one is offered
+// only to a vehicle already on it, so it can be taken off.
+export const TIRE_TYPE_LABELS={standard:"standard",reinforced:"reinforced",resistant:"resistant",solid:"solid",plasticCore:"plastic core"};
+export const offeredTireTypes=(current,{plasticCoreAllowed=true}={})=>Object.keys(TIRES).filter(value=>value!==PLASTIC_CORE||plasticCoreAllowed||current===PLASTIC_CORE);
+export function tireChangeOffer(design,tires,{slickAllowed=true,plasticCoreAllowed=true}={}) {
   const current=currentTireSpec(design);
   return {
-    types:Object.keys(TIRES).map(value=>({value,label:value,selected:value===current.tire})),
+    types:offeredTireTypes(current.tire,{plasticCoreAllowed}).map(value=>({value,label:TIRE_TYPE_LABELS[value],selected:value===current.tire})),
     options:FLAGS.filter(key=>key!=="slick"||slickAllowed||current.slick).map(key=>({key,label:TIRE_OPTION_LABELS[key],checked:current[key]})),
     quote:tireChangeQuote(design,tires,current)
   };

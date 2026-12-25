@@ -18,7 +18,7 @@ import {levelWith,planNextTarget,requireBuildingScenario} from "./missed-shots.m
 import { flareRecord, flareBurning, flareCenter, FLARE_RADIUS } from "../rules/flares.mjs";
 import { smokeLine, smokeLineLength, smokeLineKind, cloudStreamer, SMOKE_COUNTER_LENGTH, SMOKE_COUNTER_WIDTH } from "../rules/smoke-rockets.mjs";
 import { attackModifiers, effectiveTargetSpeed, attackResult, spendShot, penetrateArmor, fireproofLessFor, onFootDamage, trainingRound, sustainedLimit, nextSustained, interiorDamage, fireEndTurn, beamThroughCloud, cloudSteps, rocketPodSize, headingsApproaching } from "../rules/combat.mjs";
-import { construction, FACINGS,originalConstruction,installedPlantType } from "../rules/construction.mjs";
+import { construction, FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
 import {builtArmorTypes,refitStock} from "../rules/armor-type-change.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
 import {builtArmor,installedArmorView} from "../rules/record-locks.mjs";
@@ -168,7 +168,7 @@ const ammoUpdate = data => Object.fromEntries(Object.entries(consumeAmmunition(d
 function requireWeaponPower(actor,data) {
   if(data.kind==="laser"&&!beamPowerWorking(actor.items.contents))throw new Error(beamPowerRefusal(actor.items.contents)[0]);
 }
-const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension")});
+const tireOptions=actor=>({family:vehicleFamily(actor.system.design.body),activeSuspension:installedWorking(actor.items.contents,"activeSuspension"),plasticCore:actor.system.design.tire===PLASTIC_CORE});
 const driverAbility=(actor,person)=>drivingAbility(actor.system.design,person.system);
 const wheelDisabled=actor=>tireCondition(actor.system.tires,tireOptions(actor)).immobilized;
 const escape = value => foundry.utils.escapeHTML(String(value));
@@ -1048,7 +1048,7 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
   const contacts={...(zone.data.contacts??{})},stamp=phaseStamp(state);
   field.contacts=contacts;
   const trigger=["mine","improvedMine","spikes"].includes(zone.data.kind)?await roll("1d6"):null;
-  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid",load:zone.data.load});
+  const effect=zoneEffect(zone.data.kind,{roll:trigger?.total??6,adjacent,solid:actor.system.design.tire==="solid",plasticCore:actor.system.design.tire===PLASTIC_CORE,load:zone.data.load});
   summaries.push(`${actor.name}, ${roadNames[zone.data.kind]}: ${adjacent?"adjacent":"direct"} contact${trigger?`; trigger ${rollReport("1d6",trigger)}${effect.consumed?", detonated":effect.tireDamage==="0"?", no effect":", tire strike"}`:""}`);
   // The entry pose is the mine's detonation point and where own control, oil and heading are read.
   const detonation=mine&&effect.consumed?at:null,fieldControl=controlAt(at);
@@ -1947,6 +1947,7 @@ async function buildVehicle(actor,state) {
   }
   if(!actor.system.initialized&&isRacingBody(actor.system.design.body))requireAllowedSource("A racing body",RACING_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
+  if(!actor.system.initialized&&actor.system.design.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.streamlined)requireAllowedSource("Streamlining",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.sloped)requireAllowedSource("Sloped armor",BODY_OPTIONS_SOURCE,worldPublications());
   if(!actor.system.initialized&&actor.system.design.lightFrame)requireAllowedSource("A lightweight frame",LIGHT_FRAME_SOURCE,worldPublications());
@@ -2140,8 +2141,8 @@ async function offroadWear(actor,state) {
     if(effect==="underbody"&&(actor.system.armor.underbody.value>0||actor.system.armor.underbody.metal>0))outcome=await damageVehicle(actor,{side:"underbody",amount:1,controlAmount:0},state);
     if(effect==="tire"&&actor.system.tires.length) {
       const index=await randomIndex(actor.system.tires.length);
-      await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-offroadTireWear(actor.system.design)):tire.value})),state);
-      outcome=`${actor.system.tires[index].label}: ${offroadTireWear(actor.system.design)===1?"one point":"two points of"} wear, ${actor.system.tires[index].value} DP remaining`;
+      const consequences=await updateTires(actor,actor.system.tires.map((tire,i)=>({...tire.toObject?.()??tire,value:i===index?Math.max(0,tire.value-offroadTireWear(actor.system.design)):tire.value})),state);
+      outcome=`${actor.system.tires[index].label}: ${offroadTireWear(actor.system.design)===1?"one point":"two points of"} wear, ${actor.system.tires[index].value} DP remaining${consequences.length?` (${consequences.join("; ")})`:""}`;
     }
     results.push(`2d6 ${dice}: ${outcome}`);
   }
@@ -3041,6 +3042,7 @@ async function updateTires(actor,tires,state,heading,options) {
   if(!options?.events)await stepUpdate(actor,progress,"tire",{...shroud,"system.tires":tires,"system.handlingClass":handlingClass+result.classChange,...(result.handlingLost?{"system.handling":-6}:{}),...(hit?.items?.length?{items:hit.items}:{})},`${actor.name}: the tire damage`,{...hit?.value,events:result},hit?.found);
   // A replay refreshes too: a write from before the refresh joined it may have destroyed the shroud.
   if(options?.events)await refreshHandlingEquipment(actor);
+  if(result.stripped)summaries.push(`${actor.name}: a plastic-core tire is down to its core; handling class 1 lower until it is replaced`);
   if(result.classChange||result.handlingLost)summaries.push(`${actor.name}: HC ${actor.system.handlingClass}; handling ${actor.system.handling}`);
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}

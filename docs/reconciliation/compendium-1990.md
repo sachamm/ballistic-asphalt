@@ -124,7 +124,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Seven gasoline engine modifications | New | Power, economy and acceleration factors; one timed boost | No | 52–53 |
 | Engine critical damage table | New | Repeating timed rolls on a damaged engine | No | 53 |
 | Four tire types; steelbelted, radial, off-road, fireproof | Same | – | Yes | 54 |
-| Hard-core plastic tire | New type. Classic p. 32 names it only for spike damage | Tire state that changes after 4 DP; permanent handling loss | No | 54 |
+| Plastic-core tire | New type. Classic p. 32 names it only for spike damage | Tire state that changes after 4 DP; permanent handling loss | Yes | 54 |
 | Racing slick tires | New | Handling by axle; double hazard-surface penalties and spike damage | No | 54 |
 | Corner mounts for dropped weapons | New: Classic has six facings only | Four more mounts, and damage from both adjoining sides | No | 32, 54, 55 |
 | Three cycles, two sidecars, five cycle plants, four trikes, reversed trikes | Same | – | Yes | 56–57 |

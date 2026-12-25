@@ -65,8 +65,9 @@ import {phaseEndRecoveryControls,phaseEndInProgress} from "../services/debris-pr
 import {phaseStatusContext,phaseStatusSignature} from "./phase-status.mjs";
 import {rubbleChoices,CHOOSE_RUBBLE,RUBBLE_SIDESWIPE_SIDE,STATIONARY_RUBBLE} from "../rules/rubble-vehicles.mjs";
 import {fixedObstacleChoices,ditchFallChoices,STATIONARY_DITCH,CHOOSE_DITCH,CHOOSE_OBSTACLE,OBSTACLE_DMS,OBSTACLE_DM_REQUIRED,SIDESWIPE_SIDE_REQUIRED,STATIONARY_VEHICLE,RAMPLATE_NOT_AUTOMATED} from "../rules/fixed-obstacle-collision.mjs";
-import { BODIES, PLANTS, TIRES, FACINGS,ARMOR,installedPlantType } from "../rules/construction.mjs";
-import {tireChangeOffer,tireChangeQuote} from "../rules/tire-change.mjs";
+import { BODIES, PLANTS, FACINGS,ARMOR,installedPlantType,PLASTIC_CORE_SOURCE } from "../rules/construction.mjs";
+import {tireStripped} from "../rules/tires.mjs";
+import {tireChangeOffer,tireChangeQuote,offeredTireTypes,TIRE_TYPE_LABELS} from "../rules/tire-change.mjs";
 import { movementSchedule } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS } from "../data/equipment.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -1767,6 +1768,7 @@ function recordSheet(Base) {
       const gasAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:GAS_SOURCE}}},worldPublications());
       const racingAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:RACING_SOURCE}}},worldPublications());
       const slickAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:SLICK_SOURCE}}},worldPublications());
+      const plasticCoreAllowed=worldPublications().has(PLASTIC_CORE_SOURCE.publication);
       const shapeAllowed=worldPublications().has(BODY_OPTIONS_SOURCE.publication),boostersAllowed=worldPublications().has(PLANT_BOOSTER_SOURCE.publication);
       let trip=null,tripError="";
       if(vehicle&&this._rulesSupported)try{trip=readTripMass(document.system.tripMass,document.system.rules);}catch{tripError="Departure-mass data requires GM review. Preserve/export this record before conversion.";}
@@ -1935,7 +1937,7 @@ function recordSheet(Base) {
         burning:document.system.burning, destroyed:document.system.destroyed,
         edgeCorner:vehicle?edgeCornerSummary(document.system.turnState.edgeCorner):null,
         edgeLanding:vehicle?edgeLandingSummary(document.system.turnState):null,
-        stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost})):[],
+        stats:stat, tires:vehicle?document.system.tires.map((tire,index)=>({index,label:tire.label,value:tire.value,max:tire.max,missing:tire.missing,wheelLost:tire.wheelLost,stripped:document.system.design.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)})):[],
         takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map(member=>({id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
@@ -1955,7 +1957,7 @@ function recordSheet(Base) {
         enginePartPurchase:vehicle&&document.system.initialized&&gasAllowed&&isGasEngine(document.system.design.plant)?{tanks:Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]}))}:null,
         armorTypeChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?armorTypeChangeOffer(document):null,
         metalFinishChange:vehicle&&document.system.initialized&&refitRefusal(document,game.user)===null?metalFinishChangeOffer(document):null,
-        tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed}):null,
+        tireChange:vehicle&&document.system.initialized?tireChangeOffer(document.system.design,document.system.tires??[],{slickAllowed,plasticCoreAllowed}):null,
         suspensionUpgrade:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")?suspensionUpgradeOffer(document):null,
         sidecarRemoval:vehicle&&document.system.initialized?sidecarRemovalOffer(document):null,sidecarRemovalHelpId:`${this.id}-sidecar-removal-unavailable`,
         sidecarFrame:vehicle&&document.system.initialized&&String(document.system.design.body).startsWith("cycle")&&!document.system.design.sidecar&&!(document.system.service?.salvaged??[]).some(entry=>entry?.removing)?sidecarFrameOffer(document):null,
@@ -1967,7 +1969,7 @@ function recordSheet(Base) {
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
           {name:"suspension",label:"Suspension",locked:Boolean(document.system.originalConstruction?.suspension),options:choiceOptions(["light","improved","heavy","offroad"],document.system.design.suspension)},
           {name:"plant",label:"Power unit",locked:Boolean(document.system.initialized),options:[...choiceOptions(Object.keys(PLANTS),document.system.design.plant),...Object.keys(GAS_ENGINES).filter(key=>gasAllowed||key===document.system.design.plant).map(key=>({value:key,label:`combustion engine, ${gasEngineSize(key)} cu in`,selected:key===document.system.design.plant}))]},
-          {name:"tire",label:"Tire",locked:Boolean(document.system.initialized),options:choiceOptions(Object.keys(TIRES),document.system.design.tire)},
+          {name:"tire",label:"Tire",locked:Boolean(document.system.initialized),options:offeredTireTypes(document.system.design.tire,{plasticCoreAllowed}).map(value=>({value,label:TIRE_TYPE_LABELS[value],selected:value===document.system.design.tire}))},
           {name:"armorType",label:"Armor material",locked:Boolean(document.system.initialized),options:choiceOptions(["plastic","fireproof","reflective","reflectiveFireproof"],document.system.design.armorType)},
           {name:"metalFinish",label:"Metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.metalFinish||"plain")},
           ...(document.system.design.sidecar?[{name:"sidecarMetalFinish",label:"Sidecar metal armor finish",locked:Boolean(document.system.initialized),options:choiceOptions(["plain","reflective"],document.system.design.sidecarMetalFinish||"plain")}]:[])

@@ -9465,3 +9465,31 @@ Source: Compendium, second edition (1990), p. 50. Each number was read from the 
 
 **Not built.** Collisions with people on foot and with debris do not damage the vehicle through these paths and
 are unchanged.
+
+## Plastic-core tires, December 25, 2026 (Issue #27, step 9)
+
+Source: Compendium, second edition (1990), p. 54 (the tire), p. 9 (jump landings) and p. 33 (spikes). Each number
+was read from the page image.
+
+- A fifth tire type: $1,000, 150 lb, 25 DP (`module/rules/construction.mjs`). It cannot be steelbelted, radial or
+  off-road.
+- Once a tire has taken 4 points of damage its rubber is gone. While any tire on the vehicle is in that state the
+  handling class is 1 lower (`module/rules/tires.mjs`). Two stripped tires cost the same single class.
+- Spikes do it half damage, and a jump landing does not damage it, as for solid tires.
+
+**Decisions, for Sacha to confirm.**
+- "Permanently" is read as: the class does not come back in play. It comes back when every stripped tire has been
+  replaced with a fresh one. A stripped tire that is later destroyed, or whose wheel is shot off, still counts,
+  and the bare corner's own loss is added. The other reading, a loss the vehicle keeps for good even on new
+  tires, was not taken.
+- The handling class drops when the fourth point lands. The handling status is not reset and there is no hazard.
+- Fireproofing is allowed at double the price, as for any tire. The page forbids only the three other options. It
+  may also be a racing slick, which the page does not forbid.
+- The solid-tire treatment is given only where a page names this tire: spikes and jump landings. Explosive spikes
+  do it their full 1d6+1, because that page (p. 80) names solid tires only. A wheels-down fall and open-country
+  wear treat it as an ordinary tire for the same reason.
+- A cycle's or trike's tire weighs half, as the other types do here.
+- The world's Compendium setting decides whether it is offered. A vehicle already on it keeps it and can always
+  change away from it.
+
+**Not built.** The spiked plate dropped on the road (p. 80), which does this tire less damage. Oversized tires wait for #28.

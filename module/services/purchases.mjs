@@ -6,7 +6,7 @@ import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.m
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
-import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
+import {FACINGS,originalConstruction,installedPlantType,PLASTIC_CORE,PLASTIC_CORE_SOURCE} from "../rules/construction.mjs";
 import {ENGINE_MODS,ENGINE_MOD_NAMES,GAS_SOURCE,beamBatteryPart,engineModSource,fuelTankPart,isGasEngine} from "../rules/gasoline.mjs";
 import {boostBottlePart} from "../rules/engine-boost.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,originalEnginePlan,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -473,6 +473,7 @@ export async function changeTireType(actor,payload,state,user,roll,designFor,rec
   const plan=tireTypeChange(actor.system.design,actor.system.tires,payload);
   // Slicks are bought only where their publication is allowed; a set already fitted may always be taken off (#27, #28).
   if(plan.spec.slick)requireAllowedSource("A racing slick tire",SLICK_SOURCE,worldPublications());
+  if(plan.spec.tire===PLASTIC_CORE)requireAllowedSource("A plastic-core tire",PLASTIC_CORE_SOURCE,worldPublications());
   const proposed=designFor(undefined,{design:plan.spec});
   if(!proposed.valid)throw new Error(proposed.errors.join(" "));
   maintenanceRequirements({skill:characterSkill(person.system,"mechanic"),difficulty:"trivial",tools,wounded:person.system.health.value===2});
