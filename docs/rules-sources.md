@@ -5243,8 +5243,9 @@ construction and paid reloading include impact-fuse surcharges and firing uses
 the loaded fuse rather than granting free impact fuses. Loading validates
 chassis load limits before persisting. Each fired round pops the next recorded
 payload and resolves through `resolveGrenades` with `required: 7`. `tests/grenade-launcher.test.mjs` covers pure rules, construction
-totals, schema fields and saved encounter workflows; sheet UI and live Foundry
-verification remain separate.
+totals, schema fields and saved encounter workflows. The launcher's row on the
+vehicle sheet loads and fires it (`docs/sheet-verification.md`). Live Foundry
+verification remains separate.
 
 ## Hand-held grenade launcher
 
@@ -5379,8 +5380,9 @@ until the defender selects contiguous adjacent casualties (or the attacker/GM
 selects on multi-owner disagreement via `contested: true`). Phase advance and
 encounter end reject while area-sweep casualty selection remains pending.
 `tests/area-sweeps-and-mine-bursts.test.mjs` covers pure rules, mine bursts,
-saved workflows and schema fields; sheet UI and live Foundry verification remain
-separate.
+saved workflows and schema fields. The vehicle sheet's **Area-effect sweep** panel
+starts one, and the defender's sheet chooses the casualties
+(`docs/sheet-verification.md`). Live Foundry verification remains separate.
 
 ## Cycle, trike and sidecar gameplay
 

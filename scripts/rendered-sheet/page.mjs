@@ -43,9 +43,12 @@ export function sheetPages(handlebarsDir) {
   <body class="theme-${theme}" data-host data-host-colors="${Object.values(host).join("|")}"><div class="application ${classes} theme-${theme}" data-host>
   <header class="window-header" data-host>${title}</header><section class="window-content" data-host>${form?`<form autocomplete="off">${body}</form>`:body}</section></div></body></html>`;
   }
+  // The sheet's script fills the sweep list; stand-in rows let the check measure it.
+  const sweepRows=["Walker 1 of 2","Walker 2 of 2, with a long descriptive counter name"].map((label,index)=>`<label><input type="checkbox" data-sweep-candidate="c${index}"${index?"":" checked"}> ${label}</label>`).join("");
+  const filled=html=>html.replace(/(<div data-sweep-candidates[^>]*>)(<\/div>)/,(match,open,close)=>open+sweepRows+close);
   // A name is a record-sheet context (fixtures.mjs) or another window (window-fixtures.mjs).
   const render=(name,options)=>{
-    if(Object.hasOwn(FIXTURES,name))return page(template("record-sheet.hbs")(FIXTURES[name]()),options);
+    if(Object.hasOwn(FIXTURES,name))return page(filled(template("record-sheet.hbs")(FIXTURES[name]())),options);
     const entry=Object.hasOwn(WINDOWS,name)?WINDOWS[name]:null;if(!entry)throw new Error(`Unknown fixture: ${name}`);
     return page(entry.html?entry.html():template(entry.template)(entry.context()),options,entry);
   };

@@ -32,6 +32,9 @@
   combustion engine with chosen modifications, more fuel tanks and a beam
   battery through the paid services, in worlds that allow the Compendium,
   second edition (1990).
+- A vehicle sheet can now start an area-effect sweep against ticked
+  pedestrians, and load and fire a vehicle grenade launcher. These worked only
+  by command before.
 - Combustion-engined vehicles now burn fuel on trips between encounters, buy
   fuel at $40 a gallon and recharge a beam battery for $10 (Compendium, second
   edition, 1990, pp. 52 and 83). All three are under Campaign service on the

@@ -45,6 +45,9 @@ const offeredPaces=system=>[["run","Run"],["sprint","Sprint"],["stationary","Sta
 import {crewMechanismHelp} from "./crew-availability.mjs";
 import {utilityCommandHelp,occupiedVehicleId} from "./utility-availability.mjs";
 import {cycleControlsContext} from "./cycle-controls.mjs";
+import {vehicleLauncherItem} from "../rules/crew-weapon-readiness.mjs";
+import {vehicleLauncherContext} from "./vehicle-launcher.mjs";
+import {areaSweepContext,sweepCandidates,sweepTargets} from "./area-sweep-controls.mjs";
 import {grenadeRowHelp,insideGrenadeRows,liveGrenadeRows} from "./grenade-availability.mjs";
 import {gearRowHelp} from "./gear-availability.mjs";
 import {serviceAvailabilityText,SERVICE_INPUTS} from "./service-availability.mjs";
@@ -318,6 +321,13 @@ function recordSheet(Base) {
           const selected=[...this.element.querySelectorAll("[data-sweep] input[data-sweep-target]")].filter(input=>input.closest("[data-sweep]").dataset.sweep===view.id&&input.checked).map(input=>input.dataset.sweepTarget);
           return this._command("selectSweepCasualties",sweepCasualtyPayload(view,selected));
         },
+        // Starting an area sweep and the vehicle grenade launcher (#36).
+        areaSweep: function(event,target) {
+          let targetUuids;try{targetUuids=sweepTargets(this._sweepTicked(),this._sceneTargetState(),encounter());}catch(error){return ui.notifications.error(error.message);}
+          return this._command("areaSweep",{itemId:target.dataset.itemId,person:this._input("firer"),targetUuids,modifier:this._input("modifier",true)});
+        },
+        loadGrenadeLauncher: function(event,target) {const itemId=target.dataset.itemId;return this._command("loadGrenadeLauncher",{itemId,magazineId:this._input(`launcherFeed-${itemId}`),paid:target.dataset.paid==="true",rounds:this._launcherRounds(itemId)});},
+        fireGrenadeLauncher: function(event,target) {const fuse=target.dataset.fuse||undefined;return this._command("fireGrenadeLauncher",{itemId:target.dataset.itemId,person:this._input("firer"),x:this._input("groundX",true),y:this._input("groundY",true),modifier:this._input("modifier",true),fuse,...(fuse==="impact"?{}:{delay:this._input("grenadeDelay",true)})});},
         authorizeSweepAttacker: function(event,target) {return this._command("selectSweepCasualties",{sweepId:target.dataset.sweepId,authorizeContested:true});},
         cancelSweep: function(event,target) {return this._command("selectSweepCasualties",{sweepId:target.dataset.sweepId,cancel:true});},
         movePedestrian: function(event,target) {return this._command("movePedestrian",{dx:Number(target.dataset.dx),dy:Number(target.dataset.dy)});},
@@ -888,7 +898,7 @@ function recordSheet(Base) {
     _onChangeForm(formConfig,event) {
       if(event.target?.matches?.("[data-scene-source]"))return;
       this._rememberControls();
-      if(event.target?.matches?.("[data-input], [data-magazine-select], [data-scene-target]"))return;
+      if(event.target?.matches?.("[data-input], [data-magazine-select], [data-scene-target], [data-sweep-candidate]"))return;
       return super._onChangeForm(formConfig,event);
     }
 
@@ -904,7 +914,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines","areaSweep","fireGrenadeLauncher"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -1015,7 +1025,34 @@ function recordSheet(Base) {
       const status=this.element.querySelector("[data-scene-target-status]");
       if(status&&status.textContent!==view.status)status.textContent=view.status;
       if(focused&&view.disabled)status?.focus();
+      this._refreshSweepCandidates();
       this._refreshCollisionPreview();
+    }
+    // The counters ticked in the Area-effect sweep panel.
+    _sweepTicked() {return [...this.element?.querySelectorAll?.("input[data-sweep-candidate]")??[]].filter(input=>input.checked).map(input=>input.dataset.sweepCandidate);}
+    // Lists the pedestrians in view as native checkboxes. Rebuilt only when
+    // the list changes, keeping the ticks of those still listed and the focus.
+    _refreshSweepCandidates() {
+      const list=this.element?.querySelector?.("[data-sweep-candidates]");if(!list)return;
+      const rows=sweepCandidates(this._sceneTargetState(),encounter()),signature=JSON.stringify(rows);
+      if(list._baSweepSignature===signature)return;
+      const dom=list.ownerDocument,focused=list.contains(dom.activeElement)?dom.activeElement.dataset?.sweepCandidate:undefined;
+      const ticked=list._baSweepSignature===undefined?this._sweepChosen??new Set():new Set(this._sweepTicked());
+      list.replaceChildren(...rows.map(row=>{
+        const label=dom.createElement("label"),input=dom.createElement("input");
+        input.type="checkbox";input.dataset.sweepCandidate=row.value;input.checked=ticked.has(row.value);input.disabled=!this._actionControlsWritable();
+        label.append(input,` ${row.label}`);return label;
+      }));
+      list._baSweepSignature=signature;this._sweepChosen=new Set(this._sweepTicked());
+      const empty=this.element.querySelector("[data-sweep-empty]");if(empty)empty.hidden=rows.length>0;
+      if(focused!==undefined)([...list.querySelectorAll("input")].find(input=>input.dataset.sweepCandidate===focused)??list).focus();
+    }
+    _bindSweepCandidates(options) {
+      const list=this.element?.querySelector?.("[data-sweep-candidates]");
+      if(!list){this._sweepChosen=undefined;return;}
+      this._refreshSweepCandidates();
+      // Ticks survive a re-render of the sheet.
+      list.addEventListener("change",()=>{this._sweepChosen=new Set(this._sweepTicked());},options);
     }
     // The vehicle collision control's target and selection, as the command reads them.
     _collisionSelection() {
@@ -1444,6 +1481,7 @@ function recordSheet(Base) {
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {this._projectRecordInput(input);input.addEventListener("input",()=>this._onRecordInput(input),{signal:early.signal});}
       this._bindSceneTargets({signal:early.signal});
+      this._bindSweepCandidates({signal:early.signal});
       this._bindSceneSources({signal:early.signal});
       this._bindCollisionPreview({signal:early.signal});
       this._bindMovementPreview({signal:early.signal});
@@ -1464,6 +1502,7 @@ function recordSheet(Base) {
       const listenerOptions={signal:this._controlListeners.signal};
       this._projectActionControls(renderedActions);
       this._bindSceneTargets(listenerOptions);
+      this._bindSweepCandidates(listenerOptions);
       this._bindSceneSources(listenerOptions);
       this._bindCollisionPreview(listenerOptions);
       this._bindMovementPreview(listenerOptions);
@@ -1788,6 +1827,8 @@ function recordSheet(Base) {
         crewMechanismHelp:vehicle?crewMechanismHelp({sheetId:this.id,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state}):{},
         utilityCommandHelp:this._utilityHelpView(state,inspector),
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
+        areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
+        vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         // Classic p. 55: a viewer who may not inspect the vehicle sees its weapons only as declared ports.
         equipment: concealEquipmentRows(document.items?.contents.map(item => {
@@ -1797,6 +1838,7 @@ function recordSheet(Base) {
           const deployment=explicitLink?deploymentLinkContext({sheetId:this.id,link:item,items:document.items.contents,design:document.system.design,state,labels:linkLabels}):{};
           const member=document.system.crew?.find(member=>crewPosition(member)===item.system.aimingPosition);
           return {id:item.id,name:equipmentDisplayName(item,{inspector}),concealed:concealedRamFace(item,{inspector}),weaponOrdinal:equipmentLabels.get(item.id)?.ordinal,weaponDisplayName:equipmentLabels.get(item.id)?.name,weaponActionLabel:equipmentLabels.get(item.id)?.label,weapon,energy,mount:item.system.mount,ammo:feeds.reduce((total,feed)=>total+feed.ammunition.value,0),durability:item.system.durability.value,automatic:item.system.automatic,magazineSwitch:item.system.magazineSwitch,magazineCompatible:weapon&&!energy&&!item.system.disposable,
+            ...(weapon&&vehicle?vehicleLauncherContext({sheetId:this.id,weapon:item,items:document.items.contents,system:document.system,state,inEncounter:active}):{}),
             paidHardware:weapon&&!energy&&!item.system.disposable&&vehicle&&refitRefusal(document,game.user)===null&&document.system.initialized&&!active?paidHardwareContext(document,item):null,
             ...(weapon&&vehicle&&active?weaponAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,state}):{}),
             ...(weapon&&vehicle&&active&&item.system.link?legacyLinkAvailabilityContext({sheetId:this.id,weapon:item,items:document.items.contents,vehicle:document.system,vehicleUuid:document.uuid,state,labels:equipmentLabels}):{}),
