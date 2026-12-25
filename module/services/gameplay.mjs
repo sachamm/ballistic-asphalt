@@ -98,6 +98,7 @@ import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate}
 import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate} from "./command-lock.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
+import {moveOnGround} from "./ground-move.mjs";
 import {evenOut,maneuverRecord,sameManeuverRecord,poseSnapshot,tokenStamp,confirmedWrite,levelOf} from "./evening-out.mjs";
 import {fieldReachesLevel,fieldLevelData} from "../rules/field-levels.mjs";
 import {settleEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
@@ -2492,8 +2493,16 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
         throw error;
       }
     } else {
-      await actor.update({"system.turnState":replace(nextTurnState)});
-      await token.update(tokenPatch,{animate:false});
+      // Each write is confirmed by reading it back (#98): a counter that does
+      // not move puts the turn state back, and nothing below runs.
+      const priorTurnState=clone(actor.system.turnState),original=poseSnapshot(token);
+      try{await moveOnGround({name:actor.name,readTurn:()=>actor.system.turnState,turnState:nextTurnState,saveTurn:()=>actor.update({"system.turnState":replace(clone(nextTurnState))}),restoreTurn:()=>actor.update({"system.turnState":replace(clone(priorTurnState))}),moveToken:()=>token.update(tokenPatch,{animate:false}),readToken:()=>poseSnapshot(token),original,intended:{...original,...tokenPatch}});}
+      catch(error) {
+        clearPreview();
+        // The counter moved, though not where planned: movement has begun this phase.
+        if(error.adjusted){state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
+        throw error;
+      }
     }
     // Evening-out eligibility needs the maneuver to have actually moved the
     // counter: an update a hook cancels leaves it where it was. The landing
@@ -2501,7 +2510,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     const landed=payload.kind!=="straight"?(()=>{const end=path.at(-1),saved=tokenPose(token);return Math.hypot(saved.pose.x-end.x,saved.pose.y-end.y)<=savedPositionTolerance(saved.scale)&&Math.abs(((saved.pose.rotation-end.rotation)%360+540)%360-180)<=1e-6?{snapshot:poseSnapshot(token),stamp:tokenStamp(token)}:null;})():null;
     // A flight move touches no ground; it is resolved where it lands.
     const zoneOutcome={},road=airborne?[]:await processZones(actor,token,path,state,zoneOutcome);
-    state.movementStarted=true;await saveEncounter(state);clearPreview();
+    // The move itself is saved by now; the encounter save confirms its own write.
+    state.movementStarted=true;
+    try{await saveEncounter(state);}
+    catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
+    clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
     const control=difficulty?`${blindNote}${await applyControl(actor,difficulty,1,state,travelHeadingOf(geometry.pose,actor.system.speed),{road:false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null})}`:"";
     // The maneuver's own control difficulty is kept with it: a later loss of control on reaching water uses it.
