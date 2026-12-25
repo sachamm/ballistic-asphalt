@@ -23,8 +23,10 @@ own words and grouped by the mechanics they need. A page reference shows where t
 | [Catalog from Hell (1992)](catalog-from-hell.md) | Reconciled; its aircraft and tank parts need books we do not own |
 | Vehicle guides, Combat Showcase, road atlases | See the [guide and road atlas audit](../guide-atlas-audit.md) (#29) |
 
-Books we have only as a publisher's preview cannot be reconciled. They are listed on
-[#24](https://github.com/sachamm/ballistic-asphalt/issues/24).
+Every book we own in full has been reconciled here or audited there, except Vehicle Guide 3, whose copy has missing
+pages. Books we have only as a publisher's preview, or not at all, cannot be reconciled. Aeroduel and Boat Wars are the
+two that matter most here. All of them are listed on [#24](https://github.com/sachamm/ballistic-asphalt/issues/24), and
+a copy that arrives needs its own page in this folder.
 
 ## How to read the tables
 
