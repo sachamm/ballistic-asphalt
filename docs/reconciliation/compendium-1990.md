@@ -35,6 +35,9 @@ table gives $20 and 5 lbs. Classic p. 33 prints the first pair, so Classic is un
 [2035 Catalog](catalog-2035.md) (p. 17) prints the second pair, so the table most likely carries over an
 old value. A Compendium profile needs a decision.
 
+The variable rocket pod's price for each shot is also misprinted: p. 77 gives $55, but the loaded prices beside it only add
+up at $35, which the [2039 update](catalog-2039.md) prints (p. 6). Use $35.
+
 Everything else compared is the same in both books: the crash tables for cars and cycles, hazards, road conditions,
 banked curves, jumps, the fall table's times and dice, collisions and the temporary speed table, debris and obstacles,
 off-road and water rules, sustained-fire, range and speed modifiers, damage order, links, automatic fire and dropped
