@@ -10483,12 +10483,13 @@ armor on each side, as weapon pods are fitted.
 - It is a target of its own, for vehicle weapons and hand weapons. A hit takes the armor on the side struck, then
   the cargo packed in it, in the order it is listed.
 - Refitting keeps the wear on each side: points added are whole, and a side never holds more than it was built with.
-  Removing the carrier brings its cargo inside.
+  Removing the carrier brings its cargo inside, and is refused when the body has no room for it.
 
 **Decisions, for Sacha to confirm.**
 - The page gives no to-hit modifier for the carrier, so there is none. The usual -2 for a side seen at an angle
   applies, as for the body.
-- The side struck is the side of the vehicle in view. The top cannot be aimed at; the GM damage tool reaches it.
+- The side struck is the side of the vehicle in view. The top cannot be aimed at; the GM's adjudicated damage,
+  with the top facing selected, reaches it.
 - The carrier has no damage points of its own: only its armor and its cargo are hit. Damage left after the cargo
   goes nowhere, and never into the car's roof.
 - "A third of the vehicle's spaces" is read from the body's own spaces, before any option that adds or removes
@@ -10504,8 +10505,9 @@ armor on each side, as weapon pods are fitted.
 **Not built.**
 - The dummy carrier that hides a turret, and its explosive bolts. It waits for the decoy turrets and weapons
   (pp. 83, 86), which need one rule for what an observer is told.
-- Repairing carrier armor through the repair chart. The owner refits the carrier to restore it; no price is
-  charged by the sheet, as for pods.
+- Repairing carrier armor. No repair chart row covers it. A refit to the same points keeps the wear, so worn
+  armor is restored by removing the carrier and fitting it again; the sheet charges nothing, as for pods, and
+  the GM settles the price.
 - A carrier knocked loose in a roll or crash. The page says nothing of it.
 
 Saved worlds are unchanged: the item flag and the armor record are new and empty on every existing item. Tests:

@@ -28,8 +28,8 @@ export async function damageCarrier(actor,hit,progress=null) {
     return `${actor.name}: ${carrier?.name??"the car-top carrier"} damage was already recorded (${kept.side} armor ${kept.armor}).`;
   }
   if(!carrier||!isCarrier(carrier))throw new Error("The targeted car-top carrier is no longer on the vehicle.");
-  const refusal=carrierAimRefusal(actor.items.contents,hit.side);
-  if(refusal)throw new Error(refusal);
+  // A shot is aimed only at a side in view (targetCarrier); the GM's adjudicated damage may also strike the top.
+  if(!CARRIER_FACES.includes(hit.side))throw new Error("A car-top carrier is armored on its front, rear, left, right and top.");
   const side=hit.side,amount=finite(hit.amount,"Damage",{min:0,integer:true}),armor=carrierArmor(carrier,side);
   const cargo=carrierCargo(actor.items.contents).filter(item=>(item.system.durability?.value??0)>0);
   const result=carrierDamage(amount,{armor,cargo:cargo.map(item=>({id:item.id,value:item.system.durability.value}))});
@@ -51,7 +51,13 @@ export async function configureCarrier(actor,payload,state,{allowed=true,designF
   const size=finite(payload.size,"Carrier size",{min:0,max:6,integer:true}),old=fittedCarrier(actor.items.contents);
   if(!size) {
     if(!old)throw new Error("This vehicle has no car-top carrier.");
-    const inside=carrierCargo(actor.items.contents);
+    const inside=carrierCargo(actor.items.contents),gone=new Set(fittedCarriers(actor.items.contents));
+    // The cargo has to fit inside: a fault the removal would add to the design refuses it, as bringing one item in does.
+    if(inside.length&&designFor) {
+      const proposed=actor.items.contents.filter(item=>!gone.has(item)).map(item=>inside.includes(item)?{id:item.id,name:item.name,type:item.type,system:{...item.system,inCarrier:false}}:item);
+      const before=designFor(actor,actor.items.contents).errors??[],fault=(designFor(actor,proposed).errors??[]).find(error=>!before.includes(error));
+      if(fault)throw new Error(`The carrier cannot be removed with its cargo aboard: ${fault} Unload or sell cargo first.`);
+    }
     if(inside.length)await actor.updateEmbeddedDocuments("Item",inside.map(item=>({_id:item.id,"system.inCarrier":false})));
     if(carrierCargo(actor.items.contents).length)throw new Error(`The cargo in the carrier of ${actor.name} could not be brought inside; nothing was removed.`);
     await actor.deleteEmbeddedDocuments("Item",fittedCarriers(actor.items.contents).map(item=>item.id));

@@ -190,3 +190,28 @@ test("a hand weapon that affects vehicles can be aimed at the carrier too",async
   assert.match(await command("next"),/its armor takes 3 \(2 left\)/);
   assert.equal(fitted.system.carrierArmor.front.value,2);
 });
+
+test("the GM's adjudicated damage reaches the carrier's top; the underbody is refused",async()=>{
+  const {b,fitted,crates:[first]}=await standoff({armor:{front:2,top:4},cargo:[1]});
+  await command("loadRack",b,{itemId:first.id,to:"carrier"});
+  await command("start");
+  const roof=b.system.armor.top.value;
+  assert.match(await command("damage",b,{side:"top",amount:3,carrier:fitted.id}),/struck on its top for 3: its armor takes 3 \(1 left\)/);
+  assert.equal(fitted.system.carrierArmor.top.value,1);assert.equal(fitted.system.carrierArmor.front.value,2);assert.equal(b.system.armor.top.value,roof);
+  assert.match(await command("damage",b,{side:"top",amount:5,carrier:fitted.id}),/its armor takes 1 \(0 left\); inside it Crate 1 takes 2 and is destroyed; 2 excess not applied/);
+  await assert.rejects(command("damage",b,{side:"underbody",amount:1,carrier:fitted.id}),/front, rear, left, right and top/);
+});
+
+test("a carrier is not removed while the body has no room for its cargo",async()=>{
+  const {b,crates:[first]}=await standoff({cargo:[4]});
+  await command("loadRack",b,{itemId:first.id,to:"carrier"});
+  await b.createEmbeddedDocuments("Item",[{name:"Ballast",type:"component",system:{kind:"carriedGear",location:"cargo",spaces:1,weight:1,cost:1,quantity:1,durability:{value:1,max:1}}}]);const ballast=b.items.at(-1);
+  // Fill the body until the crate no longer fits beside the ballast: the first size at which bringing it in is refused.
+  let full=false;
+  for(let spaces=1;spaces<=30&&!full;spaces++){await ballast.update({"system.spaces":spaces});full=await command("loadRack",b,{itemId:first.id,to:"inside"}).then(async()=>{await command("loadRack",b,{itemId:first.id,to:"carrier"});return false;},()=>true);}
+  assert.equal(full,true);
+  await assert.rejects(command("configureCarrier",b,{size:0}),/cannot be removed with its cargo aboard/);
+  assert.ok(fittedCarrier(b.items.contents));assert.equal(first.system.inCarrier,true);
+  await ballast.update({"system.spaces":1});
+  assert.match(await command("configureCarrier",b,{size:0}),/removed; its cargo is inside/);
+});
