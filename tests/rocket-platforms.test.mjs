@@ -82,7 +82,7 @@ test("only rockets that are fired once ride a platform",()=>{
   assert.ok(pods.length>0);
   for(const [key] of pods)assert.equal(platformRocket(part(key)),false,key);
   // A stowed weapon in cargo is not on the platform.
-  const stowed=part("gun");stowed.system.location="cargo";
+  const stowed=onTop("gun");stowed.system.location="cargo";
   assert.equal(construction({body:"van",items:[part("rocketPlatform3"),stowed]}).errors.includes(ROCKETS),false);
   // An ordinary turret is unaffected.
   assert.equal(construction({body:"van",items:[part("turret2"),onTop("gun")]}).errors.includes(ROCKETS),false);
@@ -99,6 +99,8 @@ test("buying a platform checks the body and keeps its own design key",()=>{
   assert.throws(()=>partPurchaseQuote(part("rocketPlatform2"),{design}),/Rocket platform capacity exceeds this body profile/);
   assert.equal(partPurchaseQuote(part("rocketPlatform3"),{design:{...design,body:"van",plant:"large"}}).base,150);
   assert.equal(partPurchaseQuote(part("universalRocketPlatform1"),{design}).base,1075);
+  const hidden=part("rocketPlatform1");hidden.system.popUp=true;
+  assert.throws(()=>partPurchaseQuote(hidden,{design}),/cannot be a concealed mount/);
   const keys=["rocketPlatform1","universalRocketPlatform1","turret1","universalTurret1"].map(key=>accessoryDesignKey(part(key),design));
   assert.equal(new Set(keys).size,4);
 });

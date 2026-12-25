@@ -63,4 +63,4 @@ export function bodyPlatformCapacity(body) {
   return ["compact","midsize","sedan","luxury","wagon","pickup","trikeMedium","trikeHeavy","trikeXL"].includes(body)?2:0;
 }
 // A rocket fired once and gone: a single rocket, not a pod of several and not a launcher that is reloaded.
-export const platformRocket=item=>{const data=item.system??item;return item.type==="weapon"&&data.repairClass==="rocket"&&data.disposable===true&&data.rocketPod!==true;};
+export const platformRocket=item=>{const data=item?.system??item;return item?.type==="weapon"&&data.repairClass==="rocket"&&data.disposable===true&&data.rocketPod!==true;};
