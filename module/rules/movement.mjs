@@ -21,16 +21,20 @@ export function nextPhase({ turn, phase }) {
   return phase === 5 ? { turn: turn + 1, phase: 1 } : { turn, phase: phase + 1 };
 }
 
-export function braking(difference) {
-  finite(difference, "Deceleration", { min: 0, max: 45 });
-  const amount = Math.ceil(difference / 5) * 5;
+// `shift`: heavy-duty brakes move every step of the table this many mph later (Compendium 1990 p. 89), so the
+// hardest stop in one turn is that much greater too.
+export const HARDEST_BRAKING = 45;
+export function braking(difference, shift = 0) {
+  finite(shift, "Brake shift", { min: 0, integer: true });
+  finite(difference, "Deceleration", { min: 0, max: HARDEST_BRAKING + shift });
+  const amount = Math.max(0, Math.ceil(difference / 5) * 5 - shift);
   return {
     difficulty: amount <= 10 ? 0 : amount <= 25 ? (amount - 10) / 5 : (amount - 20) / 2.5 + 1,
     tireDamage: amount < 35 ? "0" : amount === 35 ? "2" : amount === 40 ? "1d6" : "1d6+3"
   };
 }
 
-export function changeSpeed({ speed, target, acceleration, topSpeed, changed = false, stoppedTurn = false, previousDirection = 1 }) {
+export function changeSpeed({ speed, target, acceleration, topSpeed, changed = false, stoppedTurn = false, previousDirection = 1, brakeShift = 0 }) {
   movementSchedule(speed); movementSchedule(target);
   nonnegative(acceleration, "Acceleration"); nonnegative(topSpeed, "Top speed");
   if (changed) throw new Error("Speed has already changed this turn.");
@@ -41,7 +45,7 @@ export function changeSpeed({ speed, target, acceleration, topSpeed, changed = f
   if (Math.abs(target) > limit && Math.abs(target) > Math.abs(speed)) throw new Error("Speed exceeds the powered limit.");
   const difference = Math.abs(target) - Math.abs(speed);
   if (difference > acceleration) throw new Error("Acceleration limit exceeded.");
-  return { speed: target, changed: true, ...braking(Math.max(0, -difference)) };
+  return { speed: target, changed: true, ...braking(Math.max(0, -difference), brakeShift) };
 }
 
 export function maneuverDifficulty({ kind, angle = 0, drift = 0.25, skid = 0.25, reverse = false, road = 0 }) {

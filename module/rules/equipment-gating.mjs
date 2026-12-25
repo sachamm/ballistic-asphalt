@@ -56,6 +56,7 @@ const DIRECT_WEAPON_KINDS = new Set(["projectile", "laser", "flame"]);
 const PASSIVE_COMPONENT_KINDS = new Set([
   "rollCage",
   "brakeControl",
+  "heavyBrakes",
   "activeSuspension",
   "spoiler",
   "airdam",

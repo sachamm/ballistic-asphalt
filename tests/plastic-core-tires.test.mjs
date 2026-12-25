@@ -80,6 +80,7 @@ test("spikes do it half damage, explosive spikes their full damage, and a jump l
   assert.equal(zoneEffect("spikes",{roll:1}).tireHalf,false);
   // The page for explosive spikes names solid tires only.
   assert.equal(zoneEffect("spikes",{roll:1,plasticCore:true,load:"explosive"}).tireDamage,"1d6+1");
+  assert.equal(zoneEffect("spikes",{roll:1,plasticCore:true,load:"explosive"}).tireHalf,false);
   assert.equal(zoneEffect("spikes",{roll:1,solid:true,load:"explosive"}).tireDamage,"1d6-1");
   const landing=jumpLanding({distanceFeet:30,tires:[{id:0,value:25,solid:true}]});
   assert.equal(landing.totalTireDamage,0);assert.equal(landing.tireChecks[0].exemptReason,"solid");
@@ -107,6 +108,11 @@ test("in play it is built only where the GM allows the publication, and an older
   assert.ok(car.system.tires.every(tire=>tire.value===25&&tire.max===25));
   allow(false);
   assert.match(await command("build",car),/Recalculated Hauler/);
+  // Recalculating a vehicle with a stripped tire keeps the class it lost.
+  const whole=car.system.handlingClass;
+  car.system.tires[1].value=21;
+  await command("build",car);
+  assert.equal(car.system.handlingClass,whole-1);
 });
 
 test("in play the fourth point of damage to one tire takes a handling class, and only the rubber's last point does",async()=>{

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Heavy-duty brakes (Compendium, second edition, 1990, p. 89), for worlds
+  that allow it: one set for the vehicle at $100 a wheel. A 15 mph stop is
+  safe, every harder step of the braking table comes 5 mph later, and the
+  hardest stop in one turn is 50 mph.
 - Plastic-core tires (Compendium, second edition, 1990, p. 54), for worlds
   that allow it: a fifth tire type at $1,000, 150 lb and 25 DP. Spikes do it
   half damage and a jump landing none. Once one has taken 4 points of damage

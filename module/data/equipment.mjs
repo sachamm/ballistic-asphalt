@@ -229,6 +229,9 @@ Object.assign(PRESETS, {
 // (construction.mjs) and may go in cargo space. No game effect beyond that.
 PRESETS.bunk = carriedGear(90, "Convertible passenger bunk", 500, 100, 2);
 PRESETS.bunk.system.kind = "bunk";
+// Compendium p. 89: heavy-duty brakes, one set for the whole vehicle at $100 a wheel (priced in construction.mjs),
+// with no weight or space. Every step of the braking table comes 5 mph later (rules/heavy-brakes.mjs).
+PRESETS.heavyBrakes = {name:"Heavy-duty brake set",type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:89}}},system:{kind:"heavyBrakes",cost:0,weight:0,spaces:0,durability:{value:1,max:1}}};
 
 // Catalog from Hell (1992): vehicle weapons and gear the present rules run from their numbers alone (#27 step 2).
 // Each line was read from the weapon's own entry and checked against the pp. 201-202 table, which also gives the
