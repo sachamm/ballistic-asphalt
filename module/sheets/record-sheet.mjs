@@ -81,6 +81,8 @@ import {remoteMineFields} from "./remote-mine-fields.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
+import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
+import {worldPublications} from "../services/publications.mjs";
 import {conscious,personalImpairment,effectDurations} from "../rules/personal-effects.mjs";
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
@@ -1488,7 +1490,7 @@ function recordSheet(Base) {
       };
       const filter=()=>{
         this._equipmentQuery=search.value;this._equipmentType=type.value;
-        const choices=searchEquipment(search.value,type.value),selected=select.value;
+        const choices=searchEquipment(search.value,type.value,{allowed:worldPublications()}),selected=select.value;
         select.replaceChildren(...choices.map(({value,label})=>new Option(label,value,false,value===selected)));
         this.element.querySelector('[data-equipment-count]').textContent=`${choices.length} equipment choices`;
         this.element.querySelector('[data-action="install"]').disabled=!choices.length||!this.isEditable;
@@ -1687,7 +1689,7 @@ function recordSheet(Base) {
         aerodynamicItem:document.documentName==="Item"&&AERO_KINDS.includes(document.system.kind),
         aeroMetal:document.system.aeroMetal,
         aeroMaterials:choiceOptions(Object.keys(ARMOR),document.system.armorType),
-        rulesReference:source?.publication==="classic-2014"&&Number.isInteger(source.page)?`Classic (2014), p. ${source.page}`:null,
+        rulesReference:sourceLabel(source),
         burstReference:burst?.radius?`${burst.radius}″ pedestrian burst radius · ${burst.reference?"Compendium 2e (1990), p. 34":"entered weapon profile"}`:null,
         turretElevation:document.documentName==="Item"?turretElevationText(document.system):null,
         hardwareStatus:configurationRecord&&!personalItem?(document.system.durability.value>0?"Installed":"Disabled"):null,
@@ -1746,7 +1748,7 @@ function recordSheet(Base) {
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         personalLoad:document.type==="driver"?personalLoad(document.items.contents,personalCarryLimit(document.system)):0,
         personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
-        personalPresets:Object.entries(PERSONAL_PRESETS).map(([value,item])=>({value,label:`${item.name} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
+        personalPresets:Object.entries(PERSONAL_PRESETS).filter(([,item])=>presetAllowed(item,worldPublications())).map(([value,item])=>({value,label:`${presetListLabel(item)} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} beam / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade","personalGrenadeLauncher"].includes(item.system.kind))),
@@ -1797,7 +1799,7 @@ function recordSheet(Base) {
         refitAllowed:vehicle&&refitRefusal(document,game.user)===null,gmConnected:this._gmConnected,
         mechanics:game.actors.filter(actor=>actor.type==="driver"&&mechanicRefusal(actor,game.user)===null).map(actor=>({id:actor.id,name:actor.name})),
         people:game.actors.filter(actor=>actor.type==="driver"&&actor.testUserPermission(game.user,"OBSERVER")).map(actor=>({id:actor.id,name:actor.name})),
-        presets:searchEquipment(),
+        presets:searchEquipment("","",{allowed:worldPublications()}),
         service:vehicle?{...document.system.service,salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         serviceHelpId:`${this.id}-service-unavailable`,
         purchaseHelpIds:{weapon:`${this.id}-purchase-weapon-unavailable`,accessory:`${this.id}-purchase-accessory-unavailable`},plantPurchaseHelpId:`${this.id}-purchase-plant-unavailable`,

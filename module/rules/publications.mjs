@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The publications a catalogue entry can come from (#27). An entry records its
+// publication and printed page in flags["ballistic-asphalt"].source. A world
+// always has the base publication; its GM allows or hides each other one.
+// Hiding stops new copies being offered or bought. Items already on a record
+// keep working, and an item with no source label is a custom item, never hidden.
+const SCOPE="ballistic-asphalt";
+export const BASE_PUBLICATION="classic-2014";
+export const PUBLICATIONS=Object.freeze({
+  "classic-2014":Object.freeze({label:"Classic (2014)",short:"Classic"}),
+  "compendium-2e-1990":Object.freeze({label:"Compendium, second edition (1990)",short:"Compendium 1990"})
+});
+export const OPTIONAL_PUBLICATIONS=Object.freeze(Object.keys(PUBLICATIONS).filter(id=>id!==BASE_PUBLICATION));
+// The world-setting key that allows one optional publication.
+export const publicationSettingKey=id=>`publication-${id}`;
+
+// The source label of a preset or Item, or null when it has none.
+export function sourceOf(record) {
+  const source=record?.flags?.[SCOPE]?.source;
+  return source&&typeof source==="object"&&typeof source.publication==="string"&&source.publication?source:null;
+}
+export const validSource=source=>Boolean(source)&&Object.hasOwn(PUBLICATIONS,source.publication)&&Number.isSafeInteger(source.page)&&source.page>0;
+// "Classic (2014), p. 55". An unregistered publication shows its saved id, so
+// a label written by a newer version is still readable.
+export function sourceLabel(source) {
+  if(!source||typeof source.publication!=="string"||!source.publication)return null;
+  const name=Object.hasOwn(PUBLICATIONS,source.publication)?PUBLICATIONS[source.publication].label:source.publication;
+  return Number.isSafeInteger(source.page)&&source.page>0?`${name}, p. ${source.page}`:name;
+}
+
+// The allowed set from {id: boolean} choices. The base is always in it;
+// unknown ids and values other than true are ignored.
+export function allowedPublications(choices={}) {
+  return new Set([BASE_PUBLICATION,...OPTIONAL_PUBLICATIONS.filter(id=>choices?.[id]===true)]);
+}
+const allowedSet=allowed=>allowed instanceof Set?allowed:allowedPublications();
+export function presetAllowed(preset,allowed) {
+  const source=sourceOf(preset);
+  return !source||allowedSet(allowed).has(source.publication);
+}
+export function requireAllowedPreset(preset,allowed) {
+  if(presetAllowed(preset,allowed))return preset;
+  const id=sourceOf(preset).publication;
+  throw new Error(`${preset.name} comes from ${PUBLICATIONS[id]?.label??id}, which this world does not allow. The GM can allow it in the system settings.`);
+}
+// A list label: the name alone for the base publication, else the name and its publication.
+export function presetListLabel(preset) {
+  const source=sourceOf(preset);
+  return !source||source.publication===BASE_PUBLICATION?preset.name:`${preset.name} · ${PUBLICATIONS[source.publication]?.short??source.publication}`;
+}
