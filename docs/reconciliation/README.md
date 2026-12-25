@@ -82,14 +82,14 @@ each one with the step it belongs to.
 | Fire version of the adhesive mine | 3, after the adhesive mine itself | 2036, p. 33 |
 | Sand rounds, foam rockets, hot smoke; mines for people and mines that leave a cloud; incendiary spikes | 3 and 4 | Catalog from Hell, pp. 31–38 |
 | Largest minedropper; dischargers for chaff, foam, hot smoke and sand, a dummy one, and a tripod for people | 4 | Catalog from Hell, pp. 15, 54, 141 |
-| Protected ammunition storage | 5 | Catalog from Hell, p. 52 |
+| Protected ammunition storage | 5 | Catalog from Hell, pp. 52–53 |
 | Five-space weapon pod, turret on a side, retractable brush blade | 8 | Catalog from Hell, pp. 44, 46, 48 |
 | Extended pickup cab, snow tires | 9 | Catalog from Hell, pp. 71, 85 |
 | High-output cells for cycle and trike plants | 9 | 2036, p. 22 |
 | Chaff rounds | 10 | 2036, p. 15 |
 | Homing beacon, wire-guided missile on a tripod | 10, with guided missiles | 2036, p. 33; 2038, p. 37 |
 | Backpack battery for a tripod laser, silencer, drag chute, damage sensor, deadman switch and radio trigger for a grenade | After the list; each needs its own mechanic | 2035, p. 33; 2036, pp. 32, 38; 2038, p. 14; 2039, p. 32 |
-| Heavy rotary machine gun, automatic grenade launcher, ammunition ejector, weapon stabilizer, rifle-launched grenade, drug-needle guns, stun gun, mirrored goggles, heavy adhesive mine, gas detector, laser communication | After the list; most need their own mechanic | Catalog from Hell, pp. 17–20, 61, 73–77, 134–141 |
+| Heavy rotary machine gun, automatic grenade launcher, ammunition ejector, weapon stabilizer, rifle-launched grenade, drug-needle guns, stun gun, mirrored goggles, heavy adhesive mine, gas detector, laser communication | After the list; most need their own mechanic | Catalog from Hell, pp. 17–20, 29, 61, 73–77, 134–141 |
 | Fixed artillery piece; recharging prices by vehicle size; fortified truck stop as a scenario | After the list | Truck Stop, section 10 |
 | Street scenery: chain across a street, lamp post, tree, overhead walkway, building partitions | After the list, with map scenery ([#311](https://github.com/sachamm/ballistic-asphalt/issues/311)) | Sunday Drivers, pp. 3–5 |
 | Mines and spikes carried by a person; hidden movement on foot; faster turns out of contact | After the list | Sunday Drivers, pp. 11–12 |
@@ -115,7 +115,7 @@ and race starts, laps, pit stops, crews and awards (Dueltrack, pp. 28–30) belo
 seating (Truck Stop, section 3; Deluxe, p. 38) and the placement of vehicles after a collision with one over five times
 heavier (Truck Stop, section 7) belong with steps 3 and 4. A torpedo decoy, life jacket and diving gear (2039, pp. 9,
 30, 31) belong with step 6, and so do depth charges, two torpedo types, an external keel, a propeller silencer and a
-towing sled (Catalog from Hell, pp. 15, 26, 126, 129, 142). Helicopter weapon wings and a mast camera (Catalog from
+towing sled (Catalog from Hell, pp. 15, 25–26, 126, 129, 142). Helicopter weapon wings and a mast camera (Catalog from
 Hell, pp. 121–122) belong with step 8.
 
 Fixed-wing aircraft, airships and tanks are not in this list. Catalog from Hell has their construction rules

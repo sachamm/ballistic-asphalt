@@ -6,9 +6,9 @@ columns.
 
 **Coverage.** Every page from p. 7 on was viewed at reduced size, and pp. 16, 20, 49, 86, 135, 201, 202 and 204 at full
 size. Printed page = PDF page − 2. Prices, weights, spaces and DP of the entries shared with the Compendium were compared
-in the extracted text of both books, and each difference below, except the two marked *text*, was then checked on both
-page images. That text is damaged in places, so a small difference may have been missed. The design tables on pp. 155–199
-were viewed but not compared cell by cell.
+in the extracted text of both books, and each difference below was then checked on both page
+images. That text is damaged in places, so a small difference may have been missed. The design tables on pp. 155–199 were
+viewed but not compared cell by cell.
 
 The book gathers the earlier catalogues, the Compendium's equipment and three games we do not own, for aircraft, boats and
 tanks. It gives equipment and construction only and sends the reader to those games for movement, damage and spotting. So
@@ -45,8 +45,9 @@ only in one older book are here too, so this is a second source for them. Their 
 | Pop-up version of the weightless-laser turret | $750 | $1,750 (p. 85) | 49 |
 | Side door | 50 lbs | 500 lbs (p. 91) | 85 |
 | Listening equipment | 1 DP | 2 DP (p. 91) | 86 |
-| Camouflage net, *text* | Priced for each 1/2" square | For each 1" square (p. 88) | 65 |
-| White phosphorus grenade, *text* | Hot smoke, 1/2" square | Smoke, 1" square (p. 48), as in Classic (p. 36) | 135 |
+| Camouflage net | Priced for each 1/2" square | For each 1" square (p. 88) | 65 |
+| Flash grenade | Blinds for two seconds at night, as in the 2039 catalogue | One second (p. 48), as in Classic (p. 36) | 135 |
+| White phosphorus grenade | Hot smoke, 1/2" square | Smoke, 1" square (p. 48), as in Classic (p. 36) | 135 |
 | Weights of body armor and of the adhesive mine | 5 and 3 lbs | 10 and 2 lbs (p. 49) | 143 |
 | Launched and thrown grenades | Land one phase later for each 4" flown | Land one turn after firing (p. 36), as in Classic (p. 34) | 17 |
 | Hand weapons past 20" | Allowed; several weapons get a maximum range | 20" limit for all but grenades (p. 36) | 132–138 |
@@ -98,7 +99,7 @@ These need no missing book.
 | Aircraft accessories: dive brakes, drop tanks, refueling, search radar, wing-tip mounts and others. The bomb bay, foils, floats, parachutes and winch are in the Compendium for helicopters (p. 73) | The same | 112–120 |
 | Helicopter weapon wings, rotor-mast camera | Helicopters | 121–122 |
 | Airships, autogyros, car-planes, hover-planes, balloons, gliders, rocket packs | The same as fixed-wing aircraft | 122–123, 183–188 |
-| Depth charges, small torpedoes against torpedoes, laser-guided torpedoes | Boats and underwater targets | 15, 25–26 |
+| Depth charges, small torpedoes against torpedoes, laser-guided torpedoes | Underwater targets. The Compendium has the boat rules, so no missing book is needed | 15, 25–26 |
 | External keel, propeller silencer | Boats | 126, 129 |
 
 ## Only here: tanks and military equipment
