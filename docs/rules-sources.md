@@ -7378,3 +7378,44 @@ vehicle weapons, launchers and hand and tripod weapons fired from aboard.
 
 Pure rules: `module/rules/shot-conditions.mjs`. Scene side:
 `module/services/shot-conditions.mjs`. Tests: `tests/shot-conditions.test.mjs`.
+
+## Compendium weapons that need only numbers, December 25, 2026 (Issue #27, step 2)
+
+Publication: Compendium, second edition (1990), id `compendium-2e-1990`. These entries are hidden in a world until
+its GM allows that publication ([publication labels](sourcebooks.md#publication-labels)). Classic (2014) entries are
+unchanged. Names and descriptions are ours.
+
+| Key | Our name | Entry | Second reading |
+| --- | --- | --- | --- |
+| `scatterGun` | Two-point scatter gun | p. 76 | p. 34 list |
+| `heavyCannon` | Four-die heavy cannon | p. 76 | p. 34 list |
+| `xrayLaser` | Four-die X-ray beam | p. 78 | p. 35 list |
+| `heavyXrayLaser` | Five-die X-ray beam | p. 78 | p. 35 list |
+| `heavyFlame` | Heavy flame projector | p. 78 | pp. 31 and 35 |
+| `lightFlame` | Light flame projector | p. 78 | pp. 31 and 35 |
+| `portableRocketLauncher` | Four-shot shoulder rocket launcher | p. 48 list | its loaded-cost column |
+| `portableMicroLauncher` | Eight-shot shoulder micro-rocket launcher | p. 48 list | its loaded-cost column |
+
+Each number was read from the page image, then checked against a second place that prints it. For every weapon with
+ammunition, price plus shots times cost per shot equals the list's loaded cost, and the same holds for weight.
+
+**Decisions.**
+- **Scatter gun effect.** Its p. 76 entry names no effect; the p. 34 list gives it area effect. The list is followed.
+- **Heavy cannon burst.** 2-inch radius from the p. 34 list, recorded as a supplemental source like Classic's radii.
+  The p. 32 list of weapons that can blow up a burning vehicle does not name it, so it is not volatile.
+- **X-ray beams and fire.** The p. 31 fire table has no row for either one. No fire modifier is entered rather than
+  borrowing another laser's. They have no infrared version (p. 78).
+- **X-ray beam is invisible** (p. 78). Nothing in the system shows a beam's path, so this needs no rule.
+- **Flame projectors.** Fire modifier and burn duration from p. 31, maximum ranges from p. 78. Both are volatile:
+  p. 32 names any flamethrower.
+- **Firing-port class.** Scatter gun small-bore, heavy cannon large-bore, by their p. 76 headings.
+- **Portable launchers.** The list gives a price per rocket and no spare load, so none is sold; the launcher is
+  refilled between encounters at the per-rocket price. The list gives no burst radius, so none is entered. This
+  differs from the vehicle launchers of the same sizes and is left for the #26 catalogue comparison to settle.
+- **Tripods.** A tripod takes up to two spaces of weapons (Classic p. 46), so the scatter gun and light flame
+  projector qualify. Such a tripod carries the weapon's own publication label and needs that publication allowed.
+
+**Left out of this step.** The two one-shot beam tubes on p. 48 are not entered. A hand beam here draws on an internal
+charge or a power pack, and a tube with one shot and no recharge needs its own small rule first.
+
+Data: `module/data/equipment.mjs`, `module/data/personal-equipment.mjs`. Tests: `tests/compendium-weapons.test.mjs`.

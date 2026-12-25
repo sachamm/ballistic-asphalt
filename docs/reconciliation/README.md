@@ -42,8 +42,9 @@ In this order, because each step unlocks more entries than the next. Page refere
 1. **Source label on items.** Done: every preset names its publication and page, and a GM setting allows or hides
    each publication other than Classic in a world ([how it works](../sourcebooks.md#publication-labels)).
 2. **Items that need only data:** vehicle shotgun and blast cannon (p. 76), X-ray lasers and the light and heavy-duty
-   flamethrowers (p. 78), portable rocket and micromissile launchers and one-shot laser tubes (p. 48).
-   Then the accessories, carried gear and referee skills marked *Data* in the Compendium tables.
+   flamethrowers (p. 78), portable rocket and micromissile launchers (p. 48): entered. The one-shot laser tubes (p. 48)
+   wait for a one-shot beam rule. Then the accessories, carried gear and referee skills marked *Data* in the
+   Compendium tables.
 3. **Ammunition variants** (pp. 80–81). One mechanism, a variant that changes damage, burst, fire values, price and
    weight, covers most of that table. Mixed loads and free choice of round (p. 84) follow from it.
 4. **Larger and longer counters:** heavy-duty smoke, paint and oil, ice, gas streamers (p. 79), then one-shot

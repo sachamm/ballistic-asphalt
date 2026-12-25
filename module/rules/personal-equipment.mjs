@@ -11,8 +11,11 @@ import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 export const EXTENDED_CLIPS=["smg","rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","heavyPistol","lightPistol","machinePistol","gaussRifle","gaussPistol"];
 // `rounds` is the ordered load of a hand-held launcher's clip (Classic p. 45:
 // $50 plus its grenades, one GE); other clips are described full.
+// Compendium p. 48 prices these launchers' rockets one at a time and lists no spare load to carry.
+export const NO_SPARE_LOAD=Object.freeze(["portableRocketLauncher","portableMicroLauncher"]);
 export function personalClip(profile,type="standard",{rounds=[]}={}) {
   const weapon=PERSONAL_PRESETS[choice(profile,Object.keys(PERSONAL_PRESETS),"weapon profile")];
+  if(NO_SPARE_LOAD.includes(profile))throw new Error("No spare load is listed for this launcher. Refill it between encounters.");
   if(profile==="grenadeLauncher") {
     // p. 45 gives an extended launcher clip a bulk but leaves launchers off the
     // list of weapons that have one, so it is not offered (issue #16).

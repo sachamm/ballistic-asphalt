@@ -140,6 +140,7 @@ preset audit rejects an entry whose publication is not registered or whose page 
 
 - Classic (2014) is always allowed. Each other publication has a GM-only world setting, "Allow equipment from …",
   which is off in new and existing worlds.
+  The entries so far are listed in [rules-sources.md](rules-sources.md) under their step.
 - While a publication is hidden, its entries are left out of the equipment lists, and installing, buying or
   equipping one is refused for everyone, the GM included.
 - Hiding never touches saved data. An item already on a vehicle or character keeps its label and keeps working.

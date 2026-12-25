@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990): the weapons entered for #27 step 2. The
+// expected numbers were read from each weapon's own entry (pp. 76 and 78, and
+// the p. 48 hand weapon list). The loaded cost and weight columns of the
+// pp. 34-35 and p. 48 lists are a second, independent reading of the same row.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {PRESETS,searchEquipment} from "../module/data/equipment.mjs";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {construction} from "../module/rules/construction.mjs";
+import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
+import {burstSpecification} from "../module/rules/weapon-effects.mjs";
+import {weaponDeclarationClass} from "../module/rules/weapon-declaration.mjs";
+import {eligibleTripodPresets,tripodWeapon} from "../module/rules/personal-tripods.mjs";
+import {personalClip,personalLoadedPrice,NO_SPARE_LOAD} from "../module/rules/personal-equipment.mjs";
+import {allowedPublications,publicationSettingKey,sourceLabel,sourceOf} from "../module/rules/publications.mjs";
+import {resetGameplay,driver,vehicle,token,command,scene,phases} from "./support/gameplay-fixture.mjs";
+
+const BOOK="compendium-2e-1990";
+const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
+beforeEach(resetGameplay);
+
+// key: [page, to hit, damage, DP, cost, weight, spaces, shots, cost per shot, weight per shot, loaded cost, loaded weight]
+const VEHICLE={
+  scatterGun:[76,6,"2",2,950,90,1,10,5,1,1000,100],
+  heavyCannon:[76,7,"4d6",5,4500,500,4,10,100,10,5500,600],
+  xrayLaser:[78,7,"4d6",3,15000,750,3,0,0,0,15000,750],
+  heavyXrayLaser:[78,7,"5d6",3,20000,1500,5,0,0,0,20000,1500],
+  heavyFlame:[78,6,"2d6",3,1250,650,3,10,50,10,1750,750],
+  lightFlame:[78,6,"1d6-2",1,350,250,1,10,15,3,500,280]
+};
+
+test("each vehicle weapon carries its entry's numbers and totals to the list's loaded cost and weight",()=>{
+  for(const [key,[page,toHit,damage,dp,cost,weight,spaces,shots,perShot,shotWeight,loadedCost,loadedWeight]] of Object.entries(VEHICLE)) {
+    const preset=PRESETS[key],data=preset.system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page},key);
+    assert.deepEqual([data.toHit,data.damage,data.durability.max,data.durability.value,data.cost,data.weight,data.spaces,data.ammunition.max,data.ammunition.value,data.ammoCost,data.ammoWeight],
+      [toHit,damage,dp,dp,cost,weight,spaces,shots,shots,perShot,shotWeight],key);
+    assert.equal(data.cost+data.ammunition.max*data.ammoCost,loadedCost,key);
+    assert.equal(data.weight+data.ammunition.max*data.ammoWeight,loadedWeight,key);
+  }
+  assert.equal(Object.values(PRESETS).filter(preset=>sourceOf(preset).publication===BOOK).length,Object.keys(VEHICLE).length,"no other entry claims this publication");
+});
+
+test("effects, power, fire values and ranges follow pp. 31, 34-35 and 78",()=>{
+  const pick=(key,...fields)=>fields.map(field=>PRESETS[key].system[field]);
+  assert.deepEqual(pick("scatterGun","kind","areaEffect","burst"),["projectile",true,undefined]);
+  assert.deepEqual(pick("heavyCannon","kind","burst","burstRadius","explosive"),["projectile",true,2,undefined]);
+  assert.deepEqual(burstSpecification(PRESETS.heavyCannon.system),{radius:2,reference:{publication:BOOK,page:34,fields:["burstRadius"]}});
+  assert.equal(burstSpecification(PRESETS.scatterGun.system).radius,0);
+  // X-ray beams draw 4 and 5 power units and have no row in the p. 31 fire table.
+  assert.deepEqual(pick("xrayLaser","kind","energyCost","areaEffect","fireModifier","infrared"),["laser",4,true,undefined,undefined]);
+  assert.deepEqual(pick("heavyXrayLaser","kind","energyCost","areaEffect","fireModifier","infrared"),["laser",5,true,undefined,undefined]);
+  assert.equal(Object.keys(PRESETS).some(key=>/^infrared.*xray/i.test(key)),false,"no infrared X-ray beam (p. 78)");
+  assert.deepEqual(pick("heavyFlame","kind","fireModifier","burnDuration","maxRange","areaEffect","explosive"),["flame",5,3,15,true,true]);
+  assert.deepEqual(pick("lightFlame","kind","fireModifier","burnDuration","maxRange","areaEffect","explosive"),["flame",2,3,5,true,true]);
+  assert.deepEqual(pick("flame","fireModifier","burnDuration","maxRange"),[4,3,10],"Classic's own flame projector is unchanged");
+});
+
+test("each is declared under its heading, fires as a direct weapon and is priced by construction",()=>{
+  const classes={scatterGun:"smallBore",heavyCannon:"largeBore",xrayLaser:"laser",heavyXrayLaser:"laser",heavyFlame:"flamethrower",lightFlame:"flamethrower"};
+  const empty=construction({body:"luxury"});
+  for(const [key,[,,,,cost,weight,spaces,shots,perShot,shotWeight]] of Object.entries(VEHICLE)) {
+    assert.equal(weaponDeclarationClass(PRESETS[key].system),classes[key],key);
+    assert.deepEqual([...equipmentGateFor(key).readyActions],["standardFire"],key);
+    const built=construction({body:"luxury",items:[PRESETS[key]]});
+    assert.equal(built.cost-empty.cost,cost+shots*perShot,key);
+    assert.equal(built.weight-empty.weight,weight+shots*shotWeight,key);
+    assert.equal(built.usedSpaces-empty.usedSpaces,spaces,key);
+  }
+});
+
+test("the lists show them only in a world that allows the Compendium, marked with it",()=>{
+  const keys=Object.keys(VEHICLE).sort();
+  assert.equal(searchEquipment().some(entry=>keys.includes(entry.value)),false);
+  const shown=searchEquipment("","weapon",{allowed:allowedPublications({[BOOK]:true})}).filter(entry=>keys.includes(entry.value));
+  assert.deepEqual(shown.map(entry=>entry.value).sort(),keys);
+  for(const entry of shown)assert.match(entry.label,/ · Compendium 1990$/);
+  assert.equal(sourceLabel(sourceOf(PRESETS.scatterGun)),"Compendium, second edition (1990), p. 76");
+});
+
+test("a one-space weapon can go on a tripod and keeps its own label; larger ones cannot",()=>{
+  const eligible=eligibleTripodPresets();
+  assert.equal(eligible.includes("scatterGun")&&eligible.includes("lightFlame"),true);
+  for(const key of ["heavyCannon","xrayLaser","heavyXrayLaser","heavyFlame"])assert.equal(eligible.includes(key),false,key);
+  const tripod=tripodWeapon("lightFlame");
+  assert.deepEqual(tripod.flags["ballistic-asphalt"].source,{publication:BOOK,page:78});
+  assert.deepEqual([tripod.system.maxRange,tripod.system.fireModifier,tripod.system.burnDuration],[5,2,3]);
+  assert.deepEqual(tripodWeapon("gun").flags["ballistic-asphalt"].source,{publication:"classic-2014",page:46});
+});
+
+// key: [GE, damage, to hit, cost, shots, cost per shot, loaded cost]
+const PERSONAL={portableRocketLauncher:[6,"2d6",9,800,4,50,1000],portableMicroLauncher:[5,"1d6",8,900,8,30,1140]};
+
+test("the two portable launchers carry the p. 48 row and total to its loaded cost",()=>{
+  for(const [key,[ge,damage,toHit,cost,shots,perShot,loaded]] of Object.entries(PERSONAL)) {
+    const preset=PERSONAL_PRESETS[key],data=preset.system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page:48},key);
+    assert.deepEqual([data.ge,data.damage,data.toHit,data.cost,data.ammunition.max,data.ammunition.value,data.ammoCost,data.vehicleEffect,data.kind,data.personalProfile],
+      [ge,damage,toHit,cost,shots,shots,perShot,"full","personalWeapon",key],key);
+    assert.equal(personalLoadedPrice(preset),loaded,key);
+    assert.equal(Boolean(data.disposable),false,key);
+  }
+  assert.deepEqual(Object.keys(PERSONAL_PRESETS).filter(key=>sourceOf(PERSONAL_PRESETS[key]).publication===BOOK).sort(),Object.keys(PERSONAL).sort());
+  assert.deepEqual([...NO_SPARE_LOAD].sort(),Object.keys(PERSONAL).sort());
+});
+
+test("a portable launcher is equipped loaded, refilled by the rocket, and has no spare load",async()=>{
+  const person=driver("Rocketeer");game.actors.push(person);
+  await assert.rejects(command("setupPersonal",person,{preset:"portableMicroLauncher"}),/which this world does not allow/);
+  allow();
+  await command("setupPersonal",person,{preset:"portableMicroLauncher"});
+  const launcher=person.items.at(-1);
+  assert.equal(launcher.system.ammunition.value,8);
+  assert.throws(()=>personalClip("portableMicroLauncher"),/No spare load is listed/);
+  await assert.rejects(command("setupPersonalClip",person,{itemId:launcher.id}),/No spare load is listed/);
+  assert.equal(person.items.length,1);
+  launcher.system.ammunition.value=5;
+  person.system.campaign={fundsBase:200,ledger:{},ledgerVersion:1,general:0,prestige:0,months:0,skillPoints:[],skills:[],log:[]};
+  const report=await command("refillPersonal",person,{itemId:launcher.id});
+  assert.match(report,/\$90/);
+  assert.equal(launcher.system.ammunition.value,8);
+});
+
+// The cars are about 12 inches apart (range modifier -3). A +20 modifier makes every roll good enough, so only the
+// maximum range decides.
+test("at 12 inches the heavy flame projector hits and the light one, past its 5 inches, cannot",async()=>{
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Flame car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,1200,0);const target=token(b,0,0,180);canvas.scene=scene;
+  allow();
+  await command("preset",a,{preset:"heavyFlame"});const heavy=a.items.at(-1);
+  await command("preset",a,{preset:"lightFlame"});const light=a.items.at(-1);
+  await command("start");
+  const shot=item=>command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
+  const short=await shot(light);
+  assert.match(short,/"range":-3/);
+  assert.match(short,/: miss;/);
+  assert.equal(light.system.ammunition.value,9);
+  await phases(5);
+  const long=await shot(heavy);
+  assert.match(long,/"range":-3/);
+  assert.match(long,/: hit;/);
+  assert.equal(heavy.system.ammunition.value,9);
+});
+
+test("a tripod around a Compendium weapon needs the publication allowed",async()=>{
+  const person=driver("Tripod gunner");game.actors.push(person);
+  await assert.rejects(command("setupTripod",person,{preset:"lightFlame"}),/Light flame projector comes from Compendium, second edition \(1990\), which this world does not allow/);
+  assert.equal(person.items.length,0);
+  allow();
+  await command("setupTripod",person,{preset:"lightFlame"});
+  assert.deepEqual(person.items.at(-1).flags["ballistic-asphalt"].source,{publication:BOOK,page:78});
+});
+
+test("the scatter gun does a flat 2 points and an X-ray beam draws 4 power units",async()=>{
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  allow();
+  await command("preset",a,{preset:"scatterGun"});const scatter=a.items.at(-1);
+  await command("preset",a,{preset:"xrayLaser"});const beam=a.items.at(-1);
+  await command("build",a);
+  await command("start");
+  const shot=item=>command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
+  assert.match(await shot(scatter),/: hit; .*\b2 damage queued/);
+  assert.equal(scatter.system.ammunition.value,9);
+  await phases(5);
+  const power=a.system.power.value;
+  assert.match(await shot(beam),/: hit;/);
+  assert.equal(a.system.power.value,power-4);
+});

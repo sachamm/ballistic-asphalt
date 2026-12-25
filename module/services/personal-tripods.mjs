@@ -382,7 +382,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
         dice: damage.dice,
         laser: energy,
         burst: Boolean(data.burst),
-        flamethrower: data.personalProfile === "flame",
+        flamethrower: PRESETS[data.personalProfile]?.system.kind === "flame",
         fireModifier: data.fireModifier ?? 0,
         burnDuration: data.burnDuration ?? 0,
         vehicleEffect: "full",

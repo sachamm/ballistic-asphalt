@@ -14,8 +14,12 @@
   its page, and item sheets show both. A world always has Classic (2014). The
   GM allows each other publication in the system settings; until then its
   equipment is not listed, installed or sold. Items already on a vehicle or
-  character stay and keep working. No equipment from another publication is
-  included yet.
+  character stay and keep working.
+- First equipment from the Compendium, second edition (1990), for worlds that
+  allow it: a two-point scatter gun, a four-die heavy cannon, four-die and
+  five-die X-ray beams, heavy and light flame projectors with 15-inch and
+  5-inch ranges, and for people on foot a four-shot rocket launcher and an
+  eight-shot micro-rocket launcher.
 - Foam grenades work: a fire foam capsule (or launcher round) that goes off
   within 1/2 inch of a fire rolls one die, and on a 1 puts out every burning
   vehicle and burning-oil field in its 1-inch square. Any vehicle within 1/2
