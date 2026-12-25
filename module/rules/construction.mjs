@@ -46,7 +46,8 @@ export const TIRES = { standard: [50,30,4], reinforced: [100,40,6], resistant: [
 export const PLASTIC_CORE="plasticCore";
 export const PLASTIC_CORE_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:54});
 export const PLASTIC_CORE_PLAIN="A plastic-core tire cannot be steelbelted, radial or off-road.";
-// The options a tire type refuses; shared by the design, a tire's price and a tire type change.
+// The first option a tire type refuses, for a tire's price and a tire type change. A design reports every refusal
+// together, so construction() below repeats these three checks one by one: change both.
 export const tireOptionRefusal=({tire,steelbelt=false,radial=false,offroad=false,slick=false})=>
   radial&&offroad?"Radial and off-road tire options cannot be combined.":slick&&(radial||offroad)?SLICK_ALONE:tire===PLASTIC_CORE&&(steelbelt||radial||offroad)?PLASTIC_CORE_PLAIN:"";
 export const FACINGS = ["front", "rear", "left", "right", "top", "underbody"];
