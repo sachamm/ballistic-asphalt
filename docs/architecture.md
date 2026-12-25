@@ -132,7 +132,8 @@ or replayed.
 - **Never started.** A card still `pending` that the scanning page has not
   queued becomes `failed` and says it was not started and can be sent again. A
   request is started only after its card is saved as `running`; if that save
-  is refused, nothing runs. A late run would act on a game that has moved on.
+  is refused (no document comes back and the card is not running), nothing
+  runs. A late run would act on a game that has moved on.
 - **One update per card**, checked by its return value. The decision is read
   from the card and the connected users immediately before the update.
 - **Limits.** While another GM user is connected, their running cards and all

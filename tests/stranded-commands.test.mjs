@@ -176,3 +176,11 @@ test("a request whose running mark is refused is not started",async()=>{
     assert.equal(errors.length,1);assert.match(errors[0],/could not be marked as running.*was not started/);
   }finally{console.error=old;}
 });
+
+test("a card saved as running by an update that returns no document still starts its request",async()=>{
+  const person=driver("Quiet save");game.actors.push(person);
+  const request=card("m1","pending",{action:"setupPersonal"});request.flags.command.actorUuid=person.uuid;request.flags.command.payload={preset:"heavyPistol"};
+  const save=request.update;request.update=async changes=>{await save(changes);};
+  registerGameplay();fire("createChatMessage",request,{},gm.id);await settle();
+  assert.equal(person.items.length,1);assert.equal(request.flags.status,"complete");assert.equal(request.flags.resolver,gm.id);
+});

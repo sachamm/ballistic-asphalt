@@ -636,8 +636,9 @@ export function registerGameplay() {
     queuedCommands.add(message.id);
     serialGM(()=>commandGate(message.id,async () => {
       if (message.getFlag(ID,"status") !== "pending") return;
-      // The card names its resolver, so another GM's client can tell a request this one is still resolving from one it left behind. A refused mark starts nothing.
-      if(await message.update({[`flags.${ID}.status`]:"running",[`flags.${ID}.resolver`]:game.user.id})===undefined)throw new Error("This request's card could not be marked as running (a hook or the server refused the update); the request was not started.");
+      // The card names its resolver, so another GM's client can tell a request this one is still resolving from one it left behind. A refused mark (no document
+      // returned, and the card not running) starts nothing.
+      if(await message.update({[`flags.${ID}.status`]:"running",[`flags.${ID}.resolver`]:game.user.id})===undefined&&message.getFlag(ID,"status")!=="running")throw new Error("This request's card could not be marked as running (a hook or the server refused the update); the request was not started.");
       try {
         const requester=game.users.get(userId);
         if(!requester)throw new Error("The authenticated requesting user is unavailable.");
