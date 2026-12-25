@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Concussion grenades now handle every kind of cover themselves: an open door,
+  a window or a "peeking" mark adds 3 to the effect roll, as does armor worn
+  down to nothing on the side the blast hits; a sidecar's own armor protects
+  its passenger, and "rubble" gives nothing. Only armor that can't be read is
+  still left to the GM.
 - Concussion grenades work: a concussion charge (or launcher round) knocks out
   or stuns people within 2 inches on the Classic table and does 1 point to
   those on foot or on a cycle within 1 inch. Occupants behind intact armor

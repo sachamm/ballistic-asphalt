@@ -46,14 +46,21 @@ function walls(scene,levels=[]) {
   }
   return segments;
 }
-// Openings a concussion could pass through (Classic p. 35 doorway or window):
-// an open door, or a wall that stops movement but not sight. Neither counts
-// as solid cover for a concussion, so a line through one is for the GM.
+// Foundry 14.371 edge sense types (CONST.EDGE_SENSE_TYPES).
+const SENSE={NONE:0,LIMITED:10,NORMAL:20,PROXIMITY:30,DISTANCE:40};
+// Whether a wall can be seen through, as Foundry's perception treats it: no
+// sight restriction; limited (sight passes the first such wall); or a
+// proximity or distance wall with a sight threshold (seen through from near,
+// or from far). A proximity or distance wall with no threshold blocks sight.
+const seeThrough=wall=>wall.sight===SENSE.NONE||wall.sight===SENSE.LIMITED||[SENSE.PROXIMITY,SENSE.DISTANCE].includes(wall.sight)&&wall.threshold?.sight>0;
+// Openings for a concussion (Classic p. 35 doorway or window; Sacha,
+// 2026-12-24, +3): an open door, or a wall that stops movement but can be seen
+// through. Neither is solid cover for the concussion roll.
 function openings(scene,levels=[]) {
   const segments=[],scale=scene.grid.size*15/scene.grid.distance;
   for(const wall of scene.walls?.contents??[]) {
-    const open=wall.door&&wall.ds===1,seeThrough=!wall.door&&wall.move!==0&&wall.sight===0;
-    if(!(open||seeThrough)||!levelsMeet(levels,wall.levels))continue;
+    const open=wall.door&&wall.ds===1,glazed=!open&&wall.move!==0&&seeThrough(wall);
+    if(!(open||glazed)||!levelsMeet(levels,wall.levels))continue;
     const c=wall.c;segments.push({id:wall.id,a:{x:c[0]/scale,y:c[1]/scale},b:{x:c[2]/scale,y:c[3]/scale}});
   }
   return segments;
@@ -345,7 +352,8 @@ async function blast(grenade,scene,state,deps) {
 }
 const EFFECT_NAMES={unconscious:"unconscious",stunned:"stunned",blind:"blind",gasSevere:"severe gas",gasMild:"mild gas"};
 const effectText=effects=>PERSONAL_EFFECTS.filter(key=>effects[key]>0).map(key=>`${EFFECT_NAMES[key]} ${effects[key]/5} s`).join(", ")||"no effect";
-const GM_REASONS={cover:"its cover",doorway:"an open door or see-through wall between",peeking:"the GM's peeking cover",rubble:"rubble cover","breached armor":"the vehicle's armor facing the blast is breached","unknown armor":"the vehicle's armor facing the blast could not be read",sidecar:"a sidecar passenger"};
+const BONUS_TEXT={3:" +3 for an opening, peeking cover or breached armor",5:" +5 for solid cover"};
+const GM_REASONS={"unknown armor":"the armor on the side the blast hits could not be read","cycle occupant":"aboard a cycle but neither a rider nor its attached sidecar's passenger"};
 /**
  * Concussion (Classic p. 35), planned in full before anything is written:
  * every exposed person's d6 is rolled here and saved with the queued hits,
@@ -363,16 +371,21 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     if(exposure.status==="gm"){gm.push(`${person.name} (${GM_REASONS[exposure.reason]??exposure.reason})`);return;}
     const roll=await deps.roll("1d6"),effects=concussionOutcome(exposure,roll.total),parts=[];
     if(exposure.injury){hits.push({actorUuid:person.uuid,amount:exposure.injury,dice:[],personalBurst:true,cause,...extra});parts.push(`${exposure.injury} personal damage queued`);}
-    if(Object.values(effects).some(value=>value>0))hits.push({actorUuid:person.uuid,personalEffects:effects,effectRoll:roll.total,...(exposure.cover==="solid"?{effectBonus:5}:{}),phaseOffset:1,cause,...extra});
-    parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${exposure.cover==="solid"?" +5 for solid cover":""}: ${effectText(effects)}`);
+    if(Object.values(effects).some(value=>value>0))hits.push({actorUuid:person.uuid,personalEffects:effects,effectRoll:roll.total,...(exposure.bonus?{effectBonus:exposure.bonus}:{}),phaseOffset:1,cause,...extra});
+    parts.push(`effect 1d6 [${roll.dice.join(", ")}] = ${roll.total}${BONUS_TEXT[exposure.bonus]??""}: ${effectText(effects)}`);
     reports.push(`${person.name}: ${parts.join("; ")}`);
   };
   if(inside) {
     for(const person of vehicleOccupants(inside.actor,inside,state))await expose(person,concussionExposure({kind:"inside",distance:0}),{inside:inside.actor.uuid});
   } else {
-    const gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),segments=obstacles(scene,deps.tokenPose,null,levels).filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
-    // Solid cover first: a wall or vehicle between gives +5 and stops the injury.
-    const lineCover=(token,pose)=>grenadeFirstImpact(origin,pose,segments.filter(segment=>segment.id!==token.uuid))?"solid":grenadeFirstImpact(origin,pose,gaps)?"doorway":"open";
+    // Blast shielding (walls, windows included, and vehicles) decides the
+    // 1-point burst, as for other grenade bursts (p. 28). The roll's bonus:
+    // a solid wall or vehicle on the line gives +5, else an open door or a
+    // window +3; the best single bonus applies.
+    const all=obstacles(scene,deps.tokenPose,null,levels),gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),solid=all.filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
+    const own=(segments,token)=>segments.filter(segment=>segment.id!==token.uuid);
+    const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
+    const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)));
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
       const shape=deps.tokenPose(token);
@@ -381,26 +394,31 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
         const distance=zoneDistance(point,{pose:shape.pose,length:0.25,width:0.25});
         if(distance>2+1e-8)continue;
         seen.add(actor.uuid);
-        // The GM's cover marks: safe is complete solid cover (+5); peeking and rubble are for the GM. The holder has none against their own grenade.
-        const holder=grenade.heldBy===actor.uuid,marked=holder?"open":actor.system.pedestrian?.cover??"open",line=holder?"open":lineCover(token,shape.pose);
-        const cover=line==="solid"||marked==="safe"?"solid":["peeking","rubble"].includes(marked)?marked:line;
-        await expose(actor,["solid","open"].includes(cover)?concussionExposure({kind:"onFoot",distance,cover}):{status:"gm",reason:cover});
+        // The holder has no cover against their own grenade. The GM's marks:
+        // safe +5 and no burst injury; peeking +3 and no burst injury (p. 28,
+        // as other bursts); rubble nothing (Sacha, 2026-12-24).
+        if(grenade.heldBy===actor.uuid){await expose(actor,concussionExposure({kind:"onFoot",distance}));continue;}
+        const marked=actor.system.pedestrian?.cover??"open",bonus=Math.max(lineBonus(token,shape.pose),marked==="safe"?5:marked==="peeking"?3:0);
+        await expose(actor,concussionExposure({kind:"onFoot",distance,bonus,shielded:["safe","peeking"].includes(marked)||shieldedFrom(token,shape.pose)}));
         continue;
       }
       const distance=zoneDistance(point,{pose:shape.pose,length:shape.length,width:shape.width});
       if(distance>2+1e-8)continue;
-      const riders=cycleRiders(actor,token,state).filter(rider=>!seen.has(rider.uuid));
+      const riders=cycleRiders(actor,token,state).filter(rider=>!seen.has(rider.uuid)),bonus=lineBonus(token,shape.pose);
       for(const rider of riders) {
-        seen.add(rider.uuid);const line=lineCover(token,shape.pose);
-        await expose(rider,line==="doorway"?{status:"gm",reason:"doorway"}:concussionExposure({kind:"rider",distance,cover:line}),{rider:actor.uuid});
+        seen.add(rider.uuid);
+        await expose(rider,concussionExposure({kind:"rider",distance,bonus,shielded:shieldedFrom(token,shape.pose)}),{rider:actor.uuid});
       }
+      // The armor on the side the blast hits (the side blast damage takes); a
+      // sidecar passenger's is the sidecar's own armor on that side.
       const angle=targetBearing(shape.pose,point),side=angle<45||angle>315?"front":angle<135?"right":angle<225?"rear":"left";
+      const cycle=vehicleFamily(actor.system.design?.body??"")==="cycle",passenger=actor.system.design?.sidecar&&actor.system.sidecar?.attached?actor.system.sidecar.passengerId:"";
+      const armorOf=record=>{const facing=record?.[side];return facing&&Number.isFinite(facing.value)?((facing.value??0)+(Number.isFinite(facing.metal)?facing.metal:0)>0?"intact":"breached"):"unknown";};
       for(const person of vehicleOccupants(actor,token,state)) {
         if(seen.has(person.uuid))continue;seen.add(person.uuid);
-        // A cycle's other occupant is its sidecar passenger, for the GM.
-        if(vehicleFamily(actor.system.design?.body??"")==="cycle"){await expose(person,{status:"gm",reason:"sidecar"});continue;}
-        const facing=actor.system.armor?.[side],armor=facing&&Number.isFinite(facing.value)?((facing.value??0)+(facing.metal??0)>0?"intact":"breached"):"unknown";
-        await expose(person,concussionExposure({kind:"occupant",distance,armor}));
+        const sidecar=passenger&&person.id===passenger;
+        if(cycle&&!sidecar){await expose(person,{status:"gm",reason:"cycle occupant"});continue;}
+        await expose(person,concussionExposure({kind:"occupant",distance,bonus,armor:armorOf(sidecar?actor.system.sidecarArmor:actor.system.armor)}));
       }
     }
   }
