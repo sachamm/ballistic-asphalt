@@ -159,6 +159,13 @@ export async function evenOut(actor,payload,state,user,{tokenFor,tokenPose,local
   const inches=Math.hypot(target.x-shape.pose.x,target.y-shape.pose.y);
   if(move.error)gmNotice(`${actor.name}: the evening-out counter update reported an error but was saved: ${failureText(move.error)}.`);
   // No hazard or control roll; only a surface change can alter handling, as in an ordinary move.
-  const surface=await settleSurfaceRegion(actor,token,{tokenPose,refresh,to:target});
+  // The shift is saved by now, so a settlement that throws is reported, never thrown.
+  let surface;
+  try{surface=await settleSurfaceRegion(actor,token,{tokenPose,refresh,to:target});}
+  catch(error) {
+    console.warn("ballistic-asphalt | evening-out surface settlement failed",error);
+    try{gmNotice(`${actor.name}: road surface not settled after evening out: ${failureText(error)}.`);}catch{}
+    surface=[`${actor.name}: road surface not settled (the GM has the reason); GM sets it`];
+  }
   return `${actor.name}: evened out onto the grid lines (${inches.toFixed(3)} inch, D0; no control roll, speed unchanged).${move.error?" The counter update reported an error (the GM has the reason) but was saved.":""}${surface.length?` ${surface.join("; ")}.`:""}`;
 }

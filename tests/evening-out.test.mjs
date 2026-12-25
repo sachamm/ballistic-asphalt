@@ -377,6 +377,46 @@ test("a surface write that does not save is reported, the shift stands, and a re
   assert.equal(surfaceWrites,1);
 });
 
+test("a surface settlement that throws is reported, and the saved shift still stands (#272 review)",async()=>{
+  const {a,t}=await driftedOn("paved");
+  terrainRegion("Shoulder",{x:490,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
+  // Once the counter has moved, reading the scene's setting throws, and so does the GM notice for it.
+  const flags=scene.flags;let thrown=0;
+  Object.defineProperty(scene,"flags",{configurable:true,get(){if(t.x===450){thrown++;throw new Error("scene unreadable");}return flags;},set(value){Object.defineProperty(scene,"flags",{configurable:true,writable:true,value});}});
+  const warn=ui.notifications.warn;ui.notifications.warn=()=>{throw new Error("notice failed");};
+  let report;
+  try{report=await command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0});}
+  finally{ui.notifications.warn=warn;Object.defineProperty(scene,"flags",{configurable:true,writable:true,value:flags});}
+  assert.ok(thrown>0);
+  assert.equal(t.x,450);assert.equal(a.system.turnState.evenedOut,phaseKey(saved));
+  assert.match(report,/evened out onto the grid lines \(0\.150 inch, D0; no control roll, speed unchanged\)\. Drifter: road surface not settled \(the GM has the reason\); GM sets it\./);
+  assert.equal(a.system.conditions.surface,"paved");
+});
+
+test("a redirected counter update settles no surface, even onto a surface Region (#272 review)",async()=>{
+  const {a,t}=await driftedOn("paved");
+  terrainRegion("Shoulder",{x:490,y:0,width:300,height:1000},{terrain:{kind:"gravel"}});
+  const update=t.update;t.update=async function(patch,...rest){return update.call(this,{...patch,x:patch.x+20},...rest);};
+  await assert.rejects(command("evenOut",a,{tokenUuid:t.uuid,dx:1,dy:0}),/The counter's update was changed: it was saved at \(4\.950, 3\.500\)/);
+  assert.equal(t.x,470);
+  assert.equal(a.system.conditions.surface,"paved");assert.ok(!a.system.straddling);assert.equal(a.system.handlingClass,3);
+});
+
+test("a shift that starts a straddle without changing the worst surface records only the straddle (#272 review)",async()=>{
+  const {a,t}=await driftedOn("gravel");
+  // Paved road under the car (435-485 px) with a gravel patch mid-counter, away from every wheel,
+  // so the worst surface is gravel but all four wheels are on paved road. Moving left to 425-475
+  // puts the left wheels on the gravel shoulder (up to 430 px): still gravel, now straddling.
+  terrainRegion("Road",{x:430,y:0,width:500,height:1000},{terrain:{kind:"paved"}});
+  terrainRegion("Patch",{x:455,y:340,width:10,height:20},{terrain:{kind:"gravel"}});
+  terrainRegion("Shoulder",{x:0,y:0,width:430,height:1000},{terrain:{kind:"gravel"}});
+  const report=await command("evenOut",a,{tokenUuid:t.uuid,dx:-1,dy:0});
+  assert.equal(t.x,425);
+  assert.doesNotMatch(report,/road surface/);
+  assert.match(report,/Drifter straddles Gravel and Paved: its maneuvers take \+D1 while it does/);
+  assert.equal(a.system.conditions.surface,"gravel");assert.equal(a.system.straddling,true);assert.equal(a.system.handlingClass,3);
+});
+
 test("a gravel shoulder no longer blocks the shift, but debris, oil and a counter on it still do",async()=>{
   const blockers=[
     ["debris",()=>terrainRegion("Wreckage",{x:490,y:320,width:20,height:20},{terrain:{kind:"debris"}}),/contact with Wreckage/],
