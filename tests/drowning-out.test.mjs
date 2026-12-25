@@ -150,3 +150,83 @@ test("the GM clears a drowned unit by hand at any time, through the GM query; a 
   assert.equal(plantDrowned(plantOf(car)),false);assert.deepEqual(plantOf(car).system.durability,{value:10,max:10});
   await assert.rejects(resolveGmQuery({action:"clearDrowned",actorUuid:car.uuid,payload:{}},{user:gm}),/not drowned/);
 });
+
+// Between encounters: the active GM settles a drowned unit when its vehicle's counter is moved.
+const settle=async()=>{for(let i=0;i<30;i++)await new Promise(resolve=>setImmediate(resolve));};
+async function parkedCar() {
+  const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);
+  const counter=token(car,150,500,0);canvas.scene=scene;await command("build",car);
+  globalThis.ChatMessage={created:[],create:async data=>{ChatMessage.created.push(data);return data;}};
+  registerGameplay();
+  const plant=plantOf(car),writes=[],update=plant.update.bind(plant);
+  plant.update=async change=>{writes.push(structuredClone(change));return update(change);};
+  // Move the counter (as a user or the GM would) and tell this client, as Foundry does.
+  const move=async x=>{await counter.update({x});hooks.updateToken(counter,{x},{});};
+  return {car,counter,plant,writes,move};
+}
+const chat=()=>ChatMessage.created.map(message=>message.content).join("\n");
+
+test("outside an encounter, moving a drowned car out of deep water rolls its drying time once, on the active GM",async()=>{
+  const {plant,writes,move,counter}=await parkedCar();
+  plant.system.drowned=drownedRecord("e:1");
+  terrainRegion("River",{kind:"water",depthFeet:2},[rect(0,300,400,400)]);
+  game.time.worldTime=5000;
+  // A player's client sees the move too, and does nothing.
+  game.user=owner;await move(600);await settle();
+  assert.equal(writes.length,0);assert.equal(plant.system.drowned.wet,true);
+  // The GM's client sees the same move twice before its queue runs: one roll.
+  game.user=gm;hooks.updateToken(counter,{x:600},{});hooks.updateToken(counter,{x:600},{});await settle();
+  assert.deepEqual(writes,[{"system.drowned":{wet:false,hours:3,dryAt:5000+3*3600,stamp:`moved:${counter.uuid}:5000`}}]);
+  assert.match(chat(),/Car: out of the deep water; the power unit dries out in 3 hours \(1d6\) of world time/);
+  // Further moves on dry ground roll nothing more; a change that is not a move is ignored.
+  await move(700);hooks.updateToken(counter,{name:"Renamed"},{});await settle();
+  assert.equal(writes.length,1);
+});
+
+test("outside an encounter, a drying car moved back into deep water is drowned again, and a new roll is made on leaving",async()=>{
+  const {plant,writes,move}=await parkedCar();
+  plant.system.drowned=dryingRecord({worldTime:0,hours:5,stamp:"e:1"});
+  terrainRegion("River",{kind:"water",depthFeet:2},[rect(600,300,400,400)]);
+  await move(650);await settle();
+  assert.deepEqual({wet:plant.system.drowned.wet,dryAt:plant.system.drowned.dryAt},{wet:true,dryAt:null});
+  assert.match(chat(),/back in deep water before drying out; the power unit is drowned again and its drying time is discarded/);
+  // Moving within the water changes nothing; leaving it rolls again.
+  await move(700);await settle();assert.equal(writes.length,1);
+  game.time.worldTime=9000;await move(100);await settle();
+  assert.equal(writes.length,2);assert.equal(plant.system.drowned.dryAt,9000+3*3600);
+  // Shallow water is not deep water.
+  terrainRegion("Ford",{kind:"water",depthFeet:1},[rect(0,300,400,400)]);
+  await move(150);await settle();assert.equal(writes.length,2);
+});
+
+test("outside an encounter, a car that is not drowned is never drowned by being moved into deep water",async()=>{
+  const {plant,writes,move}=await parkedCar();
+  terrainRegion("River",{kind:"water",depthFeet:2},[rect(600,300,400,400)]);
+  await move(650);await settle();
+  assert.equal(writes.length,0);assert.equal(drownedState(plant.system),null);
+});
+
+test("a car in an active encounter is left to its end of turn, which rolls once even after the counter was moved out",async()=>{
+  const {car,counter}=await builtCar(0);
+  globalThis.ChatMessage={created:[],create:async data=>{ChatMessage.created.push(data);return data;}};
+  registerGameplay();
+  const plant=plantOf(car),writes=[],update=plant.update.bind(plant);
+  plant.update=async change=>{writes.push(structuredClone(change));return update(change);};
+  plant.system.drowned=drownedRecord("e:1");
+  await counter.update({x:900});hooks.updateToken(counter,{x:900},{});await settle();
+  assert.equal(writes.length,0,"the move hook leaves an encounter's vehicle alone");
+  assert.match(await endTurn(car),/dries out in 3 hours/);assert.equal(writes.length,1);
+  // After the encounter's roll, a later move between encounters rolls nothing more.
+  await command("end");
+  await counter.update({x:950});hooks.updateToken(counter,{x:950},{});await settle();
+  assert.equal(writes.length,1);
+});
+
+test("a car with several linked counters keeps today's handling: the GM clears it by hand",async()=>{
+  const {car,plant,writes,move}=await parkedCar();
+  token(car,1500,500,0);
+  plant.system.drowned=drownedRecord("e:1");
+  await move(600);await settle();
+  assert.equal(writes.length,0);assert.equal(plant.system.drowned.wet,true);
+  assert.match(chat(),/Car: moved out of an encounter with several linked counters, so its drowned power unit is not settled from the map; the GM clears it by hand/);
+});

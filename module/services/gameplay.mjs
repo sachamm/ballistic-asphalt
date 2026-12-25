@@ -48,7 +48,7 @@ import {cloudLineDistance,firingHeight,targetHeight} from "../rules/cloud-lines.
 import {counterElevation,sceneCloudVolumes} from "./cloud-lines.mjs";
 import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseArmor,purchaseMagazine,purchasePlant,purchaseSidecar,purchaseSuspension,purchaseWeapon} from "./purchases.mjs";
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
-import {settleDrowning,clearDrowned,dryOutPlants} from "./drowning.mjs";
+import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
@@ -502,7 +502,7 @@ export function registerGameplay() {
   // The last phase end's debris records and reports, so a retried advance
   // does not count later damage against the phase that ended.
   game.settings.register(ID,PHASE_DEBRIS,{scope:"world",config:false,type:Object,default:{},onChange:refreshSheets});
-  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  for(const type of ["Actor","Item","Token","Scene","Wall","Drawing"])Hooks.on(`update${type}`,(document,changes,options)=>{noteOutsideEdit(document,options);clearPreview();if(type==="Token")drowningCounterMoved(document,changes);});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
@@ -901,6 +901,31 @@ function verifyOwnMovement(actor,readSet) {
 // never decides which is real. When none is, the water rules have nothing to
 // apply whichever is real, so there is no counter to choose (null).
 export const AMBIGUOUS_COUNTER="This vehicle has more than one linked counter across the scenes; remove the extra counter so its position is unambiguous.";
+// Every counter of a vehicle: an unlinked counter's own token, or each linked
+// counter on every scene.
+function vehicleCounters(actor) {
+  if(actor.isToken)return actor.token?[actor.token]:[];
+  const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean);
+  return scenes.flatMap(scene=>(scene?.tokens?.contents??[]).filter(token=>token.actorLink&&(token.actorId===actor.id||token.actor===actor)));
+}
+// Drowning out between encounters (Classic p. 24, applying Sacha's ruling of
+// 2026-12-23 outside an encounter): when a drowned vehicle's counter is moved,
+// the active GM settles it on the one queue (settleDrowningOutside). A vehicle
+// in an active encounter is left to its end of turn. Only the active GM acts,
+// and the state is read again when the task runs, so several clients seeing
+// one move, or a counter moved back and forth, roll at most once per exit.
+const COUNTER_PLACE=["x","y","elevation","level","width","height","rotation"];
+function drowningCounterMoved(token,changes) {
+  if(!primaryGM()||!COUNTER_PLACE.some(key=>Object.hasOwn(changes??{},key)))return;
+  const actor=token?.actor;
+  if(actor?.type!=="vehicle"||!actor.items?.some?.(plantDrowned))return;
+  serialGM(async()=>{
+    const state=encounter();
+    if(state?.active&&state.participants?.includes(actor.uuid))return;
+    const lines=await settleDrowningOutside(actor,{counters:()=>vehicleCounters(actor),water:counter=>vehicleWater(counter,{tokenPose}),stamp:`moved:${token.uuid}:${game.time?.worldTime??""}`,roll});
+    if(lines.length)await ChatMessage.create({content:`<article class="ba-result"><h3>Ballistic Asphalt</h3>${lines.map(line=>`<p>${escape(line)}</p>`).join("")}</article>`});
+  }).catch(error=>{ui.notifications?.error(error.message);console.error("Ballistic Asphalt drowning after a move",error);});
+}
 function encounterCounter(actor) {
   if(actor.isToken)return actor.token??null;
   const scenes=game.scenes?.contents??[canvas.scene].filter(Boolean);

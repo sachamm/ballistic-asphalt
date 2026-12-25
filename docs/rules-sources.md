@@ -523,9 +523,31 @@ out, which takes 1d6 hours. Decided by Sacha on 2026-12-23, in our words:
   drowned until the GM clears it. If the clock is unavailable when the vehicle
   leaves the water, no roll is made and the GM is told to clear it by hand.
 
-Notes on the build: leaving is noticed only at an encounter's end of turn, so
-a vehicle moved out of the water outside an encounter stays drowned until the
-GM clears it. A power unit salvaged while drowned keeps its state. Every write
+- **Between encounters (December 24, 2026, applying the same ruling at the
+  coordinator's request).** When a drowned vehicle's counter is moved (its
+  position, elevation, level, size or facing changes) and the vehicle is not
+  in an active encounter, the active GM settles it on the one GM queue
+  (`settleDrowningOutside` in `module/services/drowning.mjs`): out of the
+  deep water, it rolls 1d6 hours and saves them with the dry-out time in one
+  write, as at an end of turn; a drying unit moved back into deep water is
+  drowned again and its drying time discarded. A vehicle in an active
+  encounter is left to its end of turn.
+  - Duplicate rolls are guarded by the record itself: only the active GM
+    acts, the task reads the counter and the record again when it runs, and
+    only a unit still marked in the water rolls. So several clients seeing
+    one move, a counter moved back and forth on dry ground, and an end of
+    turn that already rolled for the same exit all roll once.
+  - A vehicle that is not drowned is never drowned by being moved into deep
+    water between encounters: the ruling's two ways in are both encounter
+    events (the implementer's reading).
+  - A vehicle with several linked counters (on any scenes) keeps the earlier
+    handling: it stays drowned and the chat says the GM clears it by hand.
+    One with no counter at all is never moved, so nothing changes for it.
+  - Only counter moves are noticed. A water Region edited or deleted around a
+    parked counter does not start the drying until the counter is next moved
+    or an encounter's turn ends.
+
+Notes on the build: a power unit salvaged while drowned keeps its state. Every write
 carries the step that made it (`stamp`) and is read back; a failure is a GM
 note. Code: `module/rules/drowning.mjs`, `module/services/drowning.mjs`.
 
