@@ -7923,3 +7923,58 @@ third, where a plain weapon earns +2 (`sustainedLimit` and `nextSustained` in `m
 A weapon holds one kind of round here, so tracers are entered only with plain rounds.
 
 Tests: `tests/ammunition-variants.test.mjs`.
+
+## Designing a vehicle with a combustion engine, December 25, 2026 (Issue #28, step 4)
+
+**Source.** Compendium, second edition (1990), pp. 52–53 (engines, tanks and
+modifications), p. 55 (top speed) and p. 83 (beam battery). Hidden until the
+world's GM allows the publication. A vehicle built while it was allowed keeps
+working if it is hidden later.
+
+**What the designer does.**
+- The power unit list offers the thirteen combustion engines beside the
+  electric plants. An engine brings its own price, weight, spaces, DP and
+  power factors; its top speed uses the 240 formula.
+- Engine modifications are chosen in the design and change the engine's price,
+  weight, spaces and power as the pure rules of step 1 work them out.
+- A fuel tank is added with a type and a size in whole gallons. A beam battery
+  is added as its own part and gives 100 power units for beam weapons.
+- The first build creates the engine item with its engine and modifications
+  recorded, which is what the rules in play read.
+
+**How it is saved.** `system.design.plant` holds the engine key and the new
+`system.design.engineMods` list holds the modifications. The list is empty on
+every existing vehicle, so no migration is needed.
+
+**Our readings, for Sacha to confirm or change** (numbered on).
+27. *The design weighs and prices each tank full.* The page prices fuel by the
+    gallon; a new vehicle is delivered with full tanks.
+28. *Installed tanks share their space.* The 5 free gallons are counted once
+    for the vehicle, not once for each tank.
+29. *A plain turbocharger's acceleration is not in the design's figure.* It
+    applies only after turbo lag, which is not built in play yet. A
+    supercharger's 5 mph always applies.
+30. *A cycle or trike may take any engine that fits its spaces and load*: the
+    book says cycles can use these engines and prints no size limit.
+31. *A combustion engine must have at least one installed tank.* A tank is
+    installed in the vehicle, never carried as cargo: the page gives tanks no
+    cargo size.
+32. *Tanks and beam batteries are added only to a design with a combustion
+    engine.* An electric plant reads no engine modifications; fitting one in
+    place of an engine clears them from the design.
+33. *A tank's repair is priced from the empty tank's price*, an engine's from
+    the engine's price with its modifications.
+
+**Limits.**
+- Engines, tanks and batteries go in before the first build only. Buying,
+  replacing or refitting them through the paid services is not built; the
+  power unit purchase refuses a combustion engine.
+- Fuel is not used up by driving, and refuelling and recharging the beam
+  battery are not built. A GM edits the tank's fuel.
+- The boost bottle is not offered.
+- No live Foundry check was possible; the sheet controls are listed on #186.
+
+Rules: `construction` in `module/rules/construction.mjs`, `fuelTankPart` and
+`beamBatteryPart` in `module/rules/gasoline.mjs`. Service: the `fuelTank` and
+`beamBattery` commands and `buildVehicle` in `module/services/gameplay.mjs`.
+Tests: `tests/gasoline-design.test.mjs`.

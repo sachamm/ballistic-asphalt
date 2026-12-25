@@ -24,7 +24,7 @@ import { collisionResult, ramDice, damageModifier } from "../rules/collision.mjs
 import {counterCollisionGeometry,selectCollision,findContact,recordContact,pruneContacts,readContacts,countersTouch,assertContactCapacity,contactAdmission,markContactApplied,contactKey,FIXED_OBSTACLE_CONTACT,regionReference} from "../rules/collision-contact.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
-import {requireAllowedPreset} from "../rules/publications.mjs";
+import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
 import {registerPublicationSettings,worldPublications} from "./publications.mjs";
 import { zoneContact, zoneEffect, phaseStamp, hazardTiming, hazardState, tirePoint, zoneDistance, mineFieldKey, matchesRemoteDeployment, mineGoneOff, SPENT_MINE_FLAG } from "../rules/hazards.mjs";
 import {polygonsOverlapInterior} from "../rules/terrain.mjs";
@@ -57,7 +57,7 @@ import {changeArmorType,changeTireType,installArmor,purchaseAccessory,purchaseAr
 import {clearStuckTransfer,sellInventory} from "./inventory-service.mjs";
 import {settleDrowning,settleDrowningOutside,clearDrowned,dryOutPlants} from "./drowning.mjs";
 import {plantDrowned} from "../rules/drowning.mjs";
-import {fuelTankItem,motiveSupply,engineAccelerationRefusal} from "../rules/gasoline.mjs";
+import {fuelTankItem,motiveSupply,engineAccelerationRefusal,fuelTankPart,beamBatteryPart,isGasEngine,GAS_SOURCE} from "../rules/gasoline.mjs";
 import {gasEndTurn,gasHitPaths,settleGasoline,faultedPerformance} from "./gasoline.mjs";
 import {accessoryPlan,armorPlan,magazinePlan,sidecarArmorPlan,weaponPlan} from "../rules/purchases.mjs";
 import {exposedTurret,requireWeaponMount} from "../rules/turrets.mjs";
@@ -1793,6 +1793,8 @@ async function resolveQueueHead(state,summaries,context=()=>({})) {
 
 async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
+  // A first build with a combustion engine needs its publication allowed; a built vehicle keeps working (#27, #28).
+  if(!actor.system.initialized&&isGasEngine(actor.system.design.plant))requireAllowedSource("A combustion engine",GAS_SOURCE,worldPublications());
   const original=originalConstruction(actor.system.design,actor.system.originalConstruction,actor.system.initialized||actor.items.some(item=>item.system.kind==="plant"));
   // A built vehicle keeps its power unit type unless a paid purchase changes it.
   const installedPlant=actor.system.initialized?installedPlantType(actor.system.design,actor.system.installedPlant):actor.system.design.plant;
@@ -1807,6 +1809,8 @@ async function buildVehicle(actor,state) {
   if (!stats.valid) throw new Error(stats.errors.join(" "));
   const plant = actor.items.find(item=>item.system.kind==="plant");
   const fresh=!actor.system.initialized&&!plant;
+  // A built engine keeps its modifications: no paid service changes them yet (#28).
+  if(!fresh&&stats.engine&&plant&&Array.isArray(plant.system.gas?.mods)&&JSON.stringify([...plant.system.gas.mods].sort())!==JSON.stringify([...stats.engine.mods].sort()))throw new Error("Engine modifications are fixed once the vehicle is built; set the design's modifications back to the installed ones.");
   const armor = clone(actor.system.armor);
   for (const face of FACINGS) {armor[face].value=fresh?armor[face].max:Math.min(armor[face].value,armor[face].max);armor[face].metal=fresh?armor[face].metalMax:Math.min(armor[face].metal,armor[face].metalMax);}
   const corners = wheelPositions(actor.system.design,stats.wheels);
@@ -1841,8 +1845,10 @@ async function buildVehicle(actor,state) {
   const originalSidecar=actor.system.design.sidecar&&!(actor.system.initialized&&actor.system.originalSidecarArmor?.recorded)?{"system.originalSidecarArmor":sidecarArmorPlan(actor.system.design,builtSidecarArmor,{legacy:!fresh})}:{};
   const wasInitialized=Boolean(actor.system.initialized);
   await actor.update({"system.turnState.driverPenalty":0,"system.initialized":true,"system.installedPlant":installedPlant,"system.armorTypes":armorTypes,"system.installedTires":installedTires,"system.installedArmor":installedArmor,"system.originalPlant":actor.system.originalPlant||installedPlant,"system.originalArmor":originalArmor,"system.armor":armor,"system.acceleration":faultedPerformance(actor,stats).acceleration,"system.topSpeed":faultedPerformance(actor,stats).topSpeed,"system.handlingClass":handlingClass,"system.handling":fresh?handlingClass:Math.max(-6,Math.min(actor.system.handling,handlingClass)),"system.power":{value:fresh?stats.powerCapacity:Math.min(actor.system.power.value,stats.powerCapacity),max:stats.powerCapacity},"system.tires":tires,...sidecarUpdate,...originalSidecar});
-  const plantData = {name:"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP}}};
-  if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP)});
+  // A combustion engine's item names its engine and modifications, which is how play recognises it (#28).
+  const gasRecord=stats.engine?{engine:installedPlant,mods:[...stats.engine.mods]}:null;
+  const plantData = {name:gasRecord?"Engine":"Power unit",type:"component",system:{kind:"plant",location:"frontPlant",weight:0,cost:0,spaces:0,durability:{value:stats.plantDP,max:stats.plantDP},...(gasRecord?{gas:gasRecord}:{})}};
+  if (plant) await plant.update({"system.durability.max":stats.plantDP,"system.durability.value":Math.min(plant.system.durability.value,stats.plantDP),...(gasRecord?{"system.gas.engine":gasRecord.engine,"system.gas.mods":gasRecord.mods}:{})});
   else {
     if(!fresh)plantData.system.durability.value=0;
     // Created under an id chosen here, so only that document is looked for: a cancelled creation (no such document
@@ -2449,6 +2455,17 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="areaSweep")return areaSweep(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,crewActor,vehicleArc,requireWeaponMount,requireWeaponPower,aimingBonus,ammoUpdate,validateRollFormula,roll,saveEncounter});
   if(action==="jettisonSidecar")return jettisonSidecarAction(actor,payload,state,user,{crewActor,occupants,assertMovementComplete,applyControl,refreshInstalledPerformance,saveEncounter});
   if(action==="cycleBladePass")return cycleBladePassAction(actor,payload,state,user,{tokenFor,tokenPose,localState,assertMovementComplete,roll,applyControl,saveEncounter});
+  // A combustion engine's fuel tank or beam battery, added to a design before its first build (#28).
+  if(action==="fuelTank"||action==="beamBattery") {
+    if(state.active)throw new Error("Install equipment between encounters.");
+    if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
+    // Both belong to a combustion engine: an electric plant powers its own beam weapons and burns no fuel.
+    if(!isGasEngine(actor.system.design.plant))throw new Error("Choose a combustion engine as the design's power unit first.");
+    const part=action==="fuelTank"?fuelTankPart(payload.tank,payload.gallons):beamBatteryPart();
+    requireAllowedSource(action==="fuelTank"?"A fuel tank":"A beam battery",part.flags["ballistic-asphalt"].source,worldPublications());
+    await actor.createEmbeddedDocuments("Item",[part]);
+    return `${part.name} installed on ${actor.name}${action==="fuelTank"?", full":""}.`;
+  }
   if(action==="preset") {if(state.active)throw new Error("Install equipment between encounters.");if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);const preset=requireAllowedPreset(INSTALLABLE_PRESETS[choice(payload.preset,Object.keys(INSTALLABLE_PRESETS),"equipment preset")],worldPublications());if(preset.system.kind==="rollCage"&&(actor.system.initialized||actor.items.some(item=>item.system.kind==="plant")))throw new Error("An integral roll frame must be fitted before the vehicle's first build.");await actor.createEmbeddedDocuments("Item",[clone(preset)]);return `${preset.name} installed on ${actor.name}.`;}
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");

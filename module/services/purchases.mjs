@@ -6,6 +6,7 @@ import {requireAllowedPreset} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {FACINGS,originalConstruction,installedPlantType} from "../rules/construction.mjs";
+import {isGasEngine} from "../rules/gasoline.mjs";
 import {MAGAZINE_HARDWARE,MAGAZINE_HARDWARE_KINDS,fitMagazineHardware,magazineHardwareKey,magazinePlan,magazinePurchaseQuote,accessoryPlan,armorPlan,armorPurchaseQuote,createPaidModificationStock,installationProcedure,partPurchaseQuote,purchasedPlantPart,resolvePaidModificationInstall,sidecarArmorPlan,sidecarArmorPurchaseQuote,sidecarFramePart,sidecarFrameQuote,suspensionKitPart,suspensionUpgradeQuote,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
 import {maintenanceAttempt,maintenanceRequirements} from "../rules/maintenance.mjs";
 import {builtTires,removedTireEntry,tireRecord,tireTypeChange} from "../rules/tire-change.mjs";
@@ -206,6 +207,8 @@ export async function purchaseMagazine(actor,payload,state,user,roll,designFor,r
 export function plantPurchaseRequest(actor,payload={}) {
   if(actor.items.some(item=>item.system.kind==="plant"))throw new Error("Salvage the installed power unit before buying a replacement.");
   if((actor.system.service?.salvaged??[]).some(entry=>entry?.system?.kind==="plant"&&entry.arrivesCharged===true))throw new Error("A bought power unit is already waiting in the parts inventory; install it instead.");
+  // Buying a combustion engine is not built (#28); its vehicle may still be given an electric plant.
+  if(isGasEngine(payload.plant||actor.system.design.plant))throw new Error("A combustion engine cannot be bought through the paid services yet. Choose an electric power unit, or have the GM add the engine.");
   const part=purchasedPlantPart(actor.system.design,payload.plant||actor.system.design.plant);
   return {part,quote:accessoryPurchaseQuote(actor,part)};
 }

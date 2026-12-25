@@ -4,6 +4,12 @@ import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
+import {FUEL_TANKS,LASER_BATTERY,fuelTank,fuelTankItem,gasEngine,gasPerformance,isGasEngine,tankSpaces} from "./gasoline.mjs";
+
+// Every power unit a design can name: the electric plants and the combustion engines (Compendium 1990 pp. 52-53).
+export const isPlantKey=key=>Object.hasOwn(PLANTS,key)||isGasEngine(key);
+// A power unit's price: an electric plant's, or a combustion engine's with its modifications.
+export const plantPrice=(key,engineMods=[])=>isGasEngine(key)?gasEngine(key,engineMods).cost:PLANTS[choice(key,Object.keys(PLANTS),"power plant")][0];
 
 // Bare numeric construction relationships, Classic pp. 48-54. Original UI labels.
 export const BODIES = {
@@ -74,8 +80,8 @@ export function performance(power, weight) {
   return { acceleration: power < weight / 3 ? 0 : power < weight / 2 ? 5 : power < weight ? 10 : 15, topSpeed: Math.floor((360 * power / (power + weight)) / 2.5) * 2.5 };
 }
 
-export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0 }) {
-  choice(body, Object.keys(BODIES), "body"); choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
+export function construction({ body = "midsize", chassis = "standard", suspension = "heavy", plant = "car3", tire = "resistant", wheels, armor = {}, armorType = "plastic", metal = {}, metalFinish = "plain", crew = 1, gunners = 0, passengers = 0, tripodOperators = 0, items = [], budget = 0, steelbelt = false, radial = false, offroad = false, tireFireproof = false, reversed = false, sidecar = "", sidecarSide = "right", sidecarSuspension = "light", sidecarArmorType = "plastic", sidecarMetalFinish = "plain", sidecarArmor = {}, sidecarMetal = {}, sidecarPassenger = false, sidecarAttached = true, conditions={}, speed=0, engineMods = [] }) {
+  choice(body, Object.keys(BODIES), "body"); if(!isPlantKey(plant))choice(plant, Object.keys(PLANTS), "plant"); choice(tire, Object.keys(TIRES), "tire");
   choice(chassis, ["light", "standard", "heavy", "extraHeavy"], "chassis"); choice(suspension, ["light", "improved", "heavy", "offroad"], "suspension"); choice(armorType, Object.keys(ARMOR), "armor type");
   [crew, gunners, passengers, tripodOperators].forEach(value => finite(value, "Crew count", { min: 0, integer: true }));
   if (tripodOperators > gunners) throw new Error("Count each vehicle tripod operator among the vehicle's gunners.");
@@ -83,7 +89,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   wheels ??= cycle ? 2 : trike ? 3 : 4;
   finite(wheels, "Wheels", { min: 2, max: 6, integer: true }); nonnegative(budget, "Budget");
   const [baseCost, baseWeight, load, spaces, cargoSpaces, armorCost, armorWeight] = BODIES[body];
-  const [plantCost, plantWeight, plantSpaces, plantDP, power] = PLANTS[plant];
+  // A combustion engine carries its modifications in its own price, weight, spaces and power (Compendium 1990 pp. 52-53).
+  // An electric plant has none: modifications left in a design from an engine it no longer names are not read.
+  const gas=isGasEngine(plant),engine=gas?gasEngine(plant,engineMods):null;
+  const [plantCost, plantWeight, plantSpaces, plantDP, power] = engine?[engine.cost,engine.weight,engine.spaces,engine.dp,engine.power]:PLANTS[plant];
   const [loadMultiplier, chassisCost] = {light:[0.9,-0.2],standard:[1,0],heavy:[1.1,0.5],extraHeavy:[1.2,1]}[chassis];
   const suspensionIndex = ["light", "improved", "heavy", "offroad"].indexOf(suspension);
   const suspensionCost = (small ? [0,1,2,3] : [0,1,1.5,5])[suspensionIndex];
@@ -165,11 +174,27 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     else if (data.mount !== "turret") usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo") mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
   }
+  // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the
+  // installed tanks share their space, none for the first 5 gallons and one for each 10 gallons or part after.
+  const tankErrors=[];let tankGallons=0,tanks=0;
+  for(const item of mainItems.filter(fuelTankItem)) {
+    const data=item.system??item,record=data.gas;
+    if(record===null||typeof record!=="object"||!Object.hasOwn(FUEL_TANKS,record.tank)||!Number.isSafeInteger(record.gallons)||record.gallons<1){tankErrors.push("A fuel tank needs a type and a whole number of gallons.");continue;}
+    if((data.quantity??1)!==1)tankErrors.push("Record each fuel tank as a separate item.");
+    const tank=fuelTank(record.tank,record.gallons);
+    weight+=tank.weight+tank.fuelWeight;cost+=tank.cost+tank.fuelCost;
+    if(data.location==="cargo")tankErrors.push("Install a fuel tank in the vehicle, not in cargo.");
+    else{tankGallons+=record.gallons;tanks++;}
+  }
+  usedSpaces+=tankSpaces(tankGallons);
+  if(sidecarItems.some(item=>fuelTankItem(item)||(item.system??item).kind==="laserBattery"))tankErrors.push("Install fuel tanks and beam batteries in the main vehicle, not on a sidecar.");
   if (body === "van" || (body === "pickup" && weight > 5500)) handlingClass--;
   const activeItems = sidecarAttached ? items : mainItems;
   handlingClass+=equipmentHandling(activeItems.map(item=>({system:item.system??item})),conditions,speed,{body,reversed});
   cost += new Set(items.filter(item=>item.type==="weapon"&&(item.system??item).link).map(item=>(item.system??item).link)).size*50;
-  const errors = [...guardErrors];
+  const errors = [...guardErrors,...tankErrors,...(engine?.errors??[])];
+  if(gas&&!tanks)errors.push("A combustion engine needs an installed fuel tank.");
+  if(mainItems.some(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location==="cargo"))errors.push("Install a beam battery in the vehicle, not in cargo.");
   let sidecarResult = null;
   if (sidecar) {
     choice(sidecarArmorType, Object.keys(ARMOR), "sidecar armor type");
@@ -234,7 +259,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const shopCases=items.filter(item=>(item.system??item).kind==="portableShopCase").map(item=>item.system??item);
   if(shopCases.some(data=>(data.quantity??1)!==1))errors.push("Record each portable shop case as a separate item.");
   if(shopCases.reduce((total,data)=>total+(data.quantity??1),0)>4)errors.push("A portable shop has only four cases.");
-  if (small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
+  if (!gas && small !== plant.startsWith("cycle")) errors.push("The power plant does not match the vehicle family.");
   if (radial && offroad) errors.push("Radial and off-road tire options cannot be combined.");
   if (crew - gunners !== 1) errors.push("Allocate one driver and count each gunner among the crew.");
   if (weight > load * loadMultiplier) errors.push("Maximum chassis load exceeded.");
@@ -251,7 +276,11 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
   if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);
-  const stats = performance(power, totalWeight);
+  // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
+  // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.
+  const stats = gas ? gasPerformance(power, totalWeight) : performance(power, totalWeight);
   if (!stats.acceleration) errors.push("Insufficient power to move the loaded vehicle.");
-  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: small ? plantDP * 25 : plantSpaces * 50, ...stats, errors, valid: errors.length === 0 };
+  else if (engine) stats.acceleration += engine.acceleration;
+  const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);
+  return { weight: Math.round(totalWeight), cycleWeight: Math.round(weight), sidecar: sidecarResult, cost: Math.round(cost), maxLoad: Math.floor(load * loadMultiplier), spaces, usedSpaces, cargoSpaces, cargoUsed, handlingClass, tireDP, tireCost, tireWeight, wheels, plantDP, power, powerCapacity: gas ? batteries * LASER_BATTERY.powerUnits : small ? plantDP * 25 : plantSpaces * 50, ...(engine?{engine:{mods:engine.mods,mpg:engine.mpg,laggedAcceleration:engine.laggedAcceleration,tankGallons}}:{}), ...stats, errors, valid: errors.length === 0 };
 }

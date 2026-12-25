@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Combustion engines from the Compendium, second edition (1990), for worlds
+  that allow it (pp. 52-53, 55, 83). The designer offers thirteen engines,
+  seven engine modifications, four kinds of fuel tank and a beam battery. In
+  play a damaged engine or tank can start a fire, a hit engine rolls on the
+  fault table, a breached tank leaks, and a burning vehicle can explode.
+  Fuel use, refuelling and buying these parts after the first build are not
+  built yet.
 - In a stopped vehicle whose driver is out, someone else aboard can take the
   driver's seat in five turns (Classic p. 30). The driver is put out beside the
   vehicle.
