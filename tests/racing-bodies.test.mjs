@@ -22,7 +22,8 @@ test("the three racing bodies carry the printed price, weight, load, spaces and 
   for(const key of ["funnyCar","dragster"]){assert.equal(Object.hasOwn(BODIES,key),false);assert.equal(isRacingBody(key),false);}
   assert.equal(validSource(RACING_SOURCE),true);assert.equal(RACING_SOURCE.page,75);
   // They are cars: a car's counter, four wheels and the driver's car skill.
-  for(const key of Object.keys(RACING_BODIES)){assert.equal(vehicleFamily(key),"car");assert.deepEqual(counterSize(key),counterSize("midsize"));assert.equal(wheelPositions({},4).length,4);}
+  for(const key of Object.keys(RACING_BODIES)){assert.equal(vehicleFamily(key),"car");assert.deepEqual(counterSize(key),counterSize("midsize"));}
+  assert.equal(wheelPositions({body:"sprint"},4).length,4);
 });
 
 test("a racing body's suspension is in its price and sets handling class 5, or 6 for the open-wheel racer",()=>{
