@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
-import {GUNNER_SOFTWARE,softwareFor,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue} from "../module/rules/computer-gunner.mjs";
+import {GUNNER_SOFTWARE,softwareFor,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,softwareFitted,softwareGunner} from "../module/rules/computer-gunner.mjs";
 import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 
@@ -24,6 +24,11 @@ test("the package as printed, and which gunner runs it",()=>{
   const g1=part("g1",{kind:"computerGunner"}),g2=part("g2",{kind:"computerGunner"}),s1=part("s1",{kind:"gunnerSoftware"}),s2=part("s2",{kind:"gunnerSoftware",scrambled:true});
   assert.deepEqual([softwareModifier([g1,g2],g1),softwareModifier([g1,g2,s1],g1),softwareModifier([g1,g2,s1],g2),softwareModifier([g1,g2,s1,s2],g2)],[0,1,0,-2]);
   assert.equal(softwareFor([g1,s1],g1).id,"s1");
+  // A destroyed package does not hand the next one to its gunner; a spare serves nobody.
+  const dead=part("s0",{kind:"gunnerSoftware",durability:{value:0,max:1}});
+  assert.deepEqual([softwareModifier([g1,g2,dead,s2],g1),softwareModifier([g1,g2,dead,s2],g2)],[0,-2]);
+  assert.deepEqual([softwareGunner([g1,s1,s2],s1)?.id,softwareGunner([g1,s1,s2],s2)],["g1",null]);
+  assert.deepEqual(softwareFitted([g1,dead,s1,part("c",{kind:"gunnerSoftware",location:"cargo"})]).map(item=>item.id),["s0","s1"]);
   assert.equal(softwareFor([g1,part("s",{kind:"gunnerSoftware",location:"cargo"})],g1),null);
   assert.equal(softwarePackages([part("s",{kind:"gunnerSoftware",durability:{value:0,max:1}})]).length,0);
   // One chance in six.

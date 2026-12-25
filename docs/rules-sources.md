@@ -9885,8 +9885,9 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - When the power plant is hit, there is 1 chance in 6 that the package is scrambled. Its +1 then becomes -2.
 
 **Decisions, for Sacha to confirm.**
-- One package serves one computer gunner. A vehicle's fitted computer gunners take its working packages in the
-  order they appear on the sheet.
+- One package serves one computer gunner. A vehicle's fitted computer gunners take its fitted packages in the
+  order they appear on the sheet, so a gunner whose own package is destroyed does not take another's. A spare
+  package is rolled for with the rest.
 - The 1 chance in 6 is a roll of 1 on one die.
 - The roll is made at the end of a turn in which damage reached the power plant, once a turn for each working
   package, however many hits there were. Classic's fire check for a damaged plant is timed the same way.

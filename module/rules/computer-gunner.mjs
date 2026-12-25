@@ -61,11 +61,17 @@ export function gunnerFireRefusal({order,turn,phase}) {
 export const SOFTWARE_KIND="gunnerSoftware";
 export const GUNNER_SOFTWARE=Object.freeze({cost:2500,bonus:1,scrambled:-2,scrambleOn:1});
 export const softwarePackages=items=>items.filter(item=>data(item).kind===SOFTWARE_KIND&&data(item).location!=="cargo"&&(data(item).durability?.value??0)>0);
-// The package a gunner runs: the vehicle's fitted gunners take its working packages in order, one each. Null without.
+// Every package fitted, working or not, in the sheet's order.
+export const softwareFitted=items=>items.filter(item=>data(item).kind===SOFTWARE_KIND&&data(item).location!=="cargo");
+// The package a gunner runs: the vehicle's fitted gunners take its fitted packages in order, one each, so losing one
+// package does not hand another gunner's to it. Null without one, or when its own is destroyed.
 export function softwareFor(items,gunner) {
   const index=items.filter(item=>isComputerGunner(item)&&data(item).location!=="cargo").findIndex(entry=>id(entry)===id(gunner));
-  return index<0?null:softwarePackages(items)[index]??null;
+  const pack=index<0?null:softwareFitted(items)[index]??null;
+  return pack&&(data(pack).durability?.value??0)>0?pack:null;
 }
+// The gunner a fitted package serves, or null for a spare.
+export const softwareGunner=(items,pack)=>items.filter(item=>isComputerGunner(item)&&data(item).location!=="cargo")[softwareFitted(items).findIndex(entry=>id(entry)===id(pack))]??null;
 // What its software does for a gunner's roll.
 export const softwareModifier=(items,gunner)=>{const pack=softwareFor(items,gunner);return !pack?0:data(pack).scrambled===true?GUNNER_SOFTWARE.scrambled:GUNNER_SOFTWARE.bonus;};
 // Whether this die scrambles a package.
