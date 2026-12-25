@@ -34,6 +34,9 @@ test("parts lost with the power plant keep their DP on record when a protector i
   assert.deepEqual(surgeLosses(items,["ext","radar"]),[{_id:"ext","system.durability.value":0},{_id:"radar","system.durability.value":0}]);
   // With one, each keeps the DP it had.
   assert.deepEqual(surgeLosses([...items,protector()],["ext","radar"]),[{_id:"ext","system.durability.value":0,"system.surgeHeld":2},{_id:"radar","system.durability.value":0,"system.surgeHeld":1}]);
+  // A stale mark is cleared when a part is lost with no protector working.
+  assert.deepEqual(surgeLosses([plant(0),part("ext",{kind:"extinguisher",surgeHeld:1})],["ext"]),[{_id:"ext","system.durability.value":0,"system.surgeHeld":0}]);
+  assert.equal(surgeHeld(part("ext",{kind:"extinguisher",location:"cargo",durability:{value:0,max:1},surgeHeld:1})),false,"a part packed as cargo is not listed as saved");
   // The protector is not itself lost with the plant.
   assert.equal(plantDependentLosses([...items,protector()]).includes("surge"),false);
 });
