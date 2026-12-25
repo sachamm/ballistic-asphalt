@@ -2243,8 +2243,10 @@ async function advancePhase(user,payload) {
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
-    if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state),...await settleStoppedCrash(actor,state));
+    if(actor?.type==="vehicle")summaries.push(...await returnControl(actor,state));
     if(scheduled&&actor.system.turnState?.airborne==null&&scheduled.at<=phaseStamp(state)){await actor.update({"system.speed":Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-scheduled.amount),"system.turnState.deceleration":null});await refreshHandlingEquipment(actor);}
+    // After the scheduled loss, which can be what stops it.
+    if(actor?.type==="vehicle")summaries.push(...await settleStoppedCrash(actor,state));
   }
   if(state.phase===1)for(const uuid of state.participants) {
     const actor=await fromUuid(uuid);
@@ -2889,11 +2891,13 @@ async function recoverSpin(actor,payload,state,user) {
   const said=`${actor.name}: spinout recovery at handling -6, ${target===0?"no roll needed":target===7?"impossible at this speed":`1d6 ${die}, target ${target}`}`;
   // The T-stop's own control dice come before the one write below.
   const {rotation}=tokenPose(token).pose,travel=ready().crash.travelHeading,facing=spinFacing(rotation,travel);
-  let outcome=null,special=null;
+  let outcome=null,special=null,extra=0;
   if(check.success&&facing==="sideways") {
     const difficulty=Math.ceil(speed/10),crashModifier=Math.ceil(speed/20);
     special={kind:"tStop",direction:spinTurn(rotation,travel),initialSpeed:speed,lost:0,difficulty,crashModifier,controlDifficulty:difficulty,travelHeading:travel,notBefore:phaseStamp(state)};
-    outcome=await controlOutcome({...controlFacts(state,travel,token)(actor),crash:null},difficulty,1,state,roll,{road:false,crashModifier});
+    // A blinded or substitute driver finds it harder, as with any maneuver.
+    extra=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:true})+substituteDifficulty(actor.system,true);
+    outcome=await controlOutcome({...controlFacts(state,travel,token)(actor),crash:null},difficulty+extra,1,state,roll,{road:false,crashModifier});
   }
   if(JSON.stringify([ready().crash,actor.system.speed,tokenPose(token).pose])!==before)throw new Error("The vehicle changed while recovering from the spinout; try again.");
   const local=localState(actor,state),used=substituteOf(actor.system)?{controlsUsed:controlsUsedMark(actor.system,state)}:{};
@@ -2902,7 +2906,7 @@ async function recoverSpin(actor,payload,state,user) {
   if(check.success&&facing==="sideways") {
     Object.assign(turn,{special,specialAimBlocked:true,maneuvered:true});
     if(outcome.crash)Object.assign(turn,{special:null,crash:clone(outcome.crash),firePenalty:outcome.crash.firePenalty});
-    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}: ${outcome.summary}`;
+    result=`the spin stops with the vehicle sideways, so it goes into a T-stop at D${special.difficulty}${extra?`+${extra}`:""}: ${outcome.summary}`;
   } else if(check.success&&facing==="backward") {
     Object.assign(turn,{spinReverse:true,lastDirection:-1});result="the spin stops with the vehicle facing backward: it now moves in reverse";
   } else if(check.success){Object.assign(turn,{lastDirection:1});result="the spin stops and the vehicle drives on";}

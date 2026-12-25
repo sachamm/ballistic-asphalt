@@ -110,3 +110,13 @@ test("a rolling vehicle ignores its driver and slows by 20 mph a turn, driver or
   f.p.system.health.value=1;for(let phase=0;phase<5;phase++){f.spent();await phases(1);}
   assert.equal(f.a.system.speed,20);
 });
+
+test("a crash ends in the same phase its scheduled speed loss stops the vehicle",async()=>{
+  const f=await crashing({kind:"roll",speed:10,rollSide:4});f.a.system.turnState.deceleration={amount:10,at:1};f.spent();
+  assert.match(await phases(1),/rolling, on its wheels and drivable/);assert.equal(f.a.system.speed,0);assert.equal(f.a.system.turnState.crash,null);
+});
+
+test("a blinded driver's forced T-stop is harder",async()=>{
+  const f=await crashing();f.a.system.handling=6;f.p.system.personalEffects={blind:10,stunned:0,unconscious:0,gasMild:0,gasSevere:0};d6(6);
+  assert.match(await f.recover(),/T-stop at D4\+3/);assert.equal(f.a.system.handling,-1);
+});

@@ -860,7 +860,8 @@ test("a delayed stop detail of a hit no longer at the queue head never replaces 
 });
 
 test("a cancelled wheel-loss crash keeps its direction and vault dice too",async()=>{
-  const run=await sameDiceOnRetry(crashFixture,run=>run.b,update=>"system.turnState.crash" in update,"cancel",6,1);
+  // Moving: a stopped vehicle's crash ends with the phase.
+  const run=await sameDiceOnRetry(moving(crashFixture),run=>run.b,update=>"system.turnState.crash" in update,"cancel",6,1);
   const crash=run.b.system.turnState.crash;
   assert.ok(crash.direction!==undefined||crash.remaining>0,"the fixture's crash rolls a direction or vault die");
 });
