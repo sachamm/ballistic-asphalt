@@ -8,8 +8,6 @@ const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
 export const DROPPED_KINDS=["mine","improvedMine","spikes","oil","burningOil","smoke","paint"];
-// The road field a dropped weapon lays: its own kind, or a tear gas cloud from a
-// smoke dispenser loaded with tear gas (Classic p. 33).
 // The counter a dropped weapon lays, in inches along and across the vehicle's path: half an inch square for
 // mines and spikes, 1 by 1/2 for the rest. A heavy-duty dispenser's is twice as long and twice as wide
 // (Compendium 1990, p. 79).
@@ -18,6 +16,8 @@ export function droppedFieldSize(data) {
   const length=["mine","improvedMine","spikes"].includes(data.kind)?0.5:1,heavy=data.heavyField===true&&HEAVY_FIELD_KINDS.includes(data.kind);
   return {length:heavy?length*2:length,width:heavy?1:0.5};
 }
+// The road field a dropped weapon lays: its own kind, or a tear gas cloud from a
+// smoke dispenser loaded with tear gas (Classic p. 33).
 export const droppedFieldKind=data=>data.kind==="smoke"&&data.gasLoad===true?"irritant":data.kind;
 export const AERO_KINDS=["spoiler","airdam"];
 // Real and decoy ram faces both follow the front armor (Classic pp. 57-58).

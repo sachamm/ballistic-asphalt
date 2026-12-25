@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Training paint rounds (Compendium, second edition, 1990, p. 90), for worlds
+  that allow it: nine guns and launchers at $1 a round and five rockets at
+  half price. A hit is reported and does nothing.
 - Racing from Dueltrack (1986, pp. 29-30), for worlds that allow it: hire a
   pit crew, take timed pit stops for fuel and tires during an encounter, and
   record a race result's prize, prestige and skill points on a character.
