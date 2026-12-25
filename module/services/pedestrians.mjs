@@ -12,6 +12,9 @@ import {counterCorners,overlaps,sweptPoses} from "../rules/geometry.mjs";
 import {resizePedestrianCounters} from "./counters.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
 import {choice} from "../rules/validation.mjs";
+import {moveOnGround} from "./ground-move.mjs";
+import {savedPositionTolerance} from "../rules/fixed-obstacle-collision.mjs";
+import {amendError} from "./gm-notice.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
 export async function startPedestrian(actor,state) {
@@ -120,8 +123,17 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   // A rubble step is the whole turn's movement (p. 37): the turn's budget is
   // recorded as used up, so turn-wide limits such as melee's see a full move.
   const turnMoved=(sameTurn?data.turnMoved??0:0)+0.25;
-  await actor.update({"system.pedestrian":replace({...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]})});
-  await updatePose(token,preview,geometry.scale);
+  // The record and the counter are two documents. Each write is confirmed by reading it back, as for a vehicle's ordinary move (#98, #35): a counter
+  // that does not move puts the record back, so nothing is spent and nothing below runs. The counter is compared within the Token's pixel rounding.
+  const priorRecord=foundry.utils.deepClone(data),nextRecord={...data,...(rubble.length?{rubbleTurn:movementTurn}:{}),ditchClimb:null,...(bunker.length?{cover:"safe",bunker:bunker.join(", ")}:{}),movedPhase:pedestrianPhase(state),phase:pedestrianPhase(state),spent:spent+0.25,movementTurn,turnMoved,turnBudget:rubble.length?turnMoved:Math.max(sameTurn?data.turnBudget??0:0,data.pace==="crawl"?0.5:pedestrianSpeed(actor.system)/10),sprintedPhase:data.sprintedPhase||data.pace==="sprint",trace:[...(data.trace??[]),...path]};
+  const inches=at=>`${Math.round(at.x*1000)/1000} in, ${Math.round(at.y*1000)/1000} in`,near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=savedPositionTolerance(geometry.scale);
+  try{await moveOnGround({name:actor.name,subject:"pedestrian",readTurn:()=>actor.system.pedestrian??{},turnState:nextRecord,saveTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(nextRecord))}),restoreTurn:()=>actor.update({"system.pedestrian":replace(foundry.utils.deepClone(priorRecord))}),moveToken:()=>updatePose(token,preview,geometry.scale),readToken:()=>tokenPose(token).pose,original:geometry.pose,intended:preview,samePosition:near,where:inches});}
+  catch(error) {
+    // The counter moved, though not where planned: movement has begun this phase.
+    // The record already holds what the intended square gave (cover, a bunker, rubble, a ditch left), so the GM checks that too.
+    if(error.adjusted){error=amendError(error,text=>`${text} The pedestrian's cover, rubble and ditch records are those of the intended square: check them as well.`);state.movementStarted=true;try{await saveEncounter(state);}catch{throw amendError(error,text=>`${text} The encounter's record that movement has begun was not saved either.`);}}
+    throw error;
+  }
   const terrainNotes=[...(halved?[`${HALF_SPEED_NOTE}: ${water.water.map(region=>`${region.name} (${region.depthFeet} ft)`).join(", ")}`]:[]),...(ditchesLeft(from,to).length?[`climbed out of ${ditchesLeft(from,to).map(ditch=>ditch.name).join(", ")}`]:[]),...(bunker.length?[`entered the pedestrian bunker ${bunker.join(", ")}: safe, but out of the event until the GM changes their cover`]:[])];
   const reports=[...terrainNotes,...notes,...await afterMove(actor,token,path,state)];
   state.movementStarted=true;await saveEncounter(state);

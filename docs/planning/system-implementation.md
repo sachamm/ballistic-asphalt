@@ -101,8 +101,8 @@ material and extracts in the external library.
   terrain writes; and a gate that stops a duplicate or interrupted chat command from
   running twice in one browser.
 - **Left:** operations that still write several documents without a marker or a
-  visible stop. #98 covers ground moves. On-foot steps write the Actor and then the
-  Token in the same unchecked way and belong in this audit.
+  visible stop. Ordinary ground moves (#98) and on-foot steps (#35) now confirm
+  each write; special-maneuver stages and crash movement do not yet.
 
 Audit each remaining multi-write operation and give it the first row that fits:
 
