@@ -46,8 +46,8 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | --- | --- | --- | --- |
 | Phases in a turn | Ten; faster than 100 mph moves 2" in some of them | Five; faster than 50 mph moves 2" in some (Classic p. 7) | 8 |
 | Hard braking | D3, D5 and D7 at 20, 25 and 30 mph; more goes straight to the crash table | Starts at 15 mph with D1, reaches D11 at 45 mph (Classic pp. 8–9) | 8 |
-| Top speed in reverse | 20 mph | One fifth of top speed (Classic p. 14) | 10 |
 | Control table | Handling 3 to −6, up to 200 mph, with other numbers | Handling 7 to −6, up to 300 mph (Classic p. 10) | 9 |
+| Top speed in reverse | 20 mph | One fifth of top speed (Classic p. 14) | 10 |
 | Crash tables for cars and cycles | Fewer results: no spinout, and a skid costs no speed | Classic pp. 17–18 | 11 |
 | Two-shot radar and wire-guided missiles | Heavier, dearer, half as fast; the wire-guided one needs a parked launcher | One shot each (Compendium p. 77) | 15 |
 | Tank gun | Six dice | Eight dice (Compendium p. 77) | 15 |
@@ -82,7 +82,7 @@ This was the whole game in 1985. The Compendium replaced it, so its numbers belo
 | Critical hits, as an option: a natural 12, or 11–12 when any roll hits, goes past armor or doubles damage | A world option and a new step in the attack | No | 18 |
 | Second power plant, also in a cargo area at extra cost | Two plants on one vehicle and a switch between them | No | 30 |
 | Tire chains | A tire accessory that lowers the ice penalty and removes the snow one | Part | 32 |
-| Luxury seating in a mini-bus | Passenger space (#28) | Data | 38 |
+| Luxury seating in a mini-bus | Passenger space (#28); [Truck Stop](truck-stop.md) has it for long buses | Data | 38 |
 | Quick collision rules | An alternative to the collision procedure we already have. Not worth building | No | 13, 47 |
 | Street scenery | Listed with [Sunday Drivers](sunday-drivers.md), which it repeats | Part | 56 |
 
