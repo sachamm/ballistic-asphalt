@@ -2,6 +2,7 @@
 import {PERSONAL_EFFECTS,effectDurations,addPersonalEffects,tickPersonalEffects,concussionEffects,flashEffects,irritantEffects} from "../rules/personal-effects.mjs";
 import {personalVision,wornVision,visionFeatures} from "../rules/personal-vision.mjs";
 import {finite,choice} from "../rules/validation.mjs";
+import {tearGasRoll} from "../rules/tear-gas.mjs";
 const names={unconscious:"Unconsciousness",stunned:"Controls disabled",blind:"Blindness",gasSevere:"Severe gas",gasMild:"Mild gas"};
 const log=(person,entry)=>[...(person.system.personalEffectLog??[]),entry].slice(-100);
 // The one update that adds temporary effects to a person, and its report.
@@ -14,6 +15,16 @@ export function afflictionUpdate(person,addition,{cause="exposure",phaseOffset=0
   else if(onFoot&&next.gasSevere>0)Object.assign(update,{"system.pedestrian.prone":true,"system.pedestrian.pace":"crawl","system.pedestrian.standingUntil":null});
   const effects=PERSONAL_EFFECTS.filter(key=>addition[key]>0).map(key=>`${names[key]} ${addition[key]/5} seconds`);
   return {update,report:`${person.name}: ${cause}; ${effects.join(", ")||"no temporary effect"}; health DP unchanged.`};
+}
+// One tear gas roll (Classic p. 36; Sacha, 2026-12-24, Q4) as one update: the
+// clocks and the log entry that records the roll. A roll milder than the
+// effect still running changes no clock and is only logged.
+export function tearGasUpdate(person,roll,{turn,phase}) {
+  const outcome=tearGasRoll(person.system.personalEffects,roll,{phase}),cause=`tear gas 1d6 ${roll}`;
+  if(!outcome.applies)return {update:{"system.personalEffectLog":log(person,{kind:"exposure",cause,turn,added:outcome.added,note:"milder than the effect still running"})},report:`${person.name}: ${cause}; milder than the effect still running, no change; health DP unchanged.`};
+  const planned=afflictionUpdate(person,outcome.added,{cause:`${cause}${outcome.restarted?", its time starts again":""}`,phaseOffset:1});
+  planned.update["system.personalEffectLog"]=planned.update["system.personalEffectLog"].map((entry,index,all)=>index===all.length-1?{...entry,turn}:entry);
+  return planned;
 }
 export async function afflictPerson(person,addition,options={}) {
   const {update,report}=afflictionUpdate(person,addition,options);

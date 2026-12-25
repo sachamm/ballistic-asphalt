@@ -276,7 +276,7 @@ function aboardThisToken(person,vehicle,token,state) {
   const seat=person.system.seatedVehicle??"";
   return seat?seat===vehicle.uuid:token.actorLink===true;
 }
-function cycleRiders(vehicle,token,state) {
+export function cycleRiders(vehicle,token,state) {
   if(vehicleFamily(vehicle.system.design?.body??"")!=="cycle")return [];
   const sidecar=(vehicle.system.design?.sidecar&&vehicle.system.sidecar?.attached&&vehicle.system.sidecar?.passengerId)||"",ids=new Set(),riders=[];
   for(const member of vehicle.system.crew??[]) {
@@ -302,7 +302,7 @@ function vehicleOccupants(vehicle,token,state) {
 // token can neither take pedestrian damage nor depend on token order. An
 // unlinked token resolves to its own synthetic actor UUID, which is an
 // independent pedestrian and never matches.
-function aboardUuids(scene,state) {
+export function aboardUuids(scene,state) {
   const ids=new Set();
   for(const token of scene.tokens.contents) {
     const vehicle=token.actor;if(vehicle?.type!=="vehicle")continue;
@@ -386,8 +386,8 @@ async function concussion(grenade,scene,state,deps,{inside=null}={}) {
     const all=obstacles(scene,deps.tokenPose,null,levels),gaps=openings(scene,levels),gapIds=new Set(gaps.map(gap=>gap.id)),solid=all.filter(segment=>!gapIds.has(segment.id)),aboard=aboardUuids(scene,state);
     const own=(segments,token)=>segments.filter(segment=>segment.id!==token.uuid);
     const lineBonus=(token,pose)=>grenadeFirstImpact(origin,pose,own(solid,token))?5:grenadeFirstImpact(origin,pose,gaps)?3:0;
-    // walls() leaves open doors out, so an open door shields nothing: a person
-    // within 1" through a doorway takes the 1 point (a window, a wall line, shields).
+    // An open door never shields: walls() leaves it out, so someone within 1"
+    // through a doorway takes the 1 point. A window is a wall line and shields.
     const shieldedFrom=(token,pose)=>Boolean(grenadeFirstImpact(origin,pose,own(all,token)));
     for(const token of scene.tokens.contents) {
       const actor=token.actor;if(!actor||!["driver","vehicle"].includes(actor.type)||!fieldReachesLevel(levels,levelOf(token)))continue;
@@ -456,8 +456,9 @@ async function flash(grenade,scene,state,deps,{inside=null}={}) {
     const solid=obstacles(scene,deps.tokenPose,null,levels).filter(segment=>!gaps.has(segment.id)),aboard=aboardUuids(scene,state);
     // Every command and phase-end path passes roadZones; only isolated resolver tests omit it.
     const clouds=deps.roadZones?sceneCloudVolumes(scene,scale,deps.roadZones,{state,kinds:["smoke","paint"]}):[];
-    // The line runs from the blast, on the floor of the grenade's own level, to
-    // the eyes: 5 ft above their counter for a person on foot, the body height
+    // The line runs from the blast, on the floor of the grenade's own level
+    // (every grenade records its thrower's or launcher's level, when the counter
+    // has one), to the eyes: 5 ft above their counter for a person on foot, the body height
     // for people aboard a vehicle.
     const lineOf=(token,pose,pedestrian)=>{
       if(grenadeFirstImpact(origin,pose,solid.filter(segment=>segment.id!==token.uuid)))return "blocked";
@@ -496,6 +497,8 @@ async function detonateInside(grenade,scene,state,deps) {
   if(!carrier)return `${grenade.type} grenade went off inside a vehicle that is no longer on its scene; GM resolves its effects.`;
   const pose=deps.tokenPose(token).pose;grenade.position={x:pose.x,y:pose.y};
   if(grenade.type==="concussion"||grenade.type==="flash"){const planned=await (grenade.type==="flash"?flash:concussion)(grenade,scene,state,deps,{inside:token});state.pending.push(...planned.hits);return planned.report;}
+  // Tear gas inside a vehicle has no ruling yet: nothing is applied or placed.
+  if(grenade.type==="irritant")return `irritant grenade went off inside ${carrier.name}: tear gas inside a vehicle is not automated (Classic p. 36 describes a cloud in the open); GM resolves its occupants' exposure. No cloud is placed.`;
   if(!interiorBlastPayload(grenade.type))return `${grenade.type} grenade went off inside ${carrier.name}; it does no blast damage, so nothing is damaged; GM resolves any other effect inside (no automatic cloud).`;
   const damage=await deps.roll("1d6"),cause="grenade blast inside the vehicle",hits=[],reports=[];
   for(const person of vehicleOccupants(carrier,token,state)) {
@@ -517,7 +520,7 @@ async function detonate(grenade,scene,state,deps) {
   const commit=()=>{if(planned){state.pending.push(...planned.hits);grenade.blastRoll=planned.roll;}};
   if(profile&&!profile.cloud){commit();return report;}
   const kind=profile?.cloud??grenade.type;
-  const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(grenade.level),flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
+  const created=await scene.createEmbeddedDocuments("Drawing",[{x:(point.x-size/2)*scale,y:(point.y-size/2)*scale,rotation:0,shape:{type:"r",width:size*scale,height:size*scale},fillType:1,fillColor:{smoke:"#737b89",paint:"#c9a34b",burningOil:"#292535",irritant:"#9aa86b"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(grenade.level),flags:{"ballistic-asphalt":{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn,grenade:grenade.id},state)}}}]);
   // A preCreate hook can veto creation and resolve with no document; treat that
   // as a failed write so nothing is queued and the grenade stays pending.
   if(!Array.isArray(created)||created.length!==1)throw new Error(`${grenade.type} grenade cloud was not created; ${planned?"no blast hits were queued and ":""}the grenade remains pending.`);
