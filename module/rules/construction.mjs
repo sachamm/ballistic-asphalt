@@ -8,6 +8,7 @@ import {boostedPlantCost,boostedPower,builtBoosters,BOOSTERS_LOCKED,builtCells,c
 import {STREAMLINE_COST,SLOPE_ARMOR_COST,shapedSpaces,streamlinedTopSpeed,builtShape,SHAPE_LOCKED,LIGHT_FRAME_COST,LIGHT_FRAME_WEIGHT,builtFrame,FRAME_LOCKED} from "./body-options.mjs";
 import {POD_KIND,podConstruction,podErrors,podded,podHandlingLoss,podTopSpeed,workingPods} from "./weapon-pods.mjs";
 import {droppedCargo,onRack,rackErrors} from "./cargo-racks.mjs";
+import {CARRIER_KIND,carrierConstruction,carrierErrors,carrierTopSpeed,fittedCarrier,inCarrier} from "./car-top-carrier.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody,vehicleFamily} from "./vehicles.mjs";
@@ -244,7 +245,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
       }
       // A packed spare and its attached magazines occupy the same cargo store.
       // Installed magazines still use interior space, including turret feeds.
-      if(data.location==="cargo"){if(!onRack(item))cargoUsed+=count;}else usedSpaces+=count;
+      if(data.location==="cargo"){if(!onRack(item)&&!inCarrier(item))cargoUsed+=count;}else usedSpaces+=count;
     }
     if(data.magazineSwitch)cost+=250*count;
     const ramWeight = data.kind === "ramplate" ? (armor.front ?? 0) * armorWeight * weightFactor / 2 + (metal.front ?? 0) * armorWeight * 5 / 2 : 0;
@@ -276,6 +277,10 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     if(data.kind===HUB_KIND&&data.location!=="cargo") {
       try{const hub=hubConstruction({body,reversed,wheels,armorType},data,ARMOR[armorType]);guard={weight:guard.weight+hub.weight,cost:guard.cost+hub.cost};}catch(error){guardErrors.push(error.message);}
     }
+    // A car-top carrier (Compendium 1990 p. 88) is priced and weighed by its size and its own armor.
+    if(data.kind===CARRIER_KIND&&data.location!=="cargo") {
+      try{const carrier=carrierConstruction(data);guard={weight:guard.weight+carrier.weight,cost:guard.cost+carrier.cost};}catch{/* reported with the other carrier errors */}
+    }
     // A weapon pod (Compendium 1990 p. 83) is priced and weighed by its size and its own armor.
     if(data.kind===POD_KIND&&data.location!=="cargo") {
       try{const pod=podConstruction(data);guard={weight:guard.weight+pod.weight,cost:guard.cost+pod.cost};}catch{/* reported with the other pod errors */}
@@ -289,7 +294,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     cost += (nonnegative(data.cost ?? 0, "Equipment cost") + ramCost + decoyCost + spikeCost + bladeCost + cageCost + brakeCost + shockCost + aeroCost + guard.cost + primaryAmmoCost) * count;
     const space = nonnegative(data.spaces ?? 0, "Equipment space") * count;
     // Cargo hung on a cargo rack is outside the body: the rack has its own eight spaces.
-    if (data.location === "cargo") { if (!onRack(item)) cargoUsed += space; }
+    if (data.location === "cargo") { if (!onRack(item) && !inCarrier(item)) cargoUsed += space; }
     // A weapon in a pod is outside the body: it takes no interior space and none of a facing's share.
     else if (data.mount !== "turret" && !podded(item)) usedSpaces += space;
     if (item.type === "weapon" && data.location !== "cargo" && !podded(item)) mountSpaces[data.mount ?? "front"] = (mountSpaces[data.mount ?? "front"] ?? 0) + space;
@@ -438,6 +443,7 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   errors.push(...hubErrors(items,{body}));
   errors.push(...podErrors(items,body));
   errors.push(...rackErrors(items,body));
+  errors.push(...carrierErrors(items,{body,spaces:bodySpaces,streamlined}));
   if(streamlined&&racing)errors.push("A racing body cannot be streamlined.");
   if(lightFrame&&racing)errors.push("A racing body cannot take a lightweight frame.");
   // One pod of a pair unbalances the vehicle (p. 83).
@@ -499,6 +505,8 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   if (streamlined) stats.topSpeed = streamlinedTopSpeed(stats.topSpeed);
   // Any pod costs a tenth of the top speed (p. 83), kept to the 2.5 mph steps top speeds use.
   if (workingPods(items).length) stats.topSpeed = podTopSpeed(stats.topSpeed);
+  // A car-top carrier takes a tenth off as well (Compendium 1990 p. 88).
+  if (fittedCarrier(items)) stats.topSpeed = carrierTopSpeed(stats.topSpeed);
   // Tire chains take 10 mph off the top speed (Catalog from Hell p. 89).
   if (tireChainsFitted(items)) stats.topSpeed = chainedTopSpeed(stats.topSpeed);
   const batteries=mainItems.filter(item=>(item.system??item).kind==="laserBattery"&&(item.system??item).location!=="cargo").reduce((total,item)=>total+((item.system??item).quantity??1),0);

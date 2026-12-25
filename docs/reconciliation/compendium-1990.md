@@ -176,7 +176,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Bulk ammunition box | New | Armored cargo container for ammunition | No | 88 |
 | Bumper trigger | New | Weapons fire on contact, before collision damage | No | 88 |
 | Camouflage net | New | Carried item; hiding is a referee matter | Data | 88 |
-| Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | No | 88 |
+| Roof carrier, three sizes, and a dummy | New | Own armor on five sides, speed penalty, cargo only | Part: the three sizes, their armor, the speed loss and the hit; no dummy carrier and no explosive bolts | 88 |
 | Navigation computer, galley, bunks, long-distance radio, satellite station, vehicle camera, sound systems, tow bar, mannequins | New | Mostly description, cost and weight | Data | 88–92 |
 | Convertible top; sunroof | New | Crew exposed from above; firing arcs for crew | No | 89, 92 |
 | Remote ignition; second driver position | New | Control handed between positions | No | 89 |
