@@ -291,8 +291,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
 - [x] Broaden the search to third-party archives and acquire 19 reference PDFs;
   record edition findings, text extraction status and checksums outside Git.
 - [ ] Finish the [remaining reference acquisitions](third-party-references.md),
-  including original Pocket Box, first Compendium, exact Crash City, Boat Wars,
-  Aeroduel, Best of ADQ, atlases 5/7 and Expansion Sets 7/8.
+  Aeroduel and Boat Wars first, then Best of ADQ and atlases 5/7. Expansion Sets 7/8
+  can wait; original Pocket Box, first Compendium and Crash City can be dropped.
 - [x] OCR image-only and poor-text references and prepare information-only copies:
   [46 sources, 737 OCR pages and source-linked ingestion chunks](reference-ingestion.md).
 - [x] Prepare Sacha's supplied Catalog from Hell as information-only text and
