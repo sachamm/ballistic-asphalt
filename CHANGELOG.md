@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Automatic targeting (Compendium, second edition, 1990, p. 87), for worlds
+  that allow it: a unit with laser or radar sensors. A connected weapon fires
+  by itself, at the end of the phase, on a vehicle or pedestrian that comes
+  inside its critical range and arc. The friend-or-foe identifier (p. 89)
+  holds that fire, and a computer gunner's, on a vehicle with the same
+  password.
+
 - Guided missiles (Compendium, second edition, 1990, p. 77), for worlds that
   allow them: the radar-guided and the wire-guided missile. A missile is not
   rolled for when fired. It flies 4 inches at the end of each phase and is

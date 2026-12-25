@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Compendium, second edition (1990), pp. 87 and 89: automatic targeting and the friend-or-foe identifier (#27 step
+// 10). Numbers were read from the page images. The fixture's dice always show 3.
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {scene,driver,vehicle,token,gun,command,phases,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
+import {execute,encounter} from "../module/services/gameplay.mjs";
+import {PRESETS} from "../module/data/equipment.mjs";
+import {ATAD,ATAD_SOURCE,IFF_SOURCE,atadUnit,atadWeapon,atadConnected,atadRange,atadSensors,atadCost,atadEntered,atadSees,iffCode,iffFriend,iffPassword} from "../module/rules/automatic-targeting.mjs";
+import {ATAD_AFTER_BUILD} from "../module/services/automatic-targeting.mjs";
+import {equipmentGateFor} from "../module/rules/equipment-gating.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
+
+const BOOK="compendium-2e-1990";
+const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
+beforeEach(resetGameplay);
+const part=(id,system)=>({id,type:"component",system:{location:"equipment",durability:{value:1,max:1},...system}});
+const weapon=(id,extra={})=>({id,type:"weapon",system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"front",atadRange:-1,...extra}});
+
+test("the unit and the identifier as printed",()=>{
+  assert.deepEqual([ATAD_SOURCE,IFF_SOURCE],[{publication:BOOK,page:87},{publication:BOOK,page:89}]);
+  assert.deepEqual(ATAD,{cost:4000,sensor:1000,maxRange:10});
+  const row=key=>{const {kind,sensor,cost,weight,spaces}=PRESETS[key].system;return [kind,sensor,cost,weight,spaces,PRESETS[key].flags["ballistic-asphalt"].source.page];};
+  assert.deepEqual(row("atadLaser"),["atad","laser",4000,0,0,87]);
+  assert.deepEqual(row("atadRadar"),["atad","radar",4000,0,0,87]);
+  assert.deepEqual(row("iff"),["iff",undefined,200,0,0,89]);
+  assert.deepEqual(equipmentGateFor("atadLaser").readyActions,["automaticTargeting"]);
+  assert.deepEqual(equipmentGateFor("iff").readyActions,["setIffCode"]);
+});
+
+test("a sensor is paid for each connected weapon, or once for a working link's connected weapons",()=>{
+  const unit=part("u",{kind:"atad",sensor:"laser"}),a=weapon("a",{atadRange:5}),b=weapon("b",{atadRange:0}),c=weapon("c");
+  assert.deepEqual([atadConnected(a),atadConnected(b),atadConnected(c)],[true,true,false]);
+  assert.deepEqual([atadSensors([unit,a,b,c]),atadCost([unit,a,b,c])],[2,6000]);
+  const link=part("l",{kind:"weaponLink",linkMembers:["a","b"]});
+  assert.deepEqual([atadSensors([unit,a,b,c,link]),atadCost([unit,a,b,c,link])],[1,5000]);
+  link.system.durability.value=0;
+  assert.equal(atadSensors([unit,a,b,c,link]),2);
+  assert.equal(atadCost([unit,c]),4000);
+  assert.equal(atadWeapon(weapon("m",{missileGuidance:"radar"})),false);
+  assert.equal(atadWeapon(weapon("p",{personal:true})),false);
+  assert.equal(atadUnit([part("u",{kind:"atad",durability:{value:0,max:1}})]),null);
+  assert.deepEqual([atadRange(0),atadRange(10),atadRange(2.5)],[0,10,2.5]);
+  assert.throws(()=>atadRange(10.5),/Critical range/);assert.throws(()=>atadRange(-1),/Critical range/);assert.throws(()=>atadRange(undefined),/Critical range/);
+});
+
+test("the weapon fires on what has come inside, nearest first, and not on what was there when it first looked",()=>{
+  const inside=[{uuid:"far",range:8},{uuid:"near",range:2},{uuid:"old",range:1}];
+  assert.deepEqual(atadEntered(undefined,inside),[]);
+  assert.deepEqual(atadEntered(["old"],inside).map(entry=>entry.uuid),["near","far"]);
+  assert.deepEqual(atadEntered(["old","near","far"],inside),[]);
+  assert.deepEqual([atadSees("laser",0),atadSees("laser",0.5),atadSees("radar",3)],[true,false,true]);
+});
+
+test("the identifier knows a vehicle that holds the same password",()=>{
+  const iff=code=>[part("i",{kind:"iff",passcode:code})];
+  assert.equal(iffFriend(iff("amber"),iff("amber")),true);
+  assert.equal(iffFriend(iff("amber"),iff("green")),false);
+  assert.equal(iffFriend(iff("amber"),[]),false);
+  assert.equal(iffFriend(iff(""),iff("")),false,"no password recognizes nobody");
+  assert.equal(iffFriend(iff("amber"),[part("i",{kind:"iff",passcode:"amber",durability:{value:0,max:1}})]),false);
+  assert.equal(iffCode([part("i",{kind:"iff",passcode:" amber ",location:"cargo"})]),"");
+  assert.equal(iffPassword("  amber "),"amber");
+  assert.throws(()=>iffPassword("x".repeat(41)),/40 characters/);assert.throws(()=>iffPassword(7),/password/);
+});
+
+// A watching vehicle facing up the scene and another `inches` ahead of it. The watcher has a gun and a unit.
+async function field(inches,{sensor="atadLaser",own=[],theirs=[]}={}) {
+  allow();
+  const p=driver("Watcher"),q=driver("Intruder"),a=vehicle("Guard",p),b=vehicle("Runner",q);game.actors.push(p,q,a,b);
+  const weapon=await gun(a),source=token(a,400,3000,0),target=token(b,400,3000-inches*100,0);canvas.scene=scene;
+  for(const preset of [sensor,...own])await command("preset",a,{preset});
+  for(const preset of theirs)await command("preset",b,{preset});
+  const find=(actor,kind)=>actor.items.contents.find(item=>item.system.kind===kind);
+  return {p,q,a,b,weapon,source,target,unit:find(a,"atad"),find,place:distance=>{target.y=3000-distance*100;}};
+}
+
+test("connecting a weapon costs $1,000 on the unit, a new distance costs nothing, and the owner cannot do it after the build",async()=>{
+  const f=await field(20);
+  await assert.rejects(command("connectAtad",f.a,{itemId:f.unit.id,connected:true,range:5}),/installed vehicle weapon/);
+  await assert.rejects(command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:11}),/Critical range/);
+  assert.match(String(await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5})),/watching 5 inches \(\$1000 for each weapon or linked set\)\. The unit now costs \$5000/);
+  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost],[5,5000]);
+  assert.match(String(await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5})),/already watching 5/);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:8});
+  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost],[8,5000]);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:false});
+  assert.deepEqual([f.weapon.system.atadRange,f.unit.system.cost],[-1,4000]);
+  await command("build",f.a);
+  await assert.rejects(execute({action:"connectAtad",actorUuid:f.a.uuid,payload:{itemId:f.weapon.id,connected:true,range:5}},owner),error=>error.message===ATAD_AFTER_BUILD);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:5});
+  // A new distance is free, so the owner may set it.
+  await execute({action:"connectAtad",actorUuid:f.a.uuid,payload:{itemId:f.weapon.id,connected:true,range:6}},owner);
+  assert.equal(f.weapon.system.atadRange,6);
+});
+
+test("in play the weapon fires by itself, at skill 0, when a vehicle comes inside its critical range, and once a turn",async()=>{
+  const f=await field(20);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  f.p.system.gunnery=3;
+  await command("start");
+  const rounds=f.weapon.system.ammunition.value;
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  f.place(5);
+  const report=String(await phases(1));
+  assert.match(report,/Automatic targeting: Guard, Test gun → Runner/);
+  assert.match(report,/"skill":0,"computer":0/);
+  assert.equal(f.weapon.system.ammunition.value,rounds-1);
+  assert.ok(!f.p.system.lastFired,"nobody's firing action is used");
+  // It stays inside: it has not come in again.
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  // Out and back in the same turn: the weapon has fired this turn.
+  f.place(20);await phases(1);
+  f.place(5);
+  assert.match(String(await phases(1)),/automatic targeting holds; the weapon has fired this turn/);
+  assert.equal(f.weapon.system.ammunition.value,rounds-1);
+  // Next turn, out and in again: it fires.
+  f.place(20);await phases(1);
+  f.place(4);
+  assert.match(String(await phases(1)),/Automatic targeting: Guard, Test gun → Runner/);
+  assert.equal(f.weapon.system.ammunition.value,rounds-2);
+});
+
+test("in play a vehicle already inside when the sensor first looks is not fired on, nor one outside the arc",async()=>{
+  const f=await field(4);
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  const rounds=f.weapon.system.ammunition.value;
+  assert.doesNotMatch(String(await phases(2)),/Automatic targeting/);
+  // Behind the watcher, inside the distance but out of a front weapon's arc.
+  f.target.y=3000+400;
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting/);
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+});
+
+test("in play the identifier holds fire on a vehicle with the same password, and a new critical range is a firing action",async()=>{
+  const f=await field(20,{own:["iff"],theirs:["iff"]});
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  assert.match(String(await command("setIffCode",f.a,{itemId:f.find(f.a,"iff").id,code:"amber"})),/password set/);
+  await command("setIffCode",f.b,{itemId:f.find(f.b,"iff").id,code:"amber"});
+  await assert.rejects(command("setIffCode",f.a,{itemId:f.weapon.id,code:"x"}),/friend-or-foe identifier/);
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  await assert.rejects(command("setIffCode",f.a,{itemId:f.find(f.a,"iff").id,code:"green"}),/between encounters/);
+  await assert.rejects(command("connectAtad",f.a,{itemId:f.weapon.id,connected:false}),/between encounters/);
+  const rounds=f.weapon.system.ammunition.value;
+  await phases(1);
+  f.place(5);
+  assert.match(String(await phases(1)),/Runner answers the friend-or-foe identifier; not fired on/);
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+  // A new distance: a firing action, and the sensor starts again from what is there now.
+  await assert.rejects(command("setAtadRange",f.a,{itemId:f.weapon.id,person:f.p.id,range:6}),/already watches 6/);
+  assert.match(String(await command("setAtadRange",f.a,{itemId:f.weapon.id,person:f.p.id,range:8})),/sets Test gun to watch 8 inches \(firing action\)/);
+  assert.equal(f.weapon.system.atadRange,8);
+  await assert.rejects(command("setAtadRange",f.a,{itemId:f.weapon.id,person:f.p.id,range:9}),/already used/);
+  assert.doesNotMatch(String(await phases(1)),/Automatic targeting|identifier/);
+});
+
+test("in play a radar sensor is hidden from by a working jammer, and does nothing while its own vehicle jams",async()=>{
+  const f=await field(20,{sensor:"atadRadar",theirs:["radarJammer"]});
+  await command("connectAtad",f.a,{itemId:f.weapon.id,connected:true,range:6});
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  await command("switchJammer",f.b,{person:f.q.id,on:true});
+  const rounds=f.weapon.system.ammunition.value;
+  await phases(1);
+  f.place(5);
+  // The fixture's die shows 3: hidden.
+  assert.match(String(await phases(1)),/Runner's radar jammer \(1d6 3\) hides it from automatic targeting/);
+  assert.equal(f.weapon.system.ammunition.value,rounds);
+  assert.equal(encounter().atad[`${f.a.uuid}|${f.weapon.id}|6`].length,1);
+});
+
+test("in play a computer gunner does not fire on a vehicle that answers the identifier",async()=>{
+  const f=await field(5,{own:["iff","computerGunner"],theirs:["iff"]});
+  const gunner=f.find(f.a,"computerGunner");
+  await command("linkComputerGunner",f.a,{itemId:gunner.id,weaponId:f.weapon.id});
+  await command("setIffCode",f.a,{itemId:f.find(f.a,"iff").id,code:"amber"});
+  await command("setIffCode",f.b,{itemId:f.find(f.b,"iff").id,code:"amber"});
+  await command("build",f.a);await command("build",f.b);
+  await command("start");
+  await command("orderComputerGunner",f.a,{itemId:gunner.id,person:f.p.id,targetUuid:f.target.uuid});
+  const rounds=f.weapon.system.ammunition.value;
+  await assert.rejects(command("computerGunnerFire",f.a,{itemId:gunner.id}),/answers the friend-or-foe identifier with the right password/);
+  f.find(f.b,"iff").system.passcode="green";
+  assert.match(String(await command("computerGunnerFire",f.a,{itemId:gunner.id})),/^Computer gunner fires\./);
+  assert.equal(f.weapon.system.ammunition.value,rounds-1);
+});

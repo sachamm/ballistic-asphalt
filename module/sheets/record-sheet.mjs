@@ -134,6 +134,7 @@ import {PLANT_BOOSTER_SOURCE} from "../rules/plant-boosters.mjs";
 import {POD_SOURCE,POD_ARMOR_MAX,bodyPodCapacity,podRows,podded} from "../rules/weapon-pods.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
 import {jammerFitted,jammerRecordOn,MISSILE_PHASES} from "../rules/guided-missiles.mjs";
+import {ATAD,ATAD_KIND,IFF_KIND,atadWeapon,atadConnected} from "../rules/automatic-targeting.mjs";
 import {isComputerGunner,gunnerWeapon,joinedWeapon,gunnerWeapons,gunnerOrder,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
 // The derived ledger balance; a malformed ledger is shown, not hidden.
 const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){return `unavailable (${error.message})`;}};
@@ -485,6 +486,9 @@ function recordSheet(Base) {
         clearStuckTransfer: function(event,target) {return this._command("clearStuckTransfer",{target:`stock:${target.dataset.stock}`});},
         installArmor: function(event,target) {return this._command("installArmor",{stock:target.dataset.stock,person:this._input("mechanic"),tools:this._input("serviceTools")});},
         assignAiming: function(event,target) {const row=target.closest("li");return this._command("assignAiming",{itemId:target.dataset.itemId,person:row.querySelector('[data-aiming-person]')?.value,weaponId:row.querySelector('[data-aiming-weapon]')?.value});},
+        connectAtad: function(event,target) {return this._command("connectAtad",{itemId:target.dataset.itemId,connected:target.dataset.off!=="true",range:Number(target.closest("li").querySelector("[data-atad-range]")?.value)});},
+        setAtadRange: function(event,target) {return this._command("setAtadRange",{itemId:target.dataset.itemId,person:this._input("firer"),range:Number(target.closest("li").querySelector("[data-atad-range]")?.value)});},
+        setIffCode: function(event,target) {return this._command("setIffCode",{itemId:target.dataset.itemId,code:target.closest("li").querySelector("[data-iff-code]")?.value??""});},
         linkComputerGunner: function(event,target) {return this._command("linkComputerGunner",{itemId:target.dataset.itemId,weaponId:target.closest("li").querySelector("[data-gunner-weapon]")?.value??""});},
         orderComputerGunner: function(event,target) {return this._command("orderComputerGunner",{itemId:target.dataset.itemId,person:this._input("firer"),...(target.dataset.stop?{stop:true}:{targetUuid:game.user.targets.first()?.document.uuid??""})});},
         computerGunnerFire: function(event,target) {return this._command("computerGunnerFire",{itemId:target.dataset.itemId});},
@@ -1874,7 +1878,7 @@ function recordSheet(Base) {
         ...(vehicle&&this._rulesSupported&&inspector?cycleControlsContext({sheetId:this.id,vehicle:document,items:document.items.contents,state,crew:document.system.crew.map(member=>game.actors.get(member.actorId)).filter(person=>person?.type==="driver")}):{}),
         areaSweep:vehicle&&this._rulesSupported&&inspector?areaSweepContext({sheetId:this.id,items:document.items.contents,system:document.system,state,inEncounter:active,labels:equipmentLabels}):null,
         vehicleLaunchers:vehicle&&inspector&&document.items.some(vehicleLauncherItem),
-        computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
+        targeting:vehicle&&inspector?targetingView(document):null,computerGunnerRows:vehicle&&inspector?computerGunnerRows(document,state):[],
         gunnerTurrets:vehicle&&inspector?document.items?.filter(item=>item.system.kind==="turret"&&item.system.manned===true&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,gunner:game.actors.get((document.system.crew??[]).find(member=>member.role==="gunner"&&member.actorId===item.system.assignedCrew)?.actorId)?.name??"No gunner",people:[{value:"",label:"No gunner",selected:!item.system.assignedCrew},...(document.system.crew??[]).filter(member=>member.role==="gunner").map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))]}))??[]:[],
         safetySeats:document.items?.filter(item=>item.system.kind==="safetySeat"&&item.system.location!=="cargo").map(item=>({id:item.id,name:item.name,harness:item.system.seatHarness,occupant:game.actors.get(item.system.assignedCrew)?.name??"Unassigned",people:(document.system.crew??[]).map(member=>({value:member.actorId,label:game.actors.get(member.actorId)?.name??"Missing crew",selected:member.actorId===item.system.assignedCrew}))}))??[],
         // Classic p. 55: a viewer who may not inspect the vehicle sees its weapons only as declared ports.
@@ -2113,6 +2117,15 @@ function computerGunnerRows(actor,state) {
       target:order?(target?.name||target?.actor?.name||"a counter that is gone"):"",canFire:Boolean(order)&&!gunnerFireRefusal({order,turn:state.turn,phase:state.phase}),
       weapons:[{value:"",label:"No weapon",selected:!joined},...weapons.map(weapon=>({value:weapon.id,label:weapon.name,selected:weapon.id===joined?.id}))]};
   });
+}
+// A vehicle's automatic targeting unit, with each weapon it can watch for, and its friend-or-foe identifiers
+// (Compendium 1990 pp. 87, 89). Null when it has neither.
+function targetingView(actor) {
+  const items=actor.items.contents.filter(item=>item.system.location!=="cargo"),unit=items.find(item=>item.system.kind===ATAD_KIND),identifiers=items.filter(item=>item.system.kind===IFF_KIND);
+  if(!unit&&!identifiers.length)return null;
+  return {unit:unit?{name:unit.name,working:unit.system.durability.value>0,radar:unit.system.sensor==="radar",cost:unit.system.cost,max:ATAD.maxRange,
+    weapons:items.filter(atadWeapon).map(weapon=>({id:weapon.id,name:weapon.name,connected:atadConnected(weapon),range:atadConnected(weapon)?weapon.system.atadRange:0}))}:null,
+    identifiers:identifiers.map(item=>({id:item.id,name:item.name,working:item.system.durability.value>0,code:item.system.passcode??""}))};
 }
 // A vehicle's radar jammer and its guided missiles in flight, in an encounter (Compendium 1990 pp. 77, 90). Null when
 // it has neither.

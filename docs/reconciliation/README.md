@@ -93,8 +93,8 @@ In this order, because each step unlocks more entries than the next. Page refere
    do: fitting the cells to a built vehicle.
 10. **Radar and night sight:** the infrared sight, radar and long-range radar are entered (pp. 89–90), and so are
     infrared goggles (p. 46). The computer gunner is entered (p. 88), and so are the radar-guided and wire-guided
-    missiles (p. 77) with the radar jammer and detector (p. 90). Still to do: automatic targeting (p. 87), the
-    gunner software package and the friend-or-foe identifier (pp. 88–89), and chaff (pp. 79–80).
+    missiles (p. 77) with the radar jammer and detector (p. 90). Automatic targeting (p. 87) and the friend-or-foe
+    identifier (p. 89) are entered. Still to do: the gunner software package (p. 88) and chaff (pp. 79–80).
 
 ### Found only in the other books
 

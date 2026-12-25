@@ -165,6 +165,9 @@ function equipmentFields() {
     targetingLaser: flag(), guidanceLink: flag(), laserGuided: flag(), guidanceCost: number({min: 0,initial: 0}),
     // A guided missile (module/rules/guided-missiles.mjs): "radar" or "wire"; blank for every other weapon.
     missileGuidance: text(),
+    // Automatic targeting (module/rules/automatic-targeting.mjs): the inches this weapon's sensor watches; -1 when it
+    // is not connected.
+    atadRange: number({min: -1,max: 10,initial: -1}),
     // Component armor fitted around this part (module/rules/component-armor.mjs): points installed and points left.
     componentArmor: resource(),
     // A fire-resistant jacket around this part (module/rules/fire-insulation.mjs).
@@ -218,7 +221,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 export class ComponentData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
     // grenadeRounds: the load order of a hand-held launcher's spare clip.
-    return {...equipmentFields(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
+    return {...equipmentFields(),ammunition:resource(),grenadeRounds:new ArrayField(new StringField({blank:false})),requiresPlant:flag(),manned:flag(),aimingPosition:text(),assignedCrew:text(),assignedWeapon:text(),sensor:text(),passcode:text(),aimingWeaponType:text(),aimingMount:text(),seatHarness:flag(),armorType:new StringField({initial:"plastic"}),aeroMetal:flag(),impactDamage:count(),guardCorner:text(),guardArmor:resource(),guardMetal:resource(),guardRaised:new BooleanField({initial:true}),guardConfigured:flag(),guardMembers:new ArrayField(new StringField({blank:false})),guardOperation:state(),popUp:flag(),universal:flag(),rocketPlatform:flag(),rocketOnly:flag(),ejector:flag(),turretRaised:new BooleanField({initial:true}),turretOperation:state(),searchlightState:state(),linkMembers:new ArrayField(new StringField({blank:false})),linkAimedWeapon:text(),linkBroken:flag(),
       // A combustion engine's or fuel tank's own state (issue #28; module/rules/gasoline.mjs): engine {engine, hits},
       // tank {tank, gallons, fuel, breached, hits}. Empty on every other component.
       gas:state(),
