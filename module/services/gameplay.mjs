@@ -79,7 +79,7 @@ import {heavyBrakesFitted,HEAVY_BRAKES_SHIFT} from "../rules/heavy-brakes.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {ejectPods} from "./pod-ejection.mjs";
 import {linkComputerGunner,orderComputerGunner} from "./computer-gunner.mjs";
-import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRefusal} from "../rules/computer-gunner.mjs";
+import {computerGunners,gunnerOrder,gunnerWeapons,gunnerFireRefusal,sharedSetRefusal,softwareModifier,softwarePackages,softwareScrambles,softwareSurgeDue,SOFTWARE_KIND} from "../rules/computer-gunner.mjs";
 import {vehicleSensors,sensedNight,radarSight} from "../rules/vehicle-sensors.mjs";
 import {guidedMissile,closePenalty,missileModifiers,missileStep,missileSpent,firerMoved,detectorFitted,jammerBlocks,RADAR_GUIDED,WIRE_GUIDED,MISSILE_SPEED} from "../rules/guided-missiles.mjs";
 import {switchJammer,jammerOn} from "./radar-jammer.mjs";
@@ -1842,6 +1842,8 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     if(record.fire)update["system.turnState.fireEffects"]=[...(actor.system.turnState.fireEffects??[]),structuredClone(record.fire)];
     const ignitable=componentFireMark(hit,plan.items.filter(entry=>entry.to.durability<entry.from.durability).map(entry=>actor.items.get(entry.id)).filter(Boolean),{turn:turnKey(state),previous:actor.system.turnState.componentFire});
     if(ignitable)update["system.turnState.componentFire"]=replace(ignitable);
+    // A hit on the power plant can scramble computer gunner software at the end of the turn (Compendium 1990 p. 88).
+    if(plan.items.some(entry=>entry.to.durability<entry.from.durability&&actor.items.get(entry.id)?.system.kind==="plant"))update["system.turnState.plantHit"]=turnKey(state);
     // A combustion engine or fuel tank records the hit in the same write (#28).
     const gasPaths=gasHitPaths(actor,plan.items.map(entry=>({id:entry.id,loss:entry.from.durability-entry.to.durability})),hit,state);
     const items=plan.items.map(entry=>itemChange(entry.id,{...Object.fromEntries(Object.entries(entry.to).map(([field,value])=>[ITEM_PATHS[field],value])),...gasPaths.get(entry.id)}));
@@ -2354,6 +2356,12 @@ async function advancePhase(user,payload) {
     summaries.push(...gas.reports);
     const fire=fireEndTurn({componentIgnited,burning:actor.system.burning,ignited:gas.ignited,ignition:effects.reduce((sum,effect)=>sum+effect.modifier,0),ignitionRoll:(await roll("2d6")).total,extinguisher:gas.extinguisher,extinguisherRoll:(await roll("1d6")).total,explosive:gas.explosive,explosionChance:gas.explosionChance,explosionRoll:(await roll("1d6")).total});
     if(fireChance)summaries.push(`${actor.name}: fire check for a damaged power plant or flame weapon, 1d6 = ${fireDie}, fire on ${fireChance} or less: ${componentIgnited?fire.extinguished?"it catches fire, and the extinguisher puts it out":"it catches fire":"no fire"}.`);
+    // Compendium 1990 p. 88: the power plant was hit this turn, so each working package has its 1 chance in 6.
+    if(softwareSurgeDue(actor.system.turnState.plantHit,turnKey(state)))for(const pack of softwarePackages(actor.items.contents).filter(item=>item.system.scrambled!==true)) {
+      const die=(await roll("1d6")).total,gone=softwareScrambles(die);
+      const saved=gone?await confirmedWrite(()=>pack.update({"system.scrambled":true}),()=>pack.system.scrambled===true):{saved:true};
+      summaries.push(`${actor.name}: the power plant was hit this turn; ${pack.name}, 1d6 = ${die}: ${gone?saved.saved?"scrambled, and its +1 to hit is now -2":"scrambled, but that could not be saved; the GM marks it":"it holds"}.`);
+    }
     // A vehicle's first explosion in the encounter is recorded in steps.
     // Before its effects, a pending note is saved, so an attempt interrupted
     // part-way still tells the GM to check the vehicle. The update that
@@ -2624,6 +2632,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignTurretGunner")return assignTurretGunner(actor,payload,state);
   if(action==="linkComputerGunner")return linkComputerGunner(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   // Automatic targeting and the friend-or-foe identifier are set up between encounters (Compendium 1990 pp. 87, 89; #27).
+  // Scrambled computer gunner software is put right by the GM between encounters (Compendium 1990 p. 88 gives no repair).
+  if(action==="restoreSoftware") {
+    requireGM(user);if(state.active)throw new Error("Restore the software between encounters.");
+    const pack=actor.items.get(payload.itemId);if(pack?.system.kind!==SOFTWARE_KIND)throw new Error("Choose a computer gunner software package.");
+    if(pack.system.scrambled!==true)return `${pack.name}: not scrambled.`;
+    const saved=await confirmedWrite(()=>pack.update({"system.scrambled":false}),()=>pack.system.scrambled===false);
+    if(!saved.saved)throw new Error(`${pack.name}: the change was not saved.`);
+    return `${pack.name}: restored; it gives +1 to hit again.`;
+  }
   if(action==="connectAtad")return connectAtad(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="setIffCode")return setIffCode(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
@@ -4030,14 +4047,16 @@ async function computerGunnerFire(actor,payload,state,user) {
   if(ordered?.actor?.type==="vehicle"&&iffFriend(actor.items.contents,ordered.actor.items.contents))throw new Error(`${gunner.name}: the target answers the friend-or-foe identifier with the right password; it is not fired on.`);
   const weapons=gunnerWeapons(actor.items.contents,gunner).filter(weapon=>weapon.system.durability.value>0&&weapon.system.lastFired!==turnKey(state));
   if(!weapons.length)throw new Error(`${gunner.name}: its ${gunnerWeapons(actor.items.contents,gunner).length?"weapons have fired this turn or are destroyed":"weapon is gone"}.`);
-  const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:0},state,user,{automatic:true,computerOverride:0});
+  // Its software, if it has a package: +1 to hit, or -2 once scrambled (Compendium 1990 p. 88).
+  const software=softwareModifier(actor.items.contents,gunner);
+  const aim=weapon=>aimShot(actor,{itemId:weapon.id,tokenUuid:payload.tokenUuid,targetUuid:order.target,targetType:"body",modifier:software},state,user,{automatic:true,computerOverride:0});
   // A weapon of the set that cannot fire at the target (empty, out of arc) is left out and the rest fire. When
   // none can, the first one's reason is the refusal and nothing is fired.
   let refusal0=null;const ready=weapons.filter(weapon=>{try{supportedTarget(aim(weapon));return true;}catch(error){refusal0??=error instanceof Error?error:new Error(rejectionText(error));return false;}});
   if(!ready.length)throw refusal0;
   const reports=[];
   for(const weapon of ready)reports.push(...(await fireScheduled(actor,weapon,async()=>aim(weapon),()=>aim(weapon),state)).map(text=>text.replace("automatic fire not resolved","the computer gunner's shot was not resolved").replace("automatic fire stopped","the computer gunner's fire stopped")));
-  return `${gunner.name} fires. ${reports.join(" ")}`;
+  return `${gunner.name} fires${software?` (software ${software>0?"+":""}${software})`:""}. ${reports.join(" ")}`;
 }
 // After its dice a scheduled shot is planned again, with no await before its commit; a refused shot spends nothing.
 async function fireScheduled(actor,weapon,first,plan,state) {

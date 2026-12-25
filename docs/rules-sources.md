@@ -9769,7 +9769,7 @@ Source: Compendium, second edition (1990), p. 88. Each number was read from the 
 - The roll of two dice for a confused or mistaken order (8 or more, it asks again and that is the turn's firing
   action; 7, it does the wrong thing). The GM rules on unclear orders.
 - Ordering a part of the target ("the turret"): the gunner fires at the target's body.
-- The gunner and autopilot software package ($2,500, +1 to hit or to handling) on the same page.
+- The gunner and autopilot software package: see "The computer gunner's software" below.
 - Automatic targeting (p. 87) and the friend-or-foe identifier (p. 89).
 
 ## Guided missiles, the radar jammer and the radar detector, December 25, 2026 (Issue #27, step 10)
@@ -9876,3 +9876,25 @@ Source: Compendium, second edition (1990), pp. 87 and 89. Each number was read f
 - The radar-proof coating (p. 87) that also hides a vehicle from radar sensors.
 - The personal identifier for someone on foot, and the sonar identifier for torpedoes.
 - A cloud between the sensor and something already inside does not make it "come in" again when the cloud clears.
+
+## The computer gunner's software, December 25, 2026 (Issue #27, step 10)
+
+Source: Compendium, second edition (1990), p. 88. Each number was read from the page image.
+
+- A software package is $2,500, with no weight or space. It gives +1 to hit (or, for an autopilot, +1 to handling).
+- When the power plant is hit, there is 1 chance in 6 that the package is scrambled. Its +1 then becomes -2.
+
+**Decisions, for Sacha to confirm.**
+- One package serves one computer gunner. A vehicle's fitted computer gunners take its working packages in the
+  order they appear on the sheet.
+- The 1 chance in 6 is a roll of 1 on one die.
+- The roll is made at the end of a turn in which damage reached the power plant, once a turn for each working
+  package, however many hits there were. Classic's fire check for a damaged plant is timed the same way.
+- A scrambled package stays scrambled. The page gives no repair; the GM restores it between encounters with a
+  button on the sheet.
+- The +1 or -2 is shown in the roll's "other" modifier.
+
+**Not built.**
+- The surge protector that prevents the roll: no such part is priced in this book's accessory list.
+- The autopilot (p. 87) and so the package's handling bonus.
+- The personalities a package may be bought with: they have no effect in play.
