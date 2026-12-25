@@ -9,9 +9,9 @@
 import {isCycleBody} from "./cycles-trikes.mjs";
 import {installedWorking} from "./equipment.mjs";
 import {controlsAvailable} from "./personal-effects.mjs";
+import {movedThisPhase} from "./movement-readiness.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
-const phaseOf=state=>`${state.id}:${state.turn}:${state.phase}`;
 const taking=(vehicle,state)=>Boolean(state?.active)&&state.participants.includes(vehicle.uuid);
 
 // Whether the sheet offers Jettison sidecar: a cycle with a sidecar attached and a jettison joining fitted.
@@ -50,9 +50,7 @@ export function bladePassBlocker({vehicle,items=[],state}) {
   if(!taking(vehicle,state))return blocker(`Use the current encounter phase for an active ${noun}.`,`Blades are checked only during an encounter this ${noun} is in.`);
   if(system.destroyed)return blocker(`The ${noun} is destroyed.`);
   if(!installedWorking(items,kind))return blocker(`Operational ${blades} are required.`,"Repair or replace them between encounters.");
-  // As the service reads it: movement spent this phase, or a recorded path of more than one point.
-  const turn=system.turnState??{},moved=(turn.phase===phaseOf(state)&&turn.spent>0)||(turn.trace?.length??0)>1;
-  if(!moved)return blocker(`The ${noun} must move past the pedestrian in the current phase to strike with ${blades}.`,"Move this phase, then check the blades before the phase ends.");
+  if(!movedThisPhase(system.turnState,state))return blocker(`The ${noun} must move past the pedestrian in the current phase to strike with ${blades}.`,"Move this phase, then check the blades before the phase ends.");
   if(Math.abs(system.speed)<20)return blocker(`${cycle?"Cycle":"Body"} blades require at least 20 mph to inflict damage on an adjacent pass.`);
   return null;
 }
