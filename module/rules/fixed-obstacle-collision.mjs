@@ -154,8 +154,9 @@ export function fixedObstacleCollision({ type, speed, weight, dp, obstacleDm: dm
   };
 }
 
-// Classic p. 24: a vehicle under 20 mph that tries to cross a 2-4 ft ditch
-// falls in and collides with the far wall at full speed, taking full damage
+// Classic p. 24 with Sacha's ruling of 2026-12-24 (#13): a vehicle under
+// 25 mph that tries to cross a 2-4 ft ditch, or any vehicle that tries to
+// cross one over 4 ft without a ramp, falls in and collides with the far wall at full speed, taking full damage
 // for its speed. The far wall is treated as a fixed object (p. 22) that does
 // not break: it has no DP to stop the damage, so the vehicle takes all the
 // ram damage it gives and stops.
@@ -165,8 +166,6 @@ export const STATIONARY_DITCH = "A stationary vehicle does not fall into a ditch
 export const UNSUPPORTED_DITCHES = "The ditch Regions on this counter's scene and level cannot be used as drawn. Redraw each as one rectangle or polygon (see the listed reasons).";
 const CROSSING_TEXT = {
   cross: "it is crossed, with a hazard, not fallen into",
-  adjudicate: "the rules give no result at this speed, so the GM adjudicates it",
-  "requires-ramp-or-traverse": "it is too wide to cross without a ramp",
   "jump-required": "it has a ramp, so the crossing is a jump"
 };
 
@@ -195,7 +194,7 @@ export function assertDitchFall({ speed, widthFeet, hasRamp = false }) {
   nonnegative(speed, "Vehicle speed");
   if (speed === 0) throw new Error(STATIONARY_DITCH);
   const crossing = ditchCrossingResult({ widthFeet, speed, hasRamp });
-  if (crossing.outcome !== "fall-in") throw new Error(`Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in (Classic p. 24). At ${speed} mph this ${widthFeet} ft ditch is not a fall: ${CROSSING_TEXT[crossing.outcome] ?? "the crossing rule gives no fall"}.`);
+  if (crossing.outcome !== "fall-in") throw new Error(`A vehicle falls into a ditch only when it is under 25 mph at a 2–4 ft ditch, or at a ditch over 4 ft without a ramp (Classic p. 24, Sacha's ruling of 2026-12-24). At ${speed} mph this ${widthFeet} ft ditch is not a fall: ${CROSSING_TEXT[crossing.outcome] ?? "the crossing rule gives no fall"}.`);
 }
 
 export function ditchFallCollision({ speed, weight, widthFeet, hasRamp = false, damageRoll = 0 }) {

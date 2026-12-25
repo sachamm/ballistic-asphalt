@@ -3,7 +3,7 @@
 // Scene Regions carry a `terrain` flag; the pure rules convert and evaluate it.
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {arrivalContacts,detectTerrainRegions,debrisTireDamage,submergedTireTargeting,submergedTireRefusal} from "../rules/terrain.mjs";
-import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
+import {sceneTerrainRegions,terrainEventCandidates,terrainEventResolver,terrainMovementPlan,COUNTED_KINDS,terrainRegionData,regionElevationIncludes,rampAtPoint,waterUnder,waterAtPoint,dryCells,waterSubmerges,waterTurnDeceleration,terrainTagAdmission,terrainTagRefusal} from "../rules/terrain-scene.mjs";
 import {SURFACES,conditionsChange,roadConditions} from "../rules/conditions.mjs";
 import {rubbleUnder} from "../rules/pedestrian-rubble.mjs";
 import {rubbleContacts,rubbleStop} from "../rules/rubble-vehicles.mjs";
@@ -68,14 +68,9 @@ export function rampUnder(token,{tokenPose}) {
 function noteText(step) {
   const label=`${step.name} (${KIND_NAMES[step.kind]})`;
   switch(step.code) {
-  case "reentry":return `${label}: entered again during this move; not applied, GM resolves the repeat entry`;
-  case "debris-reentry":return `${label}: debris the vehicle started on was left and re-entered; GM decides whether it is hit`;
-  case "obstacle-reentry":return `${label}: obstacle re-entered this move; GM decides whether it is struck again`;
   case "water-travel":{const {speedLossPerTurn,depthFeet,maxDepthFeet}=step.effect;return `${label}: ${depthFeet} ft of water (limit ${maxDepthFeet} ft); maneuvers and braking over D3 are refused in the water; ${speedLossPerTurn?`${speedLossPerTurn} mph comes off at the end of each turn the vehicle ends in the water`:"no speed loss at this depth"}`;}
   case "water-stall":return `${label}: ${step.effect.depthFeet} ft exceeds the ${step.effect.maxDepthFeet} ft limit; the vehicle drowns out`;
-  case "ditch-fall-in":return `${label}: too slow to cross; the vehicle falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
-  case "ditch-adjudicate":return `${label}: the rules give no result at this speed; GM adjudicates`;
-  case "ditch-requires-ramp-or-traverse":return `${label}: too wide to cross without a ramp; GM returns the vehicle or resolves a traverse`;
+  case "ditch-fall-in":return `${label}: the vehicle cannot cross; it falls in and hits the far wall at ${step.effect.impactSpeed} mph; resolve it with the ditch fall control in the GM adjudication panel`;
   case "ditch-jump-required":return `${label}: ramp present; resolve the crossing as a jump`;
   case "rubble-blocked":return `${label}: vehicles cannot enter rubble; the GM resolves the contact with the rubble collision control in the GM adjudication panel, or repositions the vehicle`;
   case "after-stop":return `${label}: also touched after ${step.after}; not applied, GM applies it only if the vehicle got this far`;
@@ -101,7 +96,11 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
   const detected=[...all,...rubble].sort((a,b)=>a.firstContactIndex-b.firstContactIndex||regions.indexOf(a.region)-regions.indexOf(b.region));
   const contacts=arrival?arrivalContacts(detected):detected;
   const phase=`${state.id}:${state.turn}:${state.phase}`,local=actor.system.turnState??{};
-  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,regions};
+  // Each debris, obstacle, water or ditch Region counts once per phase (Sacha's ruling, 2026-12-24): the ones met
+  // earlier this phase, and those under the counter as this move begins. A jump landing's ground is a fresh
+  // contact (Sacha's confirmation of 2026-12-23, #206), so it starts from none.
+  const countedThisPhase=arrival?[]:[...new Set([...countedRecord(local,phase),...contacts.filter(contact=>contact.startedInside&&COUNTED_KINDS.includes(contact.kind)).map(contact=>contact.id)])];
+  const options={speed:actor.system.speed,suspension:actor.system.design?.suspension==="offroad"?"offroad":"standard",debrisTriggeredThisPhase:local.terrainDebrisPhase===phase,countedThisPhase,regions};
   // Terrain stops depend only on geometry, speed and suspension, never on dice,
   // so the first one (`stop`) is known before anything resolves.
   const {stop}=terrainMovementPlan(contacts,options);
@@ -116,6 +115,8 @@ export function planTerrainRegions(actor,token,path,state,{tokenPose,arrival=fal
 export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,hazardAt,tiresAt}) {
   const reports=[];
   if(event.debrisHit)await actor.update({"system.turnState.terrainDebrisPhase":phase});
+  // Recorded before the event's effects, so a later move this phase does not count it again.
+  if(event.counted)reports.push(...await saveCountedTerrain(actor,phase,event.counted));
   for(const step of event.steps) {
     if(step.type!=="note"&&!step.pose)throw new Error("Terrain effects need their contact position.");
     const label=`${actor.name}, ${step.name} (${KIND_NAMES[step.kind]})`;
@@ -144,6 +145,29 @@ export async function resolveTerrainEvent(actor,event,phase,{roll,rollReport,haz
     }
   }
   return reports;
+}
+
+// The debris, obstacle, water and ditch Regions already met in `phase`, as saved.
+function countedRecord(local,phase) {
+  const record=local?.terrainCounted;
+  return record?.phase===phase&&Array.isArray(record.ids)?record.ids.filter(id=>typeof id==="string"):[];
+}
+const sameIds=(a,b)=>a.length===b.length&&a.every(id=>b.includes(id));
+// Adds `reached` to the Regions saved as met this phase, confirmed by reading back; an unconfirmed save is
+// reported, never thrown. Merging keeps what a jump landing (which starts from none) did not list.
+async function saveCountedTerrain(actor,phase,reached) {
+  const saved=countedRecord(actor.system.turnState,phase),ids=[...new Set([...saved,...reached])];
+  if(sameIds(saved,ids))return [];
+  try{await actor.update({"system.turnState.terrainCounted":{phase,ids:[...ids]}});}
+  catch(error){console.warn("ballistic-asphalt | terrain counted this phase not saved",error);}
+  if(sameIds(countedRecord(actor.system.turnState,phase),ids))return [];
+  return [`${actor.name}: the terrain it has met this phase was not confirmed saved; a later move this phase may count it again, so the GM checks repeat entries`];
+}
+// After a move's terrain events: saves what the move began on and reached, so a later move in the same phase
+// treats it as already met (including what the vehicle was on when the phase began).
+export async function settleCountedTerrain(actor,terrain) {
+  if(!terrain?.resolver||!terrain.phase)return [];
+  return saveCountedTerrain(actor,terrain.phase,terrain.resolver.counted);
 }
 
 // Classic p. 37 with Sacha's 2026-12-23 decision (#13): where a forced move of

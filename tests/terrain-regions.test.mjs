@@ -100,23 +100,24 @@ test("the movement plan applies Classic debris, obstacle, water and ditch outcom
   const blocked=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("heap","rubble",square(-0.25,7)),region("junk","debris",square(-0.25,5))]));
   assert.equal(blocked.stop.id,"heap");assert.equal(blocked.stop.pose.y<8,true);
   delete blocked.stop;delete blocked.events;
-  assert.deepEqual(blocked,{steps:[{type:"note",id:"heap",name:"heap",kind:"rubble",code:"rubble-blocked"},{type:"note",id:"junk",name:"junk",kind:"debris",code:"after-stop",after:"heap"}],debrisTriggered:false});
+  assert.deepEqual(blocked,{steps:[{type:"note",id:"heap",name:"heap",kind:"rubble",code:"rubble-blocked"},{type:"note",id:"junk",name:"junk",kind:"debris",code:"after-stop",after:"heap"}],debrisTriggered:false,counted:[]});
   const deep=detectTerrainRegions(path,{length:1,width:0.5},[region("lake","water",square(-0.25,4),{depthFeet:2})]);
   assert.equal(terrainMovementPlan(deep).steps.at(-1).code,"water-stall");
   assert.equal(terrainMovementPlan(deep,{suspension:"offroad"}).steps.at(-1).code,"water-travel");
   // Starting inside debris or an obstacle does not strike it.
-  // Uncovered or wider ditches are reported rather than resolved.
+  // Sacha's ruling (2026-12-24): falls at 20 to under 25 mph on 2-4 ft, and over 4 ft without a ramp.
   const ditch=(widthFeet,speed,hasRamp=false)=>terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("d","ditch",square(-0.25,3),{widthFeet,hasRamp})]),{speed}).steps[0];
-  assert.equal(ditch(3,22.5).code,"ditch-adjudicate");assert.equal(ditch(5,60).code,"ditch-requires-ramp-or-traverse");assert.equal(ditch(5,60,true).code,"ditch-jump-required");
+  assert.equal(ditch(3,22.5).code,"ditch-fall-in");assert.equal(ditch(5,60).code,"ditch-fall-in");assert.equal(ditch(5,60).effect.impactSpeed,60);
+  assert.deepEqual(plain(ditch(3,42.5)),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:3});assert.equal(ditch(5,60,true).code,"ditch-jump-required");
   assert.deepEqual(plain(ditch(1,-30)),{type:"hazard",id:"d",name:"d",kind:"ditch",difficulty:1});
   const puddle=terrainMovementPlan(detectTerrainRegions(path,{length:1,width:0.5},[region("p","water",square(-0.25,4),{depthFeet:0.5})])).steps;
   assert.deepEqual(puddle.map(step=>step.code),["water-travel"]);
   const inside=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:7.2,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("hole","obstacle",square(-0.25,7))]);
   assert.deepEqual(terrainMovementPlan(inside).steps,[]);
-  // Leaving and re-entering a region the vehicle started on goes to the GM.
+  // Leaving and re-entering a Region the vehicle started on has no effect (Sacha's ruling, 2026-12-24).
   const back=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:5,rotation:0},{x:0,y:7.25,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("hole","obstacle",square(-0.25,7.5,0.2))]);
-  assert.deepEqual(terrainMovementPlan(back).steps.map(step=>step.code),["debris-reentry","obstacle-reentry"]);
-  // A later debris hit in the same move settles the re-entry question.
+  assert.deepEqual(terrainMovementPlan(back).steps,[]);
+  // Other debris entered fresh later in the move is still hit.
   const later=detectTerrainRegions([{x:0,y:7.25,rotation:0},{x:0,y:5,rotation:0},{x:0,y:7.25,rotation:0},{x:0,y:3,rotation:0}],{length:1,width:0.5},[region("junk","debris",square(-0.25,7)),region("scrap","debris",square(-0.25,2.75))]);
   assert.deepEqual(terrainMovementPlan(later).steps.map(step=>[step.id,step.type]),[["scrap","tires"],["scrap","hazard"]]);
 });
@@ -165,7 +166,7 @@ test("ditch and fixed-obstacle Regions report GM outcomes without inventing coll
   terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
   terrainRegion("Tree",{kind:"fixedObstacle",dp:12},[rect(160,400,30,10)]);
   const before=structuredClone(car.system.armor),report=await move(1);
-  assert.match(report,/Car, Trench \(ditch\): too slow to cross; the vehicle falls in and hits the far wall at 10 mph; resolve it with the ditch fall control in the GM adjudication panel/);
+  assert.match(report,/Car, Trench \(ditch\): the vehicle cannot cross; it falls in and hits the far wall at 10 mph; resolve it with the ditch fall control in the GM adjudication panel/);
   assert.match(report,/Car, Tree \(fixed obstacle\): also touched after Trench; not applied/);
   assert.deepEqual(car.system.armor,before);assert.equal(car.system.handling,3);
 });
@@ -174,7 +175,7 @@ test("a fall reported by movement is resolved by the ditch fall command where th
   const {car,counter,move}=await moving({speed:10});
   const trench=terrainRegion("Trench",{kind:"ditch",widthFeet:3},[rect(160,420,30,20)]);
   const front=car.system.armor.front.value;
-  assert.match(await move(1),/Trench \(ditch\): too slow to cross; the vehicle falls in/);
+  assert.match(await move(1),/Trench \(ditch\): the vehicle cannot cross; it falls in/);
   const report=await command("ditchFall",car,{tokenUuid:counter.uuid,regionId:trench.id,phase:phaseKey(saved)});
   assert.match(report,/^Car falls into Trench \(3 ft\) and hits the far wall head-on at 10 mph on the front;/);
   assert.ok(car.system.armor.front.value<=front);assert.equal(car.system.speed,0);
@@ -227,7 +228,7 @@ test("Regions whose elevation range excludes the vehicle are not applied (PR #10
   assert.equal(car.system.handling,2);
 });
 
-test("a second entry into a concave Region from outside is a possible stop; later automation is withheld (agent-review)",()=>{
+test("a second entry into a concave Region from outside has no effect, and the move carries on (Sacha's ruling, 2026-12-24)",()=>{
   const path=[{x:0,y:10,rotation:0},{x:0,y:0,rotation:0}],dims={path,length:1,width:0.5};
   // U-shaped water: two arms across the path joined beside it.
   const marsh={id:"marsh",name:"marsh",kind:"water",depthFeet:1,points:[{x:-0.5,y:7},{x:1.2,y:7},{x:1.2,y:4},{x:-0.5,y:4},{x:-0.5,y:4.2},{x:1,y:4.2},{x:1,y:6.8},{x:-0.5,y:6.8}]};
@@ -235,25 +236,22 @@ test("a second entry into a concave Region from outside is a possible stop; late
   const contacts=detectTerrainRegions(path,{length:1,width:0.5},[marsh,junk]);
   assert.equal(contacts[0].entries,2);
   const plan=terrainMovementPlan(contacts,{speed:20,...dims});
-  assert.deepEqual(plan.steps.map(step=>[step.id,step.type,step.difficulty??step.code]),[["marsh","hazard",2],["marsh","note","water-travel"],["marsh","note","reentry"],["junk","note","after-stop"]]);
-  assert.equal(plan.debrisTriggered,false);
-  // The re-entry is timed at the true boundary crossing: the counter's front
-  // (center + 0.5) reaches the second arm's edge at y 4.2, so the center is at
-  // y 4.7 and the index is 106 samples of 0.05 in. It is not rounded to the
-  // previous sample (0.05 in early) or the next one.
-  assert.ok(Math.abs(plan.stop.pose.y-4.7)<1e-3,String(plan.stop.pose.y));
-  assert.ok(Math.abs(plan.stop.index-106)<0.02,String(plan.stop.index));
+  assert.deepEqual(plan.steps.map(step=>[step.id,step.type,step.difficulty??step.code]),[["marsh","hazard",2],["marsh","note","water-travel"],["junk","tires",undefined],["junk","hazard",1]]);
+  assert.equal(plan.debrisTriggered,true);assert.equal(plan.stop,null);
+  assert.deepEqual(plan.counted,["marsh","junk"]);
+  // The second entry is still found at the true boundary crossing (front at y 4.2, centre at y 4.7).
   assert.equal(contacts[0].entryPoints.length,2);
+  assert.ok(Math.abs(contacts[0].entryPoints[1].index-106)<0.02,String(contacts[0].entryPoints[1].index));
 });
 
-test("re-entering a Region the vehicle started in halts automation before later debris (agent-review)",()=>{
+test("re-entering a Region the vehicle started in has no effect, and later debris and obstacles still count (Sacha's ruling, 2026-12-24)",()=>{
   const path=[{x:0,y:10,rotation:0},{x:0,y:0,rotation:0}],dims={path,length:1,width:0.5};
   const square=(id,kind,y,extra={})=>({id,name:id,kind,...extra,points:[{x:-0.25,y},{x:0.25,y},{x:0.25,y:y+0.2},{x:-0.25,y:y+0.2}]});
   const ditchU={id:"cut",name:"cut",kind:"ditch",widthFeet:1,points:[{x:-0.5,y:10.4},{x:1.2,y:10.4},{x:1.2,y:6},{x:-0.5,y:6},{x:-0.5,y:6.2},{x:1,y:6.2},{x:1,y:10.2},{x:-0.5,y:10.2}]};
   const contacts=detectTerrainRegions(path,{length:1,width:0.5},[ditchU,square("junk","debris",3),square("hole","obstacle",2)]);
   const plan=terrainMovementPlan(contacts,{speed:30,...dims});
-  assert.deepEqual(plan.steps.map(step=>[step.id,step.code??step.type]),[["cut","reentry"],["junk","after-stop"],["hole","after-stop"]]);
-  assert.equal(plan.debrisTriggered,false);assert.equal(plan.stop.id,"cut");
+  assert.deepEqual(plan.steps.map(step=>[step.id,step.code??step.type]),[["junk","tires"],["junk","hazard"],["hole","tires"],["hole","hazard"]]);
+  assert.equal(plan.debrisTriggered,true);assert.equal(plan.stop,null);
 });
 
 test("two real movement segments in one phase hit debris only once",async()=>{
@@ -284,12 +282,12 @@ test("re-entering a concave water Region after a fixed-obstacle stop is not appl
   terrainRegion("Heap",{kind:"fixedObstacle",dp:30},[rect(160,440,30,10)]);
   const report=await move(1);
   assert.doesNotMatch(report,/D2 hazard/);
-  // The re-entry is timed at its real position, after the wall stop.
-  assert.match(report,/Car, Marsh \(water\): also touched after Heap; not applied/);
+  // The Marsh was under the car as the move began, so touching it again after the stop has no effect to report.
+  assert.doesNotMatch(report,/Marsh/);
   assert.match(report,/Car, Heap \(fixed obstacle\): contact with a fixed obstacle/);
   assert.equal(car.system.handling,3);
   const plan=terrainMovementPlan([{id:"d",kind:"ditch",region:{name:"d",widthFeet:1},startedInside:true,entered:true,entries:1}],{speed:30});
-  assert.deepEqual(plan.steps,[{type:"note",id:"d",name:"d",kind:"ditch",code:"reentry"}]);
+  assert.deepEqual(plan.steps,[]);
 });
 
 const field=(kind,y,height=10)=>roadDrawing({x:150,y,rotation:0,shape:{width:50,height},flags:{"ballistic-asphalt":{hazard:{kind,created:1,checked:[]}}}});
@@ -418,7 +416,7 @@ test("chronology: a road field reached first resolves before a later terrain Reg
   assert.ok(spikes<debris);
 });
 
-test("chronology: a field just before an exact re-entry boundary still resolves",async()=>{
+test("chronology: a field just before a re-entry boundary resolves, and the re-entry itself has no effect",async()=>{
   const {car,move}=await moving({speed:10});
   // Start in the lower arm of a U-shaped water Region; the front re-enters the
   // upper arm at y 420 px after 0.80 in. Spikes are touched at y 422 px, after
@@ -426,8 +424,8 @@ test("chronology: a field just before an exact re-entry boundary still resolves"
   terrainRegion("Marsh",{kind:"water",depthFeet:1},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
   field("spikes",412,10);
   const report=await move(1);
-  const [spikes,marsh]=order(report,/Car, tire spikes: direct contact/,/Car, Marsh \(water\): entered again during this move/);
-  assert.ok(spikes<marsh);
+  assert.match(report,/Car, tire spikes: direct contact/);
+  assert.doesNotMatch(report,/Marsh/);
   assert.doesNotMatch(report,/tire spikes: touched after/);
   assert.ok(car.system.tires.every(tire=>tire.value===6));
 });
@@ -501,7 +499,7 @@ test("chronology: overlapping tire damage resolves in path order, each under its
   assert.equal(spikes.handling-oiled.handling,2);
 });
 
-test("chronology: debris beyond a loss of control neither hides an earlier re-entry note nor is dropped (pre-review)",async()=>{
+test("chronology: debris the car started on is silent when re-entered; fresh debris beyond a loss of control is still listed (pre-review)",async()=>{
   const {car,move}=await moving({speed:100});
   car.system.handling=-3;
   // U-shaped debris: the car starts in the lower arm, leaves it and re-enters
@@ -511,19 +509,19 @@ test("chronology: debris beyond a loss of control neither hides an earlier re-en
   terrainRegion("Scrap",{kind:"debris"},[rect(160,330,30,10)]);
   terrainRegion("Litter",{kind:"debris"},[rect(160,310,30,10)]);
   const report=await move(2);
-  const [junk,pothole]=order(report,/Car, Junk \(debris\): debris the vehicle started on was left and re-entered/,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/);
-  assert.ok(junk<pothole);
+  assert.match(report,/Car, Pothole \(obstacle\): D3 hazard; handling -6; unavoidable control loss/);
+  assert.doesNotMatch(report,/Junk/);
   assert.match(report,/Car, Scrap \(debris\): also touched after loss of control at Pothole; not applied/);
   assert.match(report,/Car, Litter \(debris\): also touched after loss of control at Pothole; not applied/);
   assert.equal(car.system.turnState.terrainDebrisPhase,undefined);
-  // Without the loss of control, the later debris hit settles the re-entry question.
+  // Without the loss of control, the later fresh debris is hit.
   resetGameplay();
   const calm=await moving({speed:100});
   terrainRegion("Junk",{kind:"debris"},[{type:"polygon",points:[150,400,230,400,230,620,150,620,150,580,210,580,210,420,150,420],hole:false}]);
   terrainRegion("Scrap",{kind:"debris"},[rect(160,330,30,10)]);
   const settled=await calm.move(2);
   assert.match(settled,/Car, Scrap \(debris\): D1 hazard/);
-  assert.doesNotMatch(settled,/started on was left and re-entered/);
+  assert.doesNotMatch(settled,/Junk/);
 });
 
 test("chronology: debris after a stop is not listed once debris has already hit this phase (pre-review)",async()=>{
@@ -769,4 +767,72 @@ test("only a GM can store validated terrain data on a Region",async()=>{
   assert.deepEqual(region.getFlag("ballistic-asphalt","terrain"),{kind:"ditch",widthFeet:3,hasRamp:false});
   await configureTerrainRegion(region,null,gm);
   assert.equal(region.getFlag("ballistic-asphalt","terrain"),undefined);
+});
+
+// Sacha's ruling, 2026-12-24 (Classic pp. 22-24): each obstacle, debris, water or ditch Region counts once per
+// phase, across every move the vehicle makes in that phase, including one it was on when the phase began.
+// A U-shaped Region (px): arms across the car's path at y `lower` and y `upper`, joined beside it at x 220-230.
+const uShape=(upper,lower,arm=10)=>[{type:"polygon",points:[150,upper,230,upper,230,lower+arm,150,lower+arm,150,lower,220,lower,220,upper+arm,150,upper+arm],hole:false}];
+
+test("an obstacle the car was on when the phase began has no effect when a later move that phase enters it again",async()=>{
+  const {car,move}=await moving({speed:10});
+  // The car (y 500-600) starts on the lower arm (580-590), leaves it in the first half-inch and meets the upper arm (405-415) in the second.
+  const hole=terrainRegion("Hole",{kind:"obstacle"},uShape(405,580));
+  const first=await move(0.5);
+  assert.doesNotMatch(first,/Hole/);
+  assert.deepEqual(car.system.turnState.terrainCounted,{phase:phaseKey(saved),ids:[hole.id]});
+  const second=await move(0.5);
+  assert.doesNotMatch(second,/Hole|D3/);
+  assert.ok(car.system.tires.every(tire=>tire.value===9));assert.equal(car.system.handling,3);
+});
+
+test("an obstacle entered in one move counts once: entering it again in a later move that phase has no effect",async()=>{
+  const {car,move}=await moving({speed:100});
+  // Entered at the start of the first move (arm 490-495), left by its end, met again (arm 320-330) in the second.
+  const hole=terrainRegion("Hole",{kind:"obstacle"},uShape(320,490,5));
+  const first=await move(1.25);
+  assert.match(first,/Car, Hole \(obstacle\): D3 hazard/);
+  const handling=car.system.handling,tires=car.system.tires.map(tire=>tire.value);
+  const second=await move(0.75);
+  assert.doesNotMatch(second,/Hole/);
+  assert.equal(car.system.handling,handling);assert.deepEqual(car.system.tires.map(tire=>tire.value),tires);
+  assert.deepEqual(car.system.turnState.terrainCounted.ids,[hole.id]);
+});
+
+test("a different, deeper water Region still resolves after the first was met; the first stays silent",async()=>{
+  const {car,move}=await moving({speed:100});
+  terrainRegion("Puddle",{kind:"water",depthFeet:0.5},uShape(320,490,5));
+  terrainRegion("Pond",{kind:"water",depthFeet:1},[rect(150,340,50,10)]);
+  const first=await move(1.25);
+  assert.match(first,/Car, Puddle \(water\): 0\.5 ft of water/);
+  const second=await move(0.75);
+  assert.match(second,/Car, Pond \(water\): D2 hazard/);
+  assert.doesNotMatch(second,/Puddle/);
+});
+
+test("Regions met in an earlier phase count again in a new phase",async()=>{
+  const {car,move}=await moving({speed:10});
+  const hole=terrainRegion("Hole",{kind:"obstacle"},[rect(160,470,30,10)]);
+  car.system.turnState={...car.system.turnState,terrainCounted:{phase:"older-encounter:1:1",ids:[hole.id]}};
+  assert.match(await move(1),/Car, Hole \(obstacle\): D3 hazard/);
+  assert.deepEqual(car.system.turnState.terrainCounted,{phase:phaseKey(saved),ids:[hole.id]});
+});
+
+test("a record of terrain met this phase that does not save is reported for the GM",async()=>{
+  const {car,move}=await moving({speed:10});
+  terrainRegion("Hole",{kind:"obstacle"},[rect(160,470,30,10)]);
+  const update=car.update;car.update=async function(patch,...rest){return Object.hasOwn(patch,"system.turnState.terrainCounted")?undefined:update.call(this,patch,...rest);};
+  const report=await move(1);
+  assert.match(report,/Car, Hole \(obstacle\): D3 hazard/);
+  assert.match(report,/Car: the terrain it has met this phase was not confirmed saved; a later move this phase may count it again, so the GM checks repeat entries/);
+});
+
+test("a jump landing's ground is fresh, and what it reaches is added to the phase's record",()=>{
+  const resolver=terrainEventResolver({speed:30,countedThisPhase:["hole"]});
+  const pose={x:0,y:0,rotation:0};
+  // Already met this phase: no effect, even as a first entry.
+  assert.equal(resolver.next({contact:{id:"hole",kind:"obstacle",region:{name:"Hole"}},index:1,pose,first:true}),null);
+  const pond=resolver.next({contact:{id:"pond",kind:"water",region:{name:"Pond",depthFeet:1}},index:2,pose,first:true});
+  assert.equal(pond.steps[0].difficulty,2);assert.deepEqual(pond.counted,["hole","pond"]);
+  assert.deepEqual(resolver.counted,["hole","pond"]);
 });

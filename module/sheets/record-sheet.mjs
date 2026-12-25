@@ -854,7 +854,7 @@ function recordSheet(Base) {
       try{const uuid=this._tokenUuid();token=uuid?foundry.utils.fromUuidSync(uuid):null;}catch{token=null;}
       let view={options:[],available:false,status:"Choose your counter on this scene to list its ditches."};
       if(token?.parent)try{view=ditchFallChoices(terrainRegionSources(token.parent,token));}catch(error){view={options:[],available:false,status:`Ditches could not be read: ${error.message}`};}
-      const notes=["Only a vehicle under 20 mph that tries to cross a 2–4 ft ditch falls in; it hits the far wall head-on with its leading face."];
+      const notes=["A vehicle under 25 mph at a 2–4 ft ditch, or at any speed at a ditch over 4 ft without a ramp, falls in; it hits the far wall head-on with its leading face."];
       if(this.document?.system?.speed===0)notes.push(STATIONARY_DITCH);
       notes.push(...(view.unsupported??[]).map(reason=>`Not usable: ${reason}`));
       return {...ids,...view,sceneId:token?.parent?.id??null,notes};

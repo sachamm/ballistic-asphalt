@@ -269,50 +269,23 @@ test("fixed obstacle impact caps reciprocal damage at object DP and distinguishe
   );
 });
 
-test("ditch crossing applies width and speed thresholds and flags exact 20 mph on 2-4 ft ditches", () => {
-  assert.deepEqual(ditchCrossingResult({ widthFeet: 1.5, speed: 20 }), {
-    outcome: "cross",
-    hazard: 3,
-    impactSpeed: 0,
-    stopped: false,
-    requiresRamp: false
-  });
-  assert.deepEqual(ditchCrossingResult({ widthFeet: 1.5, speed: 25 }), {
-    outcome: "cross",
-    hazard: 1,
-    impactSpeed: 0,
-    stopped: false,
-    requiresRamp: false
-  });
+test("ditch crossing applies Classic p. 24 with Sacha's ruling of 2026-12-24 for the open cases", () => {
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 1.5, speed: 20 }), { outcome: "cross", hazard: 3, impactSpeed: 0, stopped: false });
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 1.5, speed: 25 }), { outcome: "cross", hazard: 1, impactSpeed: 0, stopped: false });
 
-  assert.equal(ditchCrossingResult({ widthFeet: 2, speed: 15 }).outcome, "fall-in");
-  assert.equal(ditchCrossingResult({ widthFeet: 2, speed: 20 }).outcome, "adjudicate");
-  assert.equal(ditchCrossingResult({ widthFeet: 2, speed: 25 }).hazard, 3);
-  assert.equal(ditchCrossingResult({ widthFeet: 4, speed: 40 }).hazard, 3);
-  assert.equal(ditchCrossingResult({ widthFeet: 4, speed: 45 }).hazard, 1);
-
-  assert.deepEqual(ditchCrossingResult({ widthFeet: 3, speed: 15 }), {
-    outcome: "fall-in",
-    hazard: 0,
-    impactSpeed: 15,
-    stopped: true,
-    requiresRamp: false
-  });
-  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 20 }).outcome, "adjudicate");
-  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 22.5 }).outcome, "adjudicate");
-  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 25 }).hazard, 3);
-  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 40 }).hazard, 3);
-  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 42.5 }).outcome, "adjudicate");
+  // 2-4 ft: everything under 25 mph falls in (case 1 of the ruling).
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 3, speed: 15 }), { outcome: "fall-in", hazard: 0, impactSpeed: 15, stopped: true });
+  for (const speed of [0, 15, 20, 22.5, 24.99]) assert.equal(ditchCrossingResult({ widthFeet: 2, speed }).outcome, "fall-in", `${speed} mph`);
+  assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 22.5 }).impactSpeed, 22.5);
+  // 25 to under 45 mph crosses at D3 (case 2 covers over 40 to under 45); 45 mph or more at D1.
+  for (const speed of [25, 40, 42.5, 44.99]) assert.deepEqual(ditchCrossingResult({ widthFeet: 4, speed }), { outcome: "cross", hazard: 3, impactSpeed: 0, stopped: false }, `${speed} mph`);
   assert.equal(ditchCrossingResult({ widthFeet: 3, speed: 45 }).hazard, 1);
 
-  assert.deepEqual(ditchCrossingResult({ widthFeet: 6, speed: 50 }), {
-    outcome: "requires-ramp-or-traverse",
-    hazard: 0,
-    impactSpeed: 0,
-    stopped: false,
-    requiresRamp: true
-  });
-  assert.equal(ditchCrossingResult({ widthFeet: 6, speed: 50, hasRamp: true }).outcome, "jump-required");
+  // Over 4 ft: without a ramp the vehicle falls in at its speed (case 3); with one it is a jump.
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 6, speed: 50 }), { outcome: "fall-in", hazard: 0, impactSpeed: 50, stopped: true });
+  assert.deepEqual(ditchCrossingResult({ widthFeet: 6, speed: 50, hasRamp: true }), { outcome: "jump-required", hazard: 0, impactSpeed: 0, stopped: false });
+  for (const width of [0.5, 1.99, 2, 3, 4, 4.01, 10]) for (const speed of [0, 10, 20, 22.5, 25, 40, 42.5, 45, 80])
+    assert.ok(["cross", "fall-in"].includes(ditchCrossingResult({ widthFeet: width, speed }).outcome), `${width} ft at ${speed} mph`);
 });
 
 test("water travel enforces depth limits, off-road suspension offset, D2 hazard, maneuver cap, tire targeting, and dropped weapons", () => {
