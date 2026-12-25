@@ -8,6 +8,7 @@ import {SIDECAR_FRAMES,SIDECAR_SUSPENSIONS,sidecarAllowedForBody} from "./cycles
 import {maintenanceAttempt,serviceDifficulty} from "./maintenance.mjs";
 import {choice,finite,nonnegative} from "./validation.mjs";
 import {extraMagazine} from "./ammunition.mjs";
+import {bodyPlatformCapacity} from "./turrets.mjs";
 import {GAS_SOURCE,fuelTank,gasEngine,gasEngineSize,isGasEngine} from "./gasoline.mjs";
 
 const roundCurrency=value=>Math.round(value*100)/100;
@@ -216,6 +217,7 @@ function baseAccessoryKey(item,design) {
   // Spike sets are told apart by their end, so a set on the other end never fills an original slot.
   if(kind==="bumperSpikes")return JSON.stringify([kind,data.mount??"front"]);
   // A universal marker is appended only when set, so recorded ordinary-turret keys stay stable.
+  if(kind==="turret"&&data.rocketPlatform)return JSON.stringify([kind,data.capacity??0,"rocketPlatform",...(data.universal?["universal"]:[])]);
   if(kind==="turret")return JSON.stringify(data.universal?[kind,data.capacity??0,Boolean(data.popUp),"universal"]:[kind,data.capacity??0,Boolean(data.popUp)]);
   if(kind==="plant") {
     const plantKey=data.plant||data.gas?.engine||design?.plant||"";
@@ -546,7 +548,8 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="safetySeat"&&cycle)throw new Error("Cycles cannot carry restrained impact seats.");
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
-    if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
+    if(kind==="turret"&&data.rocketPlatform){if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body))throw new Error("Rocket platform capacity exceeds this body profile.");}
+    else if(kind==="turret"&&finite(data.capacity,"Turret capacity",{min:1,integer:true})>bodyTurretCapacity(body))throw new Error("Turret capacity exceeds this body profile.");
     base=roundCurrency(finite(data.cost,"Accessory purchase price",{min:Number.EPSILON}));
   }
   if(kind!=="tire") {

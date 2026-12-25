@@ -3,6 +3,7 @@ import { finite, choice, nonnegative } from "./validation.mjs";
 import {equipmentHandling,AERO_KINDS,RAM_FACE_KINDS,BUMPER_SPIKE_FACINGS} from "./equipment.mjs";
 import {wheelguardConstruction,wheelguardPair} from "./wheelguards.mjs";
 import {HUB_KIND,hubConstruction,hubErrors} from "./armored-hubs.mjs";
+import {rocketPlatform,bodyPlatformCapacity,platformRocket} from "./turrets.mjs";
 import {grenadeLauncherFeeds,grenadeRoundsCost,grenadeRoundsWeight} from "./grenade-launcher.mjs";
 import {sidecarConstruction} from "./cycles-trikes.mjs";
 import {RACING_BODIES,isRacingBody} from "./vehicles.mjs";
@@ -329,7 +330,14 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
   const turret = turrets[0];
   if(items.some(item=>(item.system??item).universal===true&&(item.system??item).kind!=="turret"&&(item.system??item).location!=="cargo"))errors.push("Only a turret can be built as a universal turret.");
   const installedTurret = turret ? nonnegative((turret.system ?? turret).capacity ?? 0, "Turret capacity") : 0;
-  if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
+  // A rocket platform (Compendium 1990 pp. 82, 84) follows its own row of the table and holds single rockets only.
+  const platform = Boolean(turret) && rocketPlatform(turret.system ?? turret);
+  if (platform) {
+    if (installedTurret > bodyPlatformCapacity(body) || mountSpaces.turret > installedTurret) errors.push("Rocket platform capacity exceeded for this body.");
+    if (items.some(item => (item.system ?? item).mount === "turret" && (item.system ?? item).location !== "cargo" && !platformRocket(item))) errors.push("A rocket platform holds only rockets that are fired once.");
+    if ((turret.system ?? turret).popUp) errors.push("A rocket platform cannot be a concealed mount.");
+  }
+  else if (installedTurret > turretCapacity || mountSpaces.turret > installedTurret) errors.push("Turret capacity exceeded or no suitable turret is installed.");
   const totalWeight = weight + (sidecarAttached ? (sidecarResult?.weight ?? 0) : 0);
   // A combustion engine's top speed uses its own formula (p. 55). A supercharger's acceleration always applies;
   // a plain turbocharger's waits for turbo lag in play and is not part of the design's figure.

@@ -147,7 +147,7 @@ RR the recoilless rifle, ATG the anti-tank gun, RL and MML the rocket and microm
 | Magazine shared by two weapons | New | Linked pair drawing on one supply | No | 83 |
 | Rocket magazines; free-choice magazine | New | Several single-shot rockets feeding one mount; ammunition choice per shot | No | 84 |
 | External weapon pods, four sizes, and the rocket version | New | Own armor, a hit roll by pod size, paired mounting, ejection, speed penalty | No | 83–84 |
-| Rotating rocket rack, three sizes | New | Turret that uses no internal space | No | 84 |
+| Rotating rocket rack, three sizes | New | Turret that uses no internal space | Yes | 82, 84 |
 | Standing weapon mount | New | Exposed gunner, half-circle arc, sunroof or open top | No | 84 |
 | Laser guidance link | New | Laser hit first, then a separate roll per rocket | Yes | 83 |
 | Radar-seeking rockets | New | Radar rules | No | 83 |
