@@ -3,6 +3,7 @@ import {workingWheelguards,wheelguardProfile} from "./wheelguards.mjs";
 import {cycleSidecarLinkAllowed} from "./cycles-trikes.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {plantDrowned} from "./drowning.mjs";
+import {gasEngineOf} from "./gasoline.mjs";
 const itemId=item=>item?.id??item?._id;
 export const AIMING_KINDS=["aimingComputer","singleComputer","neuralAim","vehicleComputer"];
 export const LINK_KINDS=["weaponLink","smartLink"];
@@ -34,6 +35,10 @@ export const STATUS_KINDS=[...AIMING_KINDS,...LINK_KINDS,...AERO_KINDS,"personal
 // A drowned power unit (Classic p. 24) is undamaged but gives no power, so it
 // does not count as working.
 export const installedWorking=(items,kind)=>items.some(item=>item.system.kind===kind&&item.system.location!=="cargo"&&item.system.durability.value>0&&!plantDrowned(item));
+// What powers beam weapons: the power unit, or on a combustion-engined vehicle a working beam battery (Compendium
+// 1990 p. 83; issue #28). The battery is lost with the engine (dependentDestructions).
+export const beamPowerWorking=items=>installedWorking(items,"plant")&&(!gasEngineOf(items)||installedWorking(items,"laserBattery"));
+export const beamPowerRefusal=items=>gasEngineOf(items)&&installedWorking(items,"plant")?["Beam fire on a combustion-engined vehicle requires a working beam battery.","Repair or install a beam battery between encounters."]:["Beam fire requires an operational installed power unit.","Repair or install a power unit between encounters."];
 // The supplied side is the adjudicated physical body facing, not a collision role.
 export const ramplateAtContact=(items,side)=>side==="front"&&installedWorking(items.filter(item=>item.system.mount==="front"),"ramplate");
 // A working front brush blade lets the vehicle mow down a small tree with no
@@ -113,7 +118,7 @@ export function dependentDestructions(items,{frontArmorLost=false,rearArmorLost=
   const installed=items.filter(item=>item.system.location!=="cargo"),plants=installed.filter(item=>item.system.kind==="plant");
   const plantLost=plants.length>0&&plants.every(item=>item.system.durability.value<=0);
   const spikesLost=item=>item.system.kind==="bumperSpikes"&&((frontArmorLost&&item.system.mount==="front")||(rearArmorLost&&item.system.mount==="rear"));
-  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
+  return installed.filter(item=>item.system.durability.value>0&&((plantLost&&(item.system.requiresPlant||item.system.kind==="extinguisher"||item.system.kind==="laserBattery"))||(frontArmorLost&&(RAM_FACE_KINDS.includes(item.system.kind)||item.system.kind==="brushcutter"))||spikesLost(item))).map(item=>itemId(item));
 }
 
 // A raise/lower mechanism a link can start (Classic p. 58): a retractable

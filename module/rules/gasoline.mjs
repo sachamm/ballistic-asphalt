@@ -184,3 +184,46 @@ export function transmissionLoss({acceleration,topSpeed,turns}) {
   nonnegative(acceleration,"Acceleration");nonnegative(topSpeed,"Top speed");finite(turns,"Turns",{min:0,integer:true});
   return {acceleration:Math.max(0,acceleration-5*turns),topSpeed:Math.max(0,topSpeed-10*turns)};
 }
+
+// ---- In play (issue #28, step 2). A combustion engine is the vehicle's power unit item carrying
+// system.gas.engine; a tank is a "fuelTank" component carrying system.gas {tank, gallons, fuel, breached}.
+// `system` shapes are read defensively: a malformed record reads as absent or throws, never as a default.
+const plainObject=value=>Boolean(value)&&typeof value==="object"&&!Array.isArray(value);
+const dataOf=item=>item?.system??item;
+export const gasEngineItem=item=>dataOf(item)?.kind==="plant"&&plainObject(dataOf(item).gas)&&isGasEngine(dataOf(item).gas.engine);
+export const fuelTankItem=item=>dataOf(item)?.kind==="fuelTank";
+const installed=items=>items.filter(item=>dataOf(item).location!=="cargo");
+// The installed combustion engine, or null on an electric vehicle.
+export const gasEngineOf=items=>installed(items).find(gasEngineItem)??null;
+// A tank item's state, as tankDamage reads it. Throws on a record it cannot read.
+export function tankState(item) {
+  const data=dataOf(item),gas=data?.gas;
+  if(!fuelTankItem(item)||!plainObject(gas))throw new RangeError("This fuel tank's record cannot be read.");
+  const [dp]=FUEL_TANKS[choice(gas.tank,Object.keys(FUEL_TANKS),"fuel tank")];
+  const gallons=finite(gas.gallons,"Tank capacity",{min:1,integer:true});
+  return {type:gas.tank,gallons,dp:finite(data.durability?.value,"Tank DP",{min:0,max:dp,integer:true}),breached:gas.breached===true,fuel:finite(gas.fuel,"Fuel",{min:0,max:gallons})};
+}
+// Gallons the engine can draw: every installed tank that is not destroyed.
+export function fuelAvailable(items) {
+  return installed(items).filter(fuelTankItem).map(tankState).filter(tank=>!(tank.breached&&tank.dp===0)).reduce((sum,tank)=>sum+tank.fuel,0);
+}
+// What a vehicle runs on: gallons for a combustion engine, power units otherwise.
+export function motiveSupply(vehicle,items) {
+  return gasEngineOf(items)?fuelAvailable(items):vehicle?.power?.value??0;
+}
+// A tank found at 0 DP after the damage it took: the first time it is breached and leaks (leak die needed), the
+// second time it is destroyed. Returns null when there is nothing to settle.
+export function settleTank(state,leakRoll=null) {
+  if(state.dp>0)return null;
+  if(state.breached)return state.fuel>0?{dp:0,breached:true,fuel:0,destroyed:true,newBreach:false,leaked:state.fuel}:null;
+  const full=FUEL_TANKS[state.type][0],{dp,breached,fuel,destroyed,newBreach,leaked}=tankDamage(state.type,state.gallons,{dp:full,breached:false,fuel:state.fuel},full,leakRoll);
+  return {dp,breached,fuel,destroyed,newBreach,leaked};
+}
+// Hits recorded on an engine or tank by the damage that struck it: [{amount, hot, encounter}], amounts of 1 or
+// more, each with the id of the encounter it happened in.
+export function recordedHits(item) {
+  const hits=dataOf(item)?.gas?.hits;
+  if(hits===undefined||hits===null)return [];
+  if(!Array.isArray(hits)||!hits.every(hit=>plainObject(hit)&&Number.isSafeInteger(hit.amount)&&hit.amount>0&&typeof hit.hot==="boolean"&&typeof hit.encounter==="string"&&hit.encounter))throw new RangeError("This component's recorded hits cannot be read.");
+  return hits.map(({amount,hot,encounter})=>({amount,hot,encounter}));
+}

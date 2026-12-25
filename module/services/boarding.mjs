@@ -6,6 +6,7 @@ import {phaseStamp} from "../rules/hazards.mjs";
 import {representedOnFoot,resting,pedestrianPhase,pedestrianSize} from "../rules/pedestrians.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
+import {motiveSupply} from "../rules/gasoline.mjs";
 import {counterCorners,overlaps} from "../rules/geometry.mjs";
 import {finite,choice} from "../rules/validation.mjs";
 import {gmNotice,failureText,privately as written} from "./gm-notice.mjs";
@@ -214,7 +215,7 @@ export async function boardingAction(person,action,payload,state,user,helpers) {
     }
     if(vehicle.system.ignition?.running!==false)throw new Error("The vehicle is already running.");
     if(vehicle.system.ignition?.operation?.encounter)throw new Error("The vehicle is already starting.");
-    if(!installedWorking(vehicle.items.contents,"plant")||vehicle.system.power.value<=0)throw new Error("Starting requires an operational power unit with fuel.");
+    if(!installedWorking(vehicle.items.contents,"plant")||motiveSupply(vehicle.system,vehicle.items.contents)<=0)throw new Error("Starting requires an operational power unit with fuel.");
     await vehicle.update({"system.ignition.operation":replace({encounter:state.id,at:phaseStamp(state)+15})});
     return `${vehicle.name}: starting; movement available after fifteen phases. Weapons remain available.`;
   }
@@ -338,6 +339,6 @@ export async function finishIgnition(vehicle,state,{reset=false}={}) {
   const operation=vehicle.system.ignition?.operation;if(!operation?.encounter)return "";
   if(reset||operation.encounter!==state.id){await vehicle.update({"system.ignition.operation":replace({})});return "";}
   if(operation.at>phaseStamp(state))return "";
-  const running=installedWorking(vehicle.items.contents,"plant")&&vehicle.system.power.value>0&&!vehicle.system.destroyed;
+  const running=installedWorking(vehicle.items.contents,"plant")&&motiveSupply(vehicle.system,vehicle.items.contents)>0&&!vehicle.system.destroyed;
   await vehicle.update({"system.ignition.running":running,"system.ignition.operation":replace({})});return `${vehicle.name}: ${running?"power unit running":"start cancelled; power unit unavailable"}`;
 }
