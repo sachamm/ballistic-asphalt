@@ -7570,7 +7570,7 @@ weapon in `flags["ballistic-asphalt"].ammunition`. The Classic weapon's own entr
 
 **Not entered: each needs a rule first.** Antipersonnel (double damage to people), explosive (a half-die burst),
 incendiary rounds and rockets (entered later, see "Incendiary rounds and warheads" below), tracer (a third sustained-fire step), squash-head
-(metal armor lost on a 4), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
+(entered later, see "Squash-head shells" below), high-temperature fuel for burning oil (the book's burn time for it is unclear), flare,
 smoke and tear gas rockets, every mine load and fuse, glowing paint and explosive spikes.
 
 Tests: `tests/ammunition-variants.test.mjs`.
@@ -7710,10 +7710,13 @@ against ordinary armor, and `fireproofLess` is how many points a fireproof layer
 
 **Decisions.**
 - The points come off only where the hit meets a fireproof plastic layer that still has points. Metal armor in
-  front takes its normal share first. Once the layer is gone the hit does normal damage inside, as the book says for
-  components and people. Tires and people on foot are never reduced.
-- The reduction is applied once, at the facing struck. Damage that passes through to the far facing is not reduced
-  again.
+  front takes its normal share first. The points come off the whole hit, including the part that goes on through
+  that layer: 8 points with 2 less against 3 points of fireproof armor leave 3 inside, not 5. A hit that meets no
+  such layer (the armor is already gone) does normal damage inside. Tires and people on foot are never reduced.
+- The reduction is applied once, at the first armor the hit meets. Damage that passes through to the far facing is
+  not reduced again. A hit on a cycle's side meets no cycle armor, so if it passes into the sidecar the sidecar's
+  armor is that first armor.
+- A burst from these weapons reaches only people on foot here, and people are never reduced.
 - It applies to car, cycle, sidecar and wheel-shroud armor, each by its own armor kind, and to these weapons on a
   tripod.
 - The fire modifier follows the existing rule: fireproof armor stops it unless damage gets past the armor.
@@ -7726,5 +7729,28 @@ against ordinary armor, and `fireproofLess` is how many points a fireproof layer
 - The book bars mixing incendiary and plain rounds in the twin-die launcher's magazine, and bars an incendiary
   rocket from also being armor-piercing. Both hold already, because a weapon holds one kind of round.
 - Other guided rockets the book lists for this warhead are not in the catalogue.
+
+Tests: `tests/ammunition-variants.test.mjs`.
+
+## Squash-head shells, December 25, 2026 (Issue #27, step 3)
+
+Source: Compendium, second edition (1990), p. 81; metal armor's usual loss is Classic p. 50. Hidden in a world until
+its GM allows the publication. Name ours.
+
+| Weapons | Damage | Price of a shot | Weight of a shot | Metal armor loses a point on |
+|---|---|---|---|---|
+| Recoilless launcher, anti-armor gun, four-die heavy cannon | unchanged | ×1.5 | same | each die of 4, 5 or 6 |
+
+**The rule.** A weapon may carry `metalLossFrom`, the lowest die that costs metal armor a point. `penetrateArmor`
+uses it in place of the usual 6 (5 for a burst weapon). Zero means the usual rule. The damage metal stops is
+unchanged, and the loss never exceeds the metal there.
+
+**Decisions.**
+- The shell keeps the weapon's burst; the book changes nothing else.
+- The number travels with the hit to every armor step that already counted the dice: car, cycle, sidecar and
+  wheel-shroud armor, the far facing, and these weapons on a tripod.
+- Custom weapons can set it on the item sheet. The field is new and starts at 0, so saved weapons are unchanged.
+
+**Limit.** The book also lists a tank gun for this shell; that weapon is not in the catalogue.
 
 Tests: `tests/ammunition-variants.test.mjs`.

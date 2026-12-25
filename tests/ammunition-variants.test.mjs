@@ -61,6 +61,14 @@ const INCENDIARY={
   launcherIncendiaryWarhead:["2d6+2",1000,200,60,11,3,2,2]
 };
 
+// Squash-head shells (p. 81): same damage and weight, half again the price, metal armor lost on a die of 4 or more.
+// key: [damage, cost per shot, weight per shot]
+const SQUASH_HEAD={
+  recoillessSquashHead:["2d6",52.5,5],
+  antiArmorSquashHead:["3d6",75,10],
+  heavyCannonSquashHead:["4d6",150,10]
+};
+
 test("a bonus for each die is added to the formula's modifier",()=>{
   assert.equal(damageWithDieBonus("1d6",1),"1d6+1");
   assert.equal(damageWithDieBonus("3d6",2),"3d6+6");
@@ -92,8 +100,8 @@ test("armor-piercing rockets cost half again, weigh the same and add one point a
 });
 
 test("exactly these weapon and variant pairs exist, and nothing else about the weapon changes",()=>{
-  assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING),...Object.keys(INCENDIARY)].sort());
-  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess"];
+  assert.deepEqual(variants.map(([key])=>key).sort(),[...Object.keys(LISTED),...Object.keys(ARMOR_PIERCING),...Object.keys(INCENDIARY),...Object.keys(SQUASH_HEAD)].sort());
+  const changed=["damage","cost","weight","ammoCost","ammoWeight","burst","burstRadius","fireModifier","burnDuration","fireproofLess","metalLossFrom"];
   for(const [key,preset] of variants) {
     const {variant,weapon}=preset.flags["ballistic-asphalt"].ammunition,base=PRESETS[weapon],spec=AMMUNITION_VARIANTS[variant];
     assert.equal(key,ammunitionVariantKey(weapon,variant));
@@ -224,4 +232,46 @@ test("an incendiary gun strips one point less from a fireproof car and still set
   const past=await shoot(hot);
   assert.equal(past.lost,1);
   assert.equal(b.system.turnState.fireEffects.at(-1).modifier,2);
+});
+
+test("squash-head shells carry the p. 81 numbers and keep the weapon's burst",()=>{
+  for(const [key,[damage,perShot,shotWeight]] of Object.entries(SQUASH_HEAD)) {
+    const preset=PRESETS[key],data=preset.system,base=PRESETS[preset.flags["ballistic-asphalt"].ammunition.weapon].system;
+    assert.deepEqual(sourceOf(preset),{publication:BOOK,page:81},key);
+    assert.deepEqual([data.damage,data.ammoCost,data.ammoWeight,data.metalLossFrom],[damage,perShot,shotWeight,4],key);
+    assert.deepEqual([data.cost,data.weight,data.burst],[base.cost,base.weight,true],key);
+  }
+  assert.equal(tripodWeapon("recoillessSquashHead").system.metalLossFrom,4,"a tripod keeps the shell's number");
+  assert.equal(Object.values(PRESETS).some(preset=>preset.system.metalLossFrom&&preset.flags["ballistic-asphalt"].ammunition?.variant!=="squashHead"),false);
+});
+
+test("metal armor loses a point for each die at or above the shell's number",()=>{
+  const lost=input=>penetrateArmor({amount:12,metal:5,...input}).metalLoss;
+  assert.equal(lost({dice:[4,4,5,6]}),1,"a plain round: only the 6");
+  assert.equal(lost({dice:[4,4,5,6],burst:true}),2,"a burst weapon: 5 and 6");
+  assert.equal(lost({dice:[3,4,4,5,6],burst:true,metalLossFrom:4}),4,"squash-head: 4, 5 and 6, never the 3");
+  assert.equal(penetrateArmor({amount:12,metal:2,dice:[4,5,6],burst:true,metalLossFrom:4}).metalLoss,2,"never more than the metal there is");
+  assert.equal(penetrateArmor({amount:9,metal:3,plastic:10,dice:[4,4],burst:true,metalLossFrom:4}).remaining,0,"the damage stopped is unchanged");
+  assert.throws(()=>penetrateArmor({amount:5,metal:2,metalLossFrom:7}),/threshold/);
+});
+
+test("a squash-head shell strips metal on a rolled 4 where the plain shell does not",async()=>{
+  allow();
+  // Every die in this test comes up 4.
+  const Fixed=globalThis.Roll;
+  globalThis.Roll=class extends Fixed{async evaluate(){await super.evaluate();const match=/^(\d+)d6([+-]\d+)?$/.exec(this.formula);if(match){const values=Array(Number(match[1])).fill(4);this.total=values.reduce((a,b)=>a+b,0)+Number(match[2]??0);this.dice=[{results:values.map(result=>({result,active:true}))}];}return this;}};
+  const p=driver("Gunner"),q=driver("Target driver"),a=vehicle("Gun car",p),b=vehicle("Target car",q);
+  game.actors.push(p,q,a,b);token(a,0,400,0);const target=token(b,0,0,180);canvas.scene=scene;
+  await command("preset",a,{preset:"recoillessSquashHead"});const squash=a.items.at(-1);
+  await command("preset",a,{preset:"recoilless"});const plain=a.items.at(-1);
+  await command("build",a);await command("start");
+  b.system.armor.front.metal=5;b.system.armor.front.metalMax=5;
+  const shoot=async item=>{
+    const before={...b.system.armor.front};
+    await command("attack",a,{itemId:item.id,person:p.id,targetUuid:target.uuid,side:"front",modifier:20});
+    await phases(5);
+    return [before.metal-b.system.armor.front.metal,before.value-b.system.armor.front.value];
+  };
+  assert.deepEqual(await shoot(plain),[0,3],"2d6 = 8: metal stops 5 and keeps its points, plastic takes 3");
+  assert.deepEqual(await shoot(squash),[2,3],"the same 8, and both 4s cost the metal a point");
 });

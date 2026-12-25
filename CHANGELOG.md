@@ -38,6 +38,9 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium squash-head shells (p. 81) for the recoilless launcher, the
+  anti-armor gun and the heavy cannon: same damage, but metal armor loses a
+  point on every die of 4 or more.
 - Compendium incendiary loads (p. 81): incendiary rounds for the three
   kinetic guns, and incendiary warheads for the four single rockets and both
   rocket launchers. They add a fire modifier, and fireproof armor takes less

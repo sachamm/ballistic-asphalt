@@ -112,7 +112,8 @@ async function sidecarDamageStep(actor, hit, state, {roll, randomIndex, injuryPr
     fireproofLess: fireproofLessFor(hit, armorType),
     metalReflective: reflectiveMetal(actor.system.design.sidecarMetalFinish),
     dice: hit.dice ?? [],
-    burst: Boolean(hit.burst)
+    burst: Boolean(hit.burst),
+    metalLossFrom: hit.metalLossFrom ?? 0
   });
   sidecarArmor[side] = {...face, value: armor.plastic, metal: armor.metal};
   let remaining = armor.remaining,injury = null;
@@ -201,7 +202,8 @@ export async function damageCycleWeaponHit(actor, hit, state, {
       fireproofLess: fireproofLessFor(hit, data.design.armorType),
       metalReflective: reflectiveMetal(data.design.metalFinish),
       dice: hit.dice ?? [],
-      burst: Boolean(hit.burst)
+      burst: Boolean(hit.burst),
+      metalLossFrom: hit.metalLossFrom ?? 0
     });
     update[`system.armor.${side}.value`] = armor.plastic;
     update[`system.armor.${side}.metal`] = armor.metal;

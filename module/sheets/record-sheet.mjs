@@ -170,6 +170,7 @@ const groupsByType = {
       ["fireModifier","Ignition modifier","number",0,1],
       ["burnDuration","Ignition duration (turns)","number",0,1],
       ["fireproofLess","Damage lost against fireproof armor","number",0,1],
+      ["metalLossFrom","Die that costs metal armor a point (0 = usual)","number",0,1],
       ["link","Linked fire group","text"]
     ] },
     { label: "BA.Ammunition", rows: resourceRows("ammunition") }
