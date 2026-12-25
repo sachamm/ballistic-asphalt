@@ -7721,7 +7721,7 @@ Left out, because each needs a rule and would otherwise look like working equipm
 
 - Bunks (p. 90): bought per passenger and limited to vans and larger bodies; that limit is not built.
 - Satellite station (p. 90): takes two turns to set up, is easier to hit and unarmored while set up, and cannot
-  share a roof with a turret or similar roof mount.
+  share a roof with a turret or similar roof mount. Added later: see "Satellite station" below.
 - Long-range field radio for people on foot (p. 47): a hit on the wearer strikes the radio first on a 1 in 6.
 - Training paint rounds (p. 90): ammunition that marks instead of damaging, so it belongs with the ammunition
   variants of step 3 (entered later, see "Training paint rounds" below).
@@ -8238,8 +8238,7 @@ Choices made here:
 Rules: `module/rules/personal-gear.mjs`, `module/rules/construction.mjs`. Data: `module/data/equipment.mjs`,
 `module/data/personal-equipment.mjs`. Tests: `tests/compendium-bunks-field-radio.test.mjs`.
 
-Still left out of step 2: the satellite station (p. 90), which needs set-up time, exposure while set up and a roof
-limit. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
+The satellite station (p. 90) was added later: see "Satellite station" below. Training paint rounds (p. 90) belong with the ammunition variants of step 3.
 
 ## Hand-to-hand weapons and the derringer, December 25, 2026 (Issue #27, step 2)
 
@@ -10574,3 +10573,37 @@ They are used with the adjacent hand-to-hand action, as the knife and the Catalo
 - Fists: one die less 5 on the table, against the unarmed rules already built from Classic. Kept as built.
 
 Saved worlds are unchanged. Tests: `tests/dueltrack-hand-weapons.test.mjs`.
+
+## Satellite station (#27)
+
+Source: Compendium, second edition (1990), p. 90. Hidden in a world until its GM allows the publication. Entered
+as the component `earthStation`: $700, 150 lb, 2 spaces, 1 DP. Each number was read from the page image.
+
+**The rule.** Helpers are in `module/rules/earth-station.mjs`; the set-up and the hit are in
+`module/services/earth-station.mjs`.
+
+- Stowed, the station is inside the vehicle behind the top armor, hit like any other part.
+- A crew member sets it up during an encounter from the sheet's Satellite station panel. It is ready two turns
+  (ten phases) after the phase the set-up was started.
+- Set up, it is a target of its own at -2, for vehicle weapons and hand weapons. Its 1 DP takes the damage.
+- It cannot be installed with a turret, a rocket platform or a car-top carrier.
+- The communications it gives have no game effect of their own.
+
+**Decisions, for Sacha to confirm.**
+- Stowing it is done at once. The page times only the set-up.
+- Setting up or stowing is not a firing action: the page does not say it is. Any crew member who may work the
+  vehicle's controls can do it, a passenger barred from them cannot.
+- While it is still being set up it cannot be aimed at: the page says "while deployed".
+- A weapon pod on top also bars it, as one of the page's "other such" things on a roof.
+- Damage beyond its 1 DP goes nowhere, and it can be aimed at from any side, as a cargo rack is.
+- Like any other part but a tire, it takes damage only from weapons that affect vehicles.
+- Between encounters it is stowed. A set-up left from one encounter counts for nothing in the next.
+- Set up, it is still among the parts a hit that breaks through the armor can reach. The page says only that the
+  top armor no longer covers it.
+
+**Not built.**
+- A vehicle that rolls or is struck from above with the station set up: no automatic hit on the station.
+- Sunroofs and convertible tops (pp. 89, 92), which would also be on the roof, are not in the system.
+
+Saved worlds are unchanged: the set-up record is a new field, empty on every existing item. Tests:
+`tests/earth-station.test.mjs`.
