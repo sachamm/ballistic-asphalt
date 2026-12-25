@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Rocket platforms (Compendium, second edition, 1990, pp. 82 and 84), for
+  worlds that allow it: a top mount in three sizes that takes no space,
+  turns like a turret and holds only rockets that are fired once. Each body
+  has its own largest size, and the universal option is offered.
 - Flame clouds (Compendium, second edition, 1990, pp. 31, 79 and 85), for
   worlds that allow it: a dispenser, a heavy-duty dispenser, a streamer and
   a one-shot discharger. The cloud lights a phase after it is laid, burns

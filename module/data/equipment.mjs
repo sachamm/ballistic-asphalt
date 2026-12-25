@@ -192,6 +192,16 @@ const carriedGear = (page, name, cost, weight, spaces, dp = 1, extras = {}) => (
   name, type: "component", flags: {"ballistic-asphalt": {source: {publication: COMPENDIUM, page}}},
   system: {kind: "carriedGear", cost, weight, spaces, durability: {value: dp, max: dp}, ...extras}
 });
+// Rocket platforms (p. 84; body limits p. 82): a top mount that takes no space and holds one, two or three spaces
+// of single rockets.
+for(const [key,name,cost,weight,capacity] of [["rocketPlatform1","One-space rocket platform",75,50,1],["rocketPlatform2","Two-space rocket platform",100,100,2],["rocketPlatform3","Three-space rocket platform",150,200,3]])
+{
+  PRESETS[key]={name,type:"component",flags:{"ballistic-asphalt":{source:{publication:COMPENDIUM,page:84}}},system:{kind:"turret",rocketPlatform:true,cost,weight,spaces:0,capacity,durability:{value:1,max:1}}};
+  // The same page's universal option: $1,000 more, no weight or space, and the 45-degree limit is lifted.
+  const universal=structuredClone(PRESETS[key]);
+  universal.name=`Universal ${name[0].toLowerCase()}${name.slice(1)}`;universal.system.cost+=1000;universal.system.universal=true;
+  PRESETS[`universal${key[0].toUpperCase()}${key.slice(1)}`]=universal;
+}
 Object.assign(PRESETS, {
   navigationUnit: carriedGear(88, "Map navigation unit", 500, 0, 0, 1, {repairClass: "computer"}),
   camouflageNet: carriedGear(88, "Camouflage net, one-inch square", 35, 20, 0.5),

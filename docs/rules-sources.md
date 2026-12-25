@@ -9297,3 +9297,31 @@ discharger). Each number was read from the page images.
 Saved worlds are unchanged: the new field kinds appear only when a flame cloud weapon is fired.
 
 Tests: `tests/flame-clouds.test.mjs`.
+
+## Rocket platforms, December 25, 2026 (Issue #27, step 8)
+
+Source: Compendium, second edition (1990), p. 84 (the platform and the universal option) and p. 82 (the table of
+sizes by body). Each number was read from the page images.
+
+- Three sizes: one space, $75 and 50 lb; two spaces, $100 and 100 lb; three spaces, $150 and 200 lb. A platform
+  takes no space in the vehicle, sits on top and turns as a turret does. It holds rockets that are fired once,
+  up to its number of spaces (`module/data/equipment.mjs`, `module/rules/turrets.mjs`).
+- Largest platform by body: none on a cycle; one space on a subcompact or a light trike; three on a van or a
+  camper; two on the other car bodies, the pickup, the station wagon and the medium, heavy and extra-heavy trikes.
+- The universal option costs $1,000 more, with no weight or space, and lets the platform fire straight up.
+- The design check and the purchase check use the platform's own row of the table, not the turret row, so a
+  subcompact that takes no turret takes a one-space platform (`module/rules/construction.mjs`,
+  `module/rules/purchases.mjs`).
+
+**Decisions, for Sacha to confirm.**
+- A platform is recorded as a kind of turret. A design has one top mount, so a vehicle has a turret or a
+  platform, not both. The page does not say either way.
+- "Single-shot rockets" is read as the four single rockets and their other loads. The six-rocket pod and the
+  reloading launchers are refused, because they are not fired once.
+- The racing bodies are not in the table and take no platform.
+- The page gives the platform no damage points. It is recorded with 1, as the turrets here are, and
+  rockets on it are hit as turret weapons are.
+- A platform cannot be a concealed mount: the page offers no such version.
+
+**Not built.** Rocket magazines, weapon pods, rocket pods and manned turrets (pp. 82-84). The
+table gives a sidecar no platform; a cycle takes none here, so its sidecar has none either.

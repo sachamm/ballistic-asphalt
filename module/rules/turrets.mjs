@@ -48,3 +48,19 @@ export function aimHeight({firerFeet=0,targetFeet=0,rangeInches,mount="",univers
   const {allowed}=streetLevelElevationCheck({targetHeightFeet:Math.max(0,difference),horizontalDistanceFeet:rangeInches*FEET_PER_INCH,mount,universalTurret,handWeapon});
   return {modifier,refusal:allowed?"":ELEVATION_REFUSAL};
 }
+
+// A rocket platform (Compendium 1990, pp. 82 and 84; issue #27): a top mount that takes no space, turns like a
+// turret and holds only rockets that are fired once.
+export const ROCKET_PLATFORM_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:84});
+export const rocketPlatform=data=>data?.kind==="turret"&&data.rocketPlatform===true;
+// The largest platform a body carries (p. 82's table): none on a cycle; one space on a subcompact or light trike;
+// three on a van or camper; two on the other cars, the pickup, the station wagon and the larger trikes. The racing
+// bodies are not in the table and carry none.
+export function bodyPlatformCapacity(body) {
+  if(typeof body!=="string"||body.startsWith("cycle")||["formulaOne","canAm","sprint"].includes(body))return 0;
+  if(["subcompact","trikeLight"].includes(body))return 1;
+  if(["van","camper"].includes(body))return 3;
+  return ["compact","midsize","sedan","luxury","wagon","pickup","trikeMedium","trikeHeavy","trikeXL"].includes(body)?2:0;
+}
+// A rocket fired once and gone: a single rocket, not a pod of several and not a launcher that is reloaded.
+export const platformRocket=item=>{const data=item?.system??item;return item?.type==="weapon"&&data.repairClass==="rocket"&&data.disposable===true&&data.rocketPod!==true;};
