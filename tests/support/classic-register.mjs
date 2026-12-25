@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {createHash} from "node:crypto";
-import {inputPins} from "../../scripts/check-classic-register.mjs";
 
 // The recorded curb conflict as it stood before its ruling, for the blocking paths.
 export function reopenCurbConflict(data) {

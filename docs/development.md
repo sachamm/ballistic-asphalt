@@ -34,6 +34,10 @@ The installed-core check loads Foundry's installed common library directly,
 without copying its source into this repository. It validates the manifest and
 four models, round-trips state, preserves scaffold values and compiles both
 Handlebars templates. It does not launch a licensed world or test multiplayer.
+It also runs a mixed-link volley's save and readback (#186) through the core's
+own embedded-Item merge and ForcedReplacement handling, without the database
+round trip. CI has no Foundry install, so run this check by hand after changing
+a model, an update shape or the core version.
 
 ## Isolated staging
 

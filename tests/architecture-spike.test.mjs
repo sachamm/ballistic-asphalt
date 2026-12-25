@@ -60,12 +60,17 @@ test("P0 external edits stop replay instead of overwriting owner changes",async(
   const record=interrupted.records.get(plan.effects[1].target);record.value.x=91;
   assert.equal((await replayEffects(interrupted,plan.id,{reconcile:true})).status,"recovery-required");assert.equal(record.value.x,91);
 });
-test("P0 legacy failure: an unacknowledged Token write leaves spent movement and cannot be retried safely",async()=>{
-  const f=await duel({speed:10}),update=f.ta.update;
+// The spike observed this failure leaving the movement spent with the counter
+// unmoved, so the retry was refused. The move's writes are now read back
+// (#98): a counter that did not move restores the turn state, and the retry
+// is one ordinary move.
+test("P0 legacy failure fixed: a Token write that does not move the counter spends nothing and can be retried",async()=>{
+  const f=await duel({speed:10}),update=f.ta.update,prior=structuredClone(f.a.system.turnState);
   f.ta.update=async()=>{throw new Error("injected Token write failure");};
-  await assert.rejects(command("move",f.a,{tokenUuid:f.ta.uuid,kind:"straight",distance:1}),/injected/);
-  assert.equal(f.a.system.turnState.spent,1);assert.equal(f.ta.y,400);f.ta.update=update;
-  await assert.rejects(command("move",f.a,{tokenUuid:f.ta.uuid,kind:"straight",distance:1}),/insufficient movement/);
+  await assert.rejects(command("move",f.a,{tokenUuid:f.ta.uuid,kind:"straight",distance:1}),/the counter did not move \(injected Token write failure\); nothing was spent/);
+  assert.deepEqual(f.a.system.turnState,prior);assert.equal(f.ta.y,400);f.ta.update=update;
+  await command("move",f.a,{tokenUuid:f.ta.uuid,kind:"straight",distance:1});
+  assert.equal(f.a.system.turnState.spent,1);assert.equal(f.ta.y,300);
 });
 // The spike observed this retry applying the damage again (20 -> 17 -> 14).
 // A queued hit now writes its armor damage with its step's marker in the same

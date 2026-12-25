@@ -105,13 +105,13 @@ for(const obligation of inventory.openObligations) {
 assert(Array.isArray(inventory.sourceConflicts)&&unique(inventory.sourceConflicts.map(c=>c.id)));
 for(const conflict of inventory.sourceConflicts) {
   assert(id(conflict.id)&&["unresolved","ruled"].includes(conflict.status)&&text(conflict.limits));
+  assert(Array.isArray(conflict.candidates)&&conflict.candidates.length>=2);
   // A ruling is a recorded project decision. It keeps both printed values.
   if(conflict.status==="ruled") {
     const {owner,date,difficulty,reference,choice}=conflict.ruling??{};
     assert([owner,reference,choice].every(text)&&/^\d{4}-\d{2}-\d{2}$/.test(date),`Incomplete ruling: ${conflict.id}`);
-    assert(conflict.candidates.some(c=>c.difficulty===difficulty),`Ruling outside the recorded readings: ${conflict.id}`);
+    assert(Number.isSafeInteger(difficulty)&&conflict.candidates.some(c=>c.difficulty===difficulty),`Ruling outside the recorded readings: ${conflict.id}`);
   } else assert.equal(conflict.ruling,undefined,`Ruling on an open conflict: ${conflict.id}`);
-  assert(Array.isArray(conflict.candidates)&&conflict.candidates.length>=2);
   for(const candidate of conflict.candidates) {
     assert(pages([candidate.pdfPage])&&allowedPages.has(candidate.pdfPage));
     if(candidate.printedPage!==null)assert(pages([candidate.printedPage]));
@@ -119,4 +119,13 @@ for(const conflict of inventory.sourceConflicts) {
   }
   assert(Array.isArray(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.length>0&&unique(conflict.affectedCandidateIds)&&conflict.affectedCandidateIds.every(id=>ids.has(id)));
 }
+// A reread corrects facts. It must not read as signoff or a complete enumeration.
+const reread=inventory.sourceReread;
+assert(text(reread.reviewer)&&/^\d{4}-\d{2}-\d{2}$/.test(reread.date)&&text(reread.scope)&&text(reread.limits),"Missing source reread bounds");
+assert.equal(reread.sourceSha256,inventory.sourceSha256,"Source reread of another file");
+const [firstPage,lastPage]=reread.pdfPageRange;
+assert(firstPage<=lastPage&&pages([firstPage,lastPage])&&[firstPage,lastPage].every(n=>allowedPages.has(n)),"Invalid source reread pages");
+assert(Number.isSafeInteger(reread.candidates)&&reread.candidates>0&&reread.candidates<=ids.size,"Invalid source reread count");
+const reworded=[...reread.corrected,...reread.extended];
+assert(unique(reworded)&&reworded.every(id=>ids.has(id)),"Invalid source reread candidates");
 console.log(`Checked ${ids.size} unfrozen inventory candidates and scoped reference paths; ${unresolved.length} undeclared related procedure IDs and ${obligationIds.size} open source/workflow obligations. Links establish neither execution nor signoff. No coverage percentage or runtime approval inferred.`);
