@@ -210,8 +210,16 @@ export function fuelAvailable(items) {
   return installed(items).filter(fuelTankItem).map(tankState).filter(tank=>!(tank.breached&&tank.dp===0)).reduce((sum,tank)=>sum+tank.fuel,0);
 }
 // What a vehicle runs on: gallons for a combustion engine, power units otherwise.
+// An engine a fault has stopped or ruined draws nothing.
 export function motiveSupply(vehicle,items) {
-  return gasEngineOf(items)?fuelAvailable(items):vehicle?.power?.value??0;
+  const engine=gasEngineOf(items);
+  if(!engine)return vehicle?.power?.value??0;
+  return engineStalled(engine)||engineRuined(engine)?0:fuelAvailable(items);
+}
+// Why a combustion engine cannot add speed just now, or "": an engine that is breaking down only slows (p. 53).
+export function engineAccelerationRefusal(items) {
+  const engine=gasEngineOf(items);
+  return engine&&breakingDown(engineFaults(engine))?"The engine is breaking down and can no longer accelerate.":"";
 }
 // A tank found at 0 DP after the damage it took: the first time it is breached and leaks (leak die needed), the
 // second time it is destroyed. Returns null when there is nothing to settle.
@@ -228,4 +236,82 @@ export function recordedHits(item) {
   if(hits===undefined||hits===null)return [];
   if(!Array.isArray(hits)||!hits.every(hit=>plainObject(hit)&&Number.isSafeInteger(hit.amount)&&hit.amount>0&&typeof hit.hot==="boolean"&&typeof hit.encounter==="string"&&hit.encounter))throw new RangeError("This component's recorded hits cannot be read.");
   return hits.map(({amount,hot,encounter})=>({amount,hot,encounter}));
+}
+
+// ---- Engine faults in play (issue #28, step 3; p. 53). An engine's faults are saved on its item as
+// system.gas.faults, one record per kind: wear faults and the cooling and oil faults count the seconds the engine has
+// run (`ran`), a transmission fault counts turns, a fuel fault also keeps the second it stops the engine, and a
+// breakdown keeps the seconds left once the vehicle is down to 20 mph (null while it is still slowing).
+// system.gas.stalled marks an engine a fuel fault has stopped; system.gas.ruined one that seized or broke down.
+const FAULT_KINDS=["wearHour","wearTenMinutes","wearTwoMinutes","wearHalfMinute","transmission","cooling","oil","fuel","breakdown"];
+const count=value=>Number.isSafeInteger(value)&&value>=0;
+function faultRecord(record) {
+  if(!plainObject(record)||!FAULT_KINDS.includes(record.key))return null;
+  const {key}=record;
+  if(key==="transmission")return count(record.turns)?{key,turns:record.turns}:null;
+  if(key==="breakdown")return record.last===null||count(record.last)?{key,last:record.last}:null;
+  if(!count(record.ran))return null;
+  if(key==="oil")return typeof record.slick==="boolean"?{key,ran:record.ran,slick:record.slick}:null;
+  if(key==="fuel")return Number.isSafeInteger(record.stopsAfter)&&record.stopsAfter>=4&&record.stopsAfter<=9?{key,ran:record.ran,stopsAfter:record.stopsAfter}:null;
+  return {key,ran:record.ran};
+}
+// An engine item's saved faults. Throws on a record it cannot read, or on two of one kind.
+export function engineFaults(item) {
+  const saved=dataOf(item)?.gas?.faults;
+  if(saved===undefined||saved===null)return [];
+  const faults=Array.isArray(saved)?saved.map(faultRecord):[null];
+  if(faults.includes(null)||new Set(faults.map(fault=>fault.key)).size!==faults.length)throw new RangeError("This engine's saved faults cannot be read.");
+  return faults;
+}
+export const engineStalled=item=>dataOf(item)?.gas?.stalled===true;
+export const engineRuined=item=>dataOf(item)?.gas?.ruined===true;
+export const transmissionTurns=faults=>faults.find(fault=>fault.key==="transmission")?.turns??0;
+export const breakingDown=faults=>faults.some(fault=>fault.key==="breakdown");
+// Adds the fault a table result names. A fault of a kind the engine already has is not added twice: the one running
+// carries on. `stopDie` is the die for a fuel fault's stopping time. Returns the new list and what happens at once.
+export function addEngineFault(faults,key,{stopDie=null}={}) {
+  choice(key,Object.keys(ENGINE_FAULTS),"engine fault");
+  const kind=key==="breakdownFire"?"breakdown":key,result={faults:faults.map(fault=>({...fault})),added:false,smoke:key==="smoke",fire:key==="breakdownFire"};
+  if(key==="smoke"||key==="grinding"||faults.some(fault=>fault.key===kind))return result;
+  if(kind==="fuel"&&stopDie===null)throw new RangeError("A fuel fault needs its stopping die.");
+  result.faults.push(kind==="transmission"?{key:kind,turns:0}:kind==="breakdown"?{key:kind,last:null}:kind==="oil"?{key:kind,ran:0,slick:false}:kind==="fuel"?{key:kind,ran:0,stopsAfter:die(stopDie)+ENGINE_FAULTS.fuel.stopsAfter.plus}:{key:kind,ran:0});
+  result.added=true;
+  return result;
+}
+// A fuel fault needs a stopping die when the engine has none running.
+export const needsStopDie=(faults,key)=>key==="fuel"&&!faults.some(fault=>fault.key==="fuel");
+// One second of a running engine's wear, cooling, oil and fuel faults, and one turn of a transmission fault or a
+// breakdown. `dice` supplies each die as it is asked for: dice.seize(key), dice.fire(). Returns the new faults and
+// the events of the second; rechecks due are returned for the caller to roll on the fault table.
+export function faultsSecond(faults,{running,speed,turbo=false,burning=false,dice}) {
+  nonnegative(speed,"Speed");
+  const next=[],events={rechecks:[],seized:null,stalled:false,fire:false,fireCheck:null,slick:false,breakdownSpeed:null,engineDead:false,transmission:false};
+  for(const saved of faults) {
+    const fault={...saved},table=ENGINE_FAULTS[fault.key];
+    if(fault.key==="transmission"){fault.turns+=1;events.transmission=true;next.push(fault);continue;}
+    if(fault.key==="breakdown") {
+      if(fault.last===null) {
+        events.breakdownSpeed=speed>table.floorSpeed?Math.max(table.floorSpeed,speed-table.slowing):speed;
+        if(events.breakdownSpeed<=table.floorSpeed)fault.last=table.lastSeconds;
+      } else {
+        events.breakdownSpeed=Math.min(speed,table.floorSpeed);
+        fault.last-=1;
+        if(fault.last<=0)events.engineDead=true;
+      }
+      next.push(fault);continue;
+    }
+    if(!running||events.seized){next.push(fault);continue;}
+    fault.ran+=1;
+    if(table.recheck){if(fault.ran>=table.recheck.seconds){fault.ran=0;events.rechecks.push({key:fault.key,modifier:table.recheck.modifier});}}
+    else if(fault.key==="fuel") {
+      if(!burning&&!events.fire){const roll=die(dice.fire());events.fireCheck={roll,chance:table.fireChance};events.fire=roll<=table.fireChance;}
+      if(fault.ran>=fault.stopsAfter)events.stalled=true;
+    } else {
+      if(fault.key==="oil"&&!fault.slick&&fault.ran>=table.warningSeconds){fault.slick=true;events.slick=true;}
+      const check=seizeCheck(fault.key,{seconds:fault.ran,roll:fault.ran>table.graceSeconds?dice.seize(fault.key):null,turbo});
+      if(check.seized){events.seized=fault.key;if(fault.key==="oil"&&!fault.slick){fault.slick=true;events.slick=true;}}
+    }
+    next.push(fault);
+  }
+  return {faults:next,events};
 }

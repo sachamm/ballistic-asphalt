@@ -10,7 +10,7 @@
 import {changeSpeed,consumeMovement,movementSchedule} from "./movement.mjs";
 import {operationBlocksDriving} from "./grenade-readiness.mjs";
 import {installedWorking} from "./equipment.mjs";
-import {motiveSupply} from "./gasoline.mjs";
+import {motiveSupply,engineAccelerationRefusal} from "./gasoline.mjs";
 import {tireCondition} from "./tires.mjs";
 import {vehicleFamily} from "./vehicles.mjs";
 import {phaseStamp} from "./hazards.mjs";
@@ -84,6 +84,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
 // itself is otherwise available.
 export function vehicleAccelerationBlocker({vehicle,items=[]}) {
   if(!installedWorking(items,"plant")||motiveSupply(vehicle,items)<=0||vehicle.ignition?.running===false)return blocker("Acceleration requires a running operational power unit with fuel remaining.","This limit does not apply to holding or reducing speed.");
+  if(engineAccelerationRefusal(items))return blocker(engineAccelerationRefusal(items),"This limit does not apply to holding or reducing speed.");
   return null;
 }
 
