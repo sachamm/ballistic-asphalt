@@ -1607,7 +1607,7 @@ async function damageInterior(actor,hit,progress) {
   const reached=target=>interiorComponents(target.items.contents).map(item=>[item.id,item.system.durability.value,item.system.rockets??0,...(componentArmorShield(item.system)?[componentArmorShield(item.system)]:[])]);
   await stepUpdate(actor,progress,"interior",plan.length?{items:plan.map(entry=>itemChange(entry.id,paths(entry)))}:{},`${actor.name}: the interior blast damage`,{items:plan.map(({id,from,to})=>({id,from,to}))},progress?stepBase(actor,reached):null);
   await refreshHandlingEquipment(actor);
-  const parts=plan.map(entry=>`${entry.name} DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
+  const parts=plan.map(entry=>`${entry.name} ${entry.from.armor!==undefined?`component armor ${entry.from.armor} → ${entry.to.armor}, `:""}DP ${entry.from.durability} → ${entry.to.durability}${entry.to.durability?"":" (destroyed)"}`);
   return `${actor.name}: ${amount} interior blast damage to every interior component${parts.length?`; ${parts.join("; ")}`:"; no interior component with DP left"}.`;
 }
 async function damageVehicle(actor, hit, state, prepared, progress=null) {
@@ -1746,7 +1746,7 @@ async function runHitSteps(state,actor,hit,progress,plan,inputs) {
     for(const {id,received} of record.crew??[])if(!game.actors.get(id))throw new Error(`${actor.name}: crew member ${id} this hit injures (${received} damage) no longer exists; nothing was applied. ${RECONCILE}`);};
     if(progress)crewCheck();
     // So do its item values: a weapon destroyed or reloaded meanwhile is never restored.
-    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0,armor:item?.system.componentArmor?.value??0};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
+    if(progress)for(const entry of plan.items){const item=actor.items.get(entry.id),now={durability:item?.system.durability.value,rockets:item?.system.rockets??0,armor:componentArmorShield(item?.system)};if(!item||Object.keys(entry.from).some(field=>now[field]!==entry.from[field]))throw new Error(`${actor.name}: ${item?.name??"an item"} this hit damages changed since it struck or is gone; nothing was applied. Restore it to retry. ${RECONCILE}`);}
     // Every other fact the plan read (each item's place, mount, pod and rockets, the cage, doors and crew) must be as it was read.
     if(progress&&!sameFacts(hitFacts(inputs),hitFacts(hitInputs(actor,hit,state))))throw new Error(`${actor.name}: an item or crew member this hit's damage was worked out from was moved, reconfigured, added or removed since it struck; nothing was applied. Restore it to retry. ${RECONCILE}`);
     const update={};
@@ -2269,7 +2269,12 @@ async function advancePhase(user,payload) {
     if (["spin","roll"].includes(actor.system.turnState.crash?.kind)) update["system.speed"]=Math.sign(actor.system.speed)*Math.max(0,Math.abs(actor.system.speed)-20);
     if(fire.damage) {
       for(const face of FACINGS) update[`system.armor.${face}.value`]=Math.max(0,actor.system.armor[face].value-1);
-      await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||!STATUS_KINDS.includes(item.system.kind)).map(item=>({_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})})));
+      await actor.updateEmbeddedDocuments("Item",actor.items.filter(item=>fire.exploded||!STATUS_KINDS.includes(item.system.kind)).map(item=>{
+        // Component armor takes the fire's point before its part does (Compendium 1990 p. 85); an explosion leaves neither.
+        const shell=fire.exploded?0:componentArmorShield(item.system);
+        if(shell)return {_id:item.id,"system.componentArmor.value":shell-1};
+        return {_id:item.id,"system.durability.value":fire.exploded?0:Math.max(0,item.system.durability.value-1),...(fire.exploded&&item.system.componentArmor?.value?{"system.componentArmor.value":0}:{}),...(item.system.rocketPod?{"system.rockets":fire.exploded?0:Math.max(0,item.system.rockets-(item.system.durability.value>0?2:0))}:{})};
+      }));
       for(const person of occupants(actor,state))summaries.push(await injurePerson(person,1,state,{vehicleFire:!fire.exploded,cause:fire.exploded?"vehicle explosion":"vehicle fire",fatal:fire.exploded}));
     }
     const plant=actor.items.find(item=>item.system.kind==="plant");
@@ -2507,7 +2512,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="configureWheelguard")return configureWheelguard(actor,payload,state);
-  if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state);
+  if(action==="configureComponentArmor")return configureComponentArmor(actor,payload,state,{allowed:mayAddEquipment(actor,user)});
   if(action==="configureGuardPair")return configureGuardPair(actor,payload,state);
   if(action==="configureTurret")return configureTurret(actor,payload,state);
   if(action==="removeEquipment"){if(!mayRemoveEquipment(actor,user))throw new Error(REMOVE_AFTER_BUILD);return removeEquipment(actor,payload.itemId,state);}

@@ -8,7 +8,7 @@ import {tireCondition} from "../rules/tires.mjs";
 import {wheelguardConstruction} from "../rules/wheelguards.mjs";
 import {ARMOR} from "../rules/construction.mjs";
 import {finite} from "../rules/validation.mjs";
-import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits} from "../rules/component-armor.mjs";
+import {COMPONENT_ARMOR_MAX,COMPONENT_ARMOR_SOURCE,componentArmorErrors,componentArmorFitted,componentArmorFits,componentArmorLeft} from "../rules/component-armor.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
 
@@ -45,9 +45,12 @@ export async function configureWheelguard(actor,payload,state) {
 
 // Fits, changes or removes the component armor around one installed part (Compendium 1990 p. 85), between
 // encounters. Its price, weight and space are counted by construction. New armor is whole; armor refitted to fewer
-// points keeps no more than it had left.
-export async function configureComponentArmor(actor,payload,state) {
+// points keeps no more than it had left. After the vehicle's first build only the GM changes it, as for any other
+// part (`allowed`): the GM settles its price and fitting.
+export const COMPONENT_ARMOR_AFTER_BUILD="After the vehicle's first build only the GM can fit, change or remove component armor.";
+export async function configureComponentArmor(actor,payload,state,{allowed=true}={}) {
   if(state.active)throw new Error("Fit component armor between encounters.");
+  if(!allowed)throw new Error(COMPONENT_ARMOR_AFTER_BUILD);
   const item=actor.items.get(payload.itemId);
   if(!item||item.system.location==="cargo"||!componentArmorFits(item))throw new Error("Choose an installed weapon or the power plant.");
   const fitted=finite(payload.points,"Component armor points",{min:0,max:COMPONENT_ARMOR_MAX,integer:true}),before=componentArmorFitted(item.system);
@@ -55,7 +58,7 @@ export async function configureComponentArmor(actor,payload,state) {
   const proposed=actor.items.contents.map(other=>({type:other.type,system:other.id===item.id?{...other.system,componentArmor:{value:fitted,max:fitted}}:other.system}));
   const errors=componentArmorErrors(proposed,{cycle:vehicleFamily(actor.system.design.body)==="cycle"});
   if(fitted&&errors.length)throw new Error(errors[0]);
-  const left=before?Math.min(item.system.componentArmor.value,fitted):fitted;
+  const left=before?Math.min(componentArmorLeft(item.system),fitted):fitted;
   await item.update({"system.componentArmor":{value:left,max:fitted}});
   return fitted?`${item.name}: ${fitted} ${fitted===1?"point":"points"} of component armor fitted${left<fitted?` (${left} left)`:""}.`:`${item.name}: component armor removed.`;
 }

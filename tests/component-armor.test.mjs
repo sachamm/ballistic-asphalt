@@ -8,7 +8,9 @@ import {COMPONENT_ARMOR_COST,COMPONENT_ARMOR_WEIGHT,COMPONENT_ARMOR_MAX,COMPONEN
 import {interiorComponentDamage} from "../module/rules/grenade-interior.mjs";
 import {ITEM_STAT_FIELDS} from "../module/rules/record-locks.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
-import {resetGameplay,scene,driver,vehicle,token,gun,command} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
+import {COMPONENT_ARMOR_AFTER_BUILD} from "../module/services/equipment.mjs";
+import {resetGameplay,scene,driver,vehicle,token,gun,command,owner,gm} from "./support/gameplay-fixture.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -137,4 +139,41 @@ test("in play an unarmored weapon is harmed as before",async()=>{
   await f.fire();
   assert.equal(f.part.system.durability.value,1);
   assert.equal(f.part.system.componentArmor,undefined);
+});
+
+test("a turret weapon's armor takes its space in the turret, not the body",()=>{
+  const turretGun=points=>({...structuredClone(PRESETS.gun),system:{...structuredClone(PRESETS.gun.system),location:"equipment",mount:"turret",...(points?{componentArmor:{value:points,max:points}}:{})}});
+  const full="Turret capacity exceeded or no suitable turret is installed.";
+  const bare=construction({body:"midsize",items:[PRESETS.turret2,turretGun(0)]}),armored=construction({body:"midsize",items:[PRESETS.turret2,turretGun(5)]});
+  assert.deepEqual([armored.cost-bare.cost,armored.weight-bare.weight,armored.usedSpaces-bare.usedSpaces],[25,10,0]);
+  assert.equal(armored.errors.includes(full),false,"one space of gun and one of armor fill a two-space turret");
+  assert.equal(construction({body:"midsize",items:[PRESETS.turret1,turretGun(0)]}).errors.includes(full),false);
+  assert.ok(construction({body:"midsize",items:[PRESETS.turret1,turretGun(5)]}).errors.includes(full),"a one-space turret has no room for it");
+});
+
+test("after the vehicle's first build only the GM fits, changes or removes the armor",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);allow();
+  const part=await gun(a),as=(user,points)=>execute({action:"configureComponentArmor",actorUuid:a.uuid,payload:{itemId:part.id,points}},user);
+  assert.match(await as(owner,2),/2 points of component armor fitted/,"a design in progress is its owner's to change");
+  await command("build",a);
+  for(const points of [4,0])await assert.rejects(as(owner,points),error=>error.message===COMPONENT_ARMOR_AFTER_BUILD);
+  assert.deepEqual(part.system.componentArmor,{value:2,max:2});
+  assert.match(await as(gm,4),/4 points of component armor fitted/);
+  assert.deepEqual(part.system.componentArmor,{value:2,max:4},"worn or not, a refit never adds points to armor already there");
+});
+
+test("a record holding more armor than was fitted counts only what was fitted",async()=>{
+  const f=await range(2);f.part.system.componentArmor={value:9,max:2};dice(6);
+  await f.fire();
+  assert.deepEqual([f.part.system.componentArmor.value,f.part.system.durability.value],[0,3],"two points stop the two damage");
+});
+
+test("in play a vehicle fire's point each turn wears the armor before the part",async()=>{
+  const p=driver("Pilot"),a=vehicle("A",p);game.actors.push(p,a);token(a,0,400,0);canvas.scene=scene;
+  const part=await gun(a);part.system.componentArmor={value:1,max:1};
+  await command("start");a.system.burning=true;dice(6);
+  await turn();
+  assert.deepEqual([part.system.componentArmor.value,part.system.durability.value],[0,3]);
+  await turn();
+  assert.deepEqual([part.system.componentArmor.value,part.system.durability.value],[0,2]);
 });

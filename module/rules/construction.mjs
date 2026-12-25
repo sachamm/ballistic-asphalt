@@ -194,7 +194,9 @@ export function construction({ body = "midsize", chassis = "standard", suspensio
     // magazines or the plant with what is fixed to it, and one space of its own.
     if (componentArmorFitted(data) && data.location !== "cargo") {
       const shell = componentArmorBuild(componentArmorFitted(data), data.kind === "plant" ? plantSpaces + plantAttached : nonnegative(data.spaces ?? 0, "Equipment space") + magazines.length);
-      weight += shell.weight; cost += shell.cost; usedSpaces += shell.space;
+      weight += shell.weight; cost += shell.cost;
+      // A turret weapon's armor rides in the turret with it; any other takes room in the body.
+      if (data.mount === "turret") mountSpaces.turret += shell.space; else usedSpaces += shell.space;
     }
   }
   // Fuel tanks (Compendium 1990 p. 52): each is priced and weighed by its type and size, with a full fill; the

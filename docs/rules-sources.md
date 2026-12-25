@@ -9093,10 +9093,11 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   other parts that need the plant): their spaces are added to the part's when the armor is priced.
 - The armor protects from every direction and need not match the vehicle's armor. It works as more DP for the
   part: damage that reaches the part wears the armor down first (`module/rules/component-armor.mjs`). This holds
-  for weapon hits, collisions and a blast inside the vehicle.
+  for weapon hits, collisions, a blast inside the vehicle and the point a vehicle fire does each turn.
 - A design may armor the plant and one weapon on each mount (front, rear, left, right, top, underbody, turret).
 - It is fitted between encounters with the vehicle sheet's "Component armor" panel, shown when the world allows
-  the Compendium. Construction counts its price, weight and space.
+  the Compendium. Construction counts its price and weight, and its space: in the turret for a turret weapon,
+  otherwise in the body. After the vehicle's first build only the GM fits, changes or removes it.
 
 **Decisions, for Sacha to confirm.**
 - "Any one vehicular component" is built for installed weapons and the power plant, the parts a hit can reach
@@ -9105,7 +9106,8 @@ Source: Compendium, second edition (1990), p. 85. Each number was read from the 
   system, so they have no armor of their own.
 - A destroyed part's armor protects nothing more.
 - Refitting armor to fewer points keeps no more than it had left; removing it and fitting new armor gives whole
-  armor. No money moves when it is fitted: like wheelguard armor, its price is part of the vehicle's total.
+  armor. No money moves when it is fitted: its price is part of the vehicle's total at the first build, and after
+  that the GM, who alone can change it, settles the price by hand.
 
 **Not built.**
 - Armor shared by a linked set of identical weapons (the page allows it in place of the one weapon a mount).
