@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {test,beforeEach} from "node:test";
 import {saved,scene,driver,vehicle,token,gun,command,roadDrawing,resetGameplay,owner} from "./support/gameplay-fixture.mjs";
 import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
+import {saveEncounter} from "../module/services/encounter-store.mjs";
 import {nextOnLine,MISSED_SHOT_MODIFIER} from "../module/rules/missed-shots.mjs";
 
 beforeEach(resetGameplay);
@@ -200,4 +201,12 @@ test("a tripod pod's missed rockets carry on, and its hits don't",async()=>{
 test("projected spikes from a tripod don't carry on",async()=>{
   const f=await afoot("tripod",{preset:"spikeProjector"});dice(2);
   assert.doesNotMatch(await f.fire({targetType:"tire"}),/The miss/);
+});
+
+for(const kind of ["hand","tripod"])test(`a hit another player queues while a ${kind} weapon's dice roll is kept`,async()=>{
+  const f=await afoot(kind);let queued=false;const totals=[2,12,5];
+  globalThis.Roll=class{constructor(formula){this.formula=formula;}async evaluate(){
+    if(!queued){queued=true;const other=encounter();other.pending.push({actorUuid:f.b.uuid,weapon:true,side:"front",amount:1,dice:[1]});await saveEncounter(other);}
+    this.total=totals.shift();this.dice=[{results:[{result:this.total,active:true}]}];return this;}};
+  await f.fire();assert.deepEqual(saved.pending.map(hit=>[hit.actorUuid,hit.amount]).sort(),[[f.b.uuid,1],[f.c.uuid,5]].sort());
 });
