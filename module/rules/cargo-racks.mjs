@@ -28,8 +28,8 @@ export const rackCargo=items=>items.filter(onRack);
 // The cargo spaces one packed item takes: its own, and one for each extra magazine packed with it.
 export const cargoSpacesOf=item=>((Number(data(item).spaces)||0)+(data(item).magazines?.length??0))*count(item);
 export const rackSpacesUsed=items=>rackCargo(items).reduce((total,item)=>total+cargoSpacesOf(item),0);
-// Cargo inside the body: what an interior hit can reach.
-export const insideCargo=item=>data(item).location==="cargo"&&!onRack(item)&&!droppedCargo(item);
+// Cargo inside the body: what an interior hit can reach. Cargo in a car-top carrier (Compendium 1990 p. 88) is outside too.
+export const insideCargo=item=>data(item).location==="cargo"&&!onRack(item)&&!droppedCargo(item)&&data(item).inCarrier!==true;
 
 // What is wrong with a design's rack and the cargo on it; an empty list when nothing is.
 export function rackErrors(items,body) {
@@ -59,7 +59,7 @@ export function rackDamage({durability,amount}) {
 }
 // The sheet's panel: the rack, what hangs on it, what lies on the road and what could be hung on it.
 export function rackPanel(items) {
-  const rack=fittedRacks(items)[0]??null;
+  const rack=workingRack(items)??fittedRacks(items)[0]??null;
   const row=item=>({id:item.id??item._id,name:item.name,spaces:cargoSpacesOf(item)});
   // Cargo still recorded on a rack that has been taken off is shown too, so that it can be brought inside.
   const fallen=items.filter(droppedCargo).map(row),carried=rackCargo(items).map(row);
