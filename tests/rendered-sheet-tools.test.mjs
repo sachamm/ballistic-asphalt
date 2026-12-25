@@ -8,6 +8,7 @@ import {readFileSync,readdirSync} from "node:fs";
 import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
 import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
 import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
+import {WINDOWS} from "../scripts/rendered-sheet/window-fixtures.mjs";
 
 const rgb=text=>parseColor(text);
 const near=(actual,expected,tolerance=0.005)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
@@ -186,4 +187,42 @@ test("a Tab walk ends when focus leaves the page or wraps to its first stop",asy
   assert.deepEqual((await walkStops(feed([0,0]),8)).map(stop=>stop.index),[0]);
   // A walk that never ends is cut off at the limit, so the comparison still fails it.
   assert.equal((await walkStops(feed([0,1,2,3,4,5,6,7,8,9]),4)).length,4);
+});
+
+// Item sheets, the tool windows and chat cards (window-fixtures.mjs).
+test("the other windows' fixtures name real templates, hold plain data and copy the chat markup the system posts",()=>{
+  const templates=new Set(readdirSync(new URL("../templates/",import.meta.url)));
+  assert.ok(Object.keys(WINDOWS).length>=8);
+  for(const name of Object.keys(WINDOWS))assert.ok(!Object.hasOwn(FIXTURES,name),`${name} is not also a record-sheet fixture`);
+  // Every template the system ships is rendered by at least one fixture.
+  assert.deepEqual([...new Set(["record-sheet.hbs",...Object.values(WINDOWS).map(entry=>entry.template).filter(Boolean)])].sort(),[...templates].sort());
+  for(const [label,entry] of Object.entries(WINDOWS)) {
+    assert.equal(typeof entry.classes,"string",label);assert.ok(entry.width>=280,label);
+    if(entry.html){assert.equal(entry.template,undefined,label);continue;}
+    assert.ok(templates.has(entry.template),`${label}: ${entry.template}`);
+    const context=entry.context(),text=JSON.stringify(context);
+    assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
+    const ids=[...text.matchAll(/"(fw-[^"]+)"/g)].map(match=>match[1]);
+    assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
+    for(const value of ids)assert.match(value,/^fw-[a-z0-9-]+$/,`${label}: ${value}`);
+  }
+  // The chat fixture uses the three shapes the services write, so a change there shows up here.
+  const services=readFileSync(new URL("../module/services/gameplay.mjs",import.meta.url),"utf8"),chat=WINDOWS["chat cards"].html();
+  for(const shape of ['<article class="ba-result"><h3>Ballistic Asphalt</h3>','<div class="ballistic-asphalt"><p class="ba-error">','<p class="ba-command">']) {
+    assert.ok(services.includes(shape),`the services still post ${shape}`);assert.ok(chat.includes(shape),`the fixture renders ${shape}`);
+  }
+  assert.match(chat,/^<ol class="chat-log" data-audit-root data-host/);
+});
+
+test("a Tab stop on the host's own element is counted and reported, and its ring is not judged",()=>{
+  const walk=forward=>({check:"keyboard",expected:["a","b","c"],forward,backward:[2,1,0]});
+  const browserRing={outline:{style:"auto",width:1,offset:0,color:"#101010"}};
+  // On a window the system styles, a 1px browser ring fails as before.
+  assert.match(failuresOf(walk([stop(0,browserRing),stop(1),stop(2)]))[0],/focus outline is 1px auto/);
+  const hosted=evaluateRun(walk([stop(0,{...browserRing,hostOwned:true,element:"section.window-content"}),stop(1),stop(2)]));
+  assert.deepEqual(hosted.failures,[]);assert.deepEqual(hosted.hostStops,["section.window-content"]);
+  // It still has to be reached in order.
+  assert.match(failuresOf(walk([stop(1),stop(0,{hostOwned:true}),stop(2)]))[0],/Tab order differs/);
+  const summary=summarize([{...hosted,run:{check:"keyboard"}}]);
+  assert.match(summary.notes.at(-1),/^1 Tab stops were on a stand-in for one of Foundry's own elements \(section\.window-content\)\. Its focus ring is Foundry's and was not judged\.$/);
 });

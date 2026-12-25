@@ -1,7 +1,7 @@
 # Rendered record-sheet verification
 
-This check (#36) renders the real record-sheet template with the real stylesheet in a
-headless browser and measures what a source check cannot: computed contrast,
+This check (#36) renders the system's real templates, and the chat markup it posts,
+with the real stylesheet in a headless browser and measures what a source check cannot: computed contrast,
 forced-colors rendering, reflow at 320 CSS px and at 200% zoom, and the Tab order
 with its focus indicator.
 
@@ -39,17 +39,28 @@ errors, disabled controls and long text:
 - a vehicle between encounters, as GM (designer, campaign service, purchases);
 - a character on foot in an encounter, as GM and as player.
 
+Ten more pages in `scripts/rendered-sheet/window-fixtures.mjs` cover the system's
+other windows:
+
+- an item's sheet three ways: a weapon as GM, an aerodynamic part locked during an
+  encounter, and worn armor as a read-only observer;
+- campaign record review, with a full record and with nothing to show;
+- the practice window, idle and busy;
+- the terrain form for a Region, idle and saving;
+- the three kinds of chat card the system posts (a report, a refusal and a pending
+  notice), inside a stand-in for Foundry's chat log.
+
 Every `<details>` is opened before measuring, so closed sections are covered.
 
 ## What it measures
 
 | Check | Runs | Rule |
 | --- | ---: | --- |
-| Contrast | 12 (6 contexts × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
-| Forced colors | 12 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
-| Layout | 30 (6 contexts × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
-| Keyboard | 18 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
-| Forced-colors focus | 6 | The same walk in forced colors: each stop has an outline of at least 2px. |
+| Contrast | 32 (16 pages × dark, light) | Text the system colors on a surface the system colors reaches 4.5:1, or 3:1 when large. This includes disabled controls. Button edges and custom check marks reach 3:1. |
+| Forced colors | 32 | With `forced-colors: active` emulated: no element opts out, every button keeps an edge, disabled buttons are dashed and differ in color, invalid fields have a 3px double edge, warnings keep a 3px inline-start edge, the banner keeps a frame, no box-shadow remains, and text reaches 4.5:1 in the forced palette. |
+| Layout | 80 (16 pages × 5 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. |
+| Keyboard | 48 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse. A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
+| Forced-colors focus | 16 | The same walk in forced colors: each stop has an outline of at least 2px. |
 | Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
 
 The five views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px), 1280 ×
@@ -91,11 +102,36 @@ One note remains and is not a failure: tabbing to the multi-line notes field scr
 enough to show its first line and caret, not always the whole box. That is the browser's
 own behavior for text fields.
 
+## Other windows, added December 25, 2026
+
+The same run now has 209 runs over 16 pages. With the stylesheet as it was, the ten
+new pages gave 8 failures and 2 host-dependent pairs. With the fixes below they give
+none. Item sheets, campaign review and the terrain form needed no change.
+
+1. **A refusal in chat depended on the chat log's color, and lost its edge in forced
+   colors** (2 failures, 2 host-dependent pairs). The system's refusal card now has
+   the same opaque surface and 3px edge as warnings on a sheet, in both themes, and a
+   forced-colors rule.
+2. **A long identifier widened the chat log** (5 layout failures on the stand-in).
+   Reports, refusals and pending notices now wrap anywhere. Foundry's own chat styles
+   may already wrap message text; that was not checked.
+3. **The busy practice window had a 1px browser focus ring** (1 failure). While its
+   one button is disabled and the window is too short for its text, the scrolling
+   content becomes the Tab stop. It now shows the two-band ring, drawn inside the
+   window.
+
+One more note is reported and not judged: the stand-in chat log's own scroll area is a
+Tab stop. That element is Foundry's, so its focus ring is Foundry's.
+
+`tests/stylesheet-accessibility.test.mjs` gains two source tests for these rules, and
+`tests/rendered-sheet-tools.test.mjs` checks that every shipped template is rendered
+and that the chat fixture uses the markup the services post.
+
 ## Keyboard and pointer reach the same commands
 
 The system adds no pointer-only path, so there is nothing for a keyboard user to miss:
 
-- All 164 command controls in the four templates are native `<button type="button">`
+- All command controls in the four templates are native `<button type="button">`
   elements. Foundry dispatches their `data-action` on click, and a browser clicks a
   button on Enter or Space.
 - The system registers no canvas click, drag or drop workflow. Its only pointer listener
@@ -119,7 +155,9 @@ that a command succeeds in Foundry, and it does not cover Foundry's own canvas t
   scale, which is what zoom does to layout. No one pressed Ctrl and +.
 - **Scene authoring.** Drawing Regions, Walls and counters on the map uses Foundry's
   canvas tools, which are outside this system.
-- **Other windows.** The practice dialog, campaign review and terrain-region form were
-  not rendered.
+- **Foundry's chat log and message frame.** The chat page is a stand-in. Only the
+  markup the system writes inside a message was measured.
+- **Dialogs.** The system opens none of its own; Foundry's confirmation and
+  document-creation dialogs were not rendered.
 - **Screen readers and people.** Names, roles, announcements and task success need
   assistive-technology and human sessions.

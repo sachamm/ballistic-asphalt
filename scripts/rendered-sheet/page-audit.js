@@ -3,7 +3,8 @@
 // it with its exports turned into globals). Every function returns plain JSON.
 /* global parseColor, composite, contrast, partnerRange, grayAt, hex, luminance */
 (()=>{
-  const sheet=()=>document.querySelector(".record-body");
+  // The audited content: a window's record body, or a marked root for markup that has none (chat cards).
+  const sheet=()=>document.querySelector("[data-audit-root]")??document.querySelector(".record-body");
   const shown=element=>{const style=getComputedStyle(element),box=element.getBoundingClientRect();return box.width>0&&box.height>0&&style.visibility==="visible"&&style.display!=="none";};
   const name=element=>{
     const data=element.dataset??{},key=data.action?`[data-action=${data.action}]`:data.input?`[data-input=${data.input}]`:element.getAttribute("name")?`[name=${element.getAttribute("name")}]`:element.className&&typeof element.className==="string"?`.${element.className.trim().split(/\s+/).join(".")}`:"";
@@ -88,7 +89,11 @@
 
   // Keyboard order: number every control a Tab press should reach, in document order.
   window.baTabbables=()=>{
-    const list=[...document.querySelectorAll("button,input,select,textarea,summary,a[href],[tabindex]")].filter(element=>element.tabIndex>=0&&!element.matches(":disabled")&&shown(element)&&!element.closest("[inert]"));
+    const focusable=element=>element.tabIndex>=0&&!element.matches(":disabled")&&shown(element)&&!element.closest("[inert]");
+    const selector="button,input,select,textarea,summary,a[href],[tabindex]";
+    // Browsers make a scroll container a Tab stop when nothing inside it can take focus, so that it can be scrolled by keyboard.
+    const scroller=element=>{const style=getComputedStyle(element);return ["auto","scroll"].includes(style.overflowY)&&element.scrollHeight>element.clientHeight+1||["auto","scroll"].includes(style.overflowX)&&element.scrollWidth>element.clientWidth+1;};
+    const list=[...document.querySelectorAll("*")].filter(element=>element.matches(selector)?focusable(element):!element.matches("html,body")&&shown(element)&&scroller(element)&&![...element.querySelectorAll(selector)].some(focusable));
     list.forEach((element,index)=>{element.dataset.baTab=String(index);});
     return list.map(name);
   };
@@ -114,7 +119,9 @@
     const whole=fitsDown&&fitsAcross;
     // A browser scrolls a multi-line field far enough to show its caret line, not always the whole box.
     const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2,caretOnly=!whole&&element.tagName==="TEXTAREA"&&rect.top>=clip.top-1&&rect.top+line+parseFloat(style.paddingTop)<=clip.bottom+1&&rect.left>=clip.left-1&&rect.right<=clip.right+1;
-    return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),element:name(element),
+    // A stand-in for one of Foundry's own elements, outside any window the system styles: its focus ring is the host's.
+    const hostOwned=element.hasAttribute("data-host")&&!element.closest(".application.ballistic-asphalt");
+    return {index:element.dataset.baTab===undefined?null:Number(element.dataset.baTab),hostOwned,element:name(element),
       outline:{style:style.outlineStyle,width,offset,color:outline?hex(outline):null},band:band?hex(band):null,
       bands:outline&&band?Math.round(contrast(outline,band)*100)/100:null,
       behind:hex(backdrop(element.parentElement??element).color),ring:outline?Math.round(contrast(outline,backdrop(element.parentElement??element).color)*100)/100:null,

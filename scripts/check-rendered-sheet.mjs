@@ -17,6 +17,7 @@ import {mkdirSync,writeFileSync} from "node:fs";
 import {dirname,join,resolve} from "node:path";
 import {launch} from "./rendered-sheet/cdp.mjs";
 import {FIXTURES} from "./rendered-sheet/fixtures.mjs";
+import {WINDOWS} from "./rendered-sheet/window-fixtures.mjs";
 import {sheetPages} from "./rendered-sheet/page.mjs";
 import {evaluateRun,summarize,walkStops} from "./rendered-sheet/verdicts.mjs";
 
@@ -65,7 +66,7 @@ try{
     const backward=(await walkStops(async()=>{await browser.key("Tab",{shift:true});return focused();},limit)).map(stop=>stop.index);
     return {expected,forward,backward};
   };
-  for(const fixture of Object.keys(FIXTURES)) {
+  for(const fixture of [...Object.keys(FIXTURES),...Object.keys(WINDOWS)]) {
     for(const theme of ["dark","light"]) {
       await open(fixture,{theme,view:VIEWS["1280 × 720 at 100%"]});
       runs.push({check:"contrast",fixture,theme,samples:await browser.evaluate("baContrast()"),edges:await browser.evaluate("baButtonEdges()"),checkboxes:await browser.evaluate("baCheckbox()")});
@@ -103,7 +104,7 @@ try{
 
 const results=runs.map(run=>({...evaluateRun(run),run}));
 const summary=summarize(results);
-const report={generated:new Date().toISOString(),browser:browser.product,stylesheet:"styles/ballistic-asphalt.css",template:"templates/record-sheet.hbs",standIn:"Host chrome, fonts and core variables are stand-ins, not Foundry's. Contexts are synthetic.",summary,
+const report={generated:new Date().toISOString(),browser:browser.product,stylesheet:"styles/ballistic-asphalt.css",templates:"templates/*.hbs and the chat markup in module/services/gameplay.mjs",standIn:"Host chrome, fonts and core variables are stand-ins, not Foundry's. Contexts are synthetic.",summary,
   failures:results.flatMap(result=>result.failures.map(text=>({check:result.run.check,fixture:result.run.fixture,view:result.run.view,theme:result.run.theme,text}))),
   notes:summary.notes,hostDependent:summary.hostDependent};
 if(reportPath){mkdirSync(dirname(resolve(reportPath)),{recursive:true});writeFileSync(reportPath,`${JSON.stringify(report,null,2)}\n`);}

@@ -88,8 +88,9 @@ function keyboardRun({expected,forward,backward},{dual=true}={}) {
     failures.push(missed.length?`Tab skips ${missed.length} of ${wanted.length} controls, first: ${expected[missed[0]]}`:`Tab order differs from document order (${order.slice(0,12).join(", ")}…)`);
   }
   if(JSON.stringify(backward)!==JSON.stringify([...wanted].reverse()))failures.push("Shift+Tab does not walk the same controls in reverse");
-  for(const stop of forward)failures.push(...ringFailures(stop,{dual}));
-  return {failures,measurements:expected.length*2+forward.length*3,caretOnly:forward.filter(stop=>stop.caretOnly).map(stop=>stop.element)};
+  // A stop on one of the host's own elements is counted and reported; its focus ring is Foundry's to draw.
+  for(const stop of forward)if(!stop.hostOwned)failures.push(...ringFailures(stop,{dual}));
+  return {failures,measurements:expected.length*2+forward.length*3,caretOnly:forward.filter(stop=>stop.caretOnly).map(stop=>stop.element),hostStops:forward.filter(stop=>stop.hostOwned).map(stop=>stop.element)};
 }
 
 function nativeKeysRun({summary,buttonClicks}) {
@@ -119,11 +120,12 @@ export function evaluateRun(run) {
 
 // Totals, plus one line per system color that only passes on some host surfaces.
 export function summarize(results) {
-  const byCheck={},pairs=new Map(),caretOnly=new Set();let measurements=0,caretStops=0;
+  const byCheck={},pairs=new Map(),caretOnly=new Set(),hostOwned=new Set();let measurements=0,caretStops=0,hostStops=0;
   for(const result of results) {
     const entry=byCheck[result.run.check]??={runs:0,failures:0};
     entry.runs++;entry.failures+=result.failures.length;measurements+=result.measurements;
     for(const element of result.caretOnly??[]){caretOnly.add(element);caretStops++;}
+    for(const element of result.hostStops??[]){hostOwned.add(element);hostStops++;}
     for(const pair of result.hostDependent??[]) {
       const key=`${result.run.theme}|${pair.side}|${pair.fixed}|${pair.need}`,seen=pairs.get(key);
       if(seen){seen.count++;seen.standIn.push(pair.standIn);}else pairs.set(key,{theme:result.run.theme,...pair,count:1,standIn:[pair.standIn]});
@@ -132,5 +134,6 @@ export function summarize(results) {
   const hostDependent=[...pairs.values()].map(({standIn,...pair})=>({...pair,standInRatios:range(standIn),standInPasses:Math.min(...standIn)>=pair.need}));
   const notes=hostDependent.map(pair=>`${pair.theme} theme: system ${pair.side} ${pair.fixed} (${pair.count} samples, e.g. ${pair.example}) reaches ${pair.need}:1 only if Foundry's ${pair.side==="text"?"surface":"text"} is ${[pair.hostMustBe.darkerThan&&`${pair.hostMustBe.darkerThan} or darker`,pair.hostMustBe.lighterThan&&`${pair.hostMustBe.lighterThan} or lighter`].filter(Boolean).join(", or ")||"a color that does not exist"}. On the stand-in it measured ${pair.standInRatios}:1.`);
   if(caretStops)notes.push(`${caretStops} Tab stops on a multi-line field (${[...caretOnly].join(", ")}) showed its first line and caret but not the whole box. Browsers scroll a text field to its caret; this is not counted as a failure.`);
+  if(hostStops)notes.push(`${hostStops} Tab stops were on a stand-in for one of Foundry's own elements (${[...hostOwned].join(", ")}). Its focus ring is Foundry's and was not judged.`);
   return {runs:results.length,measurements,byCheck,hostDependent,notes};
 }

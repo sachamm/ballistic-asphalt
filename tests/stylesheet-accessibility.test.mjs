@@ -162,3 +162,22 @@ test("warning paragraphs sit on their own opaque surface in both themes",()=>{
   // Inline field errors keep the surrounding text color, as before.
   assert.equal(decl(".ballistic-asphalt .record-body .ba-attack-field [data-attack-error]","color"),"inherit");
 });
+test("a refusal posted to chat carries its own surface and edge, in both themes and in forced colors",()=>{
+  const card=".ballistic-asphalt > p.ba-error",light=":is(.theme-light .ballistic-asphalt:where(:not(.theme-dark)),.ballistic-asphalt.theme-light) > p.ba-error";
+  assert.equal(decl(card,"color"),"var(--ba-error-text)");assert.equal(decl(card,"background"),"var(--ba-error-bg)");
+  assert.equal(decl(card,"border-inline-start"),"3px solid var(--ba-error-edge)");assert.equal(decl(card,"overflow-wrap"),"anywhere");
+  for(const selector of [card,light]) {
+    const [text,surface,edge]=["--ba-error-text","--ba-error-bg","--ba-error-edge"].map(name=>decl(selector,name));
+    assert.ok(ratio(text,surface)>=4.5,`${selector}: text ${text} on ${surface}`);assert.ok(ratio(edge,surface)>=3,`${selector}: edge`);
+  }
+  const forced="@media (forced-colors: active)";
+  assert.deepEqual([decl(card,"color",forced),decl(card,"background",forced),decl(card,"border-inline-start",forced)],["CanvasText","Canvas","3px solid CanvasText"]);
+  // Reports and pending notices wrap long identifiers instead of widening the chat log.
+  assert.equal(decl(".chat-message :is(.ba-result,.ba-command)","overflow-wrap"),"anywhere");
+});
+test("a window whose content is itself the Tab stop shows the two-band focus ring",()=>{
+  const content=".ballistic-asphalt:where(.application,.campaign-review,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible";
+  assert.equal(decl(content,"outline"),"3px solid #faf2de");assert.equal(decl(content,"outline-offset"),"-3px","drawn inside, so the window's own clipping cannot hide it");
+  assert.equal(decl(content,"box-shadow"),"inset 0 0 0 6px #202936");assert.ok(ratio("#faf2de","#202936")>=3);
+  assert.equal(decl(content,"outline","@media (forced-colors: active)"),"3px solid Highlight");
+});

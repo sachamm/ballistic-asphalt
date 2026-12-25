@@ -145,13 +145,17 @@ application. #96 is a practice fixture and stays outside the install.
   sheets: who moves next, what is still due, what blocks the phase, and the
   interrupted results waiting for the GM. A [headless-browser
   check](../rendered-sheet-verification.md) of the record sheet measures contrast,
-  forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, and
-  every command is a native button with no pointer-only path.
+  forced colors, 200% zoom, 320 px reflow and the Tab order on synthetic pages, for
+  the record sheet, item sheets, the practice, review and Region windows and the
+  chat cards. Every command control is a native button with no pointer-only path.
+  The area-sweep casualty choice (#352), tripod fire, deploy and reload, sidecar
+  jettison and blade checks now have sheet controls.
 - **Left:**
-  - a sheet control for area-sweep casualty selection, which blocks the phase and
-    today has only its command;
+  - sheet controls for the commands that still have none: starting an area sweep,
+    loading and firing a vehicle grenade launcher, and setting up or buying a
+    tripod, its magazine or its battery;
   - the same measurements inside Foundry, where its own chrome supplies the colors
-    of ordinary text and fields, and on the practice, review and Region windows;
+    of ordinary text and fields;
   - the same results by keyboard as by pointer in a live encounter;
   - screen-reader and human sessions.
 - **Accept when** the original two-car practice encounter passes, with a GM and a
