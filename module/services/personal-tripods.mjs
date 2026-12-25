@@ -393,6 +393,7 @@ export async function fireTripod(actor, payload, state, user, {tokenFor, tokenPo
           flamethrower: PRESETS[data.personalProfile]?.system.kind === "flame",
           fireModifier: data.fireModifier ?? 0,
           burnDuration: data.burnDuration ?? 0,
+          fireproofLess: data.fireproofLess ?? 0,
           vehicleEffect: "full",
           travelHeading
         });

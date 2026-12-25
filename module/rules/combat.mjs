@@ -70,8 +70,12 @@ export function spendShot({ ammunition, lastFired = "", crewLastFired = "", turn
   return { ammunition: ammunition - 1, lastFired: turnKey };
 }
 
-export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false }) {
-  [amount, plastic, metal].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
+// What an incendiary hit loses against this armor (Compendium 1990, p. 81): its `fireproofLess` points when the
+// armor is a fireproof kind, nothing otherwise.
+export const fireproofLessFor = (hit, armorType) => String(armorType ?? "").toLowerCase().includes("fireproof") ? hit?.fireproofLess ?? 0 : 0;
+
+export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, reflective = false, metalReflective = false, collision = false, dice = [], burst = false, fireproofLess = 0 }) {
+  [amount, plastic, metal, fireproofLess].forEach(value => finite(value, "Damage/armor", { min: 0, integer: true }));
   if (dice.some(value => !Number.isInteger(value) || value < 1 || value > 6)) throw new Error("Damage dice must be d6 results.");
   const initial = amount;
   // Sacha, 2026-12-23 (#23, p. 49): a laser-reflective finish on metal halves a laser (rounded down) before it
@@ -85,6 +89,9 @@ export function penetrateArmor({ amount, plastic = 0, metal = 0, laser = false, 
   // The reflective flag describes the plastic layer, behind the metal. An absent
   // reflective layer cannot protect exposed internals.
   if (laser && reflective && plastic > 0 && !metalHalved) amount = Math.floor(amount / 2);
+  // The fireproof kind describes the plastic layer too. What is left of that layer takes the points off whatever
+  // reaches it; once it is gone the hit does its normal damage to what lies behind.
+  if (fireproofLess && plastic > 0) amount = Math.max(0, amount - fireproofLess);
   const plasticLoss = Math.min(plastic, amount);
   amount -= plasticLoss;
   return { plastic: plastic - plasticLoss, metal: metal - metalLoss, remaining: amount, absorbed: initial - amount, plasticLoss, metalLoss };
