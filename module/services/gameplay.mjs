@@ -1429,7 +1429,7 @@ function vehicleHitPlan(inputs,hit,rolls) {
   // Facing and open-door eligibility come from the hit, never the inputs, so a record naming another facing never matches.
   const amount=finite(hit.amount,"Damage",{min:0,integer:true}),side=choice(hit.side,FACINGS,"damage facing"),opposite=OPPOSITE_FACE[side];
   if(inputs.side!==side||(inputs.open&&(amount===0||hit.collision)))throw new Error("The hit's inputs do not match the hit.");
-  const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst};
+  const rules={laser:hit.laser,reflective:inputs.armorType.startsWith("reflective"),metalReflective:reflectiveMetal(inputs.metalFinish),collision:hit.collision,dice:hit.dice??[],burst:hit.burst,metalLossFrom:hit.metalLossFrom??0};
   const exposure=openDoorDamage(amount,{open:inputs.open,area:hit.burst,dice:rolls.door??6});
   const armor=penetrateArmor({amount:exposure.armor,plastic:inputs.faces[side].plastic,metal:inputs.faces[side].metal,...rules,fireproofLess:fireproofLessFor(hit,inputs.armorType)});
   armor.remaining+=exposure.direct;
@@ -2240,7 +2240,7 @@ async function advancePhase(user,payload) {
   summaries.push(...await finishRecordedObstacleOperations(state,{tokenPose,people:withObstacleMirrors([...game.actors,...participants])}));
   for(const uuid of state.participants) {
     const actor=await fromUuid(uuid),scheduled=actor?.system.turnState?.deceleration;
-    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
+    if(actor?.type==="driver"){const report=await finishBoarding(actor,state,{tokenPose,updatePose,seatDriver,afterMove:processPedestrianZones});if(report)summaries.push(report);if(await advancePedestrian(actor,state))summaries.push(await standOnOil(actor,state));const token=(scene=>scene?linkedFoot(actor,scene):undefined)(encounterScene(state));if(token&&actor.system.onFoot!==false&&pedestrianRoadKinds(token,state).has("paint")){const paint=await markPersonalPaint(actor);if(paint)summaries.push(paint);}continue;}
     if(actor){const ignition=await finishIgnition(actor,state);if(ignition)summaries.push(ignition);}
     if(actor)summaries.push(...await finishGuardOperations(actor,state));
     if(actor)summaries.push(...await finishTurretOperations(actor,state));
@@ -2362,7 +2362,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="reloadPersonal")return beginPersonalReload(actor,payload,encounter(),user,{assertMovementComplete,tokenPose});
   if(action==="personalAttack")return personalAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,encounter});
   if(action==="meleeAttack")return meleeAttack(actor,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete,roll,saveEncounter});
-  if(["door","board","disembark","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
+  if(["door","board","disembark","changeDriver","startVehicle","stopVehicle"].includes(action))return boardingAction(actor,action,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   if(["pickUpObstacle","putDownObstacle","cancelObstaclePickUp","adoptCarriedObstacle","reconcileObstaclePutDown"].includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
   if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones});
@@ -2893,6 +2893,14 @@ async function takeControl(actor,payload,state,user) {
   await actor.update({...controlsUpdate(actor,person),"system.turnState.substitute":replace({person:person.id,seat})});
   return `${person.name} takes control of ${actor.name}: ${seat==="sidecar"?"steering only, with no brakes or accelerator; weapons only in a turn without steering":"every maneuver at +D2; vehicle controls or weapons, not both in one turn"}.`;
 }
+// The two swap places (Classic p. 30): the old driver keeps a reserved place aboard. Their reflex bonus goes with them.
+async function seatDriver(actor,person) {
+  const old=actor.system.crew.find(member=>member.role==="driver"),mine=actor.system.crew.find(member=>member.actorId===person.id),fromSidecar=!mine&&actor.system.sidecar?.passengerId===person.id;
+  const crew=actor.system.crew.map(member=>({...member.toObject?.()??member})).filter(member=>member.actorId!==person.id&&member.actorId!==old?.actorId);
+  if(old?.actorId&&mine)crew.push({actorId:old.actorId,role:mine.role});
+  crew.push({actorId:person.id,role:"driver"});
+  await actor.update({...controlsUpdate(actor,person),"system.crew":crew,...(fromSidecar?{"system.sidecar.passengerId":old?.actorId??""}:{}),"system.reflex":0,"system.turnState.substitute":null,"system.turnState.driverLost":null});
+}
 // A driver who is able again takes the controls back when the phase ends.
 async function returnControl(actor,state) {
   // A record whose sidecar came off is cleared too, with its handling penalty, even while the driver is out.
@@ -3297,7 +3305,7 @@ async function strike(shot,count,state) {
     if(sidecarSplit) {
       hitSidecar=wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
     }
-    hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,travelHeading});
+    hits.push({actorUuid:targetActor,weapon:true,side:payload.targetType==="turret"||trikeTopAutoTurret?"top":side,tire,wheelDamage:tire!==undefined,turret:payload.targetType==="turret"||trikeTopAutoTurret,...(lightTarget?{searchlight:lightTarget.id}:{}),sidecar:hitSidecar,amount,dice:result.dice,laser:energy,flamethrower:data.kind==="flame",burst:data.burst,fireModifier:data.fireModifier,burnDuration:data.burnDuration,fireproofLess:data.fireproofLess??0,metalLossFrom:data.metalLossFrom??0,travelHeading});
     if(radius){const burst=await burstHits(source.parent,burstPoint,radius,state,{victims:bystanders});hits.push(...burst.hits);burstReports.push(...burst.reports);}
   }
   if(data.rocketPod){const direct=hits.filter(hit=>!hit.personalBurst);direct.forEach((hit,index)=>{hit.controlAmount=index===direct.length-1?damage:0;});}

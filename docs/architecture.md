@@ -306,6 +306,33 @@ Only when that cancel also fails is the error marked `partial`: the
 operation is started, the action is unrecorded, and the GM reviews both.
 Nothing is replayed.
 
+## Area sweep and melee writes (issue #35)
+
+Both roll every die before anything is written.
+
+An **area sweep** (`areaSweep`) then saves as ordinary fire does: the crew
+member's firing action (`recordCrewAction`), then one vehicle update holding
+the weapon's ammunition and stamp and the vehicle's power, read back by
+`saveVehicle`. A refused action fires nothing. A refused vehicle update fires
+nothing and leaves the action used. Only then are the hits queued, or the
+pending casualty choice saved; if that encounter save fails, the error is
+marked `committed` and names what the GM applies by hand, since the shot is
+spent.
+
+A **melee attack** (`meleeAttack`) saves the attacker's action, attack count
+and, for a hand weapon broken on vehicle armor, that item in one update of the
+attacker, and reads it back. Unsaved, it used no attack and queued nothing; the
+rolls are discarded and the attack is made again. A queue save that fails after
+it is reported the same way as for a sweep.
+
+A sweep that hit some of a group waits on a casualty choice, which blocks the
+phase from ending. The sheets of the swept pedestrians and of the firing
+vehicle show that choice (`module/sheets/sweep-casualties.mjs`, issue #36):
+checkboxes and a button for whoever the service lets choose, and a sentence
+for everyone else. The GM can also cancel the sweep or, when the pedestrians
+belong to different players who disagree, let the attacker choose. The pending
+record now keeps the counters' names for this.
+
 ## Ordinary move writes (issue #98)
 
 An ordinary ground move saves three things in three documents: the vehicle's

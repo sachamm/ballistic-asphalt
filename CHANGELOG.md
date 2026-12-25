@@ -9,6 +9,9 @@
   fault table, a breached tank leaks, and a burning vehicle can explode.
   Fuel use, refuelling and buying these parts after the first build are not
   built yet.
+- In a stopped vehicle whose driver is out, someone else aboard can take the
+  driver's seat in five turns (Classic p. 30). The driver is put out beside the
+  vehicle.
 - Someone else can take over a moving vehicle whose driver is out (Classic
   p. 30). A gunner or passenger in the front seat gets full control, with every
   maneuver at +D2. A sidecar passenger can only steer. Neither can drive and
@@ -49,6 +52,9 @@
   fuel. Each is listed as its own entry under the weapon's name.
 - Two Compendium one-shot beam tubes for people on foot, three-die and
   two-die. Each fires once, needs no power pack and cannot be recharged.
+- Compendium squash-head shells (p. 81) for the recoilless launcher, the
+  anti-armor gun and the heavy cannon: same damage, but metal armor loses a
+  point on every die of 4 or more.
 - Compendium incendiary loads (p. 81): incendiary rounds for the three
   kinetic guns, and incendiary warheads for the four single rockets and both
   rocket launchers. They add a fire modifier, and fireproof armor takes less
@@ -71,6 +77,12 @@
   minutes, reduced to crawling at -6 for a minute, or at -2 for a few turns. A
   milder roll does nothing while a worse effect lasts. People in cars and
   anyone with a gas mask are safe. The cloud also hampers fire like smoke.
+- When an area sweep hits only some of a group, the sheet now shows who must
+  choose the casualties: tick the pedestrians hit and confirm. Before, this
+  could only be done by a typed command, yet it stopped the phase from ending.
+  The GM can also cancel the sweep or let the attacker choose.
+- An area sweep or a melee attack whose save is refused no longer reports a
+  result: nothing is fired or struck, and the message says what was used.
 - Raising or concealing a pop-up turret, or moving a wheelguard pair, now
   starts only if both the mechanism and the crew member's action were saved.
   If either is refused, the request says so and leaves both as they were,
