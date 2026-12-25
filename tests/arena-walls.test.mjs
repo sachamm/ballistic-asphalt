@@ -50,6 +50,9 @@ test("a low wall counts only between the two ends; a heavy wall counts whenever 
   // Someone crossing the low wall is on it, not behind it.
   assert.deepEqual(wallsOnLine([low],{x:1,y:2.125},{x:1,y:4}).low,[]);
   assert.deepEqual(wallsOnLine([low],{x:1,y:0},{x:1,y:1}).low,[]);
+  // A line starting on the heavy wall's face and going away from it isn't blocked.
+  assert.deepEqual(wallsOnLine([heavy],{x:1,y:3},{x:1,y:0}).heavy,[]);
+  assert.equal(wallsOnLine([heavy],{x:1,y:3.1},{x:1,y:0}).heavy.length,1,"an end inside the wall");
   assert.equal(heavyWallRefusal(wallsOnLine([heavy],{x:1,y:0},{x:1,y:4}).heavy),"The line of fire is blocked by the heavy wall heavy wall.");
   assert.equal(heavyWallRefusal([]),null);
 });
@@ -162,12 +165,18 @@ test("entering a bunker's notch makes a pedestrian safe but out of the event unt
   assert.equal(t.x,x0+25);assert.equal(p.system.pedestrian.cover,"safe");assert.equal(p.system.pedestrian.bunker,"Bunker B");
   assert.equal(inBunker(p.system),true);
   assert.equal(weaponUseRefusal(p.system),BUNKER_REFUSAL);
-  await command("next");
+  await command("next");await command("next");
   await assert.rejects(step(1),{message:BUNKER_REFUSAL});
   for(const action of ["dropProne","finishPedestrianMove"])await assert.rejects(command(action,p),{message:BUNKER_REFUSAL});
   assert.match(await command("personalCover",p,{cover:"open"}),/open cover recorded; back in the event from the pedestrian bunker Bunker B/);
   assert.equal(p.system.pedestrian.bunker,null);assert.equal(weaponUseRefusal(p.system),null);
-  await step(1);assert.equal(t.x,x0+50);
+  // Back in the event, walking on inside the notch and out of it doesn't lock them out again; coming back in does.
+  await step(1);assert.equal(t.x,x0+50);assert.equal(p.system.pedestrian.bunker,null);assert.equal(p.system.pedestrian.cover,"open");
+  await command("next");await step(1);await command("next");await step(1);
+  assert.equal(t.x,x0+100);assert.equal(inBunker(p.system),false);
+  await command("next");await step(-1);await command("next");assert.match(await step(-1),/entered the pedestrian bunker Bunker B/);
+  // Out of the event, no movement waits on them: phases advance without a Finish.
+  await command("next");await command("next");assert.equal(inBunker(p.system),true);
 });
 
 // The counter's front edge is at y = 500 px; the wall sits flush against it.
@@ -252,9 +261,9 @@ for(const [label,kind,prone,hit] of [["no wall",null,false,true],["a low wall an
   });
 
 test("a grenade blast leaves an arena wall's DP alone; a hit of its DP or more is reported to the GM as a breach",async()=>{
-  const thrown=async dp=>{
+  const thrown=async(dp,kind="low")=>{
     const g=onFoot("Grenadier",100,300);g.system.bodyArmor={value:100,max:100};canvas.scene=scene;
-    const barrier=wall("low",rect(100,350,75,75),"Pit wall",dp);
+    const barrier=wall(kind,rect(100,400,75,75),"Pit wall",dp);
     await command("setupPersonal",g,{preset:"blastGrenade",impactFuse:true});await command("start");
     return {barrier,report:await command("throwGrenade",g,{itemId:g.items.find(entry=>entry.system.kind==="personalGrenade").id,x:1.25,y:3.75})};
   };
@@ -264,5 +273,6 @@ test("a grenade blast leaves an arena wall's DP alone; a hit of its DP or more i
   resetGameplay();const notices=gmNotices();({barrier,report}=await thrown(3));
   assert.match(report,/Pit wall: an arena wall, breached at that spot \(the GM marks the breach\)/);
   assert.deepEqual(terrainOf(barrier),{kind:"fixedObstacle",dp:3,wall:"low"});
+  resetGameplay();assert.match((await thrown(3,"heavy")).report,/Pit wall: an arena wall, breached at that spot/,"a heavy wall's own outline doesn't shield it");
   assert.ok(notices.some(text=>/Pit wall: the \w+ grenade blast did 3 structural damage in one hit.*a breach at that spot/.test(text)),notices.join(" | "));
 });

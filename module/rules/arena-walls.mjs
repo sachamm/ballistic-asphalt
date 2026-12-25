@@ -76,7 +76,8 @@ export function wallsOnLine(regions,from,to) {
     if(!isArenaWall(region))continue;
     const entry={id:region.id,name:region.name};
     if(region.wall==="heavy") {
-      if(lineCrossesPolygon(from,to,region.points)||pointInPolygon(from,region.points)||pointInPolygon(to,region.points))heavy.push(entry);
+      // An end on the wall's face (a grenade that burst against it) is outside it.
+      if(lineCrossesPolygon(from,to,region.points)||strictlyInside(from,region.points)||strictlyInside(to,region.points))heavy.push(entry);
     } else if(!pointInPolygon(from,region.points)&&!pointInPolygon(to,region.points)&&lineCrossesPolygon(from,to,region.points))low.push(entry);
   }
   return {low,heavy};

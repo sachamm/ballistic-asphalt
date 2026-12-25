@@ -92,7 +92,9 @@ export async function pedestrianAction(actor,action,payload,state,user,{tokenFor
   const enters=points=>polygonsOverlapInterior(counterCorners(preview,0.25,0.25),points);
   const wallRefusal=heavyWallStepRefusal(regions,enters);
   if(wallRefusal)throw new Error(wallRefusal);
-  const bunker=regions.filter(region=>region.kind==="bunker"&&enters(region.points)).map(region=>region.name);
+  // Only on entering: a pedestrian the GM brought back may walk on inside the notch or out of it.
+  const inside=points=>polygonsOverlapInterior(counterCorners(geometry.pose,0.25,0.25),points);
+  const bunker=regions.filter(region=>region.kind==="bunker"&&enters(region.points)&&!inside(region.points)).map(region=>region.name);
   const waterOrDitchIds=new Set(sources.filter(source=>["water","ditch"].includes(source.terrain?.kind)).map(source=>source.id));
   notes.push(...unsupported.filter(entry=>waterOrDitchIds.has(entry.id)).map(entry=>`${entry.name}: ignored for pedestrians; ${entry.reason}`));
   // Half speed doesn't apply to rubble's one square a turn, which is its own rate.
