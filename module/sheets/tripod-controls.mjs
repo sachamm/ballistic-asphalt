@@ -5,7 +5,7 @@ import {PRESETS} from "../data/equipment.mjs";
 import {tripodFireBlocker,tripodChangeBlocker,tripodReloadBlocker,tripodReloadMagazines,tripodReloadable} from "../rules/personal-readiness.mjs";
 
 const sentence=({reason,remedy})=>[reason,remedy].filter(Boolean).join(" ");
-const position=item=>item.system.wearMode==="laidDown"?"deployed":"carried";
+const position=item=>item.system.wearMode==="laidDown"?"deployed":item.system.wearMode==="worn"?"worn on the back":"carried";
 
 // The view for a tripod weapon's, magazine's or battery's row on a character
 // sheet: where it is, the one position change on offer, the magazines that can
@@ -22,7 +22,12 @@ export function tripodRowContext({sheetId,person,item,items=[],state,actors=[],l
   const mode=item.system.wearMode==="laidDown"?"carried":"laidDown";
   const verb=mode==="laidDown"?"Deploy":"Pick up";
   const move=tripodChangeBlocker({person,item,mode,items,state});
+  // A battery has a second change: onto the back, or off it into the hands (2035 Catalog p. 33).
+  const wearMode=battery?(item.system.wearMode==="worn"?"carried":"worn"):"",wearVerb=wearMode==="worn"?"Wear":"Take off";
+  const wear=battery?tripodChangeBlocker({person,item,mode:wearMode,items,state}):null;
   const context={
+    tripodWearMode:wearMode,tripodWearText:battery?`${wearVerb} tripod battery`:"",tripodWearLabel:battery?`${wearVerb} tripod battery: ${name}`:"",
+    tripodWearUnavailable:wear?sentence(wear):"",tripodWearHelpId:wear?`${sheetId}-tripod-wear-unavailable-${id}`:"",tripodBurning:battery&&item.system.packBurning===true,
     tripod:weapon,tripodMagazine:magazine,tripodBattery:battery,tripodLabel:name,tripodPosition:position(item),
     tripodMoveMode:mode,tripodMoveText:`${verb} ${noun}`,tripodMoveLabel:`${verb} ${noun}: ${name}`,
     tripodMoveUnavailable:move?sentence(move):"",tripodMoveHelpId:move?`${sheetId}-tripod-move-unavailable-${id}`:"",

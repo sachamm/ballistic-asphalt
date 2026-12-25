@@ -5217,9 +5217,25 @@ the GM, as for the hand-weapon power pack.
 - **Open.** A world with Classic alone still has no battery. The nearest
   Classic entry is the hand-weapon power pack, which has the same price and
   bulk but is written for three hand weapons, so it is not accepted here.
-- **Not built.** Wearing the battery on the back: on a 2 in 6 a hit on the
-  wearer strikes it instead, and it may catch fire. It cannot be worn, only
-  carried by hand or set down.
+- **Worn on the back (Issue #27, December 25, 2026).** The battery can be worn
+  as a backpack. A hit on its wearer strikes it first on a 1 or 2 on one die.
+  It has 2 DP. A struck battery catches fire on a 1 on one die, and alight it
+  does its wearer 1 damage each turn it is on. Decisions, for Sacha to confirm:
+  - The battery takes what its DP allow and the rest of the hit goes on to the
+    wearer, as with the worn medical kit and field radio. The page says the
+    battery is hit "instead"; read strictly, the wearer would take nothing.
+  - The fire die is rolled at the end of the turn in which the battery was
+    struck, once for each hit that struck it. The burn damage starts at the
+    end of the next turn, so the wearer has a turn to take it off.
+  - Putting it on or taking it off is the tripod position change, and uses the
+    turn's firing action, as picking it up does. Worn, it is 3 GE and powers
+    the tripod as a carried battery does.
+  - One thing is worn on the back: a medical kit, a field radio or a battery.
+  - The burn is 1 point of ordinary damage, so body armor takes it first.
+  - The page gives no way to put the fire out. Taking the battery off stops
+    the damage; the GM puts the fire out with a button on the sheet.
+  - A hit outside an encounter makes no fire check. A battery destroyed while
+    alight still burns its wearer until it is taken off.
 
 `tests/tripod-battery.test.mjs` covers the battery. `tests/personal-tripods.test.mjs` covers
 pure rules, construction accounting and saved encounter workflows; sheet UI and

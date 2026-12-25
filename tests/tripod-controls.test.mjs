@@ -240,7 +240,7 @@ test("the tripod and magazine purchase commands have handlers and native control
   // A spoken visible label must be found in the accessible name: every aria-label on a tripod button starts with the button's text.
   const named=[...template.matchAll(/<button type="button" data-action="(?:\w*Tripod\w*)"[^>]*aria-label="([^"]*)"[^>]*>([^<]+)<\/button>/g)];
   assert.ok(named.length>=5);
-  for(const [,label,text] of named)assert.ok(label.startsWith(text.startsWith("{{")?"{{tripodMove":`${text}: `),`"${label}" begins with "${text}"`);
+  for(const [,label,text] of named)assert.ok(label.startsWith(text.startsWith("{{")?text.replace(/Text}}$/,""):`${text}: `),`"${label}" begins with "${text}"`);
 });
 
 test("the purchase list offers each allowed tripod weapon at the price the service charges",async()=>{

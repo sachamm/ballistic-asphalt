@@ -9,11 +9,21 @@ export const portableKitBulk=mode=>choice(mode,["carried","worn"],"kit mode")===
 export const FIELD_RADIO_BULK=3;
 export const fieldRadioItem=item=>Boolean(item?.system?.personal&&item.system.kind==="personalFieldRadio");
 export const backUnitItem=item=>portableKitItem(item)||fieldRadioItem(item);
+// Uncle Albert's 2035 Catalog (1985) p. 33: the tripod laser's battery can be worn as a backpack. A hit on its wearer
+// strikes it on a 1 or 2, and a struck battery catches fire on a 1. Alight, it does its wearer 1 damage each turn it
+// is on. It is put on and taken off with the tripod position command (rules/personal-tripods.mjs).
+export const PACK_BATTERY=Object.freeze({strikeOn:2,fireOn:1,burn:1});
+export const packBatteryItem=item=>Boolean(item?.system?.personal&&item.system.kind==="tripodBattery");
+export const wornPackBattery=person=>person.items.find(item=>packBatteryItem(item)&&item.system.wearMode==="worn");
+// The highest roll of the die on which a hit strikes this worn back unit first.
+export const backUnitStrikeOn=item=>packBatteryItem(item)?PACK_BATTERY.strikeOn:1;
+export const batteryIgnites=die=>{if(!Number.isSafeInteger(die)||die<1||die>6)throw new Error("Battery fire die must be 1 to 6.");return die<=PACK_BATTERY.fireOn;};
 export const backUnitBulk=(item,mode)=>fieldRadioItem(item)?(choice(mode,["carried","worn"],"field radio mode"),FIELD_RADIO_BULK):portableKitBulk(mode);
 const noun=item=>fieldRadioItem(item)?"field radio":"portable medical kit";
+const ONE_BACK="Only one of a portable medical kit, a field radio and a pack battery can be worn on the back at a time.";
 const ONE_WORN="This profile permits one worn portable medical kit.",ONE_BACK_UNIT="Only one of a portable medical kit and a field radio can be worn on the back at a time.";
 // The worn, undestroyed back unit that a hit may strike first.
-export const wornPortableKit=person=>person.items.find(item=>backUnitItem(item)&&item.system.wearMode==="worn"&&item.system.durability.value>0);
+export const wornPortableKit=person=>person.items.find(item=>(backUnitItem(item)||packBatteryItem(item))&&item.system.wearMode==="worn"&&item.system.durability.value>0);
 export function validatePortableKits(items) {
   let wornKits=0,wornRadios=0;
   for(const unit of items.filter(backUnitItem)) {
@@ -24,6 +34,9 @@ export function validatePortableKits(items) {
   if(wornKits>1)throw new Error(ONE_WORN);
   if(wornRadios>1)throw new Error("This profile permits one worn field radio.");
   if(wornKits&&wornRadios)throw new Error(ONE_BACK_UNIT);
+  const wornBatteries=items.filter(item=>packBatteryItem(item)&&item.system.wearMode==="worn").length;
+  if(wornBatteries>1)throw new Error("Only one pack battery can be worn on the back.");
+  if(wornBatteries&&(wornKits||wornRadios))throw new Error(ONE_BACK);
 }
 export function portableKitChange(items,kitId,mode) {
   const kit=items.find(item=>item.id===kitId);
@@ -34,6 +47,7 @@ export function portableKitChange(items,kitId,mode) {
   if(previous===mode)throw new Error(fieldRadioItem(kit)?"This field radio is already in that mode.":"This kit is already in that mode.");
   if(mode==="worn") {
     const other=items.find(item=>item.id!==kit.id&&backUnitItem(item)&&item.system.wearMode==="worn");
+    if(items.some(item=>packBatteryItem(item)&&item.system.wearMode==="worn"))throw new Error(ONE_BACK);
     if(other)throw new Error(fieldRadioItem(other)!==fieldRadioItem(kit)?ONE_BACK_UNIT:fieldRadioItem(kit)?"This profile permits one worn field radio.":ONE_WORN);
   }
   const proposed=items.map(item=>item.id===kit.id?{id:item.id,type:item.type,system:{...item.system,wearMode:mode,ge}}:item);

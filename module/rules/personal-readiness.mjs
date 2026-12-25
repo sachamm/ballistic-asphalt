@@ -208,6 +208,7 @@ export function tripodChangeBlocker({person,item,mode,items=[],state}) {
   if(handling)return handling;
   if(!tripodGearItem(item)||(item.system.quantity??1)!==1||!(item.system.durability?.value>0))return blocker("Choose an available individual tripod weapon, magazine or battery.",item.system.durability?.value<=0?"This equipment is destroyed.":"");
   if(item.system.wearMode===mode)return blocker("This tripod equipment is already in that position.");
+  if(mode==="worn"&&item.system.kind!=="tripodBattery")return blocker("Only a tripod battery can be worn on the back.");
   const id=item.id??item._id;
   return tripodLoadBlocker(person.system,items.map(entry=>(entry.id??entry._id)===id?{id,type:entry.type,system:{...entry.system,wearMode:mode}}:entry));
 }

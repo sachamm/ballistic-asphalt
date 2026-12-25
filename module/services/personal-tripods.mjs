@@ -18,7 +18,7 @@ import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {exposedTurret} from "../rules/turrets.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {
-  tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,
+  tripodItem,tripodMagazineItem,tripodBatteryItem,tripodGearItem,chargedTripodBatteries,tripodModes,
   tripodWeapon,tripodMagazine,tripodCarryBulk,tripodGunnery
 } from "../rules/personal-tripods.mjs";
 import {searchlightConditions} from "./searchlights.mjs";
@@ -139,7 +139,8 @@ export async function changeTripod(actor, payload, state, user, deps) {
   if (!tripodGearItem(item) || (item.system.quantity ?? 1) !== 1 || item.system.durability.value <= 0) {
     throw new Error("Choose an available individual tripod weapon, magazine or battery.");
   }
-  const mode = choice(payload.mode, ["carried", "laidDown"], "tripod position");
+  if (payload.mode === "worn" && !tripodBatteryItem(item)) throw new Error("Only a tripod battery can be worn on the back.");
+  const mode = choice(payload.mode, tripodModes(item), "tripod position");
   if (item.system.wearMode === mode) throw new Error("This tripod equipment is already in that position.");
   if (mode === "laidDown" && !pose.scene) throw new Error("Place this character on a scene before deploying tripod equipment.");
   if (item.system.wearMode === "laidDown") checkReach(item, pose, tripodItem(item) ? "tripod weapon" : tripodMagazineItem(item) ? "tripod magazine" : "tripod battery");
@@ -152,7 +153,7 @@ export async function changeTripod(actor, payload, state, user, deps) {
     ...(state.active ? {"system.lastFired": key, "system.pedestrian.pace": "stationary"} : {}),
     items: [itemPatch(item, {"system.wearMode": mode, "system.ge": nextGe, "system.storagePose": replace(mode === "laidDown" ? pose : {})})]
   }, () => item.system.wearMode === mode && (!state.active || actor.system.lastFired === key), `the new position of ${item.name}`);
-  return `${actor.name}: ${item.name} now ${mode === "laidDown" ? "deployed" : "carried"}${state.active ? "; firing action used" : ""}.`;
+  return `${actor.name}: ${item.name} now ${mode === "laidDown" ? "deployed" : mode === "worn" ? "worn on the back" : "carried"}${state.active ? "; firing action used" : ""}.`;
 }
 
 export async function reloadTripod(actor, payload, state, user, deps) {
